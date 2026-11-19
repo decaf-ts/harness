@@ -143,6 +143,38 @@ surface; the port is named after the plugin and loaded by
 | `workspaces`, `command-trees`, `settings-sections`, `scenes`, `plugin-host`, `extensions` | **Dropped** | Not required by the audit inventory; the decaf harness owns those seams where needed. |
 | Ink screens/components/themes, self-updater (A-1), Windows installer/notify helper, migration adapters (A-4), Claude/Codex backends, usage stats, branding, IDE channel | **Dropped** | Out of the audited capability surface; the decaf UI is for-angular and the harness owns its LLM seam. |
 
+### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.5.0
+
+- Audit: `SAA-1886`, verdict **CLEAN with one mandatory exclusion**, audited
+  commit `0d26fc4c`; capability-surface port only.
+- Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; manifest
+  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+- Activation posture: allowlist-only, identical to `terminal` — discovery never
+  activates; `plugins.enabled` must name `@decaf-ts/harness-workflow` (or an
+  operator enables it live), and `plugins.disabled` wins.
+
+| upstream dsh-pstack surface | decaf replacement | What replaced what |
+|:--|:--|:--|
+| Three `dsh-skill-filesystem` rows (`dist/pstack/skills`, `dist/skills/vendored`, `dist/skills/authored`) | `BundledSkillProvider` `workflow-pstack`, `workflow-vendored`, `workflow-authored` registered with `SkillRegistryService` | Static package content under `plugins/workflow/skills/`; each provider is read-only and ranked (authored 150, pstack 200, vendored 250). `skills-lock.json` and the upstream MIT notice travel with the content. |
+| `pstack_models` + `src/models/catalogue.ts` | `pstack_models` tool + `WorkflowCatalogueService` (`harness-workflow-catalogue`) | Reports the active harness provider and its configured model. The harness LLM seam serves exactly one provider, so discovery is a live-truth read-only view rather than a multi-provider registry. |
+| `pstack_roles` + `role-service` + `role-store` (`$DSH_HOME/pstack-models.json`) | `pstack_roles` tool + `WorkflowRoleService` (`harness-workflow-roles`) + `GET/PUT /workflow/roles` over the `WorkflowRoleConfiguration` model | The JSON file is replaced by one persisted decaf model row per role; the manifest, retired-key handling, shape validation, budget target, and route annotations are preserved. `WorkflowPreferences` holds the budget and the poteto default. |
+| `pstack_subagent` (`src/subagent.ts`: one child per call, explicit route without the host default-forcing `modelSelection`, four kinds, `maxDepth`, interrupt) | `pstack_subagent` / `pstack_interrupt` + `WorkflowSubagentService` (`harness-workflow-subagents`) | One durable child session per call driven by `AgentLoopService`; depth is tracked by the parent link and capped at `WORKFLOW__SUBAGENT__MAX_DEPTH`. `provider` must name the active harness provider; `reasoning_effort` is accepted and recorded but the current turn seam has no per-turn effort override. |
+| Presets (`cordis.patch.yml` `dsh-pstack/preset` rows) | `WORKFLOW_AGENT_PRESETS` + `GET /workflow/presets` | The three presets are bundle registrations: `poteto-agent` (implementation brief), `comment-sicko` (read-only comment review), `readonly` (read-only research). |
+| `pstack-readonly` (`setSandboxMode(session, "read-only")`) | `WorkflowReadonlyService` (`harness-workflow-readonly`) | Real enforcement at the harness seam: the child tool schema is narrowed and a `tools/pre-execute` bail guard denies `fs_write`, `shell`, and configured write tools with `READONLY_MODE`. Delegation tools are withheld from a read-only child. |
+| `pstack-poteto-toggle` (session projection, settings, Agent Teams default) | `WorkflowPotetoService` (`harness-workflow-poteto`) + `WorkflowPreferences` + `GET/POST /workflow/sessions/:id/poteto` | Global default is persisted; an explicit per-session choice is a durable `workflow/poteto/mode` event plus a live cache; a session-scoped prompt section injects the bundled `poteto-mode` skill body. Agent Teams' cross-entry default is not ported (no Agent Teams seam). |
+| `client` presentational bundle, `poteto/remote`, projection | **Dropped** | The harness UI is for-angular and the port needed no generic reusable component; the toggle and role surfaces are HTTP/settings endpoints the existing client can consume. |
+| `pstack/skills/make-bot-ui/` | **Dropped (mandatory)** | Audit F-1: pipe-to-root-shell instruction and ecosystem machinery the decaf harness does not have. |
+| `playground/` | **Dropped** | Upstream dev harness; not a shipped capability. |
+| `agent-browser` skill stub (runtime fetch) | **Dropped** | Audit F-2: the body was fetched at runtime by the installed CLI; no static audited body ships in the tree. |
+| statechart test corpus/evidence (`.out`, `.exit`, `.tla`, `.cfg`, `.dot`, `scripts/test`) and `docs/guide` images | **Dropped** | Non-required dev evidence/assets; the statechart skill instructions and pinned scripts remain. |
+
+Deliberate parity gaps recorded here: (1) `reasoning_effort` is accepted,
+validated, and recorded on the delegation event but the harness `runTurn` seam
+does not forward a per-turn effort override yet; (2) an explicit poteto
+per-session switch is durable in the session log but the live cache re-seeds from
+the global default after a server restart; (3) the role file path in bundled
+skills is superseded by `pstack_roles` and the HTTP role surface.
+
 Plugin-facing additions in the harness core: `ToolApprovalRequest.sessionId` /
 `ToolPipelineContext.sessionId` (the guard now tells the answerer which session
 is asking) and `HarnessServerSurface.registerController` (a plugin can mount a

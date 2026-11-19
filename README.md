@@ -38,7 +38,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`) |
 
 ## Design principles
 
@@ -105,7 +105,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (currently `@decaf-ts/harness-terminal`) into their `dist/` bundles; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`) into their `dist/` bundles; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -238,10 +238,18 @@ With the default `web` profile the server exposes:
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
 | `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin) |
 | `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending interaction (terminal plugin) |
+| `/workflow/catalogue` | `GET` | Live model route catalogue, optional `?provider=` filter (workflow plugin) |
+| `/workflow/roles` | `GET` | Role manifest with configured routes and served effort annotations (workflow plugin) |
+| `/workflow/roles/:role` | `PUT` | Save one role's route list, body `{ "routes": [...] }` (workflow plugin) |
+| `/workflow/settings` | `GET` / `PUT` | Workflow preferences: `potetoDefault` and optional `budget` (workflow plugin) |
+| `/workflow/presets` | `GET` | The three child presets (workflow plugin) |
+| `/workflow/sessions/:id/poteto` | `GET` / `POST` | Read / set the session poteto state, body `{ "enabled": true\|false }` (workflow plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
 
 The `/terminal/interactions` routes exist only while the terminal plugin is
-enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)).
+enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
+`/workflow/*` routes exist only while the workflow plugin is enabled (see
+[Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
@@ -438,10 +446,10 @@ Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
-The harness ships one plugin package under `plugins/*` (an npm workspace built
-by `npm run build:plugins`): `@decaf-ts/harness-terminal`, the capability-surface
-port of the upstream `dsh-tui` terminal front-door (audit `SAA-1886`; the
-upstream→decaf map lives in `PARITY.md` §4.1, package docs in
+The harness ships two plugin packages under `plugins/*` (npm workspaces built
+by `npm run build:plugins`). The first is `@decaf-ts/harness-terminal`, the
+capability-surface port of the upstream `dsh-tui` terminal front-door (audit
+`SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
 `plugins/terminal/README.md`). It adds three seams:
 
 - **User questions** — the `ask_user_question` tool + `TerminalQuestionsService`
@@ -513,6 +521,69 @@ sequenceDiagram
     deactivate TL
 ```
 
+### Shipped plugin: `@decaf-ts/harness-workflow`
+
+`@decaf-ts/harness-workflow` is the capability-surface port of the upstream
+`dsh-pstack` 0.5.0 workflow plugin (audit `SAA-1886`, verdict CLEAN with one
+mandatory exclusion; the upstream→decaf map lives in `PARITY.md` §4.1
+(`workflow` subsection), package docs in `plugins/workflow/README.md`). It
+registers, all as reversible bundle effects:
+
+- **Bundled skills** — three read-only `BundledSkillProvider`s
+  (`workflow-authored`, `workflow-pstack`, `workflow-vendored`) over the static
+  `skills/` content copied from the audited upstream commit; authored skills
+  outrank the generated pstack tree, which outranks the vendored subset.
+- **Roles and model routes** — the `pstack_roles` and `pstack_models` tools
+  plus `WorkflowRoleService` / `WorkflowCatalogueService` over the persisted
+  `WorkflowRoleConfiguration` model; retired upstream role keys are dropped
+  silently and unknown roles are rejected (`GET/PUT /workflow/roles`,
+  `GET /workflow/catalogue`).
+- **Delegation** — the `pstack_subagent` / `pstack_interrupt` tools and
+  `WorkflowSubagentService`: one durable child session per call through the
+  harness `AgentLoopService`, depth-capped by `WORKFLOW__SUBAGENT__MAX_DEPTH`.
+  The child presets `poteto-agent`, `comment-sicko`, and `readonly` are served
+  by `GET /workflow/presets`.
+- **Read-only sessions** — `WorkflowReadonlyService` marks a session read-only,
+  narrows the child tool schema, and installs a `tools/pre-execute` bail guard
+  that denies `fs_write`, `shell`, and configured write tools with
+  `READONLY_MODE`; delegation tools are withheld from a read-only child.
+- **Poteto toggle** — `WorkflowPotetoService` over the persisted
+  `WorkflowPreferences` model: a global default (`GET/PUT /workflow/settings`),
+  per-session switches recorded as durable `workflow/poteto/mode` events
+  (`GET/POST /workflow/sessions/:id/poteto`), and a session-scoped prompt
+  section injecting the bundled `poteto-mode` skill.
+
+Activation, trust, and live toggling are identical to every plugin
+(allowlist-only; see [Plugins](#plugins)):
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-workflow \
+HARNESS__LLM__PROVIDER=mock \
+node server.mjs
+```
+
+Plugin behavior is configured with `Environment.accumulate` under `WORKFLOW__…`
+(built-in defaults; every capability can be switched off independently):
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `WORKFLOW__SKILLS__ENABLED` | `true` | Register the bundled skill providers. |
+| `WORKFLOW__SKILLS__PSTACK` / `__VENDORED` / `__AUTHORED` | `true` | Per-filesystem switches. |
+| `WORKFLOW__SKILLS__RANKS__AUTHORED` | `150` | Authored provider precedence (lower wins). |
+| `WORKFLOW__SKILLS__RANKS__PSTACK` | `200` | Generated pstack precedence. |
+| `WORKFLOW__SKILLS__RANKS__VENDORED` | `250` | Vendored subset precedence. |
+| `WORKFLOW__MODELS__ENABLED` | `true` | Register `pstack_models`. |
+| `WORKFLOW__ROLES__ENABLED` | `true` | Register `pstack_roles` and the role service. |
+| `WORKFLOW__SUBAGENT__ENABLED` | `true` | Register the delegation tools and service. |
+| `WORKFLOW__SUBAGENT__MAX_DEPTH` | `2` | Delegation depth cap. |
+| `WORKFLOW__POTETO__ENABLED` | `true` | Poteto settings surface and prompt section. |
+| `WORKFLOW__POTETO__DEFAULT_ENABLED` | `false` | Default for sessions without an explicit switch. |
+| `WORKFLOW__READONLY__ENABLED` | `true` | Install the read-only tool guard. |
+| `WORKFLOW__READONLY__WRITE_TOOLS` | *(empty)* | Extra write-capable tool names, comma-separated. |
+| `WORKFLOW__SURFACE__ENABLED` | `true` | Mount the `/workflow` HTTP surface. |
+
 ### Patch overlay
 
 At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
@@ -544,7 +615,7 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Event listeners** — subscribe on `ctx.bus` and dispose via `ctx.effect`.
 - **Persisted models** — `ctx.registerModel(Model)` to join the generated REST surface.
 - **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
-- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` to mount a plugin Nest controller before the Nest module is built (the terminal plugin's `/terminal/interactions` routes use it).
+- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` to mount a plugin Nest controller before the Nest module is built (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it).
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.
 

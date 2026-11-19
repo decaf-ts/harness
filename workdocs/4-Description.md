@@ -7,7 +7,7 @@
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`) |
 
 ## Design principles
 

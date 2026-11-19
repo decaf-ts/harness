@@ -80,6 +80,7 @@ src/
   client/      for-angular app shell, transport, theme tokens
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   terminal/    dsh-tui capability port: user questions, approvals, web surface
+  workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
 tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
@@ -99,8 +100,8 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 
 - `npm run build` / `npm run build:prod`
 - `npm run build:plugins` — builds the `plugins/*` npm-workspace packages
-  (currently `@decaf-ts/harness-terminal`); required before booting with a
-  plugin allowlisted
+  (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`); required
+  before booting with a plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;

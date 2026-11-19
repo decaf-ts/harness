@@ -1,0 +1,116 @@
+# `@decaf-ts/harness-workflow`
+
+Harness plugin that ports the audit-required capability surface of the upstream
+`dsh-pstack` 0.5.0 workflow plugin to the decaf harness. It is **not** a
+line-by-line translation: the upstream security audit (`SAA-1886`, commit
+`0d26fc4c`) returned **CLEAN** and authorized a capability-surface port only,
+with one mandatory exclusion (`pstack/skills/make-bot-ui/`) and the playground
+dropped.
+
+## What it provides
+
+| Upstream seam | decaf implementation |
+|:--|:--|
+| Three bundled skill filesystems (`dsh-skill-filesystem` rows: generated pstack, vendored cursor-team-kit, authored) | `BundledSkillProvider` instances `workflow-pstack`, `workflow-vendored`, and `workflow-authored` registered with the harness `SkillRegistryService`. All three are read-only static package content under `skills/`; authored skills outrank the generated tree, which outranks the vendored subset. |
+| Models route catalogue (`pstack_models` + `src/models/catalogue.ts`) | `pstack_models` tool + `WorkflowCatalogueService` (`harness-workflow-catalogue`), a read-only view of the active harness LLM provider and its configured model. |
+| Role catalog/service + `$DSH_HOME/pstack-models.json` (`pstack_roles`, `role-service`, `role-store`) | `pstack_roles` tool + `WorkflowRoleService` (`harness-workflow-roles`) over the persisted `WorkflowRoleConfiguration` model, plus `GET/PUT /workflow/roles`. Retired upstream role keys are dropped silently; unknown roles are rejected. |
+| Subagent (one child per call, explicit model route, agent kinds, `maxDepth`, interrupt) | `pstack_subagent` / `pstack_interrupt` + `WorkflowSubagentService` (`harness-workflow-subagents`). Each call creates one durable child session and runs one turn through the harness `AgentLoopService`. Provider must name the active harness provider; `reasoning_effort` is recorded but not applied by the current turn seam. |
+| Presets (`cordis.patch.yml` → `dsh-pstack/preset` rows) | `WORKFLOW_AGENT_PRESETS` (`poteto-agent`, `comment-sicko`, `readonly`) registered by the bundle and surfaced through `GET /workflow/presets`; the subagent service applies the matching brief, tool set, and read-only posture. |
+| `pstack-readonly` (real sandbox mode) | `WorkflowReadonlyService` (`harness-workflow-readonly`) marks a session read-only, narrows the tool schema offered to the child, and installs a `tools/pre-execute` bail guard that denies `fs_write`, `shell`, and configured write tools with `READONLY_MODE`. Delegation tools are excluded from a read-only child's toolset. |
+| `pstack-poteto-toggle` + settings/projection | `WorkflowPotetoService` (`harness-workflow-poteto`) with a persisted global default (`WorkflowPreferences`), explicit per-session switches recorded as durable `workflow/poteto/mode` events, a session-scoped system-prompt section that injects the bundled `poteto-mode` skill, and `GET/POST /workflow/sessions/:id/poteto`. |
+
+The reusable web component decision: the harness UI is for-angular, and this
+port needed no generic reusable component. The poteto toggle and role editor are
+exposed as HTTP/settings surfaces for the existing client to consume; no
+`for-angular` export was added.
+
+## Activation (allowlist-gated)
+
+The package is workspace-registered under `harness/plugins/*`. Discovery alone
+never activates it:
+
+```bash
+# from harness/ — build the plugin bundle first
+npm run build:plugins
+
+# then boot the server with the plugin allowlisted
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-workflow \
+HARNESS__GUARD=ask \
+node server.mjs
+```
+
+`plugins.disabled` wins over the allowlist. Operators can toggle the plugin live
+through `POST /plugins/:id/enable` and `POST /plugins/:id/disable`; the skill
+providers, tools, read-only guard, prompt section, and controller effects unwind
+in reverse. Generated model REST routes only exist for models registered before
+boot.
+
+Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `WORKFLOW__SKILLS__ENABLED` | `true` | Register bundled skill providers. |
+| `WORKFLOW__SKILLS__PSTACK` / `__VENDORED` / `__AUTHORED` | `true` | Per-filesystem switches. |
+| `WORKFLOW__SKILLS__RANKS__AUTHORED` | `150` | Authored provider precedence (lower wins). |
+| `WORKFLOW__SKILLS__RANKS__PSTACK` | `200` | Generated pstack precedence. |
+| `WORKFLOW__SKILLS__RANKS__VENDORED` | `250` | Vendored subset precedence. |
+| `WORKFLOW__MODELS__ENABLED` | `true` | Register `pstack_models`. |
+| `WORKFLOW__ROLES__ENABLED` | `true` | Register `pstack_roles` and the role service. |
+| `WORKFLOW__SUBAGENT__ENABLED` | `true` | Register the delegation tools and service. |
+| `WORKFLOW__SUBAGENT__MAX_DEPTH` | `2` | Delegation depth cap. |
+| `WORKFLOW__POTETO__ENABLED` | `true` | Register the poteto settings surface and prompt section. |
+| `WORKFLOW__POTETO__DEFAULT_ENABLED` | `false` | Default for sessions without an explicit switch. |
+| `WORKFLOW__READONLY__ENABLED` | `true` | Install the read-only tool guard. |
+| `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names, comma-separated. |
+| `WORKFLOW__SURFACE__ENABLED` | `true` | Mount `/workflow`. |
+
+## HTTP contract
+
+- `GET /workflow/catalogue?provider=<id>` — live model route catalogue.
+- `GET /workflow/roles` — role manifest with configured routes and served
+  effort annotations.
+- `PUT /workflow/roles/:role` — body `{ "routes": [{ "provider": "…", "model": "…", "reasoningEffort"?: "…" }] }`.
+- `GET /workflow/settings` / `PUT /workflow/settings` — `potetoDefault` and
+  optional `budget`.
+- `GET /workflow/presets` — the three child presets.
+- `GET /workflow/sessions/:sessionId/poteto` — session poteto state.
+- `POST /workflow/sessions/:sessionId/poteto` — body `{ "enabled": true|false }`.
+
+## Build
+
+```bash
+npm run build:plugins   # from harness/
+```
+
+The package declares `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`; the
+loader resolves it after the built-in profile bundles, but only when the package
+name is allowlisted.
+
+## Bundled skill content and provenance
+
+`skills/` is static package data copied from the audited upstream commit
+`0d26fc4c`:
+
+- `skills/pstack/` — generated pstack tree (`pstack/skills`), with
+  `make-bot-ui/` removed per audit F-1 and the statechart test corpus/evidence
+  fixtures removed as non-required dev data. `skills/pstack/docs/harness/dsh.md`
+  carries a decaf port note at the top.
+- `skills/vendored/` — the vendored cursor-team-kit subset
+  (`skills/.agents/skills`).
+- `skills/authored/` — the authored project skills (`skills/authored`).
+- `skills/skills-lock.json` — upstream integrity manifest, copied unchanged.
+- `skills/UPSTREAM-LICENSE` — the upstream MIT license notice.
+
+Dropped with reason: `pstack/skills/make-bot-ui/` (audit F-1 mandatory
+exclusion: pipe-to-root-shell instruction), the `playground/` (dev harness), the
+runtime-fetched `agent-browser` stub (audit F-2), the statechart test corpus, and
+upstream docs/guide images. Upstream is never imported at runtime.
+
+## Verification scope
+
+This port has no test files under `plugins/workflow`; the repository test tree is
+`tests/unit` / `tests/integration` (`common/enforce-test-layout`). Tester-owned
+suites exercise a real `PluginLoaderService`, a real server boot with the plugin
+allowlisted, real skill catalog/load/save round-trips, and the real
+role/subagent/read-only paths.

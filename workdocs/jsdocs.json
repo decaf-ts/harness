@@ -14,7 +14,8 @@
   "source": {
     "include": [
       "./src",
-      "./plugins/terminal/src"
+      "./plugins/terminal/src",
+      "./plugins/workflow/src"
     ],
     "exclude": [
       "cli.(ts|js)"

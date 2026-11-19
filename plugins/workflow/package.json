@@ -1,0 +1,51 @@
+{
+  "name": "@decaf-ts/harness-workflow",
+  "version": "0.1.0",
+  "description": "Rigorous agent workflows for the decaf harness: bundled skill filesystems, model routes, roles, subagents, presets, and read-only mode",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bundle": {
+      "types": "./dist/bundle.d.ts",
+      "default": "./dist/bundle.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "bundles": [
+          "./dist/bundle.js"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "0.37.0",
+    "@decaf-ts/db-decorators": "0.21.0",
+    "@decaf-ts/decoration": "0.20.2",
+    "@decaf-ts/decorator-validation": "1.25.0",
+    "@decaf-ts/for-nest": "0.19.0",
+    "@decaf-ts/logging": "0.30.3",
+    "@nestjs/common": "^12.5.1",
+    "reflect-metadata": "^0.2.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "AGPL"
+}
