@@ -19,6 +19,8 @@ plugin allowlist.
   surface lives in `for-angular/src/files` (`@decaf-ts/for-angular/files`).
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
+- Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
+  this package changes.
 
 ## Security invariants (binding, from SAA-2008)
 

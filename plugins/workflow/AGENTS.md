@@ -19,6 +19,8 @@ when the package name is in the plugin allowlist.
   `skills/UPSTREAM-LICENSE` with the content.
 - Never port `make-bot-ui/` (audit F-1). Do not reintroduce the playground or a
   runtime-fetched `agent-browser` skill (audit F-2).
+- Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
+  this package changes.
 
 ## Conventions
 

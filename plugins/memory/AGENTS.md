@@ -22,6 +22,8 @@ allowlist.
   this port.
 - `harness/upstream/plugins/memory/**` is reference-only. Never modify it,
   never import from it, and never reference `upstream/` from shipped code.
+- Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
+  this package changes.
 
 ## Security invariants (binding, from SAA-2049)
 

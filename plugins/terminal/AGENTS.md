@@ -18,6 +18,15 @@ Decaf port of the required capability surface of upstream
   decisions.
 - `src/tools/ask-user-question.tool.ts` — model-facing tool.
 - `src/http/TerminalController.ts` — `/terminal/interactions` routes.
+- `@decaf-ts/for-angular/terminal` (for-angular subpath export, compiled into
+  the client build) — `TerminalSurfaceComponent` (`ngx-decaf-terminal-surface`:
+  pending interactions and decisions), `TerminalQuestionComponent`
+  (`ngx-decaf-terminal-question`: structured questions with options,
+  multi-select, and secret answers), `TerminalApprovalComponent`
+  (`ngx-decaf-terminal-approval`: tool-approval cards), plus the shared
+  `types.ts` interaction contract (`TerminalInteractionKind`,
+  `TerminalInteractionStatus`, question/approval payloads, answers, and
+  decisions).
 
 ## Invariants
 
@@ -35,6 +44,11 @@ Decaf port of the required capability surface of upstream
   provider; an unverified incumbent produces an alert, never a silent
   replacement.
 - The plugin is allowlist-gated. Registration alone must never activate it.
+
+## Boundaries
+
+Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when this
+package changes.
 
 ## Testing
 

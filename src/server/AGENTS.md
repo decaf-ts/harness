@@ -9,7 +9,7 @@ those live in `src/core`. Current state only; no changelog.
 
 | Path | Responsibility |
 |:--|:--|
-| `env.ts` | `HarnessServerEnvironment` — immutable `Environment.accumulate` config grouped as `harness` (`home`, `host`, `port`, `profile`, `llm.provider`, `guard`, `cors.origins`), `persistence` (`adapter`, `root`, `alias`, `watch`), `logging` (`level`, `style`), and `plugins` (`roots`, `enabled`, `disabled`). Runtime overrides use `GROUP__KEY` (`HARNESS__PORT`, `HARNESS__LLM__PROVIDER`, `HARNESS__GUARD`, `HARNESS__CORS__ORIGINS`, `PERSISTENCE__ADAPTER`, `PLUGINS__ROOTS__0`, `PLUGINS__ENABLED__0`). `resolveToolGuardMode()` validates `harness.guard` and throws `ConfigurationError` for unknown values. |
+| `env.ts` | `HarnessServerEnvironment` — immutable `Environment.accumulate` config grouped as `harness` (`home`, `host`, `port`, `profile`, `llm.provider`, `guard`, `cors.origins`), `persistence` (`adapter`, `root`, `alias`, `watch`), `logging` (`level`, `style`), and `plugins` (`roots`, `enabled`, `disabled`, `registries`). Runtime overrides use `GROUP__KEY` (`HARNESS__PORT`, `HARNESS__LLM__PROVIDER`, `HARNESS__GUARD`, `HARNESS__CORS__ORIGINS`, `PERSISTENCE__ADAPTER`, `PLUGINS__ROOTS__0`, `PLUGINS__ENABLED__0`, `PLUGINS__REGISTRIES__0`). `resolveToolGuardMode()` validates `harness.guard` and throws `ConfigurationError` for unknown values. |
 | `module.ts` | `HarnessServerModule` plus `createHarnessServerModule({ decaf, flavour, includeWeb })`. Builds `DecafCoreModule.forRoot` and `getModuleFor(flavour).forRoot(...)`, so generated model controllers snapshot `Adapter.models(flavour)` at build time. Custom controllers and `@service` providers are attached here. |
 | `bootstrap.ts` | `bootstrapHarnessServer(...)` / `startHarnessServer(...)`. Boot order: adapter constructed + initialized (`DecafCoreModule.bootPersistence` → `PersistenceService.boot`), then `Service.boot()`, then session log + server models attached to the same adapter alias, then built-in profile bundles, then installed plugin bundles, then the patch overlay, then Nest is created with the Host-header guard and CORS policy applied. `close()` unwinds plugin and bundle effects and shuts the app down. |
 | `patch.ts` | User overlay at `~/.decaf-harness/harness.patch.json`: append prompt sections, merge settings values, enable/disable plugins. Invalid overlays raise `HarnessError` named `HarnessPatchError` (400). |
@@ -22,7 +22,7 @@ those live in `src/core`. Current state only; no changelog.
 | `controllers/sessions.controller.ts` | `POST /sessions`, `GET /sessions`, `GET /sessions/:id`, `GET /sessions/:id/events`, `POST /sessions/:id/messages`. |
 | `controllers/settings.controller.ts` | `GET /settings`, `PUT /settings`. |
 | `controllers/skills.controller.ts` | `GET /skills`, `POST /skills/:name` (load, or save when `content` is supplied). |
-| `controllers/plugins.controller.ts` | `GET /plugins`, `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. |
+| `controllers/plugins.controller.ts` | `GET /plugins`, `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. Plugin self-management (install/remove/update) is tool-only — the approval-gated `harness_plugins` tool — and has no REST route. |
 | `controllers/events.controller.ts` | `GET /sse/events/stream` and `GET /events/stream` as SSE, with optional `?sessionId=` filter. |
 
 ## Transport security
@@ -86,11 +86,14 @@ those live in `src/core`. Current state only; no changelog.
 
 ## Profiles, bundles, and plugins
 
-- Built-in bundles: `base` (tools, skills provider/tool, prompt tool schemas,
-  workspace/guard sections, agent limit) and `web-app` (enables the SSE bridge
-  and adds the web prompt section). Profiles: `base`, `web` (default). `base`
-  resolves the live guard mode through `resolveToolGuardMode()` so the server
-  environment, not the core default, decides approval behavior.
+- Built-in bundles: `base` (built-in tools, the skills filesystem provider and
+  `skill` tool, the bundled `harness-plugin-creator` skill provider, the skill
+  catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt
+  tool schemas, workspace/guard/source sections, agent limit) and `web-app`
+  (enables the SSE bridge and adds the web prompt section). Profiles: `base`,
+  `web` (default). `base` resolves the live guard mode through
+  `resolveToolGuardMode()` so the server environment, not the core default,
+  decides approval behavior.
 - The SSE controllers are part of the `web-app` surface: under the `base`
   profile `/sse/events/stream` and `/events/stream` are not mounted (404). The
   `SseBridgeService` itself still raises `SseDisabledError` (503) when a caller
@@ -114,6 +117,19 @@ those live in `src/core`. Current state only; no changelog.
   `GET /plugins` reports this as `trustModel: "process"`, and every activation
   or state change emits a structured log line
   (`{plugin, version, directory, bundles}`).
+- The base bundle registers two model-facing plugin tools. `harness_plugins`
+  (only when the loader is booted) exposes `list`, `enable`, `disable`,
+  `install`, `remove`, and `update`; every call is approval-gated
+  (`requiresApproval: true`) because enable/install are trust-boundary changes.
+  `install` places a package under the managed install root
+  (`~/.decaf-harness/plugins`) or an explicit directory without activating it;
+  remote specs are fetched with `npm install`, trying the configured
+  `plugins.registries` in order, and a failed placement rolls back. `remove`
+  refuses built-in packages; `update` reinstalls while preserving the enable
+  state. `harness_inspect` is registered unconditionally and is read-only:
+  capabilities, event channels, session event types, tools, skills, prompt
+  sections, plugin status, and effective configuration with secret-shaped keys
+  redacted. There is no market discovery surface.
 - Plugin bundles receive a `BundleContext` with `effect(disposer)`,
   `registerModel(model)`, the decaf services, and an optional server surface
   (`enableSse`). Plugin model routes exist only if the model was registered

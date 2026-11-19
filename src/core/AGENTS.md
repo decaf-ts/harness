@@ -24,7 +24,9 @@ code lives here and server-only adapters are loaded lazily.
 | `tools/ToolRegistry.ts` | Decaf service `harness-tools`. Reversible `register(tool)` disposers, `configure(...)` guard/workspace settings, `execute(sessionId, batch, limits)` that runs pre-execute, tool body, post-execute, then appends `tool/result` to the session log. |
 | `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
 | `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `catalog()`, `load(name)`, and `save(name, content, layer)` self-update writes with project > custom > user priority and `skills/change` invalidation. |
-| `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. |
+| `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
+| `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. Seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable `skills/catalog-update` event (user-role message carrying the replacement catalog) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
+| `skills/BundledSkillProvider.ts` | Read-only provider over one bundled `SKILL.md` directory shipped with the harness (no `save`, no watcher, immutable package data); serves the first-party `harness-plugin-creator` meta-skill. |
 | `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
 | `errors.ts` | `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`. |
 
@@ -41,6 +43,7 @@ conventions.
 | Tools | `harness-tools` |
 | LLM | `harness-llm` |
 | Skills | `harness-skills` |
+| Skill catalog publisher | `harness-skill-catalog` |
 | Prompts | `harness-prompts` |
 | Agents | `harness-agents` |
 
@@ -72,7 +75,9 @@ values only.
 - `deriveMessages` mirrors the upstream projection: `user/message` carries the
   message directly; `system`/`developer`/`assistant` read `payload.message` and
   skip empty content; `tool/result` reads `payload.message`; other types are
-  trace-only unless a plugin registers them as message-producing.
+  trace-only unless registered as message-producing — the built-in registry
+  marks `skills/catalog-update` as a user-role message, and plugins register
+  their own types via `sessionEventTypes.register(...)`.
 - fs is the default adapter (`./harness/.harness/data`); `initialize({ adapter:
   "ram", alias })` gives tests isolated in-memory persistence.
 
@@ -112,6 +117,22 @@ values only.
   (300); equal ranks keep the first registered provider. `save(...)` writes to
   the requested layer and invalidates the cache, but a higher-priority skill of
   the same name still wins the catalog.
+- Catalog invalidation is mutation-triggered, not only `save()`-driven:
+  `SkillFsProvider` watches each root and covers a not-yet-existing root with a
+  watcher on its nearest existing ancestor (promoted to a root watcher once the
+  root appears), and the base bundle feeds `tools/post-execute` results for
+  `fs_write`/`fs_edit` into `observeMutation(path)`, so a first-time `SKILL.md`
+  created by a tool refreshes the catalog without a restart.
+- `SkillCatalogPublisher` (`harness-skill-catalog`) republishes catalog changes
+  into active conversations: it seeds one SHA-256 digest per active agent
+  session on `agent/created`, and on `skills/change` appends one durable
+  `skills/catalog-update` event per session whose digest changed. The event's
+  user-role message is a `<system-reminder>` carrying the complete replacement
+  catalog; identical catalogs (same name/description/source set) are not
+  republished.
+- `BundledSkillProvider` serves read-only bundled skills (rank 50, custom
+  layer) from the package's `skills/` directory — no `save`, no watcher;
+  bundled content is immutable package data.
 - `SkillFsProvider` roots are `<workspace>/harness/.harness/skills` (project),
   configured custom roots, and `~/.decaf-harness/skills` (user). `SKILL.md`
   frontmatter supplies `name` and `description`; the directory name is the

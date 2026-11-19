@@ -13,7 +13,8 @@ changed conventions. Latest state only; overwrite in place, no changelog.
 
 Authoritative context referenced here, not duplicated:
 
-- Binding decisions: parent plan SAA-1744, document `plan`, rev 3, §0.
+- Binding decisions: parent plan SAA-1744, document `plan`, rev 3, §0 —
+  in-repo at `../workdocs/ai/project/plan.md`.
 - Target module layout: same plan, §1.
 - Per-area decaf detail: `AGENTS.md` (root) plus `src/core/AGENTS.md`,
   `src/server/AGENTS.md`, `src/client/AGENTS.md`.
@@ -30,6 +31,7 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 | Cordis/upstream concept | decaf replacement | Notes |
 |:--|:--|:--|
 | Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.harness.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
+| Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.harness.plugin.bundles` + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
 | Context = service repository; capability via `ctx.<key>` (`ctx.tools`, `ctx.llm`, …) | `HarnessRegistry` capability locator + core `@service("<key>")` wiring | `src/core/registry/HarnessRegistry.ts`; service keys in `src/core/AGENTS.md` |
 | Declarative `inject` dependency resolution | Explicit boot order: adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest (plan §4) | `src/server/bootstrap.ts` |
 | Typed events with five dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/`bail`) | `EventBus` with the same five modes, reversible `register(...)` disposers, `observable(event)` live stream | `src/core/events/EventBus.ts` (plan §3.1); event vocabulary mirrors upstream (`turn/start`, `step/start`, `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*`, `session/event`, …) |
@@ -37,6 +39,14 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 | Loader `!!js` expressions and overlays | `integrations-loader` `ObjectLoader` + JSON patch overlay `~/.decaf-harness/harness.patch.json` + env profile selection | `src/server/patch.ts`, `src/server/env.ts` |
 | Isolated realms / per-plugin contexts (client `script-realm`, `script-realm-iframe`) | **Dropped** — one shared service graph; the OS process is the trust boundary | plan §0.4; trust model in `src/server/AGENTS.md` |
 | `core/scope` per-agent isolated scopes | **Dropped** in the phase-1 port — single registry scope | plan §3.2 anticipated an `AgentScope` wrapper; not shipped |
+
+The decaf plugin manifest is a single field; entrypoint resolution and the
+bundle export shapes are specified in `workdocs/5-HowToUse.md` §Plugins and the
+developer guide in `src/plugins/AGENTS.md`:
+
+| Manifest field | Type | Meaning |
+|:--|:--|:--|
+| `decaf.harness.plugin.bundles` | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
 
 Session persistence and the LLM seam are replaced at the same level:
 
@@ -64,12 +74,13 @@ is dropped (§3).
 | `shell/*` (local shell providers) | `src/core/tools/builtin/shell.tool.ts` | argv allowlist, no shell expansion, per-session cwd, scrubbed environment (`DEFAULT_SHELL_ENV_ALLOWLIST`) |
 | `todo/tool-todo` | `src/core/tools/builtin/todo.tool.ts` | `todo_write`/`todo_read` built-in tools |
 | `web/tool-web`, `web/web-fetch-http` | `src/core/tools/builtin/web-fetch.tool.ts` | Host allowlist; `web-search-deepseek` dropped |
-| `skill/tool-skill`, skill loading | `src/core/skills/` — `SkillRegistryService.ts` (`harness-skills`), `SkillFsProvider.ts`, `tools/builtin/skill.tool.ts` | Project > custom > user priority, `SKILL.md` frontmatter, `/name` invocation, self-update `save()` |
+| `skill/tool-skill`, skill loading | `src/core/skills/` — `SkillRegistryService.ts` (`harness-skills`), `SkillFsProvider.ts`, `SkillCatalogPublisher.ts` (`harness-skill-catalog`), `BundledSkillProvider.ts`, `tools/builtin/skill.tool.ts` | Project > custom > user priority, `SKILL.md` frontmatter, `/name` invocation, self-update `save()`. Catalog invalidation is mutation-triggered: `SkillFsProvider` watches each root, covering a not-yet-existing root with a watcher on its nearest existing ancestor that is promoted once the root appears, and the base bundle observes `tools/post-execute` for `fs_write`/`fs_edit` inside skill roots (`observeMutation`), so a first-time `SKILL.md` written by a tool refreshes the catalog without a restart. `SkillCatalogPublisher` mirrors the upstream available-skills replacement in-session: one SHA-256 catalog digest per active agent session, and a durable `skills/catalog-update` event (user-role message carrying the replacement catalog) whenever the digest changes |
 | `core/system-prompt` | `src/core/prompt/SystemPromptService.ts` (`harness-prompts`) | Ordered sections, dynamic contexts, tool-schema admission/ordering, waterfall assemble |
 | `guard/timeout-policy`, `guard/repeat-tool-reminder` | Guard contract in `src/core/tools/pipeline.ts` (`auto`/`ask`/`never`) | Approval/guard modes only; timeout policy and repeat reminders dropped in phase 1 |
 | `settings/settings` | `src/server/models/settings.model.ts`, `src/server/services/SettingsService.ts` (`harness-settings`) | Decorated model + REST merge instead of settings catalog services |
 | `bundle/sdk-minimal`, profile bundles | `src/plugins/builtin/` — `base.bundle.ts`, `web-app.bundle.ts`, `profiles.ts` | Profiles `base` and `web`; bundles register tools/skills/prompt sections/SSE |
-| `boot/plugin-manager` | `src/plugins/PluginLoaderService.ts` | Root discovery, manifest validation, allowlist-gated activation, reverse unwind on disable |
+| `boot/plugin-manager` | `src/plugins/PluginLoaderService.ts` + `harness_plugins` tool (`src/plugins/tools/harness-plugins.tool.ts`) | Root discovery, manifest validation, allowlist-gated activation, reverse unwind on disable, plus model-facing self-management: `install` (npm spec or local directory, staged placement, manifest re-validation, rollback), `remove` (disable-then-remove, built-ins refused), and `update` (reinstall preserving the enable state) — installation never activates; activation stays allowlist-gated |
+| `extensions/tool-cordis` (`cordis_inspect`) | `harness_inspect` tool (`src/plugins/tools/harness-inspect.tool.ts`) | Read-only runtime snapshot: registered capabilities/services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. Upstream serves a generated cordis API catalog; decaf reads the live registries instead |
 | `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); `api/remote-access`, `api/remotes`, `api/job-controller`, `api/workspace-*`, `api/terminal-controller` dropped |
 | `client/web` shell + `apps/web` (`dsh web`) | `src/client/` — for-angular app shell, pages, transport | Same surface: session sidebar, chat, composer, tool/reasoning rendering, settings drawer (plan §0.5) |
 | `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `@decaf-ts/for-angular/agent` components (extend, don't re-implement) + generic `dsw-*` components in the for-angular agent area + harness pages | plan §0.5/§0.7/§5; settings drawer renders decorated models through the model renderer |
@@ -81,7 +92,47 @@ is dropped (§3).
 | `plan/plan-mode`, `goal`, `schedule`, `preset` | **Dropped** in phase 1 | `todo` tools only |
 | `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-telemetry(-otel)`, `session/session-turn-outline`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | **Dropped** in phase 1 | Session titles are user-provided (`createSession`); projection lives in `SessionLogService.deriveMessages`; working directory is per-session tool config |
 
+### Session event vocabulary
+
+Durable session event names: upstream `SessionEventMap` members (generated
+catalog at `upstream/deepseek/packages/core/session/src/known-event-types.ts`)
+against the decaf built-ins in `src/core/session/models.ts`
+(`BUILTIN_SESSION_EVENT_TYPES`, seeded into the open `sessionEventTypes`
+registry):
+
+| Upstream `SessionEventMap` type | decaf type | `messageRole` / `messageField` |
+|:--|:--|:--|
+| `user/message` | `user/message` | role `user`; `messageField: null` — the payload **is** the message |
+| `system/message` | `system/message` | role `system`; message read from `payload.message` |
+| `developer/message` | `developer/message` | role `developer`; message read from `payload.message` |
+| `assistant/message` | `assistant/message` | role `assistant`; message read from `payload.message` |
+| `tool/call` | `tool/call` | trace-only — no message projection |
+| `tool/result` | `tool/result` | role `tool`; message read from `payload.message` |
+| `turn/start`, `turn/end`, `step/start`, `step/end`, `request/header`, `request/context` | same names | trace-only |
+| `tool-skill` available-skills replacement (upstream per-step pre-check) | `skills/catalog-update` | role `user`; message read from `payload.message` — the payload also carries the catalog, its SHA-256 digest, and the registry revision; appended mid-session by `SkillCatalogPublisher` when the catalog digest changes |
+| `model/selection` | derived model-selection snapshot on `Agent` (`LlmSelector` env resolution) — not a session event type | — |
+| `approval/asked`, `approval/decided`, `approval/policy` | plugin session events `terminal/question` / `terminal/approval` / `terminal/answer` / `terminal/decision` plus the guard pipeline (§4.1) | — |
+| `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed`, and the upstream-only groups (`compaction/*`, `feedback/*`, `goal/*`, `hook/*`, `image/offload`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `tool/ptc-*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `agent/inbox/spliced`, `command/*`, `deliverables/presented`, `session-log-deepseek/delivery-accepted`) | **Dropped** with their upstream areas (§2 rows, §3) | — |
+
+Semantics: a decaf definition may declare `messageRole` (the LLM role the event
+projects as in `deriveMessages`) and `messageField` (where the message object
+lives in the payload; `null` means the payload itself is the message; default
+is `message`). The registry is open and advisory: `append` accepts any type
+(unregistered types log a debug note), while a registered definition drives
+projection — a plugin registers its own type via the reversible
+`sessionEventTypes.register(...)` to make it message-producing. Live,
+non-durable channels are EventBus-only, with the same five dispatch modes as
+upstream (§1): `agent/pre-step`, `agent/request`, `agent/turn-stopping`,
+`llm/stream`, `tools/pre-execute`, `tools/post-execute`,
+`system-prompt/assemble`, `system-prompt/change`,
+`registry/capability-registered`, `skills/change`, `session/created`,
+`session/updated`, and the `session/event` broadcast.
+
 ## 3. Dropped wholesale (out of phase-1 scope)
+
+This section covers `upstream/deepseek/packages` groups; third-party plugins
+under `upstream/plugins/` are tracked in §4.1 (vendored pins in
+`UPSTREAM_REFS.md`).
 
 Upstream areas with no decaf counterpart in this port: `desktop`,
 `desktop-host`, `desktop-publisher`, `plugin-market-generator` apps; `sandbox`,
@@ -103,7 +154,7 @@ recorded above.
 | decaf addition | Why |
 |:--|:--|
 | Core `@service(...)` decoration + trailing contextual args resolved via `logCtx(...)` on every public/protected service method (plan §0.8) | decaf service convention; replaces Cordis context-scoped logging |
-| `src/core/errors.ts` decaf `BaseError` hierarchy — `HarnessError`, `SessionNotFoundError`, `ToolExecutionError`, `LlmServiceError`, `PluginLoadError` (plan §3.9) | Mandatory decaf error standards: no raw `Error`, no `console.*` |
+| `src/core/errors.ts` decaf `BaseError` hierarchy — `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError` (500), `LlmServiceError` (503, `ConnectionError`), `PluginLoadError` (500), plus the `asHarnessError` normalizer (plan §3.9) | Mandatory decaf error standards: no raw `Error`, no `console.*`. Upstream mapping: upstream typed/coded `HarnessError` failures → `HarnessError`/`ToolExecutionError`; missing session lookups → `SessionNotFoundError` (404); provider connectivity failures → `LlmServiceError` (503); manifest parsing, entrypoint resolution, and bundle-registration failures → `PluginLoadError`; `asHarnessError` wraps everything else at service boundaries so no raw `Error` escapes |
 | `ClientBasedService` LLM seam (plan §0.2) | decaf `Adapter`s are persistence-only; the LLM connection is a service that owns an HTTP client |
 | `MockLlmService` as a product offline provider (plan §3.5) | Deterministic offline LLM drives e2e agent loops without network; a real implementation of the seam, not a test double |
 | for-nest `FromModelController` dynamic model routes (plan §4) | Plugin-registered models get REST routes from decoration; upstream requires hand-written BFF controllers per model |
@@ -111,14 +162,37 @@ recorded above.
 | `Environment.accumulate` config with `GROUP__KEY` runtime overrides (plan §0.6) | decaf environment convention; immutable at runtime |
 | `@decaf-ts/utils/tests` reported-test helpers + no-mock testing (plan §0.13) | Real adapters, real subprocesses, real loopback HTTP servers preferred over mocks |
 | Port-internal hardening (SAA-1847, in flight at this writing): allowlist-only plugin boot activation, Origin/Host write mediation + JSON content-type enforcement, activation audit log | Transport/plugin security hardening recorded at plan level; allowlist gating and Origin/Host mediation are in the tree (`PluginLoaderService.ts`, `bootstrap.ts`), the activation audit log lands with SAA-1847 — reflect its final state here once it does |
+| Bundled `harness-plugin-creator` meta-skill served by `BundledSkillProvider` (`harness-bundled`, rank 50, read-only, no watcher/no `save`) from `skills/harness-plugin-creator/SKILL.md` | First-party package data that teaches the model to author and register new harness plugins (manifest contract, bundle API, trust model); bundled skills are immutable, so provider changes ship with the package. Upstream conveys equivalent guidance through its market/plugin-manager UX instead of a skill |
+| `harness:source` prompt section (order `-940`) exposing the harness source checkout via `HARNESS__SOURCE__ROOT` (default `process.cwd()`) | Tells the model where the harness's own source lives so self-build tasks can read it. The value is resolved at read time from the process environment and never accumulated into the shared `Environment` — merging a `harness` group would clobber the sibling `tools`/`llm` config |
+| Read-only inspection surfaces: `EventBus.listChannels(...)`, `SystemPromptService.listSections(...)`, `AgentLoopService.sessionIds(...)` | Backing methods for `harness_inspect` and `SkillCatalogPublisher`; each is a live-registry snapshot, not a generated catalog |
+
+Deliberate self-build parity gaps recorded with the self-management work
+(SAA-2097): upstream `plugin-market` discovery is **not** implemented — market
+or registry browsing needs an explicit user decision before any such surface
+ships; the dynamic vm-based plugin runner stays **dropped** for security (§1
+isolated-realms row — bundles run in-process, so remote code activation is a
+trust decision gated by the tool guard, not sandboxed); plugin configuration
+cards are schema-projected read-only renderings of the decorated models
+(`ngx-decaf-model-renderer`) while the `PUT …/settings` routes exist — no UI
+write-back or revision-conflict handling is wired yet; upstream's generated
+capability catalogs (tool/config catalog generators) are replaced by live reads
+(`harness_inspect`, `GET /skills`); upstream skill-source pinning connectors are
+replaced by static vendoring plus `skills-lock.json` (workflow skills); upstream
+`skill/tool-workspace-dependencies` (desktop runtime payload query) and the
+desktop self-updater remain dropped (§3 and the §4.1 terminal row).
 
 ## 4.1 Third-party plugin ports
 
-Third-party plugins are vendored under `upstream/plugins/` (reference-only) and
-ported, one audit gate at a time, to harness-internal packages under
-`plugins/<name>/`. The audit verdict for each plugin defines the required
-surface; the port is named after the plugin and loaded by
-`PluginLoaderService`.
+Third-party plugins are vendored under `upstream/plugins/` (reference-only;
+pins in `UPSTREAM_REFS.md`) and ported, one audit gate at a time, to
+harness-internal packages under `plugins/<name>/`. The audit verdict for each
+plugin defines the required surface; the port is named after the plugin and
+loaded by `PluginLoaderService`. Inventory: `terminal`, `workflow`, `files`,
+`gen-ui`, `memory`, and `modlens` are ported below; `sidebar` is vendored but
+**NOT ported** — its capability is a client workbench UI (a per-conversation
+side column of file tree, editor, workspace changes, tasks, and side chat)
+absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
+`plugins/` ports it.
 
 ### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.1
 
@@ -309,22 +383,34 @@ pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
 
 ## 5. Upstream-independence invariants
 
-- No file under `src/**` references `upstream/deepseek` — verify with
-  `grep -rn "upstream/deepseek" src/` (must return zero matches).
+- No file under `src/**` references any vendored upstream tree — verify with
+  `grep -rn "upstream/" src/ --include="*.ts"` (must return zero matches).
+- No shipped code under `plugins/**` imports or reads the vendored trees —
+  verify with `grep -rn "upstream/" plugins/*/src plugins/*/skills
+  plugins/*/package.json` (must return zero matches); each port's
+  `plugins/<name>/AGENTS.md` restates the rule locally.
 - Theme tokens and assets are copies, never imports (plan §0.10).
 - `workdocs/comparison/compare.mjs` treats upstream as an optional external
   reference app and skips gracefully when absent; it lives outside the
   published package (plan §5.5).
-- The vendored upstream stays at its own pinned git checkout with a clean
-  status: `git -C upstream/deepseek status --porcelain` must return empty.
-  Current pin: commit `2e39e70496aa02986ca6a820c5d497e816b69d7e`.
+- The vendored upstream stays at its own pinned git checkouts with clean
+  status. `UPSTREAM_REFS.md` is the canonical pin record: it lists all eight
+  vendored repositories (`upstream/deepseek` plus the seven trees under
+  `upstream/plugins/`) with origin, pinned commit, HEAD subject, and port
+  status, and holds the refresh procedure — fresh-checkout re-vendoring, pin
+  re-resolution on every harness port update with this §5 pin updated in the
+  same change, and `git -C upstream/<repo> status --porcelain` empty for every
+  repo. Current `upstream/deepseek` pin: commit
+  `2e39e70496aa02986ca6a820c5d497e816b69d7e`.
 - Upstream is never a runtime, build, or publish input; the user deletes it
   after delivery at their discretion.
 
 ## 6. Updating parity when upstream changes
 
 1. Re-vendor the new upstream deepseek version as a fresh git checkout under
-   `upstream/deepseek` — never edit the vendored tree in place.
+   `upstream/deepseek` — never edit the vendored tree in place. Re-resolve
+   every vendored pin per `UPSTREAM_REFS.md` and update that file plus the §5
+   pin in the same change (pins must always be current).
 2. Diff the upstream commits for the areas in the §1/§2 tables.
 3. For each changed upstream area, use its row's decaf column to locate the
    files/services that must be reconciled; the "what replaced what" notes and

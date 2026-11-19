@@ -67,6 +67,18 @@ architecture and rules only — no history.
   `harness/upstream/deepseek`. Theme files and assets are copies, not imports.
   Upstream is only an optional reference app for `workdocs/comparison/`.
 
+## Plugin UI
+
+Plugin UI is compiled into the client build, never runtime-loaded: a plugin
+ships Angular components as a `@decaf-ts/for-angular/<name>` subpath export
+(`@decaf-ts/for-angular/terminal`, `/files`, `/gen-ui`) that the client imports
+at build time. Anything rendered dynamically must be pinned in
+`app/dynamic-components.ts` through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, or
+production tree-shaking drops the self-registering `@Dynamic()` constructors
+and the renderer's component map. The generic model-emitted UI path is the
+genui fence renderer (`@decaf-ts/for-angular/gen-ui`), which renders fenced
+specs inside the transcript without per-plugin client code.
+
 ## Transport contract
 
 - `HarnessAgentChatTransport` implements for-angular's `AgentChatTransport`
