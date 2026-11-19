@@ -82,6 +82,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   terminal/    dsh-tui capability port: user questions, approvals, web surface
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   files/       dsh-at-file capability port: bounded workspace path search and @path references (no file content)
+  gen-ui/      dsh-genui capability port: dsh-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
 tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
@@ -102,7 +103,7 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - `npm run build` / `npm run build:prod`
 - `npm run build:plugins` — builds the `plugins/*` npm-workspace packages
   (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`,
-  `@decaf-ts/harness-files`); required
+  `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`); required
   before booting with a plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
 - `npm run lint`

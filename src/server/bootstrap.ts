@@ -315,7 +315,11 @@ export async function bootstrapHarnessServer(
   options: HarnessBootstrapOptions = {}
 ): Promise<HarnessServer> {
   const log = Logging.for("HarnessServerBootstrap");
-  const context = new Context();
+  // Bundles forward this context into runtime service calls that resolve a
+  // context through `Service.context` with `allowCreate = true`, which reads
+  // the `operation` flag. Seed it so an operation-less context cannot throw
+  // `Key operation does not exist in accumulator` from a plugin handler.
+  const context = new Context().accumulate({ operation: "plugin" });
   const adapterKind: HarnessPersistenceAdapter =
     options.persistence?.adapter ?? env.persistence.adapter;
   const root = options.persistence?.root ?? resolvePersistenceRoot();

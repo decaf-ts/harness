@@ -29,7 +29,7 @@
     "set-git-auth": "decaf utils credentials git-helper",
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
     "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
-    "build:plugins": "npm --workspace @decaf-ts/harness-terminal run build && npm --workspace @decaf-ts/harness-workflow run build && npm --workspace @decaf-ts/harness-files run build",
+    "build:plugins": "npm --workspace @decaf-ts/harness-terminal run build && npm --workspace @decaf-ts/harness-workflow run build && npm --workspace @decaf-ts/harness-files run build && npm --workspace @decaf-ts/harness-genui run build",
     "build": "build-scripts --dev",
     "build:prod": "build-scripts --prod",
     "test": "npm run test:all",

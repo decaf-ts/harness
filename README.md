@@ -38,7 +38,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`, `files`) |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`, `files`, `gen-ui`) |
 
 ## Design principles
 
@@ -105,7 +105,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`) into their `dist/` bundles; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`) into their `dist/` bundles; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -246,14 +246,18 @@ With the default `web` profile the server exposes:
 | `/workflow/sessions/:id/poteto` | `GET` / `POST` | Read / set the session poteto state, body `{ "enabled": true\|false }` (workflow plugin) |
 | `/files/search` | `GET` | Bounded workspace index: `{ files, truncated }`; optional `?sessionId=` must exist (files plugin) |
 | `/files/settings` | `GET` / `PUT` | Read / update one files-settings field, body `{ "field": "...", "value": ... }` (files plugin) |
+| `/genui/actions` | `POST` | Relay a rendered-component action back to the model as a `[genui-action]` user message (gen-ui plugin) |
+| `/genui/assets/:file` | `GET` | Lazy renderer engine bundles, ETag / `?rev=` revalidation (gen-ui plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
 
 The `/terminal/interactions` routes exist only while the terminal plugin is
 enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
 `/workflow/*` routes exist only while the workflow plugin is enabled (see
-[Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow)); the
-`/files/*` routes exist only while the files plugin is enabled (see
-[Shipped plugin: `@decaf-ts/harness-files`](#shipped-plugin-decaf-ts-harness-files)).
+[Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow));
+the `/files/*` routes exist only while the files plugin is enabled (see
+[Shipped plugin: `@decaf-ts/harness-files`](#shipped-plugin-decaf-ts-harness-files));
+the `/genui/*` routes exist only while the gen-ui plugin is enabled (see
+[Shipped plugin: `@decaf-ts/harness-genui`](#shipped-plugin-decaf-ts-harness-genui)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
@@ -450,8 +454,10 @@ Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
-The harness ships three plugin packages under `plugins/*` (npm workspaces
-built by `npm run build:plugins`). The first is `@decaf-ts/harness-terminal`, the
+The harness ships four plugin packages under `plugins/*` (npm workspaces built
+by `npm run build:plugins`): `@decaf-ts/harness-terminal`,
+`@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, and
+`@decaf-ts/harness-genui`. The first is `@decaf-ts/harness-terminal`, the
 capability-surface port of the upstream `dsh-tui` terminal front-door (audit
 `SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
 `plugins/terminal/README.md`). It adds three seams:
@@ -588,10 +594,6 @@ Plugin behavior is configured with `Environment.accumulate` under `WORKFLOW__…
 | `WORKFLOW__READONLY__WRITE_TOOLS` | *(empty)* | Extra write-capable tool names, comma-separated. |
 | `WORKFLOW__SURFACE__ENABLED` | `true` | Mount the `/workflow` HTTP surface. |
 
-### Patch overlay
-
-At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
-
 ### Shipped plugin: `@decaf-ts/harness-files`
 
 `@decaf-ts/harness-files` is the capability-surface port of the upstream
@@ -637,6 +639,84 @@ node server.mjs
 The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
 lives in the `@decaf-ts/for-angular/files` entry point; it wraps the existing
 `ngx-decaf-chat-composer` rather than forking it.
+
+### Shipped plugin: `@decaf-ts/harness-genui`
+
+`@decaf-ts/harness-genui` is the capability-surface port of the upstream
+`@changfenhuang/dsh-genui` 0.16.0 plugin (audit `SAA-2026`, verdict CLEAN with
+five LOW/INFO advisories, audited HEAD `90c3617`; the upstream→decaf map lives
+in `PARITY.md` §4.1 (`gen-ui` subsection), package docs in
+`plugins/gen-ui/README.md`). It gives the model a declarative inline-UI
+channel, all registered as reversible bundle effects:
+
+- **The `dsh-ui` fence** — the model writes a fenced block labeled `dsh-ui`
+  whose body is a JSON component tree. Two prompt sections teach and constrain
+  the format: `genui:fence` (order `900`, full or `minimal` depth, `false`
+  disables the fence channel) and `genui:reference` (order `901`, static quick
+  reference). The bundled `genui` skill ships under `plugins/gen-ui/skills/genui`
+  and outranks project (`100`), custom (`200`), and user (`300`) skills of the
+  same name with rank `50`.
+- **Model tools** — `render_ui` renders a spec in the tool row and returns the
+  repaired spec through `meta.presentationMeta`; `validate_dsh_ui` is a pure
+  pre-flight check that answers with the `[genui-validation]` protocol block,
+  including `validated_json`/`repaired_json`. Every spec runs through the ported
+  guard pipeline first — the security core: component and URL allowlists
+  (`safeHref` https/mailto, `safeMediaSrc` http(s)/relative), secret-field
+  invariants, and resource limits (200 nodes, depth 8).
+- **Fence repair loop** — when a turn's final fence cannot render,
+  `GenuiFenceFeedbackService` (on the emit-only `agent/turn-stopping` boundary)
+  records a durable `genui/fence-repair` event and enqueues one serialized
+  repair turn on the same session — the model re-enters through the ordinary
+  turn seam instead of the current turn. Caps: two consecutive corrections per
+  repair sequence, one correction per fence body per sequence.
+- **Action loop** — `POST /genui/actions` (`GenuiController` +
+  `GenuiActionService`) is the single intake for rendered-component
+  interactions. The 16 KiB-capped `{ sessionId, name, payload }` body is
+  validated, appended as a durable `genui/action` event with plugin provenance,
+  and enqueued through the session API as `[genui-action] <name> <payload>` —
+  the same serialized seam the composer uses, so the model receives it as
+  ordinary user input with provenance.
+- **Lazy engine assets** — `GET /genui/assets/:file?rev=…` serves the heavy
+  renderer engines (`mermaid`, `echarts`, `three`, `maplibre`) as flat `.js`
+  files from the plugin package with sha1 ETags, `If-None-Match` revalidation,
+  an explicit JavaScript content type, and `X-Content-Type-Options: nosniff`
+  (audit A-2).
+
+The browser renderer ships separately as the `@decaf-ts/for-angular/gen-ui`
+subpath export (sources in the sibling `for-angular` module, see
+[Requirements](#requirements)): it renders the repaired spec from a `dsh-ui`
+fence or a `render_ui` tool row (`ngx-decaf-genui-fence` /
+`ngx-decaf-genui-block`), displays each action's provenance (audit A-4/A-5),
+and relays interactions back to `POST /genui/actions`. Heavy engines are not
+bundled there; they are fetched lazily from the asset route above.
+
+Activation is allowlist-only, like every plugin:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-genui \
+HARNESS__LLM__PROVIDER=mock \
+node server.mjs
+```
+
+Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
+(built-in defaults; every capability can be switched off independently):
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `GENUI__FENCE__SECTION` | `full` | Fence prompt depth: `full`, `minimal`, or `false` (disables the fence section and fence tools). |
+| `GENUI__FENCE__FEEDBACK` | `true` | Enqueue one repair turn when a turn's final fence cannot render. |
+| `GENUI__TOOLS__RENDER_UI` | `true` | Register `render_ui`. |
+| `GENUI__TOOLS__VALIDATE` | `true` | Register `validate_dsh_ui`. |
+| `GENUI__ACTIONS__ENABLED` | `true` | Accept `POST /genui/actions` and relay actions. |
+| `GENUI__ASSETS__ENABLED` | `true` | Serve lazy engine assets. |
+| `GENUI__ASSETS__DIRECTORY` | `dist/assets` | Flat `.js` asset directory inside the plugin package. |
+| `GENUI__SURFACE__ENABLED` | `true` | Register the `/genui` controller. |
+
+### Patch overlay
+
+At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
 
 ## Profiles and bundles
 

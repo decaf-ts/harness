@@ -1,0 +1,150 @@
+import {
+  completeFenceJson,
+  repairFenceJson,
+  trimToBalancedRoot,
+} from "../../../../plugins/gen-ui/src/shared/fence-repair.js";
+import {
+  isGenuiFenceLanguage,
+  normalizeFenceLanguage,
+} from "../../../../plugins/gen-ui/src/shared/fence-language.js";
+import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve.js";
+import { mergePanelSpecs } from "../../../../plugins/gen-ui/src/shared/panel-merge.js";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
+
+const text = (content: string) => ({ type: "text", content });
+
+describe("fence JSON repair", () => {
+  it("removes a trailing comma before a closer", () => {
+    const repaired = repairFenceJson('{"items":[{"type":"text","content":"hi"},]}');
+    expect(repaired).not.toBeNull();
+    expect(repaired?.repairs).toBeGreaterThanOrEqual(1);
+    expect(JSON.parse(repaired!.text)).toEqual({ items: [text("hi")] });
+  });
+
+  it("completes an unterminated string and its missing closers", () => {
+    const repaired = completeFenceJson('{"items":[{"type":"text","content":"hi');
+    expect(repaired).not.toBeNull();
+    expect(repaired?.repairs).toBeGreaterThanOrEqual(1);
+    expect(JSON.parse(repaired!.text)).toEqual({ items: [text("hi")] });
+  });
+
+  it("completes a body with a missing value terminator", () => {
+    const repaired = completeFenceJson('{"items":[{"type":"text","content":"hi"}]');
+    expect(repaired).not.toBeNull();
+    expect(JSON.parse(repaired!.text)).toEqual({ items: [text("hi")] });
+  });
+
+  it("reports text outside the adopted JSON root instead of discarding it", () => {
+    const raw = '{"items":[]} leaked trailing prose';
+    const completed = completeFenceJson(raw);
+    expect(completed?.unconsumedText).toBe(" leaked trailing prose");
+    expect(completed?.text).toBe('{"items":[]}');
+  });
+
+  it("trims a balanced root out of a fenced body", () => {
+    expect(trimToBalancedRoot('{"items":[]} trailing')).toBe('{"items":[]}');
+    expect(trimToBalancedRoot('{"items":[]}')).toBeNull();
+  });
+
+  it("returns null when the body is already valid", () => {
+    expect(repairFenceJson('{"items":[]}')).toBeNull();
+    expect(completeFenceJson('{"items":[]}')).toBeNull();
+  });
+});
+
+describe("fence language normalization", () => {
+  it("accepts dsh-ui in any case and with trailing punctuation", () => {
+    expect(isGenuiFenceLanguage("dsh-ui")).toBe(true);
+    expect(isGenuiFenceLanguage(" DSH-UI ")).toBe(true);
+    expect(isGenuiFenceLanguage("dsh-ui>")).toBe(true);
+    expect(isGenuiFenceLanguage("dsh-ui`")).toBe(true);
+    expect(isGenuiFenceLanguage("dsh-ui,")).toBe(true);
+  });
+
+  it("rejects lookalike and missing language tags", () => {
+    expect(isGenuiFenceLanguage("dsh-ui-something")).toBe(false);
+    expect(isGenuiFenceLanguage("dshui")).toBe(false);
+    expect(isGenuiFenceLanguage("ds-ui")).toBe(false);
+    expect(isGenuiFenceLanguage(null)).toBe(false);
+    expect(isGenuiFenceLanguage(undefined)).toBe(false);
+  });
+
+  it("normalizes to the canonical tag only when it is a genui fence", () => {
+    expect(normalizeFenceLanguage("DSH-UI>")).toBe("dsh-ui");
+    expect(normalizeFenceLanguage("typescript")).toBe("typescript");
+  });
+});
+
+describe("resolveFence", () => {
+  it("returns the guarded spec for a renderable body", () => {
+    const resolution = resolveFence('{"items":[{"type":"text","content":"ok"}]}', { settled: true });
+    expect(resolution.spec).not.toBeNull();
+    expect(resolution.value).toEqual({ items: [text("ok")] });
+    expect(resolution.unconsumedText).toBeUndefined();
+  });
+
+  it("keeps trailing content visible instead of rendering only a prefix", () => {
+    const resolution = resolveFence('{"items":[{"type":"text","content":"ok"}]} and then text', {
+      settled: true,
+    });
+    expect(resolution.spec).toBeNull();
+    expect(resolution.unconsumedText).toBe(" and then text");
+  });
+
+  it("returns a null spec for an unreparable body", () => {
+    const resolution = resolveFence("{not json", { settled: true });
+    expect(resolution.spec).toBeNull();
+    expect(resolution.value).toBeNull();
+    expect(resolution.processed).toBeNull();
+  });
+});
+
+describe("panel merge", () => {
+  const spec = (items: any[], extra: Record<string, unknown> = {}): GenuiSpec =>
+    ({ items, ...extra } as GenuiSpec);
+
+  it("returns the next spec when there is nothing to merge into", () => {
+    const next = spec([text("a")]);
+    expect(mergePanelSpecs(null, next)).toBe(next);
+  });
+
+  it("appends plain item lists and keeps the previous title", () => {
+    const merged = mergePanelSpecs(
+      spec([text("a")], { title: "Panel" }),
+      spec([text("b")], { title: "Ignored" })
+    );
+    expect(merged.title).toBe("Panel");
+    expect(merged.items).toEqual([text("a"), text("b")]);
+  });
+
+  it("merges tabs by label and adds new labels", () => {
+    const merged = mergePanelSpecs(
+      spec([{ type: "tabs", tabs: [{ label: "One", items: [text("a")] }] }]),
+      spec([
+        {
+          type: "tabs",
+          tabs: [
+            { label: "One", items: [text("b")] },
+            { label: "Two", items: [text("c")] },
+          ],
+        },
+      ])
+    );
+    const tabs = merged.items[0] as { type: string; tabs: Array<{ label: string; items: unknown[] }> };
+    expect(tabs.type).toBe("tabs");
+    expect(tabs.tabs.map((tab) => tab.label)).toEqual(["One", "Two"]);
+    expect(tabs.tabs[0].items).toEqual([text("a"), text("b")]);
+    expect(tabs.tabs[1].items).toEqual([text("c")]);
+  });
+
+  it("concatenates computed definitions", () => {
+    const merged = mergePanelSpecs(
+      spec([text("a")], { computed: [{ id: "x", expr: "1" }] }),
+      spec([text("b")], { computed: [{ id: "y", expr: "2" }] })
+    );
+    expect(merged.computed).toEqual([
+      { id: "x", expr: "1" },
+      { id: "y", expr: "2" },
+    ]);
+  });
+});
