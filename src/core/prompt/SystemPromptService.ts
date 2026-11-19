@@ -640,6 +640,26 @@ export class SystemPromptService extends Service {
   }
 
   /**
+   * @description Snapshot the registered prompt sections
+   * @summary Read-only inspection surface used by `harness_inspect`. Returns
+   * the section names and sort keys in render order without evaluating any text
+   * provider.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Array<Object>} the section name and order pairs.
+   * @category Prompt
+   */
+  listSections(
+    ...args: MaybeContextualArg<any>
+  ): Array<{ name: string; order: number }> {
+    const { log } = this.logCtx(withHarnessContext(args), this.listSections);
+    const sections = [...this.sections.values()]
+      .sort(compareSections)
+      .map((section) => ({ name: section.name, order: section.order }));
+    log.debug(`Listing ${sections.length} prompt section(s)`);
+    return sections;
+  }
+
+  /**
    * @description Whether a tool name passes the current admission set
    * @summary Returns `true` when no admission set is configured, otherwise
    * whether the set contains the name. This check is also applied by

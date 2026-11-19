@@ -73,6 +73,7 @@ export interface HarnessServerEnvironmentShape {
     roots: string[];
     enabled: string[];
     disabled: string[];
+    registries: string[];
   };
 }
 
@@ -124,6 +125,7 @@ export const HarnessServerEnvironment =
       roots: [],
       enabled: [],
       disabled: [],
+      registries: [],
     },
   });
 

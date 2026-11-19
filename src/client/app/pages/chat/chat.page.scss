@@ -57,6 +57,43 @@
   background: var(--dsw-alias-bg-base);
 }
 
+.harness-chat-page__composer--files {
+  display: flex;
+  justify-content: center;
+  padding: 0 24px 10px;
+}
+
+.harness-composer {
+  --gx-border-soft: var(--dsw-alias-border-l3);
+  --gx-surface: transparent;
+  --gx-surface-wash: var(--dsw-alias-interactive-bg-hover);
+  --gx-teal-focus: var(--dsw-alias-state-business-primary);
+  --gx-teal-focus-strong: var(--dsw-alias-state-business-primary);
+  --gx-teal-fg: var(--dsw-alias-label-primary);
+  --gx-teal-strong: var(--dsw-alias-button-primary-hover);
+  --gx-text-strong: var(--dsw-alias-label-primary);
+  --gx-text-muted: var(--dsw-alias-label-tertiary);
+  --gx-danger-fg: var(--dsw-alias-state-error-primary);
+  --gx-danger-wash: var(--dsw-alias-interactive-bg-hover-danger);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  padding: 8px 16px 12px;
+  border-radius: var(--dsw-radius-panel);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-soft);
+}
+
+.harness-composer__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
 /* Flatten the generic chat card into the harness surface. */
 :host ::ng-deep .agent-chat {
   --gx-surface: var(--dsw-alias-bg-base);

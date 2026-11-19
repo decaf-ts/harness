@@ -410,6 +410,21 @@ export class AgentLoopService extends Service {
   }
 
   /**
+   * @description List the sessions that currently have an agent
+   * @summary Returns a snapshot of the cached agent sessions. The catalog
+   * publisher uses it to target every active conversation when skills change.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Array<string>} the active session ids.
+   * @method
+   */
+  sessionIds(...args: MaybeContextualArg<any>): string[] {
+    const { log } = this.logCtx(withHarnessContext(args), this.sessionIds);
+    const ids = [...this.agents.keys()];
+    log.debug(`Listing ${ids.length} active agent session(s)`);
+    return ids;
+  }
+
+  /**
    * @description Report the lifecycle state of a session's agent
    * @param {string} sessionId - the session to inspect.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.

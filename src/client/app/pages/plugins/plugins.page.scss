@@ -54,6 +54,18 @@
   box-shadow: var(--dsw-elevation-soft);
 }
 
+.harness-card--config {
+  grid-column: 1 / -1;
+}
+
+.harness-card__title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
 .harness-card__actions {
   display: flex;
   justify-content: flex-end;

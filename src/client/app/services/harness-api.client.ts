@@ -55,6 +55,22 @@ export interface HarnessSettingsDocument {
   updatedAt: string | Date;
 }
 
+/** Files plugin settings as returned by `GET /files/settings`. */
+export interface HarnessFilesSettings {
+  enabled: boolean;
+  ignoreFiles: Array<any>;
+  ignoreFilesConfigured?: boolean;
+  workspaceIgnoreFiles: Array<any>;
+  ignorePastedMentions?: boolean;
+}
+
+/** Workflow preferences as returned by `GET /workflow/settings`. */
+export interface HarnessWorkflowPreferences {
+  potetoDefault: boolean;
+  budget?: string;
+  updatedAt: number;
+}
+
 /** A parsed live harness SSE frame. */
 export interface HarnessSseFrame {
   channel: string;
@@ -179,6 +195,16 @@ export class HarnessApiClient {
   /** List the merged skill catalog. */
   async skills(): Promise<HarnessSkillSummary[]> {
     return this.request<HarnessSkillSummary[]>("GET", "/skills");
+  }
+
+  /** Read the resolved files plugin settings. */
+  async filesSettings(): Promise<HarnessFilesSettings> {
+    return this.request<HarnessFilesSettings>("GET", "/files/settings");
+  }
+
+  /** Read the persisted workflow preferences. */
+  async workflowPreferences(): Promise<HarnessWorkflowPreferences> {
+    return this.request<HarnessWorkflowPreferences>("GET", "/workflow/settings");
   }
 
   /** List the pending terminal interactions, optionally for one session. */

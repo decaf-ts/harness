@@ -20,20 +20,43 @@
     }
   </div>
 
-  <ngx-decaf-dsw-composer-shell
-    class="harness-chat-page__composer"
-    [value]="chat()?.draft() ?? ''"
-    [running]="chat()?.running() ?? false"
-    [showPermissions]="false"
-    (valueChange)="chat()?.onDraftInput($event)"
-    (send)="send($event)"
-    (stop)="stop()"
-    (slashQuery)="chat()?.onSlashQuery($event)"
-  >
-    <ngx-decaf-chat-attachment-input
-      dswComposerTools
-      [disabled]="chat()?.running() ?? false"
-      (filesSelected)="onFilesSelected($event)"
-    />
-  </ngx-decaf-dsw-composer-shell>
+  @if (filesSurface() === true) {
+    <div class="harness-chat-page__composer harness-chat-page__composer--files">
+      <div class="harness-composer">
+        <ngx-decaf-at-file-composer
+          [value]="chat()?.draft() ?? ''"
+          [sessionId]="sessionId()"
+          [running]="chat()?.running() ?? false"
+          [placeholder]="'harness.composer.placeholder' | translate"
+          (valueChange)="chat()?.onDraftInput($event)"
+          (send)="send($event)"
+          (stop)="stop()"
+        />
+        <div class="harness-composer__tools">
+          <ngx-decaf-chat-attachment-input
+            [disabled]="chat()?.running() ?? false"
+            (filesSelected)="onFilesSelected($event)"
+          />
+        </div>
+      </div>
+    </div>
+  } @else {
+    <ngx-decaf-dsw-composer-shell
+      class="harness-chat-page__composer"
+      [value]="chat()?.draft() ?? ''"
+      [running]="chat()?.running() ?? false"
+      [placeholder]="'harness.composer.placeholder' | translate"
+      [showPermissions]="false"
+      (valueChange)="chat()?.onDraftInput($event)"
+      (send)="send($event)"
+      (stop)="stop()"
+      (slashQuery)="chat()?.onSlashQuery($event)"
+    >
+      <ngx-decaf-chat-attachment-input
+        dswComposerTools
+        [disabled]="chat()?.running() ?? false"
+        (filesSelected)="onFilesSelected($event)"
+      />
+    </ngx-decaf-dsw-composer-shell>
+  }
 </section>

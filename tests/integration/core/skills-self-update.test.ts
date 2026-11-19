@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
@@ -10,6 +10,7 @@ import {
   removeDir,
   submitReport,
   tempDir,
+  waitFor,
 } from "../../unit/core/tools/support";
 
 describe("integration: skills self-update through a real filesystem provider", () => {
@@ -81,6 +82,62 @@ describe("integration: skills self-update through a real filesystem provider", (
         status: 200,
         data: { catalog },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - a first-time skill directory created after registration refreshes the catalog without save()",
+    async () => {
+      const report = newReport();
+      const lateRoot = join(base, "late-project");
+      disposeProvider?.();
+      disposeProvider = undefined;
+      const provider = new SkillFsProvider({
+        projectRoots: [lateRoot],
+        customRoots: [],
+        userRoots: [],
+        watch: true,
+        debounceMs: 25,
+      });
+      const disposeLateProvider = skills.registerProvider(provider);
+
+      try {
+        const before = await skills.catalog();
+        report.assertToBe(0, before.length, "catalog empty before creation");
+
+        const skillDirectory = join(lateRoot, "first-time-skill");
+        await mkdir(skillDirectory, { recursive: true });
+        await writeFile(
+          join(skillDirectory, "SKILL.md"),
+          "---\nname: first-time-skill\ndescription: Created after registration\n---\n\nA first-time skill body.\n",
+          "utf8"
+        );
+
+        const refreshed = await waitFor(
+          () => skills.catalog(),
+          (catalog) =>
+            catalog.some((skill) => skill.name === "first-time-skill"),
+          5000,
+          50
+        );
+        const entry = refreshed.find(
+          (skill) => skill.name === "first-time-skill"
+        );
+        report.assertToBeDefined(entry, "catalog entry after watcher invalidation");
+        report.assertToBe("project", entry?.source, "catalog source");
+        report.assertToBe(
+          "Created after registration",
+          entry?.description,
+          "catalog description"
+        );
+
+        await submitReport(reporter, report, {
+          status: 200,
+          data: { refreshed },
+        });
+      } finally {
+        disposeLateProvider();
+      }
     }
   );
 });

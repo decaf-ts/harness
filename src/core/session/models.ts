@@ -281,6 +281,12 @@ const BUILTIN_SESSION_EVENT_TYPES: SessionEventTypeDefinition[] = [
     type: "request/context",
     description: "The resolved request route metadata",
   },
+  {
+    type: "skills/catalog-update",
+    description: "The available skill catalog changed mid-session",
+    messageRole: "user",
+    messageField: "message",
+  },
 ];
 
 /**

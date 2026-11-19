@@ -5,6 +5,7 @@ import "../core/session/SessionLogService.js";
 import "../core/prompt/SystemPromptService.js";
 import "../core/skills/SkillRegistryService.js";
 import "../core/skills/SkillFsProvider.js";
+import "../core/skills/SkillCatalogPublisher.js";
 import "../core/agent/AgentLoopService.js";
 import "../core/llm/LlmSelector.js";
 import "../core/llm/DeepSeekLlmService.js";
@@ -40,6 +41,7 @@ import {
   type SessionLogAdapterKind,
 } from "../core/session/SessionLogService.js";
 import { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
+import { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher.js";
 import { ToolRegistry } from "../core/tools/ToolRegistry.js";
 import {
   PluginLoaderService,
@@ -383,6 +385,9 @@ export async function bootstrapHarnessServer(
   const tools = Service.get<ToolRegistry>("harness-tools");
   const prompts = Service.get<SystemPromptService>("harness-prompts");
   const skills = Service.get<SkillRegistryService>("harness-skills");
+  const skillCatalog = Service.get<SkillCatalogPublisher>(
+    "harness-skill-catalog"
+  );
   const agents = Service.get<AgentLoopService>("harness-agents");
   const llm = Service.get<LlmSelector>("harness-llm");
   const sse = Service.get<SseBridgeService>("harness-sse");
@@ -407,8 +412,10 @@ export async function bootstrapHarnessServer(
     tools,
     prompts,
     skills,
+    skillCatalog,
     agents,
     llm,
+    plugins: loader,
     registerModel: (model) => registerAdapterModel(adapter.alias, model),
     effect: () => undefined,
     enableSse: () => sse.enable(),
@@ -448,6 +455,8 @@ export async function bootstrapHarnessServer(
       disabled:
         options.disabledPlugins ?? envStringArray(env.plugins.disabled),
       adapterAlias: adapter.alias,
+      installRoot: harnessHomePath("plugins"),
+      registries: envStringArray(env.plugins.registries),
     },
     contextFor
   );

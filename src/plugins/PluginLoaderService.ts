@@ -1,8 +1,21 @@
 import "reflect-metadata";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { readFile, readdir, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import {
   Repository,
   Service,
@@ -44,6 +57,29 @@ export interface PluginLoaderConfig {
   disabled?: string[];
   /** Adapter alias plugin models are registered against. */
   adapterAlias?: string;
+  /**
+   * Directory that receives `install(...)` placements. Defaults to the first
+   * configured root and then to `~/.decaf-harness/plugins`.
+   */
+  installRoot?: string;
+  /** npm registry URLs tried in order when a remote package install runs. */
+  registries?: string[];
+}
+
+/**
+ * @description Options accepted by {@link PluginLoaderService.install}
+ * @summary `registry` is tried before the configured registry fallback list;
+ * `root` overrides the install directory for one call. Installed packages are
+ * never activated implicitly: the boot allowlist and explicit `enable(...)`
+ * remain the only activation paths.
+ * @interface PluginInstallOptions
+ * @category Plugins
+ */
+export interface PluginInstallOptions {
+  /** Registry URL to try before the configured fallbacks. */
+  registry?: string;
+  /** Directory that receives the package; defaults to the configured install root. */
+  root?: string;
 }
 
 /**
@@ -64,6 +100,80 @@ interface LoadedPlugin {
 }
 
 const MANIFEST_FIELD = "decaf.harness.plugin";
+const execFileAsync = promisify(execFile);
+const DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS = 120_000;
+
+const NPM_PACKAGE_NAME_PATTERN =
+  /^(?:@[a-z0-9-*~][a-z0-9-*._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+
+function validatePluginPackageName(name: unknown): string {
+  const value = typeof name === "string" ? name : "";
+  const fail = (reason: string): never => {
+    throw new PluginLoadError(
+      `Invalid plugin package name "${String(name)}": ${reason}`
+    );
+  };
+  if (!value) fail("a package name is required");
+  if (value !== value.trim()) fail("leading or trailing whitespace is not allowed");
+  if (value.length > 214) fail("the name exceeds 214 characters");
+  if (value === "." || value === "..") fail("path traversal is not allowed");
+  if (value.startsWith(".") || value.startsWith("_"))
+    fail("the name cannot start with a period or underscore");
+  if (value === "node_modules" || value === "favicon.ico")
+    fail("the name is reserved by npm");
+  if (!NPM_PACKAGE_NAME_PATTERN.test(value))
+    fail(
+      "names must be lowercase, URL-safe, and either unscoped or a single @scope/name pair"
+    );
+  return value;
+}
+
+function isInsideRoot(root: string, target: string): boolean {
+  const relationship = relative(resolve(root), resolve(target));
+  return (
+    relationship.length === 0 ||
+    (!relationship.startsWith("..") && !isAbsolute(relationship))
+  );
+}
+
+function redactRegistryUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) {
+      url.username = "***";
+      url.password = "***";
+    }
+    return url.toString();
+  } catch {
+    return value.replace(/\/\/[^/@\s]*@/g, "//***@");
+  }
+}
+
+function redactCredentials(value: string): string {
+  return value.replace(/\/\/[^/\s@]+@/g, "//***@");
+}
+
+function validateRegistryUrl(registry: string): string {
+  let url: URL;
+  try {
+    url = new URL(registry);
+  } catch {
+    throw new PluginLoadError(
+      `Plugin registry "${redactRegistryUrl(registry)}" is not a valid URL`
+    );
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new PluginLoadError(
+      `Plugin registry "${redactRegistryUrl(registry)}" must use http or https`
+    );
+  }
+  if (url.username || url.password) {
+    throw new PluginLoadError(
+      `Plugin registry "${redactRegistryUrl(registry)}" must not embed credentials`
+    );
+  }
+  return registry;
+}
 
 /**
  * @description Discovers and mounts harness plugin packages
@@ -94,6 +204,7 @@ export class PluginLoaderService extends Service {
   private config: PluginLoaderConfig = {};
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
+  private readonly installSources = new Map<string, string>();
   private contextFactory?: BundleContextFactory;
   private initialized = false;
 
@@ -151,6 +262,13 @@ export class PluginLoaderService extends Service {
           continue;
         }
         found.set(candidate.name, candidate);
+      }
+    }
+    for (const plugin of found.values()) {
+      const entry = this.installed.get(plugin.name);
+      if (entry && entry.plugin.directory !== plugin.directory) {
+        entry.plugin = plugin;
+        entry.bundles = [];
       }
     }
     log.info(`Discovered ${found.size} harness plugin(s)`);
@@ -334,6 +452,170 @@ export class PluginLoaderService extends Service {
   }
 
   /**
+   * @description Install a plugin package without activating it
+   * @summary Accepts an npm spec (`name`, `name@version`, scoped names) or an
+   * absolute/relative directory. Remote specs are fetched with `npm install`
+   * into a staging directory; local directories are copied. Both paths stage
+   * under the install root, validate `decaf.harness.plugin` after placement, and
+   * atomically rename into the final `node_modules`-shaped location. A failed
+   * install removes the staging tree and restores any replaced directory.
+   * Installation never activates the plugin: the allowlist and explicit
+   * {@link enable} remain the only activation paths. Installing a plugin grants
+   * it process-level trust once it is enabled, exactly like any discovered
+   * package (see {@link PLUGIN_TRUST_MODEL}).
+   * @param {string} spec - npm spec or local directory to install.
+   * @param {PluginInstallOptions} [options] - registry and root overrides.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus>} the installed plugin status (disabled).
+   * @throws {PluginLoadError} when the spec is invalid, the package cannot be
+   * fetched or validated, or a plugin is already installed at the target.
+   * @method
+   * @memberOf PluginLoaderService
+   */
+  async install(
+    spec: string,
+    options: PluginInstallOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    const { log } = (await this.logCtx(args, "install", true)).for(
+      this.install
+    );
+    const root = resolve(options.root ?? this.installRoot());
+    const plugin = await this.installPackage(spec, root, false, options, log);
+    this.installSources.set(plugin.name, spec);
+    await this.discover(...args);
+    if (!this.installed.has(plugin.name)) {
+      this.installed.set(plugin.name, {
+        plugin,
+        bundles: [],
+        disposers: [],
+        enabled: false,
+      });
+    }
+    log.info(`Installed harness plugin "${plugin.name}"`, {
+      version: plugin.version,
+      directory: plugin.directory,
+      trustModel: PLUGIN_TRUST_MODEL,
+    });
+    return this.toStatus(this.installed.get(plugin.name)!);
+  }
+
+  /**
+   * @description Remove an installed plugin after unwinding its effects
+   * @summary Disables the plugin first so every registered effect is unwound,
+   * then deletes its package directory. The package must live under a
+   * configured discovery root or the install root; built-in packages such as
+   * the harness itself cannot be removed. Removing a plugin removes its
+   * process-level trust boundary with it.
+   * @param {string} name - the plugin package name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus>} the status of the removed plugin.
+   * @throws {PluginLoadError} when the plugin is unknown or lives outside the
+   * managed roots.
+   * @method
+   * @memberOf PluginLoaderService
+   */
+  async remove(
+    name: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
+    const entry = await this.entry(name, ...args);
+    const directory = resolve(entry.plugin.directory);
+    if (!this.isManagedDirectory(directory)) {
+      throw new PluginLoadError(
+        `Plugin "${name}" lives outside the managed plugin roots and cannot be removed`
+      );
+    }
+    const status = this.toStatus(entry);
+    if (entry.enabled) await this.disable(name, ...args);
+    try {
+      await rm(directory, { recursive: true, force: true });
+    } catch (error: unknown) {
+      throw asHarnessError(
+        error,
+        `Failed to remove plugin "${name}" from "${directory}"`,
+        "PluginManagementError"
+      );
+    }
+    this.installed.delete(name);
+    this.installSources.delete(name);
+    log.info(`Removed harness plugin "${name}"`, { directory });
+    return { ...status, enabled: false, bundles: [] };
+  }
+
+  /**
+   * @description Reinstall a plugin while preserving its enable state
+   * @summary Disables a running plugin, re-resolves and reinstalls its original
+   * install spec (or `name@latest` when the source is unknown), and re-enables
+   * it when it was enabled. The replacement is staged and validated before it
+   * swaps into place; when installation fails the previous directory is
+   * restored and the plugin is re-enabled.
+   * @param {string} name - the plugin package name.
+   * @param {PluginInstallOptions} [options] - registry and root overrides.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus>} the updated status.
+   * @throws {PluginLoadError} when the plugin is unknown or the update fails.
+   * @method
+   * @memberOf PluginLoaderService
+   */
+  async update(
+    name: string,
+    options: PluginInstallOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    const { log } = (await this.logCtx(args, "update", true)).for(
+      this.update
+    );
+    const entry = await this.entry(name, ...args);
+    const wasEnabled = entry.enabled;
+    const directory = resolve(entry.plugin.directory);
+    const spec = this.installSources.get(name) ?? `${name}@latest`;
+    const root = options.root ?? this.rootFor(directory) ?? this.installRoot();
+    if (wasEnabled) await this.disable(name, ...args);
+    try {
+      const plugin = await this.installPackage(spec, root, true, options, log);
+      this.installSources.set(plugin.name, spec);
+      this.installed.set(plugin.name, {
+        plugin,
+        bundles: [],
+        disposers: [],
+        enabled: false,
+      });
+      await this.discover(...args);
+      if (wasEnabled) await this.activate(name, ...args);
+      log.info(`Updated harness plugin "${name}"`, {
+        version: plugin.version,
+        enabled: wasEnabled,
+      });
+      const updated = this.installed.get(plugin.name);
+      return updated
+        ? this.toStatus(updated)
+        : {
+            name: plugin.name,
+            version: plugin.version,
+            directory: plugin.directory,
+            bundles: [...plugin.manifest.bundles],
+            enabled: wasEnabled,
+            trustModel: PLUGIN_TRUST_MODEL,
+          };
+    } catch (error: unknown) {
+      if (wasEnabled && this.installed.has(name)) {
+        try {
+          await this.activate(name, ...args);
+        } catch {
+          // The failure below is the authoritative outcome.
+        }
+      }
+      throw asHarnessError(
+        error,
+        `Failed to update plugin "${name}"`,
+        "PluginManagementError"
+      );
+    }
+  }
+
+  /**
    * @description List every discovered plugin and its state
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus[]>} the plugin statuses.
@@ -370,7 +652,239 @@ export class PluginLoaderService extends Service {
     if (roots.length === 0) {
       roots.push(join(process.cwd(), "node_modules"));
     }
+    const installRoot = this.installRoot();
+    if (!roots.some((root) => resolve(root) === resolve(installRoot))) {
+      roots.push(installRoot);
+    }
     return roots;
+  }
+
+  private installRoot(): string {
+    if (this.config.installRoot) return resolve(this.config.installRoot);
+    const first = this.config.roots?.[0];
+    if (first) return resolve(first);
+    return join(homedir(), ".decaf-harness", "plugins");
+  }
+
+  private rootFor(directory: string): string | undefined {
+    const target = resolve(directory);
+    return this.roots()
+      .map((root) => resolve(root))
+      .filter((root) => this.isInside(root, target))
+      .sort((left, right) => right.length - left.length)[0];
+  }
+
+  private isManagedDirectory(directory: string): boolean {
+    const target = resolve(directory);
+    return this.roots().some((root) => {
+      const resolved = resolve(root);
+      return resolved !== target && this.isInside(resolved, target);
+    });
+  }
+
+  private isInside(root: string, target: string): boolean {
+    const resolvedRoot = resolve(root).replace(/[\\/]+$/, "");
+    const resolvedTarget = resolve(target);
+    return (
+      resolvedTarget === resolvedRoot ||
+      resolvedTarget.startsWith(`${resolvedRoot}/`) ||
+      resolvedTarget.startsWith(`${resolvedRoot}\\`)
+    );
+  }
+
+  private isLocalSpec(spec: string): boolean {
+    return (
+      spec.startsWith("file:") ||
+      spec.startsWith(".") ||
+      spec.startsWith("/") ||
+      /^[a-zA-Z]:[\\/]/.test(spec)
+    );
+  }
+
+  private packageNameOfSpec(spec: string): string {
+    const cleaned = spec.startsWith("file:") ? spec.slice(5) : spec;
+    if (this.isLocalSpec(spec)) {
+      throw new PluginLoadError(
+        `"${cleaned}" is a local path; its package name is read from package.json`
+      );
+    }
+    const separator = cleaned.indexOf("@", 1);
+    const name = separator > 0 ? cleaned.slice(0, separator) : cleaned;
+    validatePluginPackageName(name);
+    const version = separator > 0 ? cleaned.slice(separator + 1) : undefined;
+    const versionHasControl = (value: string): boolean =>
+      [...value].some((character) => character.charCodeAt(0) < 0x20);
+    if (
+      version !== undefined &&
+      (!version ||
+        version.startsWith("-") ||
+        /\s/.test(version) ||
+        versionHasControl(version))
+    ) {
+      throw new PluginLoadError(
+        `Plugin spec "${cleaned}" has an invalid version or dist-tag`
+      );
+    }
+    return name;
+  }
+
+  private async installPackage(
+    spec: string,
+    root: string,
+    replace: boolean,
+    options: PluginInstallOptions,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+    }
+  ): Promise<InstalledPlugin> {
+    if (!spec || typeof spec !== "string") {
+      throw new PluginLoadError("A plugin install spec is required");
+    }
+    if (spec.startsWith("-")) {
+      throw new PluginLoadError(
+        `Plugin spec "${spec}" is not allowed: option-like specs are rejected`
+      );
+    }
+    await mkdir(root, { recursive: true });
+    const staging = await mkdtemp(join(root, ".staging-"));
+    let staged: string | undefined;
+    try {
+      let name: string;
+      if (this.isLocalSpec(spec)) {
+        const source = resolve(spec.replace(/^file:/, ""));
+        const candidate = await this.readPackage(source, log);
+        if (!candidate) {
+          throw new PluginLoadError(
+            `Local plugin source "${source}" has no ${MANIFEST_FIELD} manifest`
+          );
+        }
+        name = candidate.name;
+        staged = join(staging, "package");
+        await cp(source, staged, { recursive: true, dereference: true });
+      } else {
+        name = this.packageNameOfSpec(spec);
+        await this.runNpmInstall(spec, staging, options, log);
+        staged = join(staging, "node_modules", ...name.split("/"));
+      }
+      const stagedPlugin = await this.readPackage(staged, log);
+      if (!stagedPlugin) {
+        throw new PluginLoadError(
+          `Package "${spec}" does not declare a valid ${MANIFEST_FIELD} manifest`
+        );
+      }
+      const installedName = validatePluginPackageName(stagedPlugin.name);
+      const target = join(root, ...installedName.split("/"));
+      if (!isInsideRoot(root, target)) {
+        throw new PluginLoadError(
+          `Plugin "${installedName}" resolves outside the install root "${root}"`
+        );
+      }
+      await mkdir(dirname(target), { recursive: true });
+      const targetExists = await this.exists(target);
+      if (targetExists && !replace) {
+        throw new PluginLoadError(
+          `Plugin "${stagedPlugin.name}" is already installed at "${target}"; use update(...) instead`
+        );
+      }
+      const backup = targetExists
+        ? `${target}.bak-${randomUUID()}`
+        : undefined;
+      let moved = false;
+      try {
+        if (backup) await rename(target, backup);
+        await rename(staged, target);
+        moved = true;
+        const installed = await this.readPackage(target, log);
+        if (!installed) {
+          throw new PluginLoadError(
+            `Installed package "${stagedPlugin.name}" failed manifest re-validation`
+          );
+        }
+        if (backup) await rm(backup, { recursive: true, force: true });
+        log.info(`Placed plugin package "${installed.name}"`, {
+          directory: installed.directory,
+        });
+        return installed;
+      } catch (error: unknown) {
+        if (moved) {
+          await rm(target, { recursive: true, force: true }).catch(
+            () => undefined
+          );
+        }
+        if (backup) {
+          await rename(backup, target).catch(() => undefined);
+        }
+        throw error;
+      }
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(
+        () => undefined
+      );
+    }
+  }
+
+  private async runNpmInstall(
+    spec: string,
+    staging: string,
+    options: PluginInstallOptions,
+    log: {
+      debug: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    const registries = [
+      ...(options.registry ? [options.registry] : []),
+      ...(this.config.registries ?? []),
+    ]
+      .filter(Boolean)
+      .map((registry) => validateRegistryUrl(registry));
+    const attempts = registries.length ? registries : [undefined];
+    let lastError: unknown;
+    for (const registry of attempts) {
+      const args = [
+        "install",
+        "--prefix",
+        staging,
+        "--no-save",
+        "--no-audit",
+        "--no-fund",
+        "--ignore-scripts",
+        ...(registry ? ["--registry", registry] : []),
+        spec,
+      ];
+      log.debug(`Installing plugin spec "${spec}"`, {
+        registry: registry ? redactRegistryUrl(registry) : "default",
+      });
+      try {
+        await execFileAsync("npm", args, {
+          cwd: staging,
+          timeout: DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS,
+          maxBuffer: 4 * 1024 * 1024,
+          env: {
+            ...process.env,
+            npm_config_yes: "true",
+          },
+        });
+        return;
+      } catch (error: unknown) {
+        lastError = error;
+      }
+    }
+    const detail = redactCredentials(
+      lastError instanceof Error ? lastError.message : String(lastError)
+    );
+    throw new PluginLoadError(
+      `Failed to install plugin "${spec}": ${detail}`
+    );
+  }
+
+  private async exists(path: string): Promise<boolean> {
+    try {
+      await stat(path);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private assertInitialized(): void {

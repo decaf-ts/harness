@@ -1,0 +1,237 @@
+import type { MaybeContextualArg } from "@decaf-ts/core";
+import { HarnessError } from "../../core/errors.js";
+import {
+  Tool,
+  type JsonSchema,
+  type ToolExecutionContext,
+  type ToolOutput,
+} from "../../core/tools/Tool.js";
+import type { ToolRegistry } from "../../core/tools/ToolRegistry.js";
+import { PluginLoaderService } from "../PluginLoaderService.js";
+import type { PluginStatus } from "../types.js";
+
+/**
+ * @description Registered name of the plugin self-management tool
+ * @const HARNESS_PLUGINS_TOOL_NAME
+ * @category Plugins
+ */
+export const HARNESS_PLUGINS_TOOL_NAME = "harness_plugins";
+
+const ACTIONS = [
+  "list",
+  "enable",
+  "disable",
+  "install",
+  "remove",
+  "update",
+] as const;
+
+type HarnessPluginsAction = (typeof ACTIONS)[number];
+
+const HARNESS_PLUGINS_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["action"],
+  properties: {
+    action: {
+      type: "string",
+      enum: [...ACTIONS],
+      description: "Management operation to run.",
+    },
+    target: {
+      type: "string",
+      description:
+        "Plugin package name, a local directory, or an npm spec of the form name[@version] (scoped: @scope/name[@version]) for install.",
+    },
+    registry: {
+      type: "string",
+      description: "Optional npm registry to try before configured fallbacks.",
+    },
+  },
+};
+
+/**
+ * @description Model-facing plugin management tool
+ * @summary Exposes the six actions of {@link PluginLoaderService}: `list`,
+ * `enable`, `disable`, `install`, `remove`, and `update`. Installation places a
+ * package under the managed plugin root and never activates it implicitly;
+ * activation remains governed by the boot allowlist and explicit `enable`.
+ *
+ * **Trust:** enabling any plugin runs its bundles in the harness process with
+ * the full service graph, environment, persistence root, and network access
+ * ({@link PLUGIN_TRUST_MODEL}). The tool therefore requires approval on every
+ * call and the caller must treat install/remove/update as trust-boundary
+ * changes, not ordinary file edits.
+ * @class HarnessPluginsTool
+ * @extends Tool
+ * @category Plugins
+ * @example
+ * ```typescript
+ * const tool = new HarnessPluginsTool(loader);
+ * await tool.execute({ action: "list" }, context);
+ * await tool.execute({ action: "enable", target: "@scope/plugin" }, context);
+ * ```
+ */
+export class HarnessPluginsTool extends Tool {
+  /**
+   * @description Tool name, `harness_plugins`
+   */
+  readonly name = HARNESS_PLUGINS_TOOL_NAME;
+
+  /**
+   * @description Model-facing description including the trust boundary
+   */
+  readonly description =
+    "List, enable, disable, install, remove, or update harness plugins. Enable and install grant process-level trust: a plugin bundle runs in the harness process with the full service graph, environment, and network access. Installation never activates a plugin; use enable explicitly. Every call requires approval.";
+
+  /**
+   * @description JSON schema describing `action`, `target`, and `registry`
+   */
+  readonly parameters = HARNESS_PLUGINS_PARAMETERS;
+
+  /**
+   * @description Every action changes the process trust boundary or reads it,
+   * so the guard pipeline always decides it.
+   */
+  override readonly requiresApproval = true;
+
+  /**
+   * @description Create the plugin management tool
+   * @param {PluginLoaderService} loader - the loader that owns plugin state.
+   */
+  constructor(private readonly loader: PluginLoaderService) {
+    super();
+  }
+
+  /**
+   * @description Run one plugin management action
+   * @param {Record<string, any>} args - `action`, optional `target`, `registry`.
+   * @param {ToolExecutionContext} context - the executing session.
+   * @param {...MaybeContextualArg} ctxArgs - optional decaf context arguments.
+   * @returns {Promise<ToolOutput>} the JSON result and the same object in `meta`.
+   * @throws {HarnessError} when the action is unknown or a required target is missing.
+   */
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    const action = String(args.action ?? "") as HarnessPluginsAction;
+    if (!ACTIONS.includes(action)) {
+      throw new HarnessError(
+        `Unknown plugin action "${String(args.action)}"; expected ${ACTIONS.join(
+          ", "
+        )}`,
+        "PluginActionError",
+        400
+      );
+    }
+    const target =
+      typeof args.target === "string" && args.target.length > 0
+        ? args.target
+        : undefined;
+    const registry =
+      typeof args.registry === "string" && args.registry.length > 0
+        ? args.registry
+        : undefined;
+
+    switch (action) {
+      case "list": {
+        const plugins = await this.loader.status(...ctxArgs);
+        return this.output(context, { action, plugins });
+      }
+      case "enable": {
+        const status = await this.loader.enable(
+          this.requireTarget(action, target),
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
+      case "disable": {
+        const status = await this.loader.disable(
+          this.requireTarget(action, target),
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
+      case "install": {
+        const status = await this.loader.install(
+          this.requireTarget(action, target),
+          { registry },
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
+      case "remove": {
+        const status = await this.loader.remove(
+          this.requireTarget(action, target),
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
+      case "update": {
+        const status = await this.loader.update(
+          this.requireTarget(action, target),
+          { registry },
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
+    }
+  }
+
+  private requireTarget(
+    action: HarnessPluginsAction,
+    target: string | undefined
+  ): string {
+    if (!target) {
+      throw new HarnessError(
+        `Plugin action "${action}" requires a target`,
+        "PluginActionError",
+        400
+      );
+    }
+    if (target.startsWith("-")) {
+      throw new HarnessError(
+        `Plugin action "${action}" rejected target "${target}": option-like targets are not allowed`,
+        "PluginActionError",
+        400
+      );
+    }
+    return target;
+  }
+
+  private output(
+    context: ToolExecutionContext,
+    data: Record<string, any>
+  ): ToolOutput {
+    return {
+      content: JSON.stringify(data, null, 2),
+      meta: { ...data, sessionId: context.sessionId },
+    };
+  }
+}
+
+/**
+ * @description Register {@link HarnessPluginsTool} on a tool registry
+ * @param {ToolRegistry} registry - the target registry.
+ * @param {PluginLoaderService} loader - the plugin loader.
+ * @param {...MaybeContextualArg} args - optional decaf context arguments.
+ * @return {function(): void} the registration disposer.
+ * @function registerHarnessPluginsTool
+ * @category Plugins
+ */
+export function registerHarnessPluginsTool(
+  registry: ToolRegistry,
+  loader: PluginLoaderService,
+  ...args: MaybeContextualArg<any>
+): () => void {
+  return registry.register(new HarnessPluginsTool(loader), ...args);
+}
+
+/**
+ * @description Re-exported plugin status type used by the tool result
+ * @typedef {PluginStatus}
+ * @category Plugins
+ */
+export type { PluginStatus };

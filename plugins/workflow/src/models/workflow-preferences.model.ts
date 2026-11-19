@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 
 /**
  * @description Singleton id of the persisted workflow preferences row
@@ -16,7 +17,10 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
  * @description Persisted workflow preferences
  * @summary Holds the global poteto default and the optional budget target the
  * upstream role file kept beside its routes. Poteto per-session overrides are
- * durable session events, not rows in this table.
+ * durable session events, not rows in this table. Additive
+ * `@uimodel`/`@uielement` metadata lets the workflow surface render the row
+ * through the shared decaf model renderer without changing persistence
+ * semantics.
  * @param {ModelArg<WorkflowPreferences>} [data] - optional initial values.
  * @class WorkflowPreferences
  * @extends Model
@@ -32,6 +36,7 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
  * ```
  */
 @table("harness_workflow_preferences")
+@uimodel("ngx-decaf-crud-form", { class: "dsw-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {
   constructor(data?: ModelArg<WorkflowPreferences>) {
@@ -40,17 +45,33 @@ export class WorkflowPreferences extends Model {
 
   /** Singleton row id; always {@link WORKFLOW_PREFERENCES_ID}. */
   @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.id.label",
+    hidden: ["create", "update", "read", "delete"],
+  })
   id!: string;
 
   /** Default poteto workflow state for sessions without an explicit switch. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.potetoDefault.label",
+    type: "boolean",
+  })
   potetoDefault!: boolean;
 
   /** Optional budget target carried over from the upstream role file. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.budget.label",
+    type: "text",
+  })
   budget?: string;
 
   /** Last update timestamp in epoch milliseconds. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.updatedAt.label",
+    type: "number",
+  })
   updatedAt!: number;
 }

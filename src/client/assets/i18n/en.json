@@ -72,6 +72,13 @@
       },
       "error": {
         "label": "Error"
+      },
+      "config": {
+        "title": "Plugin configuration",
+        "subtitle": "Persisted settings exposed by installed plugins.",
+        "filesTitle": "File mentions",
+        "workflowTitle": "Workflow preferences",
+        "empty": "No plugin configuration is available."
       }
     },
     "skills": {
@@ -102,7 +109,175 @@
       "live": "Live",
       "offline": "Offline",
       "answered": "Answer sent.",
-      "cancelled": "Interaction cancelled."
+      "cancelled": "Interaction cancelled.",
+      "interaction": {
+        "id": {
+          "label": "Interaction id"
+        },
+        "sessionId": {
+          "label": "Session"
+        },
+        "kind": {
+          "label": "Kind"
+        },
+        "status": {
+          "label": "Status"
+        },
+        "payload": {
+          "label": "Payload"
+        },
+        "answer": {
+          "label": "Answer"
+        },
+        "reason": {
+          "label": "Reason"
+        },
+        "createdAt": {
+          "label": "Created at"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        },
+        "expiresAt": {
+          "label": "Expires at"
+        }
+      }
+    },
+    "files": {
+      "settings": {
+        "id": {
+          "label": "Files settings id"
+        },
+        "enabled": {
+          "label": "Path mentions"
+        },
+        "ignoreFiles": {
+          "label": "Ignored files"
+        },
+        "ignoreFilesConfigured": {
+          "label": "Ignore list configured"
+        },
+        "workspaceIgnoreFiles": {
+          "label": "Workspace ignore rules"
+        },
+        "ignorePastedMentions": {
+          "label": "Ignore pasted mentions"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        }
+      }
+    },
+    "memory": {
+      "entry": {
+        "id": {
+          "label": "Memory entry id"
+        },
+        "layer": {
+          "label": "Layer"
+        },
+        "target": {
+          "label": "Target"
+        },
+        "kind": {
+          "label": "Kind"
+        },
+        "name": {
+          "label": "Name"
+        },
+        "content": {
+          "label": "Content"
+        },
+        "importance": {
+          "label": "Importance"
+        },
+        "branches": {
+          "label": "Branches"
+        },
+        "revision": {
+          "label": "Revision"
+        },
+        "createdAt": {
+          "label": "Created at"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        }
+      }
+    },
+    "workflow": {
+      "role": {
+        "role": {
+          "label": "Role"
+        },
+        "routes": {
+          "label": "Model routes"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        }
+      },
+      "preferences": {
+        "id": {
+          "label": "Workflow preferences id"
+        },
+        "potetoDefault": {
+          "label": "Poteto default"
+        },
+        "budget": {
+          "label": "Budget"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        }
+      }
+    }
+  },
+  "at": {
+    "file": {
+      "picker": {
+        "aria": "Workspace paths",
+        "empty": "No matching workspace paths",
+        "loading": "Indexing workspace paths…",
+        "truncated": "The workspace index is truncated; refine the query."
+      },
+      "dock": {
+        "aria": "Referenced workspace paths",
+        "remove": "Remove {name}"
+      },
+      "composer": {
+        "error": "Workspace paths are unavailable."
+      },
+      "settings": {
+        "title": "Workspace file mentions",
+        "subtitle": "Type @ to search and reference a workspace path; only the path is sent, never the file content.",
+        "enabled": "Enable @ file mentions",
+        "enabledDesc": "Turning this off hides the @ picker and reference dock and stops marking selected paths.",
+        "ignorePastedMentions": "Ignore @ mentions in pasted text",
+        "ignorePastedMentionsDesc": "Pasted @ tokens stay plain text and are not treated as workspace references.",
+        "scope": "Filter scope",
+        "global": "Global",
+        "workspace": "Workspace",
+        "globalDesc": "Applied to every workspace.",
+        "workspaceDesc": "Applied only to the selected workspace, alongside the global rules.",
+        "empty": "There are no file filters in this scope.",
+        "ruleType": "Rule type",
+        "kind": {
+          "exact": "Exact",
+          "regex": "Regex"
+        },
+        "caseSensitive": "Case-sensitive",
+        "caseInsensitive": "Case-insensitive",
+        "caseSensitiveOption": "Case-sensitive",
+        "namePlaceholder": "For example, desktop.ini",
+        "regexPlaceholder": "For example, ^test-",
+        "ignoreFiles": "File filters",
+        "add": "Add",
+        "remove": "Remove {name}",
+        "restoreDefaults": "Restore defaults",
+        "clearWorkspace": "Clear this workspace",
+        "saving": "Saving…"
+      }
     }
   },
   "agent": {

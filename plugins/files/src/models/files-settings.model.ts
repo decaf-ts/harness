@@ -7,6 +7,7 @@ import {
   model,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts.js";
 
 /**
@@ -26,6 +27,8 @@ export const FILES_SETTINGS_ID = "files";
  * every other field maps to a mutable setting. `ignoreFilesConfigured`
  * distinguishes an explicitly saved empty global list from the built-in
  * defaults, and `updatedAt` is a millisecond timestamp refreshed on each update.
+ * The class carries additive `@uimodel`/`@uielement` metadata so the files
+ * settings surface can render it through the shared decaf model renderer.
  * @param {ModelArg<FilesSettings>} [data] - optional initial property bag.
  * @class FilesSettings
  * @extends Model
@@ -47,6 +50,7 @@ export const FILES_SETTINGS_ID = "files";
  * ```
  */
 @table("harness_files_settings")
+@uimodel("ngx-decaf-crud-form", { class: "dsw-files-settings-model" })
 @model()
 export class FilesSettings extends Model {
   constructor(data?: ModelArg<FilesSettings>) {
@@ -55,31 +59,57 @@ export class FilesSettings extends Model {
 
   /** Fixed singleton id; always {@link FILES_SETTINGS_ID}. */
   @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.id.label",
+    hidden: ["create", "update", "read", "delete"],
+  })
   id!: string;
 
   /** Whether `@path` mentions are active. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.enabled.label",
+    type: "boolean",
+  })
   enabled!: boolean;
 
   /** Global file-ignore rules. */
   @prop()
   @list([String, Object])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignoreFiles.label",
+  })
   ignoreFiles!: FileIgnoreRuleInput[];
 
   /** Whether `ignoreFiles` was explicitly saved rather than defaulted. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignoreFilesConfigured.label",
+    type: "boolean",
+  })
   ignoreFilesConfigured!: boolean;
 
   /** Per-workspace ignore rules. */
   @prop()
   @list([String, Object])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.workspaceIgnoreFiles.label",
+  })
   workspaceIgnoreFiles!: WorkspaceIgnoreFiles[];
 
   /** Whether pasted `@` tokens are ignored. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignorePastedMentions.label",
+    type: "boolean",
+  })
   ignorePastedMentions!: boolean;
 
   /** Millisecond timestamp of the last update. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.updatedAt.label",
+    type: "number",
+  })
   updatedAt!: number;
 }

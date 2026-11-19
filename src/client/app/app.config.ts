@@ -1,10 +1,11 @@
 import type { ApplicationConfig } from "@angular/core";
-import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { provideRouter, withComponentInputBinding } from "@angular/router";
 import { provideDecafDynamicComponents, provideDecafI18nConfig } from "@decaf-ts/for-angular";
 import { provideIonicAngular } from "@ionic/angular/standalone";
 import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
 import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
+import { harnessApiBaseInterceptor } from "./services/harness-api-base.interceptor";
 import { routes } from "./app.routes";
 import {
   HARNESS_DYNAMIC_COMPONENTS,
@@ -34,7 +35,7 @@ export const appConfig: ApplicationConfig = {
       provide: HARNESS_DYNAMIC_COMPONENTS_TOKEN,
       useValue: HARNESS_DYNAMIC_COMPONENTS,
     },
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     provideRouter(routes, withComponentInputBinding()),
     provideDecafI18nConfig(
       { fallbackLang: "en", lang: "en" },

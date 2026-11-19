@@ -1,0 +1,192 @@
+import "reflect-metadata";
+import { join } from "node:path";
+import { EventBus } from "../../../src/core/events/EventBus";
+import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
+import {
+  HarnessRegistry,
+  HARNESS_CAPABILITIES,
+} from "../../../src/core/registry/HarnessRegistry";
+import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
+import type { SkillProvider } from "../../../src/core/skills/SkillRegistryService";
+import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+import {
+  HARNESS_INSPECT_TOOL_NAME,
+  HarnessInspectTool,
+  redactHarnessConfig,
+} from "../../../src/plugins/tools/harness-inspect.tool";
+import { env } from "../../../src/server/env";
+import {
+  ProbeTool,
+  removeDir,
+  tempDir,
+} from "../core/tools/support";
+
+describe("harness_inspect: read-only live snapshot shape", () => {
+  let workspaceRoot: string;
+  let bus: EventBus;
+  let registry: HarnessRegistry;
+  let tools: ToolRegistry;
+  let prompts: SystemPromptService;
+  let skills: SkillRegistryService;
+  let plugins: PluginLoaderService;
+  let disposeSkillProvider: () => void;
+  let disposeProbeTool: () => void;
+  let tool: HarnessInspectTool;
+
+  beforeEach(async () => {
+    workspaceRoot = await tempDir("harness-inspect-unit-");
+    bus = new EventBus();
+    bus.clear();
+    registry = new HarnessRegistry();
+    tools = new ToolRegistry();
+    tools.configure({
+      guardMode: "auto",
+      workspaceRoot,
+      maxConcurrent: 1,
+    });
+    prompts = new SystemPromptService();
+    skills = new SkillRegistryService();
+    const provider: SkillProvider = {
+      name: "inspect-fixture",
+      discover: async () => [
+        {
+          name: "inspect-skill",
+          description: "Fixture skill for inspection",
+          source: "project",
+        },
+      ],
+      load: async (name: string) => ({
+        name,
+        description: "Fixture skill for inspection",
+        source: "project",
+        content: "Fixture skill body.",
+      }),
+    };
+    disposeSkillProvider = skills.registerProvider(provider);
+    disposeProbeTool = tools.register(
+      new ProbeTool("inspect_probe", () => "inspected")
+    );
+
+    const installRoot = join(workspaceRoot, "plugins");
+    plugins = new PluginLoaderService();
+    plugins.initialize(
+      { roots: [installRoot], installRoot, enabled: [] },
+      (plugin) => ({ plugin }) as any
+    );
+
+    tool = new HarnessInspectTool({
+      registry,
+      bus,
+      tools,
+      skills,
+      prompts,
+      plugins,
+    });
+  });
+
+  afterEach(async () => {
+    disposeProbeTool();
+    disposeSkillProvider();
+    bus.clear();
+    await removeDir(workspaceRoot);
+  });
+
+  it("returns services, event channels, session event types, tools, skills, prompt sections, plugins and redacted config", async () => {
+    const before = {
+      revision: skills.revisionNumber(),
+      tools: tools.list().length,
+      sections: prompts.listSections().length,
+      channels: bus.listChannels().length,
+    };
+
+    const output = await tool.execute(
+      {},
+      {
+        sessionId: "inspect-session",
+        workspaceRoot,
+        workingDirectory: workspaceRoot,
+      }
+    );
+    const snapshot = output.meta as Record<string, any>;
+
+    expect(tool.name).toBe(HARNESS_INSPECT_TOOL_NAME);
+    expect(tool.parameters).toEqual({
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    });
+    expect(Object.keys((snapshot as any))).toEqual(
+      expect.arrayContaining([
+        "services",
+        "eventChannels",
+        "sessionEventTypes",
+        "tools",
+        "skills",
+        "promptSections",
+        "plugins",
+        "config",
+      ])
+    );
+    expect((snapshot.services as any[]).length).toBe(
+      HARNESS_CAPABILITIES.length
+    );
+    expect((snapshot.sessionEventTypes as any[]).map((entry) => entry.type)).toContain(
+      "skills/catalog-update"
+    );
+    expect((snapshot.tools as any[]).map((definition) => definition.name)).toContain(
+      "inspect_probe"
+    );
+    expect((snapshot.skills as any[]).map((entry) => entry.name)).toContain(
+      "inspect-skill"
+    );
+    expect(Array.isArray(snapshot.eventChannels)).toBe(true);
+    expect(Array.isArray(snapshot.promptSections)).toBe(true);
+    expect(Array.isArray(snapshot.plugins)).toBe(true);
+
+    expect(snapshot.config.harness.llm.apiKey).toBe("***redacted***");
+    expect(snapshot.config.llm.apiKey).toBe("***redacted***");
+    expect(snapshot.config.harness.llm.model).toBe(env.harness.llm.model);
+    expect(snapshot.config.persistence.adapter).toBe(env.persistence.adapter);
+
+    const after = {
+      revision: skills.revisionNumber(),
+      tools: tools.list().length,
+      sections: prompts.listSections().length,
+      channels: bus.listChannels().length,
+    };
+    expect(after).toEqual(before);
+  });
+
+  it("redacts every secret-like key at any depth while preserving non-secret keys", () => {
+    const redacted = redactHarnessConfig({
+      apiKey: "live-key",
+      api_key: "live-underscore-key",
+      token: "live-token",
+      secret: "live-secret",
+      password: "live-password",
+      keep: "visible",
+      nested: {
+        credential: "live-credential",
+        authorization: "Bearer live",
+        keep: "nested-visible",
+      },
+      list: [{ token: "live-list-token", plain: 7 }],
+    });
+
+    expect(redacted).toEqual({
+      apiKey: "***redacted***",
+      api_key: "***redacted***",
+      token: "***redacted***",
+      secret: "***redacted***",
+      password: "***redacted***",
+      keep: "visible",
+      nested: {
+        credential: "***redacted***",
+        authorization: "***redacted***",
+        keep: "nested-visible",
+      },
+      list: [{ token: "***redacted***", plain: 7 }],
+    });
+  });
+});

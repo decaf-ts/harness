@@ -7,8 +7,10 @@ import type { LlmSelector } from "../core/llm/LlmSelector.js";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService.js";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry.js";
 import type { SessionLogService } from "../core/session/SessionLogService.js";
+import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher.js";
 import type { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
 import type { ToolRegistry } from "../core/tools/ToolRegistry.js";
+import type { PluginLoaderService } from "./PluginLoaderService.js";
 
 /**
  * @description Server capability a bundle may toggle from a plugin
@@ -44,9 +46,12 @@ export interface BundleContext extends HarnessServerSurface {
   readonly tools: ToolRegistry;
   readonly prompts: SystemPromptService;
   readonly skills: SkillRegistryService;
+  readonly skillCatalog?: SkillCatalogPublisher;
   readonly agents: AgentLoopService;
   readonly llm: LlmSelector;
   readonly plugin: InstalledPlugin;
+  /** Live plugin loader, when the harness booted with plugin management. */
+  readonly plugins?: PluginLoaderService;
   /**
    * Registers an additional persisted model with the active adapter flavour so
    * the server can expose its generated REST routes.
@@ -173,8 +178,10 @@ export const BUNDLE_CONTEXT_SERVICE_KEYS = {
   tools: "harness-tools",
   prompts: "harness-prompts",
   skills: "harness-skills",
+  skillCatalog: "harness-skill-catalog",
   agents: "harness-agents",
   llm: "harness-llm",
+  plugins: "harness-plugins",
 } as const;
 
 /**

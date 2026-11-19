@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
+import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import { Logging } from "@decaf-ts/logging";
 import {
   AgentChatComponent,
@@ -10,6 +11,7 @@ import {
   DswSessionHeaderComponent,
   type DswSessionStatus,
 } from "@decaf-ts/for-angular/agent";
+import { AtFileComposerComponent } from "@decaf-ts/for-angular/files";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { asError } from "../../utils/errors";
 
@@ -29,7 +31,9 @@ import { asError } from "../../utils/errors";
     AgentChatComponent,
     DswSessionHeaderComponent,
     DswComposerShellComponent,
+    AtFileComposerComponent,
     ChatAttachmentInputComponent,
+    DecafTranslatePipe,
   ],
   standalone: true,
 })
@@ -103,6 +107,16 @@ export class ChatPage implements OnInit {
   );
 
   /**
+   * @description Whether the files plugin surface is available
+   * @summary `null` while the probe is in flight, `true` when
+   * `GET /files/settings` resolves, and `false` when the plugin is not mounted
+   * or the route is unavailable. The composer falls back to the plain DSW shell
+   * when it is `false`.
+   * @type {Signal<boolean | null>}
+   */
+  readonly filesSurface = signal<boolean | null>(null);
+
+  /**
    * @description Angular lifecycle hook that binds the page to the route
    * @summary Subscribes to the route parameter map; loads the named session when
    * a `sessionId` is present, otherwise creates a new session and replaces the
@@ -121,6 +135,7 @@ export class ChatPage implements OnInit {
         void this.createSession();
       }
     });
+    void this.detectFilesSurface();
   }
 
   /**
@@ -155,6 +170,15 @@ export class ChatPage implements OnInit {
    */
   onFilesSelected(files: File[]): void {
     this.chat()?.onFilesSelected(files);
+  }
+
+  private async detectFilesSurface(): Promise<void> {
+    try {
+      await this.api.filesSettings();
+      this.filesSurface.set(true);
+    } catch {
+      this.filesSurface.set(false);
+    }
   }
 
   private async createSession(): Promise<void> {

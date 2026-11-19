@@ -4,6 +4,8 @@ import { Logging } from "@decaf-ts/logging";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { HarnessPluginModel } from "../../models/harness-plugin.model";
 import { HarnessSkillModel } from "../../models/harness-skill.model";
+import { FilesSettings } from "../../../../../plugins/files/src/models/files-settings.model";
+import { WorkflowPreferences } from "../../../../../plugins/workflow/src/models/workflow-preferences.model";
 import { asError } from "../../utils/errors";
 
 /**
@@ -37,6 +39,22 @@ export class PluginsPage implements OnInit {
    * @type {Signal<Array<HarnessSkillModel>>}
    */
   readonly skills = signal<HarnessSkillModel[]>([]);
+
+  /**
+   * @description Files plugin settings rendered through the model renderer
+   * @summary `null` until the files plugin route responds; stays `null` when
+   * the plugin is not mounted so the card is omitted.
+   * @type {Signal<FilesSettings | null>}
+   */
+  readonly filesSettings = signal<FilesSettings | null>(null);
+
+  /**
+   * @description Workflow preferences rendered through the model renderer
+   * @summary `null` until the workflow plugin route responds; stays `null` when
+   * the plugin is not mounted so the card is omitted.
+   * @type {Signal<WorkflowPreferences | null>}
+   */
+  readonly workflowPreferences = signal<WorkflowPreferences | null>(null);
 
   /**
    * @description Loading state of the page
@@ -87,7 +105,12 @@ export class PluginsPage implements OnInit {
 
   private async load(): Promise<void> {
     try {
-      const [plugins, skills] = await Promise.all([this.api.plugins(), this.api.skills()]);
+      const [plugins, skills, files, workflow] = await Promise.all([
+        this.api.plugins(),
+        this.api.skills(),
+        this.api.filesSettings().catch(() => null),
+        this.api.workflowPreferences().catch(() => null),
+      ]);
       this.plugins.set(
         plugins.map(
           (plugin) =>
@@ -111,6 +134,28 @@ export class PluginsPage implements OnInit {
               source: skill.source,
             }),
         ),
+      );
+      this.filesSettings.set(
+        files
+          ? new FilesSettings({
+              id: "files",
+              enabled: files.enabled,
+              ignoreFiles: [...files.ignoreFiles],
+              ignoreFilesConfigured: files.ignoreFilesConfigured === true,
+              workspaceIgnoreFiles: [...files.workspaceIgnoreFiles],
+              ignorePastedMentions: files.ignorePastedMentions !== false,
+            })
+          : null,
+      );
+      this.workflowPreferences.set(
+        workflow
+          ? new WorkflowPreferences({
+              id: "workflow",
+              potetoDefault: workflow.potetoDefault,
+              budget: workflow.budget,
+              updatedAt: workflow.updatedAt,
+            })
+          : null,
       );
       this.status.set("ready");
     } catch (error) {

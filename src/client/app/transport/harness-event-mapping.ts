@@ -133,6 +133,18 @@ export class HarnessTurnFolder {
           data,
         );
 
+      case "skills/catalog-update":
+        return this.single(
+          GraphExecutionEventType.GRAPH_RUN_LOG,
+          {
+            level: "debug",
+            message: "Skill catalog updated",
+            skills: data["catalog"],
+            digest: data["digest"],
+          },
+          data,
+        );
+
       case "turn/end": {
         const cancelled = data["status"] === "cancelled";
         const envelope = this.envelope(

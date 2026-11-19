@@ -58,8 +58,10 @@ describe("plugin type guards", () => {
       tools: "harness-tools",
       prompts: "harness-prompts",
       skills: "harness-skills",
+      skillCatalog: "harness-skill-catalog",
       agents: "harness-agents",
       llm: "harness-llm",
+      plugins: "harness-plugins",
     });
   });
 });

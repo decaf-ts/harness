@@ -72,6 +72,13 @@
       },
       "error": {
         "label": "Erro"
+      },
+      "config": {
+        "title": "Configuração das extensões",
+        "subtitle": "Configurações persistidas expostas pelas extensões instaladas.",
+        "filesTitle": "Menções a ficheiros",
+        "workflowTitle": "Preferências de fluxo de trabalho",
+        "empty": "Não existe configuração de extensões disponível."
       }
     },
     "skills": {
@@ -102,7 +109,175 @@
       "live": "Em direto",
       "offline": "Desligado",
       "answered": "Resposta enviada.",
-      "cancelled": "Interação cancelada."
+      "cancelled": "Interação cancelada.",
+      "interaction": {
+        "id": {
+          "label": "Id da interação"
+        },
+        "sessionId": {
+          "label": "Sessão"
+        },
+        "kind": {
+          "label": "Tipo"
+        },
+        "status": {
+          "label": "Estado"
+        },
+        "payload": {
+          "label": "Carga"
+        },
+        "answer": {
+          "label": "Resposta"
+        },
+        "reason": {
+          "label": "Motivo"
+        },
+        "createdAt": {
+          "label": "Criado em"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        },
+        "expiresAt": {
+          "label": "Expira em"
+        }
+      }
+    },
+    "files": {
+      "settings": {
+        "id": {
+          "label": "Id das configurações de ficheiros"
+        },
+        "enabled": {
+          "label": "Menções de caminho"
+        },
+        "ignoreFiles": {
+          "label": "Ficheiros ignorados"
+        },
+        "ignoreFilesConfigured": {
+          "label": "Lista de ignorados configurada"
+        },
+        "workspaceIgnoreFiles": {
+          "label": "Regras de ignorados por espaço de trabalho"
+        },
+        "ignorePastedMentions": {
+          "label": "Ignorar menções coladas"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        }
+      }
+    },
+    "memory": {
+      "entry": {
+        "id": {
+          "label": "Id da entrada de memória"
+        },
+        "layer": {
+          "label": "Camada"
+        },
+        "target": {
+          "label": "Destino"
+        },
+        "kind": {
+          "label": "Tipo"
+        },
+        "name": {
+          "label": "Nome"
+        },
+        "content": {
+          "label": "Conteúdo"
+        },
+        "importance": {
+          "label": "Importância"
+        },
+        "branches": {
+          "label": "Ramos"
+        },
+        "revision": {
+          "label": "Revisão"
+        },
+        "createdAt": {
+          "label": "Criado em"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        }
+      }
+    },
+    "workflow": {
+      "role": {
+        "role": {
+          "label": "Função"
+        },
+        "routes": {
+          "label": "Rotas de modelo"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        }
+      },
+      "preferences": {
+        "id": {
+          "label": "Id das preferências de fluxo de trabalho"
+        },
+        "potetoDefault": {
+          "label": "Poteto predefinido"
+        },
+        "budget": {
+          "label": "Orçamento"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        }
+      }
+    }
+  },
+  "at": {
+    "file": {
+      "picker": {
+        "aria": "Caminhos do espaço de trabalho",
+        "empty": "Nenhum caminho correspondente",
+        "loading": "A indexar caminhos do espaço de trabalho…",
+        "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa."
+      },
+      "dock": {
+        "aria": "Caminhos referenciados",
+        "remove": "Remover {name}"
+      },
+      "composer": {
+        "error": "Os caminhos do espaço de trabalho não estão disponíveis."
+      },
+      "settings": {
+        "title": "Referências a ficheiros",
+        "subtitle": "Escreva @ para pesquisar e referenciar um caminho; apenas o caminho é enviado, nunca o conteúdo.",
+        "enabled": "Ativar referências @ a ficheiros",
+        "enabledDesc": "Ao desativar, o seletor @ e a barra de referências desaparecem e os caminhos deixam de ser marcados.",
+        "ignorePastedMentions": "Ignorar @ em texto colado",
+        "ignorePastedMentionsDesc": "Os tokens @ colados permanecem texto simples e não são tratados como referências.",
+        "scope": "Âmbito dos filtros",
+        "global": "Global",
+        "workspace": "Espaço de trabalho",
+        "globalDesc": "Aplicado a todos os espaços de trabalho.",
+        "workspaceDesc": "Aplicado apenas ao espaço de trabalho selecionado, em conjunto com as regras globais.",
+        "empty": "Não existem filtros neste âmbito.",
+        "ruleType": "Tipo de regra",
+        "kind": {
+          "exact": "Exata",
+          "regex": "Regex"
+        },
+        "caseSensitive": "Sensível a maiúsculas",
+        "caseInsensitive": "Insensível a maiúsculas",
+        "caseSensitiveOption": "Sensível a maiúsculas",
+        "namePlaceholder": "Por exemplo, desktop.ini",
+        "regexPlaceholder": "Por exemplo, ^test-",
+        "ignoreFiles": "Filtros de ficheiros",
+        "add": "Adicionar",
+        "remove": "Remover {name}",
+        "restoreDefaults": "Restaurar predefinições",
+        "clearWorkspace": "Limpar este espaço de trabalho",
+        "saving": "A guardar…"
+      }
     }
   },
   "agent": {

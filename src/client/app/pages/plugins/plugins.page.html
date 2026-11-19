@@ -35,6 +35,29 @@
   </div>
 
   <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
+    <h2 class="harness-plugins-page__title">{{ "harness.plugins.config.title" | translate }}</h2>
+    <p class="harness-plugins-page__subtitle">{{ "harness.plugins.config.subtitle" | translate }}</p>
+  </header>
+
+  <div class="harness-plugins-page__grid">
+    @if (filesSettings(); as filesModel) {
+      <article class="harness-card harness-card--config">
+        <h3 class="harness-card__title">{{ "harness.plugins.config.filesTitle" | translate }}</h3>
+        <ngx-decaf-model-renderer [model]="filesModel" />
+      </article>
+    }
+    @if (workflowPreferences(); as workflowModel) {
+      <article class="harness-card harness-card--config">
+        <h3 class="harness-card__title">{{ "harness.plugins.config.workflowTitle" | translate }}</h3>
+        <ngx-decaf-model-renderer [model]="workflowModel" />
+      </article>
+    }
+    @if (!filesSettings() && !workflowPreferences()) {
+      <p class="harness-plugins-page__empty">{{ "harness.plugins.config.empty" | translate }}</p>
+    }
+  </div>
+
+  <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
     <h2 class="harness-plugins-page__title">{{ "harness.skills.title" | translate }}</h2>
     <p class="harness-plugins-page__subtitle">{{ "harness.skills.subtitle" | translate }}</p>
   </header>

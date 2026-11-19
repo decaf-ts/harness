@@ -286,6 +286,32 @@ export class EventBus extends Service {
   }
 
   /**
+   * @description Snapshot every bound event channel
+   * @summary Read-only inspection surface used by `harness_inspect`. Results
+   * are sorted by event name and carry the dispatch mode and handler count.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Array<Object>} one entry per bound event channel.
+   * @method
+   * @memberOf EventBus
+   */
+  listChannels(...args: MaybeContextualArg<any>): Array<{
+    event: string;
+    mode: DispatchMode;
+    handlers: number;
+  }> {
+    const { log } = this.logCtx(withHarnessContext(args), this.listChannels);
+    const channels = [...this.channels.entries()]
+      .map(([event, channel]) => ({
+        event,
+        mode: channel.mode,
+        handlers: channel.handlers.length,
+      }))
+      .sort((left, right) => left.event.localeCompare(right.event));
+    log.debug(`Listing ${channels.length} event channel(s)`);
+    return channels;
+  }
+
+  /**
    * @description The mode an event channel is bound to
    * @param {string} event - the event name.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.

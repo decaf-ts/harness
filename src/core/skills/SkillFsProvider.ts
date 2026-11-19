@@ -1,7 +1,7 @@
 import { watch as watchFs, type FSWatcher } from "node:fs";
 import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   SKILL_LAYERS,
   SkillError,
@@ -156,6 +156,10 @@ export class SkillFsProvider implements SkillProvider {
   private readonly watchEnabled: boolean;
   private readonly debounceMs: number;
   private readonly watchers = new Map<string, FSWatcher>();
+  private readonly ancestorWatchers = new Map<
+    string,
+    { watcher: FSWatcher; path: string }
+  >();
   private onChange?: () => void;
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
@@ -294,6 +298,27 @@ export class SkillFsProvider implements SkillProvider {
   }
 
   /**
+   * @description Invalidate discovery after a tool actor mutates a skill path
+   * @summary Tool execution does not necessarily flow through `fs.watch` (the
+   * write may target a directory that did not exist when the provider started).
+   * The tool pipeline calls this after `fs_write`/`fs_edit` so a first-time
+   * `SKILL.md` creation refreshes the catalog without a restart.
+   * @param {string} path - the absolute or workspace-relative mutated path.
+   * @return {boolean} true when the path is inside a configured skill root.
+   * @category Skills
+   */
+  observeMutation(path: string): boolean {
+    if (this.disposed) return false;
+    const target = resolve(path);
+    const inside = SKILL_LAYERS.some((layer) =>
+      this.roots[layer].some((root) => isInside(root, target))
+    );
+    if (!inside) return false;
+    this.schedule();
+    return true;
+  }
+
+  /**
    * @description Watch every configured root for changes
    * @summary Stores the callback and, when watching is enabled, starts a
    * recursive watcher on each root that already exists. Watch events are
@@ -318,25 +343,75 @@ export class SkillFsProvider implements SkillProvider {
 
   private async ensureWatched(root: string): Promise<void> {
     if (!this.watchEnabled || this.disposed || this.watchers.has(root)) return;
+    let isDirectory: boolean;
     try {
-      await stat(root);
+      isDirectory = (await stat(root)).isDirectory();
     } catch {
+      isDirectory = false;
+    }
+    if (!isDirectory) {
+      await this.watchAncestor(root);
       return;
     }
+    this.closeAncestor(root);
     const notify = (): void => this.schedule();
     try {
       const watcher = watchFs(root, { recursive: true }, notify);
-      watcher.on("error", () => undefined);
+      watcher.on("error", () => {
+        this.closeWatcher(root, watcher);
+        void this.ensureWatched(root);
+      });
       this.watchers.set(root, watcher);
     } catch {
       try {
         const watcher = watchFs(root, notify);
-        watcher.on("error", () => undefined);
+        watcher.on("error", () => {
+          this.closeWatcher(root, watcher);
+          void this.ensureWatched(root);
+        });
         this.watchers.set(root, watcher);
       } catch {
-        return;
+        await this.watchAncestor(root);
       }
     }
+  }
+
+  private async watchAncestor(root: string): Promise<void> {
+    if (!this.watchEnabled || this.disposed) return;
+    if (this.ancestorWatchers.has(root)) return;
+    const ancestor = await nearestExistingDirectory(dirname(root));
+    if (!ancestor) return;
+    const notify = (): void => {
+      this.schedule();
+      this.closeAncestor(root);
+      void this.ensureWatched(root);
+    };
+    try {
+      const watcher = watchFs(ancestor, notify);
+      watcher.on("error", () => {
+        this.closeAncestor(root, watcher);
+        void this.watchAncestor(root);
+      });
+      this.ancestorWatchers.set(root, { watcher, path: ancestor });
+    } catch {
+      return;
+    }
+  }
+
+  private closeAncestor(root: string, expected?: FSWatcher): void {
+    const current = this.ancestorWatchers.get(root);
+    if (!current) return;
+    if (expected && current.watcher !== expected) return;
+    current.watcher.close();
+    this.ancestorWatchers.delete(root);
+  }
+
+  private closeWatcher(root: string, expected?: FSWatcher): void {
+    const current = this.watchers.get(root);
+    if (!current) return;
+    if (expected && current !== expected) return;
+    current.close();
+    this.watchers.delete(root);
   }
 
   private schedule(): void {
@@ -356,6 +431,30 @@ export class SkillFsProvider implements SkillProvider {
     }
     for (const watcher of this.watchers.values()) watcher.close();
     this.watchers.clear();
+    for (const entry of this.ancestorWatchers.values()) entry.watcher.close();
+    this.ancestorWatchers.clear();
     this.onChange = undefined;
   }
+}
+
+async function nearestExistingDirectory(start: string): Promise<string | undefined> {
+  let current = resolve(start);
+  for (;;) {
+    try {
+      if ((await stat(current)).isDirectory()) return current;
+    } catch {
+      // Keep walking toward the filesystem root.
+    }
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
+function isInside(root: string, target: string): boolean {
+  const relationship = relative(resolve(root), resolve(target));
+  return (
+    relationship.length === 0 ||
+    (!relationship.startsWith("..") && !isAbsolute(relationship))
+  );
 }
