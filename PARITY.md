@@ -181,6 +181,40 @@ is asking) and `HarnessServerSurface.registerController` (a plugin can mount a
 Nest controller before the module is built). Both are reversible and generic;
 they exist for plugin ports, not only for this one.
 
+### files (`@decaf-ts/harness-files`) — dsh-at-file 0.7.0
+
+- Audit: `SAA-2008` (extension of `SAA-1886`), verdict **CLEAN** with two LOW
+  advisories and four binding port-scope requirements; capability-surface port
+  only (audited HEAD `da602d1a`, zero upstream modifications).
+- Source: `plugins/files/`; package `@decaf-ts/harness-files`; manifest
+  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+- Activation posture: allowlist-only, identical to `terminal` and `workflow`.
+  The client surface is a separate `for-angular` subpath export
+  (`@decaf-ts/for-angular/files`), built before the plugin consumes it.
+
+| upstream dsh-at-file surface | decaf replacement | What replaced what |
+|:--|:--|:--|
+| `mention.ts` — `@` token grammar, dedup, path confinement, existence-only validation, XML-escaped `<workspace-reference path kind />` injection, user-source-only scanning | `mention.ts` — `scanMentions`, `resolveMention`, `rewriteRequestMentions` on the existing `agent/request` serial rewrite hook | Same grammar (`@[^\s@]+`), same confinement and `escapeAttribute`, same existence-only marker. The rewrite runs per request over `role: "user"` messages, is never persisted, and therefore cannot recurse or forge tool text into references. |
+| `paste.ts` — U+2060 pasted-token marker and strip policy | `paste.ts` + `for-angular` composer paste handler | Ported verbatim; the marker is stripped at the host boundary and the composer protects pasted text when the setting is on. |
+| `files.ts` — bounded walk: ignoreDirs, exact/regex filters, canonical-ancestor symlink guard, FIFO/socket skip, `maxIndexedFiles`, truncation flag, abort | `files.ts` — `indexWorkspace` (plain `node:fs`) | Ported. The audit's F-1 hardening is applied: directory symlinks are indexed but only descended when their real target stays inside the canonical root. Audit F-2 is applied: regex patterns are length-capped and nested-quantifier patterns are rejected at validation time. Unreadable directories warn through the logger instead of `console.warn`. |
+| `runtime.ts` / `contract.ts` / `typert.ts` — `atFile.search`, `getSettings`, `updateSettings` Remote + strict invocation descriptors | `FileSearchService` (`harness-files-search`), `FilesSettingsService` (`harness-files-settings`), `FilesController` (`GET /files/search`, `GET/PUT /files/settings`) | Typert descriptors are replaced by a Nest controller with explicit validation. `search` accepts an optional `sessionId`; the workspace root is the server-configured `harness.tools.workspaceRoot`, never a client-supplied agent/workspace id, and a supplied session must exist (BOLA/IDOR closed by construction — binding requirement 1). |
+| `settings.ts` / `defaults.ts` — durable `at-file` namespace: enabled, ignoreFiles (legacy strings = insensitive exact), workspaceIgnoreFiles, ignorePastedMentions; live reads | `FilesSettings` model + `FilesSettingsService` + `defaults.ts` | One persisted singleton row replaces the Cordis settings namespace; defaults, legacy-string normalization, workspace keying, rule dedup, and live per-call reads are preserved. Regex validation adds the F-2 bounds. |
+| `index.ts` `Config` — `maxIndexedFiles` (5000), `ignoreDirs` (default list) | `FilesEnvironment` (`Environment.accumulate`) under `files.search` | Same defaults and override shape (`FILES__SEARCH__MAX_INDEXED_FILES`, `FILES__SEARCH__IGNORE_DIRS__*`). |
+| `client/source.ts` — per-session 30 s index cache, ranking, per-keystroke filtering, plain-text `@path` pick | `for-angular/files` `AtFileService` (TTL cache) + `utils.ts` (`rankEntries`, `candidateRows`, `insertReference`) | Ranking (exact/prefix/substring/subsequence, dirs-first browse, segment queries) and the 30 s TTL are ported as pure logic. |
+| `client/search.ts` — pure ranking | `for-angular/files` `utils.ts` | Ported verbatim as pure functions. |
+| `client/FilesDock.tsx` — draft token parse, remove, open | `ngx-decaf-at-file-dock` | Reimplemented in Angular. Removal edits the draft token span; `open` is an output the host may wire (no host open endpoint was added — the audit allowed dropping it). |
+| `client/FolderNavigator.tsx` — ArrowRight directory navigation | `ngx-decaf-at-file-picker` keyboard navigation (ArrowUp/Down, Enter, Escape) | Directory references are inserted with the trailing-slash chip form; ArrowRight segment navigation is **not** ported (UX-only, audit marked it low priority). |
+| `client/SettingsSection.tsx` — enable switch, pasted policy, global/workspace exact/regex/case filter manager | `ngx-decaf-at-file-settings` | Reimplemented in Angular; same scopes, rule kinds, case toggle, add/remove, restore-defaults and clear-workspace actions. |
+| `client/locales.ts` — zh/en copy | `for-angular/files/locales.ts` (`AT_FILE_EN`, `AT_FILE_PT`) | Ported to the harness's en/pt i18n surface; components render through `translateFallback`. |
+| `client/icons.tsx`, `styles.ts`, React components, Cordis lifecycle, Typert registry, schemastery, `dsh-invariants`, `cordis.patch.yml`, prebuilt `lib/`, screenshots | **Dropped** | Framework-specific mechanics reimplemented decaf-side (binding requirement 3: schemastery and the invariant companion are not ported; config stays in code); assets are not capability. |
+
+Deliberate parity gaps recorded here: (1) directory navigation with ArrowRight
+inside a folder segment is not ported; (2) the dock's "open path" action is an
+output only — the harness has no host file-open endpoint and the audit allowed
+dropping it; (3) reference markers are rewritten onto the request for every
+step rather than appended as one durable `at-file-mention` user message, so the
+durable transcript keeps the user's plain `@path` prose.
+
 ## 5. Upstream-independence invariants
 
 - No file under `src/**` references `upstream/deepseek` — verify with

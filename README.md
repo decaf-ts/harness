@@ -38,7 +38,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`) |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`, `files`) |
 
 ## Design principles
 
@@ -105,7 +105,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`) into their `dist/` bundles; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`) into their `dist/` bundles; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -244,12 +244,16 @@ With the default `web` profile the server exposes:
 | `/workflow/settings` | `GET` / `PUT` | Workflow preferences: `potetoDefault` and optional `budget` (workflow plugin) |
 | `/workflow/presets` | `GET` | The three child presets (workflow plugin) |
 | `/workflow/sessions/:id/poteto` | `GET` / `POST` | Read / set the session poteto state, body `{ "enabled": true\|false }` (workflow plugin) |
+| `/files/search` | `GET` | Bounded workspace index: `{ files, truncated }`; optional `?sessionId=` must exist (files plugin) |
+| `/files/settings` | `GET` / `PUT` | Read / update one files-settings field, body `{ "field": "...", "value": ... }` (files plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
 
 The `/terminal/interactions` routes exist only while the terminal plugin is
 enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
 `/workflow/*` routes exist only while the workflow plugin is enabled (see
-[Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow)).
+[Shipped plugin: `@decaf-ts/harness-workflow`](#shipped-plugin-decaf-ts-harness-workflow)); the
+`/files/*` routes exist only while the files plugin is enabled (see
+[Shipped plugin: `@decaf-ts/harness-files`](#shipped-plugin-decaf-ts-harness-files)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
@@ -446,8 +450,8 @@ Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
-The harness ships two plugin packages under `plugins/*` (npm workspaces built
-by `npm run build:plugins`). The first is `@decaf-ts/harness-terminal`, the
+The harness ships three plugin packages under `plugins/*` (npm workspaces
+built by `npm run build:plugins`). The first is `@decaf-ts/harness-terminal`, the
 capability-surface port of the upstream `dsh-tui` terminal front-door (audit
 `SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
 `plugins/terminal/README.md`). It adds three seams:
@@ -587,6 +591,52 @@ Plugin behavior is configured with `Environment.accumulate` under `WORKFLOW__…
 ### Patch overlay
 
 At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
+
+### Shipped plugin: `@decaf-ts/harness-files`
+
+`@decaf-ts/harness-files` is the capability-surface port of the upstream
+`dsh-at-file` 0.7.0 plugin (audit `SAA-2008`, verdict CLEAN; the upstream→decaf
+map lives in `PARITY.md` §4.1 (`files` subsection), package docs in
+`plugins/files/README.md`). It gives the composer Codex-style `@path` workspace
+references without sending file content:
+
+- **Search** — `FileSearchService` (`harness-files-search`) walks the
+  server-configured workspace root (bounded by `files.search.maxIndexedFiles`,
+  `ignoreDirs`, and exact/regex basename filters) and returns path metadata only
+  (`GET /files/search`), with an honest `truncated` flag.
+- **Mention boundary** — an `agent/request` serial rewrite scans only
+  `role: "user"` text for `@[^\s@]+`, confines each token to the workspace root,
+  and appends existence-only XML-escaped
+  `<workspace-reference path="…" kind="file|directory" />` markers. File bytes
+  and directory descendants are never read, and pasted `@` tokens can be kept
+  as plain text.
+- **Settings** — `FilesSettingsService` over the persisted `FilesSettings` row
+  (`GET/PUT /files/settings`): enable switch, global and per-workspace file
+  filters, and the pasted-mention policy. `search` trusts no client
+  agent/workspace identity; the root is always the server configuration.
+
+Activation is allowlist-only:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-files \
+HARNESS__TOOLS__WORKSPACE_ROOT="$PWD" \
+node server.mjs
+```
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `FILES__SEARCH__ENABLED` | `true` | Enable the search service and `/files/search`. |
+| `FILES__SEARCH__MAX_INDEXED_FILES` | `5000` | Hard cap per index pass. |
+| `FILES__SEARCH__IGNORE_DIRS__0…` | built-in list | Directory basenames skipped by the walk. |
+| `FILES__MENTIONS__ENABLED` | `true` | Install the `agent/request` reference rewrite. |
+| `FILES__MENTIONS__IGNORE_PASTED_MENTIONS` | `true` | Boundary half of the pasted-token policy. |
+| `FILES__SURFACE__ENABLED` | `true` | Mount `/files`. |
+
+The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
+lives in the `@decaf-ts/for-angular/files` entry point; it wraps the existing
+`ngx-decaf-chat-composer` rather than forking it.
 
 ## Profiles and bundles
 

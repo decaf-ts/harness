@@ -15,7 +15,8 @@
     "include": [
       "./src",
       "./plugins/terminal/src",
-      "./plugins/workflow/src"
+      "./plugins/workflow/src",
+      "./plugins/files/src"
     ],
     "exclude": [
       "cli.(ts|js)"

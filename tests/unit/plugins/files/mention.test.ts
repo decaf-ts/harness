@@ -1,0 +1,235 @@
+import "reflect-metadata";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  escapeAttribute,
+  expandMentions,
+  referenceForm,
+  resolveMention,
+  rewriteRequestMentions,
+  scanMentions,
+} from "../../../../plugins/files/src/mention.js";
+import {
+  PASTED_MENTION_MARKER,
+  isProtectedMentionToken,
+  protectPastedMentions,
+  stripPastedMentionMarkers,
+} from "../../../../plugins/files/src/paste.js";
+import type { MentionMessage as Message } from "../../../../plugins/files/src/contracts.js";
+import { removeDir, tempDir } from "../../core/tools/support.js";
+
+const signal = new AbortController().signal;
+
+function user(content: string | Array<Record<string, any>>): Message {
+  return { role: "user", content };
+}
+
+function assistant(content: string): Message {
+  return { role: "assistant", content };
+}
+
+function textOf(message: Message): string {
+  if (typeof message.content === "string") return message.content;
+  return message.content
+    .filter((block) => block.type === "text")
+    .map((block) => String(block.text ?? ""))
+    .join("\n");
+}
+
+describe("files plugin @mention grammar and confinement", () => {
+  let root = "";
+
+  beforeAll(async () => {
+    root = await tempDir("harness-files-mentions-");
+    await mkdir(join(root, "assets"), { recursive: true });
+    await writeFile(join(root, "notes.md"), "notes");
+    await writeFile(join(root, "assets", "logo.svg"), "<svg />");
+  });
+
+  afterAll(async () => {
+    await removeDir(root);
+  });
+
+  it("scans @[^\\s@]+ tokens, deduplicates them in first-seen order, and strips trailing slashes", () => {
+    expect(
+      scanMentions("@a.txt @b/c.ts @a.txt @dir/ @dir/ @ spaced")
+    ).toEqual(["a.txt", "b/c.ts", "dir"]);
+  });
+
+  it("recognizes the paste marker in tokens", () => {
+    const text = protectPastedMentions("look at @notes.md");
+
+    expect(text).toBe(`look at @${PASTED_MENTION_MARKER}notes.md`);
+    expect(scanMentions(text)).toEqual([]);
+    expect(scanMentions(text, false)).toEqual(["notes.md"]);
+    expect(isProtectedMentionToken(`${PASTED_MENTION_MARKER}x`)).toBe(true);
+    expect(isProtectedMentionToken("x")).toBe(false);
+    expect(stripPastedMentionMarkers(text)).toBe("look at @notes.md");
+  });
+
+  it("resolves files and directories inside the workspace", async () => {
+    await expect(resolveMention("notes.md", root, signal)).resolves.toEqual({
+      relative: "notes.md",
+      kind: "file",
+    });
+    await expect(resolveMention("assets", root, signal)).resolves.toEqual({
+      relative: "assets",
+      kind: "dir",
+    });
+  });
+
+  it("rejects missing, absolute and escaping tokens", async () => {
+    await expect(resolveMention("missing.txt", root, signal)).resolves.toBeUndefined();
+    await expect(
+      resolveMention("/etc/passwd", root, signal)
+    ).resolves.toBeUndefined();
+    await expect(resolveMention("../outside.txt", root, signal)).resolves.toBeUndefined();
+    await expect(
+      resolveMention("assets/../../outside.txt", root, signal)
+    ).resolves.toBeUndefined();
+  });
+
+  it("escapes every XML attribute value and maps the kind", () => {
+    expect(escapeAttribute('a&b"c<d>e')).toBe("a&amp;b&quot;c&lt;d&gt;e");
+    expect(referenceForm({ relative: "src/a&b.ts", kind: "file" })).toBe(
+      '<workspace-reference path="src/a&amp;b.ts" kind="file" />'
+    );
+    expect(referenceForm({ relative: "src", kind: "dir" })).toBe(
+      '<workspace-reference path="src" kind="directory" />'
+    );
+  });
+
+  it("expands mentions from user messages only and yields nothing without an absolute cwd", async () => {
+    const expanded = await expandMentions(
+      [
+        user("read @notes.md"),
+        assistant("read @notes.md"),
+        user("@assets/ @notes.md"),
+      ],
+      root,
+      signal
+    );
+
+    expect(expanded).toEqual([
+      { relative: "notes.md", kind: "file" },
+      { relative: "assets", kind: "dir" },
+    ]);
+    await expect(expandMentions([user("@notes.md")], undefined, signal)).resolves.toEqual(
+      []
+    );
+    await expect(expandMentions([user("@notes.md")], "relative/path", signal)).resolves.toEqual(
+      []
+    );
+  });
+
+  it("rewrites only the last user message and leaves earlier prose untouched", async () => {
+    const request = {
+      messages: [
+        user("first look at @notes.md"),
+        assistant("sure"),
+        user("second look at @assets/ and @notes.md and @notes.md"),
+      ],
+    };
+
+    const rewritten = await rewriteRequestMentions(request, root, signal, true);
+    const messages = rewritten.messages as Message[];
+
+    expect(textOf(messages[0])).toBe("first look at @notes.md");
+    expect(textOf(messages[0])).not.toContain("workspace-reference");
+    expect(textOf(messages[2]).match(/<workspace-reference/gu)).toHaveLength(2);
+    expect(textOf(messages[2])).toContain(
+      '<workspace-reference path="assets" kind="directory" />'
+    );
+    expect(textOf(messages[2])).toContain(
+      '<workspace-reference path="notes.md" kind="file" />'
+    );
+  });
+
+  it("keeps missing paths as plain prose", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user("look at @missing.txt")] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0])).toBe("look at @missing.txt");
+  });
+
+  it("appends references to content-block user messages without dropping blocks", async () => {
+    const rewritten = await rewriteRequestMentions(
+      {
+        messages: [
+          user([
+            { type: "text", text: "inspect @notes.md" },
+            { type: "image", text: "" },
+          ]),
+        ],
+      },
+      root,
+      signal,
+      true
+    );
+    const content = rewritten.messages[0].content as Array<Record<string, any>>;
+
+    expect(content).toHaveLength(3);
+    expect(content[0]).toEqual({ type: "text", text: "inspect @notes.md" });
+    expect(content[1].type).toBe("image");
+    expect(content[2].type).toBe("text");
+    expect(content[2].text).toContain(
+      '<workspace-reference path="notes.md" kind="file" />'
+    );
+  });
+
+  it("strips pasted markers and skips pasted tokens when the policy is on", async () => {
+    const pasted = `look at @${PASTED_MENTION_MARKER}notes.md`;
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user(pasted)] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0])).toBe("look at @notes.md");
+    expect(textOf(rewritten.messages[0])).not.toContain("workspace-reference");
+  });
+
+  it("treats pasted tokens as references when the policy is off", async () => {
+    const pasted = `look at @${PASTED_MENTION_MARKER}notes.md`;
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user(pasted)] },
+      root,
+      signal,
+      false
+    );
+
+    expect(textOf(rewritten.messages[0])).toContain(PASTED_MENTION_MARKER);
+    expect(textOf(rewritten.messages[0])).toContain(
+      '<workspace-reference path="notes.md" kind="file" />'
+    );
+  });
+
+  it("returns the same request when there are no user mentions", async () => {
+    const request = {
+      messages: [assistant("nothing to see"), { role: "system", content: "@notes.md" }],
+    };
+
+    const rewritten = await rewriteRequestMentions(request, root, signal, true);
+
+    expect(rewritten).toBe(request);
+  });
+
+  it("throws when the request signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      rewriteRequestMentions(
+        { messages: [user("@notes.md")] },
+        root,
+        controller.signal,
+        true
+      )
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
