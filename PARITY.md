@@ -247,6 +247,36 @@ with the gallery. One residual: the decaf harness has no generic subagent
 marker on a session, so the repair loop cannot exclude child sessions by
 identity; it still bounds every session with the same caps.
 
+### memory (`@decaf-ts/harness-memory`) — dsh-mnemon 0.5.48
+
+- Audit: `SAA-2049` (extension of `SAA-1886`), verdict **CLEAN** at vendored HEAD
+  `341968ba`, capability-surface port only. Required functionality: layered
+  memory, provider registry + local provider, View/Route/Action receipts,
+  prompt assembly, skills read path, and the default-three-tier strategy.
+- Source: `plugins/memory/`; package `@decaf-ts/harness-memory`; manifest
+  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+- Activation posture: allowlist-only, identical to the other plugins.
+
+| upstream dsh-mnemon surface | decaf replacement | What replaced what |
+|:--|:--|:--|
+| Runtime Source (`source-runtime`: `USER.md`/`MEMORY.md`, add/replace/remove, importance, branch scopes, exact-snapshot grants) | `LayeredMemoryService` working layer + `MemoryEntry` model projection | Working memory is in-process per session (no disk write); the same add/replace/remove semantics, targets, importance ordering and exact-snapshot reads are preserved. Branch scopes are stored and validated but branch projection is not selected at read time. |
+| Memory Spaces persistence for project and cross-session records | `MemoryEntry` (`harness_memory_entries`) persisted through decaf `ModelService` over the configured adapter | Real fs/RAM/CouchDB persistence replaces the Mnemon pack store; one row per entry, JSON-safe fields, exact revision counters. |
+| Provider registry + `dsh-mnemon-provider-mnemon-native` descriptor/driver | `MemoryProviderRegistryService` (`harness-memory-providers`) + `providers/local.ts` | The audited local provider is the only shipped provider. The registry contract keeps descriptors, capabilities, source roles, secret-field metadata (values never stored) and reversible registration, so a future provider can be added without a schema change. The nine cloud providers are **dropped**. |
+| `default-three-tier` strategy (working eager, narrative/durable routed) | `DEFAULT_THREE_TIER_STRATEGY` + `MemoryStrategyService` (`harness-memory-strategies`) | Same role selection, one source per role, 90/5/5 projection split, route/action filtering, deterministic composition. Strategies are reversible registrations; `default-three-tier` is always available. |
+| Composable View safety envelope (`ComposableMemoryView`, read grants, route/action manifests, receipts, budgets) | `MemoryViewService` (`harness-memory-views`) | Views are composed per turn, digested, pinned to the session, and only offered ids execute. Read grants stay host-side and are never model-rendered. Receipts must report `completion: committed` with a timestamp or the action fails closed. |
+| `mnemon_view_route` / `mnemon_view_action` tools | `MemoryViewRouteTool` / `MemoryViewActionTool` | Same exact-id enforcement and model-facing protocol text. The write tool is `requiresApproval: true` (`SAA-2049` R1), so the harness guard approves every memory write. |
+| `guidance.ts` routing/strategy sections, `memory-snapshot.ts` snapshot envelopes | Prompt sections `mnemon:snapshot-history`, `mnemon:routing`, plus per-turn `mnemon:strategy`, `mnemon:runtime-memory`, `mnemon:view` | Memory text reaches the prompt only inside labeled quoted envelopes with the anti-injection rule; strategy guidance is the only trusted memory-authored text. The per-turn View/snapshot is composed once per turn on `agent/pre-step`, not per step. |
+| `source-skills` read path + skill evolution data | `MemorySkillProvider` registering with `SkillRegistryService` + `SkillRegistryService.save()` | Project-layer skills and cross-session skills are catalogued and loadable from memory. Self-evolution drafts/backtest/auto-adoption are **dropped**; `save()` writes straight to project/cross-session memory, with no automatic adoption. |
+| Git/GitHub sync, machine identity, pack import/export, plugin installer/market/registry refresh, self-update, remote RPC, web client, documents source, memory-spaces source UI, nine cloud providers | **Dropped** | Explicitly excluded by `SAA-2049` §4. No network surface, no installer, no remote write plane, and no third-party provider ships in this port. |
+
+Security requirements carried by the port: memory writes require tool approval
+(R1); memory content reaches prompts only in quoted envelopes (R2); no
+expression-evaluating patch mechanism is used (R3); provider secret values are
+never stored or projected — only decaf secret references (R4); no network calls
+in default config (R7); receipts gate committed writes. The only deliberate
+parity gaps are branch-scoped projection at read time, the documents source,
+and memory-spaces cloud providers.
+
 ## 5. Upstream-independence invariants
 
 - No file under `src/**` references `upstream/deepseek` — verify with

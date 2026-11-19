@@ -1,0 +1,63 @@
+# AGENTS.md — `@decaf-ts/harness-memory`
+
+## Purpose
+
+Harness-internal plugin package (`harness/plugins/memory`) porting the
+audit-required capability surface of upstream `dsh-mnemon` 0.5.48 (SAA-2049
+verdict: CLEAN). It provides composable, view-based context: layered working,
+project and cross-session memory, a reversible memory-provider registry, the
+View/Route/Action protocol with receipts, prompt assembly, and memory-backed
+skills. It is loaded through `PluginLoaderService` from the
+`decaf.harness.plugin` manifest and only when the package name is in the plugin
+allowlist.
+
+## Boundaries
+
+- Owns the memory plugin's services, persisted `MemoryEntry` model, provider
+  registry, default-three-tier strategy, snapshot and View rendering, tools,
+  memory-backed skill provider, config, and errors.
+- Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
+  `SystemPromptService`, `ToolRegistry`, `SkillRegistryService`,
+  `agent/pre-step`, the tool guard). The Angular surface is out of scope for
+  this port.
+- `harness/upstream/plugins/memory/**` is reference-only. Never modify it,
+  never import from it, and never reference `upstream/` from shipped code.
+
+## Security invariants (binding, from SAA-2049)
+
+- **R1 write approval:** `mnemon_view_action` is `requiresApproval: true`; the
+  harness tool guard decides before any memory write.
+- **R2 quoted memory:** memory, snapshot and evidence text reach the prompt and
+  tool results only inside labeled quoted envelopes carrying the anti-injection
+  rule verbatim. Strategy guidance is the only trusted memory-authored prompt
+  text.
+- **R3 no patch JS:** the plugin never evaluates expressions and adds no patch
+  overlay; configuration is `Environment.accumulate` only.
+- **R4 secrets:** provider secret fields accept only decaf secret references;
+  values are never stored, logged, or projected. `describe()` strips secret
+  fields from its output.
+- **R5/R7:** no network calls in default config; project and cross-session
+  memory persist through decaf `ModelService` over the configured adapter
+  (fs by default).
+- Exact-id enforcement: only routes and actions offered by the current View
+  execute; read grants stay host-side and are never model-rendered.
+- Receipts gate writes: an action is reported committed only with
+  `completion: "committed"`, `status: "succeeded"`, and a parseable
+  `committedAt`.
+
+## Conventions
+
+- Every service is a core `@service("harness-memory-…")` class extending
+  `Service`; every public method takes trailing contextual args and resolves
+  `logCtx(...)`. No `console.*`.
+- All failures are `BaseError` subclasses from `src/errors.ts`.
+- `MemoryEntry` uses `@pk()` alone; every other field is `@prop()`, and the
+  array-typed `branches` field also carries `@list([String])`.
+- Config is `Environment.accumulate` under the `memory` group
+  (`MEMORY__VIEW__MAX_PROJECTION_CHARACTERS`, `MEMORY__SNAPSHOT__ENABLED`, …).
+
+## Testing
+
+Test files never live under this package. The harness test tree is
+`tests/unit` / `tests/integration` with `.test.ts` suffixes per
+`common/enforce-test-layout`.
