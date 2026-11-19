@@ -1,0 +1,39 @@
+<section class="harness-chat-page">
+  <ngx-decaf-dsw-session-header
+    [title]="sessionTitle() || 'New conversation'"
+    [subtitle]="subtitle()"
+    [status]="status()"
+    [showStatus]="true"
+    [showMenu]="false"
+  />
+
+  <div class="harness-chat-page__conversation">
+    @for (id of ids(); track id) {
+      <ngx-decaf-agent-chat
+        #chat
+        [sessionId]="id"
+        [showHistory]="false"
+        [showKnowledgeBase]="false"
+        headerTitleKey="harness.chat.title"
+        headerTitleFallback="Decaf Harness"
+      />
+    }
+  </div>
+
+  <ngx-decaf-dsw-composer-shell
+    class="harness-chat-page__composer"
+    [value]="chat()?.draft() ?? ''"
+    [running]="chat()?.running() ?? false"
+    [showPermissions]="false"
+    (valueChange)="chat()?.onDraftInput($event)"
+    (send)="send($event)"
+    (stop)="stop()"
+    (slashQuery)="chat()?.onSlashQuery($event)"
+  >
+    <ngx-decaf-chat-attachment-input
+      dswComposerTools
+      [disabled]="chat()?.running() ?? false"
+      (filesSelected)="onFilesSelected($event)"
+    />
+  </ngx-decaf-dsw-composer-shell>
+</section>

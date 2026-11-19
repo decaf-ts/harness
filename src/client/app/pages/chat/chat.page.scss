@@ -1,0 +1,102 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.harness-chat-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--dsw-alias-bg-base);
+}
+
+.harness-chat-page__conversation {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.harness-chat-page__conversation ngx-decaf-agent-chat {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* The page owns the header and composer; the chat surface keeps the transcript. */
+:host ::ng-deep ngx-decaf-chat-header {
+  display: none !important;
+}
+
+:host ::ng-deep .agent-chat {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+:host ::ng-deep .agent-chat__body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+:host ::ng-deep .agent-chat__composer {
+  display: none !important;
+}
+
+.harness-chat-page__composer {
+  flex: none;
+  padding-bottom: 10px;
+  border-top: 0.5px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-base);
+}
+
+/* Flatten the generic chat card into the harness surface. */
+:host ::ng-deep .agent-chat {
+  --gx-surface: var(--dsw-alias-bg-base);
+  --gx-surface-wash: transparent;
+  --gx-surface-panel: var(--dsw-alias-bg-layer-1);
+  --gx-border-soft: transparent;
+  --gx-text: var(--dsw-alias-label-primary);
+  --gx-text-strong: var(--dsw-alias-label-primary);
+  --gx-text-muted: var(--dsw-alias-label-tertiary);
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: var(--dsw-alias-bg-base) !important;
+}
+
+:host ::ng-deep .agent-chat__body {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+
+:host ::ng-deep .agent-chat__main {
+  gap: 0 !important;
+}
+
+:host ::ng-deep .chat-conversation {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+:host ::ng-deep .chat-conversation__transcript {
+  align-items: center;
+  padding: 28px 40px 12px;
+}
+
+:host ::ng-deep .agent-chat__message {
+  width: min(760px, 100%);
+  max-width: min(760px, 100%);
+}
+
+:host ::ng-deep .chat-conversation__empty {
+  width: min(760px, 100%);
+}

@@ -1,0 +1,13 @@
+{
+  "name": "harness-broken-manifest",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "bundles": ["./missing-bundle.mjs"]
+      }
+    }
+  }
+}

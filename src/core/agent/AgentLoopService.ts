@@ -1,0 +1,858 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
+import { EventBus } from "../events/EventBus.js";
+import { SessionLogService } from "../session/SessionLogService.js";
+import type { SessionEvent } from "../session/models.js";
+import type { LlmMessage } from "../session/models.js";
+import { HarnessError, SessionNotFoundError } from "../errors.js";
+import { withHarnessContext } from "../context.js";
+import {
+  SystemPromptService,
+  type PromptAssembly,
+} from "../prompt/SystemPromptService.js";
+import { LlmSelector } from "../llm/LlmSelector.js";
+import type {
+  LlmChunkHandler,
+  LlmFinishReason,
+  LlmRequest,
+  LlmResponse,
+  LlmServiceConfig,
+  LlmToolCall,
+  LlmUsage,
+} from "../llm/LlmService.js";
+import {
+  ToolRegistry,
+} from "../tools/ToolRegistry.js";
+import type {
+  ConcurrencyLimits,
+  ToolCall,
+  ToolResult,
+} from "../tools/Tool.js";
+import {
+  Agent,
+  type AgentModelSelection,
+  type AgentStatus,
+} from "./Agent.js";
+
+/**
+ * @description Minimal LLM seam accepted by {@link AgentLoopService.runTurn}
+ * @summary Any implementation exposing a model name and an OpenAI-compatible
+ * streaming `stream` method can drive a turn. {@link LlmSelector} and the
+ * provider services satisfy this contract.
+ * @interface LlmServiceLike
+ * @category Agent
+ */
+export interface LlmServiceLike {
+  /**
+   * @description Model identifier reported by the implementation
+   * @type {string}
+   * @readonly
+   */
+  readonly modelName?: string;
+  /**
+   * @description Stream one completion, forwarding chunks as they arrive
+   * @param {LlmRequest} request - the completion request.
+   * @param {LlmChunkHandler} onChunk - callback invoked for each stream chunk.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<LlmResponse>} the finalized response with usage and finish reason.
+   * @method
+   */
+  stream(
+    request: LlmRequest,
+    onChunk: LlmChunkHandler,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmResponse>;
+}
+
+/**
+ * @description Optional overrides for a single agent turn
+ * @summary Every field is optional; unresolved values fall back to the agent,
+ * the session, the configured {@link LlmSelector}, or the loop defaults.
+ * @interface AgentTurnOptions
+ * @category Agent
+ */
+export interface AgentTurnOptions {
+  /**
+   * @description Explicit agent identity for this turn
+   * @type {string}
+   */
+  agentId?: string;
+  /**
+   * @description Model override as a bare id or a provider/model selection
+   * @type {string | AgentModelSelection}
+   */
+  model?: string | AgentModelSelection;
+  /**
+   * @description Maximum number of LLM steps for this turn
+   * @type {number}
+   */
+  maxSteps?: number;
+  /**
+   * @description Cancellation signal observed before and during the turn
+   * @type {AbortSignal}
+   */
+  signal?: AbortSignal;
+  /**
+   * @description LLM implementation to use instead of the selected provider
+   * @type {LlmServiceLike}
+   */
+  llm?: LlmServiceLike;
+  /**
+   * @description Llm service configuration supplied by the caller; the loop
+   * resolves configuration through {@link LlmSelector} and does not read it.
+   * @type {LlmServiceConfig}
+   */
+  llmConfig?: LlmServiceConfig;
+  /**
+   * @description Extra system prompt text appended after the assembled prompt
+   * @type {string}
+   */
+  systemPrompt?: string;
+  /**
+   * @description Tool names used to narrow the offered tool schemas
+   * @type {Array<string>}
+   */
+  toolNames?: string[];
+  /**
+   * @description Concurrency and batching limits applied to tool execution
+   * @type {ConcurrencyLimits}
+   */
+  toolLimits?: ConcurrencyLimits;
+  /**
+   * @description Callback invoked for every stream chunk, in addition to the
+   * live `llm/stream` event
+   * @type {LlmChunkHandler}
+   */
+  onChunk?: LlmChunkHandler;
+}
+
+/**
+ * @description Outcome of one completed or cancelled agent turn
+ * @summary Carries the agent and the durable events produced by the turn, plus
+ * the last response and token usage aggregated across every step.
+ * @interface AgentTurnResult
+ * @category Agent
+ */
+export interface AgentTurnResult {
+  /**
+   * @description Agent that ran the turn
+   * @type {Agent}
+   */
+  agent: Agent;
+  /**
+   * @description Turn identity; empty when the turn was already aborted
+   * @type {string}
+   */
+  turnId: string;
+  /**
+   * @description Durable events appended during the turn, in sequence order
+   * @type {Array<SessionEvent>}
+   */
+  events: SessionEvent[];
+  /**
+   * @description Last LLM response, when a completion ran
+   * @type {LlmResponse}
+   */
+  response?: LlmResponse;
+  /**
+   * @description Token usage summed across every step of the turn
+   * @type {LlmUsage}
+   */
+  usage: LlmUsage;
+  /**
+   * @description Final finish reason; forced to `max-tokens` at the step limit
+   * @type {LlmFinishReason}
+   */
+  finishReason: LlmFinishReason;
+  /**
+   * @description True when the turn stopped because of cancellation
+   * @type {boolean}
+   */
+  cancelled: boolean;
+  /**
+   * @description Number of LLM steps actually executed
+   * @type {number}
+   */
+  steps: number;
+}
+
+interface StepPrePayload {
+  assembly: PromptAssembly;
+  request: LlmRequest;
+  sessionId: string;
+  agentId: string;
+  turnId: string;
+  step: number;
+  model: AgentModelSelection;
+}
+
+const DEFAULT_MAX_STEPS = 8;
+
+function zeroUsage(): LlmUsage {
+  return { inputTokens: 0, outputTokens: 0 };
+}
+
+function addUsage(target: LlmUsage, usage: LlmUsage): void {
+  target.inputTokens += usage.inputTokens;
+  target.outputTokens += usage.outputTokens;
+  target.totalTokens =
+    (target.totalTokens ?? 0) + (usage.totalTokens ?? 0);
+  target.cacheReadTokens =
+    (target.cacheReadTokens ?? 0) + (usage.cacheReadTokens ?? 0);
+  target.cacheWriteTokens =
+    (target.cacheWriteTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+  target.reasoningTokens =
+    (target.reasoningTokens ?? 0) + (usage.reasoningTokens ?? 0);
+}
+
+function messageContent(message: LlmMessage): string {
+  const content = message.content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (block): block is { type?: string; text?: string } =>
+        !!block && typeof block === "object"
+    )
+    .filter((block) => block.type === undefined || block.type === "text")
+    .map((block) => block.text ?? "")
+    .join("");
+}
+
+function parseToolArguments(raw: string): Record<string, any> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function toDurableAssistantMessage(response: LlmResponse): LlmMessage {
+  const blocks: Array<Record<string, any>> = [];
+  const reasoning = (response.message as Record<string, any>)
+    .reasoningContent as string | undefined;
+  if (reasoning) blocks.push({ type: "reasoning", text: reasoning });
+  const text = messageContent(response.message);
+  if (text) blocks.push({ type: "text", text });
+  for (const call of response.message.toolCalls ?? []) {
+    blocks.push({
+      type: "tool-call",
+      id: call.id,
+      name: call.name,
+      arguments: call.arguments,
+    });
+  }
+  return {
+    id: response.message.id,
+    role: "assistant",
+    content: blocks.length > 0 ? blocks : text,
+    ...(reasoning ? { reasoningContent: reasoning } : {}),
+    ...(response.message.toolCalls?.length
+      ? { toolCalls: response.message.toolCalls }
+      : {}),
+  };
+}
+
+/**
+ * @description Turn/step loop that drives an agent against the LLM and tools
+ * @summary Decaf service `harness-agents`. For each session it owns one
+ * {@link Agent}, assembles the system prompt, derives transcript history,
+ * streams completions, executes requested tools, and appends every durable
+ * event through {@link SessionLogService} while publishing the matching live
+ * event on the {@link EventBus}. Turns are capped by a configurable step limit.
+ * @class AgentLoopService
+ * @category Agent
+ * @extends {Service}
+ * @example
+ * ```typescript
+ * const loop = new AgentLoopService();
+ * const result = await loop.runTurn("session-1", "hello", { maxSteps: 4 });
+ * ```
+ */
+@service("harness-agents")
+export class AgentLoopService extends Service {
+  /**
+   * @description Event bus used for live turn, step, message, and tool events
+   * @type {EventBus}
+   */
+  @service("harness-event-bus")
+  protected bus!: EventBus;
+
+  /**
+   * @description Append-only session log that owns durable turn history
+   * @type {SessionLogService}
+   */
+  @service("harness-sessions")
+  protected sessions!: SessionLogService;
+
+  /**
+   * @description System prompt assembly and tool-schema provider
+   * @type {SystemPromptService}
+   */
+  @service("harness-prompts")
+  protected prompts!: SystemPromptService;
+
+  /**
+   * @description Registry that executes tool calls, including guards and persistence
+   * @type {ToolRegistry}
+   */
+  @service("harness-tools")
+  protected tools!: ToolRegistry;
+
+  /**
+   * @description LLM provider selector used when no LLM is injected per turn
+   * @type {LlmSelector}
+   */
+  @service("harness-llm")
+  protected llm!: LlmSelector;
+
+  private readonly agents = new Map<string, Agent>();
+  private maxSteps = DEFAULT_MAX_STEPS;
+
+  /**
+   * @description Create the agent loop service
+   */
+  constructor() {
+    super();
+  }
+
+  /**
+   * @description Configure loop-wide defaults
+   * @summary Sets the fallback step cap applied to every turn that does not
+   * pass its own `maxSteps`. Invalid values are rejected before any state
+   * changes.
+   * @param {Object} config - configuration object; `maxSteps` must be a positive integer.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {void}
+   * @throws {HarnessError} when `maxSteps` is not a positive integer.
+   * @method
+   */
+  configure(
+    config: { maxSteps?: number } = {},
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const { log } = this.logCtx(withHarnessContext(args), this.configure);
+    if (config.maxSteps !== undefined) {
+      if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1) {
+        throw new HarnessError("maxSteps must be a positive integer");
+      }
+      this.maxSteps = config.maxSteps;
+    }
+    log.debug("Configured agent loop", { maxSteps: this.maxSteps });
+  }
+
+  /**
+   * @description Get or create the agent for a session
+   * @summary Agents are cached one per session: a second call for the same
+   * `sessionId` returns the existing instance and ignores the other options.
+   * A newly created agent is cached and announced asynchronously on the live
+   * `agent/created` event; announcement failures are logged but not thrown.
+   * @param {Object} options - `sessionId` is required; `id` and `model` are optional.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Agent} the cached or newly created agent.
+   * @throws {HarnessError} when the session id is missing or empty.
+   * @method
+   */
+  createAgent(
+    options: {
+      id?: string;
+      sessionId: string;
+      model?: string | AgentModelSelection;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Agent {
+    const { log } = this.logCtx(withHarnessContext(args), this.createAgent);
+    const existing = this.agents.get(options.sessionId);
+    if (existing) return existing;
+    const agent = new Agent({
+      id: options.id,
+      sessionId: options.sessionId,
+      model: this.normalizeModel(options.model),
+    });
+    this.agents.set(agent.sessionId, agent);
+    log.info(`Created agent "${agent.id}" for session "${agent.sessionId}"`);
+    void this.bus
+      .dispatch("agent/created", {
+        agentId: agent.id,
+        sessionId: agent.sessionId,
+        model: agent.model,
+      })
+      .catch((error: unknown) => {
+        log.error("Failed to announce agent creation", error);
+      });
+    return agent;
+  }
+
+  /**
+   * @description Look up the cached agent for a session
+   * @param {string} sessionId - the session to inspect.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Agent | undefined} the agent, or undefined when the session has none.
+   * @method
+   */
+  getAgent(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Agent | undefined {
+    const { log } = this.logCtx(withHarnessContext(args), this.getAgent);
+    const agent = this.agents.get(sessionId);
+    log.debug(`Agent for session "${sessionId}" is ${agent ? "known" : "missing"}`);
+    return agent;
+  }
+
+  /**
+   * @description Report the lifecycle state of a session's agent
+   * @param {string} sessionId - the session to inspect.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {AgentStatus | undefined} the status, or undefined when no agent exists.
+   * @method
+   */
+  agentStatus(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): AgentStatus | undefined {
+    return this.getAgent(sessionId, ...args)?.status;
+  }
+
+  /**
+   * @description Run one full agent turn for a session
+   * @summary Ensures the session exists, gets or creates its agent, enqueues the
+   * input, and loops up to the step cap: assemble the prompt, derive history,
+   * dispatch `agent/pre-step` and `agent/request`, stream the completion while
+   * publishing `llm/stream`, persist the assistant message, execute tool calls
+   * through {@link ToolRegistry}, and persist each step. Durable
+   * `turn/start`, `step/start`, `user/message`, `system/message`,
+   * `assistant/message`, `tool/call`, `tool/result`, `step/end`, and
+ * `turn/end` events are appended to the session log and mirrored live on the
+ * bus. Usage is summed across steps in tokens. Provider and tool failures
+ * propagate to the caller and leave the agent in the `error` state.
+ * @param {string} sessionId - the session to run against.
+ * @param {string | Object} input - raw text or `{ content, id?, message? }`.
+ * @param {AgentTurnOptions} options - per-turn overrides; defaults to `{}`.
+ * @param {...MaybeContextualArg} args - optional decaf context arguments.
+ * @return {Promise<AgentTurnResult>} the turn outcome with events, usage, and response.
+ * @throws {HarnessError} when the session id is empty or no model can be resolved.
+ * @method
+ */
+  async runTurn(
+    sessionId: string,
+    input: string | { content: string; id?: string; message?: LlmMessage },
+    options: AgentTurnOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentTurnResult> {
+    const { log } = (await this.logCtx(args, "runTurn", true)).for(
+      this.runTurn
+    );
+    if (!sessionId) {
+      throw new HarnessError("Agent turn requires a session id");
+    }
+    if (options.signal?.aborted) {
+      const agent =
+        this.agents.get(sessionId) ??
+        this.createAgent({ sessionId, model: options.model }, ...args);
+      return {
+        agent,
+        turnId: "",
+        events: [],
+        usage: zeroUsage(),
+        finishReason: "aborted",
+        cancelled: true,
+        steps: 0,
+      };
+    }
+
+    const session = await this.ensureSession(sessionId, options, ...args);
+    const agent = this.createAgent(
+      {
+        id: options.agentId,
+        sessionId,
+        model: options.model ?? session.model,
+      },
+      ...args
+    );
+    agent.setStatus("running");
+    const entry = agent.enqueue(input);
+    const llm = await this.resolveLlm(options, ...args);
+    const model = this.normalizeModel(
+      options.model ?? agent.model ?? session.model ?? llm.modelName
+    );
+    if (!model) {
+      throw new HarnessError(
+        `Cannot run a turn for session "${sessionId}" without a model`
+      );
+    }
+    agent.model = model;
+    const turnId = randomUUID();
+    const maxSteps = options.maxSteps ?? this.maxSteps;
+    const events: SessionEvent[] = [];
+    const usage = zeroUsage();
+    let finishReason: LlmFinishReason = "stop";
+    let response: LlmResponse | undefined;
+    let steps = 0;
+    let cancelled = false;
+    let inputCommitted = false;
+
+    const append = async (
+      type: string,
+      payload: Record<string, any>
+    ): Promise<SessionEvent> => {
+      const event = await this.sessions.append(
+        sessionId,
+        type,
+        payload,
+        ...args
+      );
+      events.push(event);
+      return event;
+    };
+    const emit = async (
+      type: string,
+      payload: Record<string, any>
+    ): Promise<void> => {
+      const frame =
+        payload && typeof payload === "object"
+          ? { sessionId, turnId, ...payload }
+          : payload;
+      await this.bus.dispatch(type, frame, ...args);
+    };
+
+    try {
+      const turnStart = {
+        turnId,
+        agentId: agent.id,
+        sessionId,
+        model,
+        inputId: entry.id,
+      };
+      await append("turn/start", turnStart);
+      await emit("turn/start", turnStart);
+      const firstSeq = events[0]?.seq ?? 0;
+
+      while (steps < maxSteps) {
+        const step = steps;
+        const stepId = `${turnId}:${step}`;
+        const stepStart = {
+          turnId,
+          step,
+          stepId,
+          agentId: agent.id,
+          sessionId,
+          model,
+        };
+        await append("step/start", stepStart);
+        await emit("step/start", stepStart);
+
+        const assembly = await this.prompts.assemble(
+          {
+            sessionId,
+            agentId: agent.id,
+            toolNames: options.toolNames,
+            signal: options.signal,
+          },
+          ...args
+        );
+        const history = await this.sessions.deriveMessages(sessionId, ...args);
+        let request: LlmRequest = {
+          model: model.model,
+          messages: history,
+          tools: assembly.tools,
+          signal: options.signal,
+        };
+        const preStep = await this.bus.dispatch<StepPrePayload>(
+          "agent/pre-step",
+          {
+            assembly,
+            request,
+            sessionId,
+            agentId: agent.id,
+            turnId,
+            step,
+            model,
+          },
+          ...args
+        );
+        const effective: StepPrePayload = {
+          ...preStep,
+          assembly: preStep?.assembly ?? assembly,
+          request: preStep?.request ?? request,
+        };
+
+        if (options.signal?.aborted) {
+          cancelled = true;
+          await append("step/end", {
+            turnId,
+            step,
+            stepId,
+            cancelled: true,
+          });
+          await emit("step/end", { turnId, step, stepId, cancelled: true });
+          break;
+        }
+
+        if (!inputCommitted) {
+          await append("user/message", entry.message);
+          await emit("user/message", entry.message);
+          if (effective.assembly.system) {
+            const systemMessage = {
+              id: `system-${turnId}`,
+              role: "system" as const,
+              content: options.systemPrompt
+                ? `${effective.assembly.system}\n\n${options.systemPrompt}`
+                : effective.assembly.system,
+            };
+            await append("system/message", { message: systemMessage });
+            await emit("system/message", { message: systemMessage });
+          }
+          inputCommitted = true;
+          effective.request = {
+            ...effective.request,
+            messages: await this.sessions.deriveMessages(sessionId, ...args),
+          };
+        }
+
+        const prepared = await this.bus.dispatch<LlmRequest>(
+          "agent/request",
+          effective.request,
+          ...args
+        );
+        request = {
+          ...prepared,
+          model: prepared?.model ?? model.model,
+          signal: options.signal,
+        };
+
+        try {
+          response = await llm.stream(
+            request,
+            async (chunk) => {
+              await emit("llm/stream", {
+                chunk,
+                turnId,
+                stepId,
+                agentId: agent.id,
+                sessionId,
+              });
+              await options.onChunk?.(chunk);
+            },
+            ...args
+          );
+        } catch (error) {
+          if (options.signal?.aborted) {
+            cancelled = true;
+            finishReason = "aborted";
+            await append("step/end", {
+              turnId,
+              step,
+              stepId,
+              cancelled: true,
+              error:
+                error instanceof Error ? error.message : String(error),
+            });
+            await emit("step/end", {
+              turnId,
+              step,
+              stepId,
+              cancelled: true,
+            });
+            break;
+          }
+          throw error;
+        }
+
+        addUsage(usage, response.usage);
+        finishReason = response.finishReason;
+        const durableAssistant = toDurableAssistantMessage(response);
+        await append("assistant/message", {
+          message: durableAssistant,
+          usage: response.usage,
+          finishReason: response.finishReason,
+          stepId,
+        });
+        await emit("assistant/message", {
+          message: durableAssistant,
+          usage: response.usage,
+          finishReason: response.finishReason,
+          stepId,
+        });
+
+        const toolCalls = (response.message.toolCalls ?? []) as LlmToolCall[];
+        const toolResults: ToolResult[] = [];
+        if (toolCalls.length > 0) {
+          const batch: ToolCall[] = toolCalls.map((call) =>
+            this.toToolCall(call)
+          );
+          for (const call of batch) {
+            const payload = {
+              call,
+              arguments: toolCalls.find((entry) => entry.id === call.id)
+                ?.arguments,
+              turnId,
+              stepId,
+              sessionId,
+            };
+            await append("tool/call", payload);
+            await emit("tool/call", payload);
+          }
+          toolResults.push(
+            ...(await this.tools.execute(
+              sessionId,
+              batch,
+              options.toolLimits ?? {},
+              ...args
+            ))
+          );
+          for (const result of toolResults) {
+            await emit("tool/result", { result, turnId, stepId, sessionId });
+          }
+        }
+
+        const stepEnd = {
+          turnId,
+          step,
+          stepId,
+          finishReason: response.finishReason,
+          usage: response.usage,
+          toolCalls: toolCalls.map((call) => call.id),
+          toolResults: toolResults.map((result) => ({
+            callId: result.callId,
+            name: result.name,
+            isError: result.isError,
+          })),
+        };
+        await append("step/end", stepEnd);
+        await emit("step/end", stepEnd);
+        steps += 1;
+
+        const owesAnotherStep =
+          response.finishReason === "tool-calls" &&
+          toolCalls.length > 0 &&
+          toolResults.length > 0;
+        if (!owesAnotherStep) break;
+        if (options.signal?.aborted) {
+          cancelled = true;
+          break;
+        }
+        if (steps >= maxSteps) {
+          finishReason = "max-tokens";
+          log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
+            sessionId,
+            turnId,
+          });
+          break;
+        }
+      }
+
+      await this.bus.dispatch(
+        "agent/turn-stopping",
+        {
+          turnId,
+          agentId: agent.id,
+          sessionId,
+          steps,
+          finishReason,
+          cancelled,
+        },
+        ...args
+      );
+      const turnEnd = {
+        turnId,
+        agentId: agent.id,
+        sessionId,
+        status: cancelled ? "cancelled" : "done",
+        steps,
+        finishReason,
+        usage,
+      };
+      await append("turn/end", turnEnd);
+      await emit("turn/end", turnEnd);
+      const persisted = await this.sessions.history(sessionId, ...args);
+      events.splice(
+        0,
+        events.length,
+        ...persisted.filter((event) => event.seq >= firstSeq)
+      );
+      agent.setStatus(cancelled ? "stopped" : "idle");
+      log.info(`Completed agent turn "${turnId}"`, {
+        sessionId,
+        steps,
+        finishReason,
+        cancelled,
+      });
+      return {
+        agent,
+        turnId,
+        events,
+        response,
+        usage,
+        finishReason,
+        cancelled,
+        steps,
+      };
+    } catch (error) {
+      agent.setStatus(
+        "error",
+        error instanceof Error ? error.message : String(error)
+      );
+      log.error(`Agent turn "${turnId}" failed`, error);
+      throw error;
+    }
+  }
+
+  private normalizeModel(
+    value?: string | AgentModelSelection
+  ): AgentModelSelection | undefined {
+    if (!value) return undefined;
+    if (typeof value === "string") {
+      return value.length > 0 ? { model: value } : undefined;
+    }
+    return value.model ? value : undefined;
+  }
+
+  private async resolveLlm(
+    options: AgentTurnOptions,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmServiceLike> {
+    if (options.llm) return options.llm;
+    await this.llm.ensureReady(...args);
+    return this.llm;
+  }
+
+  private async ensureSession(
+    sessionId: string,
+    options: AgentTurnOptions,
+    ...args: MaybeContextualArg<any>
+  ) {
+    try {
+      return await this.sessions.getSession(sessionId, ...args);
+    } catch (error) {
+      if (!(error instanceof SessionNotFoundError)) throw error;
+      return this.sessions.createSession(
+        {
+          sessionId,
+          model:
+            typeof options.model === "string"
+              ? options.model
+              : options.model?.model,
+        },
+        ...args
+      );
+    }
+  }
+
+  private toToolCall(call: LlmToolCall): ToolCall {
+    return {
+      id: call.id,
+      name: call.name,
+      args: parseToolArguments(call.arguments),
+    };
+  }
+}

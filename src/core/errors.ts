@@ -1,0 +1,121 @@
+import {
+  BaseError,
+  InternalError,
+  NotFoundError,
+} from "@decaf-ts/db-decorators";
+import { ConnectionError } from "@decaf-ts/core";
+
+/**
+ * @description Base error for every failure raised by the harness runtime
+ * @summary Extends the decaf {@link InternalError} hierarchy so every harness
+ * failure carries an HTTP status code and a stable name instead of a raw
+ * `Error`. Services throw this (or one of its siblings) and log through
+ * `logCtx(...)` before propagating.
+ * @class HarnessError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new HarnessError("event channel is already bound to another mode");
+ * ```
+ */
+export class HarnessError extends InternalError {
+  constructor(
+    msg: string | Error | unknown,
+    name: string = "HarnessError",
+    code: number = 500
+  ) {
+    super(msg, name, code);
+  }
+}
+
+/**
+ * @description Error (404) raised when a session cannot be located
+ * @summary Extends {@link NotFoundError}; used by the session log whenever a
+ * caller references a session id that has no persisted {@link Session} row.
+ * @class SessionNotFoundError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new SessionNotFoundError(`Session "${sessionId}" was not found`);
+ * ```
+ */
+export class SessionNotFoundError extends NotFoundError {
+  constructor(msg: string | Error | unknown) {
+    super(msg);
+  }
+}
+
+/**
+ * @description Error (500) raised when a tool execution fails
+ * @summary Wraps the original tool failure so callers can distinguish a tool
+ * crash from a repository or transport failure while still receiving a
+ * decaf {@link BaseError} subclass.
+ * @class ToolExecutionError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new ToolExecutionError(new Error("shell exited with status 1"));
+ * ```
+ */
+export class ToolExecutionError extends InternalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "ToolExecutionError", 500);
+  }
+}
+
+/**
+ * @description Error (503) raised by an LLM service
+ * @summary Extends the core {@link ConnectionError} hierarchy so provider
+ * connectivity failures surface with the decaf connection status code.
+ * @class LlmServiceError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new LlmServiceError("deepseek endpoint rejected the request");
+ * ```
+ */
+export class LlmServiceError extends ConnectionError {
+  constructor(msg: string | Error) {
+    super(msg);
+  }
+}
+
+/**
+ * @description Error (500) raised when a harness plugin cannot be loaded
+ * @summary Covers manifest parsing, module resolution, and bundle registration
+ * failures produced by the plugin loader.
+ * @class PluginLoadError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PluginLoadError(`plugin "${name}" has no decaf.harness.plugin manifest`);
+ * ```
+ */
+export class PluginLoadError extends InternalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginLoadError", 500);
+  }
+}
+
+/**
+ * @description Normalize any thrown value into a harness {@link BaseError}
+ * @summary Returns the original error untouched when it already belongs to the
+ * decaf {@link BaseError} hierarchy; otherwise wraps it in a
+ * {@link HarnessError} while preserving the original message. Use this at
+ * service boundaries so no raw `Error` escapes the runtime.
+ * @param {unknown} error - the thrown value to normalize.
+ * @param {string} message - the context message describing the failed operation.
+ * @param {string} [name] - the name recorded on the wrapped harness error.
+ * @return {BaseError} the original or wrapped decaf error.
+ * @function asHarnessError
+ * @category Errors
+ */
+export function asHarnessError(
+  error: unknown,
+  message: string,
+  name: string = "HarnessError"
+): BaseError {
+  if (error instanceof BaseError) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new HarnessError(`${message}: ${detail}`, name);
+}

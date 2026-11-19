@@ -1,0 +1,364 @@
+#!/usr/bin/env node
+/* global process, Buffer */
+// Deterministic static + REST + SSE host for the mandatory UI i18n screenshot
+// test. Serves the built Angular client (`dist/client/browser`) and answers the
+// harness REST routes with fixed fixtures so screenshots never depend on a live
+// model, network, or the vendored upstream reference app.
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
+
+const PORT = Number(process.env.HARNESS_FIXTURE_PORT ?? 4280);
+const ROOT = resolve(process.env.HARNESS_CLIENT_ROOT ?? "dist/client/browser");
+const HOST = "127.0.0.1";
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+};
+
+const sessions = new Map();
+const streams = new Map();
+
+const PLUGINS = [
+  {
+    name: "harness-fixture-plugin",
+    version: "1.2.3",
+    directory: "/fixtures/harness-fixture-plugin",
+    bundles: ["base", "web-app"],
+    enabled: true,
+  },
+  {
+    name: "harness-diagram-plugin",
+    version: "0.4.0",
+    directory: "/fixtures/harness-diagram-plugin",
+    bundles: ["diagrams"],
+    enabled: false,
+  },
+];
+
+const SKILLS = [
+  {
+    name: "changelog",
+    description: "Keep release notes and changelog entries aligned with merged work.",
+    source: "project",
+    path: ".harness/skills/changelog/SKILL.md",
+  },
+  {
+    name: "harness-release",
+    description: "Walk the harness release checklist end to end.",
+    source: "builtin",
+  },
+];
+
+function sessionRow(sessionId, title = "New conversation") {
+  const now = new Date().toISOString();
+  return {
+    sessionId,
+    title,
+    createdAt: now,
+    updatedAt: now,
+    model: "deepseek-chat",
+    status: "idle",
+  };
+}
+
+function completedTurn(sessionId) {
+  return [
+    { channel: "turn/start", data: { turnId: "turn-1", model: "deepseek-chat", agentId: "harness", sessionId } },
+    { channel: "step/start", data: { stepId: "step-1", step: "llm", sessionId } },
+    { channel: "llm/stream", data: { chunk: { type: "reasoning-delta", text: "Checking the harness runtime..." }, sessionId } },
+    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "The harness is " }, sessionId } },
+    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "running with the mock provider and " }, sessionId } },
+    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "two plugins enabled." }, sessionId } },
+    {
+      channel: "assistant/message",
+      data: {
+        message: {
+          content: [
+            { type: "reasoning", text: "Checking the harness runtime..." },
+            { type: "text", text: "The harness is running with the mock provider and two plugins enabled." },
+          ],
+        },
+        sessionId,
+      },
+    },
+    { channel: "tool/call", data: { call: { name: "harness.status" }, arguments: { scope: "runtime" }, sessionId } },
+    { channel: "tool/result", data: { result: { name: "harness.status", isError: false, output: "ok" }, sessionId } },
+    { channel: "step/end", data: { stepId: "step-1", step: "llm", finishReason: "stop", sessionId } },
+    {
+      channel: "turn/end",
+      data: {
+        status: "completed",
+        steps: 1,
+        finishReason: "stop",
+        usage: { inputTokens: 12, outputTokens: 18, totalTokens: 30 },
+        sessionId,
+      },
+    },
+  ];
+}
+
+function runningTurn(sessionId) {
+  return [
+    { channel: "turn/start", data: { turnId: "turn-running", model: "deepseek-chat", agentId: "harness", sessionId } },
+    { channel: "step/start", data: { stepId: "step-1", step: "llm", sessionId } },
+    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "Working on it" }, sessionId } },
+  ];
+}
+
+function durableEvents(sessionId) {
+  return [
+    {
+      id: `${sessionId}:0`,
+      sessionId,
+      seq: 0,
+      type: "turn/start",
+      payload: { turnId: "turn-history", model: "deepseek-chat" },
+      ts: Date.parse("2026-11-18T10:00:00.000Z"),
+    },
+    {
+      id: `${sessionId}:1`,
+      sessionId,
+      seq: 1,
+      type: "user/message",
+      payload: { message: { content: "Summarise the harness status." } },
+      ts: Date.parse("2026-11-18T10:00:01.000Z"),
+    },
+    {
+      id: `${sessionId}:2`,
+      sessionId,
+      seq: 2,
+      type: "assistant/message",
+      payload: {
+        message: {
+          content: [{ type: "text", text: "The harness is running with the mock provider." }],
+        },
+      },
+      ts: Date.parse("2026-11-18T10:00:02.000Z"),
+    },
+    {
+      id: `${sessionId}:3`,
+      sessionId,
+      seq: 3,
+      type: "turn/end",
+      payload: { status: "completed", steps: 1, finishReason: "stop" },
+      ts: Date.parse("2026-11-18T10:00:03.000Z"),
+    },
+  ];
+}
+
+function writeJson(response, status, body) {
+  const payload = JSON.stringify(body);
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(payload),
+  });
+  response.end(payload);
+}
+
+async function readJson(request) {
+  if (request.method === "GET" || request.method === "HEAD") return undefined;
+  const chunks = [];
+  for await (const chunk of request) chunks.push(Buffer.from(chunk));
+  if (!chunks.length) return undefined;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+async function emit(sessionId, frames) {
+  const response = streams.get(sessionId);
+  if (!response) return;
+  for (const frame of frames) {
+    await delay(35);
+    if (response.destroyed || response.writableEnded) return;
+    response.write(`event: ${frame.channel}\ndata: ${JSON.stringify(frame.data)}\n\n`);
+  }
+  if (sessionId.startsWith("running")) return;
+  await delay(60);
+  if (!response.writableEnded) response.end();
+}
+
+function delay(ms) {
+  return new Promise((done) => setTimeout(done, ms));
+}
+
+function isDocumentRequest(request) {
+  const destination = String(request.headers["sec-fetch-dest"] ?? "");
+  if (destination === "document") return true;
+  const accept = String(request.headers.accept ?? "");
+  return accept.includes("text/html") && !accept.includes("application/json");
+}
+
+function openStream(sessionId, response) {
+  response.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-store",
+    connection: "keep-alive",
+  });
+  response.flushHeaders?.();
+  response.write(": connected\n\n");
+  streams.set(sessionId, response);
+  response.on("close", () => {
+    if (streams.get(sessionId) === response) streams.delete(sessionId);
+  });
+}
+
+async function handleApi(request, response, url) {
+  if (isDocumentRequest(request)) return false;
+  const body = await readJson(request);
+  const path = url.pathname;
+
+  if (request.method === "GET" && path === "/events/stream") {
+    openStream(url.searchParams.get("sessionId") ?? "anonymous", response);
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/sessions") {
+    const rows = [...sessions.values()];
+    writeJson(response, 200, rows.length ? rows : [sessionRow("chat-fixture", "Harness runtime overview")]);
+    return true;
+  }
+
+  if (request.method === "POST" && path === "/sessions") {
+    const input = body ?? {};
+    const sessionId = String(input.sessionId ?? `session-${Date.now()}`);
+    const row = sessionRow(sessionId, input.title);
+    sessions.set(sessionId, row);
+    writeJson(response, 201, row);
+    return true;
+  }
+
+  const match = /^\/sessions\/([^/]+)(\/[^/]+)?$/.exec(path);
+  if (match) {
+    const sessionId = decodeURIComponent(match[1]);
+    const suffix = match[2];
+    if (request.method === "GET" && suffix === "/events") {
+      writeJson(response, 200, durableEvents(sessionId));
+      return true;
+    }
+    if (request.method === "POST" && suffix === "/messages") {
+      writeJson(response, 201, { accepted: true });
+      const frames = sessionId.startsWith("running") ? runningTurn(sessionId) : completedTurn(sessionId);
+      void emit(sessionId, frames);
+      return true;
+    }
+    if (request.method === "GET" && !suffix) {
+      const row = sessions.get(sessionId) ?? sessionRow(sessionId, "Harness runtime overview");
+      sessions.set(sessionId, row);
+      writeJson(response, 200, row);
+      return true;
+    }
+  }
+
+  if (path === "/settings") {
+    const values = {
+      model: "deepseek-chat",
+      guard: "ask",
+      theme: "system",
+      language: "en",
+      selfUpdate: true,
+      ...(body?.values ?? {}),
+    };
+    writeJson(response, 200, {
+      id: "harness-settings",
+      values,
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/plugins") {
+    writeJson(response, 200, PLUGINS);
+    return true;
+  }
+
+  const pluginMatch = /^\/plugins\/([^/]+)\/(enable|disable)$/.exec(path);
+  if (request.method === "POST" && pluginMatch) {
+    const id = decodeURIComponent(pluginMatch[1]);
+    const enabled = pluginMatch[2] === "enable";
+    const plugin = PLUGINS.find((entry) => entry.name === id);
+    if (plugin) plugin.enabled = enabled;
+    writeJson(response, 200, plugin ?? PLUGINS[0]);
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/skills") {
+    writeJson(response, 200, SKILLS);
+    return true;
+  }
+
+  return false;
+}
+
+async function serveStatic(response, url) {
+  let pathname = decodeURIComponent(url.pathname);
+  if (pathname === "/") pathname = "/index.html";
+  let file = join(ROOT, pathname);
+  if (!file.startsWith(ROOT)) {
+    response.writeHead(403).end();
+    return;
+  }
+  try {
+    if (!(await stat(file)).isFile()) throw new Error("not a file");
+  } catch {
+    file = join(ROOT, "index.html");
+  }
+  try {
+    const body = await readFile(file);
+    response.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+    response.end(body);
+  } catch {
+    response.writeHead(404).end("Not found");
+  }
+}
+
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url ?? "/", `http://${HOST}`);
+  try {
+    if (request.method === "GET" && url.pathname === "/health") {
+      writeJson(response, 200, { ok: true });
+      return;
+    }
+    const handled = await handleApi(request, response, url);
+    if (!handled) await serveStatic(response, url);
+  } catch (error) {
+    writeJson(response, 500, { message: String(error) });
+  }
+});
+
+if (!existsSync(join(ROOT, "index.html"))) {
+  console.error(`Client build not found at ${ROOT}. Build src/client first.`);
+  process.exit(1);
+}
+
+server.listen(PORT, HOST, () => {
+  console.log(`Harness fixture host listening on http://${HOST}:${PORT}`);
+});
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    for (const stream of streams.values()) {
+      try {
+        stream.end();
+      } catch {
+        // Client already disconnected.
+      }
+    }
+    server.close(() => process.exit(0));
+  });
+}

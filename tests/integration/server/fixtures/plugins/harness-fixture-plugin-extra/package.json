@@ -1,0 +1,13 @@
+{
+  "name": "harness-fixture-plugin-extra",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "bundles": ["./bundle.mjs"]
+      }
+    }
+  }
+}

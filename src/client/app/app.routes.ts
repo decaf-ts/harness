@@ -1,0 +1,42 @@
+import type { Routes } from "@angular/router";
+
+/**
+ * @description Route table for the harness web client
+ * @summary Lazily loads the chat page for `/chat` and `/chat/:sessionId`, the
+ * settings page for `/settings`, and the plugins page for `/plugins`; the empty
+ * path and every unknown path redirect to `/chat`.
+ * @type {Routes}
+ * @const routes
+ * @category Client
+ */
+export const routes: Routes = [
+  {
+    path: "",
+    pathMatch: "full",
+    redirectTo: "chat",
+  },
+  {
+    path: "chat",
+    loadComponent: () =>
+      import("./pages/chat/chat.page").then((module) => module.ChatPage),
+  },
+  {
+    path: "chat/:sessionId",
+    loadComponent: () =>
+      import("./pages/chat/chat.page").then((module) => module.ChatPage),
+  },
+  {
+    path: "settings",
+    loadComponent: () =>
+      import("./pages/settings/settings.page").then((module) => module.SettingsPage),
+  },
+  {
+    path: "plugins",
+    loadComponent: () =>
+      import("./pages/plugins/plugins.page").then((module) => module.PluginsPage),
+  },
+  {
+    path: "**",
+    redirectTo: "chat",
+  },
+];

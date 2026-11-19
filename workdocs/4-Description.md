@@ -1,6 +1,21 @@
-### Description
+# AI Harness Package — Detailed Description
 
-No one needs the hassle of setting up new repos every time.
+`@decaf-ts/harness` packages a complete agent-chat product on top of the decaf-ts building blocks. It is organized in three layers, plus a plugin system that extends all of them:
 
-Now you can create new repositories from this template and enjoy having everything set up for you.
+| Layer | Location | Responsibility |
+|:--|:--|:--|
+| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
+| Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
+| Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles |
 
+## Design principles
+
+- **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
+- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with two product providers — `DeepSeekLlmService` and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
+- **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
+- **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.harness.plugin` manifest are loaded at boot by the plugin loader.
+- **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
+- **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
+
+The vendored `upstream/deepseek` tree is a reference-only copy of the original project used for visual comparison (`workdocs/comparison/`); no runtime, build, or source dependency points at it.

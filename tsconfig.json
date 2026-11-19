@@ -5,10 +5,12 @@
     /* Basic Options */
     // "incremental": true,                         /* Enable incremental compilation */
     "target": "es2022" /* Specify ECMAScript target version: 'ES3' (default), 'ES5', 'ES2015', 'ES2016', 'ES2017', 'ES2018', 'ES2019', 'ES2020', 'ES2021', or 'ESNEXT'. */,
-    "module": "esnext" /* Build targets override this in build-scripts; keep ESM-friendly defaults for tooling. */,
+    "module": "nodenext" /* ESM output with NodeNext resolution. */,
     "lib": [
-      "es2022"
-    ] /* Specify library files to be included in the compilation. */,
+      "es2022",
+      "dom",
+      "dom.iterable"
+    ] /* Node runtime plus DOM for the Angular client. */,
     "allowJs": true /* Allow javascript files to be compiled. */,
     "checkJs": true /* Report errors in .js files. */,
     // "jsx": "preserve",                           /* Specify JSX code generation: 'preserve', 'react-native', 'react', 'react-jsx' or 'react-jsxdev'. */
@@ -55,7 +57,7 @@
     // "noPropertyAccessFromIndexSignature": true,  /* Require undeclared properties from index signatures to use element accesses. */
 
     /* Module Resolution Options */
-    "moduleResolution": "bundler" /* Build targets override this when NodeNext validation is required. */,
+    "moduleResolution": "nodenext" /* Resolve ESM/CJS per package export maps. */,
     // "baseUrl": "./",                             /* Base directory to resolve non-absolute module names. */
     // "paths": {},                                 /* A series of entries which re-map imports to lookup locations relative to the 'baseUrl'. */
     // "rootDirs": [],                              /* List of root folders whose combined content represents the structure of the project at runtime. */
@@ -82,5 +84,5 @@
     "forceConsistentCasingInFileNames": true /* Disallow inconsistently-cased references to the same file. */
   },
   "include": ["src"],
-  "exclude": ["node_modules", "tests/web"]
+  "exclude": ["node_modules", "tests/web", "src/client"]
 }

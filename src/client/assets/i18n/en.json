@@ -1,0 +1,127 @@
+{
+  "harness": {
+    "app": {
+      "title": "Decaf Harness"
+    },
+    "nav": {
+      "empty": "No conversations yet",
+      "settings": "Settings",
+      "plugins": "Plugins"
+    },
+    "language": {
+      "toggle": "Português"
+    },
+    "chat": {
+      "title": "Decaf Harness"
+    },
+    "composer": {
+      "placeholder": "Send a message"
+    },
+    "settings": {
+      "loading": "Loading settings…",
+      "error": "Settings could not be loaded.",
+      "save": "Save settings",
+      "id": {
+        "label": "Settings id"
+      },
+      "model": {
+        "label": "Default model",
+        "placeholder": "deepseek-chat"
+      },
+      "guard": {
+        "label": "Tool guard",
+        "placeholder": "ask"
+      },
+      "theme": {
+        "label": "Theme",
+        "placeholder": "system"
+      },
+      "language": {
+        "label": "Language",
+        "placeholder": "en"
+      },
+      "selfUpdate": {
+        "label": "Skills self-update"
+      },
+      "updatedAt": {
+        "label": "Updated at"
+      }
+    },
+    "plugins": {
+      "title": "Plugins",
+      "subtitle": "Installed harness plugins and the bundles they contribute.",
+      "empty": "No plugins installed.",
+      "errorMessage": "Plugins could not be loaded.",
+      "enable": "Enable",
+      "disable": "Disable",
+      "id": {
+        "label": "Package"
+      },
+      "name": {
+        "label": "Name"
+      },
+      "version": {
+        "label": "Version"
+      },
+      "state": {
+        "label": "State"
+      },
+      "bundles": {
+        "label": "Bundles"
+      },
+      "error": {
+        "label": "Error"
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "subtitle": "Knowledge and self-update skills available to the agent.",
+      "empty": "No skills catalogued.",
+      "id": {
+        "label": "Skill id"
+      },
+      "name": {
+        "label": "Name"
+      },
+      "description": {
+        "label": "Description"
+      },
+      "source": {
+        "label": "Source"
+      }
+    }
+  },
+  "agent": {
+    "dsw": {
+      "sidebar": {
+        "newSession": "New session",
+        "sessions": "Sessions",
+        "plugins": "Plugin status",
+        "collapse": "Collapse sidebar",
+        "expand": "Expand sidebar",
+        "plugin": {
+          "active": "Active",
+          "inactive": "Inactive",
+          "error": "Error"
+        }
+      },
+      "session": {
+        "menu": "Session actions",
+        "status": {
+          "idle": "Idle",
+          "running": "Running",
+          "done": "Done",
+          "error": "Error"
+        }
+      },
+      "composer": {
+        "permissions": "Permissions"
+      },
+      "settings": {
+        "title": "Settings",
+        "empty": "No settings available",
+        "close": "Close settings"
+      }
+    }
+  }
+}

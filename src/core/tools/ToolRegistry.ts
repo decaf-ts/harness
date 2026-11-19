@@ -1,0 +1,673 @@
+import "reflect-metadata";
+import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { LoggedEnvironment } from "@decaf-ts/logging";
+import { withHarnessContext } from "../context.js";
+import { asHarnessError, HarnessError } from "../errors.js";
+import { EventBus } from "../events/EventBus.js";
+import { SessionLogService } from "../session/SessionLogService.js";
+import {
+  deniedToolResult,
+  createGuardListener,
+  isToolGuardMode,
+  TOOL_POST_EXECUTE_EVENT,
+  TOOL_PRE_EXECUTE_EVENT,
+  type ToolApprovalHandler,
+  type ToolGuardMode,
+  type ToolPipelineContext,
+  type ToolPostExecutionContext,
+} from "./pipeline.js";
+import type {
+  ConcurrencyLimits,
+  Tool,
+  ToolCall,
+  ToolDefinition,
+  ToolErrorInfo,
+  ToolResult,
+} from "./Tool.js";
+
+/**
+ * @description Environment shape consumed by the tool registry and built-ins
+ * @summary Grouped under `harness` so it can be merged into the process
+ * environment with `Environment.accumulate`. `guard.mode` is the default
+ * approval policy; `tools.workspaceRoot` is the containment root; `tools.*`
+ * holds the per-tool limits used by {@link registerBuiltinTools}. Byte limits
+ * and timeouts are expressed in bytes and milliseconds respectively.
+ * @interface HarnessToolsEnvironmentOptions
+ * @category Tools
+ */
+export interface HarnessToolsEnvironmentOptions {
+  harness: {
+    guard: {
+      mode: ToolGuardMode;
+    };
+    tools: {
+      workspaceRoot: string;
+      maxConcurrent: number;
+      shell: {
+        allowedCommands: string[];
+        timeoutMs: number;
+        maxOutputBytes: number;
+      };
+      fs: {
+        maxReadBytes: number;
+        maxWriteBytes: number;
+      };
+      webFetch: {
+        allowlist: string[];
+        timeoutMs: number;
+        maxBytes: number;
+      };
+    };
+  };
+}
+
+/**
+ * @description Built-in defaults for the harness tools environment
+ * @summary `workspaceRoot` is captured from `process.cwd()` when this module
+ * loads. The guard mode defaults to `ask`, so approval-requiring tools fail
+ * closed until an approval handler is wired or `HARNESS__GUARD__MODE=auto`
+ * explicitly opts in. The shell allowlist covers common read/build commands,
+ * concurrency is sequential (1), read/write/shell limits are 1 MiB, and the
+ * web-fetch allowlist is empty so no host is reachable until configured.
+ * @const DefaultHarnessToolsEnvironment
+ * @category Tools
+ */
+export const DefaultHarnessToolsEnvironment: HarnessToolsEnvironmentOptions = {
+  harness: {
+    guard: {
+      mode: "ask",
+    },
+    tools: {
+      workspaceRoot: process.cwd(),
+      maxConcurrent: 1,
+      shell: {
+        allowedCommands: [
+          "node",
+          "npm",
+          "npx",
+          "git",
+          "ls",
+          "cat",
+          "pwd",
+          "echo",
+          "mkdir",
+          "grep",
+          "find",
+          "cp",
+          "mv",
+          "sed",
+          "awk",
+        ],
+        timeoutMs: 30_000,
+        maxOutputBytes: 1_048_576,
+      },
+      fs: {
+        maxReadBytes: 1_048_576,
+        maxWriteBytes: 1_048_576,
+      },
+      webFetch: {
+        allowlist: [],
+        timeoutMs: 30_000,
+        maxBytes: 1_048_576,
+      },
+    },
+  },
+};
+
+/**
+ * @description Accumulated process environment for tool settings
+ * @summary Built from {@link DefaultHarnessToolsEnvironment} through
+ * `LoggedEnvironment.accumulate`, so nested `harness__...` variables override
+ * the defaults. Immutable after creation.
+ * @const HarnessToolsEnvironment
+ * @category Tools
+ */
+export const HarnessToolsEnvironment = LoggedEnvironment.accumulate(
+  DefaultHarnessToolsEnvironment
+);
+
+/**
+ * @description Runtime configuration of a {@link ToolRegistry}
+ * @summary `guardMode` is the approval policy, `workspaceRoot` the containment
+ * root for built-in tools, `maxConcurrent` the default batch concurrency, and
+ * `approvalHandler` the optional `ask`-mode callback.
+ * @interface ToolRegistryConfig
+ * @category Tools
+ */
+export interface ToolRegistryConfig {
+  guardMode: ToolGuardMode;
+  workspaceRoot: string;
+  approvalHandler?: ToolApprovalHandler;
+  maxConcurrent: number;
+}
+
+/**
+ * @description Resolve the registry configuration from the environment
+ * @summary Reads `HarnessToolsEnvironment.harness`. An unknown guard mode
+ * throws at configuration time instead of falling back silently; the live
+ * server path resolves its own `harness.guard` default of `ask` in
+ * `base.bundle`.
+ * @returns {ToolRegistryConfig} the resolved configuration.
+ * @throws {HarnessError} named `ConfigurationError` (400) when the configured
+ * guard mode is not `auto`, `ask`, or `never`.
+ * @function defaultToolRegistryConfig
+ * @category Tools
+ */
+export function defaultToolRegistryConfig(): ToolRegistryConfig {
+  const env = HarnessToolsEnvironment.harness;
+  const runtime = (
+    globalThis as typeof globalThis & {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process;
+  const configured: unknown = runtime?.env?.HARNESS__GUARD__MODE;
+  const guardMode: unknown =
+    typeof configured === "undefined"
+      ? DefaultHarnessToolsEnvironment.harness.guard.mode
+      : configured;
+  if (!isToolGuardMode(guardMode)) {
+    throw new HarnessError(
+      `Unknown tool guard mode "${String(guardMode)}"; expected auto, ask or never`,
+      "ConfigurationError",
+      400
+    );
+  }
+  return {
+    guardMode,
+    workspaceRoot: env.tools.workspaceRoot,
+    maxConcurrent: env.tools.maxConcurrent,
+  };
+}
+
+/**
+ * @description Decaf service that owns tool registration and execution
+ * @summary Registers tools reversibly, enforces the approval guard through
+ * {@link EventBus}, runs batches with bounded concurrency and optional per-call
+ * timeouts, and persists every outcome as a `tool/result` session event. The
+ * registry is the single owner of call identity, timing, and result
+ * normalization; tools only return content.
+ * @class ToolRegistry
+ * @extends Service
+ * @category Tools
+ * @example
+ * ```typescript
+ * const registry = new ToolRegistry();
+ * registry.configure({ workspaceRoot: process.cwd(), guardMode: "ask" });
+ * const dispose = registry.register(new FsReadTool({ workspaceRoot: process.cwd() }));
+ * const results = await registry.execute(sessionId, [
+ *   { id: "call-1", name: "fs_read", args: { path: "package.json" } },
+ * ]);
+ * dispose();
+ * ```
+ */
+@service("harness-tools")
+export class ToolRegistry extends Service {
+  /**
+   * @description Event bus used for the pre- and post-execute channels
+   * @summary Injected by the decaf service container under `harness-event-bus`.
+   */
+  @service("harness-event-bus")
+  protected bus!: EventBus;
+
+  /**
+   * @description Session log used to append `tool/result` events
+   * @summary Injected by the decaf service container under `harness-sessions`.
+   */
+  @service("harness-sessions")
+  protected sessions!: SessionLogService;
+
+  private readonly tools = new Map<string, Tool>();
+  private config: ToolRegistryConfig = defaultToolRegistryConfig();
+  private guardDisposer?: () => void;
+
+  /**
+   * @description Create an empty registry with environment default settings
+   * @summary No tools are registered. The configuration is resolved once via
+   * {@link defaultToolRegistryConfig}; call {@link ToolRegistry.configure} to
+   * override it.
+   */
+  constructor() {
+    super();
+  }
+
+  /**
+   * @description Merge new settings and reinstall the guard listener
+   * @summary Shallow-merges the supplied partial config over the current one,
+   * validates it, replaces the guard listener, and logs the effective settings.
+   * Invalid values leave the previous configuration untouched.
+   * @param {Object} [config] - partial {@link ToolRegistryConfig} to merge.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {void}
+   * @throws {HarnessError} when the guard mode is unknown, the workspace root is
+   * empty, or `maxConcurrent` is not a positive integer.
+   */
+  configure(
+    config: Partial<ToolRegistryConfig> = {},
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const { log } = this.logCtx(withHarnessContext(args), this.configure);
+    const merged: ToolRegistryConfig = { ...this.config, ...config };
+    if (!isToolGuardMode(merged.guardMode)) {
+      throw new HarnessError(
+        `Unknown tool guard mode "${String(merged.guardMode)}"; expected auto, ask or never`
+      );
+    }
+    if (!merged.workspaceRoot) {
+      throw new HarnessError("Tool registry requires a workspace root");
+    }
+    if (
+      !Number.isInteger(merged.maxConcurrent) ||
+      merged.maxConcurrent < 1
+    ) {
+      throw new HarnessError(
+        `Tool registry maxConcurrent must be a positive integer, got ${merged.maxConcurrent}`
+      );
+    }
+    this.config = merged;
+    if (this.guardDisposer) {
+      this.guardDisposer();
+      this.guardDisposer = undefined;
+    }
+    this.ensureGuard();
+    log.info("Configured harness tool registry", {
+      guardMode: merged.guardMode,
+      workspaceRoot: merged.workspaceRoot,
+      maxConcurrent: merged.maxConcurrent,
+    });
+  }
+
+  /**
+   * @description Read a snapshot of the active configuration
+   * @summary Returns a shallow copy, so mutating the result does not affect the
+   * registry.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {ToolRegistryConfig} a copy of the current configuration.
+   */
+  settings(...args: MaybeContextualArg<any>): Readonly<ToolRegistryConfig> {
+    const { log } = this.logCtx(withHarnessContext(args), this.settings);
+    log.debug("Reading harness tool registry settings");
+    return { ...this.config };
+  }
+
+  /**
+   * @description Register a tool and return its disposer
+   * @summary Adds the tool under its `name` and idempotently removes exactly
+   * that instance when the disposer is called. Re-registering a name that is
+   * still held by another tool throws.
+   * @param {Tool} tool - the tool instance to register.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {function(): void} an idempotent disposer for this registration.
+   * @throws {HarnessError} when the tool has no name, does not implement
+   * `execute`, lacks an object parameter schema, or its name is already
+   * registered.
+   */
+  register(
+    tool: Tool,
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    const { log } = this.logCtx(withHarnessContext(args), this.register);
+    this.assertTool(tool);
+    if (this.tools.has(tool.name)) {
+      throw new HarnessError(
+        `Tool "${tool.name}" is already registered; dispose the previous registration first`
+      );
+    }
+    this.tools.set(tool.name, tool);
+    this.ensureGuard();
+    log.debug(`Registered tool "${tool.name}"`, {
+      requiresApproval: tool.requiresApproval === true,
+    });
+
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.tools.get(tool.name) === tool) {
+        this.tools.delete(tool.name);
+      }
+    };
+  }
+
+  /**
+   * @description Whether a tool name is currently registered
+   * @param {string} name - the tool name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {boolean} true when a tool is registered under the name.
+   */
+  has(name: string, ...args: MaybeContextualArg<any>): boolean {
+    const { log } = this.logCtx(withHarnessContext(args), this.has);
+    const present = this.tools.has(name);
+    log.debug(`Tool "${name}" is ${present ? "registered" : "missing"}`);
+    return present;
+  }
+
+  /**
+   * @description Resolve a registered tool by name
+   * @param {string} name - the tool name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Tool | undefined} the tool instance, or undefined when absent.
+   */
+  get(name: string, ...args: MaybeContextualArg<any>): Tool | undefined {
+    const { log } = this.logCtx(withHarnessContext(args), this.get);
+    log.debug(`Resolving tool "${name}"`);
+    return this.tools.get(name);
+  }
+
+  /**
+   * @description List definitions of every registered tool
+   * @summary Order follows insertion order of the underlying map. Suitable for
+   * building the LLM tool schema list.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Array<ToolDefinition>} one definition per registered tool.
+   */
+  list(...args: MaybeContextualArg<any>): ToolDefinition[] {
+    const { log } = this.logCtx(withHarnessContext(args), this.list);
+    const definitions = [...this.tools.values()].map((tool) =>
+      tool.definition()
+    );
+    log.debug(`Listing ${definitions.length} registered tool(s)`);
+    return definitions;
+  }
+
+  /**
+   * @description Execute a batch of tool calls for a session
+   * @summary Runs each call through the pre-execute guard, the tool body
+   * (unless denied), the post-execute chain, and then appends a `tool/result`
+   * session event. Results are returned in batch order regardless of concurrency.
+   * Failures, denials, and timeouts are normalized into failed results instead
+   * of rejecting the batch.
+   * @param {string} sessionId - the session whose log receives the results; also
+   * selects the per-session working directory.
+   * @param {Array<ToolCall>} batch - the calls to run; an empty batch resolves to
+   * an empty array without touching the bus or log.
+   * @param {ConcurrencyLimits} [limits] - optional concurrency and timeout
+   * overrides. Concurrency defaults to the registry setting and is clamped to
+   * the batch length; `timeoutMs` applies per call.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<Array<ToolResult>>} normalized results in input order.
+   * @throws {HarnessError} when `sessionId` is missing or `batch` is not an
+   * array. Individual tool failures do not reject.
+   */
+  async execute(
+    sessionId: string,
+    batch: ToolCall[],
+    limits: ConcurrencyLimits = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ToolResult[]> {
+    const { log } = (await this.logCtx(args, "execute", true)).for(
+      this.execute
+    );
+    if (!sessionId || typeof sessionId !== "string") {
+      throw new HarnessError("Tool execution requires a session id");
+    }
+    if (!Array.isArray(batch)) {
+      throw new HarnessError("Tool execution requires a batch array");
+    }
+    this.ensureGuard();
+    if (batch.length === 0) return [];
+
+    const requested =
+      limits.maxConcurrent ?? this.config.maxConcurrent ?? 1;
+    const concurrency = Math.max(
+      1,
+      Math.min(
+        Number.isInteger(requested) ? requested : 1,
+        batch.length
+      )
+    );
+    log.info(
+      `Executing ${batch.length} tool call(s) for session "${sessionId}"`,
+      { concurrency, timeoutMs: limits.timeoutMs ?? 0 }
+    );
+
+    const results: ToolResult[] = new Array(batch.length);
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < batch.length) {
+        const index = cursor;
+        cursor += 1;
+        results[index] = await this.runOne(
+          sessionId,
+          batch[index],
+          limits.timeoutMs,
+          ...args
+        );
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: concurrency }, () => worker())
+    );
+    return results;
+  }
+
+  private async runOne(
+    sessionId: string,
+    call: ToolCall,
+    timeoutMs: number | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<ToolResult> {
+    const started = Date.now();
+    const tool = this.tools.get(call.name);
+    let result: ToolResult;
+    const definition: ToolDefinition =
+      tool?.definition() ?? {
+        name: call.name,
+        description: "",
+        parameters: {},
+      };
+
+    if (!tool) {
+      result = this.errorResult(
+        call,
+        new HarnessError(
+          `Tool "${call.name}" is not registered`,
+          "ToolNotFoundError",
+          404
+        ),
+        started
+      );
+    } else {
+      try {
+        const pre = await this.bus.dispatch<ToolPipelineContext>(
+          TOOL_PRE_EXECUTE_EVENT,
+          { call, tool: definition },
+          ...args
+        );
+        const decision = pre?.decision;
+        result =
+          decision && decision.kind === "deny"
+            ? deniedToolResult(call, decision)
+            : await this.invoke(tool, call, sessionId, timeoutMs, ...args);
+      } catch (error: unknown) {
+        result = this.errorResult(call, error, started);
+      }
+    }
+
+    try {
+      const post = await this.bus.dispatch<ToolPostExecutionContext>(
+        TOOL_POST_EXECUTE_EVENT,
+        { call, tool: definition, result },
+        ...args
+      );
+      if (post?.result) result = post.result;
+    } catch (error: unknown) {
+      result = this.errorResult(call, error, started);
+    }
+
+    await this.appendResult(sessionId, call, result, ...args);
+    return result;
+  }
+
+  private async invoke(
+    tool: Tool,
+    call: ToolCall,
+    sessionId: string,
+    timeoutMs: number | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<ToolResult> {
+    const started = Date.now();
+    const controller = new AbortController();
+    const context = {
+      sessionId,
+      workspaceRoot: this.config.workspaceRoot,
+      workingDirectory: this.sessionWorkingDirectory(sessionId),
+      signal: controller.signal,
+    };
+    const execution = Promise.resolve(
+      tool.execute(call.args ?? {}, context, ...args)
+    );
+    const output =
+      timeoutMs && timeoutMs > 0
+        ? await withTimeout(execution, timeoutMs, controller)
+        : await execution;
+    return this.normalizeOutput(call, output, started);
+  }
+
+  private normalizeOutput(
+    call: ToolCall,
+    output: string | { content?: string; isError?: boolean; error?: ToolErrorInfo; meta?: Record<string, any> },
+    started: number
+  ): ToolResult {
+    const normalized =
+      typeof output === "string" ? { content: output } : output ?? {};
+    return {
+      callId: call.id,
+      name: call.name,
+      content:
+        typeof normalized.content === "string"
+          ? normalized.content
+          : String(normalized.content ?? ""),
+      isError: normalized.isError === true,
+      ...(normalized.error ? { error: normalized.error } : {}),
+      ...(normalized.meta ? { meta: normalized.meta } : {}),
+      durationMs: Date.now() - started,
+    };
+  }
+
+  private errorResult(
+    call: ToolCall,
+    error: unknown,
+    started: number
+  ): ToolResult {
+    const failure = asHarnessError(
+      error,
+      `Tool "${call.name}" failed`,
+      "ToolExecutionError"
+    );
+    const name = this.errorName(failure, "ToolExecutionError");
+    const code =
+      typeof (failure as any).code === "number" ||
+      typeof (failure as any).code === "string"
+        ? String((failure as any).code)
+        : undefined;
+    return {
+      callId: call.id,
+      name: call.name,
+      content: failure.message,
+      isError: true,
+      error: {
+        name,
+        ...(code ? { code } : {}),
+        message: failure.message,
+      },
+      durationMs: Date.now() - started,
+    };
+  }
+
+  private errorName(
+    failure: { name: string; message: string },
+    fallback: string
+  ): string {
+    if (failure.name && failure.name !== "Error" && failure.name !== "BaseError") {
+      return failure.name;
+    }
+    const declared = /^\[([^\]\s]+)\]/.exec(failure.message)?.[1];
+    return declared ?? fallback;
+  }
+
+  private async appendResult(
+    sessionId: string,
+    call: ToolCall,
+    result: ToolResult,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const message = {
+      id: call.id,
+      role: "tool",
+      name: call.name,
+      tool_call_id: call.id,
+      content: result.content,
+    };
+    await this.sessions.append(
+      sessionId,
+      "tool/result",
+      { call, result, message },
+      ...args
+    );
+  }
+
+  private sessionWorkingDirectory(sessionId: string): string {
+    const root = this.config.workspaceRoot.replace(/[\\/]+$/, "");
+    const safe = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, "_");
+    return `${root}/.harness/sessions/${safe}`;
+  }
+
+  private ensureGuard(): void {
+    if (this.guardDisposer || !this.bus) return;
+    this.guardDisposer = this.bus.register(
+      TOOL_PRE_EXECUTE_EVENT,
+      "bail",
+      createGuardListener(this.config.guardMode, this.config.approvalHandler)
+    );
+  }
+
+  private assertTool(tool: Tool): void {
+    if (!tool || typeof tool.name !== "string" || tool.name.length === 0) {
+      throw new HarnessError("Cannot register a tool without a name");
+    }
+    if (typeof tool.execute !== "function") {
+      throw new HarnessError(
+        `Tool "${tool.name}" does not implement execute()`
+      );
+    }
+    if (
+      !tool.parameters ||
+      typeof tool.parameters !== "object" ||
+      Array.isArray(tool.parameters)
+    ) {
+      throw new HarnessError(
+        `Tool "${tool.name}" requires a JSON schema parameter object`
+      );
+    }
+  }
+}
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  controller: AbortController
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(
+        new HarnessError(
+          `Tool execution timed out after ${timeoutMs}ms`,
+          "ToolTimeoutError",
+          504
+        )
+      );
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}

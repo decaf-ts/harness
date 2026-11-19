@@ -1,4 +1,5 @@
-[![Banner](./workdocs/assets/Banner.png)](https://decaf-ts.github.io/ts-workspace/)
-## Typescript Template
+[![Banner](./workdocs/assets/Banner.png)](https://github.com/decaf-ts/harness)
 
-This repository is meant to provide an enterprise template for any standard Typescript project
+# Decaf TS — AI Harness Package
+
+`@decaf-ts/harness` is a client-server AI harness built on the decaf-ts stack: a `for-nest` backend, a `for-angular` frontend, and a framework-free core runtime shared by both. It reproduces the DeepSeek harness experience — session sidebar, conversation/chat with tool and reasoning rendering, composer, and settings — implemented with decaf services, decorated models, and injectable registries. LLM access goes through a pluggable provider seam (`deepseek` or a deterministic `mock`), durable sessions are an append-only event log over decaf persistence (filesystem or RAM), and the runtime is extended through bundles, profiles, and npm plugin packages.

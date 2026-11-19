@@ -1,61 +1,443 @@
-[![Banner](./workdocs/assets/Banner.png)](https://decaf-ts.github.io/ts-workspace/)
-## Typescript Template
+[![Banner](./workdocs/assets/Banner.png)](https://github.com/decaf-ts/harness)
 
-This repository is meant to provide an enterprise template for any standard Typescript project
+# Decaf TS — AI Harness Package
+
+`@decaf-ts/harness` is a client-server AI harness built on the decaf-ts stack: a `for-nest` backend, a `for-angular` frontend, and a framework-free core runtime shared by both. It reproduces the DeepSeek harness experience — session sidebar, conversation/chat with tool and reasoning rendering, composer, and settings — implemented with decaf services, decorated models, and injectable registries. LLM access goes through a pluggable provider seam (`deepseek` or a deterministic `mock`), durable sessions are an append-only event log over decaf persistence (filesystem or RAM), and the runtime is extended through bundles, profiles, and npm plugin packages.
 
 
-![Licence](https://img.shields.io/github/license/decaf-ts/ts-workspace.svg?style=plastic)
-![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/ts-workspace?style=plastic)
-![GitHub top language](https://img.shields.io/github/languages/top/decaf-ts/ts-workspace?style=plastic)
+![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
+![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
+![GitHub top language](https://img.shields.io/github/languages/top/decaf-ts/harness?style=plastic)
 
-[![Build & Test](https://github.com/decaf-ts/ts-workspace/actions/workflows/jest-coverage.yaml/badge.svg?event=pull_request)](https://github.com/decaf-ts/ts-workspace/actions/workflows/jest-coverage.yaml)
-[![CodeQL](https://github.com/decaf-ts/ts-workspace/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/decaf-ts/ts-workspace/actions/workflows/codeql-analysis.yml)[![Snyk Analysis](https://github.com/decaf-ts/ts-workspace/actions/workflows/snyk-analysis.yaml/badge.svg)](https://github.com/decaf-ts/ts-workspace/actions/workflows/snyk-analysis.yaml)
-[![Release](https://github.com/decaf-ts/ts-workspace/actions/workflows/release-on-merge-pr.yml/badge.svg?event=pull_request)](https://github.com/decaf-ts/ts-workspace/actions/workflows/release-on-merge-pr.yml)
+[![Build & Test](https://github.com/decaf-ts/harness/actions/workflows/jest-coverage.yaml/badge.svg?event=pull_request)](https://github.com/decaf-ts/harness/actions/workflows/jest-coverage.yaml)
+[![CodeQL](https://github.com/decaf-ts/harness/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/decaf-ts/harness/actions/workflows/codeql-analysis.yml)[![Snyk Analysis](https://github.com/decaf-ts/harness/actions/workflows/snyk-analysis.yaml/badge.svg)](https://github.com/decaf-ts/harness/actions/workflows/snyk-analysis.yaml)
+[![Release](https://github.com/decaf-ts/harness/actions/workflows/release-on-merge-pr.yml/badge.svg?event=pull_request)](https://github.com/decaf-ts/harness/actions/workflows/release-on-merge-pr.yml)
 
-![Open Issues](https://img.shields.io/github/issues/decaf-ts/ts-workspace.svg)
-![Closed Issues](https://img.shields.io/github/issues-closed/decaf-ts/ts-workspace.svg)
-![Pull Requests](https://img.shields.io/github/issues-pr-closed/decaf-ts/ts-workspace.svg)
+![Open Issues](https://img.shields.io/github/issues/decaf-ts/harness.svg)
+![Closed Issues](https://img.shields.io/github/issues-closed/decaf-ts/harness.svg)
+![Pull Requests](https://img.shields.io/github/issues-pr-closed/decaf-ts/harness.svg)
 ![Maintained](https://img.shields.io/badge/Maintained%3F-yes-green.svg)
 
-![Forks](https://img.shields.io/github/forks/decaf-ts/ts-workspace.svg)
-![Stars](https://img.shields.io/github/stars/decaf-ts/ts-workspace.svg)
-![Watchers](https://img.shields.io/github/watchers/decaf-ts/ts-workspace.svg)
+![Forks](https://img.shields.io/github/forks/decaf-ts/harness.svg)
+![Stars](https://img.shields.io/github/stars/decaf-ts/harness.svg)
+![Watchers](https://img.shields.io/github/watchers/decaf-ts/harness.svg)
 
-![Node Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdecaf-ts%2Fts-workspace%2Fmaster%2Fpackage.json&label=Node&query=$.engines.node&colorB=blue)
-![NPM Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdecaf-ts%2Fts-workspace%2Fmaster%2Fpackage.json&label=NPM&query=$.engines.npm&colorB=purple)
+![Node Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdecaf-ts%2Fharness%2Fmaster%2Fpackage.json&label=Node&query=$.engines.node&colorB=blue)
+![NPM Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdecaf-ts%2Fharness%2Fmaster%2Fpackage.json&label=NPM&query=$.engines.npm&colorB=purple)
 
-Documentation [here](https://decaf-ts.github.io/ts-workspace/), Test results [here](https://decaf-ts.github.io/ts-workspace/workdocs/reports/html/test-report.html) and Coverage [here](https://decaf-ts.github.io/ts-workspace/workdocs/reports/coverage/lcov-report/index.html)
-
-
-
-### Description
-
-No one needs the hassle of setting up new repos every time.
-
-Now you can create new repositories from this template and enjoy having everything set up for you.
+Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](https://decaf-ts.github.io/harness/workdocs/reports/html/test-report.html) and Coverage [here](https://decaf-ts.github.io/harness/workdocs/reports/coverage/lcov-report/index.html)
 
 
 
-### How to Use
+# AI Harness Package — Detailed Description
 
-- [Initial Setup](./workdocs/tutorials/For%20Developers.md#_initial-setup_)
-- [Installation](./workdocs/tutorials/For%20Developers.md#installation)
-- [Scripts](./workdocs/tutorials/For%20Developers.md#scripts)
-- [Linting](./workdocs/tutorials/For%20Developers.md#testing)
-- [CI/CD](./workdocs/tutorials/For%20Developers.md#continuous-integrationdeployment)
-- [Publishing](./workdocs/tutorials/For%20Developers.md#publishing)
-- [Structure](./workdocs/tutorials/For%20Developers.md#repository-structure)
-- [IDE Integrations](./workdocs/tutorials/For%20Developers.md#ide-integrations)
-  - [VSCode(ium)](./workdocs/tutorials/For%20Developers.md#visual-studio-code-vscode)
-  - [WebStorm](./workdocs/tutorials/For%20Developers.md#webstorm)
-- [Considerations](./workdocs/tutorials/For%20Developers.md#considerations)
+`@decaf-ts/harness` packages a complete agent-chat product on top of the decaf-ts building blocks. It is organized in three layers, plus a plugin system that extends all of them:
+
+| Layer | Location | Responsibility |
+|:--|:--|:--|
+| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
+| Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
+| Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
+| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles |
+
+## Design principles
+
+- **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
+- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with two product providers — `DeepSeekLlmService` and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
+- **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
+- **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.harness.plugin` manifest are loaded at boot by the plugin loader.
+- **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
+- **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
+
+The vendored `upstream/deepseek` tree is a reference-only copy of the original project used for visual comparison (`workdocs/comparison/`); no runtime, build, or source dependency points at it.
 
 
+# How to Use
+
+This guide covers installing, configuring, building, running, and extending `@decaf-ts/harness`.
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Building](#building)
+- [Scripts](#scripts)
+- [Configuration](#configuration)
+- [Running the server](#running-the-server)
+- [HTTP and SSE surface](#http-and-sse-surface)
+- [Running the client](#running-the-client)
+- [Tools and guard mode](#tools-and-guard-mode)
+- [Skills](#skills)
+- [Plugins](#plugins)
+- [Profiles and bundles](#profiles-and-bundles)
+- [Extending the harness](#extending-the-harness)
+
+## Requirements
+
+- Node.js `>= 20` and npm `>= 10` (see `engines` in `package.json`).
+- The `decaf-ts` workspace checkout that contains this module: `@decaf-ts/for-angular` is linked as a `file:../for-angular/dist/lib` dependency, so the sibling `for-angular` module must be built (`cd ../for-angular && npm run build`) before the harness resolves it.
+
+## Installation
+
+From the `harness/` directory:
+
+```bash
+npm run do-install
+```
+
+This installs dependencies using the scaffold-managed `.npmtoken`. Plain `npm install` works when every registry in `.npmrc` is already reachable.
+
+## Building
+
+```bash
+npm run build        # library build (development) -> lib/ (ESM + CJS + types)
+npm run build:prod   # library build (production)
+```
+
+The Angular client is built separately with the Angular CLI from `src/client` (the CLI resolves from the sibling `for-angular` install, `../for-angular/node_modules/.bin/ng`):
+
+```bash
+cd src/client
+../../for-angular/node_modules/.bin/ng serve   # dev server on http://127.0.0.1:4210
+../../for-angular/node_modules/.bin/ng build   # static bundle -> dist/client/browser
+```
+
+## Scripts
+
+| Script | Purpose |
+|:--|:--|
+| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
+| `test:unit` | Jest over `tests/unit` |
+| `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
+| `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
+| `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
+| `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
+| `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
+| `lint` / `lint-fix` | ESLint over the module |
+| `docs` | Generated API documentation (`build-scripts --docs`) |
+| `prepare-pr` / `prepare-release` | Lint-fix + production build + coverage (+ dist tests for release) + docs |
+| `uml` / `drawings` | Convert `workdocs/uml/*.puml` and `workdocs/drawings/*.drawio` to images (Docker-based) |
+| `publish-docs` | Publish `workdocs/confluence` content to Confluence |
+| `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
+| `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
+
+## Configuration
+
+The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/server/env.ts`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in defaults.
+
+### `harness` group
+
+| Key | Env override | Default | Description |
+|:--|:--|:--|:--|
+| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (patch overlay, plugins, user skills) |
+| `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
+| `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
+| `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
+| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek` or `mock` |
+| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | `https://api.deepseek.com` (deepseek) / `mock://llm` (mock) | Provider base URL |
+| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` provider |
+| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-chat` (deepseek) / `mock-model` (mock) | Model identifier |
+| `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
+| `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
+| `harness.tools.*` | `HARNESS__TOOLS__*` | see below | Built-in tool limits (see below) |
+
+The `harness.tools` subgroup defaults:
+
+| Key | Env override | Default |
+|:--|:--|:--|
+| `harness.tools.workspaceRoot` | `HARNESS__TOOLS__WORKSPACE_ROOT` | current working directory |
+| `harness.tools.maxConcurrent` | `HARNESS__TOOLS__MAX_CONCURRENT` | `1` |
+| `harness.tools.shell.allowedCommands` | `HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS` | `node, npm, npx, git, ls, cat, pwd, echo, mkdir, grep, find, cp, mv, sed, awk` |
+| `harness.tools.shell.timeoutMs` | `HARNESS__TOOLS__SHELL__TIMEOUT_MS` | `30000` |
+| `harness.tools.shell.maxOutputBytes` | `HARNESS__TOOLS__SHELL__MAX_OUTPUT_BYTES` | `1048576` |
+| `harness.tools.fs.maxReadBytes` | `HARNESS__TOOLS__FS__MAX_READ_BYTES` | `1048576` |
+| `harness.tools.fs.maxWriteBytes` | `HARNESS__TOOLS__FS__MAX_WRITE_BYTES` | `1048576` |
+| `harness.tools.webFetch.allowlist` | `HARNESS__TOOLS__WEB_FETCH__ALLOWLIST` | *(empty)* |
+| `harness.tools.webFetch.timeoutMs` | `HARNESS__TOOLS__WEB_FETCH__TIMEOUT_MS` | `30000` |
+| `harness.tools.webFetch.maxBytes` | `HARNESS__TOOLS__WEB_FETCH__MAX_BYTES` | `1048576` |
+
+### `persistence` group
+
+| Key | Env override | Default | Description |
+|:--|:--|:--|:--|
+| `persistence.adapter` | `PERSISTENCE__ADAPTER` | `fs` | `fs` (restart-safe filesystem adapter) or `ram` (deterministic in-memory adapter) |
+| `persistence.root` | `PERSISTENCE__ROOT` | `./.harness/data` | Filesystem adapter root directory |
+| `persistence.alias` | `PERSISTENCE__ALIAS` | `harness` | Adapter alias shared by the session log, server models, and plugin models |
+| `persistence.watch` | `PERSISTENCE__WATCH` | `false` | Watch the persistence root for external changes |
+
+### Other groups
+
+| Key | Env override | Default | Description |
+|:--|:--|:--|:--|
+| `logging.level` | `LOGGING__LEVEL` | `info` | Log level |
+| `logging.style` | `LOGGING__STYLE` | `false` | Styled log output |
+| `plugins.roots` | `PLUGINS__ROOTS__0`, `PLUGINS__ROOTS__1`, ... | *(empty)* | Extra plugin discovery roots; `process.cwd()/node_modules` and `~/.decaf-harness/plugins` are always included |
+| `plugins.enabled` | `PLUGINS__ENABLED__0`, `PLUGINS__ENABLED__1`, ... | *(empty)* | Allowlist of plugin package names that may activate at boot; a discovered plugin not listed here stays inactive until an operator enables it |
+| `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted |
+
+The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
+
+Example — run against the deterministic mock provider on RAM persistence:
+
+```bash
+HARNESS__LLM__PROVIDER=mock \
+PERSISTENCE__ADAPTER=ram \
+HARNESS__PORT=3080 \
+node server.mjs
+```
+
+## Running the server
+
+The server boots programmatically. The package root entry (`@decaf-ts/harness`) is currently a placeholder (`export {}`), so import the built server module directly from the `lib` tree. Create a small launcher next to `package.json`:
+
+```javascript
+// server.mjs — run from the harness/ directory after `npm run build`
+import { startHarnessServer } from "./lib/esm/server/index.js";
+
+const server = await startHarnessServer();
+console.log(`harness listening on http://${server.host}:${server.port}`);
+
+// graceful shutdown
+process.on("SIGINT", async () => {
+  await server.close();
+  process.exit(0);
+});
+```
+
+`startHarnessServer()` (and `bootstrapHarnessServer()`, which boots without listening) accept optional overrides for embedding and tests — `port`, `host`, `profile`, `persistence` (`adapter`, `root`, `alias`, `watch`), `pluginRoots`, `pluginDirs`, `enabledPlugins`, `disabledPlugins`, `patchPath` (`false` disables the patch overlay), and `controllerExposure`. Environment values remain authoritative; the options only override them for that boot.
+
+Boot order, exactly as implemented in `bootstrap.ts`:
+
+1. The configured persistence adapter (`fs` or `ram`) is constructed and initialized.
+2. Registered decaf `ClientBasedService` instances boot (including the LLM selector, which resolves the provider from configuration).
+3. The session log and server models (`Session`, `SessionEvent`, `Settings`, `SkillRecord`) attach to the same adapter alias.
+4. Built-in profile bundles register their effects.
+5. Installed plugin bundles register.
+6. The user patch overlay (`~/.decaf-harness/harness.patch.json`) applies.
+7. The Nest application is created, so generated model routes include plugin models, then the Host/Origin write guard and the fixed CORS policy are applied.
+
+One server per process: decaf's persistence boot is process-wide, so a second bootstrap in the same process reuses the first adapter. `server.close()` unwinds plugin and bundle effects and shuts the app down.
+
+## HTTP and SSE surface
+
+With the default `web` profile the server exposes:
+
+| Route | Method | Purpose |
+|:--|:--|:--|
+| `/sessions` | `POST` | Create (or return the existing) durable session |
+| `/sessions` | `GET` | List sessions, newest first |
+| `/sessions/:id` | `GET` | Session details |
+| `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
+| `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body); returns immediately while the turn runs in the background |
+| `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
+| `/skills` | `GET` | Merged skill catalog |
+| `/skills/:name` | `POST` | Load a skill; save it when the body carries `content` (optional `layer`, default `project`) |
+| `/plugins` | `GET` | Installed plugins and their status |
+| `/plugins/:id/enable` | `POST` | Enable a plugin (mounts its bundles) |
+| `/plugins/:id/disable` | `POST` | Disable a plugin (unwinds its effects in reverse) |
+| `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
+
+Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
+
+### Transport security
+
+CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard that accepts only loopback names with the actual listening port (plus an explicitly configured non-wildcard host), so foreign or port-mismatched Host headers and DNS-rebinding attempts get `403` before routing. Write methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working. Binding to `0.0.0.0` remains an explicit opt-in that exposes an unauthenticated tool-execution API; token authentication is a deferred follow-up.
+
+The end-to-end turn flow:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Chat UI<br/>(for-angular)
+    participant TR as AgentChatTransport<br/>(client)
+    participant SV as Harness server<br/>(for-nest)
+    participant AG as AgentLoopService
+    participant LL as LLM provider<br/>(deepseek | mock)
+    participant TL as ToolRegistry<br/>(guard pipeline)
+    participant SL as SessionEvent log
+
+    UI->>+TR: send(message)
+    TR->>+SV: GET /events/stream?sessionId=... (SSE)
+    SV-->>TR: stream open
+    TR->>+SV: POST /sessions/:id/messages
+    SV-->>-TR: message enqueued
+    SV->>+AG: run turn (serialized per session)
+    AG->>+SL: append user + agent events
+    SL-->>-AG: appended
+    AG->>+LL: stream(request)
+    LL-->>-AG: text / tool-call deltas
+    opt tool call
+        AG->>+TL: execute(call)
+        TL->>TL: guard decision (auto | ask | never)
+        TL-->>-AG: ToolResult
+        AG->>+LL: continue turn with tool result
+        LL-->>-AG: next deltas
+    end
+    AG->>+SL: append turn events
+    SL-->>-AG: appended
+    AG-->>-SV: turn complete
+    SV-->>TR: SSE frames { id, type, data }
+    SV-->>-TR: terminal envelope, stream closed
+    TR-->>-UI: AI-SDK-compatible envelopes
+```
+
+## Running the client
+
+The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `src/client/index.html`).
+
+Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
+
+```bash
+# terminal 1 — harness server
+node server.mjs
+
+# terminal 2 — client dev server
+cd src/client
+../../for-angular/node_modules/.bin/ng serve
+```
+
+Production bundle: `cd src/client && ../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
+
+`workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
+
+## Tools and guard mode
+
+The `base` bundle registers the built-in tools — `fs`, `shell`, `todo`, `web-fetch`, and `skill` — confined to the configured workspace root, with shell command allowlisting and byte/timeout limits from the `harness.tools` environment group. Tool execution runs through a guarded pipeline that emits `tools/pre-execute` and `tools/post-execute` events; concurrency is capped by `harness.tools.maxConcurrent` (default `1`).
+
+Only tools that declare `requiresApproval` consult the guard mode:
+
+| Mode | Behaviour |
+|:--|:--|
+| `auto` | Approval-requiring tools execute without prompting |
+| `ask` (default) | Each guarded call requires an approval decision; with no approval handler configured the call is denied (`APPROVAL_UNAVAILABLE`) |
+| `never` | Guarded calls are always denied (`APPROVAL_REJECTED`) |
+
+The effective guard mode and workspace root are injected into the system prompt as the `harness:guard` and `harness:workspace` sections, so the model is always told the active policy.
+
+## Skills
+
+Skills are Markdown instruction files the agent can consult mid-turn. A skill is a directory with a `SKILL.md` whose optional frontmatter carries `name` and `description`; the first body paragraph backs the description when frontmatter is missing. Names must be kebab-case.
+
+- **Layers and precedence.** The catalog merges three layers — `project` (rank 100), `custom` (200), and `user` (300); the highest-rank definition of a name wins. The filesystem provider ships roots for `project` (`<workspaceRoot>/.harness/skills`) and `user` (`~/.decaf-harness/skills`); custom layers come from additional providers.
+- **Slash commands.** Typing `/skill-name` in the chat composer invokes that skill; the client lists available commands from the catalog.
+- **The `skill` tool.** The agent's built-in `skill` tool lists the catalog (rendered as an `<available_skills>` block) or loads one skill's full instructions; the prompt is assembled with tool schemas, so the model can discover skills on its own.
+- **Live updates.** The filesystem provider watches its roots and invalidates the catalog on change; the catalog is mirrored into the `harness_skills` read model served by `GET /skills`.
+
+### Skill self-update
+
+Skills update themselves at runtime through the skills API — no server restart needed:
+
+```bash
+# write (or overwrite) a project-layer skill
+curl -X POST http://127.0.0.1:3080/skills/release-checklist \
+  -H "Content-Type: application/json" \
+  -d '{"layer": "project", "content": "---\nname: release-checklist\ndescription: Steps to cut a release\n---\n\n1. ...\n"}'
+
+# read it back (and load its instructions)
+curl -X POST http://127.0.0.1:3080/skills/release-checklist
+```
+
+`POST /skills/:name` with a `content` string writes `<layer-root>/<name>/SKILL.md` through the provider that owns that layer and refreshes the catalog; without `content` it loads and returns the skill. Valid layers are `project` (default), `custom`, and `user`. The agent can do the same itself by emitting a skill save through the API surface, which is how the harness "self-updates" its own skill library during operation.
+
+## Plugins
+
+A harness plugin is an npm package whose `package.json` declares bundle entrypoints:
+
+```json
+{
+  "name": "my-harness-plugin",
+  "version": "1.0.0",
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "bundles": ["./bundle.mjs"]
+      }
+    }
+  }
+}
+```
+
+Entry points are package-relative specifiers or absolute paths. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins`, resolves each entrypoint, and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
+
+Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
+
+### Trust model
+
+Enabling a plugin grants it **full process-level trust**. A bundle's `register()` runs inside the harness process with the complete service graph, the process environment (including LLM credentials), the persistence root, and unrestricted network access. The sandbox boundary is the OS process, not `BundleContext`; `effect()` disposers provide containment for reversible registrations, not isolation from the rest of the process. Out-of-process sandboxing is not implemented, so only run plugins you trust as much as the harness itself. `GET /plugins` surfaces this posture as `trustModel: "process"` on every entry, and each activation or state change emits a structured audit log (`plugin`, `version`, `directory`, `bundles`).
+
+Write endpoints (including the plugin toggles) require an allowlisted or same-origin `Origin` header and a JSON `Content-Type`; cross-origin simple form posts are rejected before routing. See [Transport security](#transport-security).
+
+A bundle module exports one or more bundle objects (`{ name, register }`) — as a `bundles` array, a default export, or named exports:
+
+```javascript
+// my-harness-plugin/bundle.mjs
+export const bundle = {
+  name: "my-plugin",
+  register(ctx) {
+    // every registration must be reversible: push its disposer through effect()
+    ctx.effect(
+      ctx.prompts.section({
+        name: "my-plugin:style",
+        order: 100,
+        text: "Answer with terse, executable steps.",
+      })
+    );
+  },
+};
+
+export const bundles = [bundle];
+```
+
+`register` receives a `BundleContext` with:
+
+- `effect(disposer)` — collect a reversible effect; disabling the bundle unwinds them in reverse order;
+- `registerModel(model)` — register a persisted model with the active adapter so the server generates its REST routes (models must register before the Nest module is built);
+- the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`;
+- an optional server surface — `enableSse()` mounts the SSE bridge for plugins that stream live updates.
+
+Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`); tool, prompt, and event effects apply or unwind immediately, while model routes exist only for models registered before boot.
+
+### Patch overlay
+
+At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
+
+## Profiles and bundles
+
+Built-in bundles:
+
+| Bundle | Registers |
+|:--|:--|
+| `base` | Built-in tools, the skills filesystem provider and `skill` tool, prompt tool-schema provider, workspace/guard prompt sections, and the agent-loop step limit |
+| `web-app` | The SSE bridge and the web prompt section |
+
+Built-in profiles:
+
+| Profile | Bundles | Notes |
+|:--|:--|:--|
+| `base` | `base` | Headless server: no SSE routes |
+| `web` (default) | `base`, `web-app` | Full web surface |
+
+Select with `HARNESS__PROFILE=base|web` or `startHarnessServer({ profile: "base" })`.
+
+## Extending the harness
+
+All extension points funnel through the bundle API described in [Plugins](#plugins):
+
+- **Tools** — implement a `Tool` subclass and `ctx.tools.register(...)`.
+- **Prompt sections and tool schemas** — `ctx.prompts.section(...)` and `ctx.prompts.tools(...)`.
+- **Event listeners** — subscribe on `ctx.bus` and dispose via `ctx.effect`.
+- **Persisted models** — `ctx.registerModel(Model)` to join the generated REST surface.
+- **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
+- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames.
+
+Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.
 
 
 ### Related
 
-[![Readme Card](https://github-readme-stats.vercel.app/api/pin/?username=decaf-ts&repo=ts-workspace)](https://github.com/decaf-ts/ts-workspace)
+[![decaf-ts](https://github-readme-stats.vercel.app/api/pin/?username=decaf-ts&repo=decaf-ts)](https://github.com/decaf-ts/decaf-ts)
+[![for-nest](https://github-readme-stats.vercel.app/api/pin/?username=decaf-ts&repo=for-nest)](https://github.com/decaf-ts/for-nest)
+[![for-angular](https://github-readme-stats.vercel.app/api/pin/?username=decaf-ts&repo=for-angular)](https://github.com/decaf-ts/for-angular)
+
 
 ### Social
 
@@ -69,15 +451,14 @@ Now you can create new repositories from this template and enjoy having everythi
 ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 ![NodeJS](https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white)
-![ShellScript](https://img.shields.io/badge/Shell_Script-121011?style=for-the-badge&logo=gnu-bash&logoColor=white)
 
 ## Getting help
 
-If you have bug reports, questions or suggestions, please [create a new issue](https://github.com/decaf-ts/ts-workspace/issues/new/choose).
+If you have bug reports, questions or suggestions, please [create a new issue](https://github.com/decaf-ts/harness/issues/new/choose).
 
 ## Contributing
 
-I am grateful for any contributions made to this project. Please read [this](./workdocs/98-Contributing.md) to get started.
+I am grateful for any contributions made to this project. Please read [this](./workdocs/tutorials/Contributing.md) to get started.
 
 ## Supporting
 
@@ -89,6 +470,6 @@ So if you can, if this project in any way. either by learning something or simpl
 
 ## License
 
-This project is released under the [MIT License](./LICENSE.md).
+This project is released under the license detailed in [LICENSE.md](./LICENSE.md).
 
 By developers, for developers...

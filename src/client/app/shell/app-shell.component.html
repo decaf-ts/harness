@@ -1,0 +1,55 @@
+<div class="harness-shell">
+  <ngx-decaf-dsw-sidebar
+    [collapsed]="collapsed()"
+    [collapsible]="true"
+    [title]="'harness.app.title' | translate"
+    [titleFallback]="'Decaf Harness'"
+    [plugins]="plugins()"
+    (collapseChange)="collapsed.set($event)"
+    (newSession)="newSession()"
+    (pluginOpen)="openPlugins()"
+  >
+    <span dswSidebarBrand class="harness-brand-mark" aria-hidden="true">◈</span>
+
+    <div dswSidebarSessions class="harness-sessions">
+      @for (session of sessions(); track session.sessionId) {
+        <a
+          class="harness-session"
+          [routerLink]="['/chat', session.sessionId]"
+          routerLinkActive="harness-session--active"
+        >
+          <span class="harness-session__title">{{ session.title }}</span>
+          @if (session.model) {
+            <span class="harness-session__meta">{{ session.model }}</span>
+          }
+        </a>
+      } @empty {
+        <p class="harness-sessions__empty">{{ "harness.nav.empty" | translate }}</p>
+      }
+    </div>
+
+    <div dswSidebarFooter class="harness-sidebar-footer">
+      <a class="harness-sidebar-link" routerLink="/settings" routerLinkActive="harness-sidebar-link--active">
+        <span class="harness-sidebar-link__glyph" aria-hidden="true">⚙</span>
+        <span class="harness-sidebar-link__label">{{ "harness.nav.settings" | translate }}</span>
+      </a>
+      <a class="harness-sidebar-link" routerLink="/plugins" routerLinkActive="harness-sidebar-link--active">
+        <span class="harness-sidebar-link__glyph" aria-hidden="true">⬡</span>
+        <span class="harness-sidebar-link__label">{{ "harness.nav.plugins" | translate }}</span>
+      </a>
+      <button
+        type="button"
+        id="harness-language-toggle"
+        class="harness-sidebar-link harness-language-toggle"
+        (click)="toggleLanguage()"
+      >
+        <span class="harness-sidebar-link__glyph" aria-hidden="true">文</span>
+        <span class="harness-sidebar-link__label">{{ "harness.language.toggle" | translate }}</span>
+      </button>
+    </div>
+  </ngx-decaf-dsw-sidebar>
+
+  <main class="harness-shell__main">
+    <router-outlet />
+  </main>
+</div>

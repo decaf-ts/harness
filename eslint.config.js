@@ -11,6 +11,7 @@ export default [
       "bin",
       "dist",
       "docs",
+      "upstream",
       "gulpfile.js",
       "workdocs",
       "!src/**/*",

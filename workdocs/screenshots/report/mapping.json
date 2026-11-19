@@ -1,0 +1,1466 @@
+[
+  {
+    "id": "chat-empty",
+    "description": "Chat -- new conversation before the first message",
+    "mode": "report",
+    "file": "report/chat-empty.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/chat-empty.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/chat-empty.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chat-conversation",
+    "description": "Chat -- completed exchange with reasoning, tools, and assistant answer",
+    "mode": "report",
+    "file": "report/chat-conversation.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/chat-conversation.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/chat-conversation.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chat-running",
+    "description": "Chat -- response in flight (running composer state)",
+    "mode": "report",
+    "file": "report/chat-running.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/chat-running.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/chat-running.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "settings",
+    "description": "Settings -- decorated settings drawer in its ready state",
+    "mode": "report",
+    "file": "report/settings.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.settings.model.label"
+      },
+      {
+        "number": 6,
+        "key": "harness.settings.model.label"
+      },
+      {
+        "number": 7,
+        "key": "harness.settings.guard.label"
+      },
+      {
+        "number": 8,
+        "key": "harness.settings.guard.label"
+      },
+      {
+        "number": 9,
+        "key": "harness.settings.theme.label"
+      },
+      {
+        "number": 10,
+        "key": "harness.settings.theme.label"
+      },
+      {
+        "number": 11,
+        "key": "harness.settings.language.label"
+      },
+      {
+        "number": 12,
+        "key": "harness.settings.language.label"
+      },
+      {
+        "number": 13,
+        "key": "harness.settings.selfUpdate.label"
+      },
+      {
+        "number": 14,
+        "key": "harness.settings.selfUpdate.label"
+      },
+      {
+        "number": 15,
+        "key": "harness.settings.updatedAt.label"
+      },
+      {
+        "number": 16,
+        "key": "harness.settings.updatedAt.label"
+      },
+      {
+        "number": 17,
+        "key": "harness.settings.save"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/settings.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.model.label"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.model.label"
+          },
+          {
+            "number": 7,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 8,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 9,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 10,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 11,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 12,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 13,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 14,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 15,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 16,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 17,
+            "key": "harness.settings.save"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/settings.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.model.label"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.model.label"
+          },
+          {
+            "number": 7,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 8,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 9,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 10,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 11,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 12,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 13,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 14,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 15,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 16,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 17,
+            "key": "harness.settings.save"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "settings-loading",
+    "description": "Settings -- loading state before the settings document resolves",
+    "mode": "report",
+    "file": "report/settings-loading.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.settings.loading"
+      },
+      {
+        "number": 6,
+        "key": "harness.settings.save"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/settings-loading.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.loading"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.save"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/settings-loading.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.loading"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.save"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "settings-error",
+    "description": "Settings -- error state when the settings document cannot be loaded",
+    "mode": "report",
+    "file": "report/settings-error.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.settings.error"
+      },
+      {
+        "number": 6,
+        "key": "harness.settings.save"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/settings-error.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.error"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.save"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/settings-error.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.settings.error"
+          },
+          {
+            "number": 6,
+            "key": "harness.settings.save"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "plugins-populated",
+    "description": "Plugins -- installed plugins and catalogued skills (populated)",
+    "mode": "report",
+    "file": "report/plugins-populated.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.plugins.title"
+      },
+      {
+        "number": 6,
+        "key": "harness.plugins.subtitle"
+      },
+      {
+        "number": 7,
+        "key": "harness.plugins.name.label"
+      },
+      {
+        "number": 8,
+        "key": "harness.plugins.name.label"
+      },
+      {
+        "number": 9,
+        "key": "harness.plugins.version.label"
+      },
+      {
+        "number": 10,
+        "key": "harness.plugins.version.label"
+      },
+      {
+        "number": 11,
+        "key": "harness.plugins.state.label"
+      },
+      {
+        "number": 12,
+        "key": "harness.plugins.state.label"
+      },
+      {
+        "number": 13,
+        "key": "harness.plugins.bundles.label"
+      },
+      {
+        "number": 14,
+        "key": "harness.plugins.bundles.label"
+      },
+      {
+        "number": 15,
+        "key": "harness.plugins.error.label"
+      },
+      {
+        "number": 16,
+        "key": "harness.plugins.error.label"
+      },
+      {
+        "number": 17,
+        "key": "harness.plugins.disable"
+      },
+      {
+        "number": 18,
+        "key": "harness.plugins.name.label"
+      },
+      {
+        "number": 19,
+        "key": "harness.plugins.name.label"
+      },
+      {
+        "number": 20,
+        "key": "harness.plugins.version.label"
+      },
+      {
+        "number": 21,
+        "key": "harness.plugins.version.label"
+      },
+      {
+        "number": 22,
+        "key": "harness.plugins.state.label"
+      },
+      {
+        "number": 23,
+        "key": "harness.plugins.state.label"
+      },
+      {
+        "number": 24,
+        "key": "harness.plugins.bundles.label"
+      },
+      {
+        "number": 25,
+        "key": "harness.plugins.bundles.label"
+      },
+      {
+        "number": 26,
+        "key": "harness.plugins.error.label"
+      },
+      {
+        "number": 27,
+        "key": "harness.plugins.error.label"
+      },
+      {
+        "number": 28,
+        "key": "harness.plugins.enable"
+      },
+      {
+        "number": 29,
+        "key": "harness.skills.title"
+      },
+      {
+        "number": 30,
+        "key": "harness.skills.subtitle"
+      },
+      {
+        "number": 31,
+        "key": "harness.skills.name.label"
+      },
+      {
+        "number": 32,
+        "key": "harness.skills.name.label"
+      },
+      {
+        "number": 33,
+        "key": "harness.skills.description.label"
+      },
+      {
+        "number": 34,
+        "key": "harness.skills.description.label"
+      },
+      {
+        "number": 35,
+        "key": "harness.skills.source.label"
+      },
+      {
+        "number": 36,
+        "key": "harness.skills.source.label"
+      },
+      {
+        "number": 37,
+        "key": "harness.skills.name.label"
+      },
+      {
+        "number": 38,
+        "key": "harness.skills.name.label"
+      },
+      {
+        "number": 39,
+        "key": "harness.skills.description.label"
+      },
+      {
+        "number": 40,
+        "key": "harness.skills.description.label"
+      },
+      {
+        "number": 41,
+        "key": "harness.skills.source.label"
+      },
+      {
+        "number": 42,
+        "key": "harness.skills.source.label"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/plugins-populated.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 8,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 9,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 10,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 11,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 12,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 13,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 14,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 15,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 16,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 17,
+            "key": "harness.plugins.disable"
+          },
+          {
+            "number": 18,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 19,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 20,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 21,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 22,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 23,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 24,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 25,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 26,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 27,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 28,
+            "key": "harness.plugins.enable"
+          },
+          {
+            "number": 29,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 30,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 31,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 32,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 33,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 34,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 35,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 36,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 37,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 38,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 39,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 40,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 41,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 42,
+            "key": "harness.skills.source.label"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/plugins-populated.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 8,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 9,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 10,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 11,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 12,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 13,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 14,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 15,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 16,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 17,
+            "key": "harness.plugins.disable"
+          },
+          {
+            "number": 18,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 19,
+            "key": "harness.plugins.name.label"
+          },
+          {
+            "number": 20,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 21,
+            "key": "harness.plugins.version.label"
+          },
+          {
+            "number": 22,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 23,
+            "key": "harness.plugins.state.label"
+          },
+          {
+            "number": 24,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 25,
+            "key": "harness.plugins.bundles.label"
+          },
+          {
+            "number": 26,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 27,
+            "key": "harness.plugins.error.label"
+          },
+          {
+            "number": 28,
+            "key": "harness.plugins.enable"
+          },
+          {
+            "number": 29,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 30,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 31,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 32,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 33,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 34,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 35,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 36,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 37,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 38,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 39,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 40,
+            "key": "harness.skills.description.label"
+          },
+          {
+            "number": 41,
+            "key": "harness.skills.source.label"
+          },
+          {
+            "number": 42,
+            "key": "harness.skills.source.label"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "plugins-empty",
+    "description": "Plugins -- empty state with no plugins or skills installed",
+    "mode": "report",
+    "file": "report/plugins-empty.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.plugins.title"
+      },
+      {
+        "number": 6,
+        "key": "harness.plugins.subtitle"
+      },
+      {
+        "number": 7,
+        "key": "harness.plugins.empty"
+      },
+      {
+        "number": 8,
+        "key": "harness.skills.title"
+      },
+      {
+        "number": 9,
+        "key": "harness.skills.subtitle"
+      },
+      {
+        "number": 10,
+        "key": "harness.skills.empty"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/plugins-empty.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.empty"
+          },
+          {
+            "number": 8,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 9,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 10,
+            "key": "harness.skills.empty"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/plugins-empty.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.empty"
+          },
+          {
+            "number": 8,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 9,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 10,
+            "key": "harness.skills.empty"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "plugins-error",
+    "description": "Plugins -- error state when the plugin catalog cannot be loaded",
+    "mode": "report",
+    "file": "report/plugins-error.light.png",
+    "numbering": [
+      {
+        "number": 1,
+        "key": "harness.app.title"
+      },
+      {
+        "number": 2,
+        "key": "harness.nav.settings"
+      },
+      {
+        "number": 3,
+        "key": "harness.nav.plugins"
+      },
+      {
+        "number": 4,
+        "key": "harness.language.toggle"
+      },
+      {
+        "number": 5,
+        "key": "harness.plugins.title"
+      },
+      {
+        "number": 6,
+        "key": "harness.plugins.subtitle"
+      },
+      {
+        "number": 7,
+        "key": "harness.plugins.errorMessage"
+      },
+      {
+        "number": 8,
+        "key": "harness.plugins.empty"
+      },
+      {
+        "number": 9,
+        "key": "harness.skills.title"
+      },
+      {
+        "number": 10,
+        "key": "harness.skills.subtitle"
+      },
+      {
+        "number": 11,
+        "key": "harness.skills.empty"
+      }
+    ],
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "report/plugins-error.light.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.errorMessage"
+          },
+          {
+            "number": 8,
+            "key": "harness.plugins.empty"
+          },
+          {
+            "number": 9,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 10,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 11,
+            "key": "harness.skills.empty"
+          }
+        ]
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "report/plugins-error.dark.png",
+        "numbering": [
+          {
+            "number": 1,
+            "key": "harness.app.title"
+          },
+          {
+            "number": 2,
+            "key": "harness.nav.settings"
+          },
+          {
+            "number": 3,
+            "key": "harness.nav.plugins"
+          },
+          {
+            "number": 4,
+            "key": "harness.language.toggle"
+          },
+          {
+            "number": 5,
+            "key": "harness.plugins.title"
+          },
+          {
+            "number": 6,
+            "key": "harness.plugins.subtitle"
+          },
+          {
+            "number": 7,
+            "key": "harness.plugins.errorMessage"
+          },
+          {
+            "number": 8,
+            "key": "harness.plugins.empty"
+          },
+          {
+            "number": 9,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 10,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 11,
+            "key": "harness.skills.empty"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Decaf Harness</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      globalThis.ENV = globalThis.ENV || { NODE_ENV: "development" };
+      if (!globalThis.process) globalThis.process = { env: globalThis.ENV };
+    </script>
+  </head>
+  <body>
+    <ngx-harness-root></ngx-harness-root>
+  </body>
+</html>

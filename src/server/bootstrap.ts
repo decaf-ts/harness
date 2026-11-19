@@ -1,0 +1,543 @@
+import "reflect-metadata";
+import "../core/events/EventBus.js";
+import "../core/registry/HarnessRegistry.js";
+import "../core/session/SessionLogService.js";
+import "../core/prompt/SystemPromptService.js";
+import "../core/skills/SkillRegistryService.js";
+import "../core/skills/SkillFsProvider.js";
+import "../core/agent/AgentLoopService.js";
+import "../core/llm/LlmSelector.js";
+import "../core/llm/DeepSeekLlmService.js";
+import "../core/llm/MockLlmService.js";
+import "../core/tools/ToolRegistry.js";
+import "../core/tools/builtin/index.js";
+import { join } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import {
+  Repository,
+  Service,
+  type Adapter,
+} from "@decaf-ts/core";
+import { FilesystemAdapter } from "@decaf-ts/core/fs";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import { DecafCoreModule, type DecafModuleOptions } from "@decaf-ts/for-nest";
+import { Logging } from "@decaf-ts/logging";
+import { AgentLoopService } from "../core/agent/AgentLoopService.js";
+import { Context } from "@decaf-ts/core";
+import { EventBus } from "../core/events/EventBus.js";
+import { HarnessError, asHarnessError } from "../core/errors.js";
+import { LlmSelector } from "../core/llm/LlmSelector.js";
+import { SystemPromptService } from "../core/prompt/SystemPromptService.js";
+import { HarnessRegistry } from "../core/registry/HarnessRegistry.js";
+import {
+  SessionLogService,
+  type SessionLogAdapterKind,
+} from "../core/session/SessionLogService.js";
+import { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
+import { ToolRegistry } from "../core/tools/ToolRegistry.js";
+import {
+  PluginLoaderService,
+  registerAdapterModel,
+} from "../plugins/PluginLoaderService.js";
+import {
+  includesWebSurface,
+  resolveBundle,
+  resolveProfile,
+} from "../plugins/builtin/index.js";
+import type {
+  BundleContext,
+  HarnessBundle,
+  HarnessProfile,
+  InstalledPlugin,
+} from "../plugins/types.js";
+import {
+  applyHarnessPatch,
+  applyPatchPromptSections,
+  readHarnessPatch,
+} from "./patch.js";
+import { SseBridgeService } from "./events/sse.js";
+import {
+  HARNESS_SERVER_MODELS,
+  createHarnessServerModule,
+} from "./module.js";
+import { SettingsService } from "./services/SettingsService.js";
+import {
+  env,
+  envStringArray,
+  harnessHomePath,
+  resolvePersistenceRoot,
+  type HarnessPersistenceAdapter,
+} from "./env.js";
+
+/**
+ * @description Optional bootstrap overrides
+ * @summary Environment values remain authoritative; these options are for
+ * embedding and tests that need different ports, adapters, or plugin roots
+ * without mutating the process environment.
+ * @interface HarnessBootstrapOptions
+ * @category Server
+ */
+export interface HarnessBootstrapOptions {
+  port?: number;
+  host?: string;
+  profile?: string;
+  workspaceRoot?: string;
+  persistence?: {
+    adapter?: HarnessPersistenceAdapter;
+    root?: string;
+    alias?: string;
+    watch?: boolean;
+  };
+  pluginRoots?: string[];
+  pluginDirs?: string[];
+  enabledPlugins?: string[];
+  disabledPlugins?: string[];
+  patchPath?: string | false;
+  controllerExposure?: Record<string, boolean | string[]>;
+}
+
+/**
+ * @description A booted harness server
+ * @interface HarnessServer
+ * @category Server
+ */
+export interface HarnessServer {
+  app: INestApplication;
+  adapter: Adapter<any, any, any, any>;
+  sessions: SessionLogService;
+  settings: SettingsService;
+  loader: PluginLoaderService;
+  sse: SseBridgeService;
+  profile: HarnessProfile;
+  port: number;
+  host: string;
+  listen(): Promise<HarnessServer>;
+  close(): Promise<void>;
+}
+
+interface ParsedHostHeader {
+  hostname: string;
+  port?: string;
+}
+
+function parseHostHeader(raw: string): ParsedHostHeader | undefined {
+  const value = raw.trim().toLowerCase();
+  if (!value) return undefined;
+  if (value.startsWith("[")) {
+    const close = value.indexOf("]");
+    if (close < 0) return undefined;
+    const hostname = value.slice(1, close);
+    const rest = value.slice(close + 1);
+    if (!hostname) return undefined;
+    if (rest === "") return { hostname };
+    if (!rest.startsWith(":")) return undefined;
+    const port = rest.slice(1);
+    return port ? { hostname, port } : undefined;
+  }
+  const first = value.indexOf(":");
+  if (first < 0) return { hostname: value };
+  if (first !== value.lastIndexOf(":")) return { hostname: value };
+  const hostname = value.slice(0, first);
+  const port = value.slice(first + 1);
+  if (!hostname || !port) return undefined;
+  return { hostname, port };
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === "127.0.0.1" ||
+    hostname === "localhost" ||
+    hostname === "::1" ||
+    hostname === "0:0:0:0:0:0:0:1"
+  );
+}
+
+function isWildcardBind(host: string): boolean {
+  return host === "" || host === "0.0.0.0" || host === "::" || host === "[::]";
+}
+
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function forbidden(res: ServerResponse, message: string): void {
+  const body = JSON.stringify({
+    statusCode: 403,
+    message,
+    error: "Forbidden",
+  });
+  res.statusCode = 403;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("content-length", Buffer.byteLength(body, "utf8"));
+  res.end(body);
+}
+
+function unsupportedMediaType(res: ServerResponse, message: string): void {
+  const body = JSON.stringify({
+    statusCode: 415,
+    message,
+    error: "Unsupported Media Type",
+  });
+  res.statusCode = 415;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("content-length", Buffer.byteLength(body, "utf8"));
+  res.end(body);
+}
+
+function normalizeOrigin(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+    if (url.username || url.password) return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function bareHostname(hostname: string): string {
+  if (hostname.startsWith("[") && hostname.endsWith("]")) {
+    return hostname.slice(1, -1);
+  }
+  return hostname;
+}
+
+function originAllowed(
+  origin: string,
+  hostHeader: string,
+  configuredHost: string,
+  allowConfigured: boolean,
+  allowlist: ReadonlySet<string>
+): boolean {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  if (allowlist.has(normalized)) return true;
+  if (hostHeader.includes(",")) return false;
+  const candidates = new Set<string>();
+  for (const scheme of ["http", "https"]) {
+    const candidate = normalizeOrigin(`${scheme}://${hostHeader}`);
+    if (candidate) candidates.add(candidate);
+  }
+  if (!candidates.has(normalized)) return false;
+  const hostname = bareHostname(new URL(normalized).hostname).toLowerCase();
+  return (
+    isLoopbackHostname(hostname) ||
+    (allowConfigured && hostname === configuredHost)
+  );
+}
+
+function isJsonContentType(value: string): boolean {
+  const mediaType = value.split(";", 1)[0].trim().toLowerCase();
+  return mediaType === "application/json" || mediaType.endsWith("+json");
+}
+
+function createHostGuard(
+  configuredHost: string,
+  corsOrigins: readonly string[] = []
+): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
+  const configured = configuredHost.trim().toLowerCase();
+  const allowConfigured = configured.length > 0 && !isWildcardBind(configured);
+  const allowlist = new Set<string>();
+  for (const entry of corsOrigins) {
+    const normalized = normalizeOrigin(entry);
+    if (normalized) allowlist.add(normalized);
+  }
+  return (req, res, next) => {
+    const raw = req.headers.host;
+    if (typeof raw !== "string" || raw.length === 0) {
+      forbidden(res, "Forbidden Host header");
+      return;
+    }
+    const parsed = parseHostHeader(raw);
+    const localPort = req.socket.localPort;
+    if (!parsed) {
+      forbidden(res, "Forbidden Host header");
+      return;
+    }
+    const portMatches =
+      parsed.port !== undefined
+        ? Number(parsed.port) === localPort
+        : localPort === 80;
+    const hostAllowed =
+      isLoopbackHostname(parsed.hostname) ||
+      (allowConfigured && parsed.hostname === configured);
+    if (!portMatches || !hostAllowed) {
+      forbidden(res, "Forbidden Host header");
+      return;
+    }
+    const method = (req.method ?? "").toUpperCase();
+    if (WRITE_METHODS.has(method)) {
+      const origin = req.headers.origin;
+      if (
+        typeof origin === "string" &&
+        origin.length > 0 &&
+        !originAllowed(origin, raw, configured, allowConfigured, allowlist)
+      ) {
+        forbidden(res, "Forbidden Origin header");
+        return;
+      }
+      const contentType = req.headers["content-type"];
+      if (typeof contentType === "string" && contentType.trim().length > 0) {
+        if (!isJsonContentType(contentType)) {
+          unsupportedMediaType(
+            res,
+            "Mutating requests require an application/json content type"
+          );
+          return;
+        }
+      }
+    }
+    next();
+  };
+}
+
+/**
+ * @description Boot the harness server
+ * @summary Orders boot exactly as the plan requires: the configured
+ * persistence adapter is constructed and initialized first, then registered
+ * `ClientBasedService` instances boot, then the session log and server models
+ * are attached to that adapter, then built-in profile bundles register, then
+ * allowlisted installed plugin bundles register, then the user patch overlay
+ * applies, and only then is the Nest application created so generated model
+ * routes include plugin models. The app is created with the Host-header guard
+ * and the write-request Origin/JSON content-type mediation applied before CORS.
+ * @param {HarnessBootstrapOptions} [options] - bootstrap overrides.
+ * @return {Promise<HarnessServer>} the booted server (not yet listening).
+ * @function bootstrapHarnessServer
+ * @category Server
+ */
+export async function bootstrapHarnessServer(
+  options: HarnessBootstrapOptions = {}
+): Promise<HarnessServer> {
+  const log = Logging.for("HarnessServerBootstrap");
+  const context = new Context();
+  const adapterKind: HarnessPersistenceAdapter =
+    options.persistence?.adapter ?? env.persistence.adapter;
+  const root = options.persistence?.root ?? resolvePersistenceRoot();
+  const alias = options.persistence?.alias ?? env.persistence.alias;
+  const watch = options.persistence?.watch ?? env.persistence.watch;
+
+  const conf =
+    adapterKind === "ram"
+      ? { user: "harness" }
+      : { user: "harness", rootDir: root, watch };
+  const AdapterClass = adapterKind === "ram" ? RamAdapter : FilesystemAdapter;
+  const decaf: DecafModuleOptions = {
+    conf: [[AdapterClass, conf, alias]],
+    alias,
+    autoControllers: false,
+    autoServices: false,
+    aggregations: false,
+  } as unknown as DecafModuleOptions;
+
+  log.info("Booting harness persistence", {
+    adapter: adapterKind,
+    alias,
+    root: adapterKind === "ram" ? "memory" : root,
+  });
+  let adapter: Adapter<any, any, any, any>;
+  try {
+    const clients = await DecafCoreModule.bootPersistence(decaf);
+    adapter = clients[0];
+  } catch (error) {
+    throw asHarnessError(
+      error,
+      `Failed to boot the ${adapterKind} persistence adapter`,
+      "PersistenceBootError"
+    );
+  }
+  if (!adapter) {
+    throw new HarnessError(
+      `Persistence boot produced no ${adapterKind} adapter`,
+      "PersistenceBootError"
+    );
+  }
+
+  await Service.boot();
+
+  const sessions = Service.get<SessionLogService>("harness-sessions");
+  await sessions.initialize(
+    {
+      adapter: adapter.flavour as SessionLogAdapterKind,
+      alias: adapter.alias,
+      root,
+      watch,
+    }
+  );
+
+  for (const model of HARNESS_SERVER_MODELS) {
+    Repository.forModel(model as any, adapter.alias);
+  }
+
+  const bus = Service.get<EventBus>("harness-event-bus");
+  const registry = Service.get<HarnessRegistry>("harness-registry");
+  const tools = Service.get<ToolRegistry>("harness-tools");
+  const prompts = Service.get<SystemPromptService>("harness-prompts");
+  const skills = Service.get<SkillRegistryService>("harness-skills");
+  const agents = Service.get<AgentLoopService>("harness-agents");
+  const llm = Service.get<LlmSelector>("harness-llm");
+  const sse = Service.get<SseBridgeService>("harness-sse");
+  const settings = Service.get<SettingsService>("harness-settings");
+  const loader = Service.get<PluginLoaderService>("harness-plugins");
+
+  const profile = resolveProfile(options.profile ?? env.harness.profile);
+  const builtinPlugin: InstalledPlugin = {
+    name: "@decaf-ts/harness",
+    version: "builtin",
+    directory: process.cwd(),
+    manifest: { bundles: [...profile.bundles] },
+  };
+
+  const contextFor = (plugin: InstalledPlugin): BundleContext => ({
+    plugin,
+    context,
+    bus,
+    registry,
+    sessions,
+    tools,
+    prompts,
+    skills,
+    agents,
+    llm,
+    registerModel: (model) => registerAdapterModel(adapter.alias, model),
+    effect: () => undefined,
+    enableSse: () => sse.enable(),
+  });
+
+  const unwinders: Array<() => void> = [];
+  log.info(`Mounting harness profile "${profile.name}"`, {
+    bundles: profile.bundles,
+  });
+  for (const name of profile.bundles) {
+    const bundle = resolveBundle(name);
+    await registerBundle(bundle, contextFor(builtinPlugin), unwinders);
+  }
+
+  const roots =
+    options.pluginRoots ??
+    unique([
+      ...envStringArray(env.plugins.roots),
+      join(process.cwd(), "node_modules"),
+      harnessHomePath("plugins"),
+    ]);
+  loader.initialize(
+    {
+      roots,
+      pluginDirs: options.pluginDirs,
+      enabled: options.enabledPlugins ?? envStringArray(env.plugins.enabled),
+      disabled:
+        options.disabledPlugins ?? envStringArray(env.plugins.disabled),
+      adapterAlias: adapter.alias,
+    },
+    contextFor
+  );
+  await loader.activateAll();
+
+  const patchPath =
+    options.patchPath === false
+      ? undefined
+      : options.patchPath ?? harnessHomePath("harness.patch.json");
+  if (patchPath) {
+    const patch = await readHarnessPatch(patchPath, log);
+    if (patch) {
+      unwinders.push(...applyPatchPromptSections(patch, prompts));
+      await applyHarnessPatch(
+        { settings: patch.settings, plugins: patch.plugins },
+        { settings, loader }
+      );
+    }
+  }
+
+  const module = createHarnessServerModule({
+    decaf,
+    flavour: adapter.flavour,
+    includeWeb: includesWebSurface(profile),
+    controllerExposure: options.controllerExposure,
+  });
+  const port = options.port ?? env.harness.port;
+  const host = options.host ?? env.harness.host;
+
+  const app = await NestFactory.create(module, { logger: false });
+  const corsOrigins = envStringArray(env.harness.cors.origins);
+  app.use(createHostGuard(host, corsOrigins));
+  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
+  app.enableShutdownHooks();
+
+  const server: HarnessServer = {
+    app,
+    adapter,
+    sessions,
+    settings,
+    loader,
+    sse,
+    profile,
+    port,
+    host,
+    async listen(): Promise<HarnessServer> {
+      await app.listen(port, host);
+      log.info(`Harness server listening on http://${host}:${port}`, {
+        profile: profile.name,
+      });
+      return server;
+    },
+    async close(): Promise<void> {
+      try {
+        const statuses = await loader.status();
+        for (const status of statuses) {
+          if (status.enabled) await loader.disable(status.name);
+        }
+      } catch (error) {
+        log.error(
+          "Failed to unwind plugins during shutdown",
+          asHarnessError(error, "Failed to unwind plugins", "PluginUnloadError")
+        );
+      }
+      while (unwinders.length) {
+        try {
+          unwinders.pop()!();
+        } catch (error) {
+          log.error(
+            "Failed to unwind a harness bundle effect",
+            asHarnessError(error, "Bundle unwind failed", "BundleUnloadError")
+          );
+        }
+      }
+      await app.close();
+      log.info("Harness server stopped");
+    },
+  };
+
+  return server;
+}
+
+/**
+ * @description Boot the harness server and start listening
+ * @param {HarnessBootstrapOptions} [options] - bootstrap overrides.
+ * @return {Promise<HarnessServer>} the listening server.
+ * @function startHarnessServer
+ * @category Server
+ */
+export async function startHarnessServer(
+  options: HarnessBootstrapOptions = {}
+): Promise<HarnessServer> {
+  const server = await bootstrapHarnessServer(options);
+  return server.listen();
+}
+
+async function registerBundle(
+  bundle: HarnessBundle,
+  base: BundleContext,
+  unwinders: Array<() => void>
+): Promise<void> {
+  const disposers: Array<() => void> = [];
+  const collector: BundleContext = {
+    ...base,
+    effect: (disposer: () => void) => disposers.push(disposer),
+  };
+  await bundle.register(collector);
+  unwinders.push(...disposers);
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}

@@ -1,0 +1,13 @@
+{
+  "name": "harness-partial-broken-bundle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "bundles": ["./bundle.mjs"]
+      }
+    }
+  }
+}

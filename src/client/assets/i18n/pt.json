@@ -1,0 +1,127 @@
+{
+  "harness": {
+    "app": {
+      "title": "Decaf Harness"
+    },
+    "nav": {
+      "empty": "Ainda sem conversas",
+      "settings": "Configurações",
+      "plugins": "Extensões"
+    },
+    "language": {
+      "toggle": "English"
+    },
+    "chat": {
+      "title": "Decaf Harness"
+    },
+    "composer": {
+      "placeholder": "Envie uma mensagem"
+    },
+    "settings": {
+      "loading": "A carregar configurações…",
+      "error": "Não foi possível carregar as configurações.",
+      "save": "Guardar configurações",
+      "id": {
+        "label": "Id das configurações"
+      },
+      "model": {
+        "label": "Modelo predefinido",
+        "placeholder": "deepseek-chat"
+      },
+      "guard": {
+        "label": "Proteção de ferramentas",
+        "placeholder": "ask"
+      },
+      "theme": {
+        "label": "Tema",
+        "placeholder": "system"
+      },
+      "language": {
+        "label": "Idioma",
+        "placeholder": "en"
+      },
+      "selfUpdate": {
+        "label": "Atualização automática de skills"
+      },
+      "updatedAt": {
+        "label": "Atualizado em"
+      }
+    },
+    "plugins": {
+      "title": "Extensões",
+      "subtitle": "Extensões instaladas e os pacotes que disponibilizam.",
+      "empty": "Sem extensões instaladas.",
+      "errorMessage": "Não foi possível carregar as extensões.",
+      "enable": "Ativar",
+      "disable": "Desativar",
+      "id": {
+        "label": "Pacote"
+      },
+      "name": {
+        "label": "Nome"
+      },
+      "version": {
+        "label": "Versão"
+      },
+      "state": {
+        "label": "Estado"
+      },
+      "bundles": {
+        "label": "Pacotes"
+      },
+      "error": {
+        "label": "Erro"
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "subtitle": "Conhecimento e skills de auto-atualização disponíveis ao agente.",
+      "empty": "Sem skills catalogadas.",
+      "id": {
+        "label": "Id da skill"
+      },
+      "name": {
+        "label": "Nome"
+      },
+      "description": {
+        "label": "Descrição"
+      },
+      "source": {
+        "label": "Origem"
+      }
+    }
+  },
+  "agent": {
+    "dsw": {
+      "sidebar": {
+        "newSession": "Nova sessão",
+        "sessions": "Sessões",
+        "plugins": "Estado das extensões",
+        "collapse": "Recolher barra lateral",
+        "expand": "Expandir barra lateral",
+        "plugin": {
+          "active": "Ativa",
+          "inactive": "Inativa",
+          "error": "Erro"
+        }
+      },
+      "session": {
+        "menu": "Ações da sessão",
+        "status": {
+          "idle": "Inativa",
+          "running": "Em execução",
+          "done": "Concluída",
+          "error": "Erro"
+        }
+      },
+      "composer": {
+        "permissions": "Permissões"
+      },
+      "settings": {
+        "title": "Configurações",
+        "empty": "Sem configurações disponíveis",
+        "close": "Fechar configurações"
+      }
+    }
+  }
+}

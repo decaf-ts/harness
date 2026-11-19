@@ -1,0 +1,120 @@
+import "reflect-metadata";
+import { Module, type DynamicModule, type Type } from "@nestjs/common";
+import {
+  DecafCoreModule,
+  getModuleFor,
+  type DecafModuleOptions,
+} from "@decaf-ts/for-nest";
+import { Session, SessionEvent } from "../core/session/models.js";
+import { PluginsController } from "./controllers/plugins.controller.js";
+import { SessionsController } from "./controllers/sessions.controller.js";
+import { SettingsController } from "./controllers/settings.controller.js";
+import { SkillsController } from "./controllers/skills.controller.js";
+import {
+  RootSseController,
+  SseController,
+} from "./controllers/events.controller.js";
+import { Settings } from "./models/settings.model.js";
+import { SkillRecord } from "./models/skill-record.model.js";
+import { PluginLoaderService } from "../plugins/PluginLoaderService.js";
+import { SseBridgeService } from "./events/sse.js";
+import { SessionsApiService } from "./services/SessionsApiService.js";
+import { SettingsService } from "./services/SettingsService.js";
+import { SkillsApiService } from "./services/SkillsApiService.js";
+
+/**
+ * @description Models exposed through generated REST routes
+ * @summary `Session` and `SessionEvent` are the core log; `Settings` and
+ * `SkillRecord` are the server read models. Plugin bundles add their own models
+ * before this list is consumed by the Nest module factory.
+ * @const HARNESS_SERVER_MODELS
+ * @category Server
+ */
+export const HARNESS_SERVER_MODELS = [
+  Session,
+  SessionEvent,
+  Settings,
+  SkillRecord,
+] as const;
+
+/**
+ * @description Options for the harness Nest module factory
+ * @interface HarnessServerModuleOptions
+ * @category Server
+ */
+export interface HarnessServerModuleOptions {
+  decaf: DecafModuleOptions;
+  flavour: string;
+  includeWeb?: boolean;
+  controllerExposure?: Record<string, boolean | string[]>;
+}
+
+/**
+ * @description Harness Nest application module
+ * @summary The dynamic module returned by {@link createHarnessServerModule}
+ * always uses this class as its `module` token so callers can create a Nest
+ * application from the result.
+ * @class HarnessServerModule
+ * @category Server
+ */
+@Module({})
+export class HarnessServerModule {}
+
+/**
+ * @description Custom controllers of the harness server
+ * @param {boolean} includeWeb - whether the web SSE surface is mounted.
+ * @return {Array<Type<any>>} the controller classes.
+ * @function harnessControllers
+ * @category Server
+ */
+export function harnessControllers(includeWeb = true): Type<any>[] {
+  const controllers: Type<any>[] = [
+    SessionsController,
+    SettingsController,
+    SkillsController,
+    PluginsController,
+  ];
+  if (includeWeb) controllers.push(SseController, RootSseController);
+  return controllers;
+}
+
+/**
+ * @description Build the dynamic Nest module for the harness server
+ * @summary Persistence must already be booted and every model (core, server,
+ * and plugin) must already be flavoured for `options.flavour`; the generated
+ * model module snapshots `Adapter.models(flavour)` at build time.
+ * @param {HarnessServerModuleOptions} options - persistence and surface options.
+ * @return {DynamicModule} the harness module.
+ * @function createHarnessServerModule
+ * @category Server
+ */
+export function createHarnessServerModule(
+  options: HarnessServerModuleOptions
+): DynamicModule {
+  const includeWeb = options.includeWeb !== false;
+  const core = DecafCoreModule.forRoot(options.decaf);
+  const models = getModuleFor(options.flavour).forRoot(options.flavour, {
+    autoServices: false,
+    controllerExposure: options.controllerExposure,
+    aggregations: false,
+  });
+  return {
+    module: HarnessServerModule,
+    imports: [core, models],
+    controllers: harnessControllers(includeWeb),
+    providers: [
+      SessionsApiService,
+      SettingsService,
+      SkillsApiService,
+      SseBridgeService,
+      PluginLoaderService,
+    ],
+    exports: [
+      SessionsApiService,
+      SettingsService,
+      SkillsApiService,
+      SseBridgeService,
+      PluginLoaderService,
+    ],
+  };
+}

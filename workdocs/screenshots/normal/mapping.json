@@ -1,0 +1,254 @@
+[
+  {
+    "id": "chat-empty",
+    "description": "Chat -- new conversation before the first message",
+    "mode": "normal",
+    "file": "normal/chat-empty.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/chat-empty.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/chat-empty.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/chat-empty.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/chat-empty.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "chat-conversation",
+    "description": "Chat -- completed exchange with reasoning, tools, and assistant answer",
+    "mode": "normal",
+    "file": "normal/chat-conversation.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/chat-conversation.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/chat-conversation.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/chat-conversation.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/chat-conversation.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "chat-running",
+    "description": "Chat -- response in flight (running composer state)",
+    "mode": "normal",
+    "file": "normal/chat-running.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/chat-running.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/chat-running.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/chat-running.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/chat-running.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "settings",
+    "description": "Settings -- decorated settings drawer in its ready state",
+    "mode": "normal",
+    "file": "normal/settings.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/settings.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/settings.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/settings.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/settings.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "settings-loading",
+    "description": "Settings -- loading state before the settings document resolves",
+    "mode": "normal",
+    "file": "normal/settings-loading.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/settings-loading.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/settings-loading.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/settings-loading.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/settings-loading.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "settings-error",
+    "description": "Settings -- error state when the settings document cannot be loaded",
+    "mode": "normal",
+    "file": "normal/settings-error.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/settings-error.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/settings-error.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/settings-error.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/settings-error.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "plugins-populated",
+    "description": "Plugins -- installed plugins and catalogued skills (populated)",
+    "mode": "normal",
+    "file": "normal/plugins-populated.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/plugins-populated.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/plugins-populated.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/plugins-populated.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/plugins-populated.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "plugins-empty",
+    "description": "Plugins -- empty state with no plugins or skills installed",
+    "mode": "normal",
+    "file": "normal/plugins-empty.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/plugins-empty.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/plugins-empty.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/plugins-empty.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/plugins-empty.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "plugins-error",
+    "description": "Plugins -- error state when the plugin catalog cannot be loaded",
+    "mode": "normal",
+    "file": "normal/plugins-error.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/plugins-error.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/plugins-error.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/plugins-error.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/plugins-error.pt.dark.png"
+      }
+    ]
+  }
+]

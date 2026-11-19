@@ -1,0 +1,24 @@
+<section class="harness-settings-page">
+  @if (status() === "loading") {
+    <p class="harness-settings-page__status" role="status">
+      {{ "harness.settings.loading" | translate }}
+    </p>
+  } @else if (status() === "error") {
+    <p class="harness-settings-page__status harness-settings-page__status--error" role="alert">
+      {{ "harness.settings.error" | translate }}
+    </p>
+  }
+
+  <ngx-decaf-dsw-settings-drawer
+    [open]="true"
+    [variant]="'panel'"
+    [models]="models()"
+    (dismiss)="close()"
+  >
+    <div class="harness-settings-page__actions">
+      <button type="button" class="harness-settings-page__save" (click)="save()">
+        {{ "harness.settings.save" | translate }}
+      </button>
+    </div>
+  </ngx-decaf-dsw-settings-drawer>
+</section>

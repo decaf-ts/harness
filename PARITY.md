@@ -1,0 +1,141 @@
+# PARITY.md — upstream→decaf parity / transformation map
+
+`upstream/deepseek` — the vendored DeepSeek harness, pinned at its own git
+checkout — is the reference this port was built from; `AGENTS.md` states the
+reference-only rule. This document records the exact transformation between the
+two so that, when the upstream deepseek version is updated, an LLM can diff the
+new upstream against the tables below and identify quickly and cheaply exactly
+what/where must change to maintain parity.
+
+**Maintenance rule:** update this document in the same change as any harness
+modification — replaced upstream concepts, new/dropped decaf services or files,
+changed conventions. Latest state only; overwrite in place, no changelog.
+
+Authoritative context referenced here, not duplicated:
+
+- Binding decisions: parent plan SAA-1744, document `plan`, rev 3, §0.
+- Target module layout: same plan, §1.
+- Per-area decaf detail: `AGENTS.md` (root) plus `src/core/AGENTS.md`,
+  `src/server/AGENTS.md`, `src/client/AGENTS.md`.
+- Upstream side: `upstream/deepseek/AGENTS.md` ("Repository layout"),
+  `upstream/deepseek/packages/README.md`, and `upstream/deepseek/docs/`
+  (architecture, cordis-primer).
+
+## 1. Architecture-level transformations
+
+The port replaces the upstream's Cordis-based architecture (vendored under
+`upstream/deepseek/vendor/`; primer at `upstream/deepseek/docs/cordis-primer.md`)
+with decaf-ts services, decorated models, and explicit boot sequencing.
+
+| Cordis/upstream concept | decaf replacement | Notes |
+|:--|:--|:--|
+| Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.harness.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
+| Context = service repository; capability via `ctx.<key>` (`ctx.tools`, `ctx.llm`, …) | `HarnessRegistry` capability locator + core `@service("<key>")` wiring | `src/core/registry/HarnessRegistry.ts`; service keys in `src/core/AGENTS.md` |
+| Declarative `inject` dependency resolution | Explicit boot order: adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest (plan §4) | `src/server/bootstrap.ts` |
+| Typed events with five dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/`bail`) | `EventBus` with the same five modes, reversible `register(...)` disposers, `observable(event)` live stream | `src/core/events/EventBus.ts` (plan §3.1); event vocabulary mirrors upstream (`turn/start`, `step/start`, `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*`, `session/event`, …) |
+| `ctx.effect()` / `ctx.on()` reversible registrations | `BundleContext.effect(disposer)` plus reversible `register(...)` on every capability service | `src/plugins/types.ts`; each `src/core/**` service |
+| Loader `!!js` expressions and overlays | `integrations-loader` `ObjectLoader` + JSON patch overlay `~/.decaf-harness/harness.patch.json` + env profile selection | `src/server/patch.ts`, `src/server/env.ts` |
+| Isolated realms / per-plugin contexts (client `script-realm`, `script-realm-iframe`) | **Dropped** — one shared service graph; the OS process is the trust boundary | plan §0.4; trust model in `src/server/AGENTS.md` |
+| `core/scope` per-agent isolated scopes | **Dropped** in the phase-1 port — single registry scope | plan §3.2 anticipated an `AgentScope` wrapper; not shipped |
+
+Session persistence and the LLM seam are replaced at the same level:
+
+| Upstream | decaf replacement | Notes |
+|:--|:--|:--|
+| `session/session-persistence-jsonl`, `session-persistence-sqlite`, `session/session-format-*` versioned formats + migrations | decaf `ModelService` over the `SessionEvent` decorated model; fs adapter default, RAM for unit tests, CouchDB switchable (plan §0.3) | Append-only log, ids `${sessionId}:${seq}`; format versioning replaced by decaf adapter storage; the `deriveMessages` projection is reimplemented in `SessionLogService` |
+| `llm/llm` provider abstraction, `llm-deepseek`, `deepseek-llm-api-extensions` | `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` — decaf `Adapter`s are persistence-only (plan §0.2); `DeepSeekLlmService` (OpenAI-compatible wire with `reasoning_content`, prefix completion, logprobs, FIM), `MockLlmService`, `LlmSelector` | `src/core/llm/`; `llm-retry`, `token-meter`, `llm-pi-ai`, `llm-deepseek-account`, `llm-deepseek-api-key` dropped (single-attempt + decaf `BaseError` hierarchy; metering/account flows out of phase-1 scope) |
+| `core/agent-loop`, `core/agent` | `AgentLoopService` (`harness-agents`) + `Agent` model class | Same turn/step flow and event ordering (plan §3.7) |
+| Settings catalog (`settings/settings`, `docs/config-catalog`) | `Environment.accumulate` nested `__` groups, immutable at runtime (plan §0.6); user-tunable subset as the decorated `Settings` model (`GET/PUT /settings`) | `src/server/env.ts`, `src/server/models/settings.model.ts` |
+
+## 2. Upstream package → decaf mapping
+
+Upstream layout is `packages/<group>/<pkg>` npm workspaces (`@deepseek-ai/dsh-*`)
+per `upstream/deepseek/AGENTS.md`. Only ported areas map to decaf code; the rest
+is dropped (§3).
+
+| Upstream (group/pkg) | decaf equivalent | What replaced what |
+|:--|:--|:--|
+| `core/session`, `session/session-log-deepseek` | `src/core/session/models.ts`, `src/core/session/SessionLogService.ts` (`harness-sessions`) | `Session`/`SessionEvent` decorated models + append-only log; `SessionEventTypeRegistry` ≈ upstream `SessionEventMap` |
+| `core/agent`, `core/agent-loop` | `src/core/agent/Agent.ts`, `src/core/agent/AgentLoopService.ts` (`harness-agents`) | Turn/step loop, model-selection snapshot, durable-event appends |
+| `core/agent-default-model` | Model selection snapshot on `Agent` + `LlmSelector` env resolution | `src/core/llm/LlmSelector.ts` |
+| `core/agent-tool-presentation` | Tool/reasoning rendering by the for-angular agent chat components from the event envelope | No dedicated package; `@decaf-ts/for-angular/agent` + `src/client/app/transport/` |
+| `core/tools`, `core/tool-executor-native` | `src/core/tools/` — `Tool.ts`, `ToolRegistry.ts` (`harness-tools`), `pipeline.ts` | Guarded pre/post-execute pipeline, batch execution, result identity/timing/persistence; `tool-executor-ptc` dropped |
+| `fs/tool-fs`, `fs/fs-local`, `fs/fs-sandbox` | `src/core/tools/builtin/fs.tool.ts` | Workspace-rooted path guard; confinement is process/tool-level, not an fs-sandbox package |
+| `shell/*` (local shell providers) | `src/core/tools/builtin/shell.tool.ts` | argv allowlist, no shell expansion, per-session cwd, scrubbed environment (`DEFAULT_SHELL_ENV_ALLOWLIST`) |
+| `todo/tool-todo` | `src/core/tools/builtin/todo.tool.ts` | `todo_write`/`todo_read` built-in tools |
+| `web/tool-web`, `web/web-fetch-http` | `src/core/tools/builtin/web-fetch.tool.ts` | Host allowlist; `web-search-deepseek` dropped |
+| `skill/tool-skill`, skill loading | `src/core/skills/` — `SkillRegistryService.ts` (`harness-skills`), `SkillFsProvider.ts`, `tools/builtin/skill.tool.ts` | Project > custom > user priority, `SKILL.md` frontmatter, `/name` invocation, self-update `save()` |
+| `core/system-prompt` | `src/core/prompt/SystemPromptService.ts` (`harness-prompts`) | Ordered sections, dynamic contexts, tool-schema admission/ordering, waterfall assemble |
+| `guard/timeout-policy`, `guard/repeat-tool-reminder` | Guard contract in `src/core/tools/pipeline.ts` (`auto`/`ask`/`never`) | Approval/guard modes only; timeout policy and repeat reminders dropped in phase 1 |
+| `settings/settings` | `src/server/models/settings.model.ts`, `src/server/services/SettingsService.ts` (`harness-settings`) | Decorated model + REST merge instead of settings catalog services |
+| `bundle/sdk-minimal`, profile bundles | `src/plugins/builtin/` — `base.bundle.ts`, `web-app.bundle.ts`, `profiles.ts` | Profiles `base` and `web`; bundles register tools/skills/prompt sections/SSE |
+| `boot/plugin-manager` | `src/plugins/PluginLoaderService.ts` | Root discovery, manifest validation, allowlist-gated activation, reverse unwind on disable |
+| `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); `api/remote-access`, `api/remotes`, `api/job-controller`, `api/workspace-*`, `api/terminal-controller` dropped |
+| `client/web` shell + `apps/web` (`dsh web`) | `src/client/` — for-angular app shell, pages, transport | Same surface: session sidebar, chat, composer, tool/reasoning rendering, settings drawer (plan §0.5) |
+| `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `@decaf-ts/for-angular/agent` components (extend, don't re-implement) + generic `dsw-*` components in the for-angular agent area + harness pages | plan §0.5/§0.7/§5; settings drawer renders decorated models through the model renderer |
+| `client/connection`, `client/store` | `src/client/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12) |
+| `ui-theme` dsw design system | `src/client/theme/` — copied `--dsw-*` token SCSS | Copy, never import (plan §0.10/§5.1) |
+| `context/*` request contexts (agent-instructions, file-reference, time-context, …) | **Dropped** in phase 1 | Prompt sections remain plugin-extensible via `SystemPromptService` |
+| `workspace/workspace` | **Dropped** as an entity model | Per-session working directory + workspace-rooted tool guards remain |
+| `interaction/tool-ask-user` | **Dropped** as a tool | Guard `ask` mode + approval-handler contract covers the approval surface (plan §3.6) |
+| `plan/plan-mode`, `goal`, `schedule`, `preset` | **Dropped** in phase 1 | `todo` tools only |
+| `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-telemetry(-otel)`, `session/session-turn-outline`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | **Dropped** in phase 1 | Session titles are user-provided (`createSession`); projection lives in `SessionLogService.deriveMessages`; working directory is per-session tool config |
+
+## 3. Dropped wholesale (out of phase-1 scope)
+
+Upstream areas with no decaf counterpart in this port: `desktop`,
+`desktop-host`, `desktop-publisher`, `plugin-market-generator` apps; `sandbox`,
+`ssh`, `terminal`, `subprocess`, `ptc-runtime`, `lsp`, `mcp`, `browser-use`,
+`computer-use`, `subagent`, `team`, `jobs`, `workflow`, `compaction`,
+`attachment`, `spill`, `storage`, `deliverables`, `document`, `feedback`,
+`identity`, `account`, `credentials`, `acp`, `sdk`, `host`, `telemetry`,
+`session-query`, `connector`, `extensions`, `experimental`, `typert`, `util`,
+`test-support`; plus `python/`, `native/`, `benchmarks/`, `website/`,
+`snapshots/`, and the vendored Cordis source under `vendor/` itself.
+
+Rationale: the port is a single-package `@decaf-ts/harness` covering the core
+agent runtime and the web surface (plan §1). Each dropped area can be
+re-introduced later as a decaf service or plugin without changing the seams
+recorded above.
+
+## 4. Added by the port (no upstream counterpart)
+
+| decaf addition | Why |
+|:--|:--|
+| Core `@service(...)` decoration + trailing contextual args resolved via `logCtx(...)` on every public/protected service method (plan §0.8) | decaf service convention; replaces Cordis context-scoped logging |
+| `src/core/errors.ts` decaf `BaseError` hierarchy — `HarnessError`, `SessionNotFoundError`, `ToolExecutionError`, `LlmServiceError`, `PluginLoadError` (plan §3.9) | Mandatory decaf error standards: no raw `Error`, no `console.*` |
+| `ClientBasedService` LLM seam (plan §0.2) | decaf `Adapter`s are persistence-only; the LLM connection is a service that owns an HTTP client |
+| `MockLlmService` as a product offline provider (plan §3.5) | Deterministic offline LLM drives e2e agent loops without network; a real implementation of the seam, not a test double |
+| for-nest `FromModelController` dynamic model routes (plan §4) | Plugin-registered models get REST routes from decoration; upstream requires hand-written BFF controllers per model |
+| for-angular `AgentChatTransport` + AI-SDK-compatible envelope vocabulary via `@decaf-ts/as-graph/shared` types (`GraphRunEventEnvelope`) (plan §0.12) | Optional `@ai-sdk/angular` peer compatibility; the UI never sees harness wire shapes. The as-graph *engine* is dropped (plan §2); only its shared event-envelope types are consumed by the client transport |
+| `Environment.accumulate` config with `GROUP__KEY` runtime overrides (plan §0.6) | decaf environment convention; immutable at runtime |
+| `@decaf-ts/utils/tests` reported-test helpers + no-mock testing (plan §0.13) | Real adapters, real subprocesses, real loopback HTTP servers preferred over mocks |
+| Port-internal hardening (SAA-1847, in flight at this writing): allowlist-only plugin boot activation, Origin/Host write mediation + JSON content-type enforcement, activation audit log | Transport/plugin security hardening recorded at plan level; allowlist gating and Origin/Host mediation are in the tree (`PluginLoaderService.ts`, `bootstrap.ts`), the activation audit log lands with SAA-1847 — reflect its final state here once it does |
+
+## 5. Upstream-independence invariants
+
+- No file under `src/**` references `upstream/deepseek` — verify with
+  `grep -rn "upstream/deepseek" src/` (must return zero matches).
+- Theme tokens and assets are copies, never imports (plan §0.10).
+- `workdocs/comparison/compare.mjs` treats upstream as an optional external
+  reference app and skips gracefully when absent; it lives outside the
+  published package (plan §5.5).
+- The vendored upstream stays at its own pinned git checkout with a clean
+  status: `git -C upstream/deepseek status --porcelain` must return empty.
+  Current pin: commit `2e39e70496aa02986ca6a820c5d497e816b69d7e`.
+- Upstream is never a runtime, build, or publish input; the user deletes it
+  after delivery at their discretion.
+
+## 6. Updating parity when upstream changes
+
+1. Re-vendor the new upstream deepseek version as a fresh git checkout under
+   `upstream/deepseek` — never edit the vendored tree in place.
+2. Diff the upstream commits for the areas in the §1/§2 tables.
+3. For each changed upstream area, use its row's decaf column to locate the
+   files/services that must be reconciled; the "what replaced what" notes and
+   §3/§4 record deliberate divergences so they are not mistaken for
+   regressions.
+4. Make the harness change, update this document in the same change
+   (maintenance rule in `AGENTS.md`), and keep the `src/*/AGENTS.md` files
+   current.
+5. Re-run the §5 invariants plus the build/test suite.

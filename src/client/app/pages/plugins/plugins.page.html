@@ -1,0 +1,51 @@
+<section class="harness-plugins-page">
+  <header class="harness-plugins-page__header">
+    <h1 class="harness-plugins-page__title">{{ "harness.plugins.title" | translate }}</h1>
+    <p class="harness-plugins-page__subtitle">{{ "harness.plugins.subtitle" | translate }}</p>
+  </header>
+
+  @if (status() === "error") {
+    <p class="harness-plugins-page__error" role="alert">
+      {{ "harness.plugins.errorMessage" | translate }}
+    </p>
+  }
+
+  <div class="harness-plugins-page__grid">
+    @for (plugin of plugins(); track plugin.id) {
+      <article class="harness-card">
+        <ngx-decaf-model-renderer [model]="plugin" />
+        <div class="harness-card__actions">
+          <button
+            type="button"
+            class="harness-card__button"
+            [disabled]="busy() === plugin.id"
+            (click)="toggle(plugin)"
+          >
+            {{
+              (plugin.state === "active"
+                ? "harness.plugins.disable"
+                : "harness.plugins.enable") | translate
+            }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p class="harness-plugins-page__empty">{{ "harness.plugins.empty" | translate }}</p>
+    }
+  </div>
+
+  <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
+    <h2 class="harness-plugins-page__title">{{ "harness.skills.title" | translate }}</h2>
+    <p class="harness-plugins-page__subtitle">{{ "harness.skills.subtitle" | translate }}</p>
+  </header>
+
+  <div class="harness-plugins-page__grid">
+    @for (skill of skills(); track skill.id) {
+      <article class="harness-card">
+        <ngx-decaf-model-renderer [model]="skill" />
+      </article>
+    } @empty {
+      <p class="harness-plugins-page__empty">{{ "harness.skills.empty" | translate }}</p>
+    }
+  </div>
+</section>

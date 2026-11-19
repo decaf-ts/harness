@@ -1,0 +1,137 @@
+# AGENTS.md — `src/core`
+
+Framework-free harness runtime shared by the server and the client. Core must
+not import `for-nest`, `for-angular`, or anything under `upstream/`; browser-safe
+code lives here and server-only adapters are loaded lazily.
+
+## Module map
+
+| Path | Responsibility |
+|:--|:--|
+| `events/EventBus.ts` | Decaf service `harness-event-bus`. Cordis-compatible `emit`, `parallel`, `serial`, `waterfall`, `bail` dispatch; reversible `register(...)` disposers; `observable(event)` live stream; `clear()` test/shutdown unwind. |
+| `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents` via explicit reversible registrations or the service-key convention; publishes `registry/capability-registered`. |
+| `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
+| `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq`, fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast. |
+| `llm/LlmService.ts` | LLM seam. `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` owns the provider client and streams OpenAI-compatible chat/completions chunks; message/stream vocabulary, usage, finish reasons, tool calls, logprobs, FIM, and `LlmEnvironment` config resolution live here. Live frames publish on `llm/stream`. |
+| `llm/DeepSeekLlmService.ts` | Decaf service `harness-llm-deepseek`. Real HTTP SSE client for the DeepSeek OpenAI-compatible endpoint with `reasoning_content`, prefix completion, logprobs, and `/beta/completions` FIM; the API key is read from the environment and never logged. |
+| `llm/MockLlmService.ts` | Decaf service `harness-llm-mock`. Deterministic offline provider (a product feature, not a test double) backed by a scripted client; `enqueue(...)` adds offline responses. |
+| `llm/LlmSelector.ts` | Decaf service `harness-llm`. Resolves `harness.llm.provider` (`deepseek` or `mock`) at boot, owns the selected provider service as its client, and delegates `stream(...)` plus model selection. |
+| `prompt/SystemPromptService.ts` | Decaf service `harness-prompts`. Ordered prompt sections and dynamic contexts with reversible registrations, tool-schema providers plus admission/ordering, `{{variable}}` interpolation, `system-prompt/assemble` waterfall and `system-prompt/change` notifications. |
+| `agent/Agent.ts` | Non-persisted agent identity, status, inbox queue, and model-selection snapshot derived from the session log. |
+| `agent/AgentLoopService.ts` | Decaf service `harness-agents`. Turn/step loop: `turn/start`, `step/start`, prompt assembly, `agent/pre-step` waterfall, input/prompt commit gate, `agent/request`, `llm/stream`, assistant message, `tool/call` -> ToolRegistry pipeline, `step/end`, `agent/turn-stopping`, `turn/end`; every durable event appends through `harness-sessions`. |
+| `tools/Tool.ts` | `Tool` base class plus `ToolDefinition`, `ToolCall`, `ToolResult`, `ToolOutput`, and `ConcurrencyLimits`. Tools return model-facing content; the registry owns result identity, timing, and persistence. |
+| `tools/pipeline.ts` | Guarded pipeline vocabulary: `tools/pre-execute` (bail) and `tools/post-execute` (serial) payloads, guard modes `auto`/`ask`/`never`, approval handler contract, and denial results. |
+| `tools/ToolRegistry.ts` | Decaf service `harness-tools`. Reversible `register(tool)` disposers, `configure(...)` guard/workspace settings, `execute(sessionId, batch, limits)` that runs pre-execute, tool body, post-execute, then appends `tool/result` to the session log. |
+| `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
+| `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `catalog()`, `load(name)`, and `save(name, content, layer)` self-update writes with project > custom > user priority and `skills/change` invalidation. |
+| `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. |
+| `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
+| `errors.ts` | `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`. |
+
+All capability services follow the same `@service`, `logCtx`, and `BaseError`
+conventions.
+
+## Service keys
+
+| Capability | Service key |
+|:--|:--|
+| Event bus | `harness-event-bus` |
+| Capability locator | `harness-registry` |
+| Session log | `harness-sessions` |
+| Tools | `harness-tools` |
+| LLM | `harness-llm` |
+| Skills | `harness-skills` |
+| Prompts | `harness-prompts` |
+| Agents | `harness-agents` |
+
+Services are decorated with core `@service("<key>")`; dependencies are injected
+with `@service("<key>")` properties. `@injectable`/`@inject` are for non-service
+values only.
+
+## EventBus invariants
+
+- One mode per event channel: registering a second mode throws `HarnessError`.
+- Handlers are snapshotted per dispatch; registering/disposing during a dispatch
+  never mutates the running chain.
+- `serial` rewrites in order and keeps the previous payload when a handler
+  returns `undefined`; `waterfall` continues through `next(value?)` and supports
+  short-circuit; `bail` returns the first defined value that is not the payload
+  reference.
+- Disposers are idempotent and remove only their own handler; the channel is
+  discarded when the last handler leaves, allowing a new mode later.
+- Handler failures are logged via `logCtx` and re-thrown: decaf `BaseError`s
+  unchanged, everything else wrapped in `HarnessError`.
+
+## Session log invariants
+
+- Events are never updated or deleted; `id` is `${sessionId}:${seq}`.
+- `seq` starts at 0 and is monotonic per session; appends are serialized
+  in-process per session.
+- `append` opens a missing session on first use; `getSession`, `history`, and
+  `deriveMessages` raise `SessionNotFoundError` (404) for unknown ids.
+- `deriveMessages` mirrors the upstream projection: `user/message` carries the
+  message directly; `system`/`developer`/`assistant` read `payload.message` and
+  skip empty content; `tool/result` reads `payload.message`; other types are
+  trace-only unless a plugin registers them as message-producing.
+- fs is the default adapter (`./harness/.harness/data`); `initialize({ adapter:
+  "ram", alias })` gives tests isolated in-memory persistence.
+
+## Tool pipeline invariants
+
+- `tools/pre-execute` is a `bail` channel; the guard listener is the first
+  registration and decides only tools whose definition sets
+  `requiresApproval`. `auto` allows, `never` denies (`APPROVAL_REJECTED`), `ask`
+  delegates to the configured approval handler and fails closed
+  (`APPROVAL_UNAVAILABLE`) when none exists.
+- The guard mode defaults to `ask` in both the core tool environment and the
+  server environment, so `shell` and `fs_write` fail closed until an approval
+  handler exists; `HARNESS__GUARD__MODE=auto` (core) or `HARNESS__GUARD=auto`
+  (server) is the explicit opt-in. A value outside `auto`/`ask`/`never` raises
+  `ConfigurationError` at configuration time instead of falling back.
+- A denial skips the tool body but still traverses `tools/post-execute` and is
+  appended as a failed `tool/result`.
+- `tools/post-execute` is a `serial` channel and may replace the result object;
+  the persisted payload is `{ call, result, message }`, where `message` makes the
+  result visible to `deriveMessages` as a `tool` message.
+- `execute(...)` keeps results in batch order. `maxConcurrent` defaults to 1, so
+  a batch is sequential unless the caller explicitly raises it; dependent calls
+  must stay in separate sequential batches.
+- Built-in guards are defensive, not a sandbox: `fs_*` rejects paths escaping the
+  workspace root and shell rejects non-allowlisted executables, absolute-path
+  arguments outside the root, and parent-directory escapes.
+- `shell` spawns with a scrubbed environment built from
+  `DEFAULT_SHELL_ENV_ALLOWLIST` (runtime essentials such as `PATH` and `HOME`),
+  so configured secrets never reach command output, the session log, or SSE
+  frames. `ShellToolConfig.envAllowlist` replaces the default list.
+
+## Skills invariants
+
+- Providers are reversible registrations; removing the last provider empties the
+  catalog and closes its watcher.
+- One skill name resolves once: project (100) beats custom (200) beats user
+  (300); equal ranks keep the first registered provider. `save(...)` writes to
+  the requested layer and invalidates the cache, but a higher-priority skill of
+  the same name still wins the catalog.
+- `SkillFsProvider` roots are `<workspace>/harness/.harness/skills` (project),
+  configured custom roots, and `~/.decaf-harness/skills` (user). `SKILL.md`
+  frontmatter supplies `name` and `description`; the directory name is the
+  fallback name and the first body paragraph the fallback description.
+- `skill` with no name returns `<available_skills>` plus slash-command data;
+  with a name it returns `<skill_content>` and supports `/name` composer
+  invocation through `parseSkillInvocation(...)`.
+
+## Model decorator rules
+
+- Primary keys: `@pk()` alone — no `@id()`, no `@column()` on the key.
+- `@column()` only with stacked validation/persistence semantics; otherwise
+  `@prop()` from `@decaf-ts/decoration`.
+- UI metadata (`@uimodel`, `@uielement`) is allowed alongside either.
+- The fs-adapter round-trip is the arbiter for a field that fails to persist.
+
+## Tests
+
+`tests/unit/core/**` and `tests/integration/**`, `.test.ts` suffixes, real RAM
+and fs adapters rather than internal mocks. Reporting uses
+`@decaf-ts/utils/tests` (`itReportsOnFailure`/`ReportExpect`). Tool and skill
+suites use real fixture workspaces, real subprocesses, and real `fs.watch`; no
+`jest.mock` of internal units.

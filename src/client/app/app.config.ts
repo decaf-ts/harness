@@ -1,0 +1,47 @@
+import type { ApplicationConfig } from "@angular/core";
+import { provideHttpClient } from "@angular/common/http";
+import { provideRouter, withComponentInputBinding } from "@angular/router";
+import { provideDecafDynamicComponents, provideDecafI18nConfig } from "@decaf-ts/for-angular";
+import { provideIonicAngular } from "@ionic/angular/standalone";
+import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
+import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
+import { routes } from "./app.routes";
+import {
+  HARNESS_DYNAMIC_COMPONENTS,
+  HARNESS_DYNAMIC_COMPONENTS_TOKEN,
+} from "./dynamic-components";
+
+const i18nFlag = (globalThis as Record<string, unknown>)["DECAF__I18N__ENABLED"];
+const i18nEnabled = i18nFlag !== "false" && i18nFlag !== false;
+
+/**
+ * @description Application providers for the harness web client
+ * @summary Configures Ionic in Material mode, the for-angular dynamic-component
+ * registry (with the pinned harness component list), HTTP, router input binding,
+ * decaf i18n loading from `./assets/i18n/`, and the harness
+ * `AgentChatTransport` override. i18n is disabled only when
+ * `globalThis.DECAF__I18N__ENABLED` is the string `"false"` or the boolean
+ * `false`.
+ * @type {ApplicationConfig}
+ * @const appConfig
+ * @category Client
+ */
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideIonicAngular({ mode: "md" }),
+    ...provideDecafDynamicComponents(),
+    {
+      provide: HARNESS_DYNAMIC_COMPONENTS_TOKEN,
+      useValue: HARNESS_DYNAMIC_COMPONENTS,
+    },
+    provideHttpClient(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideDecafI18nConfig(
+      { fallbackLang: "en", lang: "en" },
+      [{ prefix: "./assets/i18n/", suffix: ".json" }],
+      false,
+      i18nEnabled,
+    ),
+    { provide: AGENT_CHAT_TRANSPORT, useClass: HarnessAgentChatTransport },
+  ],
+};

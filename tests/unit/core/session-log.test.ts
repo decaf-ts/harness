@@ -1,0 +1,282 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  SessionLogService,
+} from "../../../src/core/session/SessionLogService";
+import type { SessionEvent } from "../../../src/core/session/models";
+import {
+  EventBus,
+  SESSION_EVENT_CHANNEL,
+} from "../../../src/core/events/EventBus";
+import { SessionNotFoundError } from "../../../src/core/errors";
+import { captureRejection, nextTick } from "./helpers";
+
+describe("SessionLogService (RAM adapter)", () => {
+  let bus: EventBus;
+  let service: SessionLogService;
+
+  beforeEach(async () => {
+    bus = new EventBus();
+    bus.clear();
+    service = new SessionLogService();
+    await service.initialize({
+      adapter: "ram",
+      alias: `harness-sessions-test-${randomUUID()}`,
+    });
+  });
+
+  afterEach(() => {
+    bus.clear();
+  });
+
+  it("creates a session with defaults and reads it back", async () => {
+    const created = await service.createSession({
+      title: "First conversation",
+      model: "deepseek-chat",
+    });
+
+    expect(typeof created.sessionId).toBe("string");
+    expect(created.sessionId.length).toBeGreaterThan(0);
+    expect(created.title).toBe("First conversation");
+    expect(created.model).toBe("deepseek-chat");
+    expect(created.status).toBe("active");
+
+    const read = await service.getSession(created.sessionId);
+    expect(read.sessionId).toBe(created.sessionId);
+    expect(read.title).toBe("First conversation");
+    expect(read.model).toBe("deepseek-chat");
+  });
+
+  it("honours an explicit session id", async () => {
+    const sessionId = `session-${randomUUID()}`;
+    const created = await service.createSession({ sessionId });
+
+    expect(created.sessionId).toBe(sessionId);
+    expect((await service.getSession(sessionId)).sessionId).toBe(sessionId);
+  });
+
+  it("appends events with ascending sequence ids starting at 0", async () => {
+    const session = await service.createSession({ title: "log" });
+    const sessionId = session.sessionId;
+    const payload = { id: "user-1", role: "user", content: "hello" };
+
+    const first = await service.append(sessionId, "user/message", payload);
+    const second = await service.append(sessionId, "assistant/message", {
+      message: { id: "assistant-1", role: "assistant", content: "hi" },
+    });
+    const third = await service.append(sessionId, "tool/result", {
+      message: {
+        id: "tool-1",
+        role: "tool",
+        content: "result",
+        toolCallId: "call-1",
+      },
+    });
+
+    expect(first.seq).toBe(0);
+    expect(second.seq).toBe(1);
+    expect(third.seq).toBe(2);
+    expect(first.id).toBe(`${sessionId}:0`);
+    expect(second.id).toBe(`${sessionId}:1`);
+    expect(third.id).toBe(`${sessionId}:2`);
+    expect(first.sessionId).toBe(sessionId);
+    expect(first.type).toBe("user/message");
+    expect(typeof first.ts).toBe("number");
+    expect(first.payload).toEqual(payload);
+
+    const history = await service.history(sessionId);
+    expect(history.map((event) => event.seq)).toEqual([0, 1, 2]);
+    expect(history.map((event) => event.type)).toEqual([
+      "user/message",
+      "assistant/message",
+      "tool/result",
+    ]);
+    expect(history.map((event) => event.id)).toEqual([
+      first.id,
+      second.id,
+      third.id,
+    ]);
+  });
+
+  it("returns an empty history for a session without events", async () => {
+    const session = await service.createSession();
+    await expect(service.history(session.sessionId)).resolves.toEqual([]);
+    await expect(service.deriveMessages(session.sessionId)).resolves.toEqual([]);
+  });
+
+  it("deriveMessages mirrors the upstream projection", async () => {
+    const session = await service.createSession({ title: "derive" });
+    const sessionId = session.sessionId;
+
+    await service.append(sessionId, "system/message", {
+      message: { id: "system-1", role: "system", content: "system prompt" },
+    });
+    await service.append(sessionId, "developer/message", {
+      message: { id: "developer-1", role: "developer", content: "dev note" },
+    });
+    await service.append(sessionId, "user/message", {
+      id: "user-1",
+      role: "user",
+      content: "hello",
+    });
+    await service.append(sessionId, "assistant/message", {
+      message: { id: "assistant-1", role: "assistant", content: "hi there" },
+    });
+    await service.append(sessionId, "assistant/message", {
+      message: { id: "assistant-empty", role: "assistant", content: "   " },
+    });
+    await service.append(sessionId, "assistant/message", {
+      message: { id: "assistant-empty-blocks", role: "assistant", content: [] },
+    });
+    await service.append(sessionId, "tool/result", {
+      message: {
+        id: "tool-1",
+        role: "tool",
+        content: "tool output",
+        toolCallId: "call-1",
+      },
+    });
+    await service.append(sessionId, "turn/start", { turn: 1 });
+
+    const messages = await service.deriveMessages(sessionId);
+
+    expect(messages.map((message) => message.id)).toEqual([
+      "system-1",
+      "developer-1",
+      "user-1",
+      "assistant-1",
+      "tool-1",
+    ]);
+    expect(messages.map((message) => message.role)).toEqual([
+      "system",
+      "developer",
+      "user",
+      "assistant",
+      "tool",
+    ]);
+    expect(messages[0].content).toBe("system prompt");
+    expect(messages[1].content).toBe("dev note");
+    expect(messages[2].content).toBe("hello");
+    expect(messages[3].content).toBe("hi there");
+    expect(messages[4]).toMatchObject({
+      content: "tool output",
+      toolCallId: "call-1",
+    });
+    expect(messages.map((message) => message.id)).not.toContain(
+      "assistant-empty"
+    );
+    expect(messages.map((message) => message.id)).not.toContain(
+      "assistant-empty-blocks"
+    );
+  });
+
+  it("keeps seq monotonic across sequential appends", async () => {
+    const session = await service.createSession();
+    const sessionId = session.sessionId;
+
+    for (let index = 0; index < 4; index += 1) {
+      const event = await service.append(sessionId, "user/message", {
+        id: `message-${index}`,
+        role: "user",
+        content: `message ${index}`,
+      });
+      expect(event.seq).toBe(index);
+    }
+
+    const history = await service.history(sessionId);
+    expect(history.map((event) => event.seq)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("assigns unique contiguous sequences across concurrent appends", async () => {
+    const session = await service.createSession();
+    const sessionId = session.sessionId;
+    const total = 12;
+
+    const events = await Promise.all(
+      Array.from({ length: total }, (_, index) =>
+        service.append(sessionId, "user/message", {
+          id: `concurrent-${index}`,
+          role: "user",
+          content: `concurrent message ${index}`,
+        })
+      )
+    );
+
+    const seqs = events.map((event) => event.seq).sort((a, b) => a - b);
+    expect(seqs).toEqual(Array.from({ length: total }, (_, index) => index));
+    expect(new Set(seqs).size).toBe(total);
+
+    const history = await service.history(sessionId);
+    expect(history.map((event) => event.seq)).toEqual(
+      Array.from({ length: total }, (_, index) => index)
+    );
+    expect(history.map((event) => event.id)).toEqual(
+      Array.from({ length: total }, (_, index) => `${sessionId}:${index}`)
+    );
+  });
+
+  it("rejects unknown sessions with SessionNotFoundError (404)", async () => {
+    const unknown = `missing-${randomUUID()}`;
+
+    const historyError = await captureRejection(service.history(unknown));
+    expect(historyError).toBeInstanceOf(SessionNotFoundError);
+    expect((historyError as SessionNotFoundError).code).toBe(404);
+
+    const deriveError = await captureRejection(service.deriveMessages(unknown));
+    expect(deriveError).toBeInstanceOf(SessionNotFoundError);
+    expect((deriveError as SessionNotFoundError).code).toBe(404);
+
+    const readError = await captureRejection(service.getSession(unknown));
+    expect(readError).toBeInstanceOf(SessionNotFoundError);
+    expect((readError as SessionNotFoundError).code).toBe(404);
+  });
+
+  it("append auto-opens an unknown session and makes it readable", async () => {
+    const sessionId = `auto-${randomUUID()}`;
+
+    const event = await service.append(sessionId, "user/message", {
+      id: "auto-message",
+      role: "user",
+      content: "auto opened",
+    });
+
+    expect(event.seq).toBe(0);
+    expect(event.id).toBe(`${sessionId}:0`);
+
+    const session = await service.getSession(sessionId);
+    expect(session.sessionId).toBe(sessionId);
+    expect(session.status).toBe("active");
+
+    const history = await service.history(sessionId);
+    expect(history.map((entry) => entry.id)).toEqual([`${sessionId}:0`]);
+
+    const messages = await service.deriveMessages(sessionId);
+    expect(messages.map((message) => message.id)).toEqual(["auto-message"]);
+  });
+
+  it("dispatches every appended event on the session/event channel", async () => {
+    const received: SessionEvent[] = [];
+    const subscription = bus
+      .observable<SessionEvent>(SESSION_EVENT_CHANNEL)
+      .subscribe((event) => received.push(event));
+
+    const session = await service.createSession();
+    const first = await service.append(session.sessionId, "user/message", {
+      id: "first",
+      role: "user",
+      content: "first",
+    });
+    const second = await service.append(session.sessionId, "assistant/message", {
+      message: { id: "second", role: "assistant", content: "second" },
+    });
+    await nextTick();
+
+    expect(received.map((event) => event.id)).toEqual([first.id, second.id]);
+
+    subscription.unsubscribe();
+  });
+
+  it("exposes the configured adapter alias", () => {
+    expect(service.adapterAlias).toContain("harness-sessions-test-");
+  });
+});
