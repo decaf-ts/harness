@@ -1,5 +1,10 @@
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
+import type {
+  TerminalApprovalDecision,
+  TerminalInteractionSnapshot,
+  TerminalQuestionResult,
+} from "@decaf-ts/for-angular/terminal";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
 import { HarnessError } from "../../../core/errors";
@@ -174,6 +179,45 @@ export class HarnessApiClient {
   /** List the merged skill catalog. */
   async skills(): Promise<HarnessSkillSummary[]> {
     return this.request<HarnessSkillSummary[]>("GET", "/skills");
+  }
+
+  /** List the pending terminal interactions, optionally for one session. */
+  async terminalInteractions(sessionId?: string): Promise<TerminalInteractionSnapshot[]> {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
+    return this.request<TerminalInteractionSnapshot[]>("GET", `/terminal/interactions${query}`);
+  }
+
+  /** Read one terminal interaction snapshot. */
+  async terminalInteraction(id: string): Promise<TerminalInteractionSnapshot> {
+    return this.request<TerminalInteractionSnapshot>(
+      "GET",
+      `/terminal/interactions/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** Answer a terminal question or record an approval decision. */
+  async answerTerminalInteraction(
+    id: string,
+    answer: TerminalQuestionResult | TerminalApprovalDecision,
+    reason?: string,
+  ): Promise<TerminalInteractionSnapshot> {
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/terminal/interactions/${encodeURIComponent(id)}/answer`,
+      { answer, ...(reason ? { reason } : {}) },
+    );
+  }
+
+  /** Cancel a pending terminal interaction. */
+  async cancelTerminalInteraction(
+    id: string,
+    reason?: string,
+  ): Promise<TerminalInteractionSnapshot> {
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/terminal/interactions/${encodeURIComponent(id)}/cancel`,
+      reason ? { reason } : {},
+    );
   }
 
   /** Open the live SSE frame stream for one session. */

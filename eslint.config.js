@@ -10,6 +10,7 @@ export default [
       "lib",
       "bin",
       "dist",
+      "**/dist",
       "docs",
       "upstream",
       "gulpfile.js",

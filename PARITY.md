@@ -112,6 +112,43 @@ recorded above.
 | `@decaf-ts/utils/tests` reported-test helpers + no-mock testing (plan §0.13) | Real adapters, real subprocesses, real loopback HTTP servers preferred over mocks |
 | Port-internal hardening (SAA-1847, in flight at this writing): allowlist-only plugin boot activation, Origin/Host write mediation + JSON content-type enforcement, activation audit log | Transport/plugin security hardening recorded at plan level; allowlist gating and Origin/Host mediation are in the tree (`PluginLoaderService.ts`, `bootstrap.ts`), the activation audit log lands with SAA-1847 — reflect its final state here once it does |
 
+## 4.1 Third-party plugin ports
+
+Third-party plugins are vendored under `upstream/plugins/` (reference-only) and
+ported, one audit gate at a time, to harness-internal packages under
+`plugins/<name>/`. The audit verdict for each plugin defines the required
+surface; the port is named after the plugin and loaded by
+`PluginLoaderService`.
+
+### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.1
+
+- Audit: `SAA-1886`, verdict **CLEAN**, commit `0caaae2c`; capability-surface
+  port only.
+- Source: `plugins/terminal/`; package `@decaf-ts/harness-terminal`; manifest
+  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+- Activation posture: allowlist-only, like every plugin — a discovered plugin
+  activates at boot only when its package name is in `plugins.enabled`
+  (`PLUGINS__ENABLED__0`, …) or an operator enables it via
+  `POST /plugins/:id/enable`; `plugins.disabled` wins over the allowlist.
+  Discovery reads `PLUGINS__ROOTS__0`, … plus `process.cwd()/node_modules` and
+  `~/.decaf-harness/plugins`; the harness workspace symlinks the package into
+  its own `node_modules`.
+
+| upstream dsh-tui surface | decaf replacement | What replaced what |
+|:--|:--|:--|
+| `UserQuestionService` + legacy provider seat (`src/dsh-adapter/plugin.ts:1289`, `providerGuard.ts`) | `TerminalQuestionsService` (`harness-terminal-questions`), `ask_user_question` tool | The model-facing tool blocks on a persisted `TerminalInteraction`; the seat keeps one provider and alerts on an unverified incumbent instead of silent replacement. |
+| `ApprovalStore` + `approval/request` answerer (`src/dsh-adapter/approvals.ts`) | `TerminalApprovalService` (`harness-terminal-approvals`) wired to the `ToolRegistry` guard handler | Existing `auto`/`ask`/`never` guard modes are unchanged; timeout/abort/cancel/missing interaction deny with `APPROVAL_UNAVAILABLE`. The reason, source facts, and deny default survive; Ink panels do not. |
+| Terminal front-door presentation (Ink `/settings`, transcripts, panels) | `TerminalSurfaceService` + `TerminalController` (`/terminal/interactions`) + session events `terminal/question|approval|answer|decision` (durable, via the session log and SSE) and the live `terminal/seat` takeover alert (EventBus only) | The web terminal surface is for-angular (reusable components live in a dedicated `for-angular` export); the backend exposes pending interactions and decisions. |
+| Preset/patch layering + plugin-host admission (`cordis.yml`, `cordis.patch.yml`, `admission-loader`, `effect-ledger`) | Existing decaf `PluginLoaderService` allowlist, bundle effects, and the seat guard | The invariants are preserved at the decaf seam (allowlist activation, reversible effects, exclusive provider seat); the upstream Cordis code is not ported. |
+| `workspaces`, `command-trees`, `settings-sections`, `scenes`, `plugin-host`, `extensions` | **Dropped** | Not required by the audit inventory; the decaf harness owns those seams where needed. |
+| Ink screens/components/themes, self-updater (A-1), Windows installer/notify helper, migration adapters (A-4), Claude/Codex backends, usage stats, branding, IDE channel | **Dropped** | Out of the audited capability surface; the decaf UI is for-angular and the harness owns its LLM seam. |
+
+Plugin-facing additions in the harness core: `ToolApprovalRequest.sessionId` /
+`ToolPipelineContext.sessionId` (the guard now tells the answerer which session
+is asking) and `HarnessServerSurface.registerController` (a plugin can mount a
+Nest controller before the module is built). Both are reversible and generic;
+they exist for plugin ports, not only for this one.
+
 ## 5. Upstream-independence invariants
 
 - No file under `src/**` references `upstream/deepseek` — verify with

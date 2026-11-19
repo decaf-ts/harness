@@ -47,6 +47,7 @@ export interface HarnessServerModuleOptions {
   flavour: string;
   includeWeb?: boolean;
   controllerExposure?: Record<string, boolean | string[]>;
+  extraControllers?: readonly Type<any>[];
 }
 
 /**
@@ -101,7 +102,10 @@ export function createHarnessServerModule(
   return {
     module: HarnessServerModule,
     imports: [core, models],
-    controllers: harnessControllers(includeWeb),
+    controllers: [
+      ...harnessControllers(includeWeb),
+      ...(options.extraControllers ?? []),
+    ],
     providers: [
       SessionsApiService,
       SettingsService,

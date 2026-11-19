@@ -19,6 +19,12 @@ import type { ToolRegistry } from "../core/tools/ToolRegistry.js";
  */
 export interface HarnessServerSurface {
   enableSse?(): () => void;
+  /**
+   * Adds a Nest controller class to the server module. The module is created
+   * after plugin activation, so every controller registered here participates
+   * in the generated HTTP surface.
+   */
+  registerController?(controller: any): () => void;
 }
 
 /**

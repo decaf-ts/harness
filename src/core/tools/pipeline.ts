@@ -72,6 +72,7 @@ export interface ToolGuardDecision {
 export interface ToolPipelineContext {
   call: ToolCall;
   tool: ToolDefinition;
+  sessionId?: string;
   decision?: ToolGuardDecision;
 }
 
@@ -96,6 +97,7 @@ export interface ToolPostExecutionContext {
 export interface ToolApprovalRequest {
   call: ToolCall;
   tool: ToolDefinition;
+  sessionId?: string;
 }
 
 /**
@@ -188,6 +190,7 @@ export function createGuardListener(
       const answer = await approvalHandler({
         call: payload.call,
         tool: payload.tool,
+        sessionId: payload.sessionId,
       });
       const approved =
         typeof answer === "boolean" ? answer : answer.approved;

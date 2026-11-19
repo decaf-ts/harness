@@ -13,7 +13,8 @@
   "recurseDepth": 10,
   "source": {
     "include": [
-      "./src"
+      "./src",
+      "./plugins/terminal/src"
     ],
     "exclude": [
       "cli.(ts|js)"

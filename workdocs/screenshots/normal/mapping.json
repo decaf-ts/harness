@@ -224,6 +224,146 @@
     ]
   },
   {
+    "id": "terminal-question",
+    "description": "Terminal -- pending agent question with labelled options",
+    "mode": "normal",
+    "file": "normal/terminal-question.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/terminal-question.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/terminal-question.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/terminal-question.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/terminal-question.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "terminal-approval",
+    "description": "Terminal -- pending tool approval selected from the interaction rail",
+    "mode": "normal",
+    "file": "normal/terminal-approval.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/terminal-approval.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/terminal-approval.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/terminal-approval.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/terminal-approval.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "terminal-empty",
+    "description": "Terminal -- no pending questions or approvals",
+    "mode": "normal",
+    "file": "normal/terminal-empty.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/terminal-empty.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/terminal-empty.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/terminal-empty.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/terminal-empty.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "terminal-loading",
+    "description": "Terminal -- loading state before the pending interactions resolve",
+    "mode": "normal",
+    "file": "normal/terminal-loading.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/terminal-loading.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/terminal-loading.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/terminal-loading.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/terminal-loading.pt.dark.png"
+      }
+    ]
+  },
+  {
+    "id": "terminal-error",
+    "description": "Terminal -- error state when the pending interactions cannot be loaded",
+    "mode": "normal",
+    "file": "normal/terminal-error.en.light.png",
+    "captures": [
+      {
+        "theme": "light",
+        "language": "en",
+        "file": "normal/terminal-error.en.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "en",
+        "file": "normal/terminal-error.en.dark.png"
+      },
+      {
+        "theme": "light",
+        "language": "pt",
+        "file": "normal/terminal-error.pt.light.png"
+      },
+      {
+        "theme": "dark",
+        "language": "pt",
+        "file": "normal/terminal-error.pt.dark.png"
+      }
+    ]
+  },
+  {
     "id": "plugins-error",
     "description": "Plugins -- error state when the plugin catalog cannot be loaded",
     "mode": "normal",

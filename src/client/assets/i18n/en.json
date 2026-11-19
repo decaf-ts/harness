@@ -6,7 +6,8 @@
     "nav": {
       "empty": "No conversations yet",
       "settings": "Settings",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "terminal": "Terminal"
     },
     "language": {
       "toggle": "Português"
@@ -89,6 +90,19 @@
       "source": {
         "label": "Source"
       }
+    },
+    "terminal": {
+      "title": "Terminal surface",
+      "subtitle": "Questions and approvals the agent is waiting on.",
+      "session": "Session",
+      "noSession": "Select a session to see its pending interactions.",
+      "loading": "Loading terminal interactions…",
+      "errorMessage": "Terminal interactions could not be loaded.",
+      "refresh": "Refresh",
+      "live": "Live",
+      "offline": "Offline",
+      "answered": "Answer sent.",
+      "cancelled": "Interaction cancelled."
     }
   },
   "agent": {
@@ -121,6 +135,49 @@
         "title": "Settings",
         "empty": "No settings available",
         "close": "Close settings"
+      }
+    },
+    "terminal": {
+      "surface": {
+        "title": "Terminal",
+        "pendingOne": "pending interaction",
+        "pendingMany": "pending interactions",
+        "empty": "No pending questions or approvals.",
+        "emptyHint": "When the agent needs input, the prompt appears here.",
+        "listLabel": "Pending interactions",
+        "detailLabel": "Active interaction",
+        "selectPrompt": "Select an interaction to respond.",
+        "question": "Question",
+        "approval": "Approval"
+      },
+      "question": {
+        "form": "Agent question",
+        "multiHint": "Select all that apply.",
+        "singleHint": "Select one option.",
+        "custom": "Other (type your answer)",
+        "answer": "Your answer",
+        "answerPlaceholder": "Type your answer",
+        "secretPlaceholder": "Enter a secret value",
+        "required": "Select an option or type an answer.",
+        "actions": "Question actions",
+        "submit": "Submit answer",
+        "cancel": "Cancel"
+      },
+      "approval": {
+        "title": "Approval required",
+        "subtitle": "The agent is waiting for your decision before it continues.",
+        "pending": "Awaiting decision",
+        "tool": "Tool",
+        "unknownTool": "Unknown tool",
+        "description": "Description",
+        "reason": "Reason",
+        "command": "Command",
+        "arguments": "Arguments",
+        "denyHint": "Deny is the default. Allow only if you trust this action.",
+        "actions": "Approval actions",
+        "allowOnce": "Allow once",
+        "reject": "Reject",
+        "cancel": "Cancel"
       }
     }
   }

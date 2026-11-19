@@ -78,6 +78,8 @@ src/
   plugins/     plugin manifest types, loader, built-in bundles
   server/      for-nest module, controllers, SSE bridge, env, bootstrap
   client/      for-angular app shell, transport, theme tokens
+plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
+  terminal/    dsh-tui capability port: user questions, approvals, web surface
 tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
@@ -96,6 +98,9 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 ## Commands
 
 - `npm run build` / `npm run build:prod`
+- `npm run build:plugins` — builds the `plugins/*` npm-workspace packages
+  (currently `@decaf-ts/harness-terminal`); required before booting with a
+  plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;

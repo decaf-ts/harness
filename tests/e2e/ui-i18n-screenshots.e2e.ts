@@ -17,9 +17,9 @@
 //
 // Completeness rule: SCENARIOS must list every page AND every distinct variant
 // a user can reach (empty/populated/loading/error/running states included).
-// The routed surfaces are `/chat`, `/chat/:sessionId`, `/settings`, and
-// `/plugins`; the sidebar language control is part of the shell on every page,
-// not a separate route or popup.
+// The routed surfaces are `/chat`, `/chat/:sessionId`, `/settings`,
+// `/plugins`, and `/terminal` (`/terminal/:sessionId`); the sidebar language
+// control is part of the shell on every page, not a separate route or popup.
 
 import { test, type Page, type Route, type Request } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -194,6 +194,69 @@ const SCENARIOS: Scenario[] = [
       await page.goto("/plugins", { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".harness-plugins-page__empty", { timeout: 30_000 });
       await page.waitForTimeout(250);
+    },
+  },
+  {
+    id: "terminal-question",
+    description: "Terminal -- pending agent question with labelled options",
+    setup: async (page) => {
+      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".terminal-question", { timeout: 30_000 });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "terminal-approval",
+    description: "Terminal -- pending tool approval selected from the interaction rail",
+    setup: async (page) => {
+      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".terminal-surface__item", { timeout: 30_000 });
+      await page
+        .locator(".terminal-surface__item", { hasText: "shell" })
+        .first()
+        .click();
+      await page.waitForSelector(".terminal-approval", { timeout: 30_000 });
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: "terminal-empty",
+    description: "Terminal -- no pending questions or approvals",
+    before: async (page) => {
+      await emptyTerminalInteractions(page);
+    },
+    setup: async (page) => {
+      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".terminal-surface__empty", { timeout: 30_000 });
+      await page.waitForTimeout(250);
+    },
+  },
+  {
+    id: "terminal-loading",
+    description: "Terminal -- loading state before the pending interactions resolve",
+    before: async (page) => {
+      await delayTerminalResponse(page, 15_000);
+    },
+    setup: async (page) => {
+      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".harness-terminal-page__loading", {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(150);
+    },
+  },
+  {
+    id: "terminal-error",
+    description: "Terminal -- error state when the pending interactions cannot be loaded",
+    before: async (page) => {
+      await failTerminalInteractions(page);
+    },
+    setup: async (page) => {
+      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".harness-terminal-page__error", {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(200);
     },
   },
   {
@@ -433,6 +496,49 @@ async function delaySettingsResponse(page: Page, delayMs: number): Promise<void>
     } catch {
       // The scenario finishes and closes the page before the delayed response.
     }
+  });
+}
+
+async function delayTerminalResponse(page: Page, delayMs: number): Promise<void> {
+  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    try {
+      await new Promise((done) => setTimeout(done, delayMs));
+      await route.continue();
+    } catch {
+      // The scenario finishes and closes the page before the delayed response.
+    }
+  });
+}
+
+async function failTerminalInteractions(page: Page): Promise<void> {
+  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "terminal interactions unavailable" }),
+    });
+  });
+}
+
+async function emptyTerminalInteractions(page: Page): Promise<void> {
+  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "[]",
+    });
   });
 }
 

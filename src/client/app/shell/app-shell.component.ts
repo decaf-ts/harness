@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from "@angular/core";
+import { Component, OnDestroy, OnInit, inject, signal } from "@angular/core";
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { filter } from "rxjs/operators";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
@@ -27,11 +27,15 @@ import { asError } from "../utils/errors";
   imports: [RouterLink, RouterLinkActive, RouterOutlet, DecafTranslatePipe, DswSidebarComponent],
   standalone: true,
 })
-export class AppShellComponent implements OnInit {
+export class AppShellComponent implements OnInit, OnDestroy {
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly log = Logging.for("HarnessAppShell");
+  private narrowViewport?: MediaQueryList;
+  private readonly onViewportChange = (event: MediaQueryListEvent): void => {
+    this.collapsed.set(event.matches);
+  };
 
   /**
    * @description Whether the sidebar is collapsed
@@ -66,12 +70,28 @@ export class AppShellComponent implements OnInit {
    * @method
    */
   ngOnInit(): void {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      this.narrowViewport = window.matchMedia("(max-width: 720px)");
+      this.collapsed.set(this.narrowViewport.matches);
+      this.narrowViewport.addEventListener("change", this.onViewportChange);
+    }
     this.translate.use(this.language());
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe(() => void this.refreshSessions());
     void this.refreshSessions();
     void this.refreshPlugins();
+  }
+
+  /**
+   * @description Angular lifecycle hook that releases shell listeners
+   * @summary Removes the viewport media-query listener registered in
+   * {@link ngOnInit}.
+   * @returns {void}
+   * @method
+   */
+  ngOnDestroy(): void {
+    this.narrowViewport?.removeEventListener("change", this.onViewportChange);
   }
 
   /**

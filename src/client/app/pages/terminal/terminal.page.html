@@ -1,0 +1,83 @@
+<section class="harness-terminal-page">
+  <header class="harness-terminal-page__header">
+    <div class="harness-terminal-page__intro">
+      <h1 class="harness-terminal-page__title">{{ "harness.terminal.title" | translate }}</h1>
+      <p class="harness-terminal-page__subtitle">{{ "harness.terminal.subtitle" | translate }}</p>
+    </div>
+
+    <div class="harness-terminal-page__controls">
+      <label class="harness-terminal-page__field" for="harness-terminal-session">
+        <span class="harness-terminal-page__field-label">
+          {{ "harness.terminal.session" | translate }}
+        </span>
+        <select
+          id="harness-terminal-session"
+          class="harness-terminal-page__select"
+          (change)="selectSession($event)"
+        >
+          @if (sessions().length === 0) {
+            <option value="">{{ "harness.terminal.noSession" | translate }}</option>
+          }
+          @for (session of sessions(); track session.sessionId) {
+            <option
+              [value]="session.sessionId"
+              [selected]="session.sessionId === sessionId()"
+            >
+              {{ session.title || session.sessionId }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <button
+        type="button"
+        class="harness-terminal-page__button"
+        [disabled]="!sessionId() || status() === 'loading'"
+        (click)="refresh()"
+      >
+        {{ "harness.terminal.refresh" | translate }}
+      </button>
+
+      <span
+        class="harness-terminal-page__live"
+        [attr.data-live]="streaming()"
+        role="status"
+        aria-live="polite"
+      >
+        {{ (streaming() ? "harness.terminal.live" : "harness.terminal.offline") | translate }}
+      </span>
+    </div>
+  </header>
+
+  @if (status() === "error") {
+    <p class="harness-terminal-page__error" role="alert">
+      {{ "harness.terminal.errorMessage" | translate }}
+    </p>
+  }
+
+  @if (notice()) {
+    <p class="harness-terminal-page__notice" role="status" aria-live="polite">
+      {{ notice() | translate }}
+    </p>
+  }
+
+  @if (!sessionId()) {
+    <p class="harness-terminal-page__empty">{{ "harness.terminal.noSession" | translate }}</p>
+  } @else if (status() === "loading") {
+    <p class="harness-terminal-page__loading" role="status">
+      {{ "harness.terminal.loading" | translate }}
+    </p>
+  } @else {
+    <div class="harness-terminal-page__surface">
+      <ngx-decaf-terminal-surface
+        [interactions]="interactions()"
+        [activeId]="activeId()"
+        [title]="selectedTitle()"
+        [disabled]="busy() !== null"
+        (select)="select($event)"
+        (answer)="answer($event)"
+        (cancel)="cancel($event)"
+      />
+    </div>
+  }
+</section>

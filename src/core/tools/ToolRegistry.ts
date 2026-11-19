@@ -471,7 +471,7 @@ export class ToolRegistry extends Service {
       try {
         const pre = await this.bus.dispatch<ToolPipelineContext>(
           TOOL_PRE_EXECUTE_EVENT,
-          { call, tool: definition },
+          { call, tool: definition, sessionId },
           ...args
         );
         const decision = pre?.decision;

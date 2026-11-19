@@ -127,6 +127,23 @@
   font-size: 14px;
 }
 
+.harness-terminal-glyph {
+  font-family: var(--ds-font-family-code);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:host ::ng-deep .dsw-sidebar--collapsed .harness-sidebar-link {
+  justify-content: center;
+  width: 36px;
+  padding: 7px 0;
+}
+
+:host ::ng-deep .dsw-sidebar--collapsed .harness-sidebar-link__label {
+  display: none;
+}
+
 .harness-sidebar-link:focus-visible,
 .harness-session:focus-visible {
   outline: var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);

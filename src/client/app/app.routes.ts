@@ -36,6 +36,16 @@ export const routes: Routes = [
       import("./pages/plugins/plugins.page").then((module) => module.PluginsPage),
   },
   {
+    path: "terminal",
+    loadComponent: () =>
+      import("./pages/terminal/terminal.page").then((module) => module.TerminalPage),
+  },
+  {
+    path: "terminal/:sessionId",
+    loadComponent: () =>
+      import("./pages/terminal/terminal.page").then((module) => module.TerminalPage),
+  },
+  {
     path: "**",
     redirectTo: "chat",
   },

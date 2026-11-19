@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { createRequire } from "node:module";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -470,11 +470,11 @@ export class PluginLoaderService extends Service {
       return [];
     }
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
       if (entry.name.startsWith(".")) continue;
       if (entry.name === "node_modules") continue;
       if (entry.name.startsWith("@")) {
         const scoped = join(root, entry.name);
+        if (!(await this.isDirectory(scoped, entry))) continue;
         let children;
         try {
           children = await readdir(scoped, { withFileTypes: true });
@@ -482,11 +482,17 @@ export class PluginLoaderService extends Service {
           continue;
         }
         for (const child of children) {
-          if (child.isDirectory()) directories.push(join(scoped, child.name));
+          const childPath = join(scoped, child.name);
+          if (await this.isDirectory(childPath, child)) {
+            directories.push(childPath);
+          }
         }
         continue;
       }
-      directories.push(join(root, entry.name));
+      const candidate = join(root, entry.name);
+      if (await this.isDirectory(candidate, entry)) {
+        directories.push(candidate);
+      }
     }
     for (const directory of this.config.pluginDirs ?? []) {
       directories.push(resolve(directory));
@@ -497,6 +503,19 @@ export class PluginLoaderService extends Service {
       if (plugin) plugins.push(plugin);
     }
     return plugins;
+  }
+
+  private async isDirectory(
+    path: string,
+    entry: { isDirectory(): boolean; isSymbolicLink(): boolean }
+  ): Promise<boolean> {
+    if (entry.isDirectory()) return true;
+    if (!entry.isSymbolicLink()) return false;
+    try {
+      return (await stat(path)).isDirectory();
+    } catch {
+      return false;
+    }
   }
 
   private async readPackage(

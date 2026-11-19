@@ -6,7 +6,8 @@
     "nav": {
       "empty": "Ainda sem conversas",
       "settings": "Configurações",
-      "plugins": "Extensões"
+      "plugins": "Extensões",
+      "terminal": "Terminal"
     },
     "language": {
       "toggle": "English"
@@ -89,6 +90,19 @@
       "source": {
         "label": "Origem"
       }
+    },
+    "terminal": {
+      "title": "Superfície de terminal",
+      "subtitle": "Perguntas e aprovações a que o agente está a aguardar.",
+      "session": "Sessão",
+      "noSession": "Selecione uma sessão para ver as interações pendentes.",
+      "loading": "A carregar interações do terminal…",
+      "errorMessage": "Não foi possível carregar as interações do terminal.",
+      "refresh": "Atualizar",
+      "live": "Em direto",
+      "offline": "Desligado",
+      "answered": "Resposta enviada.",
+      "cancelled": "Interação cancelada."
     }
   },
   "agent": {
@@ -121,6 +135,49 @@
         "title": "Configurações",
         "empty": "Sem configurações disponíveis",
         "close": "Fechar configurações"
+      }
+    },
+    "terminal": {
+      "surface": {
+        "title": "Terminal",
+        "pendingOne": "interação pendente",
+        "pendingMany": "interações pendentes",
+        "empty": "Sem perguntas ou aprovações pendentes.",
+        "emptyHint": "Quando o agente precisar de informação, o pedido aparece aqui.",
+        "listLabel": "Interações pendentes",
+        "detailLabel": "Interação ativa",
+        "selectPrompt": "Selecione uma interação para responder.",
+        "question": "Pergunta",
+        "approval": "Aprovação"
+      },
+      "question": {
+        "form": "Pergunta do agente",
+        "multiHint": "Selecione todas as opções aplicáveis.",
+        "singleHint": "Selecione uma opção.",
+        "custom": "Outra (escreva a sua resposta)",
+        "answer": "A sua resposta",
+        "answerPlaceholder": "Escreva a sua resposta",
+        "secretPlaceholder": "Introduza um valor secreto",
+        "required": "Selecione uma opção ou escreva uma resposta.",
+        "actions": "Ações da pergunta",
+        "submit": "Enviar resposta",
+        "cancel": "Cancelar"
+      },
+      "approval": {
+        "title": "Aprovação necessária",
+        "subtitle": "O agente está à espera da sua decisão para continuar.",
+        "pending": "A aguardar decisão",
+        "tool": "Ferramenta",
+        "unknownTool": "Ferramenta desconhecida",
+        "description": "Descrição",
+        "reason": "Motivo",
+        "command": "Comando",
+        "arguments": "Argumentos",
+        "denyHint": "Negar é a opção predefinida. Permita apenas se confiar nesta ação.",
+        "actions": "Ações de aprovação",
+        "allowOnce": "Permitir uma vez",
+        "reject": "Rejeitar",
+        "cancel": "Cancelar"
       }
     }
   }

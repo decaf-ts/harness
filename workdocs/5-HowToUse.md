@@ -51,6 +51,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (currently `@decaf-ts/harness-terminal`) into their `dist/` bundles; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -179,7 +180,14 @@ With the default `web` profile the server exposes:
 | `/plugins` | `GET` | Installed plugins and their status |
 | `/plugins/:id/enable` | `POST` | Enable a plugin (mounts its bundles) |
 | `/plugins/:id/disable` | `POST` | Disable a plugin (unwinds its effects in reverse) |
+| `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
+| `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
+| `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin) |
+| `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending interaction (terminal plugin) |
 | `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
+
+The `/terminal/interactions` routes exist only while the terminal plugin is
+enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
@@ -243,6 +251,38 @@ cd src/client
 Production bundle: `cd src/client && ../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
 
 `workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
+
+### Terminal page
+
+The client sidebar has a Terminal link — `/terminal`, or `/terminal/:sessionId`
+for a single session. The page lists the pending `TerminalInteraction` rows for
+the selected session (model questions raised by `ask_user_question` and tool
+approvals raised by the guard's `ask` mode), lets an operator answer or cancel
+them, and stays live over the session's SSE stream (frames on the
+`session/event` channel whose `type` starts with `terminal/`). The web
+components come from the `@decaf-ts/for-angular/terminal` secondary entry
+point, so the sibling `for-angular` module must be built (see
+[Requirements](#requirements)) before the client compiles.
+
+Demo flow with the offline mock provider (no network, no LLM key):
+
+1. Build the plugin and boot the server with it allowlisted:
+
+   ```bash
+   npm run build:plugins
+   PLUGINS__ENABLED__0=@decaf-ts/harness-terminal \
+   HARNESS__LLM__PROVIDER=mock \
+   HARNESS__GUARD=ask \
+   node server.mjs
+   ```
+
+2. Serve the client (`ng serve` as above) and open `http://127.0.0.1:4210`.
+3. Create a session in the chat and send a prompt that makes the model ask a
+   question or call an approval-requiring tool; the turn blocks while the
+   pending interaction waits, and the sidebar's Terminal page shows it.
+4. Answer or cancel it on the Terminal page — the turn resumes with the
+   decision. `HARNESS__GUARD=never` denies approvals without prompting;
+   `auto` approves them silently and only questions still surface.
 
 ## Tools and guard mode
 
@@ -338,9 +378,86 @@ export const bundles = [bundle];
 - `effect(disposer)` — collect a reversible effect; disabling the bundle unwinds them in reverse order;
 - `registerModel(model)` — register a persisted model with the active adapter so the server generates its REST routes (models must register before the Nest module is built);
 - the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`;
-- an optional server surface — `enableSse()` mounts the SSE bridge for plugins that stream live updates.
+- optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates, and `registerController(controller)` mounts a plugin Nest controller before the Nest module is built.
 
 Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`); tool, prompt, and event effects apply or unwind immediately, while model routes exist only for models registered before boot.
+
+### Shipped plugin: `@decaf-ts/harness-terminal`
+
+The harness ships one plugin package under `plugins/*` (an npm workspace built
+by `npm run build:plugins`): `@decaf-ts/harness-terminal`, the capability-surface
+port of the upstream `dsh-tui` terminal front-door (audit `SAA-1886`; the
+upstream→decaf map lives in `PARITY.md` §4.1, package docs in
+`plugins/terminal/README.md`). It adds three seams:
+
+- **User questions** — the `ask_user_question` tool + `TerminalQuestionsService`
+  (`harness-terminal-questions`). The model asks the human a question through a
+  persisted `TerminalInteraction` and blocks until the web surface answers,
+  the operator cancels, or the timeout fires. The provider seat is exclusive:
+  an unverified incumbent is alerted (live `terminal/seat` event), never
+  silently replaced.
+- **Approvals** — `TerminalApprovalService` (`harness-terminal-approvals`) is
+  wired as the tool guard's `ask`-mode approval handler. The guard modes
+  (`auto`/`ask`/`never`) are unchanged; a timeout, abort, cancellation, or
+  missing interaction fails closed (`APPROVAL_UNAVAILABLE`), never allows.
+- **Web surface** — `TerminalSurfaceService` (`harness-terminal-surface`) +
+  `TerminalController` mount the `/terminal/interactions` routes and append
+  durable `terminal/question`, `terminal/approval`, `terminal/answer`, and
+  `terminal/decision` session events (replayed from the log and live over
+  SSE). The reusable UI components live in the
+  `@decaf-ts/for-angular/terminal` entry point (see [Running the client](#running-the-client)).
+
+Activation is allowlist-only, like every plugin:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-terminal \
+HARNESS__GUARD=ask \
+node server.mjs
+```
+
+Plugin behavior is configured with `Environment.accumulate` under `TERMINAL__…`
+(built-in defaults):
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `TERMINAL__QUESTIONS__ENABLED` | `true` | Mount the user-question seam. |
+| `TERMINAL__QUESTIONS__TIMEOUT_MS` | `300000` | Question auto-cancel deadline. |
+| `TERMINAL__APPROVAL__ENABLED` | `true` | Mount the interactive approval answerer. |
+| `TERMINAL__APPROVAL__TIMEOUT_MS` | `300000` | Approval auto-cancel deadline (fails closed). |
+| `TERMINAL__SURFACE__ENABLED` | `true` | Mount the `/terminal` HTTP surface. |
+
+The question round-trip (approvals ride the same interaction service through
+the guard's approval handler):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant TL as ask_user_question tool
+    participant TQ as TerminalQuestionsService
+    participant TI as TerminalInteractionService
+    participant SL as SessionEvent log
+    participant SV as TerminalController<br/>(/terminal/interactions)
+    participant UI as Terminal page
+
+    TL->>+TQ: ask(request)
+    TQ->>+TI: create(question)
+    TI->>+SL: append terminal/question
+    SL-->>-TI: appended
+    TI-->>-TQ: pending interaction
+    TQ->>+TI: wait(id)
+    Note over UI,SL: GET /terminal/interactions and the live terminal/* SSE frame expose the pending question
+    UI->>+SV: POST /terminal/interactions/:id/answer
+    SV->>+TI: submit(id, answer)
+    TI->>+SL: append terminal/answer
+    SL-->>-TI: appended
+    TI-->>-SV: settled snapshot
+    SV-->>-UI: 200 snapshot
+    TI-->>-TQ: settled row
+    TQ-->>-TL: TerminalQuestionResult
+    deactivate TL
+```
 
 ### Patch overlay
 
@@ -373,6 +490,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Event listeners** — subscribe on `ctx.bus` and dispose via `ctx.effect`.
 - **Persisted models** — `ctx.registerModel(Model)` to join the generated REST surface.
 - **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
-- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames.
+- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` to mount a plugin Nest controller before the Nest module is built (the terminal plugin's `/terminal/interactions` routes use it).
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

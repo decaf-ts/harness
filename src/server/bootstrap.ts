@@ -14,6 +14,7 @@ import "../core/tools/builtin/index.js";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { INestApplication } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { NestFactory } from "@nestjs/core";
 import {
   Repository,
@@ -22,7 +23,10 @@ import {
 } from "@decaf-ts/core";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { DecafCoreModule, type DecafModuleOptions } from "@decaf-ts/for-nest";
+import {
+  DecafCoreModule,
+  type DecafModuleOptions,
+} from "@decaf-ts/for-nest";
 import { Logging } from "@decaf-ts/logging";
 import { AgentLoopService } from "../core/agent/AgentLoopService.js";
 import { Context } from "@decaf-ts/core";
@@ -58,6 +62,7 @@ import {
   readHarnessPatch,
 } from "./patch.js";
 import { SseBridgeService } from "./events/sse.js";
+import { HarnessExceptionFilter } from "./exception-filter.js";
 import {
   HARNESS_SERVER_MODELS,
   createHarnessServerModule,
@@ -388,6 +393,7 @@ export async function bootstrapHarnessServer(
     manifest: { bundles: [...profile.bundles] },
   };
 
+  const extraControllers: Array<any> = [];
   const contextFor = (plugin: InstalledPlugin): BundleContext => ({
     plugin,
     context,
@@ -402,6 +408,16 @@ export async function bootstrapHarnessServer(
     registerModel: (model) => registerAdapterModel(adapter.alias, model),
     effect: () => undefined,
     enableSse: () => sse.enable(),
+    registerController: (controller: any) => {
+      extraControllers.push(controller);
+      let disposed = false;
+      return () => {
+        if (disposed) return;
+        disposed = true;
+        const index = extraControllers.indexOf(controller);
+        if (index >= 0) extraControllers.splice(index, 1);
+      };
+    },
   });
 
   const unwinders: Array<() => void> = [];
@@ -453,11 +469,15 @@ export async function bootstrapHarnessServer(
     flavour: adapter.flavour,
     includeWeb: includesWebSurface(profile),
     controllerExposure: options.controllerExposure,
+    extraControllers,
   });
   const port = options.port ?? env.harness.port;
   const host = options.host ?? env.harness.host;
 
   const app = await NestFactory.create(module, { logger: false });
+  app.useGlobalFilters(
+    new HarnessExceptionFilter(app.get(ModuleRef, { strict: false }))
+  );
   const corsOrigins = envStringArray(env.harness.cors.origins);
   app.use(createHostGuard(host, corsOrigins));
   app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });

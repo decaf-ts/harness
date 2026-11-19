@@ -62,6 +62,77 @@ const SKILLS = [
   },
 ];
 
+const TERMINAL_INTERACTIONS = new Map([
+  [
+    "chat-fixture",
+    [
+      {
+        id: "terminal-question-fixture",
+        sessionId: "chat-fixture",
+        kind: "question",
+        status: "pending",
+        payload: {
+          questions: [
+            {
+              question: "Which environment should the harness target?",
+              header: "Target",
+              options: [
+                { label: "Staging" },
+                { label: "Production" },
+              ],
+            },
+            { question: "Any deployment notes?" },
+          ],
+        },
+        createdAt: Date.parse("2026-11-18T10:05:00.000Z"),
+        updatedAt: Date.parse("2026-11-18T10:05:00.000Z"),
+        expiresAt: Date.parse("2026-11-19T10:05:00.000Z"),
+      },
+      {
+        id: "terminal-approval-fixture",
+        sessionId: "chat-fixture",
+        kind: "approval",
+        status: "pending",
+        payload: {
+          toolName: "shell",
+          toolDescription: "Run a shell command in the workspace",
+          arguments: { command: "npm run build" },
+          reason: 'tool "shell" requires approval',
+        },
+        createdAt: Date.parse("2026-11-18T10:06:00.000Z"),
+        updatedAt: Date.parse("2026-11-18T10:06:00.000Z"),
+        expiresAt: Date.parse("2026-11-19T10:06:00.000Z"),
+      },
+    ],
+  ],
+]);
+
+function terminalRows(sessionId) {
+  const rows = TERMINAL_INTERACTIONS.get(sessionId) ?? [];
+  return rows.filter((row) => row.status === "pending");
+}
+
+function findTerminalInteraction(id) {
+  for (const rows of TERMINAL_INTERACTIONS.values()) {
+    const row = rows.find((entry) => entry.id === id);
+    if (row) return row;
+  }
+  return undefined;
+}
+
+function terminalSseFrame(row) {
+  return {
+    channel: "session/event",
+    data: {
+      id: `${row.sessionId}:terminal:${row.updatedAt}`,
+      sessionId: row.sessionId,
+      type: row.kind === "approval" ? "terminal/decision" : "terminal/answer",
+      payload: { interaction: row },
+      ts: row.updatedAt,
+    },
+  };
+}
+
 function sessionRow(sessionId, title = "New conversation") {
   const now = new Date().toISOString();
   return {
@@ -241,6 +312,69 @@ async function handleApi(request, response, url) {
     sessions.set(sessionId, row);
     writeJson(response, 201, row);
     return true;
+  }
+
+  if (request.method === "GET" && path === "/terminal/interactions") {
+    const sessionId = url.searchParams.get("sessionId");
+    const rows = sessionId ? terminalRows(sessionId) : [];
+    writeJson(response, 200, rows);
+    return true;
+  }
+
+  const terminalMatch = /^\/terminal\/interactions\/([^/]+)(\/[^/]+)?$/.exec(
+    path
+  );
+  if (terminalMatch) {
+    const interactionId = decodeURIComponent(terminalMatch[1]);
+    const suffix = terminalMatch[2];
+    const row = findTerminalInteraction(interactionId);
+    if (request.method === "GET" && !suffix) {
+      if (!row) {
+        writeJson(response, 404, { message: "interaction not found" });
+        return true;
+      }
+      writeJson(response, 200, row);
+      return true;
+    }
+    if (request.method === "POST" && suffix === "/answer") {
+      if (!body || typeof body !== "object" || !body.answer || typeof body.answer !== "object") {
+        writeJson(response, 400, { message: "answer object required" });
+        return true;
+      }
+      if (!row) {
+        writeJson(response, 404, { message: "interaction not found" });
+        return true;
+      }
+      if (row.status !== "pending") {
+        writeJson(response, 409, { message: `interaction is ${row.status}` });
+        return true;
+      }
+      row.answer = body.answer;
+      if (body.reason) row.reason = body.reason;
+      if (row.kind === "approval") {
+        row.status = body.answer.approved ? "approved" : "rejected";
+      } else {
+        row.status = "answered";
+      }
+      row.updatedAt = Date.now();
+      writeJson(response, 201, row);
+      void emit(row.sessionId, [terminalSseFrame(row)]);
+      return true;
+    }
+    if (request.method === "POST" && suffix === "/cancel") {
+      if (!row) {
+        writeJson(response, 404, { message: "interaction not found" });
+        return true;
+      }
+      if (row.status === "pending") {
+        row.status = "cancelled";
+        row.reason = body?.reason ?? "cancelled";
+        row.updatedAt = Date.now();
+        void emit(row.sessionId, [terminalSseFrame(row)]);
+      }
+      writeJson(response, 201, row);
+      return true;
+    }
   }
 
   const match = /^\/sessions\/([^/]+)(\/[^/]+)?$/.exec(path);
