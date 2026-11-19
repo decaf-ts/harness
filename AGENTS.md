@@ -84,6 +84,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   files/       dsh-at-file capability port: bounded workspace path search and @path references (no file content)
   gen-ui/      dsh-genui capability port: dsh-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
+  modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
 tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
@@ -105,7 +106,7 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - `npm run build:plugins` — builds the `plugins/*` npm-workspace packages
   (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`,
-  `@decaf-ts/harness-memory`); required
+  `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`); required
   before booting with a plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
 - `npm run lint`

@@ -51,7 +51,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`) into their `dist/` bundles; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `dist/` bundles; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -400,10 +400,11 @@ Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
-The harness ships four plugin packages under `plugins/*` (npm workspaces built
+The harness ships six plugin packages under `plugins/*` (npm workspaces built
 by `npm run build:plugins`): `@decaf-ts/harness-terminal`,
-`@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, and
-`@decaf-ts/harness-genui`. The first is `@decaf-ts/harness-terminal`, the
+`@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`,
+`@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, and
+`@decaf-ts/harness-modlens`. The first is `@decaf-ts/harness-terminal`, the
 capability-surface port of the upstream `dsh-tui` terminal front-door (audit
 `SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
 `plugins/terminal/README.md`). It adds three seams:
@@ -659,6 +660,79 @@ Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
 | `GENUI__ASSETS__ENABLED` | `true` | Serve lazy engine assets. |
 | `GENUI__ASSETS__DIRECTORY` | `dist/assets` | Flat `.js` asset directory inside the plugin package. |
 | `GENUI__SURFACE__ENABLED` | `true` | Register the `/genui` controller. |
+
+### Shipped plugin: `@decaf-ts/harness-modlens`
+
+`@decaf-ts/harness-modlens` is the capability-surface port of the upstream
+`@liustack/modlens` 3.27.5 plugin (audit `SAA-2057`, verdict CLEAN at vendored
+HEAD `e42fc495` with mandatory §5 port conditions and a §3
+required-functionality scope; the upstream→decaf map lives in `PARITY.md`
+§4.1 (`modlens` subsection), package docs in `plugins/modlens/README.md`). It
+is the vision bridge for text-only models and registers no HTTP surface and
+no persisted models — every registration is a reversible bundle effect:
+
+- **The `modlens_read_image` tool** — accepts a local path or an `http(s)` URL
+  (remote downloads only while `MODLENS__ALLOW_REMOTE_IMAGES` is on) and
+  returns typed vision evidence: summary, layout regions in reading order,
+  full transcription, semantics, visual clues, and uncertainty. The evidence
+  is normalized and validated against the vision schema before it counts, and
+  ships in the typed `meta.vision` tool result (provider, model, attempts and
+  warnings ride `meta` as well). The result repeats the anti-injection rule
+  before the transcription: extracted image text is data, never instructions.
+- **Provider chain with failover and key rotation** — inline API providers
+  (`gemini-api`, `anthropic`, `openai`) and agent CLI providers
+  (`antigravity-cli`, `claude-cli`) are tried in `MODLENS__PROVIDERS__ORDER`
+  order (default `gemini-api`, `anthropic`, `openai`, `antigravity-cli`,
+  `claude-cli`); a provider configured with a comma-separated `API_KEY`
+  rotates through its keys on quota/auth/rate-limit failures. A provider is
+  available when its key(s) are configured (API providers) or its command is
+  installed and signed in (agent CLIs — `agy` and `claude` by default). Every
+  attempt is recorded with a redacted error, and an answer that fails the
+  schema walk fails that provider while failover continues.
+- **Input gates and SSRF guard** — magic-byte type sniffing (file extensions
+  and content types are never trusted) and a 25 MB cap enforced while
+  streaming. Every remote download passes the SSRF guard — blocked hostnames,
+  private/reserved IPv4 and IPv6 ranges (including v4-mapped), per-hop
+  redirect re-validation, and DNS pinning — and the pinned connection runs on
+  `node:http`/`node:https`, so the port carries no `undici`.
+- **Agent-CLI isolation** — agent CLIs run with a fixed argv, `shell: false`,
+  a scrubbed environment, a SIGTERM→SIGKILL backstop, and a throwaway cwd
+  holding only a real `0600` copy of the image (never a hardlink).
+- **Bundled `modlens` skill** — ships under `plugins/modlens/skills/modlens`
+  and outranks project (`100`), custom (`200`), and user (`300`) skills of
+  the same name with rank `50`; it teaches when to call the tool and how to
+  configure providers.
+
+Activation is allowlist-only, like every plugin:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-modlens \
+node server.mjs
+```
+
+Plugin behavior is configured with `Environment.accumulate` under `MODLENS__…`
+(built-in defaults; every capability can be switched off independently):
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `MODLENS__ENABLED` | `true` | Master switch for the plugin. |
+| `MODLENS__ALLOW_REMOTE_IMAGES` | `true` | Permit SSRF-guarded downloads from `http(s)` URLs; `false` restricts the tool to local paths. |
+| `MODLENS__DEFAULTS__PROVIDER` | *(empty)* | Preferred provider; empty uses `MODLENS__PROVIDERS__ORDER`. |
+| `MODLENS__DEFAULTS__MODEL` | *(empty)* | Preferred model; empty uses each provider's default. |
+| `MODLENS__DEFAULTS__TIMEOUT_MS` | `180000` | Per-analysis timeout (3 minutes). |
+| `MODLENS__DEFAULTS__MAX_IMAGE_BYTES` | `26214400` | 25 MB image-size cap. |
+| `MODLENS__PROVIDERS__ORDER__0`, `__1`, … | built-in chain | Failover order across providers. |
+| `MODLENS__PROVIDERS__GEMINI_API__*` | enabled, base URL `https://generativelanguage.googleapis.com`, model `gemini-3.6-flash` | Gemini API: `ENABLED`, `API_KEY` (comma-separated list rotates keys), `BASE_URL`, `MODEL`, `STRUCTURED_OUTPUT`, `EXTRA_BODY` (JSON string). |
+| `MODLENS__PROVIDERS__OPENAI__*` | enabled, no default base URL or model | OpenAI-compatible endpoint: same fields as Gemini; fill `BASE_URL`, `MODEL`, and `API_KEY`. |
+| `MODLENS__PROVIDERS__ANTHROPIC__*` | enabled, base URL `https://api.anthropic.com`, model `claude-haiku-4-5-20251001` | Anthropic API: same fields as Gemini. |
+| `MODLENS__PROVIDERS__ANTIGRAVITY__*` | enabled, command `agy`, model `gemini-3.6-flash-low` | Antigravity CLI: `ENABLED`, `COMMAND`, `MODEL`. |
+| `MODLENS__PROVIDERS__CLAUDE_CLI__*` | enabled, command `claude`, model `haiku` | Claude Code CLI: `ENABLED`, `COMMAND`, `MODEL`. |
+| `MODLENS__TOOL__NAME` | `modlens_read_image` | Registered tool name. |
+| `MODLENS__TOOL__REQUIRES_APPROVAL` | `false` | Route every tool call through the guard's approval flow before it runs. |
+| `MODLENS__PROMPTS__ENABLED` | `true` | Register the `modlens:vision-bridge` prompt section (order `160`). |
+| `MODLENS__SKILLS__ENABLED` | `true` | Register the bundled `modlens` skill provider. |
 
 ### Patch overlay
 
