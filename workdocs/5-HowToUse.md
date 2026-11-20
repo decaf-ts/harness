@@ -119,6 +119,7 @@ The `harness.tools` subgroup defaults:
 | `plugins.roots` | `PLUGINS__ROOTS__0`, `PLUGINS__ROOTS__1`, ... | *(empty)* | Extra plugin discovery roots; `process.cwd()/node_modules` and `~/.decaf-harness/plugins` are always included |
 | `plugins.enabled` | `PLUGINS__ENABLED__0`, `PLUGINS__ENABLED__1`, ... | *(empty)* | Allowlist of plugin package names that may activate at boot; a discovered plugin not listed here stays inactive until an operator enables it |
 | `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted |
+| `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
 
 The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
 
@@ -321,7 +322,7 @@ Skills are Markdown instruction files the agent can consult mid-turn. A skill is
 - **Layers and precedence.** The catalog merges three layers — `project` (rank 100), `custom` (200), and `user` (300); the highest-rank definition of a name wins. The filesystem provider ships roots for `project` (`<workspaceRoot>/.harness/skills`) and `user` (`~/.decaf-harness/skills`); custom layers come from additional providers.
 - **Slash commands.** Typing `/skill-name` in the chat composer invokes that skill; the client lists available commands from the catalog.
 - **The `skill` tool.** The agent's built-in `skill` tool lists the catalog (rendered as an `<available_skills>` block) or loads one skill's full instructions; the prompt is assembled with tool schemas, so the model can discover skills on its own.
-- **Live updates.** The filesystem provider watches its roots and invalidates the catalog on change; the catalog is mirrored into the `harness_skills` read model served by `GET /skills`.
+- **Live updates.** The filesystem provider watches its roots and invalidates the catalog on change; a root that does not exist yet is covered by a watcher on its nearest existing ancestor and promoted once the root appears. Writes the agent makes through its own `fs_write`/`fs_edit` tools also invalidate the catalog (first-time `SKILL.md` creation needs no restart), and every active conversation receives a durable `skills/catalog-update` system-reminder message carrying the complete replacement catalog whenever the catalog digest changes mid-session. The catalog is mirrored into the `harness_skills` read model served by `GET /skills`.
 
 ### Skill self-update
 
@@ -337,7 +338,7 @@ curl -X POST http://127.0.0.1:3080/skills/release-checklist \
 curl -X POST http://127.0.0.1:3080/skills/release-checklist
 ```
 
-`POST /skills/:name` with a `content` string writes `<layer-root>/<name>/SKILL.md` through the provider that owns that layer and refreshes the catalog; without `content` it loads and returns the skill. Valid layers are `project` (default), `custom`, and `user`. The agent can do the same itself by emitting a skill save through the API surface, which is how the harness "self-updates" its own skill library during operation.
+`POST /skills/:name` with a `content` string writes `<layer-root>/<name>/SKILL.md` through the provider that owns that layer and refreshes the catalog; without `content` it loads and returns the skill. Valid layers are `project` (default), `custom`, and `user`. The agent can do the same itself by emitting a skill save through the API surface, which is how the harness "self-updates" its own skill library during operation. The agent can equally author a skill with its own `fs_write`/`fs_edit` tools — the tool pipeline feeds those mutations back into the catalog, and active sessions are republished with the new catalog.
 
 ## Plugins
 
@@ -397,6 +398,19 @@ export const bundles = [bundle];
 - optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates, and `registerController(controller)` mounts a plugin Nest controller before the Nest module is built.
 
 Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`); tool, prompt, and event effects apply or unwind immediately, while model routes exist only for models registered before boot.
+
+### Plugin self-management tools
+
+The base bundle registers two model-facing tools for the agent itself (and for operators driving the agent):
+
+- **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, and `update`, backed by `PluginLoaderService`. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, stages the package under the managed install root (`~/.decaf-harness/plugins`), re-validates the `decaf.harness.plugin` manifest after placement, and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; `update` reinstalls the original spec (or `name@latest`) while preserving the enable state. **Every call requires tool approval**: enabling or installing a plugin is a trust-boundary change (process-level trust; see [Trust model](#trust-model)), not an ordinary file edit.
+- **`harness_inspect`** — read-only runtime snapshot of the running harness: registered services/capabilities, event channels, session event types, tools, skills, prompt sections, plugin status, and the effective configuration with secret-shaped keys (`apiKey`, `token`, `secret`, …) redacted. It takes no arguments and has no mutation path.
+
+There is deliberately **no market/registry discovery** (upstream `plugin-market` has no decaf counterpart yet — a user decision is required before any browsing surface ships), and plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security.
+
+### Plugin configuration in the web UI
+
+The plugins page (`/plugins`) renders a **Plugin configuration** section with the decorated config models of the mounted plugins — currently the files plugin's `FilesSettings` (`GET/PUT /files/settings`) and the workflow plugin's `WorkflowPreferences` (`GET/PUT /workflow/settings`) — through the shared model renderer. The models carry additive `@uimodel`/`@uielement` decoration (labels, field types, hidden primary keys) so the cards are schema-projected from the same classes the plugins persist. Interaction-log models (`TerminalInteraction`, `MemoryEntry`) carry the same metadata for future surfaces but are not rendered. The cards are read-only today: the `PUT` routes exist, but the UI does not wire write-back or revision-conflict handling yet.
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
@@ -585,7 +599,10 @@ node server.mjs
 
 The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
 lives in the `@decaf-ts/for-angular/files` entry point; it wraps the existing
-`ngx-decaf-chat-composer` rather than forking it.
+`ngx-decaf-chat-composer` rather than forking it. The chat page mounts the
+at-file composer only when the files plugin is actually mounted (it probes
+`GET /files/settings`) and falls back to the default composer shell otherwise,
+so a disabled plugin never leaves a broken `@` picker.
 
 ### Shipped plugin: `@decaf-ts/harness-genui`
 
@@ -660,6 +677,95 @@ Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
 | `GENUI__ASSETS__ENABLED` | `true` | Serve lazy engine assets. |
 | `GENUI__ASSETS__DIRECTORY` | `dist/assets` | Flat `.js` asset directory inside the plugin package. |
 | `GENUI__SURFACE__ENABLED` | `true` | Register the `/genui` controller. |
+
+### Shipped plugin: `@decaf-ts/harness-memory`
+
+`@decaf-ts/harness-memory` is the capability-surface port of the upstream
+`dsh-mnemon` 0.5.48 plugin (audit `SAA-2049`, verdict CLEAN; the upstream→decaf
+map lives in `PARITY.md` §4.1 (`memory` subsection), package docs in
+`plugins/memory/README.md`). It gives the model composable, layered memory and
+registers one persisted model but no HTTP surface — every other registration is
+a reversible bundle effect:
+
+- **Layered memory** — `LayeredMemoryService` (`harness-memory`) keeps the
+  `working` layer in-process per session (never persisted), while `project` and
+  `cross-session` entries persist as `MemoryEntry` rows in the
+  `harness_memory_entries` table through the decaf `ModelService` stack over the
+  configured adapter (fs by default; see the `persistence` group above).
+- **Provider registry** — `MemoryProviderRegistryService`
+  (`harness-memory-providers`) holds reversible provider and source
+  registrations. `mnemon-native` ("Mnemon Native") is the only shipped
+  provider; it contributes the three layered sources (`working-context` with a
+  `search` route; `narrative` and `durable-evidence` with
+  `search`/`recall`/`related`/`inspect` routes) plus the exact-write `mutate`
+  action. The nine upstream cloud providers are dropped: no network surface
+  ships in this port (default configuration makes no network calls).
+- **Views** — `MemoryViewService` (`harness-memory-views`) composes a digested,
+  session-pinned View once per turn with the pre-registered `default-three-tier`
+  strategy (`harness-memory-strategies`), bounded by the View budget (64 KiB
+  projection, 16 routes, 16 actions, 16 evidence items, 16 KiB evidence
+  characters). Only ids offered by the current View execute; read grants stay
+  host-side and are never model-rendered, and a write exists only after its
+  receipt (`completion: "committed"`, `status: "succeeded"`, parseable
+  `committedAt`).
+- **Prompt assembly** — an `agent/pre-step` waterfall handler composes the View
+  and snapshot once per turn (cached by session and turn id), strips previously
+  injected memory-owned sections, and rewrites the system prompt with the
+  trusted strategy guidance, the quoted "PINNED RUNTIME MEMORY" snapshot
+  (`mnemon:runtime-memory`), and the rendered View (`mnemon:view`). Static
+  guidance sections `mnemon:snapshot-history` (order `140`) and `mnemon:routing`
+  (order `150`) teach snapshot supersession and the exact-id rule. An assembly
+  failure is logged and the turn continues without memory.
+- **Tools** — `mnemon_view_route` (read-only, `requiresApproval: false`) reads
+  through an exact View route; `mnemon_view_action` (`requiresApproval: true`)
+  writes through an exact View action, so the harness tool guard decides before
+  any memory write (SAA-2049 R1). Every memory, snapshot, and evidence value
+  reaches the prompt or a tool result only inside a labeled quoted envelope
+  carrying the anti-injection rule verbatim (R2), and the plugin never
+  evaluates expressions or adds patch-overlay content (R3). Failures come back
+  as structured `isError` results.
+- **Memory-backed skills** — `MemorySkillProvider` (`harness-memory-skills`)
+  catalogues persisted `kind: "skill"` entries through the harness skill
+  registry under the `project` and `user` catalog sources (project skills rank
+  `100`, cross-session skills rank `300`); saving a skill routes back to the
+  layer its catalog source maps to.
+
+Activation is allowlist-only, like every plugin:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-memory \
+node server.mjs
+```
+
+Plugin behavior is configured with `Environment.accumulate` under `MEMORY__…`
+(built-in defaults; every layer, the View, snapshots, prompt sections, the two
+tools and the skill provider can be switched off independently):
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `MEMORY__ENABLED` | `true` | Master switch for the plugin. |
+| `MEMORY__WORKING__ENABLED` | `true` | Enable the in-process working layer. |
+| `MEMORY__WORKING__MAX_ENTRIES` | `256` | Maximum working entries held per session. |
+| `MEMORY__WORKING__MAX_CHARACTERS` | `32768` | Maximum characters projected from the working layer. |
+| `MEMORY__PROJECT__ENABLED` | `true` | Enable the persisted project layer. |
+| `MEMORY__CROSS_SESSION__ENABLED` | `true` | Enable the persisted cross-session layer. |
+| `MEMORY__RECALL__DEFAULT_LIMIT` | `10` | Default result limit for recall calls. |
+| `MEMORY__SNAPSHOT__ENABLED` | `true` | Enable snapshot rendering. |
+| `MEMORY__SNAPSHOT__MAX_CHARACTERS` | `65536` | Maximum characters rendered into the prompt snapshot. |
+| `MEMORY__VIEW__ENABLED` | `true` | Enable View composition. |
+| `MEMORY__VIEW__SCENARIO` | `agent-turn` | Scenario label passed to the strategy. |
+| `MEMORY__VIEW__MAX_PROJECTION_CHARACTERS` | `65536` | Maximum characters of eagerly projected memory. |
+| `MEMORY__VIEW__MAX_ROUTES` | `16` | Maximum routes a View may offer. |
+| `MEMORY__VIEW__MAX_ACTIONS` | `16` | Maximum action offers a View may expose. |
+| `MEMORY__VIEW__MAX_EVIDENCE_RESULTS` | `16` | Maximum evidence items per route call. |
+| `MEMORY__VIEW__MAX_EVIDENCE_CHARACTERS` | `16384` | Maximum evidence characters per route call. |
+| `MEMORY__PROMPTS__SNAPSHOT_HISTORY` | `true` | Register the snapshot-history guidance section. |
+| `MEMORY__PROMPTS__ROUTING` | `true` | Register the routing guidance section. |
+| `MEMORY__TOOLS__VIEW_ROUTE` | `true` | Register `mnemon_view_route`. |
+| `MEMORY__TOOLS__VIEW_ACTION` | `true` | Register `mnemon_view_action`. |
+| `MEMORY__SKILLS__ENABLED` | `true` | Register the memory-backed skill provider. |
 
 ### Shipped plugin: `@decaf-ts/harness-modlens`
 
@@ -744,7 +850,7 @@ Built-in bundles:
 
 | Bundle | Registers |
 |:--|:--|
-| `base` | Built-in tools, the skills filesystem provider and `skill` tool, prompt tool-schema provider, workspace/guard prompt sections, and the agent-loop step limit |
+| `base` | Built-in tools, the skills filesystem provider and `skill` tool, the bundled `harness-plugin-creator` skill, the skill-catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt tool-schema provider, workspace/guard/source prompt sections, and the agent-loop step limit |
 | `web-app` | The SSE bridge and the web prompt section |
 
 Built-in profiles:
@@ -766,5 +872,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Persisted models** — `ctx.registerModel(Model)` to join the generated REST surface.
 - **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` to mount a plugin Nest controller before the Nest module is built (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it).
+- **Plugin UI** — ship Angular components as a `@decaf-ts/for-angular/<name>` subpath export compiled into the client build (never runtime-loaded); pin dynamic components through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, and use the genui fence renderer (`@decaf-ts/for-angular/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.
