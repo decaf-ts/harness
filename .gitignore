@@ -25,3 +25,10 @@
 /workdocs/screenshots/.playwright/*
 
 !workdocs/locks/.gitkeep
+.with-ai
+
+# `npm run harness:skills` output: links to the vendored with-ai artifact.
+# The pinned tarball under /tools/vendor is tracked; its extraction is not.
+/skills/*
+!/skills/harness-plugin-creator/
+/tools/vendor/with-ai/

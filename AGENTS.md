@@ -61,6 +61,40 @@ at their discretion.
   status --porcelain` must return empty (zero modifications), and no file
   under `src/` may reference `upstream/deepseek` (grep acceptance check).
 
+## Skills setup (with-ai)
+
+Creator-mode skills come from a pinned `@decaf-ts/with-ai` artifact, not a
+mutable global install.
+
+- **Command:** `npm run harness:skills` (from `harness/`). It is idempotent and
+  safe to re-run.
+- **Vendored artifact:** `tools/vendor/decaf-ts-with-ai-2.11.0.tgz`
+  (SHA-256 `3229c0d9d387aa37ceebff7a0f3cb7645294b2b879524fa094adbe3498181b45`).
+  The script extracts it to the git-ignored `tools/vendor/with-ai`, resolves
+  every `@decaf-ts/*` import from `harness/node_modules` (no extra dependency
+  install), decrypts the packaged `dist/content` into
+  `tools/vendor/with-ai/.decrypted/content`, and symlinks each skill into
+  `harness/skills`. `skills/harness-plugin-creator/` stays a real tracked
+  directory; the generated links are git-ignored.
+- **Password source:** `harness/.with-ai` (git-ignored, never committed), or
+  `ENCRYPTION_KEY` / `CRYPTO__ENCRYPTION_KEY` in the environment. The script
+  passes the value to the installer and never logs it.
+- **Dedupe shim:** `tools/skills/registration-shim.cjs` preloads
+  `Metadata.allowReregistration(true)` (equivalently
+  `Metadata._allowReRegistration = true`). A standalone
+  `decaf-with-ai install-skills` can load two `@decaf-ts/core` copies (a nested
+  copy under `@decaf-ts/crypto`) and throw
+  `Library already @decaf-ts/core registered...`; the shim removes that
+  duplicate-registration failure. `install-skills.cjs` preloads it first; to
+  drive the raw CLI instead:
+  `node --require tools/skills/registration-shim.cjs tools/vendor/with-ai/lib/cjs/bin/cli.cjs install-skills --harness opencode --target skills --package-dir tools/vendor/with-ai`.
+- **Recovery:** restore a missing tarball with
+  `git checkout -- tools/vendor/decaf-ts-with-ai-2.11.0.tgz`. Obtain a missing
+  `.with-ai` out of band from whoever provisions the harness; never commit it.
+  Delete `tools/vendor/with-ai` to force a clean re-extract. Re-run the command.
+- **Scope:** this tooling never imports or mutates `src/**`; it only populates
+  `skills/`.
+
 ## Module map
 
 ```
