@@ -1,0 +1,16 @@
+{
+  "name": "harness-failing-fixture",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": 2,
+        "id": "harness-failing-fixture",
+        "capabilities": ["panel"],
+        "entry": "./entry.mjs"
+      }
+    }
+  }
+}

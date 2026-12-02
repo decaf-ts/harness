@@ -1,7 +1,8 @@
 import "reflect-metadata";
-import { Controller, Get, Param, Post } from "@nestjs/common";
+import { Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService.js";
+import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry.js";
 import type { PluginStatus } from "../../plugins/types.js";
 
 /**
@@ -18,7 +19,8 @@ import type { PluginStatus } from "../../plugins/types.js";
 export class PluginsController {
   constructor(
     private readonly context: DecafRequestContext,
-    private readonly loader: PluginLoaderService
+    private readonly loader: PluginLoaderService,
+    private readonly contributions: ContributionRegistry
   ) {}
 
   /**
@@ -30,6 +32,26 @@ export class PluginsController {
   @Get()
   list(): Promise<PluginStatus[]> {
     return this.loader.status(this.context);
+  }
+
+  /**
+   * @description Read the revisioned client-plane contribution catalog
+   * @param {string} [rev] - the catalog revision the client already holds.
+   * @param {any} res - the HTTP response used for the 304 revalidation path.
+   * @return {void}
+   * @method
+   * @memberOf PluginsController
+   */
+  @Get("ui-contributions")
+  uiContributions(@Query("rev") rev: string | undefined, @Res() res: any): void {
+    const catalog = this.contributions.catalog();
+    const parsed = rev === undefined ? Number.NaN : Number(rev);
+    if (Number.isFinite(parsed) && parsed === catalog.catalogRevision) {
+      res.status(304).end();
+      return;
+    }
+    res.setHeader("cache-control", "no-cache");
+    res.status(200).json(catalog);
   }
 
   /**

@@ -1,0 +1,52 @@
+import { PLUGIN_FIXTURES_ROOT } from "./server-support";
+import { libService } from "./terminal-server-support";
+
+export { PLUGIN_FIXTURES_ROOT };
+
+/** The six first-party plugin packages exercised by the loader v2 baseline. */
+export const EXISTING_PLUGINS = [
+  "@decaf-ts/harness-files",
+  "@decaf-ts/harness-genui",
+  "@decaf-ts/harness-memory",
+  "@decaf-ts/harness-modlens",
+  "@decaf-ts/harness-terminal",
+  "@decaf-ts/harness-workflow",
+];
+
+/** v2 decorator + definePlugin fixture (no legacy `bundles` field). */
+export const CATALOG_FIXTURE = "harness-catalog-fixture";
+
+/** v2 fixture that re-registers `fixture-panel` to force an `updated` event. */
+export const CATALOG_UPDATE_FIXTURE = "harness-catalog-update-fixture";
+
+/** v2 fixture with a catalog panel, a bus listener, and a live timer. */
+export const EFFECT_FIXTURE = "harness-effect-fixture";
+
+/** v2 fixture that registers effects and then throws during setup. */
+export const FAILING_FIXTURE = "harness-failing-fixture";
+
+export interface CatalogBody {
+  catalogRevision: number;
+  panels: Array<Record<string, any>>;
+  pages: Array<Record<string, any>>;
+  flow: Array<Record<string, any>>;
+  theme: Array<Record<string, any>>;
+  locales: Array<Record<string, any>>;
+}
+
+export interface ContributionChange {
+  id: string;
+  rev: number;
+  ids: { added: string[]; updated: string[]; removed: string[] };
+  ts: number;
+}
+
+/** The live EventBus from the same ESM `@decaf-ts/core` instance as the boot. */
+export interface LibEventBus {
+  handlerCount(event: string): number;
+  dispatch(event: string, payload: unknown): Promise<unknown>;
+}
+
+export function libEventBus(): Promise<LibEventBus> {
+  return libService<LibEventBus>("harness-event-bus");
+}

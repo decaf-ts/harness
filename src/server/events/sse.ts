@@ -8,6 +8,7 @@ import {
   EventBus,
   SESSION_EVENT_CHANNEL,
 } from "../../core/events/EventBus.js";
+import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry.js";
 import { HarnessError } from "../../core/errors.js";
 
 /**
@@ -157,6 +158,37 @@ export class SseBridgeService extends Service {
   }
 
   /**
+   * @description The live plugin catalog stream
+   * @summary Streams only `plugin.catalog` frames, so a client can subscribe to
+   * catalog/contribution changes without the chat/agent vocabulary.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Observable<MessageEvent>} the catalog frame stream.
+   * @throws {HarnessError} 503 when the bridge is disabled.
+   * @method
+   * @memberOf SseBridgeService
+   */
+  catalogStream(
+    ...args: MaybeContextualArg<any>
+  ): Observable<MessageEvent> {
+    const { log } = this.logCtx(withHarnessContext(args), this.catalogStream);
+    if (!this.enabled) {
+      throw new HarnessError(
+        "The SSE bridge is disabled; enable a profile that mounts the web surface",
+        "SseDisabledError",
+        503
+      );
+    }
+    log.debug("Opening plugin catalog SSE stream");
+    return this.bus.observable<Record<string, any>>(PLUGIN_CATALOG_CHANNEL).pipe(
+      map((data) => ({
+        id: `${PLUGIN_CATALOG_CHANNEL}:${data?.id ?? data?.rev ?? Date.now()}`,
+        type: PLUGIN_CATALOG_CHANNEL,
+        data,
+      }))
+    );
+  }
+
+  /**
    * @description The unfiltered merged frame stream
    * @summary Cached so every subscriber shares the same EventBus
    * subscriptions; the EventBus subjects are hot, so late subscribers only see
@@ -168,7 +200,11 @@ export class SseBridgeService extends Service {
    */
   frames(args: MaybeContextualArg<any>[] = []): Observable<SseFrame> {
     if (!this.frames$) {
-      const channels = [SESSION_EVENT_CHANNEL, ...HARNESS_AGENT_EVENT_CHANNELS];
+      const channels = [
+        SESSION_EVENT_CHANNEL,
+        ...HARNESS_AGENT_EVENT_CHANNELS,
+        PLUGIN_CATALOG_CHANNEL,
+      ];
       this.frames$ = merge(
         ...channels.map((channel) =>
           this.bus.observable<Record<string, any>>(channel).pipe(

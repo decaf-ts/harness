@@ -1,6 +1,14 @@
 import "reflect-metadata";
 import { Context, type MaybeContextualArg } from "@decaf-ts/core";
 import type { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
+import type {
+  FlowStepContribution,
+  LocaleNamespaceContribution,
+  PageContribution,
+  PanelContribution,
+  PluginBundle,
+  ThemeContribution,
+} from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService.js";
 import type { EventBus } from "../core/events/EventBus.js";
 import type { LlmSelector } from "../core/llm/LlmSelector.js";
@@ -11,6 +19,7 @@ import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher
 import type { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
 import type { ToolRegistry } from "../core/tools/ToolRegistry.js";
 import type { PluginLoaderService } from "./PluginLoaderService.js";
+import type { ContributionRegistry } from "./contributions/ContributionRegistry.js";
 
 /**
  * @description Server capability a bundle may toggle from a plugin
@@ -52,11 +61,29 @@ export interface BundleContext extends HarnessServerSurface {
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;
+  /** Server-plane contribution catalog, when the loader mounted one. */
+  readonly contributions?: ContributionRegistry;
+  /** Package id of the plugin being registered, when known. */
+  readonly pluginId?: string;
+  /** Negotiated plugin API version, when the loader negotiated one. */
+  readonly apiVersion?: number;
   /**
    * Registers an additional persisted model with the active adapter flavour so
    * the server can expose its generated REST routes.
    */
   registerModel<M extends Model<boolean>>(model: ModelConstructor<M>): () => void;
+  /** Registers a panel contribution and collects its disposer as an effect. */
+  registerPanel?(contribution: PanelContribution): () => void;
+  /** Registers a page contribution and collects its disposer as an effect. */
+  registerPage?(contribution: PageContribution): () => void;
+  /** Registers a flow-step contribution and collects its disposer as an effect. */
+  registerFlowStep?(contribution: FlowStepContribution): () => void;
+  /** Registers a theme contribution and collects its disposer as an effect. */
+  registerTheme?(contribution: ThemeContribution): () => void;
+  /** Registers a locale namespace contribution and collects its disposer as an effect. */
+  registerLocaleNamespace?(
+    contribution: LocaleNamespaceContribution
+  ): () => void;
   /**
    * Collects a reversible effect for the current bundle registration.
    */
@@ -96,6 +123,16 @@ export interface HarnessProfile {
  */
 export interface HarnessPluginManifest {
   readonly bundles: readonly string[];
+  /** Plugin API version negotiated for a v2 plugin manifest. */
+  readonly apiVersion?: number;
+  /** Stable plugin id from a v2 plugin manifest. */
+  readonly id?: string;
+  /** Capabilities declared by a v2 plugin manifest. */
+  readonly capabilities?: readonly string[];
+  /** Dependency ranges keyed by plugin id from a v2 plugin manifest. */
+  readonly dependsOn?: Readonly<Record<string, string>>;
+  /** Entry module scanned for decorator contributions when no bundles are declared. */
+  readonly entry?: string;
 }
 
 /**
@@ -163,7 +200,7 @@ export interface PluginStatus {
  */
 export interface ResolvedBundle {
   readonly plugin: InstalledPlugin;
-  readonly bundle: HarnessBundle;
+  readonly bundle: HarnessBundle | PluginBundle;
 }
 
 /**

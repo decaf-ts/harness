@@ -17,6 +17,7 @@ import {
 import { Settings } from "./models/settings.model.js";
 import { SkillRecord } from "./models/skill-record.model.js";
 import { PluginLoaderService } from "../plugins/PluginLoaderService.js";
+import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry.js";
 import { SseBridgeService } from "./events/sse.js";
 import { SessionsApiService } from "./services/SessionsApiService.js";
 import { SettingsService } from "./services/SettingsService.js";
@@ -48,6 +49,7 @@ export interface HarnessServerModuleOptions {
   includeWeb?: boolean;
   controllerExposure?: Record<string, boolean | string[]>;
   extraControllers?: readonly Type<any>[];
+  contributions?: ContributionRegistry;
 }
 
 /**
@@ -99,6 +101,8 @@ export function createHarnessServerModule(
     controllerExposure: options.controllerExposure,
     aggregations: false,
   });
+  const contributions =
+    options.contributions ?? new ContributionRegistry();
   return {
     module: HarnessServerModule,
     imports: [core, models],
@@ -112,6 +116,7 @@ export function createHarnessServerModule(
       SkillsApiService,
       SseBridgeService,
       PluginLoaderService,
+      { provide: ContributionRegistry, useValue: contributions },
     ],
     exports: [
       SessionsApiService,
@@ -119,6 +124,7 @@ export function createHarnessServerModule(
       SkillsApiService,
       SseBridgeService,
       PluginLoaderService,
+      ContributionRegistry,
     ],
   };
 }

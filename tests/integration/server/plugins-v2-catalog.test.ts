@@ -1,0 +1,386 @@
+import "reflect-metadata";
+import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  installReporter,
+  newReport,
+  removeDir,
+  sleep,
+  submitReport,
+} from "../../unit/core/tools/support";
+import {
+  openSseStream,
+  postJson,
+  request,
+  serverUrl,
+  waitForSseFrame,
+} from "./server-support";
+import { bootHarnessFromLib } from "./terminal-server-support";
+import {
+  CATALOG_FIXTURE,
+  CATALOG_UPDATE_FIXTURE,
+  PLUGIN_FIXTURES_ROOT,
+  type CatalogBody,
+  type ContributionChange,
+} from "./plugins-v2-support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-plugins-v2-catalog-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-plugins-v2-catalog-home-"));
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+
+jest.setTimeout(90000);
+
+describe("harness server integration: plugin v2 catalog endpoint and plugin.catalog SSE", () => {
+  const reporter = installReporter("integration-server-plugins-v2-catalog");
+  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    server = await bootHarnessFromLib({
+      persistence: { adapter: "ram", alias: "saa-2220-plugins-v2-catalog" },
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      pluginRoots: [PLUGIN_FIXTURES_ROOT],
+      enabledPlugins: [CATALOG_FIXTURE],
+    });
+    baseUrl = serverUrl(server);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    await removeDir(workspaceRoot);
+    await removeDir(harnessHome);
+  });
+
+  void itReportsOnFailure(
+    "STEP 1 - a v2 decorator/definePlugin fixture populates the revisioned catalog and supports 304 revalidation",
+    async () => {
+      const report = newReport();
+
+      const catalog = await request<CatalogBody>(
+        `${baseUrl}/plugins/ui-contributions`
+      );
+      report.assertToBe(200, catalog.status, "catalog status");
+      report.assertToBeGreaterThan(
+        0,
+        catalog.body.catalogRevision,
+        "catalog revision is non-zero after activation"
+      );
+
+      const panel = catalog.body.panels.find(
+        (entry) => entry.id === "fixture-panel"
+      );
+      report.assertToBeDefined(panel, "decorated panel in catalog");
+      report.assertToBe(
+        "sidebar",
+        panel?.slot,
+        "decorated panel slot"
+      );
+      report.assertToBe(
+        CATALOG_FIXTURE,
+        panel?.pluginId,
+        "decorated panel is stamped with the v2 manifest id"
+      );
+
+      const page = catalog.body.pages.find(
+        (entry) => entry.id === "fixture-page"
+      );
+      report.assertToBeDefined(page, "decorated page in catalog");
+      report.assertToBe("/fixture-page", page?.path, "decorated page path");
+      report.assertToBe(
+        CATALOG_FIXTURE,
+        page?.pluginId,
+        "decorated page is stamped with the v2 manifest id"
+      );
+
+      const flow = catalog.body.flow.find(
+        (entry) => entry.id === "fixture-definition-flow"
+      );
+      report.assertToBeDefined(flow, "definePlugin flow contribution in catalog");
+      report.assertToBe(
+        CATALOG_FIXTURE,
+        flow?.pluginId,
+        "definePlugin contribution is stamped with the manifest id"
+      );
+
+      const notModified = await request(
+        `${baseUrl}/plugins/ui-contributions?rev=${catalog.body.catalogRevision}`
+      );
+      report.assertToBe(304, notModified.status, "matching revision returns 304");
+      report.assertToBe("", notModified.text, "304 response has an empty body");
+
+      const stale = await request<CatalogBody>(
+        `${baseUrl}/plugins/ui-contributions?rev=${catalog.body.catalogRevision - 1}`
+      );
+      report.assertToBe(200, stale.status, "stale revision returns the full catalog");
+      report.assertToBe(
+        catalog.body.catalogRevision,
+        stale.body.catalogRevision,
+        "stale response carries the current revision"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { catalog: catalog.body },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - disable emits removed frames and enable emits added frames on both catalog and merged SSE streams",
+    async () => {
+      const report = newReport();
+      const catalogStream = await openSseStream(
+        `${baseUrl}/sse/catalog/stream`
+      );
+      const eventsStream = await openSseStream(
+        `${baseUrl}/sse/events/stream`
+      );
+      try {
+        report.assertToBe(
+          200,
+          catalogStream.response.status,
+          "catalog SSE status"
+        );
+        report.assertToContain(
+          catalogStream.response.headers.get("content-type") ?? "",
+          "text/event-stream",
+          "catalog SSE content type"
+        );
+        report.assertToBe(
+          200,
+          eventsStream.response.status,
+          "events SSE status"
+        );
+        await sleep(100);
+
+        const beforeDisable = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+
+        const disabled = await postJson(
+          `${baseUrl}/plugins/${encodeURIComponent(CATALOG_FIXTURE)}/disable`
+        );
+        report.assertToBe(201, disabled.status, "disable status");
+
+        const removed = await waitForSseFrame(
+          catalogStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+        );
+        const removedChange = removed.data as ContributionChange;
+        report.assertToContain(
+          removedChange.ids.removed,
+          "panel:fixture-panel",
+          "removed frame unwinds the panel contribution"
+        );
+        report.assertToBeGreaterThan(
+          beforeDisable.catalogRevision,
+          removedChange.rev,
+          "removed frame revision advances past the pre-disable revision"
+        );
+        report.assertToBeDefined(removedChange.id, "removed change id");
+        report.assertToBeDefined(removedChange.ts, "removed change timestamp");
+
+        const removedPage = await waitForSseFrame(
+          catalogStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.removed ?? []).includes("page:fixture-page")
+        );
+        report.assertToContain(
+          (removedPage.data as ContributionChange).ids.removed,
+          "page:fixture-page",
+          "removed frame unwinds the page contribution"
+        );
+
+        const removedOnEvents = await waitForSseFrame(
+          eventsStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+        );
+        report.assertToBe(
+          "plugin.catalog",
+          removedOnEvents.event,
+          "merged stream carries plugin.catalog frames"
+        );
+
+        const afterDisable = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+        report.assertToEqual([], afterDisable.panels, "panels unwound on disable");
+        report.assertToEqual([], afterDisable.pages, "pages unwound on disable");
+        report.assertToEqual([], afterDisable.flow, "flow unwound on disable");
+        report.assertToBeGreaterThan(
+          beforeDisable.catalogRevision,
+          afterDisable.catalogRevision,
+          "catalog revision advanced after unwinding"
+        );
+
+        const enabled = await postJson(
+          `${baseUrl}/plugins/${encodeURIComponent(CATALOG_FIXTURE)}/enable`
+        );
+        report.assertToBe(201, enabled.status, "enable status");
+
+        const added = await waitForSseFrame(
+          catalogStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.added ?? []).includes("panel:fixture-panel")
+        );
+        report.assertToBe(
+          "plugin.catalog",
+          added.event,
+          "added frame is a plugin.catalog event"
+        );
+        report.assertToBeGreaterThan(
+          afterDisable.catalogRevision,
+          (added.data as ContributionChange).rev,
+          "added frame revision advances past the disable revision"
+        );
+
+        const addedOnEvents = await waitForSseFrame(
+          eventsStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.added ?? []).includes("page:fixture-page")
+        );
+        report.assertToBe(
+          "plugin.catalog",
+          addedOnEvents.event,
+          "merged stream carries the re-added page frame"
+        );
+
+        const afterEnable = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+        const restoredPanel = afterEnable.panels.find(
+          (entry) => entry.id === "fixture-panel"
+        );
+        report.assertToBeDefined(restoredPanel, "panel restored after enable");
+        report.assertToBeGreaterThan(
+          afterDisable.catalogRevision,
+          afterEnable.catalogRevision,
+          "re-enable bumps the catalog revision"
+        );
+
+        await submitReport(reporter, report, {
+          status: 200,
+          data: {
+            beforeDisable,
+            afterDisable,
+            afterEnable,
+            removed: removedChange,
+          },
+        });
+      } finally {
+        await catalogStream.close();
+        await eventsStream.close();
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 3 - enabling a plugin that owns an existing contribution key emits an updated frame",
+    async () => {
+      const report = newReport();
+      const catalogStream = await openSseStream(
+        `${baseUrl}/sse/catalog/stream`
+      );
+      try {
+        report.assertToBe(
+          200,
+          catalogStream.response.status,
+          "catalog SSE status"
+        );
+        await sleep(100);
+
+        const beforeUpdate = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+        report.assertToBeDefined(
+          beforeUpdate.panels.find((entry) => entry.id === "fixture-panel"),
+          "panel present before update"
+        );
+
+        const enabled = await postJson(
+          `${baseUrl}/plugins/${encodeURIComponent(CATALOG_UPDATE_FIXTURE)}/enable`
+        );
+        report.assertToBe(201, enabled.status, "update fixture enable status");
+
+        const updated = await waitForSseFrame(
+          catalogStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.updated ?? []).includes("panel:fixture-panel")
+        );
+        const updatedChange = updated.data as ContributionChange;
+        report.assertToEqual(
+          [],
+          updatedChange.ids.added,
+          "update frame is not an add"
+        );
+        report.assertToEqual(
+          [],
+          updatedChange.ids.removed,
+          "update frame is not a remove"
+        );
+        report.assertToBeGreaterThan(
+          beforeUpdate.catalogRevision,
+          updatedChange.rev,
+          "update frame revision advances"
+        );
+
+        const afterUpdate = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+        const updatedPanel = afterUpdate.panels.find(
+          (entry) => entry.id === "fixture-panel"
+        );
+        report.assertToBe(
+          CATALOG_UPDATE_FIXTURE,
+          updatedPanel?.pluginId,
+          "updated panel is owned by the updating plugin"
+        );
+        report.assertToBe(
+          "Fixture Sidebar Updated",
+          updatedPanel?.title,
+          "updated panel carries the new content"
+        );
+        report.assertToBeGreaterThan(
+          beforeUpdate.catalogRevision,
+          afterUpdate.catalogRevision,
+          "catalog revision advances after the update"
+        );
+
+        const disabled = await postJson(
+          `${baseUrl}/plugins/${encodeURIComponent(CATALOG_UPDATE_FIXTURE)}/disable`
+        );
+        report.assertToBe(201, disabled.status, "update fixture disable status");
+        const removed = await waitForSseFrame(
+          catalogStream.frames,
+          (frame) =>
+            frame.event === "plugin.catalog" &&
+            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+        );
+        report.assertToBeDefined(removed.data?.rev, "removal frame revision");
+
+        await submitReport(reporter, report, {
+          status: 200,
+          data: { beforeUpdate, afterUpdate, updated: updatedChange },
+        });
+      } finally {
+        await catalogStream.close();
+      }
+    }
+  );
+});

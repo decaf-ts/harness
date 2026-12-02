@@ -20,7 +20,11 @@ import { LoggedEnvironment } from "@decaf-ts/logging";
 @Catch()
 export class HarnessExceptionFilter extends DecafExceptionFilter {
   constructor(moduleRef?: ModuleRef) {
-    super(moduleRef);
+    super(
+      moduleRef as unknown as ConstructorParameters<
+        typeof DecafExceptionFilter
+      >[0]
+    );
   }
 
   /**

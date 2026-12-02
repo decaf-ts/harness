@@ -24,10 +24,21 @@ import {
   type Repo,
 } from "@decaf-ts/core";
 import type { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
+import type {
+  PluginContribution,
+  PluginDefinition,
+} from "@decaf-ts/ui-decorators/plugin";
 import { ObjectLoader } from "@decaf-ts/integrations/loader";
 import { Logging } from "@decaf-ts/logging";
 import { withHarnessContext } from "../core/context.js";
 import { asHarnessError, PluginLoadError } from "../core/errors.js";
+import {
+  collectModuleContributions,
+  collectPluginBundles,
+  collectPluginDefinitions,
+  createPluginContext,
+} from "./contributions/context.js";
+import { ContributionRegistry } from "./contributions/ContributionRegistry.js";
 import {
   isHarnessBundle,
   PLUGIN_TRUST_MODEL,
@@ -64,6 +75,8 @@ export interface PluginLoaderConfig {
   installRoot?: string;
   /** npm registry URLs tried in order when a remote package install runs. */
   registries?: string[];
+  /** Server-plane contribution catalog shared with the catalog endpoint. */
+  contributions?: ContributionRegistry;
 }
 
 /**
@@ -91,9 +104,17 @@ export type BundleContextFactory = (
   plugin: InstalledPlugin
 ) => BundleContext;
 
+interface ResolvedModules {
+  bundles: ResolvedBundle[];
+  contributions: PluginContribution[];
+  definitions: PluginDefinition[];
+}
+
 interface LoadedPlugin {
   plugin: InstalledPlugin;
   bundles: ResolvedBundle[];
+  contributions: PluginContribution[];
+  definitions: PluginDefinition[];
   disposers: Array<() => void>;
   enabled: boolean;
   error?: string;
@@ -175,6 +196,34 @@ function validateRegistryUrl(registry: string): string {
   return registry;
 }
 
+function isStringRecord(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every(
+    (entry) => typeof entry === "string"
+  );
+}
+
+function packageEntryModule(manifest: Record<string, any>): string | undefined {
+  if (typeof manifest.main === "string" && manifest.main.length) {
+    return manifest.main;
+  }
+  const exportsField = manifest.exports;
+  if (typeof exportsField === "string") return exportsField;
+  if (!exportsField || typeof exportsField !== "object") return undefined;
+  const pick = (value: unknown): string | undefined => {
+    if (typeof value === "string") return value;
+    if (!value || typeof value !== "object") return undefined;
+    const record = value as Record<string, unknown>;
+    return (
+      pick(record.default) ??
+      pick(record.import) ??
+      pick(record.require) ??
+      pick(record.node)
+    );
+  };
+  return pick((exportsField as Record<string, unknown>)["."]);
+}
+
 /**
  * @description Discovers and mounts harness plugin packages
  * @summary A harness plugin is an npm package whose `package.json` declares
@@ -205,11 +254,16 @@ export class PluginLoaderService extends Service {
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
   private readonly installSources = new Map<string, string>();
+  private contributions = new ContributionRegistry();
   private contextFactory?: BundleContextFactory;
   private initialized = false;
 
   constructor() {
     super();
+  }
+
+  get contributionRegistry(): ContributionRegistry {
+    return this.contributions;
   }
 
   /**
@@ -228,6 +282,7 @@ export class PluginLoaderService extends Service {
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.config = { ...this.config, ...config };
+    if (config.contributions) this.contributions = config.contributions;
     this.contextFactory = factory;
     this.initialized = true;
     log.info("Configured harness plugin loader", {
@@ -269,6 +324,8 @@ export class PluginLoaderService extends Service {
       if (entry && entry.plugin.directory !== plugin.directory) {
         entry.plugin = plugin;
         entry.bundles = [];
+        entry.contributions = [];
+        entry.definitions = [];
       }
     }
     log.info(`Discovered ${found.size} harness plugin(s)`);
@@ -300,6 +357,8 @@ export class PluginLoaderService extends Service {
         this.installed.set(plugin.name, {
           plugin,
           bundles: [],
+          contributions: [],
+          definitions: [],
           disposers: [],
           enabled: false,
         });
@@ -359,41 +418,61 @@ export class PluginLoaderService extends Service {
         "The plugin loader has no bundle context factory"
       );
     }
-    if (entry.bundles.length === 0) {
-      entry.bundles = await this.resolveBundles(entry.plugin, log);
+    if (
+      entry.bundles.length === 0 &&
+      entry.contributions.length === 0 &&
+      entry.definitions.length === 0
+    ) {
+      const resolved = await this.resolveModules(entry.plugin, log);
+      entry.bundles = resolved.bundles;
+      entry.contributions = resolved.contributions;
+      entry.definitions = resolved.definitions;
     }
-    for (const resolved of entry.bundles) {
-      const context = factory(resolved.plugin);
-      const pending: Array<() => void> = [];
-      try {
-        const collector: BundleContext = {
-          ...context,
-          effect: (disposer: () => void) => {
-            pending.push(disposer);
-            entry.disposers.push(disposer);
-          },
-        };
-        await resolved.bundle.register(collector);
-        pending.length = 0;
-        log.info(`Registered bundle "${resolved.bundle.name}" from plugin "${name}"`);
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
-        const failure = asHarnessError(
-          error,
-          `Failed to register bundle "${resolved.bundle.name}" from plugin "${name}"`,
-          "PluginLoadError"
-        );
-        const wrapped =
-          failure instanceof PluginLoadError
-            ? failure
-            : new PluginLoadError(
-                `Failed to register bundle "${resolved.bundle.name}" from plugin "${name}": ${detail}`
-              );
-        entry.error = wrapped.message;
-        this.unwindPending(entry, pending, log);
-        this.unwind(entry, log);
-        throw wrapped;
+    const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
+    const pending: Array<() => void> = [];
+    const collect = (disposer: () => void) => {
+      pending.push(disposer);
+      entry.disposers.push(disposer);
+    };
+    const context = createPluginContext(
+      { ...factory(entry.plugin), effect: collect },
+      this.contributions,
+      pluginId
+    );
+    try {
+      for (const contribution of entry.contributions) {
+        collect(this.contributions.register(contribution, { pluginId }));
       }
+      for (const definition of entry.definitions) {
+        const result = await definition.setup(context);
+        if (typeof result === "function") collect(result);
+      }
+      for (const resolved of entry.bundles) {
+        await resolved.bundle.register(context);
+      }
+      pending.length = 0;
+      log.info(`Registered plugin "${name}"`, {
+        bundles: entry.bundles.map((resolved) => resolved.bundle.name),
+        contributions: entry.contributions.length,
+        definitions: entry.definitions.length,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      const failure = asHarnessError(
+        error,
+        `Failed to register plugin "${name}"`,
+        "PluginLoadError"
+      );
+      const wrapped =
+        failure instanceof PluginLoadError
+          ? failure
+          : new PluginLoadError(
+              `Failed to register plugin "${name}": ${detail}`
+            );
+      entry.error = wrapped.message;
+      this.unwindPending(entry, pending, log);
+      this.unwind(entry, log);
+      throw wrapped;
     }
     entry.enabled = true;
     entry.error = undefined;
@@ -488,6 +567,8 @@ export class PluginLoaderService extends Service {
       this.installed.set(plugin.name, {
         plugin,
         bundles: [],
+        contributions: [],
+        definitions: [],
         disposers: [],
         enabled: false,
       });
@@ -579,6 +660,8 @@ export class PluginLoaderService extends Service {
       this.installed.set(plugin.name, {
         plugin,
         bundles: [],
+        contributions: [],
+        definitions: [],
         disposers: [],
         enabled: false,
       });
@@ -635,6 +718,8 @@ export class PluginLoaderService extends Service {
         this.installed.set(plugin.name, {
           plugin,
           bundles: [],
+          contributions: [],
+          definitions: [],
           disposers: [],
           enabled: false,
         });
@@ -1046,43 +1131,93 @@ export class PluginLoaderService extends Service {
     }
     const plugin = manifest?.decaf?.harness?.plugin;
     if (!plugin) return undefined;
-    const name =
-      typeof (manifest as Record<string, any>).name === "string"
-        ? (manifest as Record<string, any>).name
-        : directory;
-    if (
-      !Array.isArray(plugin.bundles) ||
-      plugin.bundles.length === 0 ||
-      !plugin.bundles.every((entry) => typeof entry === "string")
-    ) {
-      log.debug(`${MANIFEST_FIELD} on "${name}" has no bundle list; skipping`);
-      return undefined;
+    const raw = manifest as Record<string, any>;
+    const name = typeof raw.name === "string" ? raw.name : directory;
+    const declaredBundles = (plugin as Record<string, any>).bundles;
+    const bundles =
+      Array.isArray(declaredBundles) &&
+      declaredBundles.every((entry) => typeof entry === "string")
+        ? [...declaredBundles]
+        : [];
+    const apiVersion =
+      typeof (plugin as Record<string, any>).apiVersion === "number" &&
+      Number.isInteger((plugin as Record<string, any>).apiVersion)
+        ? (plugin as Record<string, any>).apiVersion
+        : undefined;
+    const id =
+      typeof (plugin as Record<string, any>).id === "string" &&
+      (plugin as Record<string, any>).id.trim().length
+        ? (plugin as Record<string, any>).id.trim()
+        : undefined;
+    const capabilities = Array.isArray((plugin as Record<string, any>).capabilities)
+      ? ((plugin as Record<string, any>).capabilities as unknown[]).filter(
+          (entry): entry is string => typeof entry === "string"
+        )
+      : undefined;
+    const dependsOn = isStringRecord(
+      (plugin as Record<string, any>).dependsOn
+    )
+      ? { ...((plugin as Record<string, any>).dependsOn as Record<string, string>) }
+      : undefined;
+    let entry =
+      typeof (plugin as Record<string, any>).entry === "string"
+        ? ((plugin as Record<string, any>).entry as string)
+        : undefined;
+    if (!bundles.length) {
+      if (apiVersion === undefined || !id) {
+        log.debug(
+          `${MANIFEST_FIELD} on "${name}" has no bundle list or v2 manifest; skipping`
+        );
+        return undefined;
+      }
+      entry = entry ?? packageEntryModule(raw);
+      if (!entry) {
+        log.debug(`${MANIFEST_FIELD} on "${name}" has no scannable entry; skipping`);
+        return undefined;
+      }
     }
     log.debug(`Discovered harness plugin "${name}"`);
     return {
       name,
-      version:
-        typeof (manifest as Record<string, any>).version === "string"
-          ? (manifest as Record<string, any>).version
-          : "0.0.0",
+      version: typeof raw.version === "string" ? raw.version : "0.0.0",
       directory,
-      manifest: { bundles: [...plugin.bundles] },
+      manifest: {
+        bundles,
+        ...(apiVersion !== undefined ? { apiVersion } : {}),
+        ...(id ? { id } : {}),
+        ...(capabilities ? { capabilities } : {}),
+        ...(dependsOn ? { dependsOn } : {}),
+        ...(entry ? { entry } : {}),
+      },
     };
   }
 
-  private async resolveBundles(
+  private entryModules(plugin: InstalledPlugin): string[] {
+    if (plugin.manifest.bundles.length) return [...plugin.manifest.bundles];
+    return plugin.manifest.entry ? [plugin.manifest.entry] : [];
+  }
+
+  private async resolveModules(
     plugin: InstalledPlugin,
     log: { info: (message: string) => void; debug: (message: string, meta?: any) => void }
-  ): Promise<ResolvedBundle[]> {
+  ): Promise<ResolvedModules> {
     const require = createRequire(join(plugin.directory, "package.json"));
     const bundles: ResolvedBundle[] = [];
-    for (const entry of plugin.manifest.bundles) {
+    const contributions: PluginContribution[] = [];
+    const definitions: PluginDefinition[] = [];
+    const modules = this.entryModules(plugin);
+    if (modules.length === 0) {
+      throw new PluginLoadError(
+        `Plugin "${plugin.name}" declares neither a bundle entrypoint nor a scannable entry module`
+      );
+    }
+    for (const entry of modules) {
       let resolved: string;
       try {
         resolved = require.resolve(entry);
       } catch (error) {
         throw new PluginLoadError(
-          `Plugin "${plugin.name}" bundle "${entry}" cannot be resolved: ${
+          `Plugin "${plugin.name}" entry "${entry}" cannot be resolved: ${
             error instanceof Error ? error.message : String(error)
           }`
         );
@@ -1092,25 +1227,42 @@ export class PluginLoaderService extends Service {
         namespace = await this.loader.loadModule(pathToFileURL(resolved).href);
       } catch (error) {
         throw new PluginLoadError(
-          `Plugin "${plugin.name}" bundle "${entry}" failed to import: ${
+          `Plugin "${plugin.name}" entry "${entry}" failed to import: ${
             error instanceof Error ? error.message : String(error)
           }`
         );
       }
-      const candidates = collectBundles(namespace);
-      if (candidates.length === 0) {
-        throw new PluginLoadError(
-          `Plugin "${plugin.name}" bundle "${entry}" does not export a HarnessBundle`
-        );
-      }
-      for (const bundle of candidates) {
+      for (const bundle of collectPluginBundles(namespace)) {
         bundles.push({ plugin, bundle });
         log.info(
           `Resolved bundle "${bundle.name}" from plugin "${plugin.name}"`
         );
       }
+      contributions.push(...collectModuleContributions(namespace));
+      definitions.push(...collectPluginDefinitions(namespace));
     }
-    return bundles;
+    const uniqueContributions = new Map<string, PluginContribution>();
+    for (const contribution of contributions) {
+      uniqueContributions.set(
+        `${contribution.kind}:${contribution.id}`,
+        contribution
+      );
+    }
+    const result: ResolvedModules = {
+      bundles,
+      contributions: [...uniqueContributions.values()],
+      definitions,
+    };
+    if (
+      result.bundles.length === 0 &&
+      result.contributions.length === 0 &&
+      result.definitions.length === 0
+    ) {
+      throw new PluginLoadError(
+        `Plugin "${plugin.name}" does not export a HarnessBundle, a plugin definition, or decorated contributions`
+      );
+    }
+    return result;
   }
 }
 

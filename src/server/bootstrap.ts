@@ -47,6 +47,7 @@ import {
   PluginLoaderService,
   registerAdapterModel,
 } from "../plugins/PluginLoaderService.js";
+import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry.js";
 import {
   includesWebSurface,
   resolveBundle,
@@ -116,6 +117,7 @@ export interface HarnessServer {
   sessions: SessionLogService;
   settings: SettingsService;
   loader: PluginLoaderService;
+  contributions: ContributionRegistry;
   sse: SseBridgeService;
   profile: HarnessProfile;
   port: number;
@@ -381,6 +383,7 @@ export async function bootstrapHarnessServer(
   }
 
   const bus = Service.get<EventBus>("harness-event-bus");
+  const contributions = new ContributionRegistry(bus);
   const registry = Service.get<HarnessRegistry>("harness-registry");
   const tools = Service.get<ToolRegistry>("harness-tools");
   const prompts = Service.get<SystemPromptService>("harness-prompts");
@@ -457,6 +460,7 @@ export async function bootstrapHarnessServer(
       adapterAlias: adapter.alias,
       installRoot: harnessHomePath("plugins"),
       registries: envStringArray(env.plugins.registries),
+      contributions,
     },
     contextFor
   );
@@ -483,6 +487,7 @@ export async function bootstrapHarnessServer(
     includeWeb: includesWebSurface(profile),
     controllerExposure: options.controllerExposure,
     extraControllers,
+    contributions,
   });
   const port = options.port ?? env.harness.port;
   const host = options.host ?? env.harness.host;
@@ -502,6 +507,7 @@ export async function bootstrapHarnessServer(
     sessions,
     settings,
     loader,
+    contributions,
     sse,
     profile,
     port,
@@ -534,6 +540,18 @@ export async function bootstrapHarnessServer(
             asHarnessError(error, "Bundle unwind failed", "BundleUnloadError")
           );
         }
+      }
+      try {
+        contributions.dispose();
+      } catch (error) {
+        log.error(
+          "Failed to dispose the plugin contribution catalog",
+          asHarnessError(
+            error,
+            "Contribution catalog dispose failed",
+            "PluginUnloadError"
+          )
+        );
       }
       await app.close();
       log.info("Harness server stopped");

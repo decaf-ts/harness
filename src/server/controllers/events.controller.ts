@@ -30,6 +30,17 @@ export class SseController {
   ): Observable<MessageEvent> {
     return this.bridge.stream(sessionId, this.context);
   }
+
+  /**
+   * @description Stream plugin catalog changes
+   * @return {Observable<MessageEvent>} the `plugin.catalog` frame stream.
+   * @method
+   * @memberOf SseController
+   */
+  @Sse("catalog/stream")
+  catalog(): Observable<MessageEvent> {
+    return this.bridge.catalogStream(this.context);
+  }
 }
 
 /**
