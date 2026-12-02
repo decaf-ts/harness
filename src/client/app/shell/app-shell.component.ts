@@ -9,6 +9,8 @@ import {
 import { TranslateService } from "@ngx-translate/core";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessApiClient, type HarnessSession } from "../services/harness-api.client";
+import { DecafSlotComponent } from "../plugins/decaf-slot.component";
+import { DecafDesktopOverlayComponent } from "../plugins/decaf-desktop-overlay.component";
 import { asError } from "../utils/errors";
 
 /**
@@ -24,7 +26,15 @@ import { asError } from "../utils/errors";
   selector: "ngx-harness-shell",
   templateUrl: "./app-shell.component.html",
   styleUrls: ["./app-shell.component.scss"],
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, DecafTranslatePipe, DswSidebarComponent],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    DecafTranslatePipe,
+    DswSidebarComponent,
+    DecafSlotComponent,
+    DecafDesktopOverlayComponent,
+  ],
   standalone: true,
 })
 export class AppShellComponent implements OnInit, OnDestroy {

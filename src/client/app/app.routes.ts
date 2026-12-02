@@ -3,8 +3,10 @@ import type { Routes } from "@angular/router";
 /**
  * @description Route table for the harness web client
  * @summary Lazily loads the chat page for `/chat` and `/chat/:sessionId`, the
- * settings page for `/settings`, and the plugins page for `/plugins`; the empty
- * path and every unknown path redirect to `/chat`.
+ * settings page for `/settings`, the plugins page for `/plugins`, the
+ * contribution outlets demo for `/plugin-demo`, and the contributed page host
+ * for `/plugins/pages/:pageId`; the empty path and every unknown path redirect
+ * to `/chat`.
  * @type {Routes}
  * @const routes
  * @category Client
@@ -44,6 +46,20 @@ export const routes: Routes = [
     path: "terminal/:sessionId",
     loadComponent: () =>
       import("./pages/terminal/terminal.page").then((module) => module.TerminalPage),
+  },
+  {
+    path: "plugin-demo",
+    loadComponent: () =>
+      import("./pages/plugin-demo/plugin-demo.page").then(
+        (module) => module.PluginDemoPage,
+      ),
+  },
+  {
+    path: "plugins/pages/:pageId",
+    loadComponent: () =>
+      import("./pages/plugin-demo/plugin-page-host.component").then(
+        (module) => module.PluginPageHostComponent,
+      ),
   },
   {
     path: "**",

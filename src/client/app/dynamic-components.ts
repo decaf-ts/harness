@@ -17,6 +17,7 @@ import {
   SteppedFormComponent,
   TableComponent,
 } from "@decaf-ts/for-angular";
+import { SampleEventFieldComponent } from "./plugins/sample-event-field.component";
 
 /**
  * @description Runtime-pinned list of the for-angular dynamic components
@@ -46,6 +47,7 @@ export const HARNESS_DYNAMIC_COMPONENTS: readonly unknown[] = [
   ModalConfirmComponent,
   SteppedFormComponent,
   TableComponent,
+  SampleEventFieldComponent,
 ];
 
 /**

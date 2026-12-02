@@ -1,0 +1,38 @@
+<section class="harness-plugin-demo">
+  <header class="harness-plugin-demo__header">
+    <h1 class="harness-plugin-demo__title">{{ "harness.plugins.demo.title" | translate }}</h1>
+    <p class="harness-plugin-demo__subtitle">{{ "harness.plugins.demo.subtitle" | translate }}</p>
+  </header>
+
+  <div class="harness-plugin-demo__grid">
+    <section class="harness-plugin-demo__outlet">
+      <h2 class="harness-plugin-demo__outlet-title">
+        {{ "harness.plugins.demo.sidebar" | translate }}
+      </h2>
+      <decaf-slot slot="sidebar" />
+    </section>
+
+    <section class="harness-plugin-demo__outlet">
+      <h2 class="harness-plugin-demo__outlet-title">
+        {{ "harness.plugins.demo.dock" | translate }}
+      </h2>
+      <decaf-slot slot="dock" />
+    </section>
+
+    <section class="harness-plugin-demo__outlet">
+      <h2 class="harness-plugin-demo__outlet-title">
+        {{ "harness.plugins.demo.chatRegion" | translate }}
+      </h2>
+      <decaf-slot slot="chat-region" />
+    </section>
+
+    <section class="harness-plugin-demo__outlet">
+      <h2 class="harness-plugin-demo__outlet-title">
+        {{ "harness.plugins.demo.pages" | translate }}
+      </h2>
+      <decaf-page-outlet [pageId]="'sample-page'" />
+    </section>
+  </div>
+
+  <decaf-desktop-overlay />
+</section>

@@ -1,10 +1,11 @@
-import type { ApplicationConfig } from "@angular/core";
+import { provideAppInitializer, inject, type ApplicationConfig } from "@angular/core";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { provideRouter, withComponentInputBinding } from "@angular/router";
 import { provideDecafDynamicComponents, provideDecafI18nConfig } from "@decaf-ts/for-angular";
 import { provideIonicAngular } from "@ionic/angular/standalone";
 import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
 import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
+import { ContributionRegistry } from "./plugins/contribution-registry";
 import { harnessApiBaseInterceptor } from "./services/harness-api-base.interceptor";
 import { routes } from "./app.routes";
 import {
@@ -19,8 +20,9 @@ const i18nEnabled = i18nFlag !== "false" && i18nFlag !== false;
  * @description Application providers for the harness web client
  * @summary Configures Ionic in Material mode, the for-angular dynamic-component
  * registry (with the pinned harness component list), HTTP, router input binding,
- * decaf i18n loading from `./assets/i18n/`, and the harness
- * `AgentChatTransport` override. i18n is disabled only when
+ * decaf i18n loading from `./assets/i18n/`, the harness
+ * `AgentChatTransport` override, and a non-blocking start of the client
+ * contribution registry. i18n is disabled only when
  * `globalThis.DECAF__I18N__ENABLED` is the string `"false"` or the boolean
  * `false`.
  * @type {ApplicationConfig}
@@ -44,5 +46,8 @@ export const appConfig: ApplicationConfig = {
       i18nEnabled,
     ),
     { provide: AGENT_CHAT_TRANSPORT, useClass: HarnessAgentChatTransport },
+    provideAppInitializer(() => {
+      void inject(ContributionRegistry).start();
+    }),
   ],
 };

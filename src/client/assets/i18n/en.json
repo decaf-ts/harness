@@ -79,6 +79,40 @@
         "filesTitle": "File mentions",
         "workflowTitle": "Workflow preferences",
         "empty": "No plugin configuration is available."
+      },
+      "contribution": {
+        "loading": "Loading plugin contribution…",
+        "failed": "This plugin contribution could not be loaded."
+      },
+      "samples": {
+        "sidebar": {
+          "title": "Sidebar sample",
+          "field": "Sidebar event field"
+        },
+        "dock": {
+          "title": "Dock sample",
+          "field": "Dock event field"
+        },
+        "chatRegion": {
+          "title": "Chat sample",
+          "field": "Chat event field"
+        },
+        "overlay": {
+          "title": "Overlay sample",
+          "field": "Overlay event field"
+        },
+        "page": {
+          "title": "Sample plugin page",
+          "field": "Page event field"
+        }
+      },
+      "demo": {
+        "title": "Plugin contribution outlets",
+        "subtitle": "One sample contribution mounted in each frozen v1 outlet using the decaf decorator pipeline and the existing @uion event path.",
+        "sidebar": "Sidebar",
+        "dock": "Dock",
+        "chatRegion": "Chat region",
+        "pages": "Pages"
       }
     },
     "skills": {

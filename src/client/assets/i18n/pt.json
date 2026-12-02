@@ -79,6 +79,40 @@
         "filesTitle": "Menções a ficheiros",
         "workflowTitle": "Preferências de fluxo de trabalho",
         "empty": "Não existe configuração de extensões disponível."
+      },
+      "contribution": {
+        "loading": "A carregar contribuição da extensão…",
+        "failed": "Não foi possível carregar esta contribuição da extensão."
+      },
+      "samples": {
+        "sidebar": {
+          "title": "Exemplo de barra lateral",
+          "field": "Campo de evento da barra lateral"
+        },
+        "dock": {
+          "title": "Exemplo de dock",
+          "field": "Campo de evento do dock"
+        },
+        "chatRegion": {
+          "title": "Exemplo de conversa",
+          "field": "Campo de evento da conversa"
+        },
+        "overlay": {
+          "title": "Exemplo de sobreposição",
+          "field": "Campo de evento da sobreposição"
+        },
+        "page": {
+          "title": "Página de extensão de exemplo",
+          "field": "Campo de evento da página"
+        }
+      },
+      "demo": {
+        "title": "Saídas de contribuição de extensões",
+        "subtitle": "Uma contribuição de exemplo montada em cada saída v1 congelada, usando o pipeline de decoradores decaf e o caminho de eventos @uion existente.",
+        "sidebar": "Barra lateral",
+        "dock": "Dock",
+        "chatRegion": "Região de conversa",
+        "pages": "Páginas"
       }
     },
     "skills": {

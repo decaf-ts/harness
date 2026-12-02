@@ -1,6 +1,13 @@
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
 import type {
+  FlowStepContribution,
+  LocaleNamespaceContribution,
+  PageContribution,
+  PanelContribution,
+  ThemeContribution,
+} from "@decaf-ts/ui-decorators/plugin";
+import type {
   TerminalApprovalDecision,
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
@@ -40,6 +47,16 @@ export interface HarnessPluginStatus {
   error?: string;
 }
 
+/** The revisioned client-plane contribution catalog. */
+export interface HarnessContributionCatalog {
+  catalogRevision: number;
+  panels: PanelContribution[];
+  pages: PageContribution[];
+  flow: FlowStepContribution[];
+  theme: ThemeContribution[];
+  locales: LocaleNamespaceContribution[];
+}
+
 /** One catalogued skill as returned by `GET /skills`. */
 export interface HarnessSkillSummary {
   name: string;
@@ -73,6 +90,7 @@ export interface HarnessWorkflowPreferences {
 
 /** A parsed live harness SSE frame. */
 export interface HarnessSseFrame {
+  id?: string;
   channel: string;
   data: Record<string, any>;
 }
@@ -190,6 +208,48 @@ export class HarnessApiClient {
       "POST",
       `/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`,
     );
+  }
+
+  /**
+   * Read the revisioned client contribution catalog.
+   *
+   * Uses `fetch` instead of Angular HTTP so the `304 Not Modified` revalidation
+   * path is observable: a matching revision returns `null` and leaves the
+   * caller's current catalog untouched.
+   */
+  async uiContributions(
+    revision?: number,
+  ): Promise<HarnessContributionCatalog | null> {
+    const query =
+      revision === undefined
+        ? ""
+        : `?rev=${encodeURIComponent(String(revision))}`;
+    const url = `${this.baseUrl}/plugins/ui-contributions${query}`;
+    const fetchImpl = (globalThis as unknown as { fetch?: typeof fetch }).fetch;
+    if (!fetchImpl) {
+      return this.request<HarnessContributionCatalog>(
+        "GET",
+        `/plugins/ui-contributions${query}`,
+      );
+    }
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+    } catch (error) {
+      throw this.mapError(error, "Failed to read the plugin contribution catalog");
+    }
+    if (response.status === 304) return null;
+    if (!response.ok) {
+      throw new HarnessError(
+        `Plugin contribution catalog rejected with status ${response.status}`,
+        "HarnessContributionCatalogError",
+        response.status,
+      );
+    }
+    return (await response.json()) as HarnessContributionCatalog;
   }
 
   /** List the merged skill catalog. */
@@ -378,6 +438,7 @@ export class HarnessApiClient {
 export function parseSseChunk(raw: string): HarnessSseFrame | null {
   const lines = raw.split("\n");
   let channel = "message";
+  let id: string | undefined;
   const dataLines: string[] = [];
   for (const line of lines) {
     if (!line || line.startsWith(":")) continue;
@@ -386,6 +447,7 @@ export function parseSseChunk(raw: string): HarnessSseFrame | null {
     const value = separator >= 0 ? line.slice(separator + 1).replace(/^ /, "") : "";
     if (field === "event") channel = value;
     else if (field === "data") dataLines.push(value);
+    else if (field === "id" && value.length) id = value;
   }
   if (!dataLines.length) return null;
   const payload = dataLines.join("\n");
@@ -395,9 +457,11 @@ export function parseSseChunk(raw: string): HarnessSseFrame | null {
       parsed && typeof parsed === "object" && !Array.isArray(parsed)
         ? (parsed as Record<string, any>)
         : { value: parsed };
-    return { channel, data };
+    return id ? { id, channel, data } : { channel, data };
   } catch {
-    return { channel, data: { value: payload } };
+    return id
+      ? { id, channel, data: { value: payload } }
+      : { channel, data: { value: payload } };
   }
 }
 

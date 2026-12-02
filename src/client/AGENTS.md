@@ -22,7 +22,9 @@ architecture and rules only — no history.
 - `app/app.config.ts` — Ionic, rendering-engine, HTTP, router, decaf i18n, and
   the `AGENT_CHAT_TRANSPORT` override; provides
   `HARNESS_DYNAMIC_COMPONENTS_TOKEN` with the pinned dynamic-component list.
-- `app/app.routes.ts` — `/chat`, `/chat/:sessionId`, `/settings`, `/plugins`.
+- `app/app.routes.ts` — `/chat`, `/chat/:sessionId`, `/settings`, `/plugins`,
+  `/plugin-demo` (all five v1 outlets with build-time samples), and
+  `/plugins/pages/:pageId` (contributed page host).
 - `app/dynamic-components.ts` — runtime-pinned list of the 16 `@Dynamic()`
   for-angular component constructors (`HARNESS_DYNAMIC_COMPONENTS`) plus
   `HARNESS_DYNAMIC_COMPONENTS_TOKEN`. `@decaf-ts/for-angular` is marked
@@ -47,6 +49,15 @@ architecture and rules only — no history.
   `HarnessTurnFolder` frame mapper.
 - `app/services/harness-api.client.ts` — REST client, `fetch`-based SSE reader,
   and the SSE chunk parser.
+- `app/plugins/` — the client contribution plane: `ContributionRegistry`
+  (revisioned catalog + `plugin.catalog` SSE reconciliation), the dynamic
+  `PluginUiModuleLoader` (`/plugins/:id/ui/index.js`, CSP fallback, disposal),
+  the frozen `slot-vocabulary`, the `decaf-slot` / `decaf-page-outlet` /
+  `decaf-desktop-overlay` outlets, the per-contribution error boundary, and the
+  build-time sample set.
+- `app/pages/plugin-demo/` — development surface that registers one sample
+  contribution per v1 outlet and mounts every outlet; the contributed page host
+  for `/plugins/pages/:pageId`.
 - `app/models/` — client projections (`HarnessSettingsModel`,
   `HarnessPluginModel`, `HarnessSkillModel`) decorated with
   `@uimodel("ngx-decaf-crud-form")` and `@uielement("ngx-decaf-crud-field")`.
@@ -69,15 +80,46 @@ architecture and rules only — no history.
 
 ## Plugin UI
 
-Plugin UI is compiled into the client build, never runtime-loaded: a plugin
-ships Angular components as a `@decaf-ts/for-angular/<name>` subpath export
-(`@decaf-ts/for-angular/terminal`, `/files`, `/gen-ui`) that the client imports
-at build time. Anything rendered dynamically must be pinned in
-`app/dynamic-components.ts` through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, or
-production tree-shaking drops the self-registering `@Dynamic()` constructors
-and the renderer's component map. The generic model-emitted UI path is the
-genui fence renderer (`@decaf-ts/for-angular/gen-ui`), which renders fenced
-specs inside the transcript without per-plugin client code.
+The client has two plugin-UI paths:
+
+1. **Contribution plane (v2).** Decorate a decaf model class with `@panel`,
+   `@page`, `@flow`, `@theme`, or `@locale`; the server publishes the
+   contribution catalog at `GET /plugins/ui-contributions` and the SSE
+   `plugin.catalog` channel. `ContributionRegistry` reconciles by
+   `catalogRevision` and the `decaf-slot` / `decaf-page-outlet` /
+   `decaf-desktop-overlay` outlets remount only what changed. Panel/page
+  contributions render through `NgxRenderingEngine` and
+  `ngx-decaf-model-renderer`, so `@uion` handler metadata takes the existing
+  decorator event path. The stock `ngx-decaf-crud-field` parses the decorated
+  `events` input but does not dispatch `handleClick` on a DOM click, so the
+  build-time samples render their click field with the harness
+  `harness-sample-event-field` surface (`app/plugins/sample-event-field.component.ts`),
+  which invokes the parsed `@uion` factory handler on click.
+2. **Build-time components.** A plugin may still ship Angular components as a
+   `@decaf-ts/for-angular/<name>` subpath export (`terminal`, `files`, `gen-ui`)
+   imported at build time. Anything rendered dynamically must be pinned in
+   `app/dynamic-components.ts` through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, or
+   production tree-shaking drops the self-registering `@Dynamic()` constructors.
+
+The v1 slot vocabulary is frozen: `sidebar`, `dock`, `chat-region`, `pages`,
+`desktop.overlay`. A contribution slot may extend a v1 root with dotted
+sub-segments (for example `sidebar.right.pane.tab`); a new root slot requires a
+minor plugin `apiVersion` bump. Panel metadata drives ordering (`order`, then
+`weight`), width, layer/stacking, fixed placement, and pointer passthrough.
+
+`PluginUiModuleLoader` resolves plugin client entry modules from
+`/plugins/:id/ui/index.js` (or `HARNESS_PLUGIN_UI_BASE` when the client is
+served separately). Dynamic loading is best-effort: a restrictive `script-src`
+CSP, `HARNESS_PLUGIN_UI_DYNAMIC=false`, a missing route, or a rejected import
+falls back to build-time-only contributions with a per-contribution error
+boundary. Disposal aborts the catalog stream, clears the reconnect timer, removes
+the visibility listener, unloads plugin modules, and removes local registrations;
+native ESM cannot be unloaded from the browser graph, so disposed modules stay
+evaluated but are no longer resolvable.
+
+The generic model-emitted UI path is the genui fence renderer
+(`@decaf-ts/for-angular/gen-ui`), which renders fenced specs inside the
+transcript without per-plugin client code.
 
 ## Transport contract
 

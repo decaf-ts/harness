@@ -13,6 +13,7 @@ import {
 } from "@decaf-ts/for-angular/agent";
 import { AtFileComposerComponent } from "@decaf-ts/for-angular/files";
 import { HarnessApiClient } from "../../services/harness-api.client";
+import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
 
 /**
@@ -34,6 +35,7 @@ import { asError } from "../../utils/errors";
     AtFileComposerComponent,
     ChatAttachmentInputComponent,
     DecafTranslatePipe,
+    DecafSlotComponent,
   ],
   standalone: true,
 })
