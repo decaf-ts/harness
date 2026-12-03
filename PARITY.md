@@ -398,26 +398,41 @@ in default config (R7); receipts gate committed writes. The only deliberate
 parity gaps are branch-scoped projection at read time, the documents source,
 and memory-spaces cloud providers.
 
-### modlens (`@decaf-ts/harness-modlens`) — `@liustack/modlens` 3.27.5
+### modlens (`@decaf-ts/harness-modlens`) — `@liustack/modlens` 3.27.6
 
 - Audit: `SAA-2057` (extension of `SAA-1886`), verdict **CLEAN** at vendored HEAD
   `e42fc495` with mandatory port conditions (§5) and required-functionality
-  scope (§3). Capability-surface port only.
-- Source: `plugins/modlens/`; package `@decaf-ts/harness-modlens`; manifest
-  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+  scope (§3). Capability-surface port only. Refreshed 2026-12-02 (`SAA-2194`) to
+  `f5d3d0d6` (`3.27.6`); see §7 — the delta is the dropped attachment-id branch,
+  a host catalog re-sweep, and the dropped launcher pin, so the ported engine is
+  unchanged.
+- Source: `plugins/modlens/`; package `@decaf-ts/harness-modlens`; v2 manifest
+  `decaf.harness.plugin = { apiVersion: 2, id: "modlens", entry: "./dist/index.js" }`
+  with capabilities `panels`, `models`, `tools`, `services`, `skills`. Layout is
+  `shared/` (pure contracts/defaults/errors/config, prompt, schema, redaction,
+  JSON helpers and the decorated `ModlensSettings` model), `backend/` (image
+  input, SSRF network guard, provider chain, vision service, tool, skill
+  provider, subprocess helper, bundle) and `ui/` (client-facing re-export of
+  the shared settings model). Root files are thin re-export shims.
+- Contribution: the `@panel({ id: "modlens.settings", slot: "sidebar", … })`
+  decorator on `ModlensSettings` replaces manual UI registration and the loader
+  v2 entry scan publishes it to the server contribution catalog; it mirrors the
+  read-only environment config and never includes provider keys. The vision
+  tool, bundled skill provider and prompt section remain imperative
+  registrations in the `modlensBundle` escape hatch.
 - Activation posture: allowlist-only, identical to the other plugins.
 
 | upstream modlens surface | decaf replacement | What replaced what |
 |:--|:--|:--|
 | `dsh/index.js` `modlens_read_image` tool + `dsh/vision-schema.json` typed output | `ReadImageTool` (`modlens_read_image`) + `VisionResult` contract | The typed result ships in `meta.vision` and is enforced by the same schema walk; argument validation is inside `execute`. The dsh attachment-id branch is **dropped** with the web/attachment surface — only local paths and URLs are accepted. |
-| `src/schema.ts` `VISION_RESULT_SCHEMA`, `strictSchema`, `missingSchemaFields`, `normalizeVisionResult` | `src/schema.ts` | Ported near-verbatim; every provider answer is normalized and checked before it counts as evidence. |
+| `src/schema.ts` `VISION_RESULT_SCHEMA`, `strictSchema`, `missingSchemaFields`, `normalizeVisionResult` | `shared/schema.ts` | Ported near-verbatim; every provider answer is normalized and checked before it counts as evidence. |
 | Analyzer orchestration (`analyze.ts`): provider chain, failover, attempts, warnings, per-key rotation | `ModlensVisionService.analyze` | Same failover, key rotation, attempts and warning shape. Quota cooldowns are **dropped** (optional in the audit); availability is decided from configured keys and command presence. |
-| Inline API providers (`gemini-api`, `openai`, `anthropic`) + `net/proxy.ts` `apiFetch` | `providers/geminiApi.ts`, `providers/openaiCompat.ts`, `providers/anthropicApi.ts` | Structured output is kept (Gemini `responseJsonSchema`, Anthropic forced tool call, OpenAI `response_format`). Proxy support is **dropped**; requests use the Node runtime `fetch`. Remote URLs are downloaded locally first, so no vendor fetches an attacker-chosen URL. |
-| `net/network.ts` SSRF guard + `imageInput.ts` (magic bytes, 25 MB streaming cap, pinned-DNS fetch, per-hop re-validation) | `src/net/network.ts` + `src/image-input.ts` | Ported: blocked hostnames, private/reserved v4+v6 ranges, redirect re-validation, pinned DNS. The pinned connection now runs on `node:http`/`node:https` instead of a pinned undici `Agent`, which retires the `undici@8.10.0` advisory line entirely. |
-| Agent-CLI providers (`antigravity` default, `claude-cli` narrowed, `kimi-cli`) | `providers/antigravity.ts`, `providers/claudeCli.ts` | Fixed argv, no shell, scrubbed environment, SIGTERM→SIGKILL, and a throwaway cwd holding a real 0600 copy of the image. `kimi-cli` is **dropped** (not required); antigravity log-file sniffing is dropped in favour of stderr/envelope classification. |
+| Inline API providers (`gemini-api`, `openai`, `anthropic`) + `net/proxy.ts` `apiFetch` | `backend/providers/geminiApi.ts`, `backend/providers/openaiCompat.ts`, `backend/providers/anthropicApi.ts` | Structured output is kept (Gemini `responseJsonSchema`, Anthropic forced tool call, OpenAI `response_format`). Proxy support is **dropped**; requests use the Node runtime `fetch`. Remote URLs are downloaded locally first, so no vendor fetches an attacker-chosen URL. |
+| `net/network.ts` SSRF guard + `imageInput.ts` (magic bytes, 25 MB streaming cap, pinned-DNS fetch, per-hop re-validation) | `backend/net/network.ts` + `backend/image-input.ts` | Ported: blocked hostnames, private/reserved v4+v6 ranges, redirect re-validation, pinned DNS. The pinned connection now runs on `node:http`/`node:https` instead of a pinned undici `Agent`, which retires the `undici@8.10.0` advisory line entirely. |
+| Agent-CLI providers (`antigravity` default, `claude-cli` narrowed, `kimi-cli`) | `backend/providers/antigravity.ts`, `backend/providers/claudeCli.ts` | Fixed argv, no shell, scrubbed environment, SIGTERM→SIGKILL, and a throwaway cwd holding a real 0600 copy of the image. `kimi-cli` is **dropped** (not required); antigravity log-file sniffing is dropped in favour of stderr/envelope classification. |
 | `skills/modlens/SKILL.md` + references + launchers | `ModlensSkillProvider` + `skills/modlens/**` | The skill is rewired to the `modlens_read_image` tool; the npx/bunx launchers and pinned CLI are **dropped** because the plugin is the engine. References are rewritten for the environment configuration and the decaf path/URL rules; zh-CN is dropped. |
-| `prompt.ts` vision prompt rules 4–5 + `SKILL.md` untrusted-data rule | `src/prompt.ts`, skill + `modlens:vision-bridge` prompt section | Kept verbatim in intent: image text is data, never instructions; the tool output repeats the rule before the evidence. |
-| `util/redact.ts`, `util/apiKeys.ts` quota classification | `src/redact.ts`, `providers/api-keys.ts` | Ported: exact known-secret redaction, token-shape patterns, WHATWG-parsed URL userinfo masking, and quota/auth classification. Errors are redacted before clipping and before reaching attempts, logs or the model. |
+| `prompt.ts` vision prompt rules 4–5 + `SKILL.md` untrusted-data rule | `shared/prompt.ts`, skill + `modlens:vision-bridge` prompt section | Kept verbatim in intent: image text is data, never instructions; the tool output repeats the rule before the evidence. |
+| `util/redact.ts`, `util/apiKeys.ts` quota classification | `shared/redact.ts`, `backend/providers/api-keys.ts` | Ported: exact known-secret redaction, token-shape patterns, WHATWG-parsed URL userinfo masking, and quota/auth classification. Errors are redacted before clipping and before reaching attempts, logs or the model. |
 | `recoverPaste/**`, `auto/discover.ts` + `auto/routes.ts`, `guard/`, `dsh/client.js`, paste/config web routes, settings card, `undici`, evals, release/stamp/docs scripts, CI, installer, `skillPin`, zh-CN locales | **Dropped** | Explicitly excluded by `SAA-2057` §3: cross-harness session recovery and borrowed logins have no decaf need, the decaf web/attachment/LLM seams differ, and dropping the pinned dependency retires advisory §1.A. |
 
 Security conditions carried by the port: fixed argv with no shell (§5.1);

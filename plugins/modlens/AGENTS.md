@@ -3,15 +3,35 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/modlens`) porting the
-audit-required capability surface of upstream `@liustack/modlens` 3.27.5
+audit-required capability surface of upstream `@liustack/modlens` 3.27.6
 (`SAA-2057`, extension of `SAA-1886`; verdict CLEAN at vendored HEAD
-`e42fc495`). It is the vision bridge for text-only models: one
+`e42fc495`; refreshed 2026-12-02 to `f5d3d0d6` by SAA-2194). It is the vision bridge for text-only models: one
 `modlens_read_image` tool turns a local image or an SSRF-guarded remote URL
 into typed vision evidence (summary, OCR, layout regions, semantics, visual
 clues, uncertainty) through inline API providers or agent CLIs, plus the
-bundled `modlens` skill. Loaded through `PluginLoaderService` from the
-`decaf.harness.plugin` manifest and only when the package name is in the plugin
+bundled `modlens` skill. Loaded through `PluginLoaderService` from the v2
+`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "modlens"`,
+`entry: "./dist/index.js"`) and only when the package name is in the plugin
 allowlist.
+
+## Layout (v2, `shared`-first)
+
+- `src/shared/` — the pure contracts, defaults, errors, environment config,
+  vision prompt, JSON schema, redaction and JSON helpers, plus the decorated
+  `ModlensSettings` (`@panel`) model. Imported by both the backend and the
+  client.
+- `src/backend/` — the image input gates, SSRF network guard, provider chain,
+  `ModlensVisionService`, the `modlens_read_image` tool, the skill provider,
+  the subprocess helper, and the `modlensBundle` registration for the
+  imperative seams. Node-only.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated
+  `ModlensSettings` model so the client contribution plane can resolve
+  `modlens.settings` by manifest id without importing Node-only code.
+- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `context.ts`,
+  `defaults.ts`, `errors.ts`, `image-input.ts`, `prompt.ts`, `redact.ts`,
+  `schema.ts`, `net/`, `providers/`, `services/`, `skill/`, `tools/`, and
+  `util/` are thin re-export shims kept for existing deep-import consumers;
+  new code imports the `shared/`/`backend/` roots directly.
 
 ## Boundaries
 
@@ -58,13 +78,30 @@ recovery), `auto/discover.ts` and `auto/routes.ts` (borrowed logins), `guard/`
 card, the pinned `undici` dependency, `evals/`, release/stamp/docs scripts, CI
 workflows, the installer flow, `skillPin`, and zh-CN locales.
 
+## Manifest and contributions
+
+- v2 manifest: `apiVersion: 2`, `id: "modlens"`, `entry: "./dist/index.js"`,
+  capabilities `panels`, `models`, `tools`, `services`, `skills`.
+- The `@panel({ id: "modlens.settings", slot: "sidebar", … })` decorator on
+  `ModlensSettings` is the plugin's client contribution; the loader v2 entry
+  scan publishes it to the server catalog and the client plane renders it from
+  the shared model decoration. The settings model mirrors
+  `ModlensEnvironment.modlens` read-only and never includes provider API keys.
+- The imperative registrations (vision tool, bundled skill provider,
+  `modlens:vision-bridge` prompt section) stay in the `modlensBundle` escape
+  hatch because they are not model metadata; each is pushed through
+  `ctx.effect` so disable unwinds it.
+
 ## Conventions
 
 - The service is a core `@service("harness-modlens")`; public methods take
   trailing contextual args.
-- All failures are `BaseError` subclasses from `src/errors.ts`; no `console.*`.
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`; no
+  `console.*`.
 - Config is `Environment.accumulate` under the `modlens` group
   (`MODLENS__PROVIDERS__GEMINI_API__API_KEY`, `MODLENS__DEFAULTS__PROVIDER`, …).
+- `shared/` must stay Node-free (no `node:*`, no `child_process`, no
+  filesystem or network access); Node-only code belongs in `backend/`.
 
 ## Testing
 

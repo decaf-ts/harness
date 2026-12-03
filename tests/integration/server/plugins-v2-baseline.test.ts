@@ -15,6 +15,7 @@ import {
   EXISTING_PLUGINS,
   LEGACY_BUNDLE_PLUGINS,
   MEMORY_PLUGIN,
+  MODLENS_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
 
@@ -52,7 +53,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the three legacy-bundle plugins still activate through loader v2, files, gen-ui and memory each contribute a v2 panel, and the rest of the catalog stays empty",
+    "STEP 1 - the two legacy-bundle plugins still activate through loader v2, files, gen-ui, memory and modlens each contribute a v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -102,9 +103,9 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        3,
+        4,
         catalog.body.panels.length,
-        "files, gen-ui and memory are the only panel contributors"
+        "files, gen-ui, memory and modlens are the only panel contributors"
       );
 
       const filesPanel = catalog.body.panels.find(
@@ -147,6 +148,25 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "memory panel component"
       );
 
+      const modlensPanel = catalog.body.panels.find(
+        (entry) => entry.id === "modlens.settings"
+      );
+      report.assertToBeDefined(
+        modlensPanel,
+        "modlens.settings panel in catalog"
+      );
+      report.assertToBe(
+        "modlens",
+        modlensPanel?.pluginId,
+        "modlens panel plugin id"
+      );
+      report.assertToBe("sidebar", modlensPanel?.slot, "modlens panel slot");
+      report.assertToBe(
+        "ModlensSettings",
+        modlensPanel?.component,
+        "modlens panel component"
+      );
+
       const memoryStatus = statuses.find(
         (entry) => entry.name === MEMORY_PLUGIN
       );
@@ -156,6 +176,17 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         ["memory"],
         memoryStatus?.bundles,
         "memory bundle resolved"
+      );
+
+      const modlensStatus = statuses.find(
+        (entry) => entry.name === MODLENS_PLUGIN
+      );
+      report.assertToBeDefined(modlensStatus, "modlens plugin discovered");
+      report.assertToBe(true, modlensStatus?.enabled, "modlens plugin enabled");
+      report.assertToEqual(
+        ["modlens"],
+        modlensStatus?.bundles,
+        "modlens bundle resolved"
       );
 
       await submitReport(reporter, report, {
