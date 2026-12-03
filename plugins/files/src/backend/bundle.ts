@@ -1,0 +1,153 @@
+import "reflect-metadata";
+import { resolve } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { Logging } from "@decaf-ts/logging";
+import { FilesEnvironment } from "../shared/config.js";
+import type {
+  FilesBundleContext,
+  FilesHarnessBundle,
+  MentionMessage,
+} from "../shared/contracts.js";
+import { rewriteRequestMentions } from "./mention.js";
+import { FilesSettings } from "../shared/models/files-settings.model.js";
+import { FilesController } from "./http/FilesController.js";
+import { FileSearchService } from "./services/FileSearchService.js";
+import { FilesSettingsService } from "./services/FilesSettingsService.js";
+
+void FileSearchService;
+void FilesSettingsService;
+
+const log = Logging.for("HarnessFilesPlugin");
+
+/**
+ * @description Files harness bundle manifest entrypoint
+ * @summary Registers the files plugin with the harness bundle context. It
+ * always registers the persisted {@link FilesSettings} model, then, when
+ * `files.mentions.enabled` is set, installs a `serial` handler on the
+ * `agent/request` event that rewrites `@path` mentions into existence-only
+ * workspace references using the live settings and the configured workspace
+ * root; handler failures are logged and leave the request untouched. When
+ * `files.surface.enabled` is set and the context supports it, it also
+ * contributes {@link FilesController}. Every registration is pushed through
+ * `ctx.effect`, so disabling the plugin unwinds the whole contribution.
+ * @const filesBundle
+ * @type {FilesHarnessBundle}
+ * @category Plugins
+ * @memberOf module:harness-files
+ * @example
+ * ```typescript
+ * import filesBundle from "@decaf-ts/harness-files/bundle";
+ *
+ * console.log(filesBundle.name); // "files"
+ * ```
+ * @mermaid
+ * %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e3f2fd','primaryBorderColor':'#90caf9','primaryTextColor':'#1a237e','lineColor':'#78909c','secondaryColor':'#fce4ec','tertiaryColor':'#e8f5e9'}}}%%
+ * sequenceDiagram
+ *   autonumber
+ *   participant L as PluginLoaderService
+ *   participant B as filesBundle
+ *   participant C as FilesBundleContext
+ *   participant S as FilesSettingsService
+ *   L->>B: register(ctx)
+ *   activate B
+ *   B->>C: registerModel(FilesSettings)
+ *   activate C
+ *   C-->>B: disposer
+ *   deactivate C
+ *   opt files.mentions.enabled
+ *     B->>C: bus.register("agent/request", "serial", handler)
+ *     activate C
+ *     C-->>B: disposer
+ *     deactivate C
+ *   end
+ *   opt files.surface.enabled and registerController
+ *     B->>C: registerController(FilesController)
+ *     activate C
+ *     C-->>B: disposer
+ *     deactivate C
+ *   end
+ *   B->>S: (handler) get(context)
+ *   deactivate B
+ */
+export const filesBundle: FilesHarnessBundle = {
+  name: "files",
+  async register(ctx: FilesBundleContext): Promise<void> {
+    const config = FilesEnvironment.files;
+    const settings = Service.get<FilesSettingsService>(
+      "harness-files-settings"
+    );
+
+    ctx.effect(ctx.registerModel(FilesSettings));
+
+    if (config.mentions.enabled) {
+      const handler = async (
+        request: { messages?: MentionMessage[]; signal?: AbortSignal }
+      ): Promise<unknown> => {
+        try {
+          if (!request || !Array.isArray(request.messages)) return request;
+          const live = await settings.get();
+          if (!live.enabled) return request;
+          const workspaceRoot = ctx.tools.settings().workspaceRoot;
+          const workspace =
+            typeof workspaceRoot === "string" && workspaceRoot.length > 0
+              ? resolve(workspaceRoot)
+              : undefined;
+          const signal = request.signal ?? new AbortController().signal;
+          return await rewriteRequestMentions(
+            {
+              ...request,
+              messages: request.messages,
+            },
+            workspace,
+            signal,
+            config.mentions.ignorePastedMentions &&
+              live.ignorePastedMentions !== false
+          );
+        } catch (error: unknown) {
+          log.warn(
+            `Skipping @path reference injection: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+          return request;
+        }
+      };
+      ctx.effect(
+        ctx.bus.register("agent/request", "serial", handler, ctx.context)
+      );
+    }
+
+    if (config.surface.enabled && ctx.registerController) {
+      ctx.effect(ctx.registerController(FilesController));
+    }
+
+    log.info("Registered files harness bundle", {
+      search: config.search.enabled,
+      maxIndexedFiles: config.search.maxIndexedFiles,
+      mentions: config.mentions.enabled,
+      surface: config.surface.enabled,
+    });
+  },
+};
+
+/**
+ * @description Bundles exported by this package
+ * @summary The harness loader reads the `decaf.harness.plugin.bundles`
+ * manifest and loads `./dist/bundle.js`; this array is the programmatic
+ * equivalent for tests and custom loaders.
+ * @const bundles
+ * @type {FilesHarnessBundle[]}
+ * @category Plugins
+ * @memberOf module:harness-files
+ */
+export const bundles = [filesBundle];
+
+/**
+ * @description Default bundle export of the package
+ * @summary Lets `import filesBundle from "@decaf-ts/harness-files/bundle"`
+ * resolve to {@link filesBundle}.
+ * @type {FilesHarnessBundle}
+ * @category Plugins
+ * @memberOf module:harness-files
+ */
+export default filesBundle;

@@ -1,26 +1,12 @@
 /**
  * @module harness-files
  * @description Codex-style `@path` workspace references for the decaf harness
- * @summary Ports the audit-required capability surface of upstream `dsh-at-file`
- * 0.7.0: the bounded workspace walk in `indexWorkspace`, the settings-backed
- * {@link FileSearchService}, the singleton {@link FilesSettings} row managed by
- * {@link FilesSettingsService}, the `@path` rewrite installed on the
- * `agent/request` hook (`scanMentions` / `rewriteRequestMentions`), the
- * pasted-token marker helpers, and the `/files` routes in
- * {@link FilesController}. The model receives existence-only
- * `<workspace-reference path kind />` markers and never file content. The
- * package is loaded as an allowlist-gated harness plugin through
- * {@link filesBundle}.
+ * @summary v2 layout: `shared/` holds the decorated models and pure contracts,
+ * `backend/` holds the services, walker, mention rewrite, controller, and
+ * bundle registration, and `ui/` holds the client-facing contribution surface.
+ * The package entry exports the shared and backend surfaces; the loader v2
+ * scans it for the `@panel`-decorated {@link FilesSettings} model and the
+ * `filesBundle` registration.
  */
-export * from "./bundle.js";
-export * from "./config.js";
-export * from "./contracts.js";
-export * from "./defaults.js";
-export * from "./errors.js";
-export * from "./files.js";
-export * from "./mention.js";
-export * from "./paste.js";
-export * from "./models/files-settings.model.js";
-export * from "./services/FileSearchService.js";
-export * from "./services/FilesSettingsService.js";
-export * from "./http/FilesController.js";
+export * from "./shared/index.js";
+export * from "./backend/index.js";

@@ -15,6 +15,18 @@
       "types": "./dist/bundle.d.ts",
       "default": "./dist/bundle.js"
     },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -23,9 +35,16 @@
   "decaf": {
     "harness": {
       "plugin": {
-        "bundles": [
-          "./dist/bundle.js"
-        ]
+        "apiVersion": 2,
+        "id": "files",
+        "capabilities": [
+          "panels",
+          "models",
+          "services",
+          "controllers",
+          "events"
+        ],
+        "entry": "./dist/index.js"
       }
     }
   },

@@ -6,9 +6,37 @@ Harness-internal plugin package (`harness/plugins/files`) porting the
 audit-required capability surface of upstream `dsh-at-file` 0.7.0 (SAA-2008
 verdict: CLEAN). It lets the web composer reference workspace paths with
 `@path` tokens while sending only the path and kind to the model — never file
-content. It is loaded through `PluginLoaderService` from the
-`decaf.harness.plugin` manifest and only when the package name is in the
-plugin allowlist.
+content. It loads through `PluginLoaderService` from the v2
+`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "files"`,
+`entry: "./dist/index.js"`) and only when the package name is in the plugin
+allowlist.
+
+## Layout (v2, `shared`-first)
+
+- `src/shared/` — the `@panel`-decorated `FilesSettings` model, pure contracts,
+  defaults, environment config, errors, and paste helpers. Imported by both the
+  backend and the client.
+- `src/backend/` — bounded walker (`files.ts`), mention rewrite (`mention.ts`),
+  `FileSearchService`, `FilesSettingsService`, `FilesController`, and the
+  `filesBundle` registration for the imperative seams.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated model so
+  the client contribution plane can resolve `files.settings` by manifest id.
+- Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
+  `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
+  `bundle.ts` are thin re-export shims kept for existing deep-import consumers
+  (the client `plugins.page` and the harness test tree); new code imports the
+  `shared/`/`backend/` roots directly.
+
+## Contributions
+
+- The `@panel({ id: "files.settings", slot: "sidebar", … })` decorator on
+  `FilesSettings` is the plugin's client contribution; the loader v2 entry scan
+  publishes it to the server catalog, and the shared model is what the client
+  model renderer shows.
+- `filesBundle` is the escape hatch for what is not metadata: registering the
+  persisted `FilesSettings` model, the `agent/request` serial rewrite, and the
+  `/files` controller. Every registration is pushed through `ctx.effect`, so a
+  disable unwinds all of it.
 
 ## Boundaries
 
@@ -16,7 +44,8 @@ plugin allowlist.
   rewrite, bounded walker, config, and errors.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The Angular
-  surface lives in `for-angular/src/files` (`@decaf-ts/for-angular/files`).
+  widgets live in `for-angular/src/files` (`@decaf-ts/for-angular/files`) and
+  remain the rendered UI.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
@@ -40,7 +69,7 @@ plugin allowlist.
 - Every service is a core `@service("harness-files-…")` class extending
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
-- All failures are `BaseError` subclasses from `src/errors.ts`.
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`.
 - Settings are one persisted singleton row (`FilesSettings`); `@pk()` alone for
   the id, `@prop()` otherwise, and every array-typed property also carries
   `@list(...)` whose accepted types match the elements — `@list([String, Object])`

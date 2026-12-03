@@ -13,6 +13,7 @@ import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
   EXISTING_PLUGINS,
+  LEGACY_BUNDLE_PLUGINS,
   type CatalogBody,
 } from "./plugins-v2-support";
 
@@ -50,7 +51,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - all six legacy-bundle plugins still activate through loader v2 and leave the catalog empty",
+    "STEP 1 - the five legacy-bundle plugins still activate through loader v2, files contributes its v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -59,10 +60,10 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       );
       report.assertToBe(200, plugins.status, "plugins status");
 
-      for (const name of EXISTING_PLUGINS) {
-        const status = (await server.loader.status()).find(
-          (entry) => entry.name === name
-        );
+      const statuses = await server.loader.status();
+
+      for (const name of LEGACY_BUNDLE_PLUGINS) {
+        const status = statuses.find((entry) => entry.name === name);
         report.assertToBeDefined(status, `${name} discovered`);
         report.assertToBe(true, status?.enabled, `${name} enabled`);
         report.assertToBe(
@@ -80,16 +81,39 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         );
       }
 
+      for (const name of EXISTING_PLUGINS) {
+        const listed = plugins.body.find((entry) => entry.name === name);
+        report.assertToBe(true, listed?.enabled, `${name} listed as enabled`);
+      }
+
       const catalog = await request<CatalogBody>(
         `${baseUrl}/plugins/ui-contributions`
       );
       report.assertToBe(200, catalog.status, "catalog status");
-      report.assertToBe(0, catalog.body.catalogRevision, "catalog revision");
-      report.assertToEqual([], catalog.body.panels, "no panel contributions");
+      report.assertToBeGreaterThanOrEqual(
+        1,
+        catalog.body.catalogRevision,
+        "catalog revision"
+      );
       report.assertToEqual([], catalog.body.pages, "no page contributions");
       report.assertToEqual([], catalog.body.flow, "no flow contributions");
       report.assertToEqual([], catalog.body.theme, "no theme contributions");
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
+
+      report.assertToBe(
+        1,
+        catalog.body.panels.length,
+        "files is the only panel contributor"
+      );
+      const panel = catalog.body.panels[0];
+      report.assertToBe("files.settings", panel?.id, "files panel id");
+      report.assertToBe("files", panel?.pluginId, "files panel plugin id");
+      report.assertToBe("sidebar", panel?.slot, "files panel slot");
+      report.assertToBe(
+        "FilesSettings",
+        panel?.component,
+        "files panel component"
+      );
 
       await submitReport(reporter, report, {
         status: 200,

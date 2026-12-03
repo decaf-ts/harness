@@ -1,0 +1,126 @@
+import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
+import {
+  Model,
+  type ModelArg,
+  list,
+  model,
+} from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { panel } from "@decaf-ts/ui-decorators/plugin";
+import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts.js";
+
+/**
+ * @description Primary key of the settings singleton row
+ * @summary The files settings are stored as one row with a fixed id, so every
+ * read and update targets the same record.
+ * @const FILES_SETTINGS_ID
+ * @type {string}
+ * @memberOf module:harness-files
+ */
+export const FILES_SETTINGS_ID = "files";
+
+/**
+ * @description Persisted files plugin settings
+ * @summary One singleton row in `harness_files_settings`, managed by
+ * {@link FilesSettingsService}. `id` is the fixed {@link FILES_SETTINGS_ID};
+ * every other field maps to a mutable setting. `ignoreFilesConfigured`
+ * distinguishes an explicitly saved empty global list from the built-in
+ * defaults, and `updatedAt` is a millisecond timestamp refreshed on each update.
+ * The class carries additive `@uimodel`/`@uielement` metadata so the files
+ * settings surface can render it through the shared decaf model renderer.
+ * @param {ModelArg<FilesSettings>} [data] - optional initial property bag.
+ * @class FilesSettings
+ * @extends Model
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { FilesSettings, FILES_SETTINGS_ID } from "@decaf-ts/harness-files";
+ *
+ * const row = new FilesSettings({
+ *   id: FILES_SETTINGS_ID,
+ *   enabled: true,
+ *   ignoreFiles: ["Thumbs.db"],
+ *   ignoreFilesConfigured: true,
+ *   workspaceIgnoreFiles: [],
+ *   ignorePastedMentions: true,
+ *   updatedAt: Date.now(),
+ * });
+ * console.log(row.id, row.enabled);
+ * ```
+ */
+@table("harness_files_settings")
+@panel({
+  id: "files.settings",
+  slot: "sidebar",
+  title: "harness.plugins.config.filesTitle",
+  order: 40,
+  weight: 1,
+  width: "md",
+  collapsible: true,
+  props: { modelId: "files" },
+})
+@uimodel("ngx-decaf-crud-form", { class: "dsw-files-settings-model" })
+@model()
+export class FilesSettings extends Model {
+  constructor(data?: ModelArg<FilesSettings>) {
+    super(data);
+  }
+
+  /** Fixed singleton id; always {@link FILES_SETTINGS_ID}. */
+  @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.id.label",
+    hidden: ["create", "update", "read", "delete"],
+  })
+  id!: string;
+
+  /** Whether `@path` mentions are active. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.enabled.label",
+    type: "boolean",
+  })
+  enabled!: boolean;
+
+  /** Global file-ignore rules. */
+  @prop()
+  @list([String, Object])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignoreFiles.label",
+  })
+  ignoreFiles!: FileIgnoreRuleInput[];
+
+  /** Whether `ignoreFiles` was explicitly saved rather than defaulted. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignoreFilesConfigured.label",
+    type: "boolean",
+  })
+  ignoreFilesConfigured!: boolean;
+
+  /** Per-workspace ignore rules. */
+  @prop()
+  @list([String, Object])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.workspaceIgnoreFiles.label",
+  })
+  workspaceIgnoreFiles!: WorkspaceIgnoreFiles[];
+
+  /** Whether pasted `@` tokens are ignored. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.ignorePastedMentions.label",
+    type: "boolean",
+  })
+  ignorePastedMentions!: boolean;
+
+  /** Millisecond timestamp of the last update. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.updatedAt.label",
+    type: "number",
+  })
+  updatedAt!: number;
+}
