@@ -107,11 +107,11 @@ describe("phase-8 per-plugin REST/SSE contract parity", () => {
           stream.frames,
           (frame: SseFrame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.removed ?? []).includes(`panel:${plugin.panelId}`)
+            (frame.data?.ids?.removed ?? []).includes(`${plugin.catalogId ?? pluginId}:panel:${plugin.panelId}`)
         );
         const removedChange = removed.data as ContributionChange;
         expect(removedChange.rev).toBeGreaterThan(before.catalogRevision);
-        expect(removedChange.ids.removed).toContain(`panel:${plugin.panelId}`);
+        expect(removedChange.ids.removed).toContain(`${plugin.catalogId ?? pluginId}:panel:${plugin.panelId}`);
 
         const afterDisable = (
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
@@ -124,7 +124,7 @@ describe("phase-8 per-plugin REST/SSE contract parity", () => {
           stream.frames,
           (frame: SseFrame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.added ?? []).includes(`panel:${plugin.panelId}`)
+            (frame.data?.ids?.added ?? []).includes(`${plugin.catalogId ?? pluginId}:panel:${plugin.panelId}`)
         );
         const addedChange = added.data as ContributionChange;
         expect(addedChange.rev).toBeGreaterThan(removedChange.rev);

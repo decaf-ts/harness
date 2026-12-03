@@ -92,12 +92,12 @@ npm run build        # library build (development) -> lib/ (ESM + CJS + types)
 npm run build:prod   # library build (production)
 ```
 
-The Angular client is built separately with the Angular CLI from `src/client` (the CLI resolves from the sibling `for-angular` install, `../for-angular/node_modules/.bin/ng`):
+The Angular client is built separately with the Angular CLI from `src/client` (the CLI resolves from the sibling `for-angular` install, `../../../for-angular/node_modules/.bin/ng`):
 
 ```bash
 cd src/client
-../../for-angular/node_modules/.bin/ng serve   # dev server on http://127.0.0.1:4210
-../../for-angular/node_modules/.bin/ng build   # static bundle -> dist/client/browser
+../../../for-angular/node_modules/.bin/ng serve   # dev server on http://127.0.0.1:4210
+../../../for-angular/node_modules/.bin/ng build   # static bundle -> dist/client/browser
 ```
 
 ## Scripts
@@ -323,10 +323,10 @@ node server.mjs
 
 # terminal 2 — client dev server
 cd src/client
-../../for-angular/node_modules/.bin/ng serve
+../../../for-angular/node_modules/.bin/ng serve
 ```
 
-Production bundle: `cd src/client && ../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
+Production bundle: `cd src/client && ../../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
 
 `workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
 
