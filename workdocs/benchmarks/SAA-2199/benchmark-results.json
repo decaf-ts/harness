@@ -1,0 +1,371 @@
+{
+  "env": {
+    "os": "Linux 7.0.0-38-generic",
+    "cpu": "Intel(R) Core(TM) i9-14900HX",
+    "cores": "32",
+    "memory": "62Gi",
+    "node": "v24.22.2",
+    "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+    "python": "not used in this matrix",
+    "timestamp": "2026-12-02T19:02:47.655Z"
+  },
+  "records": [
+    {
+      "id": "session-append/ram",
+      "rust": {
+        "workload": "session-append",
+        "runtime": "rust",
+        "iterations": 1000,
+        "warmup": 100,
+        "operations": 1000,
+        "total_ms": 1.957,
+        "ops_per_sec": 510986.203,
+        "mean_ms": 0.001,
+        "p50_ms": 0.002,
+        "p95_ms": 0.004,
+        "p99_ms": 0.007,
+        "min_ms": 0,
+        "max_ms": 0.064,
+        "rss_kb": 5008,
+        "config": {
+          "batch": 1,
+          "store": "memory"
+        }
+      },
+      "ts": {
+        "workload": "session-append",
+        "runtime": "typescript",
+        "iterations": 1000,
+        "warmup": 100,
+        "operations": 1000,
+        "total_ms": 304.25,
+        "ops_per_sec": 3286.772,
+        "mean_ms": 0.3042499240000001,
+        "p50_ms": 0.26246600000001763,
+        "p95_ms": 0.4556269999999927,
+        "p99_ms": 1.2435449999999832,
+        "min_ms": 0.20703900000000885,
+        "max_ms": 3.6893609999999626,
+        "rss_kb": 169504,
+        "config": {
+          "store": "ram",
+          "batch": 1
+        }
+      }
+    },
+    {
+      "id": "session-append/fs",
+      "rust": {
+        "workload": "session-append",
+        "runtime": "rust",
+        "iterations": 1000,
+        "warmup": 100,
+        "operations": 1000,
+        "total_ms": 3.236,
+        "ops_per_sec": 309023.486,
+        "mean_ms": 0.003,
+        "p50_ms": 0.003,
+        "p95_ms": 0.004,
+        "p99_ms": 0.006,
+        "min_ms": 0.003,
+        "max_ms": 0.03,
+        "rss_kb": 2244,
+        "config": {
+          "batch": 1,
+          "store": "file"
+        }
+      },
+      "ts": {
+        "workload": "session-append",
+        "runtime": "typescript",
+        "iterations": 1000,
+        "warmup": 100,
+        "operations": 1000,
+        "total_ms": 1165.385,
+        "ops_per_sec": 858.086,
+        "mean_ms": 1.1653846229999987,
+        "p50_ms": 1.0407309999999939,
+        "p95_ms": 1.9247470000000249,
+        "p99_ms": 2.896946000000014,
+        "min_ms": 0.6649689999999282,
+        "max_ms": 4.62493900000004,
+        "rss_kb": 166096,
+        "config": {
+          "store": "fs",
+          "batch": 1
+        }
+      }
+    },
+    {
+      "id": "session-append/long-run-ram",
+      "rust": {
+        "workload": "session-append",
+        "runtime": "rust",
+        "iterations": 4000,
+        "warmup": 0,
+        "operations": 4000,
+        "total_ms": 2.939,
+        "ops_per_sec": 1361007.145,
+        "mean_ms": 0,
+        "p50_ms": 0.001,
+        "p95_ms": 0.002,
+        "p99_ms": 0.003,
+        "min_ms": 0,
+        "max_ms": 0.036,
+        "rss_kb": 12436,
+        "config": {
+          "batch": 1,
+          "store": "memory"
+        }
+      },
+      "ts": {
+        "workload": "session-append",
+        "runtime": "typescript",
+        "iterations": 4000,
+        "warmup": 0,
+        "operations": 4000,
+        "total_ms": 1190.411,
+        "ops_per_sec": 3360.184,
+        "mean_ms": 0.2976027544999983,
+        "p50_ms": 0.24866999999994732,
+        "p95_ms": 0.5218740000000253,
+        "p99_ms": 0.732140999999956,
+        "min_ms": 0.17917399999998906,
+        "max_ms": 4.486401000000001,
+        "rss_kb": 261972,
+        "config": {
+          "store": "ram",
+          "batch": 1
+        }
+      }
+    },
+    {
+      "id": "session-history+derive/1000/ram",
+      "rust": {
+        "workload": "session-history+derive",
+        "runtime": "rust",
+        "iterations": 50,
+        "warmup": 5,
+        "operations": 50,
+        "total_ms": 25.707,
+        "ops_per_sec": 1944.996,
+        "mean_ms": 0.514,
+        "p50_ms": 0.525,
+        "p95_ms": 0.588,
+        "p99_ms": 0.595,
+        "min_ms": 0.422,
+        "max_ms": 0.595,
+        "rss_kb": 7496,
+        "config": {
+          "events": 1000,
+          "store": "memory"
+        }
+      },
+      "ts": {
+        "workload": "session-history+derive",
+        "runtime": "typescript",
+        "iterations": 50,
+        "warmup": 5,
+        "operations": 50,
+        "total_ms": 751.397,
+        "ops_per_sec": 66.543,
+        "mean_ms": 15.027949099999999,
+        "p50_ms": 13.626989000000094,
+        "p95_ms": 23.29341599999998,
+        "p99_ms": 38.46584199999995,
+        "min_ms": 12.335493000000042,
+        "max_ms": 38.46584199999995,
+        "rss_kb": 235424,
+        "config": {
+          "store": "ram",
+          "events": 1000
+        }
+      }
+    },
+    {
+      "id": "session-history+derive/1000/fs",
+      "rust": {
+        "workload": "session-history+derive",
+        "runtime": "rust",
+        "iterations": 20,
+        "warmup": 2,
+        "operations": 20,
+        "total_ms": 20.436,
+        "ops_per_sec": 978.665,
+        "mean_ms": 1.021,
+        "p50_ms": 0.912,
+        "p95_ms": 1.273,
+        "p99_ms": 1.544,
+        "min_ms": 0.811,
+        "max_ms": 1.544,
+        "rss_kb": 5104,
+        "config": {
+          "events": 1000,
+          "store": "file"
+        }
+      },
+      "ts": {
+        "workload": "session-history+derive",
+        "runtime": "typescript",
+        "iterations": 20,
+        "warmup": 2,
+        "operations": 20,
+        "total_ms": 303.038,
+        "ops_per_sec": 65.998,
+        "mean_ms": 15.151895650000029,
+        "p50_ms": 14.03413300000011,
+        "p95_ms": 19.050898999999845,
+        "p99_ms": 19.557354000000032,
+        "min_ms": 13.461003000000119,
+        "max_ms": 19.557354000000032,
+        "rss_kb": 227680,
+        "config": {
+          "store": "fs",
+          "events": 1000
+        }
+      }
+    },
+    {
+      "id": "eventbus/serial/8",
+      "rust": {
+        "workload": "eventbus-dispatch",
+        "runtime": "rust",
+        "iterations": 5000,
+        "warmup": 200,
+        "operations": 5000,
+        "total_ms": 16.568,
+        "ops_per_sec": 301786.577,
+        "mean_ms": 0.003,
+        "p50_ms": 0.003,
+        "p95_ms": 0.005,
+        "p99_ms": 0.006,
+        "min_ms": 0.003,
+        "max_ms": 0.011,
+        "rss_kb": 2220,
+        "config": {
+          "handlers": 8,
+          "mode": "serial",
+          "payloadKeys": 8
+        }
+      },
+      "ts": {
+        "workload": "eventbus-dispatch",
+        "runtime": "typescript",
+        "iterations": 5000,
+        "warmup": 200,
+        "operations": 5000,
+        "total_ms": 107.585,
+        "ops_per_sec": 46474.908,
+        "mean_ms": 0.02151698739999943,
+        "p50_ms": 0.017505999999968935,
+        "p95_ms": 0.026164000000051146,
+        "p99_ms": 0.0363140000000044,
+        "min_ms": 0.015516999999988457,
+        "max_ms": 2.4761859999999842,
+        "rss_kb": 144980,
+        "config": {
+          "handlers": 8,
+          "mode": "serial",
+          "payloadKeys": 8
+        }
+      }
+    },
+    {
+      "id": "prompt/default",
+      "rust": {
+        "workload": "prompt-assemble",
+        "runtime": "rust",
+        "iterations": 5000,
+        "warmup": 200,
+        "operations": 5000,
+        "total_ms": 166.905,
+        "ops_per_sec": 29957.161,
+        "mean_ms": 0.033,
+        "p50_ms": 0.036,
+        "p95_ms": 0.039,
+        "p99_ms": 0.041,
+        "min_ms": 0.022,
+        "max_ms": 0.117,
+        "rss_kb": 2588,
+        "config": {
+          "contexts": 4,
+          "requestedTools": 0,
+          "sections": 6,
+          "tools": 24,
+          "variables": 8
+        }
+      },
+      "ts": {
+        "workload": "prompt-assemble",
+        "runtime": "typescript",
+        "iterations": 5000,
+        "warmup": 200,
+        "operations": 5000,
+        "total_ms": 668.88,
+        "ops_per_sec": 7475.187,
+        "mean_ms": 0.1337759178000001,
+        "p50_ms": 0.10926899999992656,
+        "p95_ms": 0.19952200000000175,
+        "p99_ms": 0.2557120000000168,
+        "min_ms": 0.09594200000003639,
+        "max_ms": 4.144644999999969,
+        "rss_kb": 198584,
+        "config": {
+          "sections": 6,
+          "contexts": 4,
+          "variables": 8,
+          "tools": 24,
+          "requestedTools": 0
+        }
+      }
+    },
+    {
+      "id": "agent-turn/mock/ram",
+      "rust": {
+        "workload": "agent-turn (mock LLM)",
+        "runtime": "rust",
+        "iterations": 200,
+        "warmup": 20,
+        "operations": 200,
+        "total_ms": 9.415,
+        "ops_per_sec": 21242.698,
+        "mean_ms": 0.047,
+        "p50_ms": 0.045,
+        "p95_ms": 0.061,
+        "p99_ms": 0.079,
+        "min_ms": 0.042,
+        "max_ms": 0.108,
+        "rss_kb": 4976,
+        "config": {
+          "sections": 6,
+          "sessionPerTurn": true,
+          "store": "memory",
+          "tools": 24
+        }
+      },
+      "ts": {
+        "workload": "agent-turn (mock LLM)",
+        "runtime": "typescript",
+        "iterations": 200,
+        "warmup": 20,
+        "operations": 200,
+        "total_ms": 13958.35,
+        "ops_per_sec": 14.328,
+        "mean_ms": 69.79175235,
+        "p50_ms": 67.26841699999932,
+        "p95_ms": 115.9692040000009,
+        "p99_ms": 141.38674699999865,
+        "min_ms": 16.100180999999964,
+        "max_ms": 172.38877700000012,
+        "rss_kb": 256140,
+        "config": {
+          "store": "ram",
+          "sections": 1,
+          "tools": 0,
+          "sessionPerTurn": true
+        }
+      }
+    }
+  ]
+}

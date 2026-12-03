@@ -135,6 +135,14 @@ export class SessionLogService extends Service {
   private events?: ModelService<SessionEvent>;
   private initializing?: Promise<void>;
   private readonly knownSessions = new Map<string, Session>();
+  /**
+   * Highest sequence known to be durable per session.
+   * Seeded lazily from the persisted tail on the first append, advanced only
+   * after a successful `create`, and cleared when persistence is released so a
+   * re-initialized adapter re-reads its own tail instead of trusting a stale
+   * value.
+   */
+  private readonly lastSeq = new Map<string, number>();
   private readonly queues = new Map<string, Promise<void>>();
 
   constructor() {
@@ -219,7 +227,9 @@ export class SessionLogService extends Service {
    * @description Append one durable event to a session log
    * @summary Opens the session on first use, assigns the next monotonic
    * sequence, persists the event as `${sessionId}:${seq}`, and publishes it live
-   * on the `session/event` channel. Appends are serialized per session.
+   * on the `session/event` channel. Appends are serialized per session. After a
+   * successful persist the in-memory {@link lastSeq} cache is advanced so later
+   * appends skip the tail query.
    * @param {string} sessionId - the owning session.
    * @param {string} type - the session event type.
    * @param {Record<string, any>} [payload] - the event payload.
@@ -261,7 +271,9 @@ export class SessionLogService extends Service {
         `Appending "${type}" to session "${sessionId}" at seq ${seq}`
       );
       try {
-        return await this.events!.create(candidate, ...args);
+        const created = await this.events!.create(candidate, ...args);
+        this.lastSeq.set(sessionId, seq);
+        return created;
       } catch (error) {
         throw asHarnessError(
           error,
@@ -428,6 +440,15 @@ export class SessionLogService extends Service {
     return adapter;
   }
 
+  /**
+   * @description Drop cached persistence state before re-initializing
+   * @summary Unregisters a self-owned adapter and clears every derived cache —
+   * known sessions, the pending initializer, and the {@link lastSeq} sequence
+   * cache — so the next adapter read rehydrates them from its own durable store.
+   * @return {void}
+   * @method
+   * @memberOf SessionLogService
+   */
   private releasePersistence(): void {
     if (this.adapter && this.ownsAdapter) {
       Adapter.unregister(this.adapter.alias);
@@ -438,6 +459,7 @@ export class SessionLogService extends Service {
     this.events = undefined;
     this.initializing = undefined;
     this.knownSessions.clear();
+    this.lastSeq.clear();
   }
 
   private async persistSession(
@@ -517,17 +539,34 @@ export class SessionLogService extends Service {
     }
   }
 
+  /**
+   * @description Compute the next monotonic sequence for a session
+   * @summary Returns `cached + 1` when {@link lastSeq} is warm. On a cache miss
+   * it reads the highest persisted `seq` (or `-1` for an empty log), seeds the
+   * cache with that value, and returns the following number. The cache is
+   * advanced by {@link append} only after the event is persisted, so a failed
+   * `create` leaves the number reusable.
+   * @param {string} sessionId - the owning session.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<number>} the next sequence, starting at 0.
+   * @method
+   * @memberOf SessionLogService
+   */
   private async nextSeq(
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<number> {
+    const cached = this.lastSeq.get(sessionId);
+    if (cached !== undefined) return cached + 1;
     const tail = await this.events!.select()
       .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
       .orderBy("seq", OrderDirection.DSC)
       .limit(1)
       .execute(...args);
     const [last] = tail as SessionEvent[];
-    return last ? last.seq + 1 : 0;
+    const lastSeq = last ? last.seq : -1;
+    this.lastSeq.set(sessionId, lastSeq);
+    return lastSeq + 1;
   }
 
   private enqueue<T>(sessionId: string, task: () => Promise<T>): Promise<T> {

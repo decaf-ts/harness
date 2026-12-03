@@ -545,7 +545,7 @@ runs every gate and uploads `workdocs/parity/evidence/**` plus the summaries.
   re-resolution on every harness port update with this §5 pin updated in the
   same change, and `git -C upstream/<repo> status --porcelain` empty for every
   repo. Current `upstream/deepseek` pin: commit
-  `2e39e70496aa02986ca6a820c5d497e816b69d7e`.
+  `841f76d3c51966375ebed9b25512ebce4ac02079` (`0.2.3-alpha.3`).
 - Upstream is never a runtime, build, or publish input; the user deletes it
   after delivery at their discretion.
 
@@ -564,3 +564,152 @@ runs every gate and uploads `workdocs/parity/evidence/**` plus the summaries.
    (maintenance rule in `AGENTS.md`), and keep the `src/*/AGENTS.md` files
    current.
 5. Re-run the §5 invariants plus the build/test suite.
+
+## 7. Vendored pin refresh coverage (SAA-2194, 2026-12-02)
+
+The old→new hashes and upstream versions are in `UPSTREAM_REFS.md`. This
+section records, per moved repository, whether the upstream delta touched a
+ported capability, and what was done. `files` did not move. The refresh
+re-resolved every remote HEAD and re-vendored `gen-ui`, `memory`, `modlens`, and
+`sidebar` as fresh checkouts; `deepseek`, `terminal`, and `workflow` were
+verified at their new HEAD.
+
+### deepseek `2e39e704` → `841f76d3` (0.2.2 → 0.2.3-alpha.3)
+
+**Outcome: no decaf source change.** The delta is upstream-internal
+architecture plus additive/out-of-scope surface; the §1/§2 capability semantics
+the port reimplements are unchanged.
+
+- Ported-adjacent internal refactors, not line-ported (the decaf equivalents in
+  §1/§2 are independent reimplementations): `packages/core/tools` split
+  (`tool-executor-native` removed; `native-registry`/`entries`/`agent-tools`
+  added), `core/session` fork/validation, `core/agent-loop` inbox/runtime-context,
+  `core/agent` dispatch/model-selection, and `core/system-prompt`
+  admission/projection (mid-session system-prompt supersession).
+- Additive surface: `fs.writeBytes` (verbatim byte writes for
+  attachments/rendered documents — the §3 attachment/document areas are
+  dropped), the `action-cards/decision` session event type (the decaf
+  `SessionEventTypeRegistry` is open and accepts unregistered types, so no
+  built-in was added), subagent default-model selection, office/frame-forwarding,
+  sandbox weaker-mode no-op, side conversations / `parentSession`, SQLite
+  session archival, todo reminder, and client `/client` subpaths.
+- No behavioural change in `shell/shell`, `todo`, `web/web`, `skill/skill`,
+  `guard`, or `settings/settings` sources.
+
+### terminal `0caaae2c` → `f3f7e7ce` (0.20.1 → 0.20.2)
+
+**Outcome: no decaf source change.**
+
+- The ported adapter surface (`src/dsh-adapter/plugin.ts`, `approvals.ts`,
+  `providerGuard.ts`) is unchanged.
+- The delta is the dropped Ink front-door/UI, side panels and plugins panel,
+  image preview, VS Code jumpback/notify helper, i18n, settings-host/plugin
+  manager (dropped plugin-host admission), and the adapter compatibility
+  contract constant bump (`UPSTREAM_VALIDATED_VERSION` / `HOST_REPLICA_VERSION`
+  `0.2.2-rc.3` → `rc.5`), which has no decaf counterpart.
+
+### workflow `0d26fc4c` → `dbf27e87` (0.5.0 → 0.6.0-rc.2)
+
+**Outcome: no decaf source change; the bundled skill-content refresh is recorded
+as the remaining audit-gated parity gap.**
+
+- `pstack_models`: upstream removes the bounded provider/model caps and adds
+  route-scoped validation for a multi-provider catalogue. The decaf
+  `WorkflowCatalogueService` deliberately serves exactly one harness provider
+  (§4.1), so this is not applicable.
+- `pstack_subagent`: upstream writes the route into `agentOptions`, drops `cwd`,
+  and moves to `ToolArgsError` — all bound to the upstream `dsh-subagent` host
+  API. The decaf `WorkflowSubagentService` drives `AgentLoopService` with its own
+  delegation contract, so this does not apply.
+- The poteto maintenance subsystem (`src/poteto/maintenance*`, `storage`) and the
+  role editor/store/wire/route refactors are host-UI/plugin-internal; the ported
+  poteto toggle, roles, presets, and readonly enforcement are unchanged in
+  intent.
+- Skill set: `pstack/skills` moved to `native/pstack/skills`; `.agents/skills`
+  replaces `decision-write`/`decision-audit` with `domain-modeling`, adds
+  `pre-release-review`, drops `retro`, and restructures `setup-project-docs`.
+  The port's bundled `skills/` remains the audited `0d26fc4c` content; refreshing
+  it to the 0.6.0-rc.2 set is an audit-gated content change, not a silent copy,
+  and is the recorded remaining parity gap.
+- `make-bot-ui` (audit F-1) and the runtime `agent-browser` stub (audit F-2)
+  remain excluded.
+
+### gen-ui `90c36178` → `28c4509b` (0.16.0 → 0.17.0)
+
+**Outcome: existing-capability fixes reconciled; the server-side additive
+component contract is ported in phase 10, and the matching `for-angular/gen-ui`
+DOM renderers are the remaining follow-up.**
+
+- Reconciled:
+  - `src/shared/fence-repair.ts` — invalid JSON escape sequences are healed in
+    tier-1 while preserving the literal backslash.
+  - `src/shared/fence-resolve.ts` — a settled body prefers a whole-body syntax
+    repair over a renderable prefix, so later components survive.
+  - `src/tools/genui.tools.ts` — `unescaped_backslash` added to the diagnostic
+    `likely_causes`.
+  - `src/genui/spec.ts`, `src/genui/guard.ts`, `src/genui/runtime/schema.ts` —
+    `diagram.kind` is optional and defaults to `flowchart`; only a
+    present-but-invalid kind is an error.
+  - `src/genui/submission-registry.ts` — grouped multi-select choices register as
+    a bounded checkbox member (`isGroupedMultiChoice`, per-member `limit`)
+    instead of a single radio answer.
+- Ported server-side contract (phase 10): `schedule`, `gantt`, `x-post`,
+  `linkedin-post` component kinds in `shared/genui/runtime/schema.ts` and
+  `shared/genui/spec.ts`; their `schedule-data` helper (time-scale detection,
+  axis ticks, range/event repair, gantt-axis inference, semantic validation) in
+  `shared/genui/schedule-data.ts`; the new `GENUI_LIMITS` entries
+  (`maxXThreadPosts`, `maxSocialImages`, `maxXPostText`, `maxLinkedInText`,
+  `maxScheduleRows`, `maxScheduleItemsPerGroup`); the guard repair/validate
+  branches in `shared/genui/guard.ts`; and the quick-reference lines in the
+  bundled `skills/genui/SKILL.md` and `backend/prompts.ts`. These fences are now
+  accepted, deterministically repaired, and semantically validated instead of
+  rejected.
+- Still unported (follow-up, needs `for-angular/gen-ui` DOM renderer work):
+  the four renderers themselves (`blocks/schedule`, `blocks/gantt`,
+  `blocks/social-post`), the `social-text` counting/fold helper and its
+  `twitter-text` dependency, the renderer i18n keys (`block.schedule*`,
+  `block.gantt*`, `social.*`), and the grouped multi-select client rendering
+  (`choices.tsx`, `multiAnswers`, streaming skeleton shapes). The harness
+  plugin owns the contract; the browser renderer consumes it.
+
+### memory `341968ba` → `acbd5b6b` (0.5.48 → 0.5.59)
+
+**Outcome: no decaf source change.**
+
+- Additive: `src/host/bm25-recall.ts` (BM25 recall), `src/compaction.ts` /
+  `snapshot-compaction.ts` (compaction), and arbitrary-locale `localizedText`.
+- Host snapshot-history/lifecycle machinery: `memory-snapshot.ts` /
+  `memory-snapshot-state.ts` add runtime ranges, freeze/deferred retirement,
+  transient-recall filtering, and startup archival — host session-projection
+  behaviour the decaf port does not implement (§4.1: the snapshot is composed
+  once per turn on `agent/pre-step`, not retained as a snapshot history).
+- `guidance.ts` now pins explicit section orders (148/149/150). The decaf bundle
+  registers snapshot-history (140) and routing (150) through
+  `SystemPromptService` and composes the per-turn strategy/view sections at
+  `agent/pre-step`, so the ordering intent is preserved without the host-order
+  constants.
+- `core/composition.ts` `sourceConfiguration` gained a `strategyTypeId` argument
+  and `core/definitions.ts` widened localized text; both are internal/host
+  contracts not exposed by the decaf provider registry.
+- Dropped areas unchanged in treatment (§4.1): git/GitHub sync, pack
+  import/export, machine identity, plugin installer/registry, remote RPC, web
+  client, cloud providers, and the review/subagent surfaces.
+
+### modlens `e42fc495` → `f5d3d0d6` (3.27.5 → 3.27.6)
+
+**Outcome: no decaf source change.**
+
+- `dsh/index.js` accepts a labeled `attachment-id: sha256:…` line and re-sweeps
+  route discovery on catalog events. Both belong to the upstream DSH host
+  integration: the decaf port drops attachment ids (§4.1) and resolves providers
+  from configured keys/commands rather than wrapping host routes.
+- `skills/modlens` bumps the launcher pin to 3.27.6; the decaf port dropped the
+  npx/bunx launchers and pinned CLI (the plugin is the engine).
+- The engine (`schema`, `analyze`, providers, SSRF/net, image-input, redact) is
+  unchanged.
+
+### sidebar `2811573c` → `6e2d7f6d` (0.34.0-alpha.2)
+
+**Outcome: pin refresh only; still NOT ported.** The tree is vendored for
+reference; its client workbench capability remains absorbed by the harness
+client shell (§4.1 intro).

@@ -18,7 +18,6 @@ import {
   libSessionsApi,
   messageText,
   type CapturedLlmRequest,
-  type LibEventBus,
   type LibSessionsApi,
 } from "./files-server-support";
 

@@ -671,9 +671,10 @@ so a disabled plugin never leaves a broken `@` picker.
 ### Shipped plugin: `@decaf-ts/harness-genui`
 
 `@decaf-ts/harness-genui` is the capability-surface port of the upstream
-`@changfenhuang/dsh-genui` 0.16.0 plugin (audit `SAA-2026`, verdict CLEAN with
-five LOW/INFO advisories, audited HEAD `90c3617`; the upstream→decaf map lives
-in `PARITY.md` §4.1 (`gen-ui` subsection), package docs in
+`@changfenhuang/dsh-genui` 0.17.0 plugin (audit `SAA-2026`, verdict CLEAN with
+five LOW/INFO advisories at `0.16.0`/`90c3617`; refreshed 2026-12-02
+(`SAA-2194`) to `28c4509b`; the upstream→decaf map lives in
+`PARITY.md` §4.1 (`gen-ui` subsection), package docs in
 `plugins/gen-ui/README.md`). It gives the model a declarative inline-UI
 channel, all registered as reversible bundle effects:
 
@@ -745,8 +746,9 @@ Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
 ### Shipped plugin: `@decaf-ts/harness-memory`
 
 `@decaf-ts/harness-memory` is the capability-surface port of the upstream
-`dsh-mnemon` 0.5.48 plugin (audit `SAA-2049`, verdict CLEAN; the upstream→decaf
-map lives in `PARITY.md` §4.1 (`memory` subsection), package docs in
+`dsh-mnemon` 0.5.59 plugin (audit `SAA-2049`, verdict CLEAN at
+`0.5.48`/`341968ba`; refreshed 2026-12-02 (`SAA-2194`) to `acbd5b6b`; the
+upstream→decaf map lives in `PARITY.md` §4.1 (`memory` subsection), package docs in
 `plugins/memory/README.md`). It gives the model composable, layered memory and
 registers one persisted model but no HTTP surface — every other registration is
 a reversible bundle effect:
@@ -834,9 +836,10 @@ tools and the skill provider can be switched off independently):
 ### Shipped plugin: `@decaf-ts/harness-modlens`
 
 `@decaf-ts/harness-modlens` is the capability-surface port of the upstream
-`@liustack/modlens` 3.27.5 plugin (audit `SAA-2057`, verdict CLEAN at vendored
+`@liustack/modlens` 3.27.6 plugin (audit `SAA-2057`, verdict CLEAN at vendored
 HEAD `e42fc495` with mandatory §5 port conditions and a §3
-required-functionality scope; the upstream→decaf map lives in `PARITY.md`
+required-functionality scope; refreshed 2026-12-02 (`SAA-2194`) to
+`f5d3d0d6`; the upstream→decaf map lives in `PARITY.md`
 §4.1 (`modlens` subsection), package docs in `plugins/modlens/README.md`). It
 is the vision bridge for text-only models and registers no HTTP surface and
 no persisted models — every registration is a reversible bundle effect:

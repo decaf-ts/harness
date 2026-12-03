@@ -20,10 +20,10 @@ the harness change that reconciles it (see
 ### `upstream/deepseek`
 
 - **Origin:** https://github.com/deepseek-ai/deepseek-harness.git
-- **Pinned commit:** `2e39e70496aa02986ca6a820c5d497e816b69d7e`
-- **HEAD subject:** Merge pull request #8736 from
-  deepseek-harness/worktree-sync-release-dsh-0.2.2-0.2.2-rc.5-to-master
-  (2026-11-18)
+- **Pinned commit:** `841f76d3c51966375ebed9b25512ebce4ac02079`
+- **HEAD subject:** Merge pull request #9462 from
+  deepseek-harness/worktree-release-dsh-0.2.3-alpha.3
+  (2026-11-28) — release `@deepseek-ai/dsh-root@0.2.3-alpha.3`
 - **Port status:** reference for the entire port — `PARITY.md` §1–§3 record the
   upstream→decaf transformation; `upstream/deepseek/AGENTS.md` states the
   reference-only rule for this tree.
@@ -31,9 +31,9 @@ the harness change that reconciles it (see
 ### `upstream/plugins/sidebar`
 
 - **Origin:** https://github.com/omdsh-dev/DSH-better-sidebar
-- **Pinned commit:** `2811573c9c0bad51d77db6c3c94d78f5aed8d38a`
-- **HEAD subject:** Merge pull request #1188 from omdsh-dev/chore/code-slimming
-  (2026-11-13)
+- **Pinned commit:** `6e2d7f6dd48502b2a1559aeae82f1ac73826e1f4`
+- **HEAD subject:** release: v0.34.0-alpha.2（DSH 0.2.3-alpha.3 适配、侧边对话官方引擎）
+  (2026-11-29) — `dsh-better-sidebar@0.34.0-alpha.2`
 - **Port status:** **NOT ported.** Its capability is a client workbench UI (a
   per-conversation side column of file tree, editor, workspace changes, tasks,
   and side chat, plus a service other plugins use to register sidebar tabs and
@@ -44,44 +44,46 @@ the harness change that reconciles it (see
 ### `upstream/plugins/memory`
 
 - **Origin:** https://github.com/omdsh-dev/dsh-mnemon
-- **Pinned commit:** `341968ba89e68056ac15e72f5888711d82b5ce2a`
-- **HEAD subject:** Merge pull request #682 from
-  omdsh-dev/codex/fix-625-discover-profile-scope (2026-11-19)
+- **Pinned commit:** `acbd5b6baadc3a45a3e7e26da59b82b83252139b`
+- **HEAD subject:** Merge pull request #773 from
+  omdsh-dev/fix/issue-772-subagent-result-trailing-brace
+  (2026-12-02) — `dsh-mnemon@0.5.59`
 - **Port status:** ported → `plugins/memory/`
   (`@decaf-ts/harness-memory`); parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/gen-ui`
 
 - **Origin:** https://github.com/omdsh-dev/dsh-genui
-- **Pinned commit:** `90c361787be188f4d463bb63ca1cb3518bfd2cd7`
-- **HEAD subject:** fix: retry blank GenUI responses after validation (#458)
-  (2026-11-18)
+- **Pinned commit:** `28c4509bdeb98aa1f173696cdf63b7ae2501d36b`
+- **HEAD subject:** Merge pull request #479 from chenkai2/fix/external-react-dom
+  (2026-12-02) — `@changfenhuang/dsh-genui@0.17.0`
 - **Port status:** ported → `plugins/gen-ui/` (`@decaf-ts/harness-genui`);
   parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/workflow`
 
 - **Origin:** https://github.com/l246804/dsh-pstack
-- **Pinned commit:** `0d26fc4cd018e8e045f107bf1f2feb9c4163c825`
-- **HEAD subject:** fix(poteto): read the toggle state from the session
-  projection (#31) (2026-11-17)
+- **Pinned commit:** `dbf27e87bc382b448c790f09cb0a90627cc9db9f`
+- **HEAD subject:** docs(adr): 记录采用上游 domain-modeling 的取舍
+  (2026-12-02) — `dsh-pstack@0.6.0-rc.2`
 - **Port status:** ported → `plugins/workflow/`
   (`@decaf-ts/harness-workflow`); parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/terminal`
 
 - **Origin:** https://github.com/ccch1mneyyy/dsh-TUI
-- **Pinned commit:** `0caaae2c2f9269b2c5a78bcf8819222af0c75881`
-- **HEAD subject:** test(dsh-adapter): follow upstream 0.2.2 in the Host-scope
-  oracle (#2062) (2026-11-18)
+- **Pinned commit:** `f3f7e7ce5fda70cd3c61e3f37c65885297aa518e`
+- **HEAD subject:** fix(input): enable extended keys for stable VS Code (#1980)
+  (2026-12-02) — `@deepseek-harness-tui/dsh-tui@0.20.2`
 - **Port status:** ported → `plugins/terminal/`
   (`@decaf-ts/harness-terminal`); parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/modlens`
 
 - **Origin:** https://github.com/liustack/modlens
-- **Pinned commit:** `e42fc495c7366def4e3cb70040355d20c9c003c0`
-- **HEAD subject:** chore(release): v3.27.5 (2026-11-15)
+- **Pinned commit:** `f5d3d0d626a8ebd5c7f3aadd240cd773353eb7c3`
+- **HEAD subject:** docs(readme): point readers to Tifa and liustack/sqlite
+  (2026-11-26) — `@liustack/modlens@3.27.6`
 - **Port status:** ported → `plugins/modlens/`
   (`@decaf-ts/harness-modlens`); parity map in `PARITY.md` §4.1.
 
@@ -92,6 +94,38 @@ the harness change that reconciles it (see
 - **HEAD subject:** fix: support current Harness client APIs (2026-09-01)
 - **Port status:** ported → `plugins/files/` (`@decaf-ts/harness-files`);
   parity map in `PARITY.md` §4.1.
+
+## Refresh record
+
+### 2026-12-02 — SAA-2194 (parent SAA-2192 W1+W3)
+
+Every remote HEAD was re-resolved with `git -C upstream/<repo> ls-remote origin
+HEAD` at execution time. Four trees moved and were re-vendored as fresh
+checkouts (never edited in place): `gen-ui`, `memory`, `modlens`, `sidebar`.
+`deepseek`, `terminal`, and `workflow` had already advanced past the old pin;
+their vendored checkouts were verified at the new HEAD. `files` was already
+current. Every repository ends the refresh modification-free
+(`git -C upstream/<repo> status --porcelain` empty for all eight).
+
+| Repository | Old pin | New pin | Upstream version |
+|:--|:--|:--|:--|
+| `upstream/deepseek` | `2e39e70496aa02986ca6a820c5d497e816b69d7e` | `841f76d3c51966375ebed9b25512ebce4ac02079` | `@deepseek-ai/dsh-root@0.2.3-alpha.3` |
+| `upstream/plugins/files` | `da602d1a8f1b417b8a1d8d4059e0f4cb1c353524` | `da602d1a8f1b417b8a1d8d4059e0f4cb1c353524` (unchanged) | `dsh-at-file@0.7.0` |
+| `upstream/plugins/gen-ui` | `90c361787be188f4d463bb63ca1cb3518bfd2cd7` | `28c4509bdeb98aa1f173696cdf63b7ae2501d36b` | `@changfenhuang/dsh-genui@0.17.0` |
+| `upstream/plugins/memory` | `341968ba89e68056ac15e72f5888711d82b5ce2a` | `acbd5b6baadc3a45a3e7e26da59b82b83252139b` | `dsh-mnemon@0.5.59` |
+| `upstream/plugins/modlens` | `e42fc495c7366def4e3cb70040355d20c9c003c0` | `f5d3d0d626a8ebd5c7f3aadd240cd773353eb7c3` | `@liustack/modlens@3.27.6` |
+| `upstream/plugins/sidebar` | `2811573c9c0bad51d77db6c3c94d78f5aed8d38a` | `6e2d7f6dd48502b2a1559aeae82f1ac73826e1f4` | `dsh-better-sidebar@0.34.0-alpha.2` |
+| `upstream/plugins/terminal` | `0caaae2c2f9269b2c5a78bcf8819222af0c75881` | `f3f7e7ce5fda70cd3c61e3f37c65885297aa518e` | `@deepseek-harness-tui/dsh-tui@0.20.2` |
+| `upstream/plugins/workflow` | `0d26fc4cd018e8e045f107bf1f2feb9c4163c825` | `dbf27e87bc382b448c790f09cb0a90627cc9db9f` | `dsh-pstack@0.6.0-rc.2` |
+
+Notable upstream changes and the reconciliation outcome are recorded per
+repository in `PARITY.md` §7. Summary: `deepseek`, `terminal`, and `workflow`
+changed only in dropped/unported surface, host-integration, or additive
+features, so no decaf source change was needed; `modlens` likewise (its delta is
+the dropped attachment-id branch, host catalog re-sweep, and launcher pin);
+`gen-ui` carried five existing-capability fixes that were reconciled in
+`plugins/gen-ui/`; `sidebar` remains vendored-not-ported and only its pin
+moved.
 
 ## Refresh procedure
 

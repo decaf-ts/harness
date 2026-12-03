@@ -1,5 +1,9 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Adapter } from "@decaf-ts/core";
 import {
   SessionLogService,
 } from "../../../src/core/session/SessionLogService";
@@ -187,6 +191,52 @@ describe("SessionLogService (RAM adapter)", () => {
     expect(history.map((event) => event.seq)).toEqual([0, 1, 2, 3]);
   });
 
+  it("keeps sequences independent across interleaved sessions", async () => {
+    const first = await service.createSession({ title: "first" });
+    const second = await service.createSession({ title: "second" });
+    const firstId = first.sessionId;
+    const secondId = second.sessionId;
+
+    const firstA = await service.append(firstId, "user/message", {
+      id: "first-0",
+      role: "user",
+      content: "first 0",
+    });
+    const secondA = await service.append(secondId, "user/message", {
+      id: "second-0",
+      role: "user",
+      content: "second 0",
+    });
+    const secondB = await service.append(secondId, "user/message", {
+      id: "second-1",
+      role: "user",
+      content: "second 1",
+    });
+    const secondC = await service.append(secondId, "user/message", {
+      id: "second-2",
+      role: "user",
+      content: "second 2",
+    });
+    const firstB = await service.append(firstId, "user/message", {
+      id: "first-1",
+      role: "user",
+      content: "first 1",
+    });
+
+    expect(firstA.seq).toBe(0);
+    expect(secondA.seq).toBe(0);
+    expect(secondB.seq).toBe(1);
+    expect(secondC.seq).toBe(2);
+    expect(firstB.seq).toBe(1);
+
+    expect((await service.history(firstId)).map((event) => event.seq)).toEqual([
+      0, 1,
+    ]);
+    expect((await service.history(secondId)).map((event) => event.seq)).toEqual([
+      0, 1, 2,
+    ]);
+  });
+
   it("assigns unique contiguous sequences across concurrent appends", async () => {
     const session = await service.createSession();
     const sessionId = session.sessionId;
@@ -212,6 +262,46 @@ describe("SessionLogService (RAM adapter)", () => {
     );
     expect(history.map((event) => event.id)).toEqual(
       Array.from({ length: total }, (_, index) => `${sessionId}:${index}`)
+    );
+  });
+
+  it("does not advance the seq cache when persistence fails", async () => {
+    const session = await service.createSession();
+    const sessionId = session.sessionId;
+    const first = await service.append(sessionId, "user/message", {
+      id: "cache-0",
+      role: "user",
+      content: "cache 0",
+    });
+    expect(first.seq).toBe(0);
+
+    const events = (
+      service as unknown as {
+        events: { create: (...args: any[]) => Promise<SessionEvent> };
+      }
+    ).events;
+    const create = jest.spyOn(events, "create");
+    create.mockRejectedValueOnce(new Error("simulated persistence failure"));
+    try {
+      await expect(
+        service.append(sessionId, "user/message", {
+          id: "cache-1",
+          role: "user",
+          content: "cache 1",
+        })
+      ).rejects.toThrow();
+    } finally {
+      create.mockRestore();
+    }
+
+    const next = await service.append(sessionId, "user/message", {
+      id: "cache-2",
+      role: "user",
+      content: "cache 2",
+    });
+    expect(next.seq).toBe(1);
+    expect((await service.history(sessionId)).map((event) => event.seq)).toEqual(
+      [0, 1]
     );
   });
 
@@ -278,5 +368,89 @@ describe("SessionLogService (RAM adapter)", () => {
 
   it("exposes the configured adapter alias", () => {
     expect(service.adapterAlias).toContain("harness-sessions-test-");
+  });
+});
+
+describe("SessionLogService sequence recovery", () => {
+  const aliases: string[] = [];
+  const roots: string[] = [];
+
+  const trackAlias = (alias: string): string => {
+    aliases.push(alias);
+    return alias;
+  };
+
+  afterEach(async () => {
+    while (aliases.length) {
+      Adapter.unregister(aliases.pop()!);
+    }
+    while (roots.length) {
+      await rm(roots.pop()!, { recursive: true, force: true });
+    }
+  });
+
+  it("recovers the next seq from a shared RAM store on a cold service start", async () => {
+    const alias = trackAlias(`harness-session-ram-recovery-${randomUUID()}`);
+    const first = new SessionLogService();
+    await first.initialize({ adapter: "ram", alias });
+    const session = await first.createSession({ title: "ram recovery" });
+    const sessionId = session.sessionId;
+
+    for (let index = 0; index < 3; index += 1) {
+      const event = await first.append(sessionId, "user/message", {
+        id: `ram-recovery-${index}`,
+        role: "user",
+        content: `ram recovery ${index}`,
+      });
+      expect(event.seq).toBe(index);
+    }
+
+    const cold = new SessionLogService();
+    await cold.initialize({ adapter: "ram", alias });
+
+    const recovered = await cold.append(sessionId, "user/message", {
+      id: "ram-recovery-3",
+      role: "user",
+      content: "ram recovery 3",
+    });
+    expect(recovered.seq).toBe(3);
+    expect(recovered.id).toBe(`${sessionId}:3`);
+    expect((await cold.history(sessionId)).map((event) => event.seq)).toEqual([
+      0, 1, 2, 3,
+    ]);
+  });
+
+  it("recovers the next seq from a filesystem root after re-initialization", async () => {
+    const root = await mkdtemp(join(tmpdir(), "harness-session-fs-"));
+    roots.push(root);
+    const alias = trackAlias(`harness-session-fs-recovery-${randomUUID()}`);
+
+    const service = new SessionLogService();
+    await service.initialize({ adapter: "fs", root, alias });
+    const session = await service.createSession({ title: "fs recovery" });
+    const sessionId = session.sessionId;
+
+    for (let index = 0; index < 3; index += 1) {
+      const event = await service.append(sessionId, "user/message", {
+        id: `fs-recovery-${index}`,
+        role: "user",
+        content: `fs recovery ${index}`,
+      });
+      expect(event.seq).toBe(index);
+    }
+
+    await service.initialize({ adapter: "fs", root, alias });
+
+    const recovered = await service.append(sessionId, "user/message", {
+      id: "fs-recovery-3",
+      role: "user",
+      content: "fs recovery 3",
+    });
+    expect(recovered.seq).toBe(3);
+    expect(recovered.id).toBe(`${sessionId}:3`);
+    expect((await service.history(sessionId)).map((event) => event.seq)).toEqual(
+      [0, 1, 2, 3]
+    );
+    expect((await service.getSession(sessionId)).sessionId).toBe(sessionId);
   });
 });
