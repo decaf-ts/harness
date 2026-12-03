@@ -1,238 +1,272 @@
-# decaf-ts release order for the `@decaf-ts/harness` delivery
+# decaf-ts release order for the `@decaf-ts/harness` delivery (corrected)
 
-- **Issue:** SAA-2301 (`SAA-2299-release-order`), parent SAA-2299, ancestor SAA-1741.
-- **Pinned revisions:** umbrella `2d9b06c1ef614d14b86a5144dc5edbc212f30a55`, harness `37c4cd6ea8f2a4e74fdfa4f8b24d52eddb5415d7`.
-- **Scope:** produce the ordered `@decaf-ts/*` publish list (leaves first, `@decaf-ts/harness` last) for the
-  harness delivery. Read-only derivation — **nothing was published, pushed, committed, or branched.**
+- **Issue:** SAA-2308, parent SAA-1741. Supersedes the verdict in the SAA-2301 version of this document.
+- **Pinned revisions:** harness `cf7e064e2352d5708710299d25411dcaa116e2ea` (master, clean at the time of
+  analysis); umbrella submodules read at their committed `HEAD` (`for-angular` `471c3796`, `ui-decorators`
+  `a950e07`, `integrations` `a5d8f9e`, everything else as listed in §1).
+- **Scope:** the `@decaf-ts/*` publish set and dependency-correct order for the harness delivery, plus the
+  plugin-code provenance answer. **Nothing was published, pushed, branched, or opened as a PR.** The only
+  repository change is this document and the harness manifest pins in §5.
 
-## TL;DR — what actually needs a release
+## TL;DR — the previous "nothing needs releasing" verdict was wrong
 
-The harness transitively pulls **21 `@decaf-ts/*` workspace packages** (19 runtime, 2 build-only) plus
-`@decaf-ts/harness` itself. Every one of the 21 library packages is **already published on npm at a version
-that satisfies the harness's pin** (workspace HEAD version, or the older `for-couchdb@0.19.0` override), so
-for *this* delivery the only mandatory new publish is:
+The harness dependency closure is **21 library packages**. Three of them are **ahead of the published
+version and are required by the harness**, so the corrected publish set is five packages and the harness is
+still last:
 
-| Step | Package | Current (npm) | Target | Action |
-| ---- | ------- | ------------- | ------ | ------ |
-| 1 | `@decaf-ts/for-angular` | `0.15.4` published; harness consumes local `0.15.3` dist | `^0.15.4` (or a new `0.15.5` if the newer source is required) | **manifest fix**, not necessarily a new publish |
-| 2 | `@decaf-ts/harness` | **unpublished** | `0.1.0` | **first publish — must be last** |
+| Order | Package | Published now | Local committed HEAD | Target | Bump | Why it is in the set |
+| ----: | ------- | ------------- | -------------------- | ------ | ---- | -------------------- |
+| 1 | `@decaf-ts/ui-decorators` | `0.24.0` | `v0.24.0-2-ga950e07` | **`0.25.0`** | minor | New public `./plugin` export subpath (plugin API/decorators/slots). Absent from `0.24.0`. |
+| 2 | `@decaf-ts/integrations` | `0.16.6` | `v0.16.6-2-ga5d8f9e` | **`0.17.0`** | minor | New public backend-plugin contract exports in `./plugins`. Absent from `0.16.6`. |
+| 3 | `@decaf-ts/for-angular` | `0.15.4` | `v0.15.4-4-g471c3796` | **`0.15.5`** | patch | Additive `gen-ui` renderers (`schedule`/`gantt`/`social-post`) the harness gen-ui feature emits. Absent from `0.15.4`; also removes the `file:` pin blocker. |
+| 4 | `@decaf-ts/harness-plugin-sdk` | unpublished (404) | `0.1.0` workspace | **`0.1.0`** | first publish | Public authoring SDK; re-exports both new API subpaths. Not part of the harness tarball. |
+| 5 | `@decaf-ts/harness` | unpublished (404) | `0.1.0` | **`0.1.0`** | first publish | Delivery target; always last. |
 
-If the release is instead run as a full umbrella chain (because any library version is bumped), use the
-ordered chain in [§2](#2-ordered-release-chain). `@decaf-ts/harness` is always last.
+No other module in the 21-package closure falls into the "ahead-of-publish **and** required" class. In
+particular `logging`, `as-zod`, `crypto` are ahead of their tags but only by CI/README/dependency-metadata
+commits that the harness does not consume; `core`, `as-graph`, `for-nest`, etc. are exactly at their
+published tag.
 
-> The only blocking prerequisite in the harness manifests is the `@decaf-ts/for-angular` pin. Today it is
-> `file:../for-angular/dist/lib` in both `dependencies` and `overrides`; a published package cannot carry a
-> relative `file:` specifier, so the impl lane must pin a registry version (published `0.15.4` already exists)
-> or a freshly cut `0.15.5` before the harness can be published.
+Bump justification: `ui-decorators` and `integrations` add **new public API surface** (a new entrypoint and
+new exported contracts), which is a minor change under SemVer; every existing export is preserved. The
+`for-angular` change is purely additive inside the existing `./gen-ui` entrypoint (new renderer components,
+no existing export removed or changed), so it is a patch on the `0.15.x` line, matching that repo's
+`v0.15.1`–`v0.15.4` cadence. (If the team prefers strict pre-1.0 "feature = minor" for `for-angular` too, the
+only change is `0.15.5` → `0.16.0` and the range `^0.15.5` → `^0.16.0`; the chosen release target is
+`0.15.5`.)
 
-## 1. How the list was derived (tooling + evidence)
+## 1. Closure classification — every module in the harness dependency closure
 
-The umbrella is a multi-module workspace whose release tooling is order-driven by `.gitmodules`:
+Method (read-only, reproducible): for each package directory, `git describe --tags` and
+`git log --oneline <tag>..HEAD`; `npm view @decaf-ts/<pkg> dist-tags.latest`; download the published
+tarball and inspect its `exports` and built symbols; grep the harness for the import specifiers/symbols.
 
-1. **`.gitmodules` is the release-chain order.** `bin/modules.js` reads `.gitmodules`; the
-   `decaf utils release-chain` runner (`utils/src/release-chain/index.ts`) and
-   `.github/workflows/multi-module-release-chain.yaml` walk the registered submodules **in `.gitmodules`
-   order**, updating each dependent on a released package and rebuilding/republishing it. `harness` is
-   registered 39th of 40 — i.e. after everything it depends on.
-2. **`bin/bundle.js` / `bin/releases/bundles.json`** only cover the umbrella's aggregate `@decaf-ts/dist-*`
-   install bundles (dist-lite → dist-base → adapters → dist-angular). They are **not** harness dependencies
-   and are out of scope here.
-3. **Dependency closure + topological sort.** Starting from `harness/package.json`
-   (`dependencies` + `peerDependencies` + `optionalDependencies` + `devDependencies` + `overrides` concrete
-   pins), then following each module's own runtime edges (`dependencies` + `peerDependencies` +
-   `optionalDependencies` + concrete `overrides` pins), building the `@decaf-ts/*` DAG and Kahn-sorting it.
-   Ties are broken by `.gitmodules` index so the result matches the release-chain walk. The exact script is
-   in [§5](#5-derivation-script).
+Ownership categories: **(a)** unchanged / already satisfied; **(b)** ahead of publish but not consumed by the
+harness; **(c)** ahead of publish **and** required by the harness.
 
-Dependency edges used (trimmed to the closure; `A → B` means *A depends on B, publish B first*):
+| # | Package | Harness pin | npm latest | Local committed HEAD | Ahead of publish | Class |
+| -: | ------- | ----------- | ---------- | -------------------- | ---------------- | ----- |
+| 1 | `@decaf-ts/logging` | `0.30.3` | `0.30.3` | `v0.30.3-2-gdb07a6a` | 2 — CI/README only | (b) |
+| 2 | `@decaf-ts/utils` | `2.3.0` (dev) | `2.3.0` | `v2.3.0` | none | (a) |
+| 3 | `@decaf-ts/for-testing` | `1.4.0` (dev) | `1.4.0` | `v1.4.0` | none | (a) |
+| 4 | `@decaf-ts/decoration` | `0.20.2` | `0.20.2` | `v0.20.2` | none | (a) |
+| 5 | `@decaf-ts/decorator-validation` | `1.26.0` | `1.26.0` | `v1.26.0` | none | (a) |
+| 6 | `@decaf-ts/injectable-decorators` | `1.22.0` | `1.22.0` | `v1.22.0` | none | (a) |
+| 7 | `@decaf-ts/as-zod` | `1.17.1` (override) | `1.17.1` | `v1.17.1-1-g1dd7e81` | 1 — CI/README only | (b) |
+| 8 | `@decaf-ts/db-decorators` | `0.21.0` | `0.21.0` | `v0.21.0` | none | (a) |
+| 9 | `@decaf-ts/transactional-decorators` | `0.15.0` (override) | `0.15.0` | `v0.15.0` | none | (a) |
+| 10 | `@decaf-ts/core` | `^0.40.0` | `0.40.0` | `v0.40.0` | none | (a) |
+| 11 | `@decaf-ts/crypto` | `0.18.0` (override) | `0.18.0` | `v0.18.0-1-gca6979d` | 1 — dependency bump only | (b) |
+| 12 | `@decaf-ts/for-http` | `0.24.0` (override) | `0.24.0` | `v0.24.0` | none | (a) |
+| 13 | `@decaf-ts/ui-decorators` | `0.24.0` | `0.24.0` | `v0.24.0-2-ga950e07` | **2 — plugin API split** | **(c)** |
+| 14 | `@decaf-ts/for-couchdb` | `0.19.0` (override; workspace `0.19.2`) | `0.19.2` | `v0.19.2` | none | (a) |
+| 15 | `@decaf-ts/for-nano` | `^0.18.0` (override) | `0.18.1` | `v0.18.1` | none | (a) |
+| 16 | `@decaf-ts/for-typeorm` | `^0.18.1` (override) | `0.18.1` | `v0.18.1` | none | (a) |
+| 17 | `@decaf-ts/for-nest` | `0.20.0` | `0.20.0` | `v0.20.0` | none | (a) |
+| 18 | `@decaf-ts/styles` | `0.8.4` (override) | `0.8.4` | `v0.8.4` | none | (a) |
+| 19 | `@decaf-ts/integrations` | `0.16.6` | `0.16.6` | `v0.16.6-2-ga5d8f9e` | **2 — backend plugin contract (+ redis)** | **(c)** |
+| 20 | `@decaf-ts/as-graph` | `0.11.5` | `0.11.5` | `v0.11.5` | none | (a) |
+| 21 | `@decaf-ts/for-angular` | `file:../for-angular/dist/lib` | `0.15.4` | `v0.15.4-4-g471c3796` | **4 — gen-ui renderers** | **(c)** |
+| 22 | `@decaf-ts/harness` | — | unpublished (404) | `0.1.0` | delivery target | publish **(5)** |
+| 23 | `@decaf-ts/harness-plugin-sdk` | not a harness runtime dep | unpublished (404) | `0.1.0` | authoring SDK | publish **(4)** |
 
-```
-decoration
-decorator-validation → decoration
-as-zod               → decoration, decorator-validation
-injectable-decorators→ decoration, decorator-validation
-logging
-db-decorators        → decoration, decorator-validation, injectable-decorators, logging
-utils                → logging
-for-testing          → logging, utils
-transactional-decorators → db-decorators, decoration, decorator-validation, injectable-decorators, logging
-styles
-core                 → db-decorators, decoration, decorator-validation, injectable-decorators, logging, transactional-decorators
-crypto               → core, db-decorators, decoration, decorator-validation, injectable-decorators, logging
-for-http             → core, db-decorators, decoration, decorator-validation, injectable-decorators, logging, transactional-decorators
-for-couchdb          → core, db-decorators, decoration, decorator-validation, injectable-decorators, logging
-for-nano             → core, db-decorators, decoration, decorator-validation, for-couchdb, injectable-decorators, logging, transactional-decorators
-for-typeorm          → core, db-decorators, decoration, decorator-validation, injectable-decorators, logging, transactional-decorators
-ui-decorators        → core, db-decorators, decoration, decorator-validation, logging
-for-nest             → core, db-decorators, decoration, decorator-validation, for-http, injectable-decorators, logging, transactional-decorators
-integrations         → as-zod, core, crypto, db-decorators, decoration, decorator-validation, for-http,
-                       for-nano, for-nest, injectable-decorators, logging, transactional-decorators, ui-decorators
-as-graph             → as-zod, core, crypto, db-decorators, decoration, decorator-validation, for-http,
-                       for-nest, for-typeorm, injectable-decorators, integrations, logging, ui-decorators
-for-angular          → as-graph, core, db-decorators, decoration, decorator-validation, for-http,
-                       injectable-decorators, logging, styles, transactional-decorators, ui-decorators
-harness              → (all of the above)
-```
+Working-tree caveat: the umbrella currently has uncommitted dependency-range drift in several submodules
+(e.g. `as-graph`, `core`, `crypto`, `for-angular`) from the concurrent SAA-1741 lane. Those are **not**
+committed releases and are not part of this verdict; the table uses each submodule's committed `HEAD`.
 
-## 2. Ordered release chain
+## 2. Concrete evidence for the three (c) modules
 
-One valid, dependency-correct topological order. Steps 1–21 are leaf-to-root; `@decaf-ts/harness` is last.
-Packages that are only harness `devDependencies` are marked **build-only** (needed to build/test the
-harness, not installed by harness consumers). "Current" is the npm `latest`; "Target" is the workspace HEAD
-version. All targets are published today, so the **Release action** column shows the one-line truth.
+### 2.1 `@decaf-ts/ui-decorators` — `0.24.0` → `0.25.0`
 
-| Step | Package | Current (npm) | Target (workspace) | Role | Release action |
-| ---: | ------- | ------------- | ------------------ | ---- | -------------- |
-| 1 | `@decaf-ts/logging` | 0.30.3 | 0.30.3 | runtime | skip — published |
-| 2 | `@decaf-ts/utils` | 2.3.0 | 2.3.0 | build-only | skip — published |
-| 3 | `@decaf-ts/for-testing` | 1.4.0 | 1.4.0 | build-only | skip — published |
-| 4 | `@decaf-ts/decoration` | 0.20.2 | 0.20.2 | runtime | skip — published |
-| 5 | `@decaf-ts/decorator-validation` | 1.26.0 | 1.26.0 | runtime | skip — published |
-| 6 | `@decaf-ts/injectable-decorators` | 1.22.0 | 1.22.0 | runtime | skip — published |
-| 7 | `@decaf-ts/as-zod` | 1.17.1 | 1.17.1 | runtime (override) | skip — published |
-| 8 | `@decaf-ts/db-decorators` | 0.21.0 | 0.21.0 | runtime | skip — published |
-| 9 | `@decaf-ts/transactional-decorators` | 0.15.0 | 0.15.0 | runtime (override) | skip — published |
-| 10 | `@decaf-ts/core` | 0.40.0 | 0.40.0 | runtime | skip — published |
-| 11 | `@decaf-ts/crypto` | 0.18.0 | 0.18.0 | runtime (override) | skip — published |
-| 12 | `@decaf-ts/for-http` | 0.24.0 | 0.24.0 | runtime (override) | skip — published |
-| 13 | `@decaf-ts/ui-decorators` | 0.24.0 | 0.24.0 | runtime | skip — published |
-| 14 | `@decaf-ts/for-couchdb` | 0.19.2 | 0.19.2 (override pins 0.19.0) | runtime (override) | skip — both published¹ |
-| 15 | `@decaf-ts/for-nano` | 0.18.1 | 0.18.1 | runtime (override) | skip — published |
-| 16 | `@decaf-ts/for-typeorm` | 0.18.1 | 0.18.1 | runtime (override) | skip — published |
-| 17 | `@decaf-ts/for-nest` | 0.20.0 | 0.20.0 | runtime | skip — published |
-| 18 | `@decaf-ts/styles` | 0.8.4 | 0.8.4 | runtime (override) | skip — published |
-| 19 | `@decaf-ts/integrations` | 0.16.6 | 0.16.6 | runtime | skip — published |
-| 20 | `@decaf-ts/as-graph` | 0.11.5 | 0.11.5 | runtime | skip — published |
-| 21 | `@decaf-ts/for-angular` | 0.15.4 | 0.15.4 (source `v0.15.4+4`, dist 0.15.3) | runtime | **fix the `file:` pin**; publish `0.15.5` only if the newer source is required |
-| 22 | **`@decaf-ts/harness`** | **unpublished (404)** | **0.1.0** | delivery | **publish last** |
+- Local `master` is **2 commits past the `v0.24.0` tag**, ending at `a950e07 "SAA-2210 phase 1: plugin API
+  split"`. That commit adds `src/plugin/{constants,decorators,define,errors,index,manifest,types}.ts` and the
+  `"./plugin"` entry in `package.json#exports` (+2,313 lines).
+- The published `0.24.0` tarball's `exports` keys are only `"."` and `"./user-requests"`; there is no
+  `lib/esm/plugin` directory. The `./plugin` subpath **does not resolve** against npm `0.24.0`.
+- The harness consumes it heavily: **52** import specifiers for `@decaf-ts/ui-decorators/plugin` across
+  `src/`, `plugins/*`, and `harness-plugin-sdk/` (e.g. `src/plugins/contributions/ContributionRegistry.ts`,
+  `plugins/gen-ui/src/shared/models/genui-settings.model.ts`, `harness-plugin-sdk/src/index.ts`). Imported
+  symbols include `PLUGIN_API_VERSION`, `@panel`/`@page`/`@flow`/`@theme`/`@locale`, `collectPluginContributions`,
+  `definePlugin`/`defineBundle`, `PluginContribution`, `PanelContribution`, `LocaleNamespaceContribution`,
+  `ThemeContribution`, `PluginError`.
 
-¹ `harness/package.json` `overrides` pin `@decaf-ts/for-couchdb` to `0.19.0` while workspace HEAD is `0.19.2`;
-both are published, so no release is forced. Bumping the override to `0.19.2` is an optional harness manifest
-change (impl lane), not a release-order dependency.
+### 2.2 `@decaf-ts/integrations` — `0.16.6` → `0.17.0`
 
-Independent nodes that may be reordered among themselves without violating the DAG:
-`logging`, `utils`, `for-testing`, `decoration`, `decorator-validation`, `injectable-decorators`, `as-zod`,
-`styles` (each has a strict constraint only against its own dependencies/consumers). The list above keeps the
-`.gitmodules` tie-break, so it is also the order the multi-module release-chain will walk.
+- Local `master` is **2 commits past `v0.16.6`**, ending at `a5d8f9e "SAA-2210 phase 1: plugin API split"`.
+  It adds `src/plugins/harness.ts` (670 lines, the backend-plugin manifest/context/host contract) and
+  re-exports it from `src/plugins/index.ts`.
+- The published `0.16.6` **does** have a `./plugins` subpath, but that is the older BI-dashboard embed
+  surface (`contract`, `kibana`, `superset`). Symbols the harness needs —
+  `isBackendPluginContribution`, `isBackendPluginManifestEntry`, `BACKEND_PLUGIN_API_VERSION`,
+  `BackendPluginContext`, `BackendPluginManifestEntry` — are **absent** from the published `lib/`.
+- `harness-plugin-sdk/src/backend.ts` imports the guards from `@decaf-ts/integrations/plugins`; the SDK is
+  the public authoring surface for plugin manifests.
 
-## 3. Why each package is included / excluded
+### 2.3 `@decaf-ts/for-angular` — `0.15.4` → `0.15.5`
 
-**Included** — reachable from `harness/package.json` as a runtime dependency, a concrete override pin, or a
-build-time (dev) dependency:
+- Local `master` is **4 commits past `v0.15.4`** (`471c3796`), including `7413bafb "SAA-2210 phase 10b:
+  for-angular gen-ui additive renderers"` and `8eac5b92 "SAA-2265: bound gen-ui axis ticks and validate
+  event colours"`. The diff adds `src/gen-ui/components/renderers/{genui-schedule,genui-gantt,genui-social-post}`,
+  `src/gen-ui/schedule-data.ts`, `src/gen-ui/social-text.ts`, `src/gen-ui/i18n/`, and exports them from
+  `src/gen-ui/index.ts`.
+- Published `0.15.4`'s `gen-ui` entry has none of `GenuiScheduleComponent`, `GenuiGanttComponent`,
+  `GenuiSocialPostComponent`, `repairSchedule`, or `generateAxisTicks`.
+- The harness's `plugins/gen-ui` server side **emits** those kinds: `src/shared/genui/spec.ts` defines
+  `GenuiSchedule`/`GenuiGantt`, and `src/shared/genui/guard.ts` repairs `case 'schedule': case 'gantt'`.
+  `plugins/gen-ui/README.md` and the harness `README.md`/`workdocs/5-HowToUse.md` state that the browser
+  renderer ships separately as `@decaf-ts/for-angular/gen-ui`. So rendering the delivered gen-ui output
+  requires the renderers that only exist after `v0.15.4`.
+- The harness pins `for-angular` to `file:../for-angular/dist/lib`. That local Angular build reports
+  `version: 0.15.3` in its `package.json` yet its `fesm2022/...gen-ui.mjs` contains the post-`v0.15.4`
+  renderers. It is an unpublishable local artifact, so the pin is a hard publish blocker independent of the
+  renderer gap.
 
-- **Runtime (19):** `as-graph`, `core`, `db-decorators`, `decoration`, `decorator-validation`, `for-angular`,
-  `for-nest`, `injectable-decorators`, `integrations`, `logging`, `ui-decorators` (direct harness deps) plus
-  their transitive runtime edges `as-zod`, `crypto`, `for-couchdb`, `for-http`, `for-nano`, `for-typeorm`,
-  `styles`, `transactional-decorators` (also pinned in `overrides`).
-- **Build-only (2):** `utils` (`2.3.0`) and `for-testing` (`1.4.0`) are harness `devDependencies` — required
-  to build/test the harness, but not installed by consumers. Both are published, so no release is forced.
-- **`@decaf-ts/harness` (1):** the delivery target; not yet on npm, so it is the one package that must be
-  published.
+## 3. Dependency-correct publish order and exact commands
 
-**Excluded** — present in the umbrella but not in the harness closure:
-
-- `@decaf-ts/for-pouch`, `for-drizzle`, `for-fabric`(→`fabric-weaver`), `for-express`, `for-os`, `for-react`,
-  `for-react-native`, `for-nextjs`, `demo`, `web-page`, `docaf`, `scheduler`, `as-infra`, `with-ai`,
-  `reusable-actions`, `ts-template`: no runtime/dev/override path from the harness.
-- `@decaf-ts/cli`: only a **devDependency of some adapters** (e.g. `for-nest`), not of the harness and not on
-  any runtime edge — excluded. (`for-fabric` and `@decaf-ts/fabric-weaver` enter only through `for-nest`'s
-  devDependencies, so they are excluded for the same reason; their workspace HEAD is ahead of npm and would
-  need their own release only if the adapter test suites are republished.)
-- The umbrella aggregate `@decaf-ts/dist-*` bundles: generated by `bin/bundle.js` for convenience installs,
-  not harness dependencies.
-- Harness **plugins** `@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}` are `private: true`
-  workspaces built into the harness (`build:plugins`, `files: [lib, dist, skills]`); they ship **inside**
-  `@decaf-ts/harness`, so they get no separate npm release.
-- `@decaf-ts/harness-plugin-sdk` (moved inside `harness/` by this delivery) is **not published** and is not a
-  harness runtime dependency. If it stays a distinct `@decaf-ts/harness-plugin-sdk` package for external
-  plugin authors (the skills import that name), publish it at `0.1.0` **before** `@decaf-ts/harness`.
-
-## 4. Release execution notes
-
-1. Land the harness manifest fix: replace `@decaf-ts/for-angular: file:../for-angular/dist/lib` in **both**
-   `dependencies` and `overrides` with a registry version. Prefer `^0.15.4` (already published) unless parity
-   requires the unreleased `v0.15.4+4` source, in which case cut and publish `0.15.5` first.
-2. Optional: bump the `@decaf-ts/for-couchdb` override `0.19.0 → 0.19.2` for consistency with workspace HEAD.
-3. Publish the changed library packages in a valid order from §2 (none today), then **`@decaf-ts/harness` last**.
-4. Re-run the aggregate `@decaf-ts/dist-*` bundles only if the umbrella itself is being released; they are not
-   a harness prerequisite.
-5. Out-of-scope working-tree drift observed (foreign, not introduced here; do not revert, do not treat as
-   release items): `as-graph` (uncommitted dependency-range bumps, still `0.11.5`) and `for-angular`
-   (uncommitted `package.json` dep/license bumps, `v0.15.4+4`). Submodule pointer bumps are SAA-2210/foreign.
-
-## 5. Derivation script
-
-Run from the umbrella root: `python3 release-order.py` (reads `.gitmodules` + workspace manifests, prints the
-table in §2 and the npm comparison). It only GETs `registry.npmjs.org`; it never mutates a registry.
-
-```python
-#!/usr/bin/env python3
-import json, os, re, sys, urllib.request
-ROOT = os.getcwd(); HARNESS = "harness"
-def load(p):
-    with open(os.path.join(ROOT, p)) as f: return json.load(f)
-NAME2DIR, META = {}, {}
-for d in os.listdir(ROOT):
-    fp = os.path.join(ROOT, d, "package.json")
-    if not os.path.exists(fp): continue
-    try: p = load(os.path.join(d, "package.json"))
-    except Exception: continue
-    n = p.get("name")
-    if n and n.startswith("@decaf-ts/"): NAME2DIR.setdefault(n, d); META[n] = p
-pos, order = {}, 0
-for m in re.finditer(r'\[submodule "([^"]+)"\]\s*\n\s*path = ([^\n]+)', open(os.path.join(ROOT, ".gitmodules")).read()):
-    pos[m.group(2).strip()] = order; order += 1
-def fpos(n): return pos.get(NAME2DIR.get(n, ""), 9999)
-def runtime_deps(p):
-    ds = {k for s in ("dependencies","peerDependencies","optionalDependencies") for k in (p.get(s) or {}) if k.startswith("@decaf-ts/")}
-    for k, v in (p.get("overrides") or {}).items():
-        if isinstance(k, str) and k.startswith("@decaf-ts/") and isinstance(v, str) and not v.startswith("$"): ds.add(k)
-    return ds
-h = load(os.path.join(HARNESS, "package.json"))
-seed = {k for s in ("dependencies","devDependencies","peerDependencies","optionalDependencies") for k in (h.get(s) or {}) if k.startswith("@decaf-ts/")}
-seed |= {k for k, v in (h.get("overrides") or {}).items() if k.startswith("@decaf-ts/") and isinstance(v, str) and not v.startswith("$")}
-closure, stack = set(), list(seed)
-while stack:
-    name = stack.pop()
-    if name in closure or name not in NAME2DIR: continue
-    closure.add(name)
-    stack.extend(d for d in runtime_deps(META[name]) if d not in closure)
-deps = {n: {d for d in runtime_deps(META[n]) if d in closure} for n in closure}
-remaining, ordered = set(closure), []
-while remaining:
-    ready = [n for n in remaining if all(d in ordered for d in deps[n])]
-    if not ready: sys.exit("cycle: %s" % sorted(remaining))
-    ready.sort(key=lambda n: (fpos(n), n)); n = ready[0]; ordered.append(n); remaining.remove(n)
-def npm_latest(name):
-    try:
-        with urllib.request.urlopen("https://registry.npmjs.org/" + name.replace("/", "%2F"), timeout=20) as r:
-            return json.load(r).get("dist-tags", {}).get("latest", "?")
-    except Exception as e: return "ERR(%s)" % e
-for i, n in enumerate(ordered, 1):
-    print("%-3d %-40s target=%-9s npm=%-11s" % (i, n, META[n].get("version", "?"), npm_latest(n)))
-print("%-3d %-40s target=%-9s npm=%-11s" % (len(ordered)+1, "@decaf-ts/harness", h.get("version"), npm_latest("@decaf-ts/harness")))
-```
-
-Cross-check with the repo tooling:
+Order respects the real dependency edges: `integrations → ui-decorators`; `for-angular → ui-decorators`;
+`harness-plugin-sdk → ui-decorators + integrations`; `harness` uses all three. `as-graph` and the rest of the
+closure do **not** need republishing for the harness: the harness root `overrides` already force the new
+`ui-decorators`/`integrations` versions across the whole transitive tree.
 
 ```bash
-# release-chain order source (bin/modules.js parses this file; the chain walks it in order)
-grep -n 'path = harness\|path = for-angular\|path = as-graph' .gitmodules
-# aggregate bundle order (not harness deps)
-node -e "console.log(Object.keys(require('./bin/releases/bundles.json')).join(' -> '))"
-# registry comparison (read-only)
-for p in logging utils for-testing decoration decorator-validation injectable-decorators as-zod \
-         db-decorators transactional-decorators core crypto for-http ui-decorators for-couchdb \
-         for-nano for-typeorm for-nest styles integrations as-graph for-angular; do
-  npm view "@decaf-ts/$p" version; done
-npm view @decaf-ts/harness version 2>&1 | head -1   # E404 → unpublished
+# 0. prep: on each repo's master, after review/publish authorization.
+# Each `npm run release` (= tag-release) bumps package.json, commits, tags, pushes,
+# creates the GitHub release, and publish-on-release runs `npm publish`.
+
+# 1. ui-decorators 0.24.0 -> 0.25.0  (must be before integrations / for-angular / SDK)
+(cd decaf-ts/ui-decorators && git checkout master && git pull)
+(cd decaf-ts/ui-decorators && npm run release -- minor "SAA-2308 plugin API split")
+
+# 2. integrations 0.16.6 -> 0.17.0  (before for-angular / SDK)
+(cd decaf-ts/integrations && git checkout master && git pull)
+(cd decaf-ts/integrations && npm run release -- minor "SAA-2308 backend plugin contract")
+
+# 3. for-angular 0.15.4 -> 0.15.5  (before harness; harness now pins ^0.15.5)
+(cd decaf-ts/for-angular && git checkout master && git pull)
+(cd decaf-ts/for-angular && npm run release -- patch "SAA-2308 gen-ui additive renderers")
+
+# 4. harness-plugin-sdk 0.1.0 (first publish; nested workspace in the harness repo,
+#    NOT auto-published by the harness root publish-on-release)
+(cd decaf-ts/harness && npm --workspace @decaf-ts/harness-plugin-sdk run prepare-release)
+(cd decaf-ts/harness && npm --workspace @decaf-ts/harness-plugin-sdk publish --access public)
+
+# 5. harness 0.1.0 (always last)
+(cd decaf-ts/harness && git checkout master && git pull)
+(cd decaf-ts/harness && npm run release -- v0.1.0 "SAA-2308 initial harness release")
 ```
 
-## 6. Proof: nothing published / pushed / committed
+After step 3 (and again after step 5) regenerate the harness lockfile with `npm install` and commit the
+result in the release commit; the current harness lock was already stale relative to `package.json` before
+this change (it did not list the `harness-plugin-sdk` workspace), so it could not be validated against
+unpublished versions here.
 
-- No `npm publish`, `npm version`, `tag-release`, or `git push` was executed. The document was derived with
-  read-only `npm view` / `registry.npmjs.org` GETs and local `package.json` reads.
-- Umbrella HEAD and harness HEAD are unchanged from the pinned revisions
-  (`2d9b06c…` / `37c4cd6…`); no commits were made in either repo by this task.
-- The only working-tree change from this task is this file (`harness/workdocs/release-order.md`); the CTO
-  lands the single final commit.
+`for-angular`'s own `package.json` version bump is performed by `tag-release`; no manual submodule
+`package.json` edit of the version field is required to make the release executable.
+
+## 4. Plugin-code provenance — where the plugin code comes from
+
+### 4.1 `@decaf-ts/ui-decorators/plugin` (new in the 0.25.0 target)
+
+The standalone, DOM-free **front-end plugin API**: API version constants (`PLUGIN_API_VERSION = 2`,
+`SUPPORTED_PLUGIN_API_VERSIONS`), contribution kinds (`panel`, `page`, `flow`, `theme`, `locale`),
+capabilities, panel/slot vocabulary (`PANEL_LAYERS`, `PANEL_WIDTH_PRESETS`, `PANEL_POINTER_EVENTS`), the
+contribution decorators (`@panel`, `@page`, `@flow`, `@theme`, `@locale`) and collectors
+(`collectPluginContributions`, `getPluginContributions`, `isPluginDecorated`), the `definePlugin`/
+`defineBundle` helpers, the `PluginError`/`PluginManifestError` hierarchy, `parsePluginManifest`/
+`isPluginManifest`, and the contribution types (`PluginContribution`, `PanelContribution`,
+`PageContribution`, `FlowStepContribution`, `ThemeContribution`, `LocaleNamespaceContribution`,
+`PluginContext`, `PluginDefinition`, `PluginBundle`). It imports no Angular or DOM APIs.
+
+### 4.2 `@decaf-ts/integrations/plugins` (new exports in the 0.17.0 target)
+
+The existing BI embed surface (`contract`, `kibana`, `superset`) plus the **backend plugin harness
+contract**: `BACKEND_PLUGIN_API_VERSION = 2`, `BACKEND_PLUGIN_TRUST_MODEL = "process"`, backend
+capabilities/states/contribution-kinds, `BackendPluginManifestEntry`, `BackendPluginManifest`,
+`BackendPluginDescriptor`, `BackendPluginContribution`, `BackendPluginContext`, `BackendPluginEventBus`,
+`BackendPluginHost`, `BackendPluginInstaller`, and the guards `isBackendPluginContribution` /
+`isBackendPluginManifestEntry`. Pure contract code with no imports of its own.
+
+### 4.3 `@decaf-ts/harness-plugin-sdk`
+
+The public authoring SDK at `harness/harness-plugin-sdk` (`@decaf-ts/harness-plugin-sdk@0.1.0`, **not**
+`private`). It has no harness-runtime dependency; it depends only on the two API packages above. Exports:
+`"."` (re-exports `@decaf-ts/ui-decorators/plugin` plus `definePlugin`/`defineBundle`), `"./shared"`
+(contribution models), `"./testing"` (mock plugin context + assertions), `"./backend"` (re-exports
+`@decaf-ts/integrations/plugins`). It is imported by the published docs/skills and its own tests — not by the
+harness runtime and not by the six shipped plugins. Because the harness tarball's `files` are
+`lib`, `dist`, `skills`, publishing the harness alone does not ship the SDK, so the SDK **must** be its own
+standalone publish (`0.1.0`) if external authors are expected to install it.
+
+### 4.4 The six harness plugins
+
+They live at `harness/plugins/{files,gen-ui,memory,modlens,terminal,workflow}` as npm-workspace packages with
+`private: true`: `@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`. Their source imports the
+published API subpaths directly (`@decaf-ts/ui-decorators/plugin`, `@decaf-ts/integrations/plugins`), not the
+SDK. `npm run build:plugins` builds each to `plugins/*/lib` (ESM entry `lib/esm/index.js`, matching each
+package's `decaf.harness.plugin` v2 manifest). They are private, so they get no independent npm release and
+no independent version.
+
+Packaging nuance (verified with `npm pack --dry-run`): the harness tarball (`files: lib, dist, skills`)
+carries the compiled **client** UI under `dist/client` but does **not** contain `plugins/*` or
+`harness-plugin-sdk` as package directories. At runtime the harness discovers plugins by package name from
+`plugins.roots`, `process.cwd()/node_modules`, and `~/.decaf-harness/plugins`. So "no separate publish" is
+correct, but "physically bundled inside the `@decaf-ts/harness` npm tarball" is only true for the client UI;
+the server plugin workspaces must be present in the deployment (repo/Docker/managed plugin root) or added to
+the harness package. This is a packaging note, not a release-order item.
+
+### 4.5 How the workspace resolution masks the missing published versions
+
+The harness builds and tests today because module resolution points at local workspace code, not the registry:
+
+- `@decaf-ts/ui-decorators` and `@decaf-ts/integrations` resolve to the umbrella submodule working trees,
+  whose `package.json#exports` already include `./plugin` / the new `./plugins` exports.
+- `@decaf-ts/for-angular` resolves through `file:../for-angular/dist/lib`, a local Angular build that already
+  contains the post-`v0.15.4` gen-ui renderers (while mislabelling itself `0.15.3`).
+
+A clean registry install would therefore fail in three different ways: `@decaf-ts/ui-decorators/plugin` would
+not resolve at all against `0.24.0`; `@decaf-ts/integrations/plugins` would resolve but miss the backend
+guards in `0.16.6`; and `@decaf-ts/for-angular/gen-ui@0.15.4` would lack the new renderers. That masking is
+exactly why the earlier read-only pass ("all pins are satisfied") reached the wrong verdict.
+
+## 5. Harness manifest corrections applied
+
+Applied in the same harness commit as this document (single commit on `master`, no push, no branch/PR):
+
+| File | Key | Before | After |
+| ---- | --- | ------ | ----- |
+| `package.json` | `dependencies` + `overrides` `@decaf-ts/for-angular` | `file:../for-angular/dist/lib` | `^0.15.5` |
+| `package.json` | `dependencies` + `overrides` `@decaf-ts/integrations` | `0.16.6` | `0.17.0` |
+| `package.json` | `dependencies` + `overrides` `@decaf-ts/ui-decorators` | `0.24.0` | `0.25.0` |
+| `harness-plugin-sdk/package.json` | `dependencies` `@decaf-ts/integrations` / `@decaf-ts/ui-decorators` | `^0.16.6` / `^0.24.0` | `^0.17.0` / `^0.25.0` |
+| `plugins/{files,gen-ui,memory,modlens,terminal,workflow}/package.json` | `dependencies` `@decaf-ts/ui-decorators` | `0.24.0` | `0.25.0` |
+
+`@decaf-ts/harness` stays `0.1.0` and is published last. `for-angular`'s target range is `^0.15.5`
+(`>=0.15.5 <0.16.0` under pre-1.0 caret semantics). The exact `ui-decorators`/`integrations` pins are
+`0.25.0` / `0.17.0`.
+
+## 6. What was NOT done
+
+- No `npm publish`, `npm version`, `tag-release`, `git push`, branch, or pull request was executed.
+  Publishing is a governed external action and is still pending authorization.
+- No submodule source or `package.json` was modified; the release tooling performs the version bump at
+  publish time.
+- `harness/upstream/**` was not touched (`git -C upstream/deepseek status --porcelain` empty; harness
+  `git status --short upstream` empty).
+- Single-final-gate: only tests were run for verification (no new QA/docs/security round).
+
+## 7. Verification commands used
+
+```bash
+# ahead-of-publish checks (per module)
+(cd decaf-ts/<module> && git describe --tags && git log --oneline <tag>..HEAD && git diff --stat <tag>..HEAD)
+npm view @decaf-ts/<module> dist-tags.latest
+
+# published-subpath checks (tarball, read-only)
+npm pack @decaf-ts/ui-decorators@0.24.0 @decaf-ts/integrations@0.16.6 @decaf-ts/for-angular@0.15.4
+# then inspect package/lib/esm and package.json#exports in the unpacked tarballs
+
+# harness usage evidence
+grep -rn "@decaf-ts/ui-decorators/plugin" harness/{src,plugins,harness-plugin-sdk}
+grep -rn "@decaf-ts/integrations/plugins" harness/{src,plugins,harness-plugin-sdk}
+grep -rn "case 'schedule'\|case 'gantt'" harness/plugins/gen-ui/src/shared/genui/guard.ts
+```

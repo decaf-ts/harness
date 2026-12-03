@@ -114,7 +114,7 @@
     "@decaf-ts/decorator-validation": "1.26.0",
     "@decaf-ts/for-nest": "0.20.0",
     "@decaf-ts/logging": "0.30.3",
-    "@decaf-ts/ui-decorators": "0.24.0",
+    "@decaf-ts/ui-decorators": "0.25.0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
   },
