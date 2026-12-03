@@ -9,6 +9,10 @@ import type {
   PluginContributionOfKind,
   ThemeContribution,
 } from "@decaf-ts/ui-decorators/plugin";
+import type {
+  LlmProviderContribution,
+  LlmProviderDescriptor,
+} from "../../core/llm/decorators.js";
 import type { EventBus } from "../../core/events/EventBus.js";
 
 export const PLUGIN_CATALOG_CHANNEL = "plugin.catalog";
@@ -20,6 +24,7 @@ export interface ContributionCatalog {
   flow: FlowStepContribution[];
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
+  llmProviders: LlmProviderDescriptor[];
 }
 
 export interface ContributionCatalogChangeIds {
@@ -65,8 +70,20 @@ function ordered(contributions: PluginContribution[]): PluginContribution[] {
   });
 }
 
+function publicLlmProvider(
+  contribution: LlmProviderContribution
+): LlmProviderDescriptor {
+  const { service, ...descriptor } = contribution;
+  void service;
+  return {
+    ...descriptor,
+    models: [...descriptor.models],
+  };
+}
+
 export class ContributionRegistry {
   private readonly entries = new Map<string, ContributionEntry>();
+  private readonly llmProviderEntries = new Map<string, LlmProviderContribution>();
   private revision = 0;
   private lastChange?: ContributionCatalogChange;
 
@@ -122,6 +139,71 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  registerLlmProvider(
+    contribution: LlmProviderContribution,
+    options: ContributionRegistrationOptions = {}
+  ): () => void {
+    if (!contribution || typeof contribution !== "object") {
+      throw new Error("An LLM provider contribution object is required");
+    }
+    const id = typeof contribution.id === "string" ? contribution.id.trim() : "";
+    if (!id) {
+      throw new Error("An LLM provider contribution requires a non-empty id");
+    }
+    if (!Array.isArray(contribution.models) || !contribution.models.length) {
+      throw new Error(
+        `LLM provider contribution "${id}" requires at least one model`
+      );
+    }
+    const normalized: LlmProviderContribution = {
+      ...contribution,
+      id,
+      models: [...new Set(contribution.models)],
+      ...(contribution.pluginId
+        ? {}
+        : options.pluginId
+        ? { pluginId: options.pluginId }
+        : {}),
+    };
+    const existing = this.llmProviderEntries.get(id);
+    if (
+      existing &&
+      existing.pluginId === normalized.pluginId &&
+      JSON.stringify(publicLlmProvider(existing)) ===
+        JSON.stringify(publicLlmProvider(normalized))
+    ) {
+      return () => undefined;
+    }
+    const key = `llm-provider:${id}`;
+    this.llmProviderEntries.set(id, normalized);
+    if (existing) {
+      this.publish([], [key], []);
+    } else {
+      this.publish([key], [], []);
+    }
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.llmProviderEntries.get(id) !== normalized) return;
+      if (existing) this.llmProviderEntries.set(id, existing);
+      else this.llmProviderEntries.delete(id);
+      this.publish([], [], [key]);
+    };
+  }
+
+  llmProviders(pluginId?: string): LlmProviderDescriptor[] {
+    return [...this.llmProviderEntries.values()]
+      .filter((entry) => !pluginId || entry.pluginId === pluginId)
+      .sort((left, right) => {
+        const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
+        const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
+        if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+        return left.id.localeCompare(right.id);
+      })
+      .map(publicLlmProvider);
+  }
+
   contributions(pluginId?: string): PluginContribution[] {
     const list = [...this.entries.values()]
       .filter((entry) => !pluginId || entry.pluginId === pluginId)
@@ -156,6 +238,7 @@ export class ContributionRegistry {
       locales: list.filter(
         (entry): entry is LocaleNamespaceContribution => entry.kind === "locale"
       ),
+      llmProviders: this.llmProviders(),
     };
   }
 
@@ -167,10 +250,14 @@ export class ContributionRegistry {
   }
 
   clear(): void {
-    if (this.entries.size === 0) return;
     const removed = [...this.entries.keys()];
+    const removedProviders = [...this.llmProviderEntries.keys()].map(
+      (id) => `llm-provider:${id}`
+    );
+    if (!removed.length && !removedProviders.length) return;
     this.entries.clear();
-    this.publish(removed, [], []);
+    this.llmProviderEntries.clear();
+    this.publish([...removed, ...removedProviders], [], []);
   }
 
   dispose(): void {

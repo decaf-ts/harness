@@ -19,7 +19,9 @@ import { LlmServiceError } from "../errors.js";
  * @typedef LlmProvider
  * @category Llm
  */
-export type LlmProvider = "deepseek" | "mock";
+export type BuiltinLlmProvider = "deepseek" | "mock";
+
+export type LlmProvider = BuiltinLlmProvider | (string & {});
 
 /**
  * @description Normalized reason a completion stopped
@@ -359,9 +361,10 @@ export const LLM_STREAM_CHANNEL = "llm/stream";
  * @const DEFAULT_LLM_BASE_URLS
  * @category Llm
  */
-export const DEFAULT_LLM_BASE_URLS: Record<LlmProvider, string> = {
+export const DEFAULT_LLM_BASE_URLS: Record<string, string> = {
   deepseek: "https://api.deepseek.com",
   mock: "mock://llm",
+  openai: "https://api.openai.com/v1",
 };
 
 /**
@@ -371,9 +374,22 @@ export const DEFAULT_LLM_BASE_URLS: Record<LlmProvider, string> = {
  * @const DEFAULT_LLM_MODELS
  * @category Llm
  */
-export const DEFAULT_LLM_MODELS: Record<LlmProvider, string> = {
+export const DEFAULT_LLM_MODELS: Record<string, string> = {
   deepseek: "deepseek-chat",
   mock: "mock-model",
+  openai: "gpt-5-mini",
+};
+
+/**
+ * @description Environment variable consulted for a provider API key
+ * @summary Used as the last fallback by {@link resolveLlmConfig} so each
+ * provider reads the conventional variable instead of a single hard-coded one.
+ * @const DEFAULT_LLM_API_KEY_ENV
+ * @category Llm
+ */
+export const DEFAULT_LLM_API_KEY_ENV: Record<string, string> = {
+  deepseek: "DEEPSEEK_API_KEY",
+  openai: "OPENAI_API_KEY",
 };
 
 /**
@@ -413,7 +429,9 @@ function envNumber(value: unknown): number | undefined {
 }
 
 function envProvider(value: unknown): LlmProvider | undefined {
-  return value === "deepseek" || value === "mock" ? value : undefined;
+  return typeof value === "string" && value.trim().length
+    ? value.trim()
+    : undefined;
 }
 
 /**
@@ -486,17 +504,19 @@ export function resolveLlmConfig(
       envString(explicit?.baseUrl) ??
       envString(harness?.baseUrl) ??
       envString(legacy?.baseUrl) ??
-      DEFAULT_LLM_BASE_URLS[provider],
+      DEFAULT_LLM_BASE_URLS[provider] ??
+      "",
     apiKey:
       envString(explicit?.apiKey) ??
       envString(harness?.apiKey) ??
       envString(legacy?.apiKey) ??
-      envString(process.env.DEEPSEEK_API_KEY),
+      envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""]),
     model:
       envString(explicit?.model) ??
       (envProviderValue === provider ? envString(harness?.model) : undefined) ??
       envString(legacy?.model) ??
-      DEFAULT_LLM_MODELS[provider],
+      DEFAULT_LLM_MODELS[provider] ??
+      "",
     timeoutMs:
       envNumber(explicit?.timeoutMs) ??
       envNumber(harness?.timeoutMs) ??
@@ -1128,7 +1148,7 @@ export class DeepSeekHttpClient implements LlmClient {
     const apiKey = this.config.apiKey;
     if (!apiKey) {
       throw new LlmServiceError(
-        "DeepSeek API key is not configured (set HARNESS__LLM__APIKEY or llm.apiKey)"
+        `LLM API key is not configured for "${this.config.provider}" (set HARNESS__LLM__APIKEY or llm.apiKey)`
       );
     }
     const controller = new AbortController();

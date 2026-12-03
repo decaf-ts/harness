@@ -63,6 +63,7 @@ const EMPTY_CATALOG: HarnessContributionCatalog = {
   flow: [],
   theme: [],
   locales: [],
+  llmProviders: [],
 };
 
 const RECONNECT_DELAYS_MS = [500, 2000, 5000, 30000];

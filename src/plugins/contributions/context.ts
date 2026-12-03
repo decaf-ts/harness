@@ -11,6 +11,10 @@ import {
   type PluginEventBus,
 } from "@decaf-ts/ui-decorators/plugin";
 import type { EventBus } from "../../core/events/EventBus.js";
+import {
+  collectLlmProviderContributions,
+  type LlmProviderContribution,
+} from "../../core/llm/decorators.js";
 import type {
   HarnessCapability,
   HarnessRegistry,
@@ -61,6 +65,28 @@ export function collectModuleContributions(
     collected.push(...contributionsOf(value));
   }
   return dedupe(collected);
+}
+
+function llmProvidersOf(value: unknown): LlmProviderContribution[] {
+  if (typeof value !== "function" || !value.prototype) return [];
+  try {
+    return collectLlmProviderContributions(value as never);
+  } catch {
+    return [];
+  }
+}
+
+export function collectModuleLlmProviders(
+  namespace: Readonly<Record<string, unknown>>
+): LlmProviderContribution[] {
+  const byId = new Map<string, LlmProviderContribution>();
+  for (const [key, value] of Object.entries(namespace)) {
+    if (key === "__esModule") continue;
+    for (const contribution of llmProvidersOf(value)) {
+      byId.set(contribution.id, contribution);
+    }
+  }
+  return [...byId.values()];
 }
 
 export function isPluginDefinition(value: unknown): value is PluginDefinition {
@@ -291,6 +317,20 @@ export function createPluginContext(
           { pluginId }
         )
       );
+    },
+    registerLlmProvider(contribution) {
+      const stamped: LlmProviderContribution = {
+        ...contribution,
+        ...(contribution.pluginId ? {} : { pluginId }),
+      };
+      const disposeProvider = base.llm.registerProvider(stamped);
+      const disposeCatalog = contributions.registerLlmProvider(stamped, {
+        pluginId,
+      });
+      return registerContribution(() => {
+        disposeCatalog();
+        disposeProvider();
+      });
     },
   } as PluginAwareBundleContext;
 }

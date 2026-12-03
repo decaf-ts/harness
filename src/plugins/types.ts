@@ -11,6 +11,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService.js";
 import type { EventBus } from "../core/events/EventBus.js";
+import type { LlmProviderContribution } from "../core/llm/decorators.js";
 import type { LlmSelector } from "../core/llm/LlmSelector.js";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService.js";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry.js";
@@ -83,6 +84,12 @@ export interface BundleContext extends HarnessServerSurface {
   /** Registers a locale namespace contribution and collects its disposer as an effect. */
   registerLocaleNamespace?(
     contribution: LocaleNamespaceContribution
+  ): () => void;
+  /**
+   * Registers an LLM provider contribution with the selector and the catalog.
+   */
+  registerLlmProvider?(
+    contribution: LlmProviderContribution
   ): () => void;
   /**
    * Collects a reversible effect for the current bundle registration.

@@ -15,6 +15,7 @@ import type {
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
 import { HarnessError } from "../../../core/errors";
+import type { LlmProviderDescriptor } from "../../../core/llm/decorators";
 import { asError } from "../utils/errors";
 
 /** One durable harness session as returned by the REST surface. */
@@ -55,6 +56,7 @@ export interface HarnessContributionCatalog {
   flow: FlowStepContribution[];
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
+  llmProviders?: LlmProviderDescriptor[];
 }
 
 /** One catalogued skill as returned by `GET /skills`. */

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { PluginLoadError } from "../../core/errors.js";
 import type { HarnessBundle, HarnessProfile } from "../types.js";
 import { baseBundle } from "./base.bundle.js";
+import { providerBundle } from "./provider.bundle.js";
 import { webAppBundle } from "./web-app.bundle.js";
 
 /**
@@ -11,6 +12,7 @@ import { webAppBundle } from "./web-app.bundle.js";
  */
 export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
   [baseBundle.name]: baseBundle,
+  [providerBundle.name]: providerBundle,
   [webAppBundle.name]: webAppBundle,
 };
 
@@ -21,6 +23,7 @@ export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
  */
 export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
   baseBundle.name,
+  providerBundle.name,
   webAppBundle.name,
 ];
 
@@ -32,11 +35,11 @@ export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
 export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
   base: {
     name: "base",
-    bundles: [baseBundle.name],
+    bundles: [baseBundle.name, providerBundle.name],
   },
   web: {
     name: "web",
-    bundles: [baseBundle.name, webAppBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, webAppBundle.name],
   },
 };
 

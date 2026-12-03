@@ -1,0 +1,16 @@
+{
+  "name": "harness-llm-provider-fixture",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": 2,
+        "id": "llm-provider-fixture",
+        "capabilities": ["llm-provider"],
+        "entry": "./entry.mjs"
+      }
+    }
+  }
+}

@@ -60,6 +60,7 @@ collector:
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |
 | `registerController(c)` | — | optional: mount a plugin Nest controller before the Nest module is built |
 | `registerModel(M)` | — | register a persisted model with the active adapter flavour so the server generates its REST routes (models must register before the module is built) |
+| `registerLlmProvider(c)` | — | optional: register an LLM provider/model contribution with `LlmSelector` and the revisioned provider catalog; v2 entry modules can instead decorate a service class with `@llmProvider({ id, models })` |
 | `effect(disposer)` | — | collect a reversible effect |
 
 Reversibility is the core invariant: disabling a bundle unwinds its effects in
@@ -86,6 +87,15 @@ disposer through `effect(...)`; an unpushed registration leaks on disable.
   `ctx.skills.registerProvider(...)`.
 - **SSE / controllers** — `ctx.enableSse()` and `ctx.registerController(...)`
   for live frames and plugin HTTP surfaces.
+- **LLM providers** — either call
+  `ctx.registerLlmProvider({ kind: "llm-provider", id, models, service? })`
+  or, for a v2 manifest, export a class decorated with
+  `@llmProvider({ id, models, settings? })` from `@decaf-ts/harness`; the loader
+  v2 entry scan collects it, registers it with `LlmSelector`, and publishes the
+  provider descriptor (never the API key) to `GET /plugins/ui-contributions`.
+  `LlmSelector.providers()/models()/selectProvider()` then list and switch
+  providers/models. `deepseek` and `mock` stay built in; `llm-provider` is the
+  first in-box contributed provider.
 
 ## Lifecycle
 

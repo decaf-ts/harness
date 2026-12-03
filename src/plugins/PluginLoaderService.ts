@@ -32,8 +32,10 @@ import { ObjectLoader } from "@decaf-ts/integrations/loader";
 import { Logging } from "@decaf-ts/logging";
 import { withHarnessContext } from "../core/context.js";
 import { asHarnessError, PluginLoadError } from "../core/errors.js";
+import type { LlmProviderContribution } from "../core/llm/decorators.js";
 import {
   collectModuleContributions,
+  collectModuleLlmProviders,
   collectPluginBundles,
   collectPluginDefinitions,
   createPluginContext,
@@ -108,6 +110,7 @@ interface ResolvedModules {
   bundles: ResolvedBundle[];
   contributions: PluginContribution[];
   definitions: PluginDefinition[];
+  llmProviders: LlmProviderContribution[];
 }
 
 interface LoadedPlugin {
@@ -115,6 +118,7 @@ interface LoadedPlugin {
   bundles: ResolvedBundle[];
   contributions: PluginContribution[];
   definitions: PluginDefinition[];
+  llmProviders: LlmProviderContribution[];
   disposers: Array<() => void>;
   enabled: boolean;
   error?: string;
@@ -326,6 +330,7 @@ export class PluginLoaderService extends Service {
         entry.bundles = [];
         entry.contributions = [];
         entry.definitions = [];
+        entry.llmProviders = [];
       }
     }
     log.info(`Discovered ${found.size} harness plugin(s)`);
@@ -359,6 +364,7 @@ export class PluginLoaderService extends Service {
           bundles: [],
           contributions: [],
           definitions: [],
+          llmProviders: [],
           disposers: [],
           enabled: false,
         });
@@ -421,12 +427,14 @@ export class PluginLoaderService extends Service {
     if (
       entry.bundles.length === 0 &&
       entry.contributions.length === 0 &&
-      entry.definitions.length === 0
+      entry.definitions.length === 0 &&
+      entry.llmProviders.length === 0
     ) {
       const resolved = await this.resolveModules(entry.plugin, log);
       entry.bundles = resolved.bundles;
       entry.contributions = resolved.contributions;
       entry.definitions = resolved.definitions;
+      entry.llmProviders = resolved.llmProviders;
     }
     const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
     const pending: Array<() => void> = [];
@@ -443,6 +451,9 @@ export class PluginLoaderService extends Service {
       for (const contribution of entry.contributions) {
         collect(this.contributions.register(contribution, { pluginId }));
       }
+      for (const contribution of entry.llmProviders) {
+        collect(context.registerLlmProvider!(contribution));
+      }
       for (const definition of entry.definitions) {
         const result = await definition.setup(context);
         if (typeof result === "function") collect(result);
@@ -455,6 +466,7 @@ export class PluginLoaderService extends Service {
         bundles: entry.bundles.map((resolved) => resolved.bundle.name),
         contributions: entry.contributions.length,
         definitions: entry.definitions.length,
+        llmProviders: entry.llmProviders.length,
       });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
@@ -569,6 +581,7 @@ export class PluginLoaderService extends Service {
         bundles: [],
         contributions: [],
         definitions: [],
+        llmProviders: [],
         disposers: [],
         enabled: false,
       });
@@ -662,6 +675,7 @@ export class PluginLoaderService extends Service {
         bundles: [],
         contributions: [],
         definitions: [],
+        llmProviders: [],
         disposers: [],
         enabled: false,
       });
@@ -720,6 +734,7 @@ export class PluginLoaderService extends Service {
           bundles: [],
           contributions: [],
           definitions: [],
+          llmProviders: [],
           disposers: [],
           enabled: false,
         });
@@ -1205,6 +1220,7 @@ export class PluginLoaderService extends Service {
     const bundles: ResolvedBundle[] = [];
     const contributions: PluginContribution[] = [];
     const definitions: PluginDefinition[] = [];
+    const llmProviders: LlmProviderContribution[] = [];
     const modules = this.entryModules(plugin);
     if (modules.length === 0) {
       throw new PluginLoadError(
@@ -1240,6 +1256,7 @@ export class PluginLoaderService extends Service {
       }
       contributions.push(...collectModuleContributions(namespace));
       definitions.push(...collectPluginDefinitions(namespace));
+      llmProviders.push(...collectModuleLlmProviders(namespace));
     }
     const uniqueContributions = new Map<string, PluginContribution>();
     for (const contribution of contributions) {
@@ -1248,15 +1265,21 @@ export class PluginLoaderService extends Service {
         contribution
       );
     }
+    const uniqueLlmProviders = new Map<string, LlmProviderContribution>();
+    for (const contribution of llmProviders) {
+      uniqueLlmProviders.set(contribution.id, contribution);
+    }
     const result: ResolvedModules = {
       bundles,
       contributions: [...uniqueContributions.values()],
       definitions,
+      llmProviders: [...uniqueLlmProviders.values()],
     };
     if (
       result.bundles.length === 0 &&
       result.contributions.length === 0 &&
-      result.definitions.length === 0
+      result.definitions.length === 0 &&
+      result.llmProviders.length === 0
     ) {
       throw new PluginLoadError(
         `Plugin "${plugin.name}" does not export a HarnessBundle, a plugin definition, or decorated contributions`

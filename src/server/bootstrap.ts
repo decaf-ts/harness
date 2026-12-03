@@ -422,6 +422,14 @@ export async function bootstrapHarnessServer(
     registerModel: (model) => registerAdapterModel(adapter.alias, model),
     effect: () => undefined,
     enableSse: () => sse.enable(),
+    registerLlmProvider: (contribution) => {
+      const disposeProvider = llm.registerProvider(contribution);
+      const disposeCatalog = contributions.registerLlmProvider(contribution);
+      return () => {
+        disposeCatalog();
+        disposeProvider();
+      };
+    },
     registerController: (controller: any) => {
       extraControllers.push(controller);
       let disposed = false;

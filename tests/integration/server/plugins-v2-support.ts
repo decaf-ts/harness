@@ -51,6 +51,12 @@ export const EFFECT_FIXTURE = "harness-effect-fixture";
 /** v2 fixture that registers effects and then throws during setup. */
 export const FAILING_FIXTURE = "harness-failing-fixture";
 
+/** v2 fixture whose entry exports an `@llmProvider`-decorated service. */
+export const LLM_PROVIDER_FIXTURE = "harness-llm-provider-fixture";
+
+/** Provider id contributed by the `@llmProvider` fixture. */
+export const LLM_PROVIDER_FIXTURE_ID = "fixture-contributed";
+
 export interface CatalogBody {
   catalogRevision: number;
   panels: Array<Record<string, any>>;
@@ -58,6 +64,7 @@ export interface CatalogBody {
   flow: Array<Record<string, any>>;
   theme: Array<Record<string, any>>;
   locales: Array<Record<string, any>>;
+  llmProviders?: Array<Record<string, any>>;
 }
 
 export interface ContributionChange {
