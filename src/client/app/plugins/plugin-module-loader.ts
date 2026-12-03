@@ -104,7 +104,7 @@ export class PluginUiModuleLoader {
    * component names without a network round-trip.
    * @param {string} pluginId - the plugin id (or sample namespace).
    * @param {PluginUiModule} module - the module namespace with exported classes.
-   * @return {() => void} a disposer that unregisters the static module.
+   * @return {function(): void} a disposer that unregisters the static module.
    * @method
    */
   registerStatic(pluginId: string, module: PluginUiModule): () => void {

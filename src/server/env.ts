@@ -28,10 +28,14 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * Every group is a domain (`harness`, `persistence`, `logging`, `plugins`) and
  * runtime overrides use the `GROUP__KEY` path format, for example
  * `HARNESS__PORT=3080`, `HARNESS__LLM__PROVIDER=mock`,
- * `HARNESS__GUARD=auto`, `HARNESS__CORS__ORIGINS=https://dev.example`,
+ * `HARNESS__GUARD=auto`, `HARNESS__AUTH__TOKEN=...`,
+ * `HARNESS__CORS__ORIGINS=https://dev.example`,
  * `PERSISTENCE__ADAPTER=ram`, `PLUGINS__ROOTS__0=./fixtures`,
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
+ * `harness.auth.token` (empty by default) is the bearer token required by the
+ * live-event-stream guard; when it is empty the guard only permits streams
+ * while the server is bound to loopback.
  * @interface HarnessServerEnvironmentShape
  * @category Server
  */
@@ -49,6 +53,14 @@ export interface HarnessServerEnvironmentShape {
       timeoutMs: number;
     };
     guard: typeof DefaultHarnessToolsEnvironment.harness.guard;
+    /**
+     * Live-event-stream authentication settings.
+     * `token` is the expected `Authorization: Bearer` value; an empty token
+     * means streams are trusted only on a loopback bind.
+     */
+    auth: {
+      token: string;
+    };
     cors: {
       origins: string[];
     };
@@ -101,6 +113,9 @@ export const HarnessServerEnvironment =
         timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
       },
       guard: { ...DefaultHarnessToolsEnvironment.harness.guard },
+      auth: {
+        token: "",
+      },
       cors: {
         origins: [],
       },

@@ -12,7 +12,7 @@
  * @summary `sidebar`, `dock`, `chat-region`, `pages`, and `desktop.overlay` are
  * the only root slots the v1 client plane understands. Extending this list is a
  * minor `apiVersion` change.
- * @type {readonly string[]}
+ * @type {string[]}
  * @const PLUGIN_V1_SLOTS
  * @category Client
  */

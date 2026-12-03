@@ -35,12 +35,49 @@ const HARNESS_INSPECT_PARAMETERS: JsonSchema = {
 const SENSITIVE_KEY =
   /(api[-_]?key|token|secret|password|credential|authorization|bearer)/i;
 
+const REDACTED = "***redacted***";
+
+const SENSITIVE_VALUE_PATTERNS: Array<[RegExp, string]> = [
+  [/(bearer\s+)([A-Za-z0-9._~+/=-]+)/gi, `$1${REDACTED}`],
+  [
+    /([a-z][a-z0-9+.-]*:\/\/)([^\s/@:]+):([^\s/@]+)@/gi,
+    `$1${REDACTED}@`,
+  ],
+  [
+    /([?&](?:token|access_token|api[-_]?key|apikey|secret|password)=)([^&\s#]+)/gi,
+    `$1${REDACTED}`,
+  ],
+  [/((?:^|\s)_auth(?:Token)?\s*=\s*)(\S+)/gi, `$1${REDACTED}`],
+  [
+    /\b(?:sk|ghp|gho|ghs|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{16,}\b/g,
+    REDACTED,
+  ],
+  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
+  [
+    /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    REDACTED,
+  ],
+];
+
+function redactHarnessValue(value: string): string {
+  let output = value;
+  for (const [pattern, replacement] of SENSITIVE_VALUE_PATTERNS) {
+    output = output.replace(pattern, replacement);
+  }
+  return output;
+}
+
 /**
  * @description Redact secret-looking values from a configuration tree
  * @summary Recursively copies arrays and plain objects, replacing the value of
- * any key matching the sensitive-name pattern with `"***redacted***"`. Used by
- * {@link HarnessInspectTool} so effective configuration can be inspected
- * without exposing credentials.
+ * any key matching the sensitive-name pattern with `"***redacted***"`. String
+ * values are additionally scrubbed for secret-shaped content even under an
+ * innocuous key: `Bearer` tokens, credentials embedded in URLs
+ * (`scheme://user:pass@host`), token/api-key/secret/password query parameters,
+ * `_auth`/`_authToken` assignments, common provider key prefixes
+ * (`sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_`, `xox[baprs]-`), AWS access key
+ * ids (`AKIA...`), and JWT-shaped triples. Used by {@link HarnessInspectTool}
+ * so effective configuration can be inspected without exposing credentials.
  * @param {unknown} value - the configuration value to copy.
  * @return {unknown} the redacted copy.
  * @function redactHarnessConfig
@@ -50,11 +87,12 @@ export function redactHarnessConfig(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((entry) => redactHarnessConfig(entry));
   }
+  if (typeof value === "string") return redactHarnessValue(value);
   if (!value || typeof value !== "object") return value;
   const output: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     output[key] = SENSITIVE_KEY.test(key)
-      ? "***redacted***"
+      ? REDACTED
       : redactHarnessConfig(entry);
   }
   return output;

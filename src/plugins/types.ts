@@ -117,7 +117,7 @@ export interface HarnessBundle {
  */
 export interface HarnessProfile {
   readonly name: string;
-  readonly bundles: readonly string[];
+  readonly bundles: ReadonlyArray<string>;
 }
 
 /**
@@ -129,13 +129,13 @@ export interface HarnessProfile {
  * @category Plugins
  */
 export interface HarnessPluginManifest {
-  readonly bundles: readonly string[];
+  readonly bundles: ReadonlyArray<string>;
   /** Plugin API version negotiated for a v2 plugin manifest. */
   readonly apiVersion?: number;
   /** Stable plugin id from a v2 plugin manifest. */
   readonly id?: string;
   /** Capabilities declared by a v2 plugin manifest. */
-  readonly capabilities?: readonly string[];
+  readonly capabilities?: ReadonlyArray<string>;
   /** Dependency ranges keyed by plugin id from a v2 plugin manifest. */
   readonly dependsOn?: Readonly<Record<string, string>>;
   /** Entry module scanned for decorator contributions when no bundles are declared. */
@@ -194,7 +194,7 @@ export interface PluginStatus {
   readonly name: string;
   readonly version: string;
   readonly directory: string;
-  readonly bundles: readonly string[];
+  readonly bundles: ReadonlyArray<string>;
   readonly enabled: boolean;
   readonly trustModel: PluginTrustModel;
   readonly error?: string;

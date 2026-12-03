@@ -8,7 +8,10 @@
       "plugin": {
         "apiVersion": 2,
         "id": "harness-effect-fixture",
-        "capabilities": ["panel"],
+        "capabilities": [
+          "panel",
+          "events"
+        ],
         "entry": "./entry.mjs"
       }
     }

@@ -22,6 +22,7 @@ import type {
 import {
   HarnessApiClient,
   parseSseChunk,
+  resolveHarnessApiToken,
 } from "../services/harness-api.client";
 import { asError } from "../utils/errors";
 import {
@@ -148,8 +149,8 @@ export class ContributionRegistry implements OnDestroy {
 
   /**
    * @description Subscribes to catalog, local, and module changes.
-   * @param {() => void} listener - invoked after the registry state changes.
-   * @return {() => void} an idempotent unsubscribe function.
+   * @param {function(): void} listener - invoked after the registry state changes.
+   * @return {function(): void} an idempotent unsubscribe function.
    * @method
    */
   onChange(listener: () => void): () => void {
@@ -232,7 +233,7 @@ export class ContributionRegistry implements OnDestroy {
    * dynamically loaded module.
    * @param {PluginContribution} contribution - the contribution metadata.
    * @param {PluginComponentConstructor} [component] - the bootstrapped component/model.
-   * @return {() => void} an idempotent disposer that unregisters the contribution.
+   * @return {function(): void} an idempotent disposer that unregisters the contribution.
    * @method
    */
   registerLocal(
@@ -505,6 +506,8 @@ export class ContributionRegistry implements OnDestroy {
       const headers: Record<string, string> = {
         Accept: "text/event-stream",
       };
+      const token = resolveHarnessApiToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
       if (this.lastEventId) headers["Last-Event-Id"] = this.lastEventId;
       const response = await fetchImpl(this.catalogStreamUrl(), {
         headers,

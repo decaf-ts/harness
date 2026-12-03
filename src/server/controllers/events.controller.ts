@@ -7,6 +7,10 @@ import { SseBridgeService } from "../events/sse.js";
 
 /**
  * @description SSE surface mounted under `/sse`
+ * @summary When `HARNESS__AUTH__TOKEN` is configured, event streams require a
+ * matching `Authorization: Bearer` token and a `sessionId` query parameter. The
+ * merged/unfiltered stream remains loopback-trusted only, so it is usable
+ * without a session id only on a loopback bind.
  * @class SseController
  * @category Server
  */
@@ -19,7 +23,9 @@ export class SseController {
 
   /**
    * @description Stream live harness frames
-   * @param {string} [sessionId] - optional session filter.
+   * @summary `sessionId` is required when the stream is authenticated; omitting
+   * it requests the merged stream, which the guard only allows on a loopback bind.
+   * @param {string} [sessionId] - session filter; required on authenticated streams.
    * @return {Observable<MessageEvent>} the frame stream.
    * @method
    * @memberOf SseController
@@ -45,6 +51,8 @@ export class SseController {
 
 /**
  * @description Root SSE alias for clients that do not use the `/sse` prefix
+ * @summary Shares the `/sse` auth behavior: authenticated streams require a
+ * bearer token and a `sessionId`; the merged stream is loopback-trusted only.
  * @class RootSseController
  * @category Server
  */
@@ -57,7 +65,9 @@ export class RootSseController {
 
   /**
    * @description Stream live harness frames
-   * @param {string} [sessionId] - optional session filter.
+   * @summary `sessionId` is required when the stream is authenticated; omitting
+   * it requests the merged stream, which the guard only allows on a loopback bind.
+   * @param {string} [sessionId] - session filter; required on authenticated streams.
    * @return {Observable<MessageEvent>} the frame stream.
    * @method
    * @memberOf RootSseController

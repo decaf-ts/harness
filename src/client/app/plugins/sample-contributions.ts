@@ -227,7 +227,7 @@ export class SampleLocale {}
  * @description Pairs every rendered sample contribution with its model constructor.
  * @summary The demo page registers these locally; production plugins arrive
  * through the catalog instead.
- * @type {Array<{ contribution: PluginContribution; component: PluginComponentConstructor }>}
+ * @type {Object[]}
  * @const SAMPLE_CONTRIBUTIONS
  * @category Client
  */

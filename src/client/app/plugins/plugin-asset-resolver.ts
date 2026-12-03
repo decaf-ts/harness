@@ -88,7 +88,7 @@ export class PluginAssetResolver {
    * @param {string} language - the active language code.
    * @param {string} [pluginId] - the contributing plugin id.
    * @param {number} [revision=0] - the catalog revision.
-   * @return {{ url: string; mode: "single" | "map" } | undefined} the resolved file.
+   * @return {object} the resolved file.
    * @method
    */
   resolveLocaleFile(

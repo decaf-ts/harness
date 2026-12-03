@@ -141,6 +141,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-chat` (deepseek) / `mock-model` (mock) | Model identifier |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
+| `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by live event streams when configured; when empty, streams are trusted only on a loopback bind (see [Transport security](#transport-security)) |
 | `harness.tools.*` | `HARNESS__TOOLS__*` | see below | Built-in tool limits (see below) |
 
 The `harness.tools` subgroup defaults:
@@ -252,7 +253,8 @@ With the default `web` profile the server exposes:
 | `/files/settings` | `GET` / `PUT` | Read / update one files-settings field, body `{ "field": "...", "value": ... }` (files plugin) |
 | `/genui/actions` | `POST` | Relay a rendered-component action back to the model as a `[genui-action]` user message (gen-ui plugin) |
 | `/genui/assets/:file` | `GET` | Lazy renderer engine bundles, ETag / `?rev=` revalidation (gen-ui plugin) |
-| `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames, optional `?sessionId=` filter |
+| `/sse/events/stream`, `/events/stream` | `GET` | Live SSE stream of merged frames; `?sessionId=` filters one session and is required on authenticated streams — `400` without it the unfiltered merged stream is only served on a loopback bind without a token; see [Transport security](#transport-security) |
+| `/sse/catalog/stream` | `GET` | Live plugin-catalog frames (`plugin.catalog`); same bearer-token gate as the events streams, no `sessionId` required |
 
 The `/terminal/interactions` routes exist only while the terminal plugin is
 enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
@@ -267,7 +269,9 @@ Under the `base` profile the SSE routes are not mounted (404); the SSE bridge it
 
 ### Transport security
 
-CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard that accepts only loopback names with the actual listening port (plus an explicitly configured non-wildcard host), so foreign or port-mismatched Host headers and DNS-rebinding attempts get `403` before routing. Write methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working. Binding to `0.0.0.0` remains an explicit opt-in that exposes an unauthenticated tool-execution API; token authentication is a deferred follow-up.
+CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard: a loopback name with the actual listening port is accepted only when the peer address is itself loopback (a remote client sending `Host: localhost` gets `403`), which closes the DNS-rebinding gap. Otherwise the hostname must equal the configured host or the server's own local interface address, so a configured bind and a non-wildcard local address are accepted. Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working.
+
+Live event streams are authenticated independently of REST: `HARNESS__AUTH__TOKEN` (`harness.auth.token`, empty by default) guards `/events/stream` and everything under `/sse` (matching is canonicalized — case-insensitive, trailing slashes normalized). When a token is configured, every stream request must carry `Authorization: Bearer <token>` (constant-time comparison; `401` otherwise). With no token configured, streams are trusted only on a loopback bind: a non-loopback bind fails closed — boot logs a warning and every stream request is rejected with `401` until `HARNESS__AUTH__TOKEN` is set. On an authenticated event stream, `sessionId` is required (`400` without it): the unfiltered merged stream is only available on a loopback bind without a token. Binding to `0.0.0.0` remains an explicit opt-in: REST endpoints — including the write path that triggers tool execution — stay unauthenticated (Origin/JSON mediation only), so a non-loopback deployment still requires network isolation even with a token configured.
 
 The end-to-end turn flow:
 
@@ -309,7 +313,7 @@ sequenceDiagram
 
 ## Running the client
 
-The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `src/client/index.html`).
+The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `src/client/index.html`). If the server runs with `HARNESS__AUTH__TOKEN`, the embedding page or build must define `globalThis.HARNESS_API_TOKEN` with the same value — the client sends it as `Authorization: Bearer` on its event-stream requests and always passes the session's `sessionId`.
 
 Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
 

@@ -42,6 +42,10 @@ import {
 } from "./contributions/context.js";
 import { ContributionRegistry } from "./contributions/ContributionRegistry.js";
 import {
+  capabilitiesForManifest,
+  restrictBundleContext,
+} from "./capabilities.js";
+import {
   isHarnessBundle,
   PLUGIN_TRUST_MODEL,
   type BundleContext,
@@ -299,6 +303,10 @@ export class PluginLoaderService extends Service {
 
   /**
    * @description Discover installed plugins without activating them
+   * @summary Re-scans every configured root and refreshes the cached plugin
+   * record only while the plugin is disabled. If an enabled plugin's resolved
+   * directory moved, discovery records the failure on the entry and keeps the
+   * active instance instead of silently re-pointing it mid-flight.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<InstalledPlugin[]>} the discovered plugins.
    * @method
@@ -325,13 +333,20 @@ export class PluginLoaderService extends Service {
     }
     for (const plugin of found.values()) {
       const entry = this.installed.get(plugin.name);
-      if (entry && entry.plugin.directory !== plugin.directory) {
-        entry.plugin = plugin;
-        entry.bundles = [];
-        entry.contributions = [];
-        entry.definitions = [];
-        entry.llmProviders = [];
+      if (!entry || entry.plugin.directory === plugin.directory) continue;
+      if (entry.enabled) {
+        const message =
+          `Plugin "${plugin.name}" moved from "${entry.plugin.directory}" to ` +
+          `"${plugin.directory}" while enabled; refusing to re-point the active instance`;
+        entry.error = message;
+        log.warn(message);
+        continue;
       }
+      entry.plugin = plugin;
+      entry.bundles = [];
+      entry.contributions = [];
+      entry.definitions = [];
+      entry.llmProviders = [];
     }
     log.info(`Discovered ${found.size} harness plugin(s)`);
     return [...found.values()];
@@ -442,14 +457,21 @@ export class PluginLoaderService extends Service {
       pending.push(disposer);
       entry.disposers.push(disposer);
     };
-    const context = createPluginContext(
+    const fullContext = createPluginContext(
       { ...factory(entry.plugin), effect: collect },
       this.contributions,
       pluginId
     );
+    const capabilities = capabilitiesForManifest(entry.plugin.manifest);
+    const context = capabilities
+      ? restrictBundleContext(fullContext, capabilities)
+      : fullContext;
+    const allowsPanels = !capabilities || capabilities.has("panels");
     try {
-      for (const contribution of entry.contributions) {
-        collect(this.contributions.register(contribution, { pluginId }));
+      if (allowsPanels) {
+        for (const contribution of entry.contributions) {
+          collect(this.contributions.register(contribution, { pluginId }));
+        }
       }
       for (const contribution of entry.llmProviders) {
         collect(context.registerLlmProvider!(contribution));
@@ -640,11 +662,13 @@ export class PluginLoaderService extends Service {
 
   /**
    * @description Reinstall a plugin while preserving its enable state
-   * @summary Disables a running plugin, re-resolves and reinstalls its original
-   * install spec (or `name@latest` when the source is unknown), and re-enables
-   * it when it was enabled. The replacement is staged and validated before it
-   * swaps into place; when installation fails the previous directory is
-   * restored and the plugin is re-enabled.
+   * @summary Disables a running plugin, reinstalls its original install spec,
+   * and re-enables it when it was enabled. When the source is unknown the
+   * resolved version is pinned (`name@<installed version>`) rather than
+   * floating to `latest`, so an update is reproducible unless the caller
+   * installs a new spec explicitly. The replacement is staged and validated
+   * before it swaps into place; when installation fails the previous directory
+   * is restored and the plugin is re-enabled.
    * @param {string} name - the plugin package name.
    * @param {PluginInstallOptions} [options] - registry and root overrides.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -664,7 +688,8 @@ export class PluginLoaderService extends Service {
     const entry = await this.entry(name, ...args);
     const wasEnabled = entry.enabled;
     const directory = resolve(entry.plugin.directory);
-    const spec = this.installSources.get(name) ?? `${name}@latest`;
+    const spec =
+      this.installSources.get(name) ?? `${name}@${entry.plugin.version}`;
     const root = options.root ?? this.rootFor(directory) ?? this.installRoot();
     if (wasEnabled) await this.disable(name, ...args);
     try {
@@ -828,6 +853,21 @@ export class PluginLoaderService extends Service {
     return name;
   }
 
+  /**
+   * @description Stage, validate, and atomically place one plugin package
+   * @summary The package name and target path are validated before any copy or
+   * fetch happens: local sources are read and name-checked first, remote specs
+   * have their package name parsed and validated, and the resolved target must
+   * stay inside the install root. The staged package's declared name must match
+   * the validated install name before it replaces the target.
+   * @param {string} spec - npm spec or local directory.
+   * @param {string} root - the install root.
+   * @param {boolean} replace - whether an existing target may be replaced.
+   * @param {PluginInstallOptions} options - registry and root overrides.
+   * @param {object} log - scoped logger.
+   * @return {Promise<InstalledPlugin>} the validated installed plugin.
+   * @throws {PluginLoadError} on an invalid name, target, or manifest.
+   */
   private async installPackage(
     spec: string,
     root: string,
@@ -851,21 +891,38 @@ export class PluginLoaderService extends Service {
     let staged: string | undefined;
     try {
       let name: string;
+      let localSource: string | undefined;
       if (this.isLocalSpec(spec)) {
-        const source = resolve(spec.replace(/^file:/, ""));
-        const candidate = await this.readPackage(source, log);
+        localSource = resolve(spec.replace(/^file:/, ""));
+        const candidate = await this.readPackage(localSource, log);
         if (!candidate) {
           throw new PluginLoadError(
-            `Local plugin source "${source}" has no ${MANIFEST_FIELD} manifest`
+            `Local plugin source "${localSource}" has no ${MANIFEST_FIELD} manifest`
           );
         }
-        name = candidate.name;
+        name = validatePluginPackageName(candidate.name);
         staged = join(staging, "package");
-        await cp(source, staged, { recursive: true, dereference: true });
       } else {
-        name = this.packageNameOfSpec(spec);
-        await this.runNpmInstall(spec, staging, options, log);
+        name = validatePluginPackageName(this.packageNameOfSpec(spec));
         staged = join(staging, "node_modules", ...name.split("/"));
+      }
+      const target = join(root, ...name.split("/"));
+      if (!isInsideRoot(root, target)) {
+        throw new PluginLoadError(
+          `Plugin "${name}" resolves outside the install root "${root}"`
+        );
+      }
+      await mkdir(dirname(target), { recursive: true });
+      const targetExists = await this.exists(target);
+      if (targetExists && !replace) {
+        throw new PluginLoadError(
+          `Plugin "${name}" is already installed at "${target}"; use update(...) instead`
+        );
+      }
+      if (localSource) {
+        await cp(localSource, staged, { recursive: true, dereference: true });
+      } else {
+        await this.runNpmInstall(spec, staging, options, log);
       }
       const stagedPlugin = await this.readPackage(staged, log);
       if (!stagedPlugin) {
@@ -874,17 +931,9 @@ export class PluginLoaderService extends Service {
         );
       }
       const installedName = validatePluginPackageName(stagedPlugin.name);
-      const target = join(root, ...installedName.split("/"));
-      if (!isInsideRoot(root, target)) {
+      if (installedName !== name) {
         throw new PluginLoadError(
-          `Plugin "${installedName}" resolves outside the install root "${root}"`
-        );
-      }
-      await mkdir(dirname(target), { recursive: true });
-      const targetExists = await this.exists(target);
-      if (targetExists && !replace) {
-        throw new PluginLoadError(
-          `Plugin "${stagedPlugin.name}" is already installed at "${target}"; use update(...) instead`
+          `Package name "${installedName}" does not match the validated install name "${name}"`
         );
       }
       const backup = targetExists

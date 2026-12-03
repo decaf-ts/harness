@@ -123,6 +123,23 @@ export function resolveHarnessApiBase(): string {
 }
 
 /**
+ * Resolve the bearer token for authenticated harness event streams.
+ *
+ * Reads the `HARNESS_API_TOKEN` global (set by the embedding page or build),
+ * mirroring the server's `HARNESS__AUTH__TOKEN`. The returned value is sent as
+ * `Authorization: Bearer <token>` on SSE fetches; when it is unset the client
+ * omits the header and relies on the server's loopback trust.
+ * @return {string | undefined} the configured token, when present.
+ */
+export function resolveHarnessApiToken(): string | undefined {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const configured = scope["HARNESS_API_TOKEN"];
+  return typeof configured === "string" && configured.length > 0
+    ? configured
+    : undefined;
+}
+
+/**
  * REST + SSE client for the harness server.
  *
  * Everything the chat UI needs that is not streamed (sessions, session history,
@@ -308,7 +325,13 @@ export class HarnessApiClient {
     );
   }
 
-  /** Open the live SSE frame stream for one session. */
+  /**
+   * Open the live SSE frame stream for one session.
+   *
+   * When {@link resolveHarnessApiToken} returns a token, the fetch sends it as
+   * `Authorization: Bearer`; an authenticated server also requires the
+   * `sessionId` query parameter, which is omitted only for an unfiltered stream.
+   */
   startEventStream(
     sessionId: string | undefined,
     handlers: HarnessEventStreamHandlers,
@@ -346,8 +369,13 @@ export class HarnessApiClient {
   ): Promise<void> {
     let response: Response;
     try {
+      const headers: Record<string, string> = {
+        Accept: "text/event-stream",
+      };
+      const token = resolveHarnessApiToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
       response = await fetch(url, {
-        headers: { Accept: "text/event-stream" },
+        headers,
         signal: controller.signal,
         cache: "no-store",
       });

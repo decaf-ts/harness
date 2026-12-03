@@ -14,9 +14,22 @@ import type {
   LlmProviderDescriptor,
 } from "../../core/llm/decorators.js";
 import type { EventBus } from "../../core/events/EventBus.js";
+import { HarnessError } from "../../core/errors.js";
 
+/**
+ * @description Event channel that broadcasts revisioned catalog changes
+ * @const PLUGIN_CATALOG_CHANNEL
+ * @category Plugins
+ */
 export const PLUGIN_CATALOG_CHANNEL = "plugin.catalog";
 
+/**
+ * @description Revisioned snapshot of every plugin contribution
+ * @summary Built-in and plugin contributions share this catalog; each entry
+ * retains the `pluginId` that registered it so clients can partition by owner.
+ * @interface ContributionCatalog
+ * @category Plugins
+ */
 export interface ContributionCatalog {
   catalogRevision: number;
   panels: PanelContribution[];
@@ -27,12 +40,22 @@ export interface ContributionCatalog {
   llmProviders: LlmProviderDescriptor[];
 }
 
+/**
+ * @description Keys added, updated, or removed in a catalog revision
+ * @interface ContributionCatalogChangeIds
+ * @category Plugins
+ */
 export interface ContributionCatalogChangeIds {
   added: string[];
   updated: string[];
   removed: string[];
 }
 
+/**
+ * @description One revisioned catalog delta emitted on the bus
+ * @interface ContributionCatalogChange
+ * @category Plugins
+ */
 export interface ContributionCatalogChange {
   id: string;
   rev: number;
@@ -40,6 +63,14 @@ export interface ContributionCatalogChange {
   ts: number;
 }
 
+/**
+ * @description Owning plugin supplied at registration time
+ * @summary When set, a contribution that declares a different `pluginId` is
+ * rejected with `ContributionOwnershipError`; when omitted, the contribution's
+ * own `pluginId` (if any) is used as the owner.
+ * @interface ContributionRegistrationOptions
+ * @category Plugins
+ */
 export interface ContributionRegistrationOptions {
   pluginId?: string;
 }
@@ -57,8 +88,11 @@ const CATALOG_KEYS: Record<PluginContributionKind, keyof ContributionCatalog> = 
   locale: "locales",
 };
 
-function contributionKey(contribution: PluginContribution): string {
-  return `${contribution.kind}:${contribution.id}`;
+function contributionKey(
+  contribution: PluginContribution,
+  pluginId?: string
+): string {
+  return `${pluginId ?? contribution.pluginId ?? ""}:${contribution.kind}:${contribution.id}`;
 }
 
 function ordered(contributions: PluginContribution[]): PluginContribution[] {
@@ -81,22 +115,64 @@ function publicLlmProvider(
   };
 }
 
+/**
+ * @description Catalog of panel, page, flow, theme, locale, and LLM-provider contributions
+ * @summary Catalog keys are partitioned by plugin id, so two plugins may
+ * register the same `kind:id` without colliding. A registration that supplies
+ * `options.pluginId` pins the owner; if the contribution object also declares
+ * a different `pluginId`, registration fails with `ContributionOwnershipError`
+ * (HTTP 403) instead of silently re-attributing the contribution. Every
+ * mutation bumps `catalogRevision` and publishes a delta on
+ * {@link PLUGIN_CATALOG_CHANNEL}. Register methods return an idempotent
+ * disposer that removes only the exact entry it replaced.
+ * @class ContributionRegistry
+ * @category Plugins
+ * @example
+ * ```typescript
+ * const registry = new ContributionRegistry(bus);
+ * const dispose = registry.registerPanel(panel, { pluginId: "my-plugin" });
+ * registry.catalog(); // panels tagged with pluginId "my-plugin"
+ * dispose();
+ * ```
+ */
 export class ContributionRegistry {
   private readonly entries = new Map<string, ContributionEntry>();
   private readonly llmProviderEntries = new Map<string, LlmProviderContribution>();
   private revision = 0;
   private lastChange?: ContributionCatalogChange;
 
+  /**
+   * @description Create a registry that optionally publishes catalog deltas
+   * @param {EventBus} [bus] - bus that receives {@link PLUGIN_CATALOG_CHANNEL}.
+   */
   constructor(private readonly bus?: EventBus) {}
 
+  /**
+   * @description Monotonic catalog revision
+   * @return {number} the current revision, bumped on every mutation.
+   */
   get catalogRevision(): number {
     return this.revision;
   }
 
+  /**
+   * @description Most recent catalog delta
+   * @return {ContributionCatalogChange | undefined} the last change, if any.
+   */
   get lastCatalogChange(): ContributionCatalogChange | undefined {
     return this.lastChange;
   }
 
+  /**
+   * @description Register any plugin contribution kind
+   * @param {PluginContribution} contribution - the contribution to store.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} disposer that removes this exact entry.
+   * @throws {HarnessError} `ContributionOwnershipError` when the declared
+   * `pluginId` conflicts with `options.pluginId`.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   register(
     contribution: PluginContribution,
     options: ContributionRegistrationOptions = {}
@@ -104,6 +180,14 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register a panel contribution
+   * @param {PanelContribution} contribution - the panel.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerPanel(
     contribution: PanelContribution,
     options: ContributionRegistrationOptions = {}
@@ -111,6 +195,14 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register a page contribution
+   * @param {PageContribution} contribution - the page.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerPage(
     contribution: PageContribution,
     options: ContributionRegistrationOptions = {}
@@ -118,6 +210,14 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register a flow-step contribution
+   * @param {FlowStepContribution} contribution - the flow step.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerFlowStep(
     contribution: FlowStepContribution,
     options: ContributionRegistrationOptions = {}
@@ -125,6 +225,14 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register a theme contribution
+   * @param {ThemeContribution} contribution - the theme.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerTheme(
     contribution: ThemeContribution,
     options: ContributionRegistrationOptions = {}
@@ -132,6 +240,14 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register a locale-namespace contribution
+   * @param {LocaleNamespaceContribution} contribution - the locale namespace.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerLocaleNamespace(
     contribution: LocaleNamespaceContribution,
     options: ContributionRegistrationOptions = {}
@@ -139,6 +255,19 @@ export class ContributionRegistry {
     return this.store(contribution, options.pluginId);
   }
 
+  /**
+   * @description Register an LLM provider contribution
+   * @summary Provider ids are unique across plugins; re-registering the same
+   * provider with an identical public descriptor is a no-op. A contribution
+   * that declares a different `pluginId` than the registering plugin fails with
+   * `ContributionOwnershipError`.
+   * @param {LlmProviderContribution} contribution - the provider to register.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} disposer that restores the prior provider.
+   * @throws {HarnessError} `ContributionOwnershipError` on an ownership conflict.
+   * @method
+   * @memberOf ContributionRegistry
+   */
   registerLlmProvider(
     contribution: LlmProviderContribution,
     options: ContributionRegistrationOptions = {}
@@ -155,15 +284,27 @@ export class ContributionRegistry {
         `LLM provider contribution "${id}" requires at least one model`
       );
     }
+    const declaredPluginId =
+      typeof contribution.pluginId === "string" && contribution.pluginId.length
+        ? contribution.pluginId
+        : undefined;
+    if (
+      options.pluginId &&
+      declaredPluginId &&
+      declaredPluginId !== options.pluginId
+    ) {
+      throw new HarnessError(
+        `LLM provider "${id}" claims pluginId "${declaredPluginId}" but was registered by "${options.pluginId}"`,
+        "ContributionOwnershipError",
+        403
+      );
+    }
+    const owner = options.pluginId ?? declaredPluginId;
     const normalized: LlmProviderContribution = {
       ...contribution,
       id,
       models: [...new Set(contribution.models)],
-      ...(contribution.pluginId
-        ? {}
-        : options.pluginId
-        ? { pluginId: options.pluginId }
-        : {}),
+      ...(owner ? { pluginId: owner } : {}),
     };
     const existing = this.llmProviderEntries.get(id);
     if (
@@ -192,6 +333,11 @@ export class ContributionRegistry {
     };
   }
 
+  /**
+   * @description Public LLM provider descriptors, optionally scoped to one plugin
+   * @param {string} [pluginId] - only return providers owned by this plugin.
+   * @return {LlmProviderDescriptor[]} descriptors sorted by order then id.
+   */
   llmProviders(pluginId?: string): LlmProviderDescriptor[] {
     return [...this.llmProviderEntries.values()]
       .filter((entry) => !pluginId || entry.pluginId === pluginId)
@@ -204,6 +350,11 @@ export class ContributionRegistry {
       .map(publicLlmProvider);
   }
 
+  /**
+   * @description Every contribution, optionally scoped to one plugin
+   * @param {string} [pluginId] - only return contributions owned by this plugin.
+   * @return {PluginContribution[]} contributions sorted by order then id.
+   */
   contributions(pluginId?: string): PluginContribution[] {
     const list = [...this.entries.values()]
       .filter((entry) => !pluginId || entry.pluginId === pluginId)
@@ -211,6 +362,11 @@ export class ContributionRegistry {
     return ordered(list);
   }
 
+  /**
+   * @description Every contribution of one kind across all plugins
+   * @param {K} kind - the contribution kind to select.
+   * @return {PluginContribution[]} matching contributions.
+   */
   contributionsOfKind<K extends PluginContributionKind>(
     kind: K
   ): PluginContributionOfKind<K>[] {
@@ -219,6 +375,10 @@ export class ContributionRegistry {
     );
   }
 
+  /**
+   * @description Full revisioned catalog snapshot
+   * @return {ContributionCatalog} contributions grouped by kind plus the revision.
+   */
   catalog(): ContributionCatalog {
     const list = this.contributions();
     return {
@@ -242,6 +402,12 @@ export class ContributionRegistry {
     };
   }
 
+  /**
+   * @description Select one contribution kind from a catalog snapshot
+   * @param {ContributionCatalog} catalog - the snapshot to read.
+   * @param {K} kind - the contribution kind to select.
+   * @return {PluginContribution[]} the matching entries.
+   */
   catalogOfKind<K extends PluginContributionKind>(
     catalog: ContributionCatalog,
     kind: K
@@ -249,6 +415,9 @@ export class ContributionRegistry {
     return catalog[CATALOG_KEYS[kind]] as PluginContributionOfKind<K>[];
   }
 
+  /**
+   * @description Remove every contribution and publish one removal delta
+   */
   clear(): void {
     const removed = [...this.entries.keys()];
     const removedProviders = [...this.llmProviderEntries.keys()].map(
@@ -260,11 +429,24 @@ export class ContributionRegistry {
     this.publish([...removed, ...removedProviders], [], []);
   }
 
+  /**
+   * @description Clear the catalog and forget the last published delta
+   */
   dispose(): void {
     this.clear();
     this.lastChange = undefined;
   }
 
+  /**
+   * @description Shared registration path for every contribution kind
+   * @summary Validates the contribution, enforces `pluginId` ownership,
+   * partitions the catalog key by owner, and publishes the delta. Re-registering
+   * an identical entry is a no-op.
+   * @param {PluginContribution} contribution - the contribution to store.
+   * @param {string} [pluginId] - the registering plugin id.
+   * @return {function(): void} the entry disposer.
+   * @throws {HarnessError} `ContributionOwnershipError` on an ownership conflict.
+   */
   private store(
     contribution: PluginContribution,
     pluginId?: string
@@ -280,11 +462,23 @@ export class ContributionRegistry {
         `Unknown plugin contribution kind "${String(contribution.kind)}"`
       );
     }
+    const declaredPluginId =
+      typeof contribution.pluginId === "string" && contribution.pluginId.length
+        ? contribution.pluginId
+        : undefined;
+    if (pluginId && declaredPluginId && declaredPluginId !== pluginId) {
+      throw new HarnessError(
+        `Contribution "${contribution.kind}:${contribution.id}" claims pluginId "${declaredPluginId}" but was registered by "${pluginId}"`,
+        "ContributionOwnershipError",
+        403
+      );
+    }
+    const owner = pluginId ?? declaredPluginId;
     const normalized: PluginContribution = {
       ...contribution,
-      ...(contribution.pluginId ? {} : pluginId ? { pluginId } : {}),
+      ...(owner ? { pluginId: owner } : {}),
     };
-    const key = contributionKey(normalized);
+    const key = contributionKey(normalized, owner);
     const existing = this.entries.get(key);
     if (
       existing &&

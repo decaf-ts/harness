@@ -174,12 +174,12 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           catalogStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+            (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
         );
         const removedChange = removed.data as ContributionChange;
         report.assertToContain(
           removedChange.ids.removed,
-          "panel:fixture-panel",
+          `${CATALOG_FIXTURE}:panel:fixture-panel`,
           "removed frame unwinds the panel contribution"
         );
         report.assertToBeGreaterThan(
@@ -194,11 +194,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           catalogStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.removed ?? []).includes("page:fixture-page")
+            (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:page:fixture-page`)
         );
         report.assertToContain(
           (removedPage.data as ContributionChange).ids.removed,
-          "page:fixture-page",
+          `${CATALOG_FIXTURE}:page:fixture-page`,
           "removed frame unwinds the page contribution"
         );
 
@@ -206,7 +206,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+            (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
         );
         report.assertToBe(
           "plugin.catalog",
@@ -235,7 +235,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           catalogStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.added ?? []).includes("panel:fixture-panel")
+            (frame.data?.ids?.added ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
         );
         report.assertToBe(
           "plugin.catalog",
@@ -252,7 +252,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.added ?? []).includes("page:fixture-page")
+            (frame.data?.ids?.added ?? []).includes(`${CATALOG_FIXTURE}:page:fixture-page`)
         );
         report.assertToBe(
           "plugin.catalog",
@@ -290,7 +290,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
   );
 
   void itReportsOnFailure(
-    "STEP 3 - enabling a plugin that owns an existing contribution key emits an updated frame",
+    "STEP 3 - a second plugin registering the same kind:id stays partitioned and reports an added frame",
     async () => {
       const report = newReport();
       const catalogStream = await openSseStream(
@@ -308,8 +308,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
         report.assertToBeDefined(
-          beforeUpdate.panels.find((entry) => entry.id === "fixture-panel"),
-          "panel present before update"
+          beforeUpdate.panels.find(
+            (entry) =>
+              entry.id === "fixture-panel" && entry.pluginId === CATALOG_FIXTURE
+          ),
+          "original panel present before the second plugin enables"
         );
 
         const enabled = await postJson(
@@ -317,49 +320,60 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         );
         report.assertToBe(201, enabled.status, "update fixture enable status");
 
-        const updated = await waitForSseFrame(
+        const updateKey = `${CATALOG_UPDATE_FIXTURE}:panel:fixture-panel`;
+        const added = await waitForSseFrame(
           catalogStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.updated ?? []).includes("panel:fixture-panel")
+            (frame.data?.ids?.added ?? []).includes(updateKey)
         );
-        const updatedChange = updated.data as ContributionChange;
+        const addedChange = added.data as ContributionChange;
         report.assertToEqual(
           [],
-          updatedChange.ids.added,
-          "update frame is not an add"
+          addedChange.ids.updated,
+          "second plugin registration is an add, not an update"
         );
         report.assertToEqual(
           [],
-          updatedChange.ids.removed,
-          "update frame is not a remove"
+          addedChange.ids.removed,
+          "second plugin registration is not a remove"
         );
         report.assertToBeGreaterThan(
           beforeUpdate.catalogRevision,
-          updatedChange.rev,
-          "update frame revision advances"
+          addedChange.rev,
+          "added frame revision advances"
         );
 
         const afterUpdate = (
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
-        const updatedPanel = afterUpdate.panels.find(
+        const duplicatePanels = afterUpdate.panels.filter(
           (entry) => entry.id === "fixture-panel"
         );
         report.assertToBe(
-          CATALOG_UPDATE_FIXTURE,
-          updatedPanel?.pluginId,
-          "updated panel is owned by the updating plugin"
+          2,
+          duplicatePanels.length,
+          "both plugins keep their own fixture-panel entry"
+        );
+        const updatedPanel = duplicatePanels.find(
+          (entry) => entry.pluginId === CATALOG_UPDATE_FIXTURE
         );
         report.assertToBe(
           "Fixture Sidebar Updated",
           updatedPanel?.title,
-          "updated panel carries the new content"
+          "second plugin panel carries its own content"
+        );
+        const originalPanel = duplicatePanels.find(
+          (entry) => entry.pluginId === CATALOG_FIXTURE
+        );
+        report.assertToBeDefined(
+          originalPanel,
+          "first plugin panel is not overwritten"
         );
         report.assertToBeGreaterThan(
           beforeUpdate.catalogRevision,
           afterUpdate.catalogRevision,
-          "catalog revision advances after the update"
+          "catalog revision advances after the add"
         );
 
         const disabled = await postJson(
@@ -370,13 +384,30 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           catalogStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
-            (frame.data?.ids?.removed ?? []).includes("panel:fixture-panel")
+            (frame.data?.ids?.removed ?? []).includes(updateKey)
         );
         report.assertToBeDefined(removed.data?.rev, "removal frame revision");
 
+        const afterDisable = (
+          await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
+        ).body;
+        const remaining = afterDisable.panels.filter(
+          (entry) => entry.id === "fixture-panel"
+        );
+        report.assertToBe(
+          1,
+          remaining.length,
+          "only the first plugin panel remains after the second disables"
+        );
+        report.assertToBe(
+          CATALOG_FIXTURE,
+          remaining[0]?.pluginId,
+          "remaining panel is owned by the first plugin"
+        );
+
         await submitReport(reporter, report, {
           status: 200,
-          data: { beforeUpdate, afterUpdate, updated: updatedChange },
+          data: { beforeUpdate, afterUpdate, added: addedChange },
         });
       } finally {
         await catalogStream.close();

@@ -13,6 +13,7 @@ import "../core/llm/MockLlmService.js";
 import "../core/tools/ToolRegistry.js";
 import "../core/tools/builtin/index.js";
 import { join } from "node:path";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { INestApplication } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
@@ -167,6 +168,29 @@ function isWildcardBind(host: string): boolean {
   return host === "" || host === "0.0.0.0" || host === "::" || host === "[::]";
 }
 
+/**
+ * @description Whether a socket address is a loopback address
+ * @summary Accepts the IPv4 loopback range (`127.0.0.0/8`), the IPv6 loopback
+ * (`::1`), and the IPv4-mapped loopback form (`::ffff:127.0.0.1`). Used by
+ * {@link createHostGuard} so a `localhost` Host header is only trusted when the
+ * request actually arrived over the loopback interface, not merely because the
+ * header says so.
+ * @param {string} [address] - the `remoteAddress` reported by the socket.
+ * @return {boolean} true when the address is loopback.
+ * @function isLoopbackAddress
+ * @category Server
+ */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const normalized = address.toLowerCase();
+  return (
+    normalized === "::1" ||
+    normalized === "0:0:0:0:0:0:0:1" ||
+    normalized === "::ffff:127.0.0.1" ||
+    normalized.startsWith("127.")
+  );
+}
+
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function forbidden(res: ServerResponse, message: string): void {
@@ -240,7 +264,23 @@ function isJsonContentType(value: string): boolean {
   return mediaType === "application/json" || mediaType.endsWith("+json");
 }
 
-function createHostGuard(
+/**
+ * @description Host/Origin/content-type mediation for REST requests
+ * @summary Rejects a request whose `Host` header does not match the port the
+ * socket is listening on. A loopback `Host` (`localhost`, `127.0.0.1`, `::1`)
+ * is accepted only when the peer address is itself loopback, which closes the
+ * DNS-rebinding gap where a remote client sends `Host: localhost`. Otherwise
+ * the hostname must equal the configured host or the server's own local
+ * interface address, so a configured bind and a non-wildcard local address are
+ * accepted. Mutating methods additionally require an allowlisted/loopback
+ * `Origin` and an `application/json` content type.
+ * @param {string} configuredHost - the bound host.
+ * @param {string[]} [corsOrigins] - normalized allowed origins.
+ * @return {function} the connect-style middleware.
+ * @function createHostGuard
+ * @category Server
+ */
+export function createHostGuard(
   configuredHost: string,
   corsOrigins: readonly string[] = []
 ): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
@@ -267,9 +307,13 @@ function createHostGuard(
       parsed.port !== undefined
         ? Number(parsed.port) === localPort
         : localPort === 80;
-    const hostAllowed =
-      isLoopbackHostname(parsed.hostname) ||
-      (allowConfigured && parsed.hostname === configured);
+    const remoteAddress = req.socket.remoteAddress;
+    const localAddress = bareHostname(req.socket.localAddress ?? "").toLowerCase();
+    const loopbackHostname = isLoopbackHostname(parsed.hostname);
+    const hostAllowed = loopbackHostname
+      ? isLoopbackAddress(remoteAddress)
+      : (allowConfigured && parsed.hostname === configured) ||
+        (localAddress.length > 0 && parsed.hostname === localAddress);
     if (!portMatches || !hostAllowed) {
       forbidden(res, "Forbidden Host header");
       return;
@@ -300,6 +344,179 @@ function createHostGuard(
   };
 }
 
+function badRequest(res: ServerResponse, message: string): void {
+  const body = JSON.stringify({
+    statusCode: 400,
+    message,
+    error: "Bad Request",
+  });
+  res.statusCode = 400;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("content-length", Buffer.byteLength(body, "utf8"));
+  res.end(body);
+}
+
+function unauthorized(res: ServerResponse, message: string): void {
+  const body = JSON.stringify({
+    statusCode: 401,
+    message,
+    error: "Unauthorized",
+  });
+  res.statusCode = 401;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("content-length", Buffer.byteLength(body, "utf8"));
+  res.end(body);
+}
+
+/**
+ * @description Canonicalize a request URL for stream-route matching
+ * @summary Drops the query string, lowercases the path, and strips trailing
+ * slashes so route checks compare a single canonical form. The security
+ * behavior depends on this normalization: it makes the stream guard fire on
+ * case-insensitive (`/SSE/Events/Stream`) and trailing-slash
+ * (`/events/stream/`) spellings instead of letting those variants slip past
+ * the guard to the underlying controller. A missing or empty URL canonicalizes
+ * to `""`, which matches no stream route. When the URL has no query string the
+ * whole value is the path; only the first `?` and everything after it is
+ * removed.
+ * @param {string} [rawUrl] - the raw `req.url` (path plus optional query).
+ * @return {string} the lowercase, trailing-slash-stripped path.
+ * @function canonicalStreamPath
+ * @category Server
+ */
+function canonicalStreamPath(rawUrl: string | undefined): string {
+  return (rawUrl ?? "")
+    .split("?", 1)[0]
+    .toLowerCase()
+    .replace(/\/+$/, "");
+}
+
+/**
+ * @description Whether a request URL targets any live-stream route
+ * @summary Matches the canonical path against the whole stream surface:
+ * `/events/stream`, the `/sse` root, and every path under `/sse/`
+ * (`/sse/events/stream`, plugin-mounted SSE routes, and so on). Matching runs
+ * on {@link canonicalStreamPath}, so case-insensitive and trailing-slash route
+ * variants are treated as streams and gated by {@link createStreamAuthGuard}.
+ * @param {string} [rawUrl] - the raw `req.url`.
+ * @return {boolean} true when the request belongs to the stream surface.
+ * @function isStreamPath
+ * @category Server
+ */
+function isStreamPath(rawUrl: string | undefined): boolean {
+  const path = canonicalStreamPath(rawUrl);
+  return path === "/events/stream" || path === "/sse" || path.startsWith("/sse/");
+}
+
+/**
+ * @description Whether a request URL targets a session-scoped event stream
+ * @summary Only `/events/stream` and `/sse/events/stream` carry the
+ * `?sessionId=` filter, so only those require a session id once the stream
+ * guard has authenticated the request. Matching runs on
+ * {@link canonicalStreamPath}, so case-insensitive and trailing-slash variants
+ * of these routes are still recognized as event streams; narrower `/sse/*`
+ * routes match {@link isStreamPath} but not this predicate.
+ * @param {string} [rawUrl] - the raw `req.url`.
+ * @return {boolean} true for the event-stream endpoints specifically.
+ * @function isEventsStreamPath
+ * @category Server
+ */
+function isEventsStreamPath(rawUrl: string | undefined): boolean {
+  const path = canonicalStreamPath(rawUrl);
+  return path === "/events/stream" || path === "/sse/events/stream";
+}
+
+function hasSessionId(rawUrl: string | undefined): boolean {
+  try {
+    return Boolean(
+      new URL(rawUrl ?? "", "http://localhost").searchParams.get("sessionId")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function bearerToken(req: IncomingMessage): string | undefined {
+  const header = req.headers.authorization;
+  if (typeof header !== "string") return undefined;
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match ? match[1].trim() : undefined;
+}
+
+function digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+/**
+ * @description Constant-time comparison for bearer tokens
+ * @summary Hashes both inputs to a fixed length before {@link timingSafeEqual}
+ * so the comparison neither short-circuits nor leaks the token length.
+ * @param {string} provided - the presented token.
+ * @param {string} expected - the configured token.
+ * @return {boolean} true when the tokens match.
+ * @function tokensMatch
+ * @category Server
+ */
+export function tokensMatch(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  return timingSafeEqual(digest(provided), digest(expected));
+}
+
+/**
+ * @description Auth guard for live event streams
+ * @summary Streams are the cross-session data plane, so they are gated
+ * independently of REST: when an auth token is configured it is required on
+ * `/events/stream` and `/sse/*`; when no token is configured the guard only
+ * allows them while the server is bound to loopback, so a non-loopback bind
+ * fails closed instead of exposing unauthenticated frames. Stream detection is
+ * case-insensitive and trailing-slash tolerant (see {@link isStreamPath} and
+ * {@link canonicalStreamPath}), so `/SSE/Events/Stream` and `/events/stream/`
+ * are guarded exactly like their canonical spellings; authenticated event
+ * streams (`/events/stream`, `/sse/events/stream`) additionally require a
+ * `?sessionId=` query parameter.
+ * @param {string} configuredHost - the bound host.
+ * @param {string} configuredToken - the configured bearer token.
+ * @return {function} the connect-style middleware.
+ * @function createStreamAuthGuard
+ * @category Server
+ */
+export function createStreamAuthGuard(
+  configuredHost: string,
+  configuredToken: string
+): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
+  const host = configuredHost.trim().toLowerCase();
+  const token = configuredToken.trim();
+  const loopbackBind = isLoopbackHostname(host);
+  const required = token.length > 0 || !loopbackBind;
+  return (req, res, next) => {
+    if (!isStreamPath(req.url)) {
+      next();
+      return;
+    }
+    if (!required) {
+      next();
+      return;
+    }
+    if (!token || !tokensMatch(bearerToken(req) ?? "", token)) {
+      unauthorized(
+        res,
+        token
+          ? "A valid bearer token is required for live event streams"
+          : "Live event streams require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
+      );
+      return;
+    }
+    if (isEventsStreamPath(req.url) && !hasSessionId(req.url)) {
+      badRequest(
+        res,
+        "A sessionId query parameter is required on authenticated event streams"
+      );
+      return;
+    }
+    next();
+  };
+}
+
 /**
  * @description Boot the harness server
  * @summary Orders boot exactly as the plan requires: the configured
@@ -308,8 +525,11 @@ function createHostGuard(
  * are attached to that adapter, then built-in profile bundles register, then
  * allowlisted installed plugin bundles register, then the user patch overlay
  * applies, and only then is the Nest application created so generated model
- * routes include plugin models. The app is created with the Host-header guard
- * and the write-request Origin/JSON content-type mediation applied before CORS.
+ * routes include plugin models. Middleware is installed in this order: the
+ * Host-header guard (with write-request Origin/JSON content-type mediation),
+ * then the live-event-stream auth guard, then CORS. When the server is bound to
+ * a non-loopback host without `HARNESS__AUTH__TOKEN`, boot logs a warning
+ * because {@link createStreamAuthGuard} will then reject every stream request.
  * @param {HarnessBootstrapOptions} [options] - bootstrap overrides.
  * @return {Promise<HarnessServer>} the booted server (not yet listening).
  * @function bootstrapHarnessServer
@@ -505,7 +725,14 @@ export async function bootstrapHarnessServer(
     new HarnessExceptionFilter(app.get(ModuleRef, { strict: false }))
   );
   const corsOrigins = envStringArray(env.harness.cors.origins);
+  const authToken = (env.harness.auth?.token ?? "").trim();
+  if (!isLoopbackHostname(host.trim().toLowerCase()) && !authToken) {
+    log.warn(
+      "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; live event streams will reject every request"
+    );
+  }
   app.use(createHostGuard(host, corsOrigins));
+  app.use(createStreamAuthGuard(host, authToken));
   app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   app.enableShutdownHooks();
 

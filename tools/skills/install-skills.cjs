@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/no-require-imports */
-/* global require, process, __dirname */
+/* global require, process, __dirname, module */
 "use strict";
 
 /**
@@ -33,6 +33,17 @@ const HARNESS_ROOT = path.resolve(__dirname, "..", "..");
 const VENDOR_DIR = path.join(HARNESS_ROOT, "tools", "vendor");
 const ARTIFACT_NAME = "decaf-ts-with-ai-2.11.0.tgz";
 const ARTIFACT = path.join(VENDOR_DIR, ARTIFACT_NAME);
+/**
+ * Immutable SHA-256 digest pinned per vendored with-ai release.
+ *
+ * The extraction marker is compared against this constant, never against a
+ * digest recomputed from whatever tarball happens to be on disk, so a tampered
+ * artifact cannot re-digest itself into trust. Bump it only when the vendored
+ * `decaf-ts-with-ai-*.tgz` is intentionally replaced.
+ * @const {string} PINNED_ARTIFACT_SHA256
+ */
+const PINNED_ARTIFACT_SHA256 =
+  "3229c0d9d387aa37ceebff7a0f3cb7645294b2b879524fa094adbe3498181b45";
 const EXTRACT_DIR = path.join(VENDOR_DIR, "with-ai");
 const MARKER = path.join(EXTRACT_DIR, ".artifact.sha256");
 const TARGET_DIR = path.join(HARNESS_ROOT, "skills");
@@ -65,6 +76,23 @@ function sha256(file) {
 }
 
 /**
+ * Verify an artifact against an immutable pinned digest.
+ * @param {string} file absolute path to the artifact
+ * @param {string} [expected] expected lowercase hex digest
+ * @return {string} the verified digest
+ * @throws {Error} when the artifact does not match the pin
+ */
+function verifyArtifactDigest(file, expected = PINNED_ARTIFACT_SHA256) {
+  const digest = sha256(file);
+  if (digest !== expected) {
+    throw new Error(
+      `artifact integrity check failed for ${file}: expected ${expected}, got ${digest}`
+    );
+  }
+  return digest;
+}
+
+/**
  * Extract the pinned tarball when it is missing or does not match the digest
  * marker. Re-extraction is idempotent.
  * @return {void}
@@ -76,10 +104,14 @@ function ensureExtracted() {
         `Restore it from the harness repository (see harness/AGENTS.md "Skills setup").`
     );
   }
-  const digest = sha256(ARTIFACT);
+  try {
+    verifyArtifactDigest(ARTIFACT);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
   const markerMatches =
     fs.existsSync(MARKER) &&
-    fs.readFileSync(MARKER, "utf8").trim() === digest;
+    fs.readFileSync(MARKER, "utf8").trim() === PINNED_ARTIFACT_SHA256;
   if (fs.existsSync(EXTRACT_DIR) && markerMatches) return;
 
   fs.rmSync(EXTRACT_DIR, { recursive: true, force: true });
@@ -89,7 +121,7 @@ function ensureExtracted() {
     ["-xzf", ARTIFACT, "-C", EXTRACT_DIR, "--strip-components=1"],
     { stdio: "inherit" }
   );
-  fs.writeFileSync(MARKER, `${digest}\n`);
+  fs.writeFileSync(MARKER, `${PINNED_ARTIFACT_SHA256}\n`);
 }
 
 /**
@@ -135,9 +167,27 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error(
-    `[harness:skills] ${error instanceof Error ? error.message : String(error)}`
-  );
-  process.exit(1);
-});
+/**
+ * Run the installer only when this file is the entrypoint, so tests can
+ * require it for {@link verifyArtifactDigest} without triggering installs.
+ */
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(
+      `[harness:skills] ${error instanceof Error ? error.message : String(error)}`
+    );
+    process.exit(1);
+  });
+}
+
+/**
+ * Programmatic exports for tests and tooling.
+ * @property {string} PINNED_ARTIFACT_SHA256 - the immutable artifact digest.
+ * @property {function(string): string} sha256 - file digest helper.
+ * @property {function(string, string=): string} verifyArtifactDigest - pin check.
+ */
+module.exports = {
+  PINNED_ARTIFACT_SHA256,
+  sha256,
+  verifyArtifactDigest,
+};

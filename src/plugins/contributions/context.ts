@@ -21,7 +21,23 @@ import type {
 } from "../../core/registry/HarnessRegistry.js";
 import type { BundleContext } from "../types.js";
 import type { ContributionRegistry } from "./ContributionRegistry.js";
+import { HarnessError } from "../../core/errors.js";
 
+/**
+ * @description Bundle context enriched with the plugin contribution surface
+ * @summary The per-plugin `register(ctx)` contract: the shared
+ * {@link BundleContext} services plus the contribution registry, ownership
+ * identity (`pluginId`/`apiVersion`), the namespaced event bus, and the
+ * stamped `registerPanel`/`registerPage`/`registerFlowStep`/`registerTheme`/
+ * `registerLocaleNamespace`/`registerLlmProvider` helpers produced by
+ * {@link createPluginContext}. At runtime the `contributions` field is always
+ * the plugin-scoped wrapper built by {@link createContributionRegistry}, never
+ * the raw shared {@link ContributionRegistry}: every contribution it registers
+ * is stamped with the loader's `pluginId`, so a plugin cannot attribute
+ * contributions to another plugin or mutate the shared catalog directly.
+ * @typedef PluginAwareBundleContext
+ * @category Plugins
+ */
 export type PluginAwareBundleContext = BundleContext & PluginContext;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -135,16 +151,71 @@ export function collectPluginBundles(
   return bundles;
 }
 
+/**
+ * @description Force a contribution to the loader's plugin identity
+ * @summary The loader-supplied `pluginId` always wins over any `pluginId`
+ * carried on the contribution object, so a plugin cannot attribute a
+ * contribution to another plugin. {@link ContributionRegistry} then rejects a
+ * mismatched declared identity with `ContributionOwnershipError`.
+ * @param {PluginContribution} contribution - the contribution to stamp.
+ * @param {string} pluginId - the plugin being activated.
+ * @return {PluginContribution} a copy carrying the loader plugin id.
+ * @function stamp
+ * @category Plugins
+ */
 function stamp(
   contribution: PluginContribution,
   pluginId: string
 ): PluginContribution {
-  return contribution.pluginId
-    ? contribution
-    : { ...contribution, pluginId };
+  return { ...contribution, pluginId };
 }
 
-function createPluginEventBus(bus: EventBus): EventBus & PluginEventBus {
+function pluginOwnedChannel(channel: string, pluginId: string): boolean {
+  if (typeof channel !== "string" || !channel.length) return false;
+  return (
+    channel === `plugin:${pluginId}` ||
+    channel.startsWith(`plugin:${pluginId}/`) ||
+    channel.startsWith(`plugin:${pluginId}:`) ||
+    channel.startsWith(`plugin:${pluginId}.`) ||
+    channel === `plugin.${pluginId}` ||
+    channel.startsWith(`plugin.${pluginId}/`) ||
+    channel.startsWith(`plugin.${pluginId}:`) ||
+    channel.startsWith(`plugin.${pluginId}.`) ||
+    channel === `plugin/${pluginId}` ||
+    channel.startsWith(`plugin/${pluginId}/`) ||
+    channel.startsWith(`plugin/${pluginId}:`) ||
+    channel.startsWith(`plugin/${pluginId}.`)
+  );
+}
+
+function assertPluginChannel(channel: string, pluginId: string): void {
+  if (!pluginOwnedChannel(channel, pluginId)) {
+    throw new HarnessError(
+      `Plugin "${pluginId}" may only dispatch or observe its own channel namespace (plugin:${pluginId}/*)`,
+      "PluginChannelError",
+      403
+    );
+  }
+}
+
+/**
+ * @description Per-plugin view of the shared event bus
+ * @summary `dispatch`, `observable`, and `emit` are confined to the plugin's
+ * own namespace (`plugin:<id>`, `plugin:<id>/*`, and the `.`/`/` separator
+ * variants); any other channel throws `PluginChannelError` before reaching the
+ * shared bus. The returned bus no longer exposes `clear()`, so a plugin cannot
+ * wipe another plugin's or the harness's subscriptions. Subscriptions made with
+ * `on()` are tracked per plugin and disposed with it.
+ * @param {EventBus} bus - the shared harness event bus.
+ * @param {string} pluginId - the plugin being activated.
+ * @return {PluginEventBus} the namespaced bus view.
+ * @function createPluginEventBus
+ * @category Plugins
+ */
+function createPluginEventBus(
+  bus: EventBus,
+  pluginId: string
+): EventBus & PluginEventBus {
   const subscriptions = new Map<
     string,
     Map<(payload: unknown) => void, PluginDisposable>
@@ -152,14 +223,18 @@ function createPluginEventBus(bus: EventBus): EventBus & PluginEventBus {
   const adapter = {
     register: (event: string, mode: any, handler: any, ...args: any[]) =>
       bus.register(event, mode, handler, ...args),
-    dispatch: (event: string, payload: any, ...args: any[]) =>
-      bus.dispatch(event, payload, ...args),
-    observable: (event: string, ...args: any[]) => bus.observable(event, ...args),
+    dispatch: (event: string, payload: any, ...args: any[]) => {
+      assertPluginChannel(event, pluginId);
+      return bus.dispatch(event, payload, ...args);
+    },
+    observable: (event: string, ...args: any[]) => {
+      assertPluginChannel(event, pluginId);
+      return bus.observable(event, ...args);
+    },
     handlerCount: (event: string, ...args: any[]) =>
       bus.handlerCount(event, ...args),
     listChannels: (...args: any[]) => bus.listChannels(...args),
     modeOf: (event: string, ...args: any[]) => bus.modeOf(event, ...args),
-    clear: (...args: any[]) => bus.clear(...args),
     on<T = unknown>(
       channel: string,
       handler: (payload: T) => void
@@ -186,6 +261,7 @@ function createPluginEventBus(bus: EventBus): EventBus & PluginEventBus {
         ?.get(handler as (payload: unknown) => void)?.();
     },
     emit<T = unknown>(channel: string, payload: T): void {
+      assertPluginChannel(channel, pluginId);
       void bus.dispatch(channel, payload).catch(() => undefined);
     },
   };
@@ -223,6 +299,40 @@ function createContributionRegistry(
   };
 }
 
+/**
+ * @description Restrict a plugin's view of the plugin loader
+ * @summary Wraps the live `PluginLoaderService` so plugin code cannot reach
+ * the loader's raw registry access. Reading either `contributionRegistry` or
+ * `contributions` throws `PluginCapabilityError` (403) before the shared
+ * catalog is exposed; every other member is read through and functions are
+ * bound to the real loader so its methods keep working. The result is the
+ * `ctx.plugins` value a plugin receives from {@link createPluginContext}.
+ * @param {PluginLoaderService} loader - the live loader, or undefined when
+ * the harness booted without plugin management.
+ * @return {PluginLoaderService} the loader view with raw registry access
+ * blocked, or the original value when no loader is present.
+ * @function restrictPluginLoader
+ * @category Plugins
+ */
+function restrictPluginLoader(
+  loader: BundleContext["plugins"]
+): BundleContext["plugins"] {
+  if (!loader) return loader;
+  return new Proxy(loader, {
+    get(target, property) {
+      if (property === "contributionRegistry" || property === "contributions") {
+        throw new HarnessError(
+          "Plugin code cannot access the shared contribution registry",
+          "PluginCapabilityError",
+          403
+        );
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 function createHybridRegistry(
   registry: HarnessRegistry,
   contributionRegistry: PluginContributionRegistry
@@ -255,6 +365,25 @@ function createHybridRegistry(
   return adapter as unknown as HarnessRegistry & PluginContributionRegistry;
 }
 
+/**
+ * @description Build the isolated bundle context for one plugin
+ * @summary Wraps the shared {@link BundleContext} so every registration,
+ * event, and LLM provider is stamped with `pluginId`. Event dispatch is
+ * namespaced (see {@link createPluginEventBus}), contributions are registered
+ * with their owning plugin id, and every disposable the plugin creates is
+ * forwarded to the base `effect` so disabling the plugin unwinds it. The
+ * returned `contributions` is the plugin-scoped wrapper built by
+ * {@link createContributionRegistry} (stamping `pluginId` on every entry),
+ * never the raw shared {@link ContributionRegistry}; `plugins` is the
+ * {@link restrictPluginLoader} view that blocks the loader's raw registry
+ * access.
+ * @param {BundleContext} base - the fully populated harness context.
+ * @param {ContributionRegistry} contributions - the shared contribution catalog.
+ * @param {string} pluginId - the plugin being activated.
+ * @return {PluginAwareBundleContext} the plugin-scoped context.
+ * @function createPluginContext
+ * @category Plugins
+ */
 export function createPluginContext(
   base: BundleContext,
   contributions: ContributionRegistry,
@@ -262,7 +391,7 @@ export function createPluginContext(
 ): PluginAwareBundleContext {
   const contributionRegistry = createContributionRegistry(contributions, pluginId);
   const registry = createHybridRegistry(base.registry, contributionRegistry);
-  const bus = createPluginEventBus(base.bus);
+  const bus = createPluginEventBus(base.bus, pluginId);
   const services = new Map<string, unknown>();
   const registerContribution = <T>(disposer: T): T => {
     base.effect(disposer as unknown as () => void);
@@ -274,7 +403,8 @@ export function createPluginContext(
     apiVersion: PLUGIN_API_VERSION,
     bus,
     registry,
-    contributions,
+    plugins: restrictPluginLoader(base.plugins),
+    contributions: contributionRegistry as unknown as ContributionRegistry,
     registerService<T = unknown>(key: string, service: T): PluginDisposable {
       services.set(key, service);
       const dispose = () => {
@@ -321,7 +451,7 @@ export function createPluginContext(
     registerLlmProvider(contribution) {
       const stamped: LlmProviderContribution = {
         ...contribution,
-        ...(contribution.pluginId ? {} : { pluginId }),
+        pluginId,
       };
       const disposeProvider = base.llm.registerProvider(stamped);
       const disposeCatalog = contributions.registerLlmProvider(stamped, {
