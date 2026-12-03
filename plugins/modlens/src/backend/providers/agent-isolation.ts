@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
-import type { ModlensImage } from "../../shared/contracts.js";
+import type { ModlensImage } from "../../shared/contracts";
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/png": ".png",

@@ -8,7 +8,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { HarnessError } from "../errors.js";
+import { HarnessError } from "../errors";
 
 /**
  * @description Roles understood by the harness LLM message vocabulary

@@ -1,6 +1,6 @@
-import { WorkflowValidationError } from "../../shared/errors.js";
-import type { WorkflowSubagentService } from "../services/WorkflowSubagentService.js";
-import { WorkflowToolBase } from "./base.js";
+import { WorkflowValidationError } from "../../shared/errors";
+import type { WorkflowSubagentService } from "../services/WorkflowSubagentService";
+import { WorkflowToolBase } from "./base";
 
 const DESCRIPTION =
   "Interrupt a running workflow child started by `pstack_subagent`. Pass the child session id and an optional reason; the child turn stops at the next cancellation point.";

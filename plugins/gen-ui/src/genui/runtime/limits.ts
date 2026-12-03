@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/limits.js";
+export * from "../../shared/genui/runtime/limits";

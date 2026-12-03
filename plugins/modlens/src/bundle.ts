@@ -1,1 +1,1 @@
-export * from "./backend/bundle.js";
+export * from "./backend/bundle";

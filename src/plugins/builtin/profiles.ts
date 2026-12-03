@@ -1,9 +1,9 @@
 import "reflect-metadata";
-import { PluginLoadError } from "../../core/errors.js";
-import type { HarnessBundle, HarnessProfile } from "../types.js";
-import { baseBundle } from "./base.bundle.js";
-import { providerBundle } from "./provider.bundle.js";
-import { webAppBundle } from "./web-app.bundle.js";
+import { PluginLoadError } from "../../core/errors";
+import type { HarnessBundle, HarnessProfile } from "../types";
+import { baseBundle } from "./base.bundle";
+import { providerBundle } from "./provider.bundle";
+import { webAppBundle } from "./web-app.bundle";
 
 /**
  * @description Bundles shipped inside the harness package

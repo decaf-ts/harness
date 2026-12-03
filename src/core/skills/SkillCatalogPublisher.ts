@@ -1,15 +1,15 @@
 import "reflect-metadata";
 import { randomUUID, createHash } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { withHarnessContext } from "../context.js";
-import { EventBus } from "../events/EventBus.js";
-import { SessionLogService } from "../session/SessionLogService.js";
-import { AgentLoopService } from "../agent/AgentLoopService.js";
+import { withHarnessContext } from "../context";
+import { EventBus } from "../events/EventBus";
+import { SessionLogService } from "../session/SessionLogService";
+import { AgentLoopService } from "../agent/AgentLoopService";
 import {
   SKILLS_CHANGE_EVENT,
   SkillRegistryService,
   type SkillSummary,
-} from "./SkillRegistryService.js";
+} from "./SkillRegistryService";
 
 /**
  * @description Event type appended when the skill catalog changes mid-session

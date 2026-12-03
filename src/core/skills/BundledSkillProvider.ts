@@ -7,7 +7,7 @@ import {
   type SkillContent,
   type SkillLayer,
   type SkillProvider,
-} from "./SkillRegistryService.js";
+} from "./SkillRegistryService";
 
 /**
  * @description Configuration for a read-only bundled skill directory

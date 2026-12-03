@@ -5,7 +5,7 @@ import {
   DEFAULT_TIMEOUT_MS,
   DEFAULT_TOOL_NAME,
   MAX_IMAGE_BYTES,
-} from "./defaults.js";
+} from "./defaults";
 
 /**
  * @description Environment settings for one inline API provider

@@ -2,10 +2,10 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Req, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import type { GenuiActionInput, GenuiActionReceipt } from "../services/GenuiActionService.js";
-import { GenuiActionService } from "../services/GenuiActionService.js";
-import { genuiEtagMatches, GenuiAssetService } from "../services/GenuiAssetService.js";
-import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors.js";
+import type { GenuiActionInput, GenuiActionReceipt } from "../services/GenuiActionService";
+import { GenuiActionService } from "../services/GenuiActionService";
+import { genuiEtagMatches, GenuiAssetService } from "../services/GenuiAssetService";
+import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
 
 function actionService(): GenuiActionService {
   return Service.get<GenuiActionService>("harness-genui-actions");

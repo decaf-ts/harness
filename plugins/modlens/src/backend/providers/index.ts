@@ -1,10 +1,10 @@
-import type { ModlensVisionProvider } from "../../shared/contracts.js";
-import { ModlensConfigurationError } from "../../shared/errors.js";
-import { anthropicApiProvider } from "./anthropicApi.js";
-import { antigravityCliProvider } from "./antigravity.js";
-import { claudeCliProvider } from "./claudeCli.js";
-import { geminiApiProvider } from "./geminiApi.js";
-import { openaiCompatProvider } from "./openaiCompat.js";
+import type { ModlensVisionProvider } from "../../shared/contracts";
+import { ModlensConfigurationError } from "../../shared/errors";
+import { anthropicApiProvider } from "./anthropicApi";
+import { antigravityCliProvider } from "./antigravity";
+import { claudeCliProvider } from "./claudeCli";
+import { geminiApiProvider } from "./geminiApi";
+import { openaiCompatProvider } from "./openaiCompat";
 
 const PROVIDERS: Record<string, ModlensVisionProvider> = {
   "antigravity-cli": antigravityCliProvider,

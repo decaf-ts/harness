@@ -1,1 +1,1 @@
-export * from "../backend/skill/ModlensSkillProvider.js";
+export * from "../backend/skill/ModlensSkillProvider";

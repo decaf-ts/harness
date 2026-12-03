@@ -1,1 +1,1 @@
-export * from "../backend/providers/geminiApi.js";
+export * from "../backend/providers/geminiApi";

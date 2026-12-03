@@ -1,1 +1,1 @@
-export { GENUI_LIMITS } from './limits.js'
+export { GENUI_LIMITS } from './limits'

@@ -1,1 +1,1 @@
-export * from "../shared/roles/role-manifest.js";
+export * from "../shared/roles/role-manifest";

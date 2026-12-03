@@ -1,3 +1,3 @@
-export * from "./types.js";
-export * from "./PluginLoaderService.js";
-export * from "./builtin/index.js";
+export * from "./types";
+export * from "./PluginLoaderService";
+export * from "./builtin/index";

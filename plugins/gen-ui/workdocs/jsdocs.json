@@ -1,0 +1,9 @@
+{
+  "plugins": ["plugins/markdown", "plugins/summarize"],
+  "typescript": { "moduleRoot": "src" },
+  "package": "package.json",
+  "recurseDepth": 10,
+  "source": { "include": ["./src"], "includePattern": "\\.(jsx|js|ts|tsx)$" },
+  "tags": { "allowUnknownTags": true, "dictionaries": ["jsdoc", "closure"] },
+  "opts": { "destination": "./docs", "recurse": true }
+}

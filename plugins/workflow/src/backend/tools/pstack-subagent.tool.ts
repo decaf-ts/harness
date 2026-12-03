@@ -1,6 +1,6 @@
-import { WorkflowValidationError } from "../../shared/errors.js";
-import type { WorkflowSubagentService } from "../services/WorkflowSubagentService.js";
-import { WorkflowToolBase } from "./base.js";
+import { WorkflowValidationError } from "../../shared/errors";
+import type { WorkflowSubagentService } from "../services/WorkflowSubagentService";
+import { WorkflowToolBase } from "./base";
 
 const DESCRIPTION = [
   "Start exactly one child agent for one task, with an optional explicit model route.",

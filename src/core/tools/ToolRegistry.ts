@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { LoggedEnvironment } from "@decaf-ts/logging";
-import { withHarnessContext } from "../context.js";
-import { asHarnessError, HarnessError } from "../errors.js";
-import { EventBus } from "../events/EventBus.js";
-import { SessionLogService } from "../session/SessionLogService.js";
+import { withHarnessContext } from "../context";
+import { asHarnessError, HarnessError } from "../errors";
+import { EventBus } from "../events/EventBus";
+import { SessionLogService } from "../session/SessionLogService";
 import {
   deniedToolResult,
   createGuardListener,
@@ -15,7 +15,7 @@ import {
   type ToolGuardMode,
   type ToolPipelineContext,
   type ToolPostExecutionContext,
-} from "./pipeline.js";
+} from "./pipeline";
 import type {
   ConcurrencyLimits,
   Tool,
@@ -23,7 +23,7 @@ import type {
   ToolDefinition,
   ToolErrorInfo,
   ToolResult,
-} from "./Tool.js";
+} from "./Tool";
 
 /**
  * @description Environment shape consumed by the tool registry and built-ins

@@ -7,8 +7,8 @@ import {
   type LlmClient,
   type LlmProvider,
   type LlmServiceConfig,
-} from "./LlmService.js";
-import { llmProvider } from "./decorators.js";
+} from "./LlmService";
+import { llmProvider } from "./decorators";
 
 export const OPENAI_PROVIDER_ID = "openai";
 export const OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1";

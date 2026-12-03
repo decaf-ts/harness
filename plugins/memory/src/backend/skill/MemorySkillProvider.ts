@@ -2,10 +2,10 @@ import type {
   MemoryPersistedLayer,
   MemoryRecord,
   MemorySkillProviderContract,
-} from "../../shared/contracts.js";
-import { MEMORY_NAME_PATTERN } from "../../shared/defaults.js";
-import { MemoryValidationError } from "../../shared/errors.js";
-import { LayeredMemoryService } from "../services/LayeredMemoryService.js";
+} from "../../shared/contracts";
+import { MEMORY_NAME_PATTERN } from "../../shared/defaults";
+import { MemoryValidationError } from "../../shared/errors";
+import { LayeredMemoryService } from "../services/LayeredMemoryService";
 
 /**
  * @description Provider name published to the harness skill registry

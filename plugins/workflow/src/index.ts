@@ -17,5 +17,5 @@
  * registration; `ui/` exposes the decorated models for the client contribution
  * plane.
  */
-export * from "./shared/index.js";
-export * from "./backend/index.js";
+export * from "./shared/index";
+export * from "./backend/index";

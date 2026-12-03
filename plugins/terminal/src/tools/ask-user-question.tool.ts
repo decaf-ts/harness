@@ -1,1 +1,1 @@
-export * from "../backend/tools/ask-user-question.tool.js";
+export * from "../backend/tools/ask-user-question.tool";

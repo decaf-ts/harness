@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { BaseError } from "@decaf-ts/db-decorators";
 import { Observable, Subject } from "rxjs";
-import { withHarnessContext } from "../context.js";
-import { asHarnessError, HarnessError } from "../errors.js";
+import { withHarnessContext } from "../context";
+import { asHarnessError, HarnessError } from "../errors";
 
 /**
  * @description The five Cordis-compatible event dispatch modes

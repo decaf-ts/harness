@@ -1,1 +1,1 @@
-export * from "../shared/genui/map-data.js";
+export * from "../shared/genui/map-data";

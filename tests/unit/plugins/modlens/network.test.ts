@@ -3,11 +3,11 @@ import {
   isBlockedHostname,
   isPrivateIpAddress,
   normalizeRemoteImageUrl,
-} from "../../../../plugins/modlens/src/net/network.js";
+} from "../../../../plugins/modlens/src/net/network";
 import {
   ModlensBlockedTargetError,
   ModlensImageError,
-} from "../../../../plugins/modlens/src/errors.js";
+} from "../../../../plugins/modlens/src/errors";
 
 describe("modlens SSRF guard: hostname policy", () => {
   it("blocks loopback and cloud metadata hostnames", () => {

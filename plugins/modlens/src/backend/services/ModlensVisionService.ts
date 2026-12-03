@@ -7,30 +7,30 @@ import type {
   ModlensProviderParsedOutput,
   ModlensProviderSettings,
   ModlensVisionProvider,
-} from "../../shared/contracts.js";
-import { ModlensEnvironment, extraBodyOf } from "../../shared/config.js";
-import { DEFAULT_TIMEOUT_MS, MAX_IMAGE_BYTES } from "../../shared/defaults.js";
+} from "../../shared/contracts";
+import { ModlensEnvironment, extraBodyOf } from "../../shared/config";
+import { DEFAULT_TIMEOUT_MS, MAX_IMAGE_BYTES } from "../../shared/defaults";
 import {
   ApiKeyFailureError,
   isApiKeyFailure,
   splitApiKeys,
-} from "../providers/api-keys.js";
+} from "../providers/api-keys";
 import {
   resolveProvider,
   listProviders,
-} from "../providers/index.js";
+} from "../providers/index";
 import {
   asModlensError,
   ModlensConfigurationError,
   ModlensDisabledError,
   ModlensProviderError,
   ModlensValidationError,
-} from "../../shared/errors.js";
-import { loadImage } from "../image-input.js";
-import { redactSecrets } from "../../shared/redact.js";
-import { assertVisionResult } from "../../shared/schema.js";
-import { commandAvailable } from "../util/spawn.js";
-import { withModlensContext } from "../context.js";
+} from "../../shared/errors";
+import { loadImage } from "../image-input";
+import { redactSecrets } from "../../shared/redact";
+import { assertVisionResult } from "../../shared/schema";
+import { commandAvailable } from "../util/spawn";
+import { withModlensContext } from "../context";
 
 interface ResolvedProviderConfig {
   settings: ModlensProviderSettings;

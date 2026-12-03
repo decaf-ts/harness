@@ -5,7 +5,7 @@ import { Service } from "@decaf-ts/core";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap.js";
+} from "../../../src/server/bootstrap";
 import { waitFor } from "../../unit/core/tools/support";
 
 /**
@@ -76,7 +76,7 @@ export async function bootHarness(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap.js"
+    "../../../src/server/bootstrap"
   );
   const server = await bootstrapHarnessServer(options);
   return server.listen();
@@ -112,7 +112,7 @@ export async function sessionsApi(
   server: HarnessServer
 ): Promise<SessionsApiLike> {
   const { SessionsApiService } = await import(
-    "../../../src/server/services/SessionsApiService.js"
+    "../../../src/server/services/SessionsApiService"
   );
   return server.app.get(SessionsApiService) as unknown as SessionsApiLike;
 }

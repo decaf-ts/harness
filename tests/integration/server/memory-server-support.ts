@@ -100,7 +100,7 @@ export interface CapturedLlmRequest {
  *
  * SAA-2053 finding: `plugins/memory/src/bundle.ts` imports
  * `MemorySnapshotService` and `MemoryViewService` only in type positions, so
- * `tsc` elides those imports from `dist/bundle.js` and the bundle's
+ * `tsc` elides those imports from `lib/esm/bundle.js` and the bundle's
  * `Service.get("harness-memory-views" | "harness-memory-snapshots")` throws
  * during activation. Importing the package entrypoint here registers the same
  * service classes, letting the behaviour suites exercise the View/Snapshot
@@ -111,7 +111,7 @@ export interface CapturedLlmRequest {
 export async function primeMemoryPackage(): Promise<void> {
   await import(
     pathToFileURL(
-      join(process.cwd(), "plugins", "memory", "dist", "index.js")
+      join(process.cwd(), "plugins", "memory", "lib", "esm", "index.js")
     ).href
   );
 }

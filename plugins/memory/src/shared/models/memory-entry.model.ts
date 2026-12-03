@@ -13,7 +13,7 @@ import type {
   MemoryImportance,
   MemoryPersistedLayer,
   MemoryTarget,
-} from "../contracts.js";
+} from "../contracts";
 
 /**
  * @description Persisted memory entry for the project and cross-session layers

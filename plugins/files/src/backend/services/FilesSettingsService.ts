@@ -11,17 +11,17 @@ import type {
   AtFileSettingsUpdate,
   FileIgnoreRuleInput,
   WorkspaceIgnoreFiles,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   defaultAtFileSettings,
   normalizeIgnoreFiles,
   normalizeWorkspaceIgnoreFiles,
-} from "../../shared/defaults.js";
-import { asFilesError, FilesValidationError } from "../../shared/errors.js";
+} from "../../shared/defaults";
+import { asFilesError, FilesValidationError } from "../../shared/errors";
 import {
   FILES_SETTINGS_ID,
   FilesSettings,
-} from "../../shared/models/files-settings.model.js";
+} from "../../shared/models/files-settings.model";
 
 /**
  * @description Read and update the persisted files plugin settings

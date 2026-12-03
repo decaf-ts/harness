@@ -8,15 +8,15 @@ import {
   resolveMention,
   rewriteRequestMentions,
   scanMentions,
-} from "../../../../plugins/files/src/mention.js";
+} from "../../../../plugins/files/src/mention";
 import {
   PASTED_MENTION_MARKER,
   isProtectedMentionToken,
   protectPastedMentions,
   stripPastedMentionMarkers,
-} from "../../../../plugins/files/src/paste.js";
-import type { MentionMessage as Message } from "../../../../plugins/files/src/contracts.js";
-import { removeDir, tempDir } from "../../core/tools/support.js";
+} from "../../../../plugins/files/src/paste";
+import type { MentionMessage as Message } from "../../../../plugins/files/src/contracts";
+import { removeDir, tempDir } from "../../core/tools/support";
 
 const signal = new AbortController().signal;
 

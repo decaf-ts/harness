@@ -1,1 +1,1 @@
-export * from "../backend/services/TerminalInteractionService.js";
+export * from "../backend/services/TerminalInteractionService";

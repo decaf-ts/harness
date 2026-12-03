@@ -8,7 +8,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import type { WorkflowRoute } from "../roles/route.js";
+import type { WorkflowRoute } from "../roles/route";
 
 /**
  * @description Persisted role route configuration

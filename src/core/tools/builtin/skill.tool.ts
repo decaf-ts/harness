@@ -4,9 +4,9 @@ import {
   isSkillName,
   type SkillRegistryService,
   type SkillSummary,
-} from "../../skills/SkillRegistryService.js";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool.js";
-import type { ToolRegistry } from "../ToolRegistry.js";
+} from "../../skills/SkillRegistryService";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
+import type { ToolRegistry } from "../ToolRegistry";
 
 /**
  * @description Registered name of the skill tool

@@ -12,22 +12,22 @@ import {
   TerminalError,
   TerminalInteractionNotFoundError,
   TerminalRequestCancelledError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 import type {
   TerminalEventBus,
   TerminalSessionLog,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   TerminalInteraction,
   isTerminalInteractionStatus,
   type TerminalInteractionStatus,
-} from "../../shared/models/terminal-interaction.model.js";
+} from "../../shared/models/terminal-interaction.model";
 import type {
   TerminalInteractionCreateInput,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
   TerminalWaitOptions,
-} from "../../shared/interactions.js";
+} from "../../shared/interactions";
 
 /**
  * @description Timeout configuration for pending interactions

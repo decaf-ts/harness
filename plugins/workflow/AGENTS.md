@@ -28,7 +28,7 @@ only when the package name is in the plugin allowlist.
 
 ## Manifest and contributions
 
-- v2 manifest: `apiVersion: 2`, `id: "workflow"`, `entry: "./dist/index.js"`,
+- v2 manifest: `apiVersion: 2`, `id: "workflow"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `skills`, `events`.
 - The `@panel({ id: "workflow.settings", slot: "sidebar", … })` decorator on
@@ -75,3 +75,14 @@ only when the package name is in the plugin allowlist.
 Test files never live under this package. The harness test tree is
 `tests/unit` / `tests/integration` with `.test.ts` suffixes per
 `common/enforce-test-layout`.
+
+## Panel/slot model and SDK location
+
+- A panel targets a host slot through `PanelContribution.slot`; there is no
+  `@slot` decorator. The validated panel→slot and slot-control model (add /
+  replace / remove / order / width / weight, contribution keys, precedence and
+  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  and cross-plugin extension".
+- Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
+  (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points
+  at the `build-scripts` ESM output (`./lib/esm/index.js`).

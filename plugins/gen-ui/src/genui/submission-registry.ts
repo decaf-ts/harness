@@ -1,1 +1,1 @@
-export * from "../shared/genui/submission-registry.js";
+export * from "../shared/genui/submission-registry";

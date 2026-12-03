@@ -1,1 +1,1 @@
-export * from "../backend/services/WorkflowRoleService.js";
+export * from "../backend/services/WorkflowRoleService";

@@ -1,7 +1,7 @@
 /** Bounded geographic data shared by the guard and direct renderer callers. */
-import { GENUI_LIMITS } from './runtime/limits.js'
-import type { GenuiMap, GenuiMapLocation, GenuiMapRoute } from './spec.js'
-import { int, num, obj, opt, str } from './runtime/value-utils.js'
+import { GENUI_LIMITS } from './runtime/limits'
+import type { GenuiMap, GenuiMapLocation, GenuiMapRoute } from './spec'
+import { int, num, obj, opt, str } from './runtime/value-utils'
 
 /**
  * @description Maximum projectable latitude for a Web-Mercator-style map

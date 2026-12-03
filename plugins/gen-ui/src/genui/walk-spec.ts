@@ -1,1 +1,1 @@
-export * from "../shared/genui/walk-spec.js";
+export * from "../shared/genui/walk-spec";

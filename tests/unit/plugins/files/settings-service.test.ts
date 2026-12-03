@@ -3,13 +3,13 @@ import { Adapter } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { readdir } from "node:fs/promises";
-import { FilesSettingsService } from "../../../../plugins/files/src/services/FilesSettingsService.js";
+import { FilesSettingsService } from "../../../../plugins/files/src/services/FilesSettingsService";
 import {
   defaultAtFileSettings,
   DEFAULT_IGNORE_FILES,
-} from "../../../../plugins/files/src/defaults.js";
-import { FilesValidationError } from "../../../../plugins/files/src/errors.js";
-import { removeDir, tempDir } from "../../core/tools/support.js";
+} from "../../../../plugins/files/src/defaults";
+import { FilesValidationError } from "../../../../plugins/files/src/errors";
+import { removeDir, tempDir } from "../../core/tools/support";
 
 const MODEL_SERVICE_ALIAS = "FilesSettingsService";
 

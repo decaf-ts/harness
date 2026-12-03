@@ -7,9 +7,9 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Environment } from "@decaf-ts/logging";
-import type { LlmMessage, LlmRole } from "../session/models.js";
-import { EventBus } from "../events/EventBus.js";
-import { LlmServiceError } from "../errors.js";
+import type { LlmMessage, LlmRole } from "../session/models";
+import { EventBus } from "../events/EventBus";
+import { LlmServiceError } from "../errors";
 
 /**
  * @description Supported LLM provider identifiers

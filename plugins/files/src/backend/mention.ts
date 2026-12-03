@@ -9,12 +9,12 @@ import type {
   Mention,
   MentionContentBlock,
   MentionMessage,
-} from "../shared/contracts.js";
+} from "../shared/contracts";
 import {
   isProtectedMentionToken,
   PASTED_MENTION_MARKER,
   stripPastedMentionMarkers,
-} from "../shared/paste.js";
+} from "../shared/paste";
 
 const USER_ROLE = "user";
 const MENTION_PATTERN = /@([^\s@]+)/g;

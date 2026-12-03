@@ -1,1 +1,1 @@
-export * from "../backend/providers/openaiCompat.js";
+export * from "../backend/providers/openaiCompat";

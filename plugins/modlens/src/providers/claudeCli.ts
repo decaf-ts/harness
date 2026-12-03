@@ -1,1 +1,1 @@
-export * from "../backend/providers/claudeCli.js";
+export * from "../backend/providers/claudeCli";

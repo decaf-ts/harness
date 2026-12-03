@@ -1,1 +1,1 @@
-export * from "../backend/fences/feedback.js";
+export * from "../backend/fences/feedback";

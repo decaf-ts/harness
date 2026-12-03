@@ -9,7 +9,7 @@ import {
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts.js";
+import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts";
 
 /**
  * @description Primary key of the settings singleton row

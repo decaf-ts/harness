@@ -5,23 +5,23 @@ import {
   getModuleFor,
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
-import { Session, SessionEvent } from "../core/session/models.js";
-import { PluginsController } from "./controllers/plugins.controller.js";
-import { SessionsController } from "./controllers/sessions.controller.js";
-import { SettingsController } from "./controllers/settings.controller.js";
-import { SkillsController } from "./controllers/skills.controller.js";
+import { Session, SessionEvent } from "../core/session/models";
+import { PluginsController } from "./controllers/plugins.controller";
+import { SessionsController } from "./controllers/sessions.controller";
+import { SettingsController } from "./controllers/settings.controller";
+import { SkillsController } from "./controllers/skills.controller";
 import {
   RootSseController,
   SseController,
-} from "./controllers/events.controller.js";
-import { Settings } from "./models/settings.model.js";
-import { SkillRecord } from "./models/skill-record.model.js";
-import { PluginLoaderService } from "../plugins/PluginLoaderService.js";
-import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry.js";
-import { SseBridgeService } from "./events/sse.js";
-import { SessionsApiService } from "./services/SessionsApiService.js";
-import { SettingsService } from "./services/SettingsService.js";
-import { SkillsApiService } from "./services/SkillsApiService.js";
+} from "./controllers/events.controller";
+import { Settings } from "./models/settings.model";
+import { SkillRecord } from "./models/skill-record.model";
+import { PluginLoaderService } from "../plugins/PluginLoaderService";
+import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
+import { SseBridgeService } from "./events/sse";
+import { SessionsApiService } from "./services/SessionsApiService";
+import { SettingsService } from "./services/SettingsService";
+import { SkillsApiService } from "./services/SkillsApiService";
 
 /**
  * @description Models exposed through generated REST routes

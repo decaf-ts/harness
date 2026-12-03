@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { indexWorkspace } from "../../../../plugins/files/src/files.js";
-import { FilesSearchError } from "../../../../plugins/files/src/errors.js";
-import { removeDir, tempDir } from "../../core/tools/support.js";
+import { indexWorkspace } from "../../../../plugins/files/src/files";
+import { FilesSearchError } from "../../../../plugins/files/src/errors";
+import { removeDir, tempDir } from "../../core/tools/support";
 
 const BASE_OPTIONS = {
   maxFiles: 5000,

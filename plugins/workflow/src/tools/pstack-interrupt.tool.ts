@@ -1,1 +1,1 @@
-export * from "../backend/tools/pstack-interrupt.tool.js";
+export * from "../backend/tools/pstack-interrupt.tool";

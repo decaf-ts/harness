@@ -1,1 +1,1 @@
-export * from "../backend/services/FileSearchService.js";
+export * from "../backend/services/FileSearchService";

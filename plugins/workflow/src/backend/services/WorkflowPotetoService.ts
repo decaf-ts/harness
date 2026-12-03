@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { withWorkflowContext } from "../../shared/context.js";
+import { withWorkflowContext } from "../../shared/context";
 import type {
   WorkflowPromptService,
   WorkflowSessionLog,
-} from "../../shared/contracts.js";
-import { WorkflowValidationError } from "../../shared/errors.js";
-import { WorkflowPreferencesService } from "./WorkflowPreferencesService.js";
+} from "../../shared/contracts";
+import { WorkflowValidationError } from "../../shared/errors";
+import { WorkflowPreferencesService } from "./WorkflowPreferencesService";
 
 /**
  * @description Name of the prompt section carrying the poteto workflow

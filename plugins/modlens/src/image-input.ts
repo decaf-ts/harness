@@ -1,1 +1,1 @@
-export * from "./backend/image-input.js";
+export * from "./backend/image-input";

@@ -9,12 +9,12 @@ import {
   sniffImageMime,
   type HopResponse,
   type RemoteImageTransport,
-} from "../../../../plugins/modlens/src/image-input.js";
-import { ModlensImageError } from "../../../../plugins/modlens/src/errors.js";
+} from "../../../../plugins/modlens/src/image-input";
+import { ModlensImageError } from "../../../../plugins/modlens/src/errors";
 import {
   removeDir,
   tempDir,
-} from "../../core/tools/support.js";
+} from "../../core/tools/support";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -313,7 +313,7 @@ describe("modlens requestImageHop against a loopback HTTP server", () => {
 
   it("returns the status, bytes and content type of a real response", async () => {
     const { requestImageHop } = await import(
-      "../../../../plugins/modlens/src/image-input.js"
+      "../../../../plugins/modlens/src/image-input"
     );
     const response = await requestImageHop(
       new URL("ok", base),
@@ -329,7 +329,7 @@ describe("modlens requestImageHop against a loopback HTTP server", () => {
 
   it("surfaces a redirect status and location without following it", async () => {
     const { requestImageHop } = await import(
-      "../../../../plugins/modlens/src/image-input.js"
+      "../../../../plugins/modlens/src/image-input"
     );
     const response = await requestImageHop(
       new URL("redirect", base),
@@ -345,7 +345,7 @@ describe("modlens requestImageHop against a loopback HTTP server", () => {
 
   it("rejects from the declared content-length before reading the body", async () => {
     const { requestImageHop } = await import(
-      "../../../../plugins/modlens/src/image-input.js"
+      "../../../../plugins/modlens/src/image-input"
     );
 
     await expect(
@@ -355,7 +355,7 @@ describe("modlens requestImageHop against a loopback HTTP server", () => {
 
   it("rejects a streamed body that grows past the cap", async () => {
     const { requestImageHop } = await import(
-      "../../../../plugins/modlens/src/image-input.js"
+      "../../../../plugins/modlens/src/image-input"
     );
 
     await expect(
@@ -365,7 +365,7 @@ describe("modlens requestImageHop against a loopback HTTP server", () => {
 
   it("rejects a non-2xx response and a timing-out response", async () => {
     const { requestImageHop } = await import(
-      "../../../../plugins/modlens/src/image-input.js"
+      "../../../../plugins/modlens/src/image-input"
     );
 
     await expect(

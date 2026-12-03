@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import {
   ModlensBlockedTargetError,
   ModlensImageError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 
 /**
  * @description A validated remote target and the address to connect to

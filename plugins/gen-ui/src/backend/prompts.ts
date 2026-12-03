@@ -1,4 +1,4 @@
-import { COMPONENT_SCHEMAS } from "../shared/genui/runtime/schema.js";
+import { COMPONENT_SCHEMAS } from "../shared/genui/runtime/schema";
 
 /**
  * @description Section name of the fence-teaching prompt

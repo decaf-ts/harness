@@ -9,9 +9,9 @@ import {
   type LlmOfflineResponse,
   type LlmProvider,
   type LlmServiceConfig,
-} from "./LlmService.js";
-import { LlmServiceError } from "../errors.js";
-import { withHarnessContext } from "../context.js";
+} from "./LlmService";
+import { LlmServiceError } from "../errors";
+import { withHarnessContext } from "../context";
 
 /**
  * @description Deterministic offline LLM provider service

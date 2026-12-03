@@ -3,7 +3,7 @@ const config = {
   // eslint-disable-next-line no-undef
   rootDir: __dirname,
   transform: {
-    "^.+\\.ts$": ["ts-jest", { tsconfig: { module: "commonjs" } }],
+    "^.+\\.ts$": ["ts-jest", { tsconfig: { module: "commonjs", moduleResolution: "node10", ignoreDeprecations: "6.0" } }],
   },
   moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
   testEnvironment: "node",

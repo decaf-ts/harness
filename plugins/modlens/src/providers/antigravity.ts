@@ -1,1 +1,1 @@
-export * from "../backend/providers/antigravity.js";
+export * from "../backend/providers/antigravity";

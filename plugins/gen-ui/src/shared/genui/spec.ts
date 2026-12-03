@@ -8,7 +8,7 @@
  * v1 interactivity is client-side only: buttons, tabs, checkboxes, and inputs
  * are operable, but events do NOT flow back to the model.
  */
-import { BLOCK_CELL_TONES, COMPONENT_SCHEMAS, GENUI_NATIVE_TYPES, POPOVER_PLACEMENTS, SCHEDULE_VIEWS, WHEN_OPS } from './runtime/schema.js'
+import { BLOCK_CELL_TONES, COMPONENT_SCHEMAS, GENUI_NATIVE_TYPES, POPOVER_PLACEMENTS, SCHEDULE_VIEWS, WHEN_OPS } from './runtime/schema'
 
 /** One node in the component tree. */
 /** Layout hints accepted by every node: `span` is how many columns the node

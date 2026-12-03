@@ -1,7 +1,7 @@
-import { isIsoDate } from './date-picker.js'
-import { GENUI_LIMITS } from './runtime/limits.js'
-import { BLOCK_CELL_TONES, SCHEDULE_VIEWS } from './runtime/schema.js'
-import { color, enu, num, obj, opt, str } from './runtime/value-utils.js'
+import { isIsoDate } from './date-picker'
+import { GENUI_LIMITS } from './runtime/limits'
+import { BLOCK_CELL_TONES, SCHEDULE_VIEWS } from './runtime/schema'
+import { color, enu, num, obj, opt, str } from './runtime/value-utils'
 import type {
   GenuiGantt,
   GenuiGanttEvent,
@@ -10,7 +10,7 @@ import type {
   GenuiScheduleEvent,
   GenuiScheduleRange,
   GenuiScheduleRow,
-} from './spec.js'
+} from './spec'
 
 export type TimeScale = 'clock' | 'date' | 'datetime'
 

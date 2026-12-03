@@ -2,21 +2,21 @@ import type {
   ModlensImage,
   ModlensProviderOptions,
   VisionResult,
-} from "../../../../plugins/modlens/src/contracts.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
-import { executeAnthropicApi } from "../../../../plugins/modlens/src/providers/anthropicApi.js";
+} from "../../../../plugins/modlens/src/contracts";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
+import { executeAnthropicApi } from "../../../../plugins/modlens/src/providers/anthropicApi";
 import {
   executeAntigravityCli,
   parseAntigravityOutput,
-} from "../../../../plugins/modlens/src/providers/antigravity.js";
+} from "../../../../plugins/modlens/src/providers/antigravity";
 import {
   executeClaudeCli,
   parseClaudeCliOutput,
-} from "../../../../plugins/modlens/src/providers/claudeCli.js";
-import { executeGeminiApi } from "../../../../plugins/modlens/src/providers/geminiApi.js";
-import { executeOpenaiCompat } from "../../../../plugins/modlens/src/providers/openaiCompat.js";
-import { visionResultSchemaJson } from "../../../../plugins/modlens/src/schema.js";
-import * as spawnUtil from "../../../../plugins/modlens/src/backend/util/spawn.js";
+} from "../../../../plugins/modlens/src/providers/claudeCli";
+import { executeGeminiApi } from "../../../../plugins/modlens/src/providers/geminiApi";
+import { executeOpenaiCompat } from "../../../../plugins/modlens/src/providers/openaiCompat";
+import { visionResultSchemaJson } from "../../../../plugins/modlens/src/schema";
+import * as spawnUtil from "../../../../plugins/modlens/src/backend/util/spawn";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

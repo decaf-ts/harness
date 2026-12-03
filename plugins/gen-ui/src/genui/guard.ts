@@ -1,1 +1,1 @@
-export * from "../shared/genui/guard.js";
+export * from "../shared/genui/guard";

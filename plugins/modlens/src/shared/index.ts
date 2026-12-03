@@ -6,12 +6,12 @@
  * `ModlensSettings` model. Imported by both the backend registrations and the
  * client contribution plane.
  */
-export * from "./config.js";
-export * from "./contracts.js";
-export * from "./defaults.js";
-export * from "./errors.js";
-export * from "./models/modlens-settings.model.js";
-export * from "./prompt.js";
-export * from "./redact.js";
-export * from "./schema.js";
-export * from "./util/json.js";
+export * from "./config";
+export * from "./contracts";
+export * from "./defaults";
+export * from "./errors";
+export * from "./models/modlens-settings.model";
+export * from "./prompt";
+export * from "./redact";
+export * from "./schema";
+export * from "./util/json";

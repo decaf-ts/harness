@@ -3,16 +3,16 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ModlensImage, ModlensImageKind } from "../shared/contracts.js";
-import { MAX_IMAGE_BYTES, MAX_REDIRECTS } from "../shared/defaults.js";
+import type { ModlensImage, ModlensImageKind } from "../shared/contracts";
+import { MAX_IMAGE_BYTES, MAX_REDIRECTS } from "../shared/defaults";
 import {
   ModlensImageError,
   ModlensValidationError,
-} from "../shared/errors.js";
+} from "../shared/errors";
 import {
   assertSafeRemoteTarget,
   normalizeRemoteImageUrl,
-} from "./net/network.js";
+} from "./net/network";
 
 /**
  * @description MIME type lookup by lowercase file extension

@@ -1,1 +1,1 @@
-export * from "../shared/genui/parse-partial.js";
+export * from "../shared/genui/parse-partial";

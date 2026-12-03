@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { Model } from "@decaf-ts/decorator-validation";
-import { TerminalInteraction } from "../../../plugins/terminal/src/models/terminal-interaction.model.js";
-import { FilesSettings } from "../../../plugins/files/src/models/files-settings.model.js";
-import { MemoryEntry } from "../../../plugins/memory/src/models/memory-entry.model.js";
-import { WorkflowRoleConfiguration } from "../../../plugins/workflow/src/models/workflow-role.model.js";
-import { WorkflowPreferences } from "../../../plugins/workflow/src/models/workflow-preferences.model.js";
+import { TerminalInteraction } from "../../../plugins/terminal/src/models/terminal-interaction.model";
+import { FilesSettings } from "../../../plugins/files/src/models/files-settings.model";
+import { MemoryEntry } from "../../../plugins/memory/src/models/memory-entry.model";
+import { WorkflowRoleConfiguration } from "../../../plugins/workflow/src/models/workflow-role.model";
+import { WorkflowPreferences } from "../../../plugins/workflow/src/models/workflow-preferences.model";
 
 describe("plugin persistence model decoration metadata", () => {
   describe("TerminalInteraction", () => {

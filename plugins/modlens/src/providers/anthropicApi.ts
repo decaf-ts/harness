@@ -1,1 +1,1 @@
-export * from "../backend/providers/anthropicApi.js";
+export * from "../backend/providers/anthropicApi";

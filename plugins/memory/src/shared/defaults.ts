@@ -5,8 +5,8 @@ import type {
   MemoryLayer,
   MemoryPersistedLayer,
   MemoryTarget,
-} from "./contracts.js";
-import { MemoryValidationError } from "./errors.js";
+} from "./contracts";
+import { MemoryValidationError } from "./errors";
 
 /**
  * @description Guidance explaining how snapshot history is meant to be read

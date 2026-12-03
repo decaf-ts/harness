@@ -6,4 +6,4 @@
  * plane can resolve the files plugin by its manifest id without importing the
  * backend services.
  */
-export { FilesSettings } from "../shared/models/files-settings.model.js";
+export { FilesSettings } from "../shared/models/files-settings.model";

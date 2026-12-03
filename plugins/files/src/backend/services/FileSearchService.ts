@@ -7,21 +7,21 @@ import {
 } from "@decaf-ts/core";
 import type {
   WorkspaceIndex,
-} from "../../shared/contracts.js";
-import { FilesEnvironment } from "../../shared/config.js";
-import { effectiveIgnoreFiles } from "../../shared/defaults.js";
+} from "../../shared/contracts";
+import { FilesEnvironment } from "../../shared/config";
+import { effectiveIgnoreFiles } from "../../shared/defaults";
 import {
   asFilesError,
   FilesDisabledError,
   FilesNotFoundError,
   FilesSearchError,
-} from "../../shared/errors.js";
-import { indexWorkspace } from "../files.js";
-import { FilesSettingsService } from "./FilesSettingsService.js";
+} from "../../shared/errors";
+import { indexWorkspace } from "../files";
+import { FilesSettingsService } from "./FilesSettingsService";
 import type {
   FilesSessionLog,
   FilesToolRegistry,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 
 /**
  * @description Input of one workspace search

@@ -1,5 +1,5 @@
-import { WorkflowValidationError } from "../errors.js";
-import type { RoleShape, RoleSpec } from "./role-manifest.js";
+import { WorkflowValidationError } from "../errors";
+import type { RoleShape, RoleSpec } from "./role-manifest";
 
 /**
  * @description A configured model route for a role

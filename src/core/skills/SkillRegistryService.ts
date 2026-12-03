@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { withHarnessContext } from "../context.js";
-import { asHarnessError, HarnessError } from "../errors.js";
-import { EventBus } from "../events/EventBus.js";
+import { withHarnessContext } from "../context";
+import { asHarnessError, HarnessError } from "../errors";
+import { EventBus } from "../events/EventBus";
 
 /**
  * @description Event dispatched whenever the skill catalog may have changed

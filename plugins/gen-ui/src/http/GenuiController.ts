@@ -1,1 +1,1 @@
-export * from "../backend/http/GenuiController.js";
+export * from "../backend/http/GenuiController";

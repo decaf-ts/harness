@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import type { HarnessBundle, BundleContext } from "../types.js";
+import type { HarnessBundle, BundleContext } from "../types";
 
 /**
  * @description Web application bundle

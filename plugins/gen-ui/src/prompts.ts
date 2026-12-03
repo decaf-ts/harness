@@ -1,1 +1,1 @@
-export * from "./backend/prompts.js";
+export * from "./backend/prompts";

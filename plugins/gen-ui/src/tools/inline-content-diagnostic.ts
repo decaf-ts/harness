@@ -1,1 +1,1 @@
-export * from "../backend/tools/inline-content-diagnostic.js";
+export * from "../backend/tools/inline-content-diagnostic";

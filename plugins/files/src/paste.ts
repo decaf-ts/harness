@@ -1,1 +1,1 @@
-export * from "./shared/paste.js";
+export * from "./shared/paste";

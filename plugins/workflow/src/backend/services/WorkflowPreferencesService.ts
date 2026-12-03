@@ -6,12 +6,12 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { WorkflowEnvironment } from "../../shared/config.js";
-import { asWorkflowError } from "../../shared/errors.js";
+import { WorkflowEnvironment } from "../../shared/config";
+import { asWorkflowError } from "../../shared/errors";
 import {
   WORKFLOW_PREFERENCES_ID,
   WorkflowPreferences,
-} from "../../shared/models/workflow-preferences.model.js";
+} from "../../shared/models/workflow-preferences.model";
 
 /**
  * @description Persisted workflow preferences snapshot

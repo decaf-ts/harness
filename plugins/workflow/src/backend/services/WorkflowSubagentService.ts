@@ -1,20 +1,20 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { WorkflowEnvironment } from "../../shared/config.js";
+import { WorkflowEnvironment } from "../../shared/config";
 import type {
   WorkflowAgentLoop,
   WorkflowLlm,
   WorkflowSessionLog,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   asWorkflowError,
   WorkflowDelegationError,
   WorkflowNotFoundError,
   WorkflowReadonlyError,
   WorkflowValidationError,
-} from "../../shared/errors.js";
-import { WorkflowReadonlyService } from "./WorkflowReadonlyService.js";
+} from "../../shared/errors";
+import { WorkflowReadonlyService } from "./WorkflowReadonlyService";
 
 /**
  * @description Child kinds the subagent tool can brief

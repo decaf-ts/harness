@@ -3,11 +3,11 @@ import {
   isRenderableProcess,
   processGenuiSpec,
   type GenuiProcessResult,
-} from "../../shared/genui/guard.js";
-import type { GenuiSpec } from "../../shared/genui/spec.js";
-import { completeFenceJson } from "../../shared/fence-repair.js";
-import { droppedNodeFailure } from "./genui-diagnostic.js";
-import { collectInlineContentWarnings } from "./inline-content-diagnostic.js";
+} from "../../shared/genui/guard";
+import type { GenuiSpec } from "../../shared/genui/spec";
+import { completeFenceJson } from "../../shared/fence-repair";
+import { droppedNodeFailure } from "./genui-diagnostic";
+import { collectInlineContentWarnings } from "./inline-content-diagnostic";
 
 const log = Logging.for("HarnessGenuiTools");
 

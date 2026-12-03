@@ -17,16 +17,16 @@ import {
   type LlmRequest,
   type LlmResponse,
   type LlmServiceConfig,
-} from "./LlmService.js";
-import { DeepSeekLlmService } from "./DeepSeekLlmService.js";
-import { MockLlmService } from "./MockLlmService.js";
-import { LlmServiceError } from "../errors.js";
+} from "./LlmService";
+import { DeepSeekLlmService } from "./DeepSeekLlmService";
+import { MockLlmService } from "./MockLlmService";
+import { LlmServiceError } from "../errors";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
   type LlmProviderDescriptor,
   type LlmProviderServiceConstructor,
-} from "./decorators.js";
+} from "./decorators";
 
 interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;

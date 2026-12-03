@@ -19,3 +19,10 @@
 - **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
 
 The vendored `upstream/deepseek` tree is a reference-only copy of the original project used for visual comparison (`workdocs/comparison/`); no runtime, build, or source dependency points at it.
+
+## Architecture and plugin development
+
+- [`workdocs/architecture.md`](./workdocs/architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
+- [`workdocs/plugin-development.md`](./workdocs/plugin-development.md) — the developer plugin API: package manifest, `@decaf-ts/harness-plugin-sdk`, `BundleContext`, extension points, lifecycle, testing, and the panel/slot model.
+
+Code-adjacent references: `PARITY.md` §4.3 (validated extension surfaces and precedence) and `src/{core,server,client,plugins}/AGENTS.md`.

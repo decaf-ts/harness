@@ -9,7 +9,7 @@ import {
   type SkillContent,
   type SkillLayer,
   type SkillProvider,
-} from "./SkillRegistryService.js";
+} from "./SkillRegistryService";
 
 /**
  * @description Configuration for the filesystem skill provider

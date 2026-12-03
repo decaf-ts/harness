@@ -2,29 +2,29 @@ import type {
   ModlensProviderOptions,
   ModlensProviderParsedOutput,
   ModlensVisionProvider,
-} from "../../shared/contracts.js";
-import { extraBodyOf } from "../../shared/config.js";
+} from "../../shared/contracts";
+import { extraBodyOf } from "../../shared/config";
 import {
   ModlensConfigurationError,
   ModlensProviderError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 import {
   buildVisionPrompt,
   JSON_TEMPLATE_INSTRUCTION,
-} from "../../shared/prompt.js";
-import { redactSecrets } from "../../shared/redact.js";
+} from "../../shared/prompt";
+import { redactSecrets } from "../../shared/redact";
 import {
   missingSchemaFields,
   normalizeVisionResult,
   visionResponseFormat,
-} from "../../shared/schema.js";
+} from "../../shared/schema";
 import {
   extractJson,
   mergeExtraBody,
   tail,
   truncate,
-} from "../../shared/util/json.js";
-import { errorFromApiStatus, splitApiKeys } from "./api-keys.js";
+} from "../../shared/util/json";
+import { errorFromApiStatus, splitApiKeys } from "./api-keys";
 
 function derivedSchemaSent(options: ModlensProviderOptions): boolean {
   return (

@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/diagnostics.js";
+export * from "../../shared/genui/runtime/diagnostics";

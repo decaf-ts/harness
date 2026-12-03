@@ -1,1 +1,1 @@
-export * from "../backend/providers/api-keys.js";
+export * from "../backend/providers/api-keys";

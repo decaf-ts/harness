@@ -4,10 +4,10 @@ import type {
   ModlensToolDefinition,
   ModlensToolExecutionContext,
   ModlensToolOutput,
-} from "../../shared/contracts.js";
-import { DEFAULT_TOOL_NAME, MODLENS_QUOTED_RULE } from "../../shared/defaults.js";
-import { ModlensValidationError } from "../../shared/errors.js";
-import { ModlensVisionService } from "../services/ModlensVisionService.js";
+} from "../../shared/contracts";
+import { DEFAULT_TOOL_NAME, MODLENS_QUOTED_RULE } from "../../shared/defaults";
+import { ModlensValidationError } from "../../shared/errors";
+import { ModlensVisionService } from "../services/ModlensVisionService";
 
 const OUTLINE_LINE_CHARS = 80;
 const OUTLINE_MAX_CHARS = 1500;

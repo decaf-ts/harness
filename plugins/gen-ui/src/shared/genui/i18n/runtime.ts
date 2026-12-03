@@ -21,8 +21,8 @@
  * protocol between the plugin and the model, not chrome the user reads;
  * translating them would change model behaviour rather than the UI language.
  */
-import { EN } from './en.js'
-import { ZH } from './zh.js'
+import { EN } from './en'
+import { ZH } from './zh'
 
 /** Locale ids this package ships dictionaries for. */
 export type LocaleId = 'en' | 'zh'

@@ -5,7 +5,7 @@ import {
   DEFAULT_MEMORY_VIEW_BUDGET,
   DEFAULT_MEMORY_WORKING_MAX_CHARACTERS,
   DEFAULT_MEMORY_WORKING_MAX_ENTRIES,
-} from "./defaults.js";
+} from "./defaults";
 
 /**
  * @description Environment shape consumed by the memory plugin

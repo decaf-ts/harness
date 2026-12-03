@@ -1,5 +1,5 @@
-import type { VisionResult } from "./contracts.js";
-import { ModlensProviderError } from "./errors.js";
+import type { VisionResult } from "./contracts";
+import { ModlensProviderError } from "./errors";
 
 /**
  * @description Minimal JSON Schema node used by the vision contract

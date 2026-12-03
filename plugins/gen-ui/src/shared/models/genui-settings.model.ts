@@ -3,8 +3,8 @@ import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { GenuiEnvironment } from "../config.js";
-import { GENUI_LIMITS } from "../genui/runtime/limits.js";
+import { GenuiEnvironment } from "../config";
+import { GENUI_LIMITS } from "../genui/runtime/limits";
 
 export const GENUI_SETTINGS_PANEL_ID = "genui.settings";
 

@@ -1,15 +1,15 @@
 export {
   TERMINAL_SETTINGS_PANEL_ID,
   TerminalSettings,
-} from "../shared/models/terminal-settings.model.js";
+} from "../shared/models/terminal-settings.model";
 export {
   TERMINAL_INTERACTION_KINDS,
   TERMINAL_INTERACTION_STATUSES,
   TerminalInteraction,
   isTerminalInteractionKind,
   isTerminalInteractionStatus,
-} from "../shared/models/terminal-interaction.model.js";
+} from "../shared/models/terminal-interaction.model";
 export type {
   TerminalInteractionKind,
   TerminalInteractionStatus,
-} from "../shared/models/terminal-interaction.model.js";
+} from "../shared/models/terminal-interaction.model";

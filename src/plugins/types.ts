@@ -9,18 +9,18 @@ import type {
   PluginBundle,
   ThemeContribution,
 } from "@decaf-ts/ui-decorators/plugin";
-import type { AgentLoopService } from "../core/agent/AgentLoopService.js";
-import type { EventBus } from "../core/events/EventBus.js";
-import type { LlmProviderContribution } from "../core/llm/decorators.js";
-import type { LlmSelector } from "../core/llm/LlmSelector.js";
-import type { SystemPromptService } from "../core/prompt/SystemPromptService.js";
-import type { HarnessRegistry } from "../core/registry/HarnessRegistry.js";
-import type { SessionLogService } from "../core/session/SessionLogService.js";
-import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher.js";
-import type { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
-import type { ToolRegistry } from "../core/tools/ToolRegistry.js";
-import type { PluginLoaderService } from "./PluginLoaderService.js";
-import type { ContributionRegistry } from "./contributions/ContributionRegistry.js";
+import type { AgentLoopService } from "../core/agent/AgentLoopService";
+import type { EventBus } from "../core/events/EventBus";
+import type { LlmProviderContribution } from "../core/llm/decorators";
+import type { LlmSelector } from "../core/llm/LlmSelector";
+import type { SystemPromptService } from "../core/prompt/SystemPromptService";
+import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
+import type { SessionLogService } from "../core/session/SessionLogService";
+import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher";
+import type { SkillRegistryService } from "../core/skills/SkillRegistryService";
+import type { ToolRegistry } from "../core/tools/ToolRegistry";
+import type { PluginLoaderService } from "./PluginLoaderService";
+import type { ContributionRegistry } from "./contributions/ContributionRegistry";
 
 /**
  * @description Server capability a bundle may toggle from a plugin

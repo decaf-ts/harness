@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import type { WorkflowLlm } from "../../shared/contracts.js";
-import { asWorkflowError } from "../../shared/errors.js";
+import type { WorkflowLlm } from "../../shared/contracts";
+import { asWorkflowError } from "../../shared/errors";
 
 /**
  * @description One model advertised by a provider route

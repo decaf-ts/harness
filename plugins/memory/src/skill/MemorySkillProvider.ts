@@ -1,1 +1,1 @@
-export * from "../backend/skill/MemorySkillProvider.js";
+export * from "../backend/skill/MemorySkillProvider";

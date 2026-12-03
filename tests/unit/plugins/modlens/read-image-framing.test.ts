@@ -1,9 +1,9 @@
 import type {
   ModlensAnalysis,
   ModlensToolExecutionContext,
-} from "../../../../plugins/modlens/src/contracts.js";
-import { MODLENS_QUOTED_RULE } from "../../../../plugins/modlens/src/defaults.js";
-import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool.js";
+} from "../../../../plugins/modlens/src/contracts";
+import { MODLENS_QUOTED_RULE } from "../../../../plugins/modlens/src/defaults";
+import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool";
 
 const context: ModlensToolExecutionContext = {
   sessionId: "session-framing",

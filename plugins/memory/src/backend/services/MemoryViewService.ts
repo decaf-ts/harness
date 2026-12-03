@@ -16,21 +16,21 @@ import type {
   MemoryViewBudget,
   MemoryViewFragment,
   MemoryViewRoute,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   DEFAULT_MEMORY_VIEW_BUDGET,
   MEMORY_QUOTED_RULE,
   digestJson,
   newMemoryId,
   truncateText,
-} from "../../shared/defaults.js";
+} from "../../shared/defaults";
 import {
   MemoryError,
   MemoryNotFoundError,
   MemoryValidationError,
-} from "../../shared/errors.js";
-import { MemoryProviderRegistryService } from "./MemoryProviderRegistryService.js";
-import { MemoryStrategyService } from "./MemoryStrategyService.js";
+} from "../../shared/errors";
+import { MemoryProviderRegistryService } from "./MemoryProviderRegistryService";
+import { MemoryStrategyService } from "./MemoryStrategyService";
 
 /**
  * @description Ensure contextual args contain a decaf `Context`

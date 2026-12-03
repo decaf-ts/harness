@@ -1,6 +1,6 @@
-import { GENUI_LIMITS } from './runtime/index.js'
-import { GENUI_COMPUTED_CELL } from './spec.js'
-import type { GenuiComputedCell, GenuiComputedRef } from './spec.js'
+import { GENUI_LIMITS } from './runtime/index'
+import { GENUI_COMPUTED_CELL } from './spec'
+import type { GenuiComputedCell, GenuiComputedRef } from './spec'
 
 /** 保存 repair 所需的原始 table 字段。 */
 export interface TableDetailSource {

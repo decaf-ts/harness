@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { readFile } from "node:fs/promises";
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError, asHarnessError } from "../core/errors.js";
-import type { PromptSection } from "../core/prompt/SystemPromptService.js";
-import type { PluginLoaderService } from "../plugins/PluginLoaderService.js";
-import type { SettingsService } from "./services/SettingsService.js";
+import { HarnessError, asHarnessError } from "../core/errors";
+import type { PromptSection } from "../core/prompt/SystemPromptService";
+import type { PluginLoaderService } from "../plugins/PluginLoaderService";
+import type { SettingsService } from "./services/SettingsService";
 
 /**
  * @description User patch overlay applied after profile bundles

@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { EventBus } from "../events/EventBus.js";
-import { HarnessError } from "../errors.js";
-import { withHarnessContext } from "../context.js";
-import type { LlmToolDefinition } from "../llm/LlmService.js";
+import { EventBus } from "../events/EventBus";
+import { HarnessError } from "../errors";
+import { withHarnessContext } from "../context";
+import type { LlmToolDefinition } from "../llm/LlmService";
 
 /**
  * @description Event dispatched at the end of system prompt assembly

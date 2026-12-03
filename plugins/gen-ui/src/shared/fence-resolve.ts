@@ -5,10 +5,10 @@
  * @memberOf module:harness-genui
  */
 
-import { partialRepairGenuiSpec, processGenuiSpec, type GenuiProcessResult } from './genui/guard.js'
-import { parsePartialGenuiSpec } from './genui/parse-partial.js'
-import type { GenuiSpec } from './genui/spec.js'
-import { completeFenceJson, repairFenceJson } from './fence-repair.js'
+import { partialRepairGenuiSpec, processGenuiSpec, type GenuiProcessResult } from './genui/guard'
+import { parsePartialGenuiSpec } from './genui/parse-partial'
+import type { GenuiSpec } from './genui/spec'
+import { completeFenceJson, repairFenceJson } from './fence-repair'
 
 /** 控制是否允许采用结构化 JSON 修复的选项。 */
 export interface FenceResolveOptions {

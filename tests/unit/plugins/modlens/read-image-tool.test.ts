@@ -2,11 +2,11 @@ import type {
   ModlensAnalysis,
   ModlensAnalyzeRequest,
   ModlensToolExecutionContext,
-} from "../../../../plugins/modlens/src/contracts.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
-import { redactSecrets } from "../../../../plugins/modlens/src/redact.js";
-import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService.js";
-import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool.js";
+} from "../../../../plugins/modlens/src/contracts";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
+import { redactSecrets } from "../../../../plugins/modlens/src/redact";
+import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService";
+import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool";
 
 const context: ModlensToolExecutionContext = {
   sessionId: "session-1",

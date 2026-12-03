@@ -1,6 +1,6 @@
-import type { GenuiNode, GenuiSpec, GenuiWhen } from './spec.js'
-import { GENUI_LIMITS } from './runtime/index.js'
-import { isTableDetailReachable, tableRowsForDetails } from './table-details.js'
+import type { GenuiNode, GenuiSpec, GenuiWhen } from './spec'
+import { GENUI_LIMITS } from './runtime/index'
+import { isTableDetailReachable, tableRowsForDetails } from './table-details'
 
 interface AncestorCondition {
   condition: GenuiWhen

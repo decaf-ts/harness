@@ -1,23 +1,23 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { EventBus } from "../../core/events/EventBus.js";
+import { EventBus } from "../../core/events/EventBus";
 import {
   HarnessRegistry,
   HARNESS_CAPABILITIES,
   HARNESS_CAPABILITY_INJECTABLE_KEYS,
-} from "../../core/registry/HarnessRegistry.js";
-import { sessionEventTypes } from "../../core/session/models.js";
-import { SystemPromptService } from "../../core/prompt/SystemPromptService.js";
-import { SkillRegistryService } from "../../core/skills/SkillRegistryService.js";
+} from "../../core/registry/HarnessRegistry";
+import { sessionEventTypes } from "../../core/session/models";
+import { SystemPromptService } from "../../core/prompt/SystemPromptService";
+import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {
   Tool,
   type JsonSchema,
   type ToolExecutionContext,
   type ToolOutput,
-} from "../../core/tools/Tool.js";
-import { ToolRegistry } from "../../core/tools/ToolRegistry.js";
-import { env } from "../../server/env.js";
-import type { PluginLoaderService } from "../PluginLoaderService.js";
-import type { PluginStatus } from "../types.js";
+} from "../../core/tools/Tool";
+import { ToolRegistry } from "../../core/tools/ToolRegistry";
+import { env } from "../../server/env";
+import type { PluginLoaderService } from "../PluginLoaderService";
+import type { PluginStatus } from "../types";
 
 /**
  * @description Registered name of the runtime inspection tool

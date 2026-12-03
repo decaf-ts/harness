@@ -1,6 +1,6 @@
-import { HarnessError } from "../core/errors.js";
-import type { HarnessPluginManifest } from "./types.js";
-import type { BundleContext } from "./types.js";
+import { HarnessError } from "../core/errors";
+import type { HarnessPluginManifest } from "./types";
+import type { BundleContext } from "./types";
 
 /**
  * @description Capabilities a v2 plugin manifest may declare

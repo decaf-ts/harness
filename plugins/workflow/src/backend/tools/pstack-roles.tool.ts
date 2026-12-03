@@ -1,5 +1,5 @@
-import type { WorkflowRoleService } from "../services/WorkflowRoleService.js";
-import { WorkflowToolBase } from "./base.js";
+import type { WorkflowRoleService } from "../services/WorkflowRoleService";
+import { WorkflowToolBase } from "./base";
 
 const DESCRIPTION = [
   "List every workflow role with its shape and configured routes as structured provider, model, and reasoningEffort values.",

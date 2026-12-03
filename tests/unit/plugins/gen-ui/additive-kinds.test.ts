@@ -2,9 +2,9 @@ import "reflect-metadata";
 import {
   processGenuiSpec,
   validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/genui/guard.js";
-import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/genui/runtime/limits.js";
-import { safeMediaSrc } from "../../../../plugins/gen-ui/src/genui/runtime/value-utils.js";
+} from "../../../../plugins/gen-ui/src/genui/guard";
+import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/genui/runtime/limits";
+import { safeMediaSrc } from "../../../../plugins/gen-ui/src/genui/runtime/value-utils";
 
 type Processed = ReturnType<typeof processGenuiSpec>;
 type Node = Record<string, any>;

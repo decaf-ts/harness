@@ -17,5 +17,5 @@
  * only when its receipt proves it.
  * @category Plugins
  */
-export * from "./shared/index.js";
-export * from "./backend/index.js";
+export * from "./shared/index";
+export * from "./backend/index";

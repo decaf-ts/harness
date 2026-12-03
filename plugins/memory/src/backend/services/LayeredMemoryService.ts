@@ -15,7 +15,7 @@ import type {
   MemorySnapshot,
   MemoryTarget,
   MemoryWriteInput,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   digestJson,
   isMemoryImportance,
@@ -27,13 +27,13 @@ import {
   requireBranches,
   requireSkillName,
   requireText,
-} from "../../shared/defaults.js";
+} from "../../shared/defaults";
 import {
   asMemoryError,
   MemoryNotFoundError,
   MemoryValidationError,
-} from "../../shared/errors.js";
-import { MemoryEntry } from "../../shared/models/memory-entry.model.js";
+} from "../../shared/errors";
+import { MemoryEntry } from "../../shared/models/memory-entry.model";
 
 /**
  * @description Ranking weight applied when ordering recalled records

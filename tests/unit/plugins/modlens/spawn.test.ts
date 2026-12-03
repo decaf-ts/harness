@@ -3,13 +3,13 @@ import { join } from "node:path";
 import {
   commandAvailable,
   runFixedCommand,
-} from "../../../../plugins/modlens/src/util/spawn.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
+} from "../../../../plugins/modlens/src/util/spawn";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
 import {
   removeDir,
   sleep,
   tempDir,
-} from "../../core/tools/support.js";
+} from "../../core/tools/support";
 
 function node(args: string[]): {
   command: string;

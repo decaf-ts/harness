@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/schema.js";
+export * from "../../shared/genui/runtime/schema";

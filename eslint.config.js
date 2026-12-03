@@ -15,6 +15,8 @@ export default [
       "upstream",
       "gulpfile.js",
       "workdocs",
+      "**/workdocs/**",
+      "**/workdocs",
       "tools/vendor",
       "!src/**/*",
       "!tests/**/*",
@@ -23,7 +25,7 @@ export default [
       "src/**/*.js",
     ],
   },
-  { languageOptions: { globals: globals.browser } },
+  { languageOptions: { globals: globals.browser, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
   { files: ["bench/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
@@ -34,6 +36,12 @@ export default [
       // '@typescript-eslint/explicit-function-return-type': 'off',
       // '@typescript-eslint/explicit-module-boundary-types': 'off',
       "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    files: ["**/workdocs/**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
     },
   },
 ];

@@ -2,10 +2,10 @@ import "reflect-metadata";
 import type {
   MemoryAvailableSource,
   MemoryViewRequest,
-} from "../../../../plugins/memory/src/contracts.js";
-import { DEFAULT_MEMORY_VIEW_BUDGET } from "../../../../plugins/memory/src/defaults.js";
-import { DEFAULT_THREE_TIER_STRATEGY } from "../../../../plugins/memory/src/strategies/default-three-tier.js";
-import { TEST_ACTION, TEST_ROUTE } from "./support.js";
+} from "../../../../plugins/memory/src/contracts";
+import { DEFAULT_MEMORY_VIEW_BUDGET } from "../../../../plugins/memory/src/defaults";
+import { DEFAULT_THREE_TIER_STRATEGY } from "../../../../plugins/memory/src/strategies/default-three-tier";
+import { TEST_ACTION, TEST_ROUTE } from "./support";
 
 function available(
   role: string,

@@ -10,18 +10,18 @@ import {
   type PluginDisposable,
   type PluginEventBus,
 } from "@decaf-ts/ui-decorators/plugin";
-import type { EventBus } from "../../core/events/EventBus.js";
+import type { EventBus } from "../../core/events/EventBus";
 import {
   collectLlmProviderContributions,
   type LlmProviderContribution,
-} from "../../core/llm/decorators.js";
+} from "../../core/llm/decorators";
 import type {
   HarnessCapability,
   HarnessRegistry,
-} from "../../core/registry/HarnessRegistry.js";
-import type { BundleContext } from "../types.js";
-import type { ContributionRegistry } from "./ContributionRegistry.js";
-import { HarnessError } from "../../core/errors.js";
+} from "../../core/registry/HarnessRegistry";
+import type { BundleContext } from "../types";
+import type { ContributionRegistry } from "./ContributionRegistry";
+import { HarnessError } from "../../core/errors";
 
 /**
  * @description Bundle context enriched with the plugin contribution surface

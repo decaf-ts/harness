@@ -5,7 +5,7 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import type { MemorySnapshot } from "../../shared/contracts.js";
+import type { MemorySnapshot } from "../../shared/contracts";
 import {
   DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS,
   MEMORY_QUOTED_RULE,
@@ -13,9 +13,9 @@ import {
   MEMORY_SNAPSHOT_PREFIX,
   escapeQuoted,
   truncateText,
-} from "../../shared/defaults.js";
-import { MemoryValidationError } from "../../shared/errors.js";
-import { LayeredMemoryService } from "./LayeredMemoryService.js";
+} from "../../shared/defaults";
+import { MemoryValidationError } from "../../shared/errors";
+import { LayeredMemoryService } from "./LayeredMemoryService";
 
 /**
  * @description Ensure contextual args contain a decaf `Context`

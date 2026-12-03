@@ -3,7 +3,7 @@ import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { TerminalEnvironment } from "../config.js";
+import { TerminalEnvironment } from "../config";
 
 export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
 

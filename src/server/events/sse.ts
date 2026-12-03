@@ -3,13 +3,13 @@ import type { MessageEvent } from "@nestjs/common";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { Observable, merge } from "rxjs";
 import { filter, map } from "rxjs/operators";
-import { withHarnessContext } from "../../core/context.js";
+import { withHarnessContext } from "../../core/context";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../core/events/EventBus.js";
-import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry.js";
-import { HarnessError } from "../../core/errors.js";
+} from "../../core/events/EventBus";
+import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
+import { HarnessError } from "../../core/errors";
 
 /**
  * @description Live agent-side event channels republished over SSE

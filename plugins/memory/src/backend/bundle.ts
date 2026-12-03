@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { MemoryEnvironment } from "../shared/config.js";
+import { MemoryEnvironment } from "../shared/config";
 import type {
   ComposableMemoryView,
   MemoryBundleContext,
@@ -9,21 +9,21 @@ import type {
   MemoryPromptAssembly,
   MemorySnapshot,
   MemoryStepPrePayload,
-} from "../shared/contracts.js";
+} from "../shared/contracts";
 import {
   MEMORY_ROUTING_GUIDANCE,
   MEMORY_SNAPSHOT_GUIDANCE,
-} from "../shared/defaults.js";
-import { MemoryEntry } from "../shared/models/memory-entry.model.js";
-import { createLocalProviderDefinition } from "./providers/local.js";
-import { MemorySkillProvider } from "./skill/MemorySkillProvider.js";
-import { LayeredMemoryService } from "./services/LayeredMemoryService.js";
-import { MemoryProviderRegistryService } from "./services/MemoryProviderRegistryService.js";
-import { MemorySnapshotService } from "./services/MemorySnapshotService.js";
-import { MemoryStrategyService } from "./services/MemoryStrategyService.js";
-import { MemoryViewService } from "./services/MemoryViewService.js";
-import { MemoryViewActionTool } from "./tools/view-action.tool.js";
-import { MemoryViewRouteTool } from "./tools/view-route.tool.js";
+} from "../shared/defaults";
+import { MemoryEntry } from "../shared/models/memory-entry.model";
+import { createLocalProviderDefinition } from "./providers/local";
+import { MemorySkillProvider } from "./skill/MemorySkillProvider";
+import { LayeredMemoryService } from "./services/LayeredMemoryService";
+import { MemoryProviderRegistryService } from "./services/MemoryProviderRegistryService";
+import { MemorySnapshotService } from "./services/MemorySnapshotService";
+import { MemoryStrategyService } from "./services/MemoryStrategyService";
+import { MemoryViewService } from "./services/MemoryViewService";
+import { MemoryViewActionTool } from "./tools/view-action.tool";
+import { MemoryViewRouteTool } from "./tools/view-route.tool";
 
 void LayeredMemoryService;
 void MemoryProviderRegistryService;

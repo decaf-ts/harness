@@ -1,1 +1,1 @@
-export * from "../shared/models/workflow-settings.model.js";
+export * from "../shared/models/workflow-settings.model";

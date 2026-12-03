@@ -1,5 +1,5 @@
-import { HarnessError } from "../../errors.js";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool.js";
+import { HarnessError } from "../../errors";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
  * @description Lifecycle state of one todo entry

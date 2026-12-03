@@ -17,11 +17,11 @@ import {
   asHarnessError,
   HarnessError,
   SessionNotFoundError,
-} from "../errors.js";
+} from "../errors";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../events/EventBus.js";
+} from "../events/EventBus";
 import {
   deriveMessageFromEvent,
   Session,
@@ -29,7 +29,7 @@ import {
   sessionEventTypes,
   type LlmMessage,
   type SessionStatus,
-} from "./models.js";
+} from "./models";
 
 /**
  * @description Adapter kinds the session log can persist through

@@ -1,16 +1,16 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessToolsEnvironment, type ToolRegistry } from "../ToolRegistry.js";
-import { FsReadTool, FsWriteTool } from "./fs.tool.js";
-import { ShellTool } from "./shell.tool.js";
-import { TodoReadTool, TodoStore, TodoWriteTool } from "./todo.tool.js";
-import { WebFetchTool } from "./web-fetch.tool.js";
-import { normalizeStringArray } from "../string-array.js";
+import { HarnessToolsEnvironment, type ToolRegistry } from "../ToolRegistry";
+import { FsReadTool, FsWriteTool } from "./fs.tool";
+import { ShellTool } from "./shell.tool";
+import { TodoReadTool, TodoStore, TodoWriteTool } from "./todo.tool";
+import { WebFetchTool } from "./web-fetch.tool";
+import { normalizeStringArray } from "../string-array";
 
-export * from "./fs.tool.js";
-export * from "./shell.tool.js";
-export * from "./todo.tool.js";
-export * from "./skill.tool.js";
-export * from "./web-fetch.tool.js";
+export * from "./fs.tool";
+export * from "./shell.tool";
+export * from "./todo.tool";
+export * from "./skill.tool";
+export * from "./web-fetch.tool";
 
 /**
  * @description Overrides for {@link registerBuiltinTools}

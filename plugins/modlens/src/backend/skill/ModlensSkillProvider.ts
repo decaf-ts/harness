@@ -4,9 +4,9 @@ import type {
   ModlensSkillCandidate,
   ModlensSkillContent,
   ModlensSkillProviderContract,
-} from "../../shared/contracts.js";
-import { MODLENS_SKILL_NAME, MODLENS_SKILL_RANK } from "../../shared/defaults.js";
-import { ModlensError } from "../../shared/errors.js";
+} from "../../shared/contracts";
+import { MODLENS_SKILL_NAME, MODLENS_SKILL_RANK } from "../../shared/defaults";
+import { ModlensError } from "../../shared/errors";
 
 /**
  * @description Registered name of the modlens skill provider

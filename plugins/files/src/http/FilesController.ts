@@ -1,1 +1,1 @@
-export * from "../backend/http/FilesController.js";
+export * from "../backend/http/FilesController";

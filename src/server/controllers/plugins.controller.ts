@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { PluginLoaderService } from "../../plugins/PluginLoaderService.js";
-import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry.js";
-import type { PluginStatus } from "../../plugins/types.js";
+import { PluginLoaderService } from "../../plugins/PluginLoaderService";
+import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
+import type { PluginStatus } from "../../plugins/types";
 
 /**
  * @description HTTP surface for installed harness plugins

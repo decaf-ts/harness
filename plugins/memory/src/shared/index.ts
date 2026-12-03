@@ -5,9 +5,9 @@
  * plus the decorated `MemoryEntry` and `MemorySettings` models. Imported by both
  * the backend registrations and the client contribution plane.
  */
-export * from "./config.js";
-export * from "./contracts.js";
-export * from "./defaults.js";
-export * from "./errors.js";
-export * from "./models/memory-entry.model.js";
-export * from "./models/memory-settings.model.js";
+export * from "./config";
+export * from "./contracts";
+export * from "./defaults";
+export * from "./errors";
+export * from "./models/memory-entry.model";
+export * from "./models/memory-settings.model";

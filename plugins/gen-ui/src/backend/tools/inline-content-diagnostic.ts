@@ -1,5 +1,5 @@
-import { GENUI_LIMITS } from '../../shared/genui/runtime/limits.js'
-import type { GenuiNode, GenuiSpec } from '../../shared/genui/spec.js'
+import { GENUI_LIMITS } from '../../shared/genui/runtime/limits'
+import type { GenuiNode, GenuiSpec } from '../../shared/genui/spec'
 
 export interface InlineContentWarning {
   path: string

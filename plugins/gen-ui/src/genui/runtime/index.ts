@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/index.js";
+export * from "../../shared/genui/runtime/index";

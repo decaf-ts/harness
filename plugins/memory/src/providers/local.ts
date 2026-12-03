@@ -1,1 +1,1 @@
-export * from "../backend/providers/local.js";
+export * from "../backend/providers/local";

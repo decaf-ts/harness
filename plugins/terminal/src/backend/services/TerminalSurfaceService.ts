@@ -8,8 +8,8 @@ import {
 import type {
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
-} from "../../shared/interactions.js";
-import { TerminalInteractionService } from "./TerminalInteractionService.js";
+} from "../../shared/interactions";
+import { TerminalInteractionService } from "./TerminalInteractionService";
 
 function withTerminalContext(args: any[]): any[] {
   const list = [...args];

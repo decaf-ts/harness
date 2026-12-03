@@ -8,7 +8,7 @@ import {
   type LlmClient,
   type LlmProvider,
   type LlmServiceConfig,
-} from "./LlmService.js";
+} from "./LlmService";
 
 /**
  * @description DeepSeek-backed LLM provider service

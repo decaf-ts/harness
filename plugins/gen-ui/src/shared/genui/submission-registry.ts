@@ -1,8 +1,8 @@
-import { GENUI_LIMITS } from './runtime/index.js'
-import type { GenuiChoices, GenuiSpec } from './spec.js'
-import { isDatePickerValueValid } from './date-picker.js'
-import { GENUI_CHECKBOX_VALUE } from './spec.js'
-import { walkGenuiNodes } from './walk-spec.js'
+import { GENUI_LIMITS } from './runtime/index'
+import type { GenuiChoices, GenuiSpec } from './spec'
+import { isDatePickerValueValid } from './date-picker'
+import { GENUI_CHECKBOX_VALUE } from './spec'
+import { walkGenuiNodes } from './walk-spec'
 
 /**
  * @description Supported submission member kinds

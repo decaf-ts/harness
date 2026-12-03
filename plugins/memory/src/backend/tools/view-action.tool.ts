@@ -2,9 +2,9 @@ import type {
   MemoryTool,
   MemoryToolDefinition,
   MemoryToolExecutionContext,
-} from "../../shared/contracts.js";
-import { MemoryValidationError } from "../../shared/errors.js";
-import { MemoryViewService } from "../services/MemoryViewService.js";
+} from "../../shared/contracts";
+import { MemoryValidationError } from "../../shared/errors";
+import { MemoryViewService } from "../services/MemoryViewService";
 
 /**
  * @description Coerce a tool `input` argument into a plain object

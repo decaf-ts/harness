@@ -1,19 +1,19 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { ModlensEnvironment } from "../shared/config.js";
+import { ModlensEnvironment } from "../shared/config";
 import type {
   ModlensBundleContext,
   ModlensHarnessBundle,
-} from "../shared/contracts.js";
+} from "../shared/contracts";
 import {
   MODLENS_PROMPT_GUIDANCE,
   MODLENS_PROMPT_ORDER,
   MODLENS_PROMPT_SECTION,
-} from "../shared/defaults.js";
-import { ModlensVisionService } from "./services/ModlensVisionService.js";
-import { ModlensSkillProvider } from "./skill/ModlensSkillProvider.js";
-import { ReadImageTool } from "./tools/read-image.tool.js";
+} from "../shared/defaults";
+import { ModlensVisionService } from "./services/ModlensVisionService";
+import { ModlensSkillProvider } from "./skill/ModlensSkillProvider";
+import { ReadImageTool } from "./tools/read-image.tool";
 
 void ModlensVisionService;
 

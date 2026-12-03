@@ -1,5 +1,5 @@
 import { Environment } from "@decaf-ts/logging";
-import { DEFAULT_IGNORE_DIRS } from "./defaults.js";
+import { DEFAULT_IGNORE_DIRS } from "./defaults";
 
 /**
  * @description Environment shape consumed by the files plugin

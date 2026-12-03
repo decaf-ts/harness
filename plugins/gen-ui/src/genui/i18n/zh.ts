@@ -1,1 +1,1 @@
-export * from "../../shared/genui/i18n/zh.js";
+export * from "../../shared/genui/i18n/zh";

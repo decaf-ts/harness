@@ -2,25 +2,25 @@ import "reflect-metadata";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { WorkflowEnvironment } from "../shared/config.js";
+import { WorkflowEnvironment } from "../shared/config";
 import type {
   WorkflowBundleContext,
   WorkflowHarnessBundle,
-} from "../shared/contracts.js";
-import { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model.js";
-import { WorkflowPreferences } from "../shared/models/workflow-preferences.model.js";
-import { BundledSkillProvider } from "./skills/BundledSkillProvider.js";
-import { WorkflowCatalogueService } from "./services/WorkflowCatalogueService.js";
-import { WorkflowPotetoService } from "./services/WorkflowPotetoService.js";
-import { WorkflowPreferencesService } from "./services/WorkflowPreferencesService.js";
-import { WorkflowReadonlyService } from "./services/WorkflowReadonlyService.js";
-import { WorkflowRoleService } from "./services/WorkflowRoleService.js";
-import { WorkflowSubagentService } from "./services/WorkflowSubagentService.js";
-import { PstackInterruptTool } from "./tools/pstack-interrupt.tool.js";
-import { PstackModelsTool } from "./tools/pstack-models.tool.js";
-import { PstackRolesTool } from "./tools/pstack-roles.tool.js";
-import { PstackSubagentTool } from "./tools/pstack-subagent.tool.js";
-import { WorkflowController } from "./http/WorkflowController.js";
+} from "../shared/contracts";
+import { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model";
+import { WorkflowPreferences } from "../shared/models/workflow-preferences.model";
+import { BundledSkillProvider } from "./skills/BundledSkillProvider";
+import { WorkflowCatalogueService } from "./services/WorkflowCatalogueService";
+import { WorkflowPotetoService } from "./services/WorkflowPotetoService";
+import { WorkflowPreferencesService } from "./services/WorkflowPreferencesService";
+import { WorkflowReadonlyService } from "./services/WorkflowReadonlyService";
+import { WorkflowRoleService } from "./services/WorkflowRoleService";
+import { WorkflowSubagentService } from "./services/WorkflowSubagentService";
+import { PstackInterruptTool } from "./tools/pstack-interrupt.tool";
+import { PstackModelsTool } from "./tools/pstack-models.tool";
+import { PstackRolesTool } from "./tools/pstack-roles.tool";
+import { PstackSubagentTool } from "./tools/pstack-subagent.tool";
+import { WorkflowController } from "./http/WorkflowController";
 
 void WorkflowRoleConfiguration;
 void WorkflowPreferences;
@@ -170,7 +170,7 @@ export const workflowBundle: WorkflowHarnessBundle = {
 /**
  * @description All bundles exported by this plugin package
  * @summary The harness loader scans the package's v2 `decaf.harness.plugin`
- * entry (`./dist/index.js`) and registers every exported bundle in order.
+ * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<WorkflowHarnessBundle>}
  * @category Plugins

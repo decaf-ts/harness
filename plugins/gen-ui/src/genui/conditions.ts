@@ -1,1 +1,1 @@
-export * from "../shared/genui/conditions.js";
+export * from "../shared/genui/conditions";

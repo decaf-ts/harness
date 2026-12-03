@@ -1,17 +1,17 @@
 import "reflect-metadata";
-import "../core/events/EventBus.js";
-import "../core/registry/HarnessRegistry.js";
-import "../core/session/SessionLogService.js";
-import "../core/prompt/SystemPromptService.js";
-import "../core/skills/SkillRegistryService.js";
-import "../core/skills/SkillFsProvider.js";
-import "../core/skills/SkillCatalogPublisher.js";
-import "../core/agent/AgentLoopService.js";
-import "../core/llm/LlmSelector.js";
-import "../core/llm/DeepSeekLlmService.js";
-import "../core/llm/MockLlmService.js";
-import "../core/tools/ToolRegistry.js";
-import "../core/tools/builtin/index.js";
+import "../core/events/EventBus";
+import "../core/registry/HarnessRegistry";
+import "../core/session/SessionLogService";
+import "../core/prompt/SystemPromptService";
+import "../core/skills/SkillRegistryService";
+import "../core/skills/SkillFsProvider";
+import "../core/skills/SkillCatalogPublisher";
+import "../core/agent/AgentLoopService";
+import "../core/llm/LlmSelector";
+import "../core/llm/DeepSeekLlmService";
+import "../core/llm/MockLlmService";
+import "../core/tools/ToolRegistry";
+import "../core/tools/builtin/index";
 import { join } from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -30,55 +30,55 @@ import {
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
 import { Logging } from "@decaf-ts/logging";
-import { AgentLoopService } from "../core/agent/AgentLoopService.js";
+import { AgentLoopService } from "../core/agent/AgentLoopService";
 import { Context } from "@decaf-ts/core";
-import { EventBus } from "../core/events/EventBus.js";
-import { HarnessError, asHarnessError } from "../core/errors.js";
-import { LlmSelector } from "../core/llm/LlmSelector.js";
-import { SystemPromptService } from "../core/prompt/SystemPromptService.js";
-import { HarnessRegistry } from "../core/registry/HarnessRegistry.js";
+import { EventBus } from "../core/events/EventBus";
+import { HarnessError, asHarnessError } from "../core/errors";
+import { LlmSelector } from "../core/llm/LlmSelector";
+import { SystemPromptService } from "../core/prompt/SystemPromptService";
+import { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import {
   SessionLogService,
   type SessionLogAdapterKind,
-} from "../core/session/SessionLogService.js";
-import { SkillRegistryService } from "../core/skills/SkillRegistryService.js";
-import { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher.js";
-import { ToolRegistry } from "../core/tools/ToolRegistry.js";
+} from "../core/session/SessionLogService";
+import { SkillRegistryService } from "../core/skills/SkillRegistryService";
+import { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher";
+import { ToolRegistry } from "../core/tools/ToolRegistry";
 import {
   PluginLoaderService,
   registerAdapterModel,
-} from "../plugins/PluginLoaderService.js";
-import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry.js";
+} from "../plugins/PluginLoaderService";
+import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
 import {
   includesWebSurface,
   resolveBundle,
   resolveProfile,
-} from "../plugins/builtin/index.js";
+} from "../plugins/builtin/index";
 import type {
   BundleContext,
   HarnessBundle,
   HarnessProfile,
   InstalledPlugin,
-} from "../plugins/types.js";
+} from "../plugins/types";
 import {
   applyHarnessPatch,
   applyPatchPromptSections,
   readHarnessPatch,
-} from "./patch.js";
-import { SseBridgeService } from "./events/sse.js";
-import { HarnessExceptionFilter } from "./exception-filter.js";
+} from "./patch";
+import { SseBridgeService } from "./events/sse";
+import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
   createHarnessServerModule,
-} from "./module.js";
-import { SettingsService } from "./services/SettingsService.js";
+} from "./module";
+import { SettingsService } from "./services/SettingsService";
 import {
   env,
   envStringArray,
   harnessHomePath,
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
-} from "./env.js";
+} from "./env";
 
 /**
  * @description Optional bootstrap overrides

@@ -9,7 +9,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors.js";
+import { GenuiNotFoundError, GenuiValidationError } from "../../shared/errors";
 
 function withGenuiContext(args: any[]): any[] {
   const list = [...args];

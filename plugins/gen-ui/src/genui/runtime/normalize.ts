@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/normalize.js";
+export * from "../../shared/genui/runtime/normalize";

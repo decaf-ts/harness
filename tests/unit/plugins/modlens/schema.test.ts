@@ -7,8 +7,8 @@ import {
   visionResponseFormat,
   visionResultSchemaJson,
   type JsonSchemaNode,
-} from "../../../../plugins/modlens/src/schema.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
+} from "../../../../plugins/modlens/src/schema";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
 
 function validResult(overrides: Record<string, any> = {}): Record<string, any> {
   return {

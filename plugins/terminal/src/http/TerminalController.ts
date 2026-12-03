@@ -1,1 +1,1 @@
-export * from "../backend/http/TerminalController.js";
+export * from "../backend/http/TerminalController";

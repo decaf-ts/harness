@@ -16,7 +16,7 @@ import type {
 export async function bootHarnessFromLib(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
-  const module = await import("../../../lib/esm/server/bootstrap.js");
+  const module = await import("../../../lib/esm/server/bootstrap");
   const server = await module.bootstrapHarnessServer(options);
   return server.listen();
 }
@@ -28,7 +28,7 @@ export async function bootHarnessFromLib(
  */
 export async function libService<T = any>(key: string): Promise<T> {
   const { Service } = await import(
-    "../../../node_modules/@decaf-ts/core/lib/esm/index.js"
+    "../../../node_modules/@decaf-ts/core/lib/esm/index"
   );
   return Service.get(key) as T;
 }

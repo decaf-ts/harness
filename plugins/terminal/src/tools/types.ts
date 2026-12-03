@@ -1,1 +1,1 @@
-export * from "../backend/tools/types.js";
+export * from "../backend/tools/types";

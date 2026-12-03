@@ -1,4 +1,4 @@
-import type { ModlensProviderName } from "./contracts.js";
+import type { ModlensProviderName } from "./contracts";
 
 /**
  * @description Default per-analysis timeout in milliseconds

@@ -52,7 +52,7 @@ developer guide in `src/plugins/AGENTS.md`:
 | `decaf.harness.plugin.id` | `string` | Stable plugin id; the contribution catalog and the bundle-context `pluginId` use it. |
 | `decaf.harness.plugin.entry` | `string` | The entry module whose exports are scanned for decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@llmProvider`), plugin definitions, and `{ name, register }` bundle exports; defaults to the package `main`/`exports` root when omitted. |
 | `decaf.harness.plugin.capabilities` | `string[]` | Declared capability set, recorded on the plugin status; informational. |
-| `decaf.harness.plugin.dependsOn` | `Record<string, string>` | Dependency ranges keyed by plugin id. |
+| `decaf.harness.plugin.dependsOn` | `Record<string, string>` | Dependency ranges keyed by plugin id. Recorded on the manifest/status only: the loader does not topologically sort or gate activation on it (`PluginLoaderService.ts:373-403`, `:1221-1225`). |
 | `decaf.harness.plugin.bundles` (v1) | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A v2 manifest may omit it and declare only `entry`. A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
 
 The loader v2 scan registers the collected contributions through the server
@@ -218,7 +218,7 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
   §7 — the delta is dropped Terminal UI/plugin-host surface plus a host-replica
   version constant, so the ported surface is unchanged.
 - Source: `plugins/terminal/`; package `@decaf-ts/harness-terminal`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "terminal", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "terminal", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `events`. Layout is `shared/` (persisted `TerminalInteraction`, decorated
   `TerminalSettings`, contracts, config, errors), `backend/` (interaction,
@@ -255,7 +255,7 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
   host-API/packaging and a skill-set restructure, so the ported code surface is
   unchanged and bundled skill content remains at the audited commit.
 - Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "workflow", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `skills`, `events`. Layout is `shared/` (decorated role, preference and
   settings models, role/route contracts, config, context helper, errors),
@@ -305,7 +305,7 @@ they exist for plugin ports, not only for this one.
   advisories and four binding port-scope requirements; capability-surface port
   only (audited HEAD `da602d1a`, zero upstream modifications).
 - Source: `plugins/files/`; package `@decaf-ts/harness-files`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "files", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "files", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `services`, `controllers`, `events`.
   Layout is `shared/` (decorated `FilesSettings` model plus pure contracts),
   `backend/` (services, walker, mention rewrite, controller, bundle), and `ui/`
@@ -356,7 +356,7 @@ durable transcript keeps the user's plain `@path` prose.
   component kinds are ported server-side in phase 10 and their client renderers
   remain a follow-up, recorded in §7.
 - Source: `plugins/gen-ui/`; package `@decaf-ts/harness-genui`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "genui", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "genui", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `skills`, `events`, `assets`. Layout is `shared/` (pure guard/parse/spec
   runtime, fence helpers, contracts, config, errors, and the decorated
@@ -408,7 +408,7 @@ identity; it still bounds every session with the same caps.
   and host snapshot-history/lifecycle machinery, so the ported capability
   surface is unchanged.
 - Source: `plugins/memory/`; package `@decaf-ts/harness-memory`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "memory", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "memory", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `skills`,
   `events`. Layout is `shared/` (pure contracts/defaults/errors/config and the
   decorated `MemoryEntry` + `MemorySettings` models), `backend/` (services,
@@ -452,7 +452,7 @@ and memory-spaces cloud providers.
   a host catalog re-sweep, and the dropped launcher pin, so the ported engine is
   unchanged.
 - Source: `plugins/modlens/`; package `@decaf-ts/harness-modlens`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "modlens", entry: "./dist/index.js" }`
+  `decaf.harness.plugin = { apiVersion: 2, id: "modlens", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `skills`. Layout is
   `shared/` (pure contracts/defaults/errors/config, prompt, schema, redaction,
   JSON helpers and the decorated `ModlensSettings` model), `backend/` (image
@@ -524,6 +524,185 @@ npm run parity:all          # all of the above
 
 CI: `.github/workflows/parity-gates.yml` builds the library, plugins and client,
 runs every gate and uploads `workdocs/parity/evidence/**` plus the summaries.
+
+## 4.3 Plugin-engine validation: extension surfaces, panels and slots
+
+Validated against the implementation on the SAA-2299/SAA-2300 refactor (not
+against prose). It answers the three customization questions and records the
+real limits so the next parity pass does not inherit an overclaim.
+
+### 4.3.1 How is the harness customizable forever?
+
+A harness plugin is an npm package with a `package.json#decaf.harness.plugin`
+manifest (v2 `apiVersion`/`id`/`capabilities`/`dependsOn`/`entry`, or the v1
+`bundles` list). The loader discovers packages, admits only allowlisted ids,
+imports the entry through `ObjectLoader`, and registers everything the module
+exports through reversible `effect()` disposers (`src/plugins/PluginLoaderService.ts:315-353`,
+`:365-416`, `:426-521`, `:1264-1338`). Decorator contributions are collected
+from the entry module by `collectModuleContributions` (`src/plugins/contributions/context.ts`),
+and bundles may register imperatively through `BundleContext` (`src/plugins/types.ts:51-98`).
+
+Everything below is plugin-reachable. Backend and UI use the same manifest and
+contribution catalog but different application points.
+
+| Surface | Registration / declaration | Applied at | Example |
+|:--|:--|:--|:--|
+| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | client `panelsForSlot` + `decaf-slot` (`src/client/app/plugins/contribution-registry.ts:281-289`, `decaf-slot.component.ts:24-47`) | `plugins/terminal/src/shared/models/terminal-settings.model.ts:10-19` |
+| Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | `decaf-page-outlet` (`src/client/app/plugins/decaf-page-outlet.component.ts:61-93`) | `src/client/app/plugins/sample-contributions.ts:172-177` |
+| Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | catalog query `flowForPhase` (`contribution-registry.ts:317-325`) | test fixture `tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs:31-43` |
+| Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host vocabulary `src/client/app/plugins/slot-vocabulary.ts:19-25` | `decaf-slot` / `decaf-desktop-overlay` outlets | `plugins/memory/src/shared/models/memory-settings.model.ts:37-48` |
+| Services | decaf `@service("key")` class; optional `ctx.registerService` (`src/plugins/contributions/context.ts:408-414`) | `Service.get` from any bundle | `plugins/terminal/src/backend/services/TerminalInteractionService.ts:115`, `plugins/terminal/src/backend/bundle.ts:55-66` |
+| Controllers / routes | `ctx.registerController` (`src/plugins/types.ts:32-40,80`) | added to the Nest module after activation (`src/server/bootstrap.ts:628,653-661`, `src/server/module.ts:109-112`) | `plugins/terminal/src/backend/http/TerminalController.ts:41` |
+| Models | `ctx.registerModel` (`src/plugins/types.ts:71-75`), `registerAdapterModel` (`PluginLoaderService.ts:1380-1389`) | flavoured before the adapter model snapshot (`src/server/module.ts:94-103`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
+| UI screens / components | `PanelContribution.component` / page + flow `component` (`ui-decorators/src/plugin/types.ts:82-85,104-107,125-128`) | `contribution-renderer.component.ts:110-171` (model → `ModelRendererComponent`, component → `NgxRenderingEngine`) | `src/client/app/pages/chat/chat.page.ts:14` |
+| Themes | `@theme` (`ui-decorators/src/plugin/decorators.ts:377-392`), `registerTheme` (`ContributionRegistry.ts:236-241`) | `ThemeService` reconciles `<link data-theme>` (`src/client/app/plugins/theme.service.ts:142-202`) | `sample-contributions.ts:201-207` |
+| Locales | `@locale` (`decorators.ts:445-460`), `registerLocaleNamespace` (`ContributionRegistry.ts:251-256`) | `PluginI18nService` merges namespaces (`src/client/app/plugins/plugin-i18n.service.ts:72-114`) | `sample-contributions.ts:217-223` |
+| Assets | no catalog kind/API: client-only reference resolver with `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` roots (`src/client/app/plugins/plugin-asset-resolver.ts:7-58`) | resolved to `/plugins/<id>/...` URLs | `plugins/gen-ui/src/backend/http/GenuiController.ts:78-91` serves its own assets |
+| LLM providers | `@llmProvider` (`src/core/llm/decorators.ts:183-206`), `ctx.registerLlmProvider` (`src/plugins/types.ts:88-93`) | `LlmSelector.registerProvider` (`src/core/llm/LlmSelector.ts:122-183`) | `src/plugins/builtin/provider.bundle.ts:18-27` |
+| Tools | `ToolRegistry.register` (`src/core/tools/ToolRegistry.ts:304-329`) | tool loop | `plugins/terminal/src/backend/bundle.ts:84-86` |
+| Skills | `SkillRegistryService.registerProvider` (`src/core/skills/SkillRegistryService.ts:256-300`) | prompt assembly; rank precedence at `:444-469` | `plugins/workflow/src/backend/bundle.ts:109-112` |
+| Capability replacement | `HarnessRegistry` replace/restore one of the six fixed services (`src/core/registry/HarnessRegistry.ts:108-156`) | injected consumers | — |
+
+**Plugins extending plugins.** The manifest has no `extends`/`overrides` field
+and `dependsOn` is recorded but never consulted for activation order; discovery
+activates in discovery order (`PluginLoaderService.ts:373-403`). Composition is
+therefore explicit rather than declarative:
+
+- A bundle can compose nested plugin definitions through `defineBundle({ plugins })`;
+  the SDK runs each nested `setup` and unwinds them in reverse
+  (`harness/harness-plugin-sdk/src/define.ts:145-212`, tested at
+  `harness/harness-plugin-sdk/tests/unit/define.test.ts:169-229`).
+- Class-level contribution inheritance works: an undecorated subclass inherits
+  its base contributions and a decorated subclass accumulates them
+  (`ui-decorators/src/plugin/decorators.ts:56-73`).
+- Name-scoped overrides are real: same-plugin re-registration replaces the
+  entry and publishes `updated` (`ContributionRegistry.ts:482-507`); LLM
+  providers are globally keyed and a later plugin replaces the earlier
+  provider, restoring it on dispose (`ContributionRegistry.ts:271-334`,
+  `src/core/llm/LlmSelector.ts:159-183`); session event types are replaced by
+  name and restored on dispose (`src/core/session/models.ts:313-336`).
+- Cross-plugin UI contributions with the same `kind:id` **do not override**:
+  the server key includes `pluginId` (`ContributionRegistry.ts:91-96`), both
+  entries survive (`tests/unit/plugins/contribution-partitioning.test.ts:43-71`),
+  and a plugin cannot re-attribute another's contribution
+  (`tests/unit/plugins/contribution-context-exposure.test.ts:67-90`).
+  Locale key collisions are the exception: namespaces merge last-wins
+  (`plugin-i18n.service.ts:221-231`). Tools, prompt sections, and skill
+  providers reject duplicate names instead of overriding
+  (`ToolRegistry.ts:310-313`, `SystemPromptService.ts:425-428`,
+  `SkillRegistryService.ts:274-278`).
+
+**Boot-time limits.** Controllers and models must be registered before
+`createHarnessServerModule` snapshots them (`src/server/module.ts:94-112`);
+enabling a plugin later adds tools/skills/prompt sections/UI contributions but
+cannot mount generated REST routes. There is no harness route that serves
+`/plugins/:id/ui/index.js`; the client expects it from
+`HARNESS_PLUGIN_UI_BASE` or the API base
+(`src/client/app/plugins/plugin-module-loader.ts:91-99`), so dynamic UI modules
+need an external/static host and build-time components are the working path.
+
+### 4.3.2 Do `@panel`s also have `@slot`s?
+
+There is no `@slot` decorator and no `SlotContribution` type. A panel *targets*
+a slot through its `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`);
+slots belong to the host and are matched by the frozen v1 vocabulary
+`sidebar`, `dock`, `chat-region`, `pages`, `desktop.overlay`
+(`src/client/app/plugins/slot-vocabulary.ts:19-25`, `:67-88`). Dotted targets
+such as `sidebar.right.pane.tab` resolve to the root `sidebar` outlet; there is
+no nested tab/pane component (`slot-vocabulary.ts:86-88`), and the shell only
+mounts `<decaf-slot slot="sidebar">`, `<decaf-slot slot="dock">`, and the
+overlay (`src/client/app/shell/app-shell.component.html:29,71,74`).
+
+The panel body is a decaf model rendered through the model-decoration chain,
+**not** through a symbol named `DynamicModelBuilding` (no such class exists):
+
+1. `@panel` stores the contribution and defaults `component` to the class name
+   (`ui-decorators/src/plugin/decorators.ts:160-173`).
+2. `@uimodel` stores the root tag/props (`ui-decorators/src/model/decorators.ts:55-67`);
+   `@uilayout` is grid layout metadata that also applies `@uimodel`
+   (`ui-decorators/src/model/decorators.ts:291-314`); `@uielement` stores each
+   property's element tag/props (`ui-decorators/src/ui/decorators.ts:221-244`),
+   and `@uilayoutprop` stores its grid cell (`:504-516`).
+3. `Rendering` turns that metadata into a field definition tree
+   (`ui-decorators/src/ui/Rendering.ts:173-181`, `:305-330`, `:499-577`, `:659-669`).
+4. The client mounts the model through `ModelRendererComponent`
+   (`src/client/app/plugins/contribution-renderer.component.ts:126-149`), which
+   calls `Renderable.render` → `RenderingEngine.render`
+   (`ui-decorators/src/ui/Rendering.ts:685-689,768-776`) →
+   `NgxRenderingEngine.fromFieldDefinition` + `createComponent`
+   (`for-angular/src/lib/engine/NgxRenderingEngine.ts:214-301`, `:322-366`).
+
+So "a panel has slots" is only true in the sense that a panel is addressed to a
+host slot; the panel's internal structure is a decorated model tree, and the
+`pages` root has no panel outlet (pages use `decaf-page-outlet`).
+
+### 4.3.3 How does one control the slots?
+
+There is no dedicated slot registry or `addSlot`/`replaceSlot`/`removeSlot`/
+`reorderSlot` API. Slot control is panel-contribution control plus ordering
+fields applied by the outlet.
+
+| Operation | Developer action | Code |
+|:--|:--|:--|
+| Add | `@panel({ id, slot, ... })` on a class, or `registerPanel`/`registerLocal`, or a v2 manifest entry scan | `ui-decorators/src/plugin/decorators.ts:134-174`; `ContributionRegistry.ts:191-196`; `src/client/app/plugins/contribution-registry.ts:239-269` |
+| Replace (same plugin) | Re-register the same `kind:id`; the entry is overwritten as `updated`, client local entries drop the previous instance | `ContributionRegistry.ts:482-507`; `ui-decorators/src/plugin/decorators.ts:56-73`; `contribution-registry.ts:246-252` |
+| Remove | Dispose the registration, disable the plugin, or call `clear()` | `ContributionRegistry.ts:421-430,500-507`; `PluginLoaderService.ts:531-550`; `contribution-registry.ts:254-268` |
+| Reorder | Set `order` (ascending) and, client-side, `weight` (descending); there is no imperative reorder method | server `ContributionRegistry.ts:98-105`; client `contribution-registry.ts:76-88` |
+| Width | `width: "sm" \| "md" \| "lg" \| <CSS width>`; outlet maps presets and sets `width`/`flex` | `decaf-slot.component.ts:8-12,94-105` |
+| Weight | Numeric; outlet sets CSS `flex-grow` (client only) | `decaf-slot.component.ts:102-104` |
+| Layer / stacking | `layer`, `z`, `position`, `pointerEvents` (overlay) and a two-bucket z-index for `decaf-slot` | `decaf-desktop-overlay.component.ts:82-100`; `decaf-slot.component.ts:60-65` |
+| Contribution key | Server `${pluginId}:${kind}:${id}`; client/SDK `kind:id` | `ContributionRegistry.ts:91-96`; `contribution-registry.ts:72-74`; `harness/harness-plugin-sdk/src/shared/contributions.ts:31-33` |
+
+Override precedence differs by plane: server catalog sorts `order` then `id`
+(`ContributionRegistry.ts:98-105`); the SDK sorts the same way
+(`harness/harness-plugin-sdk/src/shared/contributions.ts:146-154`); the Angular
+client is the only consumer that adds `weight` as a tie-break
+(`contribution-registry.ts:76-88`). Same-plugin keys replace; different plugins
+partition. A declaration is not validated against the slot vocabulary — an
+unknown root is silently never mounted (`@panel` only checks non-empty,
+`decorators.ts:137`; `panelsForSlot` filters, `contribution-registry.ts:281-288`).
+
+Decorator example (real first-party panel):
+
+```ts
+@panel({ id: "memory.settings", slot: "sidebar", order: 45, weight: 1, width: "md", collapsible: true, props: { modelId: "memory" } })
+@uimodel("ngx-decaf-memory-settings")
+@model()
+export class MemorySettings extends ... {}
+```
+
+(`plugins/memory/src/shared/models/memory-settings.model.ts:37-48`; the same
+pattern is in `plugins/files/src/shared/models/files-settings.model.ts:53-66`.)
+
+Manifest example:
+
+```json
+{
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": 2,
+        "id": "memory",
+        "capabilities": ["panels", "models", "tools", "services", "skills", "events"],
+        "entry": "./lib/esm/index.js"
+      }
+    }
+  }
+}
+```
+
+(`plugins/memory/package.json`; manifest parsing: `PluginLoaderService.ts:1184-1257`,
+standalone parser `ui-decorators/src/plugin/manifest.ts:219-252`.)
+
+Known gaps to close before claiming more: no `@slot`/slot registry, no
+imperative reorder, no cross-plugin panel override, no nested slot/tab model,
+no `pages` panel outlet, `movable` unused, `collapsible` only an attribute, and
+`z`/`position`/`pointerEvents` only honored by the overlay. Tests cover add,
+same-plugin replace, remove/unwind, dotted-slot matching, and partition
+semantics (`tests/unit/client/plugins/contribution-registry.test.ts:77-106`,
+`:188-212`; `tests/integration/server/plugins-v2-catalog.test.ts:136-274`;
+`tests/integration/server/plugins-v2-baseline.test.ts:56-203`) but not weight
+ordering or cross-plugin override because neither is implemented.
 
 ## 5. Upstream-independence invariants
 

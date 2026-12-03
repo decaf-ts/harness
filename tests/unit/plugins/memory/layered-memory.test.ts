@@ -6,10 +6,10 @@ import { join } from "node:path";
 import {
   MemoryNotFoundError,
   MemoryValidationError,
-} from "../../../../plugins/memory/src/errors.js";
-import { LayeredMemoryService } from "../../../../plugins/memory/src/services/LayeredMemoryService.js";
-import { removeDir } from "../../core/tools/support.js";
-import { bootMemoryUnit, type MemoryUnit } from "./support.js";
+} from "../../../../plugins/memory/src/errors";
+import { LayeredMemoryService } from "../../../../plugins/memory/src/services/LayeredMemoryService";
+import { removeDir } from "../../core/tools/support";
+import { bootMemoryUnit, type MemoryUnit } from "./support";
 
 describe("LayeredMemoryService over a real RAM adapter", () => {
   let unit: MemoryUnit;

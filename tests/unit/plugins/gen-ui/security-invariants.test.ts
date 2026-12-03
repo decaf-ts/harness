@@ -3,14 +3,14 @@ import {
   hasAsciiControl,
   safeHref,
   safeMediaSrc,
-} from "../../../../plugins/gen-ui/src/genui/runtime/value-utils.js";
-import { processGenuiSpec } from "../../../../plugins/gen-ui/src/genui/guard.js";
+} from "../../../../plugins/gen-ui/src/genui/runtime/value-utils";
+import { processGenuiSpec } from "../../../../plugins/gen-ui/src/genui/guard";
 import {
   analyzeSubmissionRegistry,
   isSubmissionMemberAnswered,
   resolveSubmitState,
-} from "../../../../plugins/gen-ui/src/genui/submission-registry.js";
-import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
+} from "../../../../plugins/gen-ui/src/genui/submission-registry";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec";
 
 describe("security invariant: link targets", () => {
   it("keeps only http(s) and mailto hrefs", () => {

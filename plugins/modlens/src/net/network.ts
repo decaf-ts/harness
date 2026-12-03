@@ -1,1 +1,1 @@
-export * from "../backend/net/network.js";
+export * from "../backend/net/network";

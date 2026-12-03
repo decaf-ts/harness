@@ -22,13 +22,13 @@ import {
   type MemorySourceAction,
   type MemorySourceRoute,
   type MemoryViewRequest,
-} from "../../../../plugins/memory/src/contracts.js";
-import { createLocalProviderDefinition } from "../../../../plugins/memory/src/providers/local.js";
-import { LayeredMemoryService } from "../../../../plugins/memory/src/services/LayeredMemoryService.js";
-import { MemoryProviderRegistryService } from "../../../../plugins/memory/src/services/MemoryProviderRegistryService.js";
-import { MemorySnapshotService } from "../../../../plugins/memory/src/services/MemorySnapshotService.js";
-import { MemoryStrategyService } from "../../../../plugins/memory/src/services/MemoryStrategyService.js";
-import { MemoryViewService } from "../../../../plugins/memory/src/services/MemoryViewService.js";
+} from "../../../../plugins/memory/src/contracts";
+import { createLocalProviderDefinition } from "../../../../plugins/memory/src/providers/local";
+import { LayeredMemoryService } from "../../../../plugins/memory/src/services/LayeredMemoryService";
+import { MemoryProviderRegistryService } from "../../../../plugins/memory/src/services/MemoryProviderRegistryService";
+import { MemorySnapshotService } from "../../../../plugins/memory/src/services/MemorySnapshotService";
+import { MemoryStrategyService } from "../../../../plugins/memory/src/services/MemoryStrategyService";
+import { MemoryViewService } from "../../../../plugins/memory/src/services/MemoryViewService";
 
 const MEMORY_MODEL_SERVICE = "MemoryEntryService";
 

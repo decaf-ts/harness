@@ -1,1 +1,1 @@
-export * from "../backend/services/ModlensVisionService.js";
+export * from "../backend/services/ModlensVisionService";

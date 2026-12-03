@@ -2,10 +2,10 @@ import type {
   MemoryTool,
   MemoryToolDefinition,
   MemoryToolExecutionContext,
-} from "../../shared/contracts.js";
-import { MEMORY_QUOTED_RULE, escapeQuoted } from "../../shared/defaults.js";
-import { MemoryValidationError } from "../../shared/errors.js";
-import { MemoryViewService } from "../services/MemoryViewService.js";
+} from "../../shared/contracts";
+import { MEMORY_QUOTED_RULE, escapeQuoted } from "../../shared/defaults";
+import { MemoryValidationError } from "../../shared/errors";
+import { MemoryViewService } from "../services/MemoryViewService";
 
 /**
  * @description Coerce a tool `input` argument into a plain object

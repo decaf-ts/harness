@@ -1,1 +1,1 @@
-export * from "../shared/util/json.js";
+export * from "../shared/util/json";

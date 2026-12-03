@@ -1,4 +1,4 @@
-import { hasAsciiControl, safeHref } from './runtime/value-utils.js'
+import { hasAsciiControl, safeHref } from './runtime/value-utils'
 
 /**
  * @description Parsed local file destination

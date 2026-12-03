@@ -1,1 +1,1 @@
-export * from "../backend/providers/agent-isolation.js";
+export * from "../backend/providers/agent-isolation";

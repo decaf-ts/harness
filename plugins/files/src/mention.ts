@@ -1,1 +1,1 @@
-export * from "./backend/mention.js";
+export * from "./backend/mention";

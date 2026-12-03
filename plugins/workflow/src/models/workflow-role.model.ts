@@ -1,1 +1,1 @@
-export * from "../shared/models/workflow-role.model.js";
+export * from "../shared/models/workflow-role.model";

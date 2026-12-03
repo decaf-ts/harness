@@ -22,7 +22,7 @@ import {
   modlensPluginDirectory,
   type LibToolRegistry,
 } from "./modlens-server-support";
-import { ModlensSkillProvider } from "../../../plugins/modlens/src/skill/ModlensSkillProvider.js";
+import { ModlensSkillProvider } from "../../../plugins/modlens/src/skill/ModlensSkillProvider";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-boot-"));
 

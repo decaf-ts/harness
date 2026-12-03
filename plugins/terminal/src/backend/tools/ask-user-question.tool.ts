@@ -1,15 +1,15 @@
-import type { JsonSchema } from "./types.js";
-import type { TerminalExecution } from "./types.js";
+import type { JsonSchema } from "./types";
+import type { TerminalExecution } from "./types";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import type {
   TerminalQuestionItem,
   TerminalQuestionResult,
-} from "../../shared/interactions.js";
+} from "../../shared/interactions";
 import {
   TerminalRequestCancelledError,
   TerminalError,
-} from "../../shared/errors.js";
-import { TerminalQuestionsService } from "../services/TerminalQuestionsService.js";
+} from "../../shared/errors";
+import { TerminalQuestionsService } from "../services/TerminalQuestionsService";
 
 function isQuestionItem(value: unknown): value is TerminalQuestionItem {
   if (!value || typeof value !== "object") return false;

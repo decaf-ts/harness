@@ -2,13 +2,13 @@ import type {
   ModlensProviderOptions,
   ModlensProviderParsedOutput,
   ModlensVisionProvider,
-} from "../../shared/contracts.js";
-import { ModlensProviderError } from "../../shared/errors.js";
-import { buildVisionPrompt } from "../../shared/prompt.js";
-import { visionResultSchemaJson } from "../../shared/schema.js";
-import { extractJson, parseJsonLoose, truncate } from "../../shared/util/json.js";
-import { runFixedCommand } from "../util/spawn.js";
-import { withIsolatedImage } from "./agent-isolation.js";
+} from "../../shared/contracts";
+import { ModlensProviderError } from "../../shared/errors";
+import { buildVisionPrompt } from "../../shared/prompt";
+import { visionResultSchemaJson } from "../../shared/schema";
+import { extractJson, parseJsonLoose, truncate } from "../../shared/util/json";
+import { runFixedCommand } from "../util/spawn";
+import { withIsolatedImage } from "./agent-isolation";
 
 /**
  * @description Default Claude Code CLI model

@@ -1,1 +1,1 @@
-export * from "./shared/errors.js";
+export * from "./shared/errors";

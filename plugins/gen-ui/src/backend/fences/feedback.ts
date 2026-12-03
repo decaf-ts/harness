@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { resolveFence } from "../../shared/fence-resolve.js";
-import { isGenuiFenceLanguage } from "../../shared/fence-language.js";
-import { droppedNodeFailure } from "../tools/genui-diagnostic.js";
+import { resolveFence } from "../../shared/fence-resolve";
+import { isGenuiFenceLanguage } from "../../shared/fence-language";
+import { droppedNodeFailure } from "../tools/genui-diagnostic";
 
 /**
  * @description Shared hard cap on corrections in one repair sequence

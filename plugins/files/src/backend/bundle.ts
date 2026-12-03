@@ -2,17 +2,17 @@ import "reflect-metadata";
 import { resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { FilesEnvironment } from "../shared/config.js";
+import { FilesEnvironment } from "../shared/config";
 import type {
   FilesBundleContext,
   FilesHarnessBundle,
   MentionMessage,
-} from "../shared/contracts.js";
-import { rewriteRequestMentions } from "./mention.js";
-import { FilesSettings } from "../shared/models/files-settings.model.js";
-import { FilesController } from "./http/FilesController.js";
-import { FileSearchService } from "./services/FileSearchService.js";
-import { FilesSettingsService } from "./services/FilesSettingsService.js";
+} from "../shared/contracts";
+import { rewriteRequestMentions } from "./mention";
+import { FilesSettings } from "../shared/models/files-settings.model";
+import { FilesController } from "./http/FilesController";
+import { FileSearchService } from "./services/FileSearchService";
+import { FilesSettingsService } from "./services/FilesSettingsService";
 
 void FileSearchService;
 void FilesSettingsService;
@@ -132,9 +132,9 @@ export const filesBundle: FilesHarnessBundle = {
 
 /**
  * @description Bundles exported by this package
- * @summary The harness loader reads the `decaf.harness.plugin.bundles`
- * manifest and loads `./dist/bundle.js`; this array is the programmatic
- * equivalent for tests and custom loaders.
+ * @summary The harness loader reads the v2 `decaf.harness.plugin` entry
+ * (`./lib/esm/index.js`) and registers every exported bundle; this array is
+ * the programmatic equivalent for tests and custom loaders.
  * @const bundles
  * @type {FilesHarnessBundle[]}
  * @category Plugins

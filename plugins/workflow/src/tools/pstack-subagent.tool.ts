@@ -1,1 +1,1 @@
-export * from "../backend/tools/pstack-subagent.tool.js";
+export * from "../backend/tools/pstack-subagent.tool";

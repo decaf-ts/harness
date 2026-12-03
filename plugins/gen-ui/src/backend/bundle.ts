@@ -2,9 +2,9 @@ import "reflect-metadata";
 import { isAbsolute, join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { GenuiEnvironment } from "../shared/config.js";
-import type { GenuiBundleContext, GenuiHarnessBundle } from "../shared/contracts.js";
-import { GenuiController } from "./http/GenuiController.js";
+import { GenuiEnvironment } from "../shared/config";
+import type { GenuiBundleContext, GenuiHarnessBundle } from "../shared/contracts";
+import { GenuiController } from "./http/GenuiController";
 import {
   GENUI_FENCE_SECTION,
   GENUI_FENCE_TEXT,
@@ -12,12 +12,12 @@ import {
   GENUI_PROMPT_ORDER,
   GENUI_QUICK_REFERENCE,
   GENUI_REFERENCE_SECTION,
-} from "./prompts.js";
-import { GenuiAssetService } from "./services/GenuiAssetService.js";
-import { GenuiActionService } from "./services/GenuiActionService.js";
-import { GenuiFenceFeedbackService } from "./services/GenuiFenceFeedbackService.js";
-import { GenuiSkillProvider } from "./skill/GenuiSkillProvider.js";
-import { RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools.js";
+} from "./prompts";
+import { GenuiAssetService } from "./services/GenuiAssetService";
+import { GenuiActionService } from "./services/GenuiActionService";
+import { GenuiFenceFeedbackService } from "./services/GenuiFenceFeedbackService";
+import { GenuiSkillProvider } from "./skill/GenuiSkillProvider";
+import { RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools";
 
 void GenuiAssetService;
 void GenuiActionService;
@@ -148,8 +148,8 @@ export const genuiBundle: GenuiHarnessBundle = {
 
 /**
  * @description All bundles exported by this plugin package
- * @summary The harness loader resolves the package's `decaf.harness.plugin`
- * manifest to `./dist/bundle.js` and registers every exported bundle in order.
+ * @summary The harness loader resolves the package's v2 `decaf.harness.plugin`
+ * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<GenuiHarnessBundle>}
  * @category Plugins

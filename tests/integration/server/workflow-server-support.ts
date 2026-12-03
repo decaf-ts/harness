@@ -59,5 +59,5 @@ export async function libCore(): Promise<Record<string, any>> {
 }
 
 export async function libWorkflow(): Promise<Record<string, any>> {
-  return import(join(process.cwd(), "plugins", "workflow", "dist", "index.js"));
+  return import(join(process.cwd(), "plugins", "workflow", "lib", "esm", "index.js"));
 }

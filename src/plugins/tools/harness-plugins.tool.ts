@@ -1,14 +1,14 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../core/errors.js";
+import { HarnessError } from "../../core/errors";
 import {
   Tool,
   type JsonSchema,
   type ToolExecutionContext,
   type ToolOutput,
-} from "../../core/tools/Tool.js";
-import type { ToolRegistry } from "../../core/tools/ToolRegistry.js";
-import { PluginLoaderService } from "../PluginLoaderService.js";
-import type { PluginStatus } from "../types.js";
+} from "../../core/tools/Tool";
+import type { ToolRegistry } from "../../core/tools/ToolRegistry";
+import { PluginLoaderService } from "../PluginLoaderService";
+import type { PluginStatus } from "../types";
 
 /**
  * @description Registered name of the plugin self-management tool

@@ -1,7 +1,7 @@
 import {
   maskUrlCredentials,
   redactSecrets,
-} from "../../../../plugins/modlens/src/redact.js";
+} from "../../../../plugins/modlens/src/redact";
 
 describe("modlens redaction", () => {
   it("removes exact known secrets before shape matching", () => {

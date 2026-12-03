@@ -2,12 +2,12 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Put, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { WorkflowCatalogueService } from "../services/WorkflowCatalogueService.js";
-import { WorkflowPotetoService } from "../services/WorkflowPotetoService.js";
-import { WorkflowPreferencesService } from "../services/WorkflowPreferencesService.js";
-import { WorkflowRoleService } from "../services/WorkflowRoleService.js";
-import { WorkflowSubagentService } from "../services/WorkflowSubagentService.js";
-import { WorkflowValidationError } from "../../shared/errors.js";
+import { WorkflowCatalogueService } from "../services/WorkflowCatalogueService";
+import { WorkflowPotetoService } from "../services/WorkflowPotetoService";
+import { WorkflowPreferencesService } from "../services/WorkflowPreferencesService";
+import { WorkflowRoleService } from "../services/WorkflowRoleService";
+import { WorkflowSubagentService } from "../services/WorkflowSubagentService";
+import { WorkflowValidationError } from "../../shared/errors";
 
 function catalogueService(): WorkflowCatalogueService {
   return Service.get<WorkflowCatalogueService>("harness-workflow-catalogue");

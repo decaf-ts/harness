@@ -12,9 +12,9 @@ import type {
 import type {
   LlmProviderContribution,
   LlmProviderDescriptor,
-} from "../../core/llm/decorators.js";
-import type { EventBus } from "../../core/events/EventBus.js";
-import { HarnessError } from "../../core/errors.js";
+} from "../../core/llm/decorators";
+import type { EventBus } from "../../core/events/EventBus";
+import { HarnessError } from "../../core/errors";
 
 /**
  * @description Event channel that broadcasts revisioned catalog changes

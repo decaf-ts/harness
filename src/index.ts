@@ -20,4 +20,4 @@ export {
   type LlmProviderSettingFieldType,
   type LlmProviderSettingOption,
   type LlmProviderSettings,
-} from "./core/llm/decorators.js";
+} from "./core/llm/decorators";

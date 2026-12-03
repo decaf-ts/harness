@@ -1,1 +1,1 @@
-export * from "../backend/tools/view-action.tool.js";
+export * from "../backend/tools/view-action.tool";

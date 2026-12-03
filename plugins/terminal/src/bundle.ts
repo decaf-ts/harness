@@ -1,2 +1,2 @@
-export * from "./backend/bundle.js";
-export { default } from "./backend/bundle.js";
+export * from "./backend/bundle";
+export { default } from "./backend/bundle";

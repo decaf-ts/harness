@@ -1,1 +1,1 @@
-export * from "./shared/redact.js";
+export * from "./shared/redact";

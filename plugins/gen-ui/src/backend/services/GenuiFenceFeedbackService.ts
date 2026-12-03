@@ -6,15 +6,15 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import type { GenuiSessionApi, GenuiSessionLog } from "../../shared/contracts.js";
+import type { GenuiSessionApi, GenuiSessionLog } from "../../shared/contracts";
 import {
   assistantText,
   fenceCorrectionText,
   fenceFailures,
   GENUI_FEEDBACK_SOURCE,
   MAX_CORRECTIONS_PER_SEQUENCE,
-} from "../fences/feedback.js";
-import { GenuiError } from "../../shared/errors.js";
+} from "../fences/feedback";
+import { GenuiError } from "../../shared/errors";
 
 function withGenuiContext(args: any[]): any[] {
   const list = [...args];

@@ -1,9 +1,9 @@
-import { GENUI_CHECKBOX_VALUE, GENUI_COMPUTED_CELL } from './spec.js'
-import type { GenuiComputed, GenuiComputedCell, GenuiComputedFormat, GenuiNode, GenuiSpec } from './spec.js'
-import { compileMathExprProgram, parseDecimalNumber } from './safe-math.js'
-import { GENUI_LIMITS } from './runtime/index.js'
-import { t } from './i18n/runtime.js'
-import { walkGenuiNodes } from './walk-spec.js'
+import { GENUI_CHECKBOX_VALUE, GENUI_COMPUTED_CELL } from './spec'
+import type { GenuiComputed, GenuiComputedCell, GenuiComputedFormat, GenuiNode, GenuiSpec } from './spec'
+import { compileMathExprProgram, parseDecimalNumber } from './safe-math'
+import { GENUI_LIMITS } from './runtime/index'
+import { t } from './i18n/runtime'
+import { walkGenuiNodes } from './walk-spec'
 
 const COMPUTED_ID = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 const COMPUTED_REFERENCE_PATTERN = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g

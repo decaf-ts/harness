@@ -1,1 +1,1 @@
-export * from "../shared/genui/file-link.js";
+export * from "../shared/genui/file-link";

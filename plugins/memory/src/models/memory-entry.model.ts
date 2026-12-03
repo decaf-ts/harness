@@ -1,1 +1,1 @@
-export * from "../shared/models/memory-entry.model.js";
+export * from "../shared/models/memory-entry.model";

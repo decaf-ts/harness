@@ -9,10 +9,10 @@
 export {
   WORKFLOW_SETTINGS_PANEL_ID,
   WorkflowSettings,
-} from "../shared/models/workflow-settings.model.js";
+} from "../shared/models/workflow-settings.model";
 export {
   WORKFLOW_PREFERENCES_ID,
   WorkflowPreferences,
-} from "../shared/models/workflow-preferences.model.js";
-export { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model.js";
-export type { WorkflowRoute } from "../shared/roles/route.js";
+} from "../shared/models/workflow-preferences.model";
+export { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model";
+export type { WorkflowRoute } from "../shared/roles/route";

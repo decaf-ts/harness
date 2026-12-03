@@ -5,12 +5,12 @@ import type {
   MemoryStrategyDefinition,
   MemoryViewRequest,
   MemoryViewSpec,
-} from "../../shared/contracts.js";
-import { COMPOSABLE_MEMORY_API_VERSION } from "../../shared/contracts.js";
+} from "../../shared/contracts";
+import { COMPOSABLE_MEMORY_API_VERSION } from "../../shared/contracts";
 import {
   MEMORY_ROUTING_GUIDANCE,
   MEMORY_STRATEGY_GUIDANCE,
-} from "../../shared/defaults.js";
+} from "../../shared/defaults";
 
 /**
  * @description Source roles the default strategy admits

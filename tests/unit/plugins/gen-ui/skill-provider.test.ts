@@ -4,8 +4,8 @@ import { BaseError } from "@decaf-ts/db-decorators";
 import {
   GENUI_SKILL_RANK,
   GenuiSkillProvider,
-} from "../../../../plugins/gen-ui/src/skill/GenuiSkillProvider.js";
-import { GenuiError } from "../../../../plugins/gen-ui/src/errors.js";
+} from "../../../../plugins/gen-ui/src/skill/GenuiSkillProvider";
+import { GenuiError } from "../../../../plugins/gen-ui/src/errors";
 
 const pluginDirectory = join(process.cwd(), "plugins", "gen-ui");
 

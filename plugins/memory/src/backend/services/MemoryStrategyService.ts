@@ -10,13 +10,13 @@ import type {
   MemoryStrategyDefinition,
   MemoryViewRequest,
   MemoryViewSpec,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   MemoryConflictError,
   MemoryNotFoundError,
   MemoryValidationError,
-} from "../../shared/errors.js";
-import { DEFAULT_THREE_TIER_STRATEGY } from "../strategies/default-three-tier.js";
+} from "../../shared/errors";
+import { DEFAULT_THREE_TIER_STRATEGY } from "../strategies/default-three-tier";
 
 /**
  * @description Pattern a strategy type id must satisfy (lowercase kebab-case)

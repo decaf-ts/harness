@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Metadata, type Constructor } from "@decaf-ts/decoration";
-import { LlmServiceError } from "../errors.js";
-import type { BaseLlmService } from "./LlmService.js";
+import { LlmServiceError } from "../errors";
+import type { BaseLlmService } from "./LlmService";
 
 export const LLM_PROVIDER_CONTRIBUTION_KIND = "llm-provider";
 

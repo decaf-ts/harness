@@ -5,9 +5,9 @@ import type {
   FileEntry,
   FileIgnoreRuleInput,
   WorkspaceIndex,
-} from "../shared/contracts.js";
-import { compileIgnoreRules } from "../shared/defaults.js";
-import { FilesSearchError } from "../shared/errors.js";
+} from "../shared/contracts";
+import { compileIgnoreRules } from "../shared/defaults";
+import { FilesSearchError } from "../shared/errors";
 
 /**
  * @description Bounds and filters for one workspace walk

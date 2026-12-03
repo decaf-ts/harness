@@ -22,10 +22,10 @@
  *
  * @memberOf module:harness-genui
  */
-import type { GenuiNode, GenuiWhen, GenuiSpec } from './spec.js'
-import { isTableDetailReachable, tableRowsForDetails } from './table-details.js'
-import { walkGenuiNodes } from './walk-spec.js'
-import { GENUI_LIMITS } from './runtime/index.js'
+import type { GenuiNode, GenuiWhen, GenuiSpec } from './spec'
+import { isTableDetailReachable, tableRowsForDetails } from './table-details'
+import { walkGenuiNodes } from './walk-spec'
+import { GENUI_LIMITS } from './runtime/index'
 
 /** The slice of block state a condition can read. */
 export interface ConditionState {

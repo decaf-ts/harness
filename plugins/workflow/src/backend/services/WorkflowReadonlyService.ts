@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { WorkflowEnvironment } from "../../shared/config.js";
-import { withWorkflowContext } from "../../shared/context.js";
-import type { WorkflowEventBus, WorkflowToolRegistry } from "../../shared/contracts.js";
-import { WorkflowError } from "../../shared/errors.js";
+import { WorkflowEnvironment } from "../../shared/config";
+import { withWorkflowContext } from "../../shared/context";
+import type { WorkflowEventBus, WorkflowToolRegistry } from "../../shared/contracts";
+import { WorkflowError } from "../../shared/errors";
 
 /**
  * @description Bail-channel event dispatched before a tool body runs

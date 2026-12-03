@@ -9,12 +9,12 @@ import {
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { TerminalError } from "../../shared/errors.js";
-import { TerminalSurfaceService } from "../services/TerminalSurfaceService.js";
+import { TerminalError } from "../../shared/errors";
+import { TerminalSurfaceService } from "../services/TerminalSurfaceService";
 import type {
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
-} from "../../shared/interactions.js";
+} from "../../shared/interactions";
 
 function surface(): TerminalSurfaceService {
   return Service.get<TerminalSurfaceService>("harness-terminal-surface");

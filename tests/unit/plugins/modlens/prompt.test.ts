@@ -1,12 +1,12 @@
 import type {
   ModlensImage,
   ModlensProviderOptions,
-} from "../../../../plugins/modlens/src/contracts.js";
-import { executeOpenaiCompat } from "../../../../plugins/modlens/src/providers/openaiCompat.js";
+} from "../../../../plugins/modlens/src/contracts";
+import { executeOpenaiCompat } from "../../../../plugins/modlens/src/providers/openaiCompat";
 import {
   JSON_TEMPLATE_INSTRUCTION,
   buildVisionPrompt,
-} from "../../../../plugins/modlens/src/prompt.js";
+} from "../../../../plugins/modlens/src/prompt";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

@@ -1,9 +1,9 @@
 /** GenUI runtime diagnostics for aliases and unknown fields. */
-import { getComponentSchema, GENUI_SPEC_SCHEMA } from './schema.js'
-import { isComponentRoot } from '../spec.js'
-import type { ComponentRecordSchema, ComponentSchema } from './schema.js'
-import { isTableDetailReachable } from '../table-details.js'
-import { GENUI_LIMITS } from './limits.js'
+import { getComponentSchema, GENUI_SPEC_SCHEMA } from './schema'
+import { isComponentRoot } from '../spec'
+import type { ComponentRecordSchema, ComponentSchema } from './schema'
+import { isTableDetailReachable } from '../table-details'
+import { GENUI_LIMITS } from './limits'
 
 /**
  * @description One normalization diagnostic

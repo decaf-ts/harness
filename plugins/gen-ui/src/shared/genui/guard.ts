@@ -17,30 +17,30 @@
  * - The whole spec carries a node budget; once exhausted, remaining siblings
  *   are elided.
  */
-import type { GenuiWhen, GenuiComparePanel, GenuiComputed, GenuiComputedFormat, GenuiComputedRef, GenuiFileTreeNode, GenuiList, GenuiNode, GenuiPlot, GenuiPlotSeries, GenuiScene3D, GenuiSpec, GenuiDiagram, GenuiDiagramTheme, GenuiDiagramKind } from './spec.js'
-import { isComponentRoot, wrapSingleComponentRoot } from './spec.js'
+import type { GenuiWhen, GenuiComparePanel, GenuiComputed, GenuiComputedFormat, GenuiComputedRef, GenuiFileTreeNode, GenuiList, GenuiNode, GenuiPlot, GenuiPlotSeries, GenuiScene3D, GenuiSpec, GenuiDiagram, GenuiDiagramTheme, GenuiDiagramKind } from './spec'
+import { isComponentRoot, wrapSingleComponentRoot } from './spec'
 import {
   BADGE_TONES, BUTTON_TONES, CALLOUT_TONES, CARD_TONES, CHART_KINDS, CHOICE_MODES, COMPARE_MODES, COMPONENT_SCHEMAS, HERO_TONES, WHEN_OPS,
   DIAGRAM_EDGE_KINDS, DIAGRAM_KINDS, DIAGRAM_NODE_TYPES, DIAGRAM_ROUTES, DIAGRAM_VARIANTS, POPOVER_PLACEMENTS, POPOVER_TRIGGERS,
   DATE_PICKER_MODES, ECHART_PRESETS, FILE_TYPES, GENUI_NATIVE_TYPES, GENUI_SPEC_SCHEMA, INPUT_TYPES, getComponentSchema,
   ARROW_DIRS, BLOCKS_VARIANTS, LINKEDIN_DEVICES, BLOCK_CELL_TONES, ICON_TONES, MEDIA_ASPECT_RATIOS, MESH_SHAPES, PLOT_KINDS, PROGRESS_VARIANTS, ROW_JUSTIFY, TABLE_CELL_TYPES, TEXT_ALIGNS, TEXT_SIZES, TEXT_TONES,
-} from './runtime/schema.js'
-import type { ComponentFieldKind, ComponentRecordSchema, ComponentSchema } from './runtime/schema.js'
-import { normalizeGenuiSpec } from './runtime/normalize.js'
-import { diagnoseUnknownGenuiFields } from './runtime/diagnostics.js'
-import type { GenuiDiagnostic } from './runtime/diagnostics.js'
-import { GENUI_LIMITS } from './runtime/limits.js'
-import { analyzeSubmissionRegistry } from './submission-registry.js'
-import { isTableDetailReachable, prepareTableRows, tableRowsForDetails } from './table-details.js'
-import { walkGenuiNodes } from './walk-spec.js'
-import { color, enu, int, num, obj, opt, safeMediaSrc, str } from './runtime/value-utils.js'
-import { repairMap, validateMap } from './map-data.js'
-import { repairSchedule, validateSchedule } from './schedule-data.js'
-import { isDatePickerValueValid, isIsoDate } from './date-picker.js'
-import { classifyLinkTarget } from './file-link.js'
-import { buildComputedGraph, getComputedInputIds, getDuplicateComputedInputIds, getComputedTemplateScope, getComputedChildNodeScope } from './computed.js'
-import type { ComputedTemplateScope, ComputedNodeScope } from './computed.js'
-import { SAFE_MATH_LIMITS } from './safe-math.js'
+} from './runtime/schema'
+import type { ComponentFieldKind, ComponentRecordSchema, ComponentSchema } from './runtime/schema'
+import { normalizeGenuiSpec } from './runtime/normalize'
+import { diagnoseUnknownGenuiFields } from './runtime/diagnostics'
+import type { GenuiDiagnostic } from './runtime/diagnostics'
+import { GENUI_LIMITS } from './runtime/limits'
+import { analyzeSubmissionRegistry } from './submission-registry'
+import { isTableDetailReachable, prepareTableRows, tableRowsForDetails } from './table-details'
+import { walkGenuiNodes } from './walk-spec'
+import { color, enu, int, num, obj, opt, safeMediaSrc, str } from './runtime/value-utils'
+import { repairMap, validateMap } from './map-data'
+import { repairSchedule, validateSchedule } from './schedule-data'
+import { isDatePickerValueValid, isIsoDate } from './date-picker'
+import { classifyLinkTarget } from './file-link'
+import { buildComputedGraph, getComputedInputIds, getDuplicateComputedInputIds, getComputedTemplateScope, getComputedChildNodeScope } from './computed'
+import type { ComputedTemplateScope, ComputedNodeScope } from './computed'
+import { SAFE_MATH_LIMITS } from './safe-math'
 
 /** Result of `validateGenuiSpec`. */
 export interface GenuiValidation {

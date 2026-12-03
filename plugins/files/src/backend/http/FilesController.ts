@@ -6,10 +6,10 @@ import type {
   AtFileSettings,
   AtFileSettingsUpdate,
   WorkspaceIndex,
-} from "../../shared/contracts.js";
-import { FilesValidationError } from "../../shared/errors.js";
-import { FileSearchService } from "../services/FileSearchService.js";
-import { FilesSettingsService } from "../services/FilesSettingsService.js";
+} from "../../shared/contracts";
+import { FilesValidationError } from "../../shared/errors";
+import { FileSearchService } from "../services/FileSearchService";
+import { FilesSettingsService } from "../services/FilesSettingsService";
 
 function searchService(): FileSearchService {
   return Service.get<FileSearchService>("harness-files-search");

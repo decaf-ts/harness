@@ -5,8 +5,8 @@ import type {
   WorkflowSkillContent,
   WorkflowSkillLayer,
   WorkflowSkillProvider,
-} from "../../shared/contracts.js";
-import { WorkflowError } from "../../shared/errors.js";
+} from "../../shared/contracts";
+import { WorkflowError } from "../../shared/errors";
 
 /**
  * @description Validation pattern for bundled skill names

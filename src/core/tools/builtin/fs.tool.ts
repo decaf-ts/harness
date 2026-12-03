@@ -1,7 +1,7 @@
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { HarnessError } from "../../errors.js";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool.js";
+import { HarnessError } from "../../errors";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
  * @description Configuration shared by the filesystem tools

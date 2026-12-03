@@ -5,7 +5,7 @@ import {
   fenceFingerprint,
   FENCE_REPAIR_MARKER_PREFIX,
   MAX_CORRECTIONS_PER_SEQUENCE,
-} from "../../../../plugins/gen-ui/src/fences/feedback.js";
+} from "../../../../plugins/gen-ui/src/fences/feedback";
 
 const fenced = (body: string, label = "dsh-ui") => `before\n\`\`\`${label}\n${body}\n\`\`\`\nafter`;
 

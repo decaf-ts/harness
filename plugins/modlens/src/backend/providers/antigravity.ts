@@ -3,18 +3,18 @@ import type {
   ModlensProviderOptions,
   ModlensProviderParsedOutput,
   ModlensVisionProvider,
-} from "../../shared/contracts.js";
-import { KILL_GRACE_MS } from "../../shared/defaults.js";
-import { ModlensProviderError } from "../../shared/errors.js";
-import { buildVisionPrompt } from "../../shared/prompt.js";
-import { visionResultSchemaJson } from "../../shared/schema.js";
+} from "../../shared/contracts";
+import { KILL_GRACE_MS } from "../../shared/defaults";
+import { ModlensProviderError } from "../../shared/errors";
+import { buildVisionPrompt } from "../../shared/prompt";
+import { visionResultSchemaJson } from "../../shared/schema";
 import {
   ApiKeyFailureError,
   parseResetDuration,
-} from "./api-keys.js";
-import { parseJsonLoose, tryParseJson } from "../../shared/util/json.js";
-import { runFixedCommand } from "../util/spawn.js";
-import { withIsolatedImage } from "./agent-isolation.js";
+} from "./api-keys";
+import { parseJsonLoose, tryParseJson } from "../../shared/util/json";
+import { runFixedCommand } from "../util/spawn";
+import { withIsolatedImage } from "./agent-isolation";
 
 /**
  * @description Default Antigravity CLI model

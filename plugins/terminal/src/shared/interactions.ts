@@ -1,7 +1,7 @@
 import type {
   TerminalInteractionKind,
   TerminalInteractionStatus,
-} from "./models/terminal-interaction.model.js";
+} from "./models/terminal-interaction.model";
 
 /**
  * @description One selectable answer option

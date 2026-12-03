@@ -1,1 +1,1 @@
-export * from "../backend/services/GenuiAssetService.js";
+export * from "../backend/services/GenuiAssetService";

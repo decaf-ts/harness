@@ -5,13 +5,13 @@ import { Environment } from "@decaf-ts/logging";
 import {
   DEFAULT_LLM_TIMEOUT_MS,
   type LlmProvider,
-} from "../core/llm/LlmService.js";
-import { HarnessError } from "../core/errors.js";
+} from "../core/llm/LlmService";
+import { HarnessError } from "../core/errors";
 import {
   isToolGuardMode,
   type ToolGuardMode,
-} from "../core/tools/pipeline.js";
-import { DefaultHarnessToolsEnvironment } from "../core/tools/ToolRegistry.js";
+} from "../core/tools/pipeline";
+import { DefaultHarnessToolsEnvironment } from "../core/tools/ToolRegistry";
 
 /**
  * @description Persistence adapter choices exposed by the server config

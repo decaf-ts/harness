@@ -6,11 +6,11 @@ import { SessionLogService } from "../../../../src/core/session/SessionLogServic
 import {
   GenuiFenceFeedbackService,
   GENUI_FENCE_REPAIR_EVENT,
-} from "../../../../plugins/gen-ui/src/services/GenuiFenceFeedbackService.js";
+} from "../../../../plugins/gen-ui/src/services/GenuiFenceFeedbackService";
 import {
   FENCE_REPAIR_MARKER_PREFIX,
   fenceFingerprint,
-} from "../../../../plugins/gen-ui/src/fences/feedback.js";
+} from "../../../../plugins/gen-ui/src/fences/feedback";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

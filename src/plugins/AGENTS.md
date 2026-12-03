@@ -32,7 +32,7 @@ V2 is the standard (`apiVersion: 2`; no legacy fields required):
         "apiVersion": 2,
         "id": "my-plugin",
         "capabilities": ["panels", "tools"],
-        "entry": "./dist/index.js"
+        "entry": "./lib/esm/index.js"
       }
     }
   }
@@ -149,6 +149,39 @@ disposer through `effect(...)`; an unpushed registration leaks on disable.
    three are exposed only through the approval-gated `harness_plugins` tool —
    installation never activates; the allowlist and explicit `enable` stay the
    only activation paths.
+
+## Panels, slots, and cross-plugin extension
+
+The full validated model with code references is `PARITY.md` §4.3; this is the
+short contract.
+
+- **No `@slot` decorator.** A panel targets a host slot through
+  `PanelContribution.slot` (`@decaf-ts/ui-decorators/plugin` types). The host
+  vocabulary is frozen at `sidebar`, `dock`, `chat-region`, `pages`,
+  `desktop.overlay` (`src/client/app/plugins/slot-vocabulary.ts`); dotted
+  targets resolve to the root outlet, and only `sidebar`/`dock`/the overlay are
+  mounted by the shell.
+- **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
+  `@uilayoutprop` metadata is rendered by `ModelRendererComponent` →
+  `Renderable.render` → `NgxRenderingEngine`. There is no `DynamicModelBuilding`
+  class; components contributed with a `component` are mounted directly through
+  `NgxRenderingEngine.createComponent`.
+- **Control = contribution control.** Add/replace/remove via
+  `registerPanel`/disposers; order via `order` (server + client) and `weight`
+  (client only); width via the `width` preset/CSS; layer/z/position/
+  pointerEvents only through the desktop overlay. There is no imperative
+  reorder API and no slot registry.
+- **Precedence.** Server key `${pluginId}:${kind}:${id}`; same-plugin
+  re-registration replaces, different plugins partition (both entries survive).
+  LLM providers and session event types are globally keyed and *do* replace,
+  restoring the prior value on dispose. Duplicate tool/prompt/skill names throw.
+- **Plugins extending plugins** is explicit composition, not manifest
+  inheritance: `defineBundle({ plugins })` runs nested setups
+  (`harness/harness-plugin-sdk/src/define.ts`), and decorated subclasses inherit
+  base contributions. `dependsOn` is recorded but not used for ordering.
+- **Boot-time limit.** Models/controllers must exist before the Nest module is
+  built; tools, skills, prompts, event handlers, LLM providers, and UI
+  contributions are reversible at runtime.
 
 ## Trust model
 

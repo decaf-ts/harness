@@ -33,7 +33,7 @@ SAA-2194): nothing here imports or reads it at runtime.
 
 ## Manifest and contributions
 
-- v2 manifest: `apiVersion: 2`, `id: "terminal"`, `entry: "./dist/index.js"`,
+- v2 manifest: `apiVersion: 2`, `id: "terminal"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`.
 - The `@panel({ id: "terminal.settings", slot: "sidebar", … })` decorator on
   `TerminalSettings` is the plugin's client contribution; the loader v2 entry
@@ -72,6 +72,17 @@ package changes.
 Tests belong to the parent ticket's Tester child and live in the harness
 `tests/unit` and `tests/integration` tree (`common/enforce-test-layout`). They
 load the real `PluginLoaderService` over this package's real `package.json` +
-`dist/index.js`, boot a real harness server with the plugin allowlisted, and
+`lib/esm/index.js`, boot a real harness server with the plugin allowlisted, and
 exercise the question and approval round-trips through `/terminal/interactions`.
 Build the plugin (`npm run build:plugins`) before boot.
+
+## Panel/slot model and SDK location
+
+- A panel targets a host slot through `PanelContribution.slot`; there is no
+  `@slot` decorator. The validated panel→slot and slot-control model (add /
+  replace / remove / order / width / weight, contribution keys, precedence and
+  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  and cross-plugin extension".
+- Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
+  (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points
+  at the `build-scripts` ESM output (`./lib/esm/index.js`).

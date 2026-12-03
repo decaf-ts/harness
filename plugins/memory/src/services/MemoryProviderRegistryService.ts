@@ -1,1 +1,1 @@
-export * from "../backend/services/MemoryProviderRegistryService.js";
+export * from "../backend/services/MemoryProviderRegistryService";

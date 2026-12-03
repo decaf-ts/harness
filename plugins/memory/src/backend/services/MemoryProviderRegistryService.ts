@@ -16,12 +16,12 @@ import type {
   MemorySourceFacts,
   MemorySourceManifest,
   MemoryViewRequest,
-} from "../../shared/contracts.js";
+} from "../../shared/contracts";
 import {
   asMemoryError,
   MemoryConflictError,
   MemoryValidationError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 
 /**
  * @description Pattern a provider id must satisfy (lowercase kebab-case)

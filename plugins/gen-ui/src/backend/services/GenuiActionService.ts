@@ -6,8 +6,8 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import type { GenuiSessionApi, GenuiSessionLog } from "../../shared/contracts.js";
-import { GenuiDisabledError, GenuiError, GenuiValidationError } from "../../shared/errors.js";
+import type { GenuiSessionApi, GenuiSessionLog } from "../../shared/contracts";
+import { GenuiDisabledError, GenuiError, GenuiValidationError } from "../../shared/errors";
 
 function withGenuiContext(args: any[]): any[] {
   const list = [...args];

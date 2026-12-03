@@ -14,8 +14,8 @@ import type {
   MemorySourceRuntimeContext,
   MemoryViewRequest,
   MemoryWriteInput,
-} from "../../shared/contracts.js";
-import { COMPOSABLE_MEMORY_API_VERSION } from "../../shared/contracts.js";
+} from "../../shared/contracts";
+import { COMPOSABLE_MEMORY_API_VERSION } from "../../shared/contracts";
 import {
   digestJson,
   isMemoryImportance,
@@ -24,12 +24,12 @@ import {
   optionalText,
   requireBranches,
   truncateText,
-} from "../../shared/defaults.js";
+} from "../../shared/defaults";
 import {
   MemoryConflictError,
   MemoryValidationError,
-} from "../../shared/errors.js";
-import { LayeredMemoryService } from "../services/LayeredMemoryService.js";
+} from "../../shared/errors";
+import { LayeredMemoryService } from "../services/LayeredMemoryService";
 
 /**
  * @description JSON Schema accepted by the search, recall and related routes

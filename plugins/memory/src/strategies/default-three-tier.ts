@@ -1,1 +1,1 @@
-export * from "../backend/strategies/default-three-tier.js";
+export * from "../backend/strategies/default-three-tier";

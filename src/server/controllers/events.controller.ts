@@ -3,7 +3,7 @@ import { Controller, Query, Sse } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import type { Observable } from "rxjs";
-import { SseBridgeService } from "../events/sse.js";
+import { SseBridgeService } from "../events/sse";
 
 /**
  * @description SSE surface mounted under `/sse`

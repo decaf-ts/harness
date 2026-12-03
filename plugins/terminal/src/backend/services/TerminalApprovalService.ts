@@ -9,13 +9,13 @@ import {
   ApprovalUnavailableError,
   TerminalError,
   TerminalRequestCancelledError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 import type {
   TerminalApprovalDecision,
   TerminalApprovalRequest,
   TerminalWaitOptions,
-} from "../../shared/interactions.js";
-import { TerminalInteractionService } from "./TerminalInteractionService.js";
+} from "../../shared/interactions";
+import { TerminalInteractionService } from "./TerminalInteractionService";
 
 /**
  * @description Tool-guard request handed to the interactive approval handler

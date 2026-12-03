@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import type { Session, SessionEvent } from "../../core/session/models.js";
-import { HarnessError } from "../../core/errors.js";
+import type { Session, SessionEvent } from "../../core/session/models";
+import { HarnessError } from "../../core/errors";
 import {
   SessionsApiService,
   type CreateSessionBody,
   type EnqueuedMessage,
-} from "../services/SessionsApiService.js";
+} from "../services/SessionsApiService";
 
 /**
  * @description HTTP surface for durable harness sessions

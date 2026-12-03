@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../core/errors.js";
+import { HarnessError } from "../../core/errors";
 import {
   isSkillLayer,
   type SkillContent,
   type SkillSummary,
-} from "../../core/skills/SkillRegistryService.js";
-import { SkillsApiService } from "../services/SkillsApiService.js";
+} from "../../core/skills/SkillRegistryService";
+import { SkillsApiService } from "../services/SkillsApiService";
 
 /**
  * @description HTTP surface for the harness skill catalog and self-updates

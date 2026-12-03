@@ -6,25 +6,25 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { WorkflowCatalogueService, type WorkflowCatalogue } from "./WorkflowCatalogueService.js";
-import { WorkflowPreferencesService } from "./WorkflowPreferencesService.js";
+import { WorkflowCatalogueService, type WorkflowCatalogue } from "./WorkflowCatalogueService";
+import { WorkflowPreferencesService } from "./WorkflowPreferencesService";
 import {
   asWorkflowError,
   WorkflowValidationError,
-} from "../../shared/errors.js";
+} from "../../shared/errors";
 import {
   ROLE_MANIFEST,
   findRole,
   normalizeRoleName,
   type RoleSpec,
-} from "../../shared/roles/role-manifest.js";
+} from "../../shared/roles/role-manifest";
 import {
   normalizeRoleRoutes,
   renderRoute,
   shapeUsage,
   type WorkflowRoute,
-} from "../../shared/roles/route.js";
-import { WorkflowRoleConfiguration } from "../../shared/models/workflow-role.model.js";
+} from "../../shared/roles/route";
+import { WorkflowRoleConfiguration } from "../../shared/models/workflow-role.model";
 
 /**
  * @description One configured route with live-catalogue annotations

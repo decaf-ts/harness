@@ -1,11 +1,11 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { withIsolatedImage } from "../../../../plugins/modlens/src/providers/agent-isolation.js";
-import type { ModlensImage } from "../../../../plugins/modlens/src/contracts.js";
+import { withIsolatedImage } from "../../../../plugins/modlens/src/providers/agent-isolation";
+import type { ModlensImage } from "../../../../plugins/modlens/src/contracts";
 import {
   removeDir,
   tempDir,
-} from "../../core/tools/support.js";
+} from "../../core/tools/support";
 
 const PNG = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,

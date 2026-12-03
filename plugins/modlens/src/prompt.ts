@@ -1,1 +1,1 @@
-export * from "./shared/prompt.js";
+export * from "./shared/prompt";

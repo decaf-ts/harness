@@ -42,8 +42,10 @@ minor bump, not a host edit.
 | `pages` | Routed page region | full screens (prefer `@page`) |
 | `desktop.overlay` | Floating layer (`layer`, `position`, `z`) | pets, HUD, wallpaper |
 
-Panels in one slot are ordered by `order`, then `weight`, then `id`. A same-slot
-same-priority collision fails activation; make precedence explicit.
+Panels in one slot are ordered by `order`, then `weight` (Angular client), then
+`id`. Re-registering the same `kind:id` from one plugin replaces the entry;
+different plugins partition by `pluginId` and both entries survive, so namespace
+ids with the plugin id and use `order`/`weight` for placement.
 
 ## 3. Decorator surface (v2)
 
@@ -193,8 +195,9 @@ after disable.
 - In for-angular, `@uielement` tags are `ngx-decaf-*` (or project-local
   components), never HTML primitives; `label` is required and is an i18n key.
 - Do not edit the host shell or the slot vocabulary; extend by decoration only.
-- Same `kind` + `id` replaces the previous entry; collisions between plugins
-  fail activation, so namespace ids with the plugin id.
+- Same `kind` + `id` replaces the previous entry within one plugin; across
+  plugins the contribution key includes `pluginId`, so both entries survive.
+  Namespace ids with the plugin id and use `order`/`weight` for placement.
 - Keep theme/i18n/asset files inside the package `files` list.
 
 Composes with the with-ai skills `ui-decorators-ui-models`, `ui-decorators`,

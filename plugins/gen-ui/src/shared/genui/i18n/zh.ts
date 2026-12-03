@@ -5,7 +5,7 @@
  * Chinese users see the same text as before localization.
  * @memberOf module:harness-genui
  */
-import type { EN } from './en.js'
+import type { EN } from './en'
 
 export const ZH: Record<keyof typeof EN, string> = {
   'map.title': '地点',

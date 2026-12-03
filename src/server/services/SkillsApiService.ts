@@ -6,14 +6,14 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../core/errors.js";
-import { SkillRegistryService } from "../../core/skills/SkillRegistryService.js";
+import { asHarnessError } from "../../core/errors";
+import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import type {
   SkillContent,
   SkillLayer,
   SkillSummary,
-} from "../../core/skills/SkillRegistryService.js";
-import { SkillRecord } from "../models/skill-record.model.js";
+} from "../../core/skills/SkillRegistryService";
+import { SkillRecord } from "../models/skill-record.model";
 
 /**
  * @description Server-side skills facade

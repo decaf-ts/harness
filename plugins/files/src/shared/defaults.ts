@@ -3,8 +3,8 @@ import type {
   FileIgnoreRule,
   FileIgnoreRuleInput,
   WorkspaceIgnoreFiles,
-} from "./contracts.js";
-import { FilesValidationError } from "./errors.js";
+} from "./contracts";
+import { FilesValidationError } from "./errors";
 
 /**
  * @description Maximum accepted regex source length

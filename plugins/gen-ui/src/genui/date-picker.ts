@@ -1,1 +1,1 @@
-export * from "../shared/genui/date-picker.js";
+export * from "../shared/genui/date-picker";

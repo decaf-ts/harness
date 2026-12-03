@@ -1,1 +1,1 @@
-export * from "../shared/genui/schedule-data.js";
+export * from "../shared/genui/schedule-data";

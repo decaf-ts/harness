@@ -145,10 +145,10 @@ describe("harness server integration: memory plugin discovery, registrations and
       );
 
       const { Adapter, Repository } = await import(
-        "../../../node_modules/@decaf-ts/core/lib/esm/index.js"
+        "../../../node_modules/@decaf-ts/core/lib/esm/index"
       );
       const { MemoryEntry } = await import(
-        "../../../plugins/memory/dist/models/memory-entry.model.js"
+        "../../../plugins/memory/lib/esm/models/memory-entry.model"
       );
       const adapter = Adapter.get("ram");
       const modelRepository = Repository.forModel(

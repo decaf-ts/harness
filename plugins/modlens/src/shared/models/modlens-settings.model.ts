@@ -8,7 +8,7 @@ import {
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { ModlensEnvironment } from "../config.js";
+import { ModlensEnvironment } from "../config";
 
 /**
  * @description Identifier of the modlens settings client contribution

@@ -1,1 +1,1 @@
-export * from "../backend/tools/read-image.tool.js";
+export * from "../backend/tools/read-image.tool";

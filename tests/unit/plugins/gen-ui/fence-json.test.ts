@@ -2,15 +2,15 @@ import {
   completeFenceJson,
   repairFenceJson,
   trimToBalancedRoot,
-} from "../../../../plugins/gen-ui/src/shared/fence-repair.js";
+} from "../../../../plugins/gen-ui/src/shared/fence-repair";
 import {
   isGenuiFenceLanguage,
   normalizeFenceLanguage,
-} from "../../../../plugins/gen-ui/src/shared/fence-language.js";
-import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve.js";
-import { parsePartialGenuiSpec } from "../../../../plugins/gen-ui/src/genui/parse-partial.js";
-import { mergePanelSpecs } from "../../../../plugins/gen-ui/src/shared/panel-merge.js";
-import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
+} from "../../../../plugins/gen-ui/src/shared/fence-language";
+import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
+import { parsePartialGenuiSpec } from "../../../../plugins/gen-ui/src/genui/parse-partial";
+import { mergePanelSpecs } from "../../../../plugins/gen-ui/src/shared/panel-merge";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec";
 
 const text = (content: string) => ({ type: "text", content });
 

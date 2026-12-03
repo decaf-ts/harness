@@ -1,4 +1,4 @@
-import { ModlensValidationError } from "../errors.js";
+import { ModlensValidationError } from "../errors";
 
 /**
  * @description Collapse whitespace and truncate from the start

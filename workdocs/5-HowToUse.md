@@ -51,7 +51,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `dist/` bundles; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`, matching each plugin manifest's `entry`); required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -138,7 +138,7 @@ node server.mjs
 
 ## Running the server
 
-The server boots programmatically. The package root entry (`@decaf-ts/harness`) is currently a placeholder (`export {}`), so import the built server module directly from the `lib` tree. Create a small launcher next to `package.json`:
+The server boots programmatically. The package root entry (`@decaf-ts/harness`) re-exports the LLM-provider decoration surface but not the server launcher, so import the built server module directly from the `lib` tree. Create a small launcher next to `package.json`:
 
 ```javascript
 // server.mjs — run from the harness/ directory after `npm run build`
@@ -349,6 +349,12 @@ curl -X POST http://127.0.0.1:3080/skills/release-checklist
 
 ## Plugins
 
+For the internal mechanism (loader, contribution registry, catalog, slots,
+cross-plugin composition, trust model) see
+[`workdocs/architecture.md`](./workdocs/architecture.md); for the full developer
+API and examples see
+[`workdocs/plugin-development.md`](./workdocs/plugin-development.md).
+
 A harness plugin is an npm package whose `package.json` declares a `decaf.harness.plugin` manifest:
 
 ```json
@@ -362,7 +368,7 @@ A harness plugin is an npm package whose `package.json` declares a `decaf.harnes
         "apiVersion": 2,
         "id": "my-plugin",
         "capabilities": ["panels", "tools"],
-        "entry": "./dist/index.js"
+        "entry": "./lib/esm/index.js"
       }
     }
   }

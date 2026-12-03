@@ -1,1 +1,1 @@
-export * from "../backend/skill/GenuiSkillProvider.js";
+export * from "../backend/skill/GenuiSkillProvider";

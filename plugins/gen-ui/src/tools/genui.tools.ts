@@ -1,1 +1,1 @@
-export * from "../backend/tools/genui.tools.js";
+export * from "../backend/tools/genui.tools";

@@ -2,13 +2,13 @@ import "reflect-metadata";
 import {
   MemoryConflictError,
   MemoryValidationError,
-} from "../../../../plugins/memory/src/errors.js";
-import type { MemoryProviderField } from "../../../../plugins/memory/src/contracts.js";
+} from "../../../../plugins/memory/src/errors";
+import type { MemoryProviderField } from "../../../../plugins/memory/src/contracts";
 import {
   bootMemoryUnit,
   createTestProvider,
   type MemoryUnit,
-} from "./support.js";
+} from "./support";
 
 const SECRET_FIELD_KEY = "accessToken";
 const SECRET_REFERENCE = "vault://memory/test#accessToken";

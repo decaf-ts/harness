@@ -1,1 +1,1 @@
-export * from "../shared/genui/table-details.js";
+export * from "../shared/genui/table-details";

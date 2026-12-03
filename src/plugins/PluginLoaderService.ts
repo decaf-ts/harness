@@ -30,21 +30,21 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import { ObjectLoader } from "@decaf-ts/integrations/loader";
 import { Logging } from "@decaf-ts/logging";
-import { withHarnessContext } from "../core/context.js";
-import { asHarnessError, PluginLoadError } from "../core/errors.js";
-import type { LlmProviderContribution } from "../core/llm/decorators.js";
+import { withHarnessContext } from "../core/context";
+import { asHarnessError, PluginLoadError } from "../core/errors";
+import type { LlmProviderContribution } from "../core/llm/decorators";
 import {
   collectModuleContributions,
   collectModuleLlmProviders,
   collectPluginBundles,
   collectPluginDefinitions,
   createPluginContext,
-} from "./contributions/context.js";
-import { ContributionRegistry } from "./contributions/ContributionRegistry.js";
+} from "./contributions/context";
+import { ContributionRegistry } from "./contributions/ContributionRegistry";
 import {
   capabilitiesForManifest,
   restrictBundleContext,
-} from "./capabilities.js";
+} from "./capabilities";
 import {
   isHarnessBundle,
   PLUGIN_TRUST_MODEL,
@@ -54,7 +54,7 @@ import {
   type InstalledPlugin,
   type PluginStatus,
   type ResolvedBundle,
-} from "./types.js";
+} from "./types";
 
 /**
  * @description Loader configuration

@@ -1,1 +1,1 @@
-export * from "../shared/models/memory-settings.model.js";
+export * from "../shared/models/memory-settings.model";

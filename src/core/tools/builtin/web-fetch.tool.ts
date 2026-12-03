@@ -1,6 +1,6 @@
-import { HarnessError } from "../../errors.js";
-import { normalizeStringArray } from "../string-array.js";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool.js";
+import { HarnessError } from "../../errors";
+import { normalizeStringArray } from "../string-array";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
  * @description Configuration for {@link WebFetchTool}

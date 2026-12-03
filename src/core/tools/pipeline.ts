@@ -1,10 +1,10 @@
-import type { EventHandler } from "../events/EventBus.js";
+import type { EventHandler } from "../events/EventBus";
 import type {
   ToolCall,
   ToolDefinition,
   ToolErrorInfo,
   ToolResult,
-} from "./Tool.js";
+} from "./Tool";
 
 /**
  * @description Bail-channel event dispatched before a tool body runs

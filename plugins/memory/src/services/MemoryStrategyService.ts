@@ -1,1 +1,1 @@
-export * from "../backend/services/MemoryStrategyService.js";
+export * from "../backend/services/MemoryStrategyService";

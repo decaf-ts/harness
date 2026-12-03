@@ -1,1 +1,1 @@
-export * from "./shared/context.js";
+export * from "./shared/context";

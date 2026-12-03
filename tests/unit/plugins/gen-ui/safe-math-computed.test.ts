@@ -4,12 +4,12 @@ import {
   parseDecimalNumber,
   sampleExpr,
   SAFE_MATH_LIMITS,
-} from "../../../../plugins/gen-ui/src/genui/safe-math.js";
+} from "../../../../plugins/gen-ui/src/genui/safe-math";
 import {
   evaluateComputed,
   resolveComputedSpec,
-} from "../../../../plugins/gen-ui/src/genui/computed.js";
-import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
+} from "../../../../plugins/gen-ui/src/genui/computed";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec";
 
 describe("safe math: whitelisted functions and constants", () => {
   it("evaluates only the whitelisted function set", () => {

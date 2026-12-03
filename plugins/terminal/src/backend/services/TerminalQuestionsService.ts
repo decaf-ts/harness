@@ -8,15 +8,15 @@ import {
 import {
   QuestionSeatOccupiedError,
   TerminalRequestCancelledError,
-} from "../../shared/errors.js";
-import type { TerminalEventBus } from "../../shared/contracts.js";
+} from "../../shared/errors";
+import type { TerminalEventBus } from "../../shared/contracts";
 import type {
   TerminalQuestionAskRequest,
   TerminalQuestionRequest,
   TerminalQuestionResult,
   TerminalWaitOptions,
-} from "../../shared/interactions.js";
-import { TerminalInteractionService } from "./TerminalInteractionService.js";
+} from "../../shared/interactions";
+import { TerminalInteractionService } from "./TerminalInteractionService";
 
 /**
  * @description Provider id of the harness terminal question provider

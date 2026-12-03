@@ -1,1 +1,1 @@
-export * from "../shared/genui/computed.js";
+export * from "../shared/genui/computed";

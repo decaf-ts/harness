@@ -1,1 +1,1 @@
-export * from "./shared/contracts.js";
+export * from "./shared/contracts";

@@ -1,6 +1,6 @@
-import type { LlmMessage } from "../session/models.js";
-import type { LlmProvider } from "../llm/LlmService.js";
-import { HarnessError } from "../errors.js";
+import type { LlmMessage } from "../session/models";
+import type { LlmProvider } from "../llm/LlmService";
+import { HarnessError } from "../errors";
 
 /**
  * @description Lifecycle states an {@link Agent} can occupy

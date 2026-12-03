@@ -5,17 +5,17 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import { EventBus } from "../events/EventBus.js";
-import { SessionLogService } from "../session/SessionLogService.js";
-import type { SessionEvent } from "../session/models.js";
-import type { LlmMessage } from "../session/models.js";
-import { HarnessError, SessionNotFoundError } from "../errors.js";
-import { withHarnessContext } from "../context.js";
+import { EventBus } from "../events/EventBus";
+import { SessionLogService } from "../session/SessionLogService";
+import type { SessionEvent } from "../session/models";
+import type { LlmMessage } from "../session/models";
+import { HarnessError, SessionNotFoundError } from "../errors";
+import { withHarnessContext } from "../context";
 import {
   SystemPromptService,
   type PromptAssembly,
-} from "../prompt/SystemPromptService.js";
-import { LlmSelector } from "../llm/LlmSelector.js";
+} from "../prompt/SystemPromptService";
+import { LlmSelector } from "../llm/LlmSelector";
 import type {
   LlmChunkHandler,
   LlmFinishReason,
@@ -24,20 +24,20 @@ import type {
   LlmServiceConfig,
   LlmToolCall,
   LlmUsage,
-} from "../llm/LlmService.js";
+} from "../llm/LlmService";
 import {
   ToolRegistry,
-} from "../tools/ToolRegistry.js";
+} from "../tools/ToolRegistry";
 import type {
   ConcurrencyLimits,
   ToolCall,
   ToolResult,
-} from "../tools/Tool.js";
+} from "../tools/Tool";
 import {
   Agent,
   type AgentModelSelection,
   type AgentStatus,
-} from "./Agent.js";
+} from "./Agent";
 
 /**
  * @description Minimal LLM seam accepted by {@link AgentLoopService.runTurn}

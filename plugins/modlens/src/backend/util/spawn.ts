@@ -4,10 +4,10 @@ import { delimiter, isAbsolute, join } from "node:path";
 import type {
   ModlensProviderFailureContext,
   ModlensProviderInvocation,
-} from "../../shared/contracts.js";
-import { DRAIN_GRACE_MS, SIGKILL_GRACE_MS } from "../../shared/defaults.js";
-import { ModlensProviderError } from "../../shared/errors.js";
-import { redactSecrets } from "../../shared/redact.js";
+} from "../../shared/contracts";
+import { DRAIN_GRACE_MS, SIGKILL_GRACE_MS } from "../../shared/defaults";
+import { ModlensProviderError } from "../../shared/errors";
+import { redactSecrets } from "../../shared/redact";
 
 const ENV_ALLOWLIST = [
   "PATH",

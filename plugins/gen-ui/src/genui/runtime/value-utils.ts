@@ -1,1 +1,1 @@
-export * from "../../shared/genui/runtime/value-utils.js";
+export * from "../../shared/genui/runtime/value-utils";

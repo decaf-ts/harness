@@ -5,8 +5,8 @@ import {
   isQuotaFailureMessage,
   parseResetDuration,
   splitApiKeys,
-} from "../../../../plugins/modlens/src/providers/api-keys.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
+} from "../../../../plugins/modlens/src/providers/api-keys";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
 
 describe("modlens api key splitting", () => {
   it("splits comma separated keys, trims them and drops empty entries", () => {

@@ -1,0 +1,115 @@
+{
+  "name": "@decaf-ts/harness-plugin-sdk",
+  "version": "0.1.0",
+  "description": "Self-contained authoring SDK for decaf harness plugins: decorator-first defineBundle/definePlugin helpers, shared contribution models, and in-memory test utilities. Depends only on the standalone plugin API packages, never on the harness runtime.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/types/index.d.mts",
+        "default": "./lib/esm/index.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/cjs/index.cjs"
+      },
+      "default": "./lib/esm/index.js"
+    },
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./testing": {
+      "import": {
+        "types": "./lib/types/testing/index.d.mts",
+        "default": "./lib/esm/testing/index.js"
+      },
+      "require": {
+        "types": "./lib/types/testing/index.d.cts",
+        "default": "./lib/cjs/testing/index.cjs"
+      },
+      "default": "./lib/esm/testing/index.js"
+    },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend.d.mts",
+        "default": "./lib/esm/backend.js"
+      },
+      "require": {
+        "types": "./lib/types/backend.d.cts",
+        "default": "./lib/cjs/backend.cjs"
+      },
+      "default": "./lib/esm/backend.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./lib/cjs/index.cjs",
+  "module": "./lib/esm/index.js",
+  "types": "./lib/types/index.d.mts",
+  "files": [
+    "lib"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "do-install": "NPM_TOKEN=$(cat ../.npmtoken) npm install",
+    "update-dependencies": "PREFIX=\"decaf-ts\"; npm ls | grep \"$PREFIX\" | awk -F/ '{print $NF}' | sed 's/@.*//' | xargs -I package npm update @\"$PREFIX\"/package",
+    "update-scripts": "npx update-scripts",
+    "release": "tag-release",
+    "on-first-run": "npx update-scripts --boot",
+    "clean": "rm -rf lib dist",
+    "build": "build-scripts --dev --buildMode build",
+    "build:prod": "build-scripts --prod --buildMode build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:all",
+    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
+    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
+    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
+    "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
+    "lint": "eslint .",
+    "lint-fix": "eslint --fix .",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
+    "drawings": "for FILE in workdocs/drawings/*.drawio; do echo \"converting $FILE to image...\" && docker run --rm -v $(pwd):/data rlespinasse/drawio-export --format png $FILE; done && cp -rf workdocs/drawings/export/* workdocs/resources/",
+    "uml": "cd workdocs/uml && for FILE in ./*.puml; do docker run --rm -v $(pwd):/work -w /work miy4/plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng $FILE; done && cd ../.. && cp -fr workdocs/uml/*.png workdocs/resources/"
+  },
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "sdk",
+    "decorators",
+    "typescript"
+  ],
+  "author": "Tiago Venceslau and Contributors",
+  "license": "MPL-2.0 OR AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@decaf-ts/integrations": "^0.16.6",
+    "@decaf-ts/ui-decorators": "^0.24.0"
+  },
+  "devDependencies": {
+    "@decaf-ts/utils": "2.3.0",
+    "@eslint/js": "^10.0.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "globals": "^17.0.0",
+    "jest": "^30.0.0",
+    "ts-jest": "^29.0.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

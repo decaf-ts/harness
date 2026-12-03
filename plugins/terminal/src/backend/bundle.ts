@@ -1,23 +1,23 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { TerminalEnvironment } from "../shared/config.js";
+import { TerminalEnvironment } from "../shared/config";
 import type {
   TerminalBundleContext,
   TerminalHarnessBundle,
-} from "../shared/contracts.js";
-import { TerminalInteraction } from "../shared/models/terminal-interaction.model.js";
-import { TerminalInteractionService } from "./services/TerminalInteractionService.js";
+} from "../shared/contracts";
+import { TerminalInteraction } from "../shared/models/terminal-interaction.model";
+import { TerminalInteractionService } from "./services/TerminalInteractionService";
 import {
   TERMINAL_QUESTION_PROVIDER_ID,
   TerminalQuestionsService,
   tagVerifiedQuestionProvider,
   type TerminalQuestionProvider,
-} from "./services/TerminalQuestionsService.js";
-import { TerminalApprovalService } from "./services/TerminalApprovalService.js";
-import { TerminalSurfaceService } from "./services/TerminalSurfaceService.js";
-import { AskUserQuestionTool } from "./tools/ask-user-question.tool.js";
-import { TerminalController } from "./http/TerminalController.js";
+} from "./services/TerminalQuestionsService";
+import { TerminalApprovalService } from "./services/TerminalApprovalService";
+import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
+import { AskUserQuestionTool } from "./tools/ask-user-question.tool";
+import { TerminalController } from "./http/TerminalController";
 
 void TerminalInteractionService;
 void TerminalQuestionsService;
@@ -132,8 +132,8 @@ export const terminalBundle: TerminalHarnessBundle = {
 
 /**
  * @description All bundles exported by this plugin package
- * @summary The harness loader resolves the package's `decaf.harness.plugin`
- * manifest to `./dist/bundle.js` and registers every exported bundle in order.
+ * @summary The harness loader resolves the package's v2 `decaf.harness.plugin`
+ * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<TerminalHarnessBundle>}
  * @category Plugins

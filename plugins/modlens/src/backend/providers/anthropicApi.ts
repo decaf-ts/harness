@@ -2,17 +2,17 @@ import type {
   ModlensProviderOptions,
   ModlensProviderParsedOutput,
   ModlensVisionProvider,
-} from "../../shared/contracts.js";
-import { extraBodyOf } from "../../shared/config.js";
+} from "../../shared/contracts";
+import { extraBodyOf } from "../../shared/config";
 import {
   ModlensConfigurationError,
   ModlensProviderError,
-} from "../../shared/errors.js";
-import { buildVisionPrompt } from "../../shared/prompt.js";
-import { redactSecrets } from "../../shared/redact.js";
-import { VISION_RESULT_SCHEMA } from "../../shared/schema.js";
-import { mergeExtraBody, truncate } from "../../shared/util/json.js";
-import { errorFromApiStatus, splitApiKeys } from "./api-keys.js";
+} from "../../shared/errors";
+import { buildVisionPrompt } from "../../shared/prompt";
+import { redactSecrets } from "../../shared/redact";
+import { VISION_RESULT_SCHEMA } from "../../shared/schema";
+import { mergeExtraBody, truncate } from "../../shared/util/json";
+import { errorFromApiStatus, splitApiKeys } from "./api-keys";
 
 /**
  * @description Default Anthropic model for the API provider

@@ -1,4 +1,4 @@
-import { ModlensProviderError } from "../../shared/errors.js";
+import { ModlensProviderError } from "../../shared/errors";
 
 /**
  * @description Split a configured key setting into individual keys

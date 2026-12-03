@@ -1,1 +1,1 @@
-export * from "../backend/services/GenuiFenceFeedbackService.js";
+export * from "../backend/services/GenuiFenceFeedbackService";

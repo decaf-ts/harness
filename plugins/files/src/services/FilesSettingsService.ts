@@ -1,1 +1,1 @@
-export * from "../backend/services/FilesSettingsService.js";
+export * from "../backend/services/FilesSettingsService";

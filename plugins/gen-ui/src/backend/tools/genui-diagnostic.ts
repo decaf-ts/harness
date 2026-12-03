@@ -5,8 +5,8 @@
  * @memberOf module:harness-genui
  */
 
-import type { GenuiProcessResult } from '../../shared/genui/guard.js'
-import { COMPONENT_SCHEMAS } from '../../shared/genui/runtime/schema.js'
+import type { GenuiProcessResult } from '../../shared/genui/guard'
+import { COMPONENT_SCHEMAS } from '../../shared/genui/runtime/schema'
 
 /** 获取指定组件类型已知字段，保持提示顺序稳定。 */
 function knownFieldsOf(type: string): string[] {

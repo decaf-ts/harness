@@ -1,11 +1,11 @@
 import "reflect-metadata";
-import { MemoryValidationError } from "../../../../plugins/memory/src/errors.js";
+import { MemoryValidationError } from "../../../../plugins/memory/src/errors";
 import {
   MEMORY_SKILL_PROVIDER_NAME,
   MemorySkillProvider,
-} from "../../../../plugins/memory/src/skill/MemorySkillProvider.js";
-import { SkillRegistryService } from "../../../../src/core/skills/SkillRegistryService.js";
-import { bootMemoryUnit, type MemoryUnit } from "./support.js";
+} from "../../../../plugins/memory/src/skill/MemorySkillProvider";
+import { SkillRegistryService } from "../../../../src/core/skills/SkillRegistryService";
+import { bootMemoryUnit, type MemoryUnit } from "./support";
 
 const ALPHA = "# Alpha skill\n\nalpha body line";
 const BETA = "# Beta skill\n\nbeta body line";

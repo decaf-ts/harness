@@ -1,17 +1,17 @@
 import "reflect-metadata";
-import type { MemoryMutationReceipt } from "../../../../plugins/memory/src/contracts.js";
+import type { MemoryMutationReceipt } from "../../../../plugins/memory/src/contracts";
 import {
   MemoryError,
   MemoryValidationError,
-} from "../../../../plugins/memory/src/errors.js";
-import { captureRejection } from "../../core/helpers.js";
+} from "../../../../plugins/memory/src/errors";
+import { captureRejection } from "../../core/helpers";
 import {
   actionOfferOf,
   bootMemoryUnit,
   createTestProvider,
   routeOf,
   type MemoryUnit,
-} from "./support.js";
+} from "./support";
 
 const PROJECT_SOURCE = "source:mnemon-native:project";
 

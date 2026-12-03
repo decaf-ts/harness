@@ -1,4 +1,4 @@
-import type { GenuiSpec, GenuiTab } from './genui/spec.js'
+import type { GenuiSpec, GenuiTab } from './genui/spec'
 
 /** If `spec` is a single root `tabs` node, its tabs; otherwise null. */
 function asTabs(spec: GenuiSpec): GenuiTab[] | null {

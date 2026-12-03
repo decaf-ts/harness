@@ -1,1 +1,1 @@
-export * from "../backend/tools/pstack-models.tool.js";
+export * from "../backend/tools/pstack-models.tool";

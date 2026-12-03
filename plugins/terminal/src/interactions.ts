@@ -1,1 +1,1 @@
-export * from "./shared/interactions.js";
+export * from "./shared/interactions";

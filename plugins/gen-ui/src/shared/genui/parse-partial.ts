@@ -26,8 +26,8 @@
  * only real streaming samples proving a recovery shortfall justify switching
  * to a tokenizing parser.
  */
-import { isGenuiSpec, type GenuiSpec } from './spec.js'
-import { wrapSingleComponentRoot } from './spec.js'
+import { isGenuiSpec, type GenuiSpec } from './spec'
+import { wrapSingleComponentRoot } from './spec'
 
 /** Default repair-candidate budget (adjustable; see the design doc). */
 export const MAX_PARTIAL_REPAIR_ATTEMPTS = 32

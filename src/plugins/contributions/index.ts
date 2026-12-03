@@ -1,2 +1,2 @@
-export * from "./ContributionRegistry.js";
-export * from "./context.js";
+export * from "./ContributionRegistry";
+export * from "./context";

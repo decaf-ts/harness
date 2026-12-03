@@ -7,15 +7,15 @@ import {
   type MaybeContextualArg,
   type Repo,
 } from "@decaf-ts/core";
-import { AgentLoopService } from "../../core/agent/AgentLoopService.js";
-import { LlmSelector } from "../../core/llm/LlmSelector.js";
-import { HarnessError, asHarnessError } from "../../core/errors.js";
-import { SessionLogService } from "../../core/session/SessionLogService.js";
+import { AgentLoopService } from "../../core/agent/AgentLoopService";
+import { LlmSelector } from "../../core/llm/LlmSelector";
+import { HarnessError, asHarnessError } from "../../core/errors";
+import { SessionLogService } from "../../core/session/SessionLogService";
 import {
   Session,
   SessionEvent,
   type SessionStatus,
-} from "../../core/session/models.js";
+} from "../../core/session/models";
 
 /**
  * @description Input accepted by `POST /sessions`

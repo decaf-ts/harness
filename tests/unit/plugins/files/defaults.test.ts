@@ -14,12 +14,12 @@ import {
   resolvedGlobalIgnoreFiles,
   workspaceIgnoreFilesFor,
   workspacePathKey,
-} from "../../../../plugins/files/src/defaults.js";
-import { FilesValidationError } from "../../../../plugins/files/src/errors.js";
+} from "../../../../plugins/files/src/defaults";
+import { FilesValidationError } from "../../../../plugins/files/src/errors";
 import type {
   AtFileSettings,
   FileIgnoreRuleInput,
-} from "../../../../plugins/files/src/contracts.js";
+} from "../../../../plugins/files/src/contracts";
 
 function settings(
   overrides: Partial<AtFileSettings> = {}

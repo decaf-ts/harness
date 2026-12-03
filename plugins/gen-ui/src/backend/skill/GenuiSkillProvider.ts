@@ -4,8 +4,8 @@ import type {
   GenuiSkillCandidate,
   GenuiSkillContent,
   GenuiSkillProviderContract,
-} from "../../shared/contracts.js";
-import { GenuiError } from "../../shared/errors.js";
+} from "../../shared/contracts";
+import { GenuiError } from "../../shared/errors";
 
 /**
  * @description Provider name recorded in the harness skill catalog

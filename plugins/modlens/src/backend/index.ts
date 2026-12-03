@@ -5,13 +5,13 @@
  * provider chain, vision service, skill provider, image tool and subprocess
  * helper. Everything here is Node-only; the client imports `shared/` instead.
  */
-export * from "./bundle.js";
-export * from "./image-input.js";
-export * from "./net/network.js";
-export * from "./providers/index.js";
-export * from "./providers/agent-isolation.js";
-export * from "./providers/api-keys.js";
-export * from "./services/ModlensVisionService.js";
-export * from "./skill/ModlensSkillProvider.js";
-export * from "./tools/read-image.tool.js";
-export * from "./util/spawn.js";
+export * from "./bundle";
+export * from "./image-input";
+export * from "./net/network";
+export * from "./providers/index";
+export * from "./providers/agent-isolation";
+export * from "./providers/api-keys";
+export * from "./services/ModlensVisionService";
+export * from "./skill/ModlensSkillProvider";
+export * from "./tools/read-image.tool";
+export * from "./util/spawn";

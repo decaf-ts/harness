@@ -1,1 +1,1 @@
-export * from "../shared/genui/spec.js";
+export * from "../shared/genui/spec";

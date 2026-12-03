@@ -1,6 +1,6 @@
-import { WorkflowValidationError } from "../../shared/errors.js";
-import type { WorkflowCatalogueService } from "../services/WorkflowCatalogueService.js";
-import { WorkflowToolBase } from "./base.js";
+import { WorkflowValidationError } from "../../shared/errors";
+import type { WorkflowCatalogueService } from "../services/WorkflowCatalogueService";
+import { WorkflowToolBase } from "./base";
 
 const DESCRIPTION = [
   "List the exact model routes this deployment serves.",

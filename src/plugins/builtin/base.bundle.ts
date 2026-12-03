@@ -2,24 +2,24 @@ import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { BundledSkillProvider } from "../../core/skills/BundledSkillProvider.js";
-import { SkillFsProvider } from "../../core/skills/SkillFsProvider.js";
-import { SkillTool } from "../../core/tools/builtin/skill.tool.js";
-import { registerBuiltinTools } from "../../core/tools/builtin/index.js";
+import { BundledSkillProvider } from "../../core/skills/BundledSkillProvider";
+import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
+import { SkillTool } from "../../core/tools/builtin/skill.tool";
+import { registerBuiltinTools } from "../../core/tools/builtin/index";
 import {
   HarnessToolsEnvironment,
   type ToolRegistry,
-} from "../../core/tools/ToolRegistry.js";
+} from "../../core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   type ToolGuardMode,
   type ToolPostExecutionContext,
-} from "../../core/tools/pipeline.js";
-import { resolveToolGuardMode } from "../../server/env.js";
-import { registerHarnessInspectTool } from "../tools/harness-inspect.tool.js";
-import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool.js";
-import type { HarnessBundle, BundleContext } from "../types.js";
-import { resolveHarnessSourceRoot } from "./source.js";
+} from "../../core/tools/pipeline";
+import { resolveToolGuardMode } from "../../server/env";
+import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
+import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
+import type { HarnessBundle, BundleContext } from "../types";
+import { resolveHarnessSourceRoot } from "./source";
 
 /**
  * @description Workspace root the built-in tools are confined to

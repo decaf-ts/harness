@@ -2,7 +2,7 @@ import "reflect-metadata";
 import {
   RenderUiTool,
   ValidateGenuiTool,
-} from "../../../../plugins/gen-ui/src/tools/genui.tools.js";
+} from "../../../../plugins/gen-ui/src/tools/genui.tools";
 
 const VALID_SPEC = { items: [{ type: "text", content: "hello" }] };
 

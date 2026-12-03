@@ -1,1 +1,1 @@
-export * from "../backend/util/spawn.js";
+export * from "../backend/util/spawn";

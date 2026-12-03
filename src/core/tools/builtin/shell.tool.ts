@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { HarnessError } from "../../errors.js";
-import { isPathInside } from "./fs.tool.js";
-import { normalizeStringArray } from "../string-array.js";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool.js";
+import { HarnessError } from "../../errors";
+import { isPathInside } from "./fs.tool";
+import { normalizeStringArray } from "../string-array";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
  * @description Configuration for {@link ShellTool}

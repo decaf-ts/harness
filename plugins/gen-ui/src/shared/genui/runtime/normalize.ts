@@ -1,10 +1,10 @@
 /** Deterministic GenUI alias and structural normalization. */
-import { getComponentSchema } from './schema.js'
-import type { ComponentRecordSchema } from './schema.js'
-import { isComponentRoot } from '../spec.js'
-import type { GenuiDiagnostic } from './diagnostics.js'
-import { isTableDetailReachable } from '../table-details.js'
-import { GENUI_LIMITS } from './limits.js'
+import { getComponentSchema } from './schema'
+import type { ComponentRecordSchema } from './schema'
+import { isComponentRoot } from '../spec'
+import type { GenuiDiagnostic } from './diagnostics'
+import { isTableDetailReachable } from '../table-details'
+import { GENUI_LIMITS } from './limits'
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

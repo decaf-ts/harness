@@ -1,1 +1,1 @@
-export * from "./shared/defaults.js";
+export * from "./shared/defaults";

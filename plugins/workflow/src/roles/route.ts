@@ -1,1 +1,1 @@
-export * from "../shared/roles/route.js";
+export * from "../shared/roles/route";

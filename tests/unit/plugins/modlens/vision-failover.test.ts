@@ -6,14 +6,14 @@ import type {
   ModlensProviderParsedOutput,
   ModlensVisionProvider,
   VisionResult,
-} from "../../../../plugins/modlens/src/contracts.js";
-import { ModlensProviderError } from "../../../../plugins/modlens/src/errors.js";
-import { ApiKeyFailureError } from "../../../../plugins/modlens/src/providers/api-keys.js";
+} from "../../../../plugins/modlens/src/contracts";
+import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
+import { ApiKeyFailureError } from "../../../../plugins/modlens/src/providers/api-keys";
 import {
   anthropicApiProvider,
   geminiApiProvider,
-} from "../../../../plugins/modlens/src/providers/index.js";
-import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService.js";
+} from "../../../../plugins/modlens/src/providers/index";
+import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService";
 
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

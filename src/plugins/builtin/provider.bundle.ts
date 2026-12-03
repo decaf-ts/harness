@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import { collectLlmProviderContributions } from "../../core/llm/decorators.js";
-import { OpenAiLlmService } from "../../core/llm/OpenAiLlmService.js";
-import type { BundleContext, HarnessBundle } from "../types.js";
+import { collectLlmProviderContributions } from "../../core/llm/decorators";
+import { OpenAiLlmService } from "../../core/llm/OpenAiLlmService";
+import type { BundleContext, HarnessBundle } from "../types";
 
 const openaiContribution = (): ReturnType<
   typeof collectLlmProviderContributions
