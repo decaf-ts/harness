@@ -44,6 +44,18 @@
       </a>
       <button
         type="button"
+        id="harness-theme-toggle"
+        class="harness-sidebar-link harness-theme-toggle"
+        (click)="cycleColorScheme()"
+        [attr.aria-label]="'harness.theme.toggle' | translate"
+      >
+        <span class="harness-sidebar-link__glyph" aria-hidden="true">◐</span>
+        <span class="harness-sidebar-link__label">
+          {{ ("harness.theme." + colorScheme()) | translate }}
+        </span>
+      </button>
+      <button
+        type="button"
         id="harness-language-toggle"
         class="harness-sidebar-link harness-language-toggle"
         (click)="toggleLanguage()"

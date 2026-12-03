@@ -1,0 +1,229 @@
+import type { ThemeContribution } from "@decaf-ts/ui-decorators/plugin";
+import type { ThemeService } from "../../../../src/client/app/plugins/theme.service";
+import {
+  createApi,
+  createLoader,
+  createRegistry,
+} from "./support";
+import {
+  FakeRegistry,
+  createThemeService,
+  installFakeDom,
+  scope,
+  type FakeDom,
+} from "./pipeline-support";
+
+const API_BASE = "http://harness.test";
+
+function theme(
+  id: string,
+  name: string,
+  stylesheets: string[],
+  pluginId = "p1",
+  order = 10,
+): ThemeContribution {
+  return { kind: "theme", id, name, pluginId, order, stylesheets };
+}
+
+describe("ThemeService", () => {
+  let dom: FakeDom;
+  let registry: FakeRegistry;
+  let service: ThemeService;
+
+  beforeEach(() => {
+    scope["HARNESS_API_BASE_URL"] = API_BASE;
+    dom = installFakeDom();
+    registry = new FakeRegistry();
+    service = createThemeService(registry);
+  });
+
+  afterEach(() => {
+    service.dispose();
+    dom.restore();
+    delete scope["HARNESS_API_BASE_URL"];
+    jest.useRealTimers();
+  });
+
+  it("attaches one link per stylesheet with plugin metadata and resolved URL", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      5,
+    );
+
+    service.start();
+
+    const links = dom.documentRef.links();
+    expect(links).toHaveLength(1);
+    const [link] = links;
+    expect(link.rel).toBe("stylesheet");
+    expect(link.type).toBe("text/css");
+    expect(link.href).toBe(
+      `${API_BASE}/plugins/p1/theme/dark.css?rev=5`,
+    );
+    expect(link.dataset["plugin"]).toBe("p1");
+    expect(link.dataset["theme"]).toBe("harness-sample");
+    expect(link.dataset["contributionId"]).toBe("sample.theme");
+    expect(link.dataset["catalogRevision"]).toBe("5");
+    expect(service.appliedStylesheetCount()).toBe(1);
+  });
+
+  it("applies stylesheets in catalog order and removes disappeared contributions", () => {
+    registry.setThemes(
+      [
+        theme("a", "one", ["./a.css", "./a-2.css"], "p1", 1),
+        theme("b", "two", ["./b.css"], "p2", 2),
+      ],
+      3,
+    );
+    service.start();
+
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      `${API_BASE}/plugins/p1/a.css?rev=3`,
+      `${API_BASE}/plugins/p1/a-2.css?rev=3`,
+      `${API_BASE}/plugins/p2/b.css?rev=3`,
+    ]);
+    expect(service.appliedStylesheetCount()).toBe(3);
+
+    // The plugin is unloaded/disabled: its catalog entry disappears.
+    registry.setThemes([theme("a", "one", ["./a-2.css"], "p1", 1)], 4);
+
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      `${API_BASE}/plugins/p1/a-2.css?rev=4`,
+    ]);
+    expect(service.appliedStylesheetCount()).toBe(1);
+
+    registry.setThemes([], 5);
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("updates an existing link in place when its URL changes", () => {
+    registry.setThemes([theme("a", "one", ["./old.css"])], 1);
+    service.start();
+    const [link] = dom.documentRef.links();
+
+    registry.setThemes([theme("a", "one", ["./new.css"])], 2);
+
+    expect(dom.documentRef.links()).toHaveLength(1);
+    expect(dom.documentRef.links()[0]).toBe(link);
+    expect(link.href).toBe(`${API_BASE}/plugins/p1/new.css?rev=2`);
+  });
+
+  it("removes the link when a local contribution is unregistered", () => {
+    const registry = createRegistry(createApi(), createLoader());
+    const scoped = createThemeService(registry);
+    try {
+      const unregister = registry.registerLocal(
+        theme("local.theme", "local", ["./local.css"], "localp"),
+      );
+      scoped.start();
+      expect(dom.documentRef.links().map((link) => link.dataset["plugin"])).toEqual([
+        "localp",
+      ]);
+
+      unregister();
+
+      expect(dom.documentRef.links()).toHaveLength(0);
+      expect(scoped.appliedStylesheetCount()).toBe(0);
+    } finally {
+      scoped.dispose();
+      registry.dispose();
+    }
+  });
+
+  it("sets and clears the dark scheme while keeping one owned theme-color meta", () => {
+    service.setColorScheme("dark");
+
+    const body = dom.documentRef.body;
+    const root = dom.documentRef.documentElement;
+    expect(body.hasAttribute("data-ds-dark-theme")).toBe(true);
+    expect(root.style.colorScheme).toBe("dark");
+    expect(root.getAttribute("data-ds-theme-source")).toBe("dark");
+    expect(root.getAttribute("data-harness-color-scheme")).toBe("dark");
+    expect(body.getAttribute("data-harness-color-scheme")).toBe("dark");
+
+    const metas = dom.documentRef.themeColorMetas();
+    expect(metas).toHaveLength(1);
+    expect(metas[0].content).toBe("rgb(10, 20, 30)");
+
+    service.setColorScheme("dark");
+    expect(dom.documentRef.themeColorMetas()).toHaveLength(1);
+    expect(dom.documentRef.themeColorMetas()[0]).toBe(metas[0]);
+
+    service.setColorScheme("light");
+    expect(body.hasAttribute("data-ds-dark-theme")).toBe(false);
+    expect(root.style.colorScheme).toBe("light");
+    expect(root.getAttribute("data-ds-theme-source")).toBe("light");
+    expect(dom.documentRef.themeColorMetas()).toHaveLength(1);
+  });
+
+  it("follows the system media query for the system scheme", () => {
+    dom.media.matches = true;
+    service.start();
+    service.setColorScheme("system");
+
+    const body = dom.documentRef.body;
+    const root = dom.documentRef.documentElement;
+    expect(service.isDark()).toBe(true);
+    expect(body.hasAttribute("data-ds-dark-theme")).toBe(true);
+    expect(root.style.colorScheme).toBe("dark");
+    expect(root.getAttribute("data-ds-theme-source")).toBe("system");
+
+    dom.media.set(false);
+    expect(service.isDark()).toBe(false);
+    expect(body.hasAttribute("data-ds-dark-theme")).toBe(false);
+    expect(root.style.colorScheme).toBe("light");
+    expect(root.getAttribute("data-ds-theme-source")).toBe("system");
+
+    dom.media.set(true);
+    expect(body.hasAttribute("data-ds-dark-theme")).toBe(true);
+  });
+
+  it("falls back to system for an unknown color scheme value", () => {
+    service.setColorScheme("sepia");
+
+    expect(service.colorScheme()).toBe("system");
+    expect(dom.documentRef.documentElement.getAttribute("data-ds-theme-source")).toBe(
+      "system",
+    );
+    expect(dom.documentRef.body.hasAttribute("data-ds-dark-theme")).toBe(false);
+  });
+
+  it("dispose removes links, meta, attributes, and every listener with no timer left", () => {
+    jest.useFakeTimers();
+    registry.setThemes([theme("a", "one", ["./a.css"])], 1);
+    service.start();
+    service.setColorScheme("dark");
+
+    expect(dom.documentRef.links()).toHaveLength(1);
+    expect(dom.documentRef.themeColorMetas()).toHaveLength(1);
+    expect(registry.listenerCount()).toBe(1);
+
+    service.dispose();
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(dom.documentRef.themeColorMetas()).toHaveLength(0);
+    expect(registry.listenerCount()).toBe(0);
+    expect(dom.media.removeEventListener).toHaveBeenCalledWith(
+      "change",
+      expect.any(Function),
+    );
+    expect(dom.media.listeners.size).toBe(0);
+    expect(dom.documentRef.documentElement.style.colorScheme).toBe("");
+    expect(
+      dom.documentRef.documentElement.getAttribute("data-ds-theme-source"),
+    ).toBeNull();
+    expect(
+      dom.documentRef.documentElement.getAttribute("data-harness-color-scheme"),
+    ).toBeNull();
+    expect(
+      dom.documentRef.body.getAttribute("data-harness-color-scheme"),
+    ).toBeNull();
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(jest.getTimerCount()).toBe(0);
+
+    // Idempotent: a second dispose must not throw or resurrect anything.
+    service.dispose();
+    expect(dom.documentRef.links()).toHaveLength(0);
+  });
+});

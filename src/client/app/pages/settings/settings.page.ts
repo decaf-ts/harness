@@ -6,6 +6,7 @@ import { DswSettingsDrawerComponent } from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { HarnessSettingsModel } from "../../models/harness-settings.model";
+import { ThemeService } from "../../plugins/theme.service";
 import { asError } from "../../utils/errors";
 import { formatTimestamp } from "../../utils/format-timestamp";
 
@@ -29,6 +30,7 @@ export class SettingsPage implements OnInit {
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly themes = inject(ThemeService);
   private readonly log = Logging.for("HarnessSettingsPage");
 
   /**
@@ -84,6 +86,10 @@ export class SettingsPage implements OnInit {
         language: model.language,
         selfUpdate: model.selfUpdate,
       });
+      this.applyPreferences({
+        theme: model.theme,
+        language: model.language,
+      });
       await this.load();
     } catch (error) {
       this.log.error("Failed to save harness settings", asError(error));
@@ -109,10 +115,22 @@ export class SettingsPage implements OnInit {
           ),
         }),
       ]);
+      this.applyPreferences(values);
       this.status.set("ready");
     } catch (error) {
       this.log.error("Failed to load harness settings", asError(error));
       this.status.set("error");
+    }
+  }
+
+  private applyPreferences(values: Record<string, any>): void {
+    const theme =
+      typeof values["theme"] === "string" ? values["theme"] : "system";
+    this.themes.setColorScheme(theme);
+    const language =
+      typeof values["language"] === "string" ? values["language"] : "en";
+    if (language && this.translate.getCurrentLang() !== language) {
+      this.translate.use(language);
     }
   }
 }

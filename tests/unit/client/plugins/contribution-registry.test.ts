@@ -364,4 +364,35 @@ describe("ContributionRegistry", () => {
     expect(registry.streamState().status).toBe("disposed");
     expect(harness.sseRequestCount()).toBe(before);
   });
+
+  it("notifies onChange subscribers until they unsubscribe or the registry disposes", () => {
+    const registry = createRegistry(createApi(), fakeLoader());
+    const listener = jest.fn();
+    const unsubscribe = registry.onChange(listener);
+
+    const disposeOne = registry.registerLocal(panel("first", "sidebar"));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    disposeOne();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    const disposeTwo = registry.registerLocal(panel("second", "dock"));
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+    unsubscribe();
+    disposeTwo();
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    const onDispose = jest.fn();
+    registry.onChange(onDispose);
+    registry.dispose();
+    expect(onDispose).toHaveBeenCalledTimes(1);
+
+    // A subscription taken after dispose is inert and safe to call.
+    const inert = registry.onChange(onDispose);
+    expect(typeof inert).toBe("function");
+    inert();
+    expect(onDispose).toHaveBeenCalledTimes(1);
+  });
 });

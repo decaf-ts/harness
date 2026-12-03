@@ -143,6 +143,34 @@ export class ContributionRegistry implements OnDestroy {
   /** Current catalog SSE stream state. */
   readonly streamState = this.streamStateSignal.asReadonly();
 
+  private readonly changeListeners = new Set<() => void>();
+
+  /**
+   * @description Subscribes to catalog, local, and module changes.
+   * @param {() => void} listener - invoked after the registry state changes.
+   * @return {() => void} an idempotent unsubscribe function.
+   * @method
+   */
+  onChange(listener: () => void): () => void {
+    if (this.disposed) return () => undefined;
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  private notifyChanges(): void {
+    for (const listener of [...this.changeListeners]) {
+      try {
+        listener();
+      } catch (error) {
+        this.log.warn(
+          `Contribution listener failed: ${asError(error).message}`,
+        );
+      }
+    }
+  }
+
   ngOnDestroy(): void {
     this.dispose();
   }
@@ -220,6 +248,7 @@ export class ContributionRegistry implements OnDestroy {
       next.push(entry);
       return next;
     });
+    this.notifyChanges();
     let disposed = false;
     return () => {
       if (disposed) return;
@@ -233,6 +262,7 @@ export class ContributionRegistry implements OnDestroy {
             ),
         ),
       );
+      this.notifyChanges();
     };
   }
 
@@ -375,6 +405,8 @@ export class ContributionRegistry implements OnDestroy {
     this.localSignal.set([]);
     this.loader.dispose();
     this.streamStateSignal.set({ status: "disposed", attempts: 0 });
+    this.notifyChanges();
+    this.changeListeners.clear();
   }
 
   private localEntriesOfKind<T extends PluginContribution>(
@@ -393,9 +425,11 @@ export class ContributionRegistry implements OnDestroy {
     if (catalog.catalogRevision < current) return;
     if (catalog.catalogRevision === current && current !== 0) {
       this.catalogSignal.set(catalog);
+      this.notifyChanges();
       return;
     }
     this.catalogSignal.set(catalog);
+    this.notifyChanges();
     void this.hydrateModules(catalog);
   }
 

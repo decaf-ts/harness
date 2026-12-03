@@ -12,8 +12,10 @@ import {
 } from "@decaf-ts/ui-decorators";
 import {
   collectPluginContributions,
+  locale,
   page,
   panel,
+  theme,
   type PluginContribution,
 } from "@decaf-ts/ui-decorators/plugin";
 import type { PluginComponentConstructor } from "./plugin-module-loader";
@@ -189,7 +191,40 @@ export class SamplePage extends Model {
 }
 
 /**
- * @description Pairs every sample contribution with its model constructor.
+ * @description Build-time theme contribution used by the workflow demo.
+ * @summary Ships a stylesheet under the client assets so the theme service can
+ * attach and remove a real `<link data-plugin data-theme>` element when this
+ * page mounts and unmounts.
+ * @class SampleTheme
+ * @category Client
+ */
+@theme({
+  id: "sample.theme",
+  name: "harness-sample",
+  pluginId: "harness-samples",
+  order: 20,
+  stylesheets: ["/assets/plugin-samples/sample-theme.css"],
+})
+export class SampleTheme {}
+
+/**
+ * @description Build-time locale contribution used by the workflow demo.
+ * @summary Contributes the `harnessPluginSample` namespace in both interface
+ * languages through `{lang}` files resolved by the plugin asset resolver.
+ * @class SampleLocale
+ * @category Client
+ */
+@locale({
+  id: "sample.locale",
+  namespace: "harnessPluginSample",
+  pluginId: "harness-samples",
+  order: 20,
+  files: ["/assets/plugin-samples/locale/{lang}.json"],
+})
+export class SampleLocale {}
+
+/**
+ * @description Pairs every rendered sample contribution with its model constructor.
  * @summary The demo page registers these locally; production plugins arrive
  * through the catalog instead.
  * @type {Array<{ contribution: PluginContribution; component: PluginComponentConstructor }>}
@@ -213,6 +248,20 @@ export const SAMPLE_CONTRIBUTIONS: ReadonlyArray<{
   { contribution: pageContribution(SamplePage), component: SamplePage },
 ];
 
+/**
+ * @description Theme and locale samples with no rendered component.
+ * @summary Registered by the demo page alongside {@link SAMPLE_CONTRIBUTIONS};
+ * the theme service attaches their stylesheets and the i18n service merges the
+ * `harnessPluginSample` namespace.
+ * @type {ReadonlyArray<PluginContribution>}
+ * @const SAMPLE_THEME_CONTRIBUTIONS
+ * @category Client
+ */
+export const SAMPLE_THEME_CONTRIBUTIONS: ReadonlyArray<PluginContribution> = [
+  themeContribution(SampleTheme),
+  localeContribution(SampleLocale),
+];
+
 function panelContribution(
   target: PluginComponentConstructor,
 ): PluginContribution {
@@ -223,6 +272,18 @@ function pageContribution(
   target: PluginComponentConstructor,
 ): PluginContribution {
   return contributionOf(target, "page") as PluginContribution;
+}
+
+function themeContribution(
+  target: PluginComponentConstructor,
+): PluginContribution {
+  return contributionOf(target, "theme") as PluginContribution;
+}
+
+function localeContribution(
+  target: PluginComponentConstructor,
+): PluginContribution {
+  return contributionOf(target, "locale") as PluginContribution;
 }
 
 function contributionOf(

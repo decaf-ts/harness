@@ -1,0 +1,23 @@
+[data-plugin="harness-samples"] {
+  --ds-plugin-harness-samples-accent: #7c5cff;
+  --ds-plugin-harness-samples-tint: color-mix(
+    in srgb,
+    var(--ds-plugin-harness-samples-accent) 12%,
+    transparent
+  );
+}
+
+[data-plugin="harness-samples"] .harness-plugin-demo__sample-theme {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 4px solid var(--ds-plugin-harness-samples-accent);
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--ds-plugin-harness-samples-tint);
+  color: var(--dsw-alias-label-primary);
+}
+
+[data-plugin="harness-samples"] .harness-plugin-demo__sample-mark {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+}

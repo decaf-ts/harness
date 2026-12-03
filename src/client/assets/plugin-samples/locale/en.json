@@ -1,0 +1,7 @@
+{
+  "demo": {
+    "title": "Plugin-contributed theme and locale",
+    "active": "This block is styled by the sample plugin stylesheet and translated by the sample locale namespace.",
+    "asset": "Sample plugin asset"
+  }
+}

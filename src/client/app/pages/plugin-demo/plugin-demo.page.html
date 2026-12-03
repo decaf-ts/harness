@@ -32,6 +32,24 @@
       </h2>
       <decaf-page-outlet [pageId]="'sample-page'" />
     </section>
+
+    <section
+      class="harness-plugin-demo__outlet"
+      data-plugin="harness-samples"
+      data-theme="harness-sample"
+    >
+      <h2 class="harness-plugin-demo__outlet-title">
+        {{ "harness.plugins.demo.theme" | translate }}
+      </h2>
+      <img
+        class="harness-plugin-demo__sample-mark"
+        [src]="sampleMark"
+        [alt]="'harnessPluginSample.demo.asset' | translate"
+      />
+      <p class="harness-plugin-demo__sample-theme">
+        {{ "harnessPluginSample.demo.active" | translate }}
+      </p>
+    </section>
   </div>
 
   <decaf-desktop-overlay />

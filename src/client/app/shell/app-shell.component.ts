@@ -11,6 +11,7 @@ import { Logging } from "@decaf-ts/logging";
 import { HarnessApiClient, type HarnessSession } from "../services/harness-api.client";
 import { DecafSlotComponent } from "../plugins/decaf-slot.component";
 import { DecafDesktopOverlayComponent } from "../plugins/decaf-desktop-overlay.component";
+import { ThemeService } from "../plugins/theme.service";
 import { asError } from "../utils/errors";
 
 /**
@@ -41,6 +42,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly themes = inject(ThemeService);
   private readonly log = Logging.for("HarnessAppShell");
   private narrowViewport?: MediaQueryList;
   private readonly onViewportChange = (event: MediaQueryListEvent): void => {
@@ -71,6 +73,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
    * @type {Signal<string>}
    */
   readonly language = signal("en");
+
+  /**
+   * @description Active core color scheme
+   * @summary Mirrors {@link ThemeService.colorScheme}; the shell button cycles
+   * `system → light → dark` at runtime.
+   * @type {Signal<string>}
+   */
+  readonly colorScheme = this.themes.colorScheme;
 
   /**
    * @description Angular lifecycle hook that wires the shell to the router
@@ -142,6 +152,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
     const next = this.language() === "en" ? "pt" : "en";
     this.language.set(next);
     this.translate.use(next);
+  }
+
+  /**
+   * @description Cycle the core color scheme `system → light → dark`
+   * @summary Applies the next scheme immediately through {@link ThemeService}.
+   * @returns {void}
+   * @method
+   */
+  cycleColorScheme(): void {
+    const order = ["system", "light", "dark"];
+    const current = this.colorScheme();
+    const index = order.indexOf(current);
+    this.themes.setColorScheme(order[(index + 1) % order.length]);
   }
 
   private async refreshSessions(): Promise<void> {

@@ -1,0 +1,7 @@
+{
+  "demo": {
+    "title": "Tema e idioma contribuídos pelo plugin",
+    "active": "Este bloco é estilizado pela folha de estilo do plugin de exemplo e traduzido pelo namespace de idioma de exemplo.",
+    "asset": "Recurso do plugin de exemplo"
+  }
+}

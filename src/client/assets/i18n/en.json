@@ -12,6 +12,12 @@
     "language": {
       "toggle": "Português"
     },
+    "theme": {
+      "toggle": "Toggle color scheme",
+      "system": "Theme: system",
+      "light": "Theme: light",
+      "dark": "Theme: dark"
+    },
     "chat": {
       "title": "Decaf Harness"
     },
@@ -112,7 +118,8 @@
         "sidebar": "Sidebar",
         "dock": "Dock",
         "chatRegion": "Chat region",
-        "pages": "Pages"
+        "pages": "Pages",
+        "theme": "Theme and locale"
       }
     },
     "skills": {

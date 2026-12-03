@@ -50,10 +50,15 @@ architecture and rules only — no history.
 - `app/services/harness-api.client.ts` — REST client, `fetch`-based SSE reader,
   and the SSE chunk parser.
 - `app/plugins/` — the client contribution plane: `ContributionRegistry`
-  (revisioned catalog + `plugin.catalog` SSE reconciliation), the dynamic
+  (revisioned catalog + `plugin.catalog` SSE reconciliation and an `onChange`
+  listener used by the theme/i18n consumers), the dynamic
   `PluginUiModuleLoader` (`/plugins/:id/ui/index.js`, CSP fallback, disposal),
   the frozen `slot-vocabulary`, the `decaf-slot` / `decaf-page-outlet` /
-  `decaf-desktop-overlay` outlets, the per-contribution error boundary, and the
+  `decaf-desktop-overlay` outlets, the per-contribution error boundary, the
+  `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:`
+  references and plugin-root URLs), `ThemeService` (core color scheme plus
+  plugin `<link data-plugin data-theme>` stylesheets), `PluginI18nService`
+  (plugin locale namespaces merged through `TranslateService`), and the
   build-time sample set.
 - `app/pages/plugin-demo/` — development surface that registers one sample
   contribution per v1 outlet and mounts every outlet; the contributed page host
@@ -147,6 +152,27 @@ transcript without per-plugin client code.
   from the copied theme, not local overrides.
 - Light and dark are both first-class (`body[data-ds-dark-theme]`); any visual
   change is inspected in both.
+- `ThemeService` owns the runtime color scheme. It sets
+  `html { color-scheme }`, `html[data-ds-theme-source]`, the body dark
+  attribute, and a presenter-owned `meta[name="theme-color"]`, matching the
+  upstream `ThemePresenter`; the shell theme button cycles
+  `system → light → dark` and the settings drawer applies the saved `theme`.
+  Plugin `@theme` contributions are attached as ordered
+  `<link data-plugin data-theme rel="stylesheet">` elements from the catalog
+  and removed when the plugin's contribution disappears (disable/uninstall).
+  Plugins override only their own `--ds-plugin-<id>-*` properties, scoped under
+  `[data-plugin="<id>"]`, so plugin styles never change core tokens.
+- `PluginI18nService` merges `@locale` namespaces for the active and fallback
+  languages through `TranslateService.setTranslation(..., true)`, and re-merges
+  on catalog or language changes. Locale files may use a `{lang}` placeholder,
+  a `<lang>.json` suffix, or a language-map object; `PluginAssetResolver`
+  resolves them (and images/other plugin assets) against the plugin package.
+- Assets resolve through `PluginAssetResolver`: with a plugin id, a relative
+  reference (`./theme/dark.css`) or a `shared:`/`ui:`/`backend:`/`assets:`/
+  `theme:`/`locale:` root becomes `/plugins/<id>/<root>/<path>` under
+  `HARNESS_PLUGIN_ASSET_BASE` (falling back to `HARNESS_PLUGIN_UI_BASE`, then
+  the harness API base); absolute and root-relative URLs pass through, so a
+  build-time sample can serve its own assets.
 - Every user-facing string goes through for-angular's `DecafTranslatePipe`
   (harness-owned keys) or the agent fallback pipe (for-angular-owned keys); no
   hard-coded copy in templates.

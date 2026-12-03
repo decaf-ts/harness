@@ -6,6 +6,8 @@ import { provideIonicAngular } from "@ionic/angular/standalone";
 import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
 import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
 import { ContributionRegistry } from "./plugins/contribution-registry";
+import { PluginI18nService } from "./plugins/plugin-i18n.service";
+import { ThemeService } from "./plugins/theme.service";
 import { harnessApiBaseInterceptor } from "./services/harness-api-base.interceptor";
 import { routes } from "./app.routes";
 import {
@@ -47,7 +49,10 @@ export const appConfig: ApplicationConfig = {
     ),
     { provide: AGENT_CHAT_TRANSPORT, useClass: HarnessAgentChatTransport },
     provideAppInitializer(() => {
-      void inject(ContributionRegistry).start();
+      const registry = inject(ContributionRegistry);
+      void registry.start();
+      inject(ThemeService).start();
+      inject(PluginI18nService).start();
     }),
   ],
 };
