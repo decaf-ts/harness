@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "description": "Per-plugin parity contract for the six first-party plugin packages. Every entry drives the transcript-parity, REST/SSE-contract and screenshot gates; evidence is written per plugin under workdocs/parity/evidence/<id>.",
+  "plugins": [
+    {
+      "id": "files",
+      "package": "@decaf-ts/harness-files",
+      "panelId": "files.settings",
+      "panelComponent": "FilesSettings",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/files/settings",
+          "expectStatus": 200
+        },
+        {
+          "method": "GET",
+          "path": "/files/search",
+          "expectStatus": 200
+        }
+      ],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/mention-path-presence/session.v4.jsonl",
+        "exercises": "user turn with @file mentions and the assistant acknowledgement"
+      }
+    },
+    {
+      "id": "gen-ui",
+      "package": "@decaf-ts/harness-genui",
+      "panelId": "genui.settings",
+      "panelComponent": "GenuiSettings",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/genui/assets/missing-parity-asset.js",
+          "expectStatus": 404
+        }
+      ],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/present-svg/session.v4.jsonl",
+        "exercises": "SVG present/render turn (the upstream analog of gen-ui rendering)"
+      },
+      "catalogId": "genui"
+    },
+    {
+      "id": "memory",
+      "package": "@decaf-ts/harness-memory",
+      "panelId": "memory.settings",
+      "panelComponent": "MemorySettings",
+      "endpoints": [],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/present/session.v4.jsonl",
+        "exercises": "generic upstream present turn (no dedicated upstream memory snapshot exists; memory's persistent-entry surface has no upstream runtime fixture)"
+      }
+    },
+    {
+      "id": "modlens",
+      "package": "@decaf-ts/harness-modlens",
+      "panelId": "modlens.settings",
+      "panelComponent": "ModlensSettings",
+      "endpoints": [],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/minimal-read-image/session.v4.jsonl",
+        "exercises": "read_image tool call and vision-model reply"
+      }
+    },
+    {
+      "id": "terminal",
+      "package": "@decaf-ts/harness-terminal",
+      "panelId": "terminal.settings",
+      "panelComponent": "TerminalSettings",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/terminal/interactions",
+          "expectStatus": 200
+        }
+      ],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/question-composer-recommended/session.v4.jsonl",
+        "exercises": "asked question, tool result with answers, and the final assistant reply"
+      }
+    },
+    {
+      "id": "workflow",
+      "package": "@decaf-ts/harness-workflow",
+      "panelId": "workflow.settings",
+      "panelComponent": "WorkflowSettings",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/workflow/settings",
+          "expectStatus": 200
+        },
+        {
+          "method": "GET",
+          "path": "/workflow/catalogue",
+          "expectStatus": 200
+        }
+      ],
+      "transcript": {
+        "source": "upstream/deepseek/snapshots/web/subagent-fork-schedule/session.v4.jsonl",
+        "exercises": "subagent fork/schedule turn (workflow subagent surface)"
+      }
+    }
+  ]
+}

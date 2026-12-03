@@ -1,0 +1,143 @@
+name: harness parity + demo gates
+
+# Phase-8 (SAA-2210) parity/demo CI gate.
+#
+# Runs the per-plugin transcript-parity, REST/SSE-contract and SAA-2188-grade
+# screenshot gates and uploads one evidence artifact per plugin. The workflow
+# works in two checkout shapes:
+#   * the decaf-ts umbrella (harness/ is a submodule with sibling modules), or
+#   * the standalone harness repo (siblings are cloned/built on demand).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/**"
+      - "plugins/**"
+      - "tests/**"
+      - "tests/parity/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/parity-gates.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "plugins/**"
+      - "tests/**"
+      - ".github/workflows/parity-gates.yml"
+
+concurrency:
+  group: parity-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      HARNESS_FIXTURE_PORT: "4280"
+      PARITY_CAPTURE_RUN: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve harness directory
+        run: |
+          if [ -f harness/package.json ]; then
+            echo "HARNESS_DIR=harness" >> "$GITHUB_ENV"
+          else
+            echo "HARNESS_DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: "${{ env.HARNESS_DIR }}/package-lock.json"
+
+      - name: Prepare sibling for-angular (standalone checkout only)
+        run: |
+          HARNESS="${{ env.HARNESS_DIR }}"
+          if [ ! -d "$HARNESS/../for-angular/dist/lib" ]; then
+            git clone --depth 1 https://github.com/decaf-ts/for-angular.git "$HARNESS/../for-angular"
+            (cd "$HARNESS/../for-angular" && npm ci && npm run build)
+          fi
+
+      - name: Install harness dependencies
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npx playwright install --with-deps chromium
+
+      - name: Build harness library
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run build
+
+      - name: Build plugin packages
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run build:plugins
+
+      - name: Ensure Angular builder exists
+        working-directory: ${{ env.HARNESS_DIR }}/src/client
+        run: |
+          if ! node -e "require.resolve('@angular/build')" >/dev/null 2>&1; then
+            npm install --no-save @angular/build@21.2.31 @angular/cli@21.2.31
+          fi
+
+      - name: Build Angular client
+        working-directory: ${{ env.HARNESS_DIR }}/src/client
+        run: |
+          if [ -x ../../for-angular/node_modules/.bin/ng ]; then
+            NODE_PATH=../../for-angular/node_modules ../../for-angular/node_modules/.bin/ng build --configuration development
+          else
+            npx ng build --configuration development
+          fi
+
+      - name: Transcript parity (per plugin, with negative proof)
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run parity:transcript
+
+      - name: REST/SSE contract parity (per plugin)
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run parity:contract
+
+      - name: UI capture run 1
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: PARITY_CAPTURE_RUN=1 npm run parity:ui:capture
+
+      - name: Validate UI capture run 1
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: PARITY_CAPTURE_RUN=1 npm run parity:ui:validate
+
+      - name: UI capture run 2 (repeatability)
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: PARITY_CAPTURE_RUN=2 npm run parity:ui:capture
+
+      - name: Validate UI capture run 2
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: PARITY_CAPTURE_RUN=2 npm run parity:ui:validate
+
+      - name: Negative proof (deliberate regression is caught)
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run parity:ui:negative
+
+      - name: Repeat-run proof (two clean runs agree)
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run parity:ui:repeat
+
+      - name: Upload per-plugin parity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-evidence
+          path: |
+            ${{ env.HARNESS_DIR }}/workdocs/parity/evidence/**
+            ${{ env.HARNESS_DIR }}/workdocs/parity/summary.json
+            ${{ env.HARNESS_DIR }}/workdocs/parity/summary-contract.json
+          if-no-files-found: warn
+          retention-days: 30

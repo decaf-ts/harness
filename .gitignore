@@ -23,6 +23,8 @@
 !.gitkeep
 /workdocs/locks/*
 /workdocs/screenshots/.playwright/*
+# Phase-8 parity/demo gate evidence is uploaded by CI, not committed.
+/workdocs/parity/
 
 !workdocs/locks/.gitkeep
 .with-ai

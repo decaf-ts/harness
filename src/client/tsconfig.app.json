@@ -19,6 +19,6 @@
     "strictTemplates": false,
     "strictInjectionParameters": true
   },
-  "files": ["main.ts"],
+  "files": ["main.ts", "app/env.d.ts"],
   "include": ["app/**/*.ts"]
 }

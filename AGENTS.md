@@ -143,6 +143,9 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`); required
   before booting with a plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
+- `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
+  / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
+  `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with

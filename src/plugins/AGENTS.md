@@ -154,6 +154,13 @@ reporting helpers. They load the real `PluginLoaderService` over a real plugin
 real servers with the plugin allowlisted, and exercise effects end to end; the
 loader and the bundle context are not mocked.
 
+The per-plugin parity/demo gates complement these tests: `npm run
+parity:transcript`, `npm run parity:contract` and `npm run parity:ui` exercise
+all six first-party plugins and write per-plugin evidence under
+`workdocs/parity/evidence/` (`PARITY.md` §4.2). Every plugin must keep its
+fixture entry in `tests/parity/fixtures/plugins.json` accurate when it changes
+its panel id/component, REST routes or upstream transcript source.
+
 ## Parity maintenance
 
 `PARITY.md` §1 records the upstream→decaf admission mapping (upstream
