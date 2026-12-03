@@ -1,0 +1,492 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  Context,
+  ModelService,
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
+import {
+  asTerminalError,
+  TerminalError,
+  TerminalInteractionNotFoundError,
+  TerminalRequestCancelledError,
+} from "../../shared/errors.js";
+import type {
+  TerminalEventBus,
+  TerminalSessionLog,
+} from "../../shared/contracts.js";
+import {
+  TerminalInteraction,
+  isTerminalInteractionStatus,
+  type TerminalInteractionStatus,
+} from "../../shared/models/terminal-interaction.model.js";
+import type {
+  TerminalInteractionCreateInput,
+  TerminalInteractionSnapshot,
+  TerminalInteractionSubmission,
+  TerminalWaitOptions,
+} from "../../shared/interactions.js";
+
+/**
+ * @description Timeout configuration for pending interactions
+ * @interface TerminalInteractionServiceConfig
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export interface TerminalInteractionServiceConfig {
+  /** Default question wait timeout in milliseconds; `0` disables the timer. */
+  questionTimeoutMs: number;
+  /** Default approval wait timeout in milliseconds; `0` disables the timer. */
+  approvalTimeoutMs: number;
+}
+
+interface PendingInteraction {
+  row: TerminalInteraction;
+  resolve: (row: TerminalInteraction) => void;
+  reject: (error: Error) => void;
+  timer?: ReturnType<typeof setTimeout>;
+  abortListener?: () => void;
+  signal?: AbortSignal;
+  settled: boolean;
+}
+
+function withTerminalContext(args: any[]): any[] {
+  const list = [...args];
+  return list.some((value) => value instanceof Context)
+    ? list
+    : [...list, new Context()];
+}
+
+/**
+ * @description Project a persisted row onto the wire snapshot
+ * @summary Drops undefined optional fields so the serialized shape stays stable
+ * for the REST routes and SSE payloads.
+ * @param {TerminalInteraction} row - the persisted interaction row.
+ * @returns {TerminalInteractionSnapshot} the serializable snapshot.
+ * @function toTerminalInteractionSnapshot
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export function toTerminalInteractionSnapshot(
+  row: TerminalInteraction
+): TerminalInteractionSnapshot {
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    kind: row.kind,
+    status: row.status,
+    payload: row.payload ?? {},
+    ...(row.answer ? { answer: row.answer } : {}),
+    ...(row.reason ? { reason: row.reason } : {}),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
+  };
+}
+
+/**
+ * @description Owns persisted terminal interactions and their pending waiters
+ * @summary Creates question and approval rows, keeps an in-memory registry of
+ * pending waiters with timeouts and abort signals, and settles them on submit
+ * or cancel. Every state change appends a durable `terminal/*` session event;
+ * questions emit `terminal/question` and `terminal/answer`, approvals emit
+ * `terminal/approval` and `terminal/decision`. The service is registered as
+ * `harness-terminal-interactions` and uses the harness event bus and session log
+ * injected by the bundle context.
+ * @class TerminalInteractionService
+ * @extends Service
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { Service } from "@decaf-ts/core";
+ * import type { TerminalInteractionService } from "@decaf-ts/harness-terminal";
+ *
+ * const service = Service.get<TerminalInteractionService>("harness-terminal-interactions");
+ * const interaction = await service.create({
+ *   sessionId: "session-1",
+ *   kind: "approval",
+ *   payload: { toolName: "shell" },
+ * });
+ * const settled = await service.wait(interaction.id, { timeoutMs: 60_000 });
+ * ```
+ */
+@service("harness-terminal-interactions")
+export class TerminalInteractionService extends Service {
+  /** Harness event bus used for terminal interaction notifications. */
+  @service("harness-event-bus")
+  protected bus!: TerminalEventBus;
+
+  /** Append-only harness session log that records `terminal/*` events. */
+  @service("harness-sessions")
+  protected sessions!: TerminalSessionLog;
+
+  private persistence?: ModelService<TerminalInteraction>;
+  private readonly pending = new Map<string, PendingInteraction>();
+  private config: TerminalInteractionServiceConfig = {
+    questionTimeoutMs: 300_000,
+    approvalTimeoutMs: 300_000,
+  };
+
+  constructor() {
+    super();
+  }
+
+  /**
+   * @description Merge timeout overrides into the service configuration
+   * @param {Partial<TerminalInteractionServiceConfig>} config - timeout values to apply.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {void}
+   */
+  configure(
+    config: Partial<TerminalInteractionServiceConfig>,
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const { log } = this.logCtx(withTerminalContext(args), this.configure);
+    this.config = { ...this.config, ...config };
+    log.debug("Configured terminal interaction service", this.config);
+  }
+
+  /**
+   * @description Create and persist a pending terminal interaction
+   * @summary Generates the id, resolves the timeout from the input or the
+   * kind-specific default, stores the row, appends the opening `terminal/*`
+   * event, and registers a pending waiter when `wait` is called later.
+   * @param {TerminalInteractionCreateInput} input - interaction to create.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<TerminalInteraction>} the persisted pending row.
+   * @throws {TerminalError} when the session id is missing.
+   */
+  async create(
+    input: TerminalInteractionCreateInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteraction> {
+    const { log } = (await this.logCtx(args, "create", true)).for(this.create);
+    if (!input.sessionId) {
+      throw new TerminalError("A terminal interaction requires a session id");
+    }
+    const now = Date.now();
+    const timeoutMs =
+      input.timeoutMs ??
+      (input.kind === "approval"
+        ? this.config.approvalTimeoutMs
+        : this.config.questionTimeoutMs);
+    const row = new TerminalInteraction({
+      id: randomUUID(),
+      sessionId: input.sessionId,
+      kind: input.kind,
+      status: "pending",
+      payload: input.payload ?? {},
+      reason: input.reason,
+      createdAt: now,
+      updatedAt: now,
+      ...(timeoutMs > 0 ? { expiresAt: now + timeoutMs } : {}),
+    });
+    const created = await this.repo().create(row, ...args);
+    const entry = this.pendingEntry(created);
+    await this.appendEvent(
+      created.kind === "approval" ? "terminal/approval" : "terminal/question",
+      created,
+      ...args
+    );
+    log.info(`Opened terminal ${created.kind} interaction "${created.id}"`, {
+      sessionId: created.sessionId,
+    });
+    void entry;
+    return created;
+  }
+
+  /**
+   * @description Wait for a pending interaction to settle
+   * @summary Resolves with the settled row when a submit or cancel arrives. A
+   * timeout or an aborted signal cancels the interaction and rejects with
+   * {@link TerminalRequestCancelledError}. A row that is already settled is
+   * returned immediately, and an unknown or non-pending id rejects with
+   * {@link TerminalInteractionNotFoundError}.
+   * @param {string} id - the interaction id.
+   * @param {TerminalWaitOptions} [options] - wait timeout and abort signal.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<TerminalInteraction>} the settled row.
+   * @throws {TerminalRequestCancelledError} when the wait times out or is aborted.
+   * @throws {TerminalInteractionNotFoundError} when the id is not pending.
+   */
+  async wait(
+    id: string,
+    options: TerminalWaitOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteraction> {
+    const { log } = (await this.logCtx(args, "wait", true)).for(this.wait);
+    const entry = this.pending.get(id);
+    if (!entry) {
+      const existing = await this.read(id, ...args);
+      if (existing.status !== "pending") return existing;
+      throw new TerminalInteractionNotFoundError(
+        `Terminal interaction "${id}" is not pending`
+      );
+    }
+    if (entry.settled) {
+      this.cleanup(entry);
+      return entry.row;
+    }
+    if (options.signal) {
+      if (options.signal.aborted) {
+        await this.cancel(id, "request aborted", ...args).catch(() => undefined);
+        throw new TerminalRequestCancelledError(
+          `Terminal interaction "${id}" was aborted`
+        );
+      }
+      entry.signal = options.signal;
+      entry.abortListener = () => {
+        void this.cancel(id, "request aborted", ...args).catch(() => undefined);
+      };
+      options.signal.addEventListener("abort", entry.abortListener, {
+        once: true,
+      });
+    }
+    const timeoutMs =
+      options.timeoutMs ??
+      (entry.row.kind === "approval"
+        ? this.config.approvalTimeoutMs
+        : this.config.questionTimeoutMs);
+    if (timeoutMs > 0) {
+      entry.timer = setTimeout(() => {
+        void this.cancel(id, "interaction timed out", ...args).catch(
+          () => undefined
+        );
+      }, timeoutMs);
+      entry.timer.unref?.();
+    }
+    log.debug(`Waiting for terminal interaction "${id}"`, { timeoutMs });
+    return new Promise<TerminalInteraction>((resolve, reject) => {
+      entry.resolve = (row) => {
+        this.cleanup(entry);
+        resolve(row);
+      };
+      entry.reject = (error) => {
+        this.cleanup(entry);
+        reject(error);
+      };
+      if (entry.settled) {
+        this.cleanup(entry);
+        resolve(entry.row);
+      }
+    });
+  }
+
+  /**
+   * @description Read one persisted interaction by id
+   * @param {string} id - the interaction id.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<TerminalInteraction>} the persisted row.
+   * @throws {TerminalInteractionNotFoundError} when the row cannot be read.
+   */
+  async read(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteraction> {
+    const { log } = (await this.logCtx(args, "read", true)).for(this.read);
+    log.debug(`Reading terminal interaction "${id}"`);
+    try {
+      return await this.repo().read(id, ...args);
+    } catch (error) {
+      throw asTerminalError(
+        error,
+        `Terminal interaction "${id}" could not be read`,
+        "TerminalInteractionNotFoundError"
+      );
+    }
+  }
+
+  /**
+   * @description Settle a pending interaction with an answer
+   * @summary Validates the answer for the interaction kind (`approved` for
+   * approvals, `answers` for questions), sets the terminal status, persists the
+   * row, appends the settlement event, and wakes the pending waiter.
+   * @param {string} id - the interaction id.
+   * @param {TerminalInteractionSubmission} submission - the answer body.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<TerminalInteractionSnapshot>} the settled snapshot.
+   * @throws {TerminalError} when the interaction is already settled, the answer
+   * does not match the kind, or the status is invalid.
+   */
+  async submit(
+    id: string,
+    submission: TerminalInteractionSubmission,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteractionSnapshot> {
+    const { log } = (await this.logCtx(args, "submit", true)).for(this.submit);
+    const row = await this.read(id, ...args);
+    if (row.status !== "pending") {
+      throw new TerminalError(
+        `Terminal interaction "${id}" is already ${row.status}`,
+        "TerminalInteractionConflictError",
+        409
+      );
+    }
+    const answer = submission.answer ?? {};
+    let status: TerminalInteractionStatus;
+    if (row.kind === "approval") {
+      if (typeof answer.approved !== "boolean") {
+        throw new TerminalError(
+          `Approval interaction "${id}" requires a boolean answer.approved`,
+          "TerminalValidationError",
+          400
+        );
+      }
+      status = answer.approved ? "approved" : "rejected";
+    } else {
+      if (
+        !Array.isArray(answer.answers) ||
+        !answer.answers.every(
+          (item) => !!item && typeof item === "object" && Array.isArray((item as any).selected)
+        )
+      ) {
+        throw new TerminalError(
+          `Question interaction "${id}" requires answer.answers to be an array of { selected: string[] }`,
+          "TerminalValidationError",
+          400
+        );
+      }
+      status = "answered";
+    }
+    if (!isTerminalInteractionStatus(status)) {
+      throw new TerminalError(
+        `Invalid terminal interaction status "${String(status)}"`
+      );
+    }
+    row.status = status;
+    row.answer = answer;
+    if (submission.reason) row.reason = submission.reason;
+    row.updatedAt = Date.now();
+    const updated = await this.repo().update(row, ...args);
+    await this.appendEvent(
+      row.kind === "approval" ? "terminal/decision" : "terminal/answer",
+      updated,
+      ...args
+    );
+    this.settle(updated);
+    log.info(`Settled terminal ${row.kind} interaction "${id}"`, { status });
+    return toTerminalInteractionSnapshot(updated);
+  }
+
+  /**
+   * @description Cancel a pending interaction
+   * @summary Marks the row `cancelled`, records the reason and a
+   * `{ cancelled: true }` answer, appends the settlement event, and wakes the
+   * pending waiter. An already-settled interaction is returned unchanged.
+   * @param {string} id - the interaction id.
+   * @param {string} [reason="cancelled"] - the cancellation reason.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<TerminalInteractionSnapshot>} the cancelled snapshot.
+   */
+  async cancel(
+    id: string,
+    reason: string = "cancelled",
+    ...args: MaybeContextualArg<any>
+  ): Promise<TerminalInteractionSnapshot> {
+    const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
+    const row = await this.read(id, ...args);
+    if (row.status !== "pending") {
+      return toTerminalInteractionSnapshot(row);
+    }
+    row.status = "cancelled";
+    row.reason = reason;
+    row.answer = { cancelled: true };
+    row.updatedAt = Date.now();
+    const updated = await this.repo().update(row, ...args);
+    await this.appendEvent(
+      row.kind === "approval" ? "terminal/decision" : "terminal/answer",
+      updated,
+      ...args
+    );
+    this.settle(updated);
+    log.info(`Cancelled terminal ${row.kind} interaction "${id}"`, { reason });
+    return toTerminalInteractionSnapshot(updated);
+  }
+
+  /**
+   * @description List pending interactions, oldest first
+   * @param {string} [sessionId] - restrict to one durable session.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Array<TerminalInteractionSnapshot>} pending snapshots in creation order.
+   */
+  pendingFor(
+    sessionId?: string,
+    ...args: MaybeContextualArg<any>
+  ): TerminalInteractionSnapshot[] {
+    const { log } = this.logCtx(withTerminalContext(args), this.pendingFor);
+    const rows = [...this.pending.values()]
+      .map((entry) => entry.row)
+      .filter((row) => row.status === "pending")
+      .filter((row) => !sessionId || row.sessionId === sessionId)
+      .sort((left, right) => left.createdAt - right.createdAt);
+    log.debug(`Reporting ${rows.length} pending terminal interaction(s)`);
+    return rows.map(toTerminalInteractionSnapshot);
+  }
+
+  private pendingEntry(row: TerminalInteraction): PendingInteraction {
+    const existing = this.pending.get(row.id);
+    if (existing) return existing;
+    const entry: PendingInteraction = {
+      row,
+      resolve: () => undefined,
+      reject: () => undefined,
+      settled: false,
+    };
+    this.pending.set(row.id, entry);
+    return entry;
+  }
+
+  private settle(row: TerminalInteraction): void {
+    const entry = this.pending.get(row.id);
+    if (!entry) return;
+    entry.row = row;
+    entry.settled = true;
+    entry.resolve(row);
+    this.cleanup(entry);
+  }
+
+  private cleanup(entry: PendingInteraction): void {
+    if (entry.timer) {
+      clearTimeout(entry.timer);
+      entry.timer = undefined;
+    }
+    if (entry.signal && entry.abortListener) {
+      entry.signal.removeEventListener("abort", entry.abortListener);
+      entry.abortListener = undefined;
+    }
+    this.pending.delete(entry.row.id);
+  }
+
+  private async appendEvent(
+    type: string,
+    row: TerminalInteraction,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.sessions.append(
+        row.sessionId,
+        type,
+        { interaction: toTerminalInteractionSnapshot(row) },
+        ...args
+      );
+    } catch (error) {
+      throw asTerminalError(
+        error,
+        `Failed to append terminal event "${type}"`,
+        "TerminalEventError"
+      );
+    }
+  }
+
+  private repo(): ModelService<TerminalInteraction> {
+    if (!this.persistence) {
+      this.persistence = ModelService.forModel<
+        TerminalInteraction,
+        ModelService<TerminalInteraction>
+      >(TerminalInteraction);
+    }
+    return this.persistence;
+  }
+}

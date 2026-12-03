@@ -16,6 +16,7 @@ import {
   LEGACY_BUNDLE_PLUGINS,
   MEMORY_PLUGIN,
   MODLENS_PLUGIN,
+  TERMINAL_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
 
@@ -53,7 +54,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the two legacy-bundle plugins still activate through loader v2, files, gen-ui, memory and modlens each contribute a v2 panel, and the rest of the catalog stays empty",
+    "STEP 1 - the remaining legacy-bundle plugin still activates through loader v2, files, gen-ui, memory, modlens and terminal each contribute a v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -103,9 +104,9 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        4,
+        5,
         catalog.body.panels.length,
-        "files, gen-ui, memory and modlens are the only panel contributors"
+        "files, gen-ui, memory, modlens and terminal are the only panel contributors"
       );
 
       const filesPanel = catalog.body.panels.find(
@@ -167,6 +168,25 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "modlens panel component"
       );
 
+      const terminalPanel = catalog.body.panels.find(
+        (entry) => entry.id === "terminal.settings"
+      );
+      report.assertToBeDefined(
+        terminalPanel,
+        "terminal.settings panel in catalog"
+      );
+      report.assertToBe(
+        "terminal",
+        terminalPanel?.pluginId,
+        "terminal panel plugin id"
+      );
+      report.assertToBe("sidebar", terminalPanel?.slot, "terminal panel slot");
+      report.assertToBe(
+        "TerminalSettings",
+        terminalPanel?.component,
+        "terminal panel component"
+      );
+
       const memoryStatus = statuses.find(
         (entry) => entry.name === MEMORY_PLUGIN
       );
@@ -187,6 +207,21 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         ["modlens"],
         modlensStatus?.bundles,
         "modlens bundle resolved"
+      );
+
+      const terminalStatus = statuses.find(
+        (entry) => entry.name === TERMINAL_PLUGIN
+      );
+      report.assertToBeDefined(terminalStatus, "terminal plugin discovered");
+      report.assertToBe(
+        true,
+        terminalStatus?.enabled,
+        "terminal plugin enabled"
+      );
+      report.assertToEqual(
+        ["terminal"],
+        terminalStatus?.bundles,
+        "terminal bundle resolved"
       );
 
       await submitReport(reporter, report, {

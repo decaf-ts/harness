@@ -194,12 +194,25 @@ side column of file tree, editor, workspace changes, tasks, and side chat)
 absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 `plugins/` ports it.
 
-### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.1
+### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.2
 
 - Audit: `SAA-1886`, verdict **CLEAN**, commit `0caaae2c`; capability-surface
-  port only.
-- Source: `plugins/terminal/`; package `@decaf-ts/harness-terminal`; manifest
-  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+  port only. Refreshed 2026-12-02 (`SAA-2194`) to `f3f7e7ce` (`0.20.2`); see
+  §7 — the delta is dropped Terminal UI/plugin-host surface plus a host-replica
+  version constant, so the ported surface is unchanged.
+- Source: `plugins/terminal/`; package `@decaf-ts/harness-terminal`; v2 manifest
+  `decaf.harness.plugin = { apiVersion: 2, id: "terminal", entry: "./dist/index.js" }`
+  with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
+  `events`. Layout is `shared/` (persisted `TerminalInteraction`, decorated
+  `TerminalSettings`, contracts, config, errors), `backend/` (interaction,
+  question, approval and surface services, tool, controller, bundle) and `ui/`
+  (client-facing model re-exports). Root files are thin re-export shims.
+- Contribution: the `@panel({ id: "terminal.settings", slot: "sidebar", … })`
+  decorator on `TerminalSettings` replaces manual UI registration and the loader
+  v2 entry scan publishes it to the server contribution catalog; it mirrors the
+  read-only environment config. The persisted model, question tool and provider
+  seat, approval handler, controller and SSE surface remain imperative
+  registrations in the `terminalBundle` escape hatch.
 - Activation posture: allowlist-only, like every plugin — a discovered plugin
   activates at boot only when its package name is in `plugins.enabled`
   (`PLUGINS__ENABLED__0`, …) or an operator enables it via

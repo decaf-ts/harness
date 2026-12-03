@@ -8,17 +8,10 @@
  * rows managed by {@link TerminalInteractionService}, the web surface in
  * {@link TerminalSurfaceService}, and the `/terminal/interactions` routes in
  * {@link TerminalController}. The package is loaded as an allowlist-gated
- * harness plugin through {@link terminalBundle}.
+ * harness plugin through {@link terminalBundle}. Layout is v2: `shared/` holds
+ * the persisted and settings models, pure contracts, config, and errors;
+ * `backend/` holds the services, tools, controller, and bundle registration;
+ * `ui/` exposes the decorated models for the client contribution plane.
  */
-export * from "./bundle.js";
-export * from "./config.js";
-export * from "./contracts.js";
-export * from "./errors.js";
-export * from "./interactions.js";
-export * from "./models/terminal-interaction.model.js";
-export * from "./services/TerminalInteractionService.js";
-export * from "./services/TerminalQuestionsService.js";
-export * from "./services/TerminalApprovalService.js";
-export * from "./services/TerminalSurfaceService.js";
-export * from "./tools/ask-user-question.tool.js";
-export * from "./http/TerminalController.js";
+export * from "./shared/index.js";
+export * from "./backend/index.js";

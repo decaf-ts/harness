@@ -14,17 +14,15 @@ export const EXISTING_PLUGINS = [
 ];
 
 /**
- * The two first-party plugins that still activate through legacy bundles.
- * `@decaf-ts/harness-files` moved to plugin API v2 in phase 5a (SAA-2210),
- * `@decaf-ts/harness-genui` moved in phase 5b (SAA-2223),
- * `@decaf-ts/harness-memory` moved in phase 5c (SAA-2224), and
- * `@decaf-ts/harness-modlens` moved in phase 5d (SAA-2225); those four are
+ * The remaining first-party plugin that still activates through a legacy
+ * bundle. `@decaf-ts/harness-files` moved to plugin API v2 in phase 5a
+ * (SAA-2210), `@decaf-ts/harness-genui` moved in phase 5b (SAA-2223),
+ * `@decaf-ts/harness-memory` moved in phase 5c (SAA-2224),
+ * `@decaf-ts/harness-modlens` moved in phase 5d (SAA-2225), and
+ * `@decaf-ts/harness-terminal` moved in phase 5e (SAA-2226); those five are
  * asserted separately.
  */
-export const LEGACY_BUNDLE_PLUGINS = [
-  "@decaf-ts/harness-terminal",
-  "@decaf-ts/harness-workflow",
-];
+export const LEGACY_BUNDLE_PLUGINS = ["@decaf-ts/harness-workflow"];
 
 /** The files plugin package now on plugin API v2 (phase 5a of SAA-2210). */
 export const FILES_PLUGIN = "@decaf-ts/harness-files";
@@ -37,6 +35,9 @@ export const MEMORY_PLUGIN = "@decaf-ts/harness-memory";
 
 /** The modlens plugin package now on plugin API v2 (phase 5d of SAA-2225). */
 export const MODLENS_PLUGIN = "@decaf-ts/harness-modlens";
+
+/** The terminal plugin package now on plugin API v2 (phase 5e of SAA-2226). */
+export const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 
 /** v2 decorator + definePlugin fixture (no legacy `bundles` field). */
 export const CATALOG_FIXTURE = "harness-catalog-fixture";

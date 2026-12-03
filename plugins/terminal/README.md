@@ -1,7 +1,7 @@
 # `@decaf-ts/harness-terminal`
 
 Harness plugin that ports the required capability surface of the upstream
-`@deepseek-harness-tui/dsh-tui` 0.20.1 terminal front-door to the decaf harness.
+`@deepseek-harness-tui/dsh-tui` 0.20.2 terminal front-door to the decaf harness.
 It is **not** a line-by-line translation of the upstream Ink TUI. The upstream
 security audit (`SAA-1886`, commit `0caaae2c`) returned **CLEAN** and authorized
 a capability-surface port only; this package implements that surface.
@@ -76,10 +76,11 @@ npm run build:plugins   # from harness/
 ```
 
 The package is an npm workspace member under `harness/plugins/*`. Its
-`package.json` declares the `decaf.harness.plugin` manifest with
-`bundles: ["./dist/bundle.js"]`; the command above compiles `src/` into that
-`dist/` entrypoint. At boot the harness `PluginLoaderService` reads the
-manifest, validates and resolves the bundle paths, and registers the bundles
+`package.json` declares the v2 `decaf.harness.plugin` manifest
+(`apiVersion: 2`, `id: "terminal"`, `entry: "./dist/index.js"`); the command
+above compiles `src/` into that `dist/` entrypoint. At boot the harness
+`PluginLoaderService` imports the entry, scans it for the decorated
+`terminal.settings` contribution and the `terminal` bundle, and registers them
 after the built-in profile bundles — but only when the package name is
 allowlisted (see Activation above).
 

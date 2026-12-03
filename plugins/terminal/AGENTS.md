@@ -1,23 +1,26 @@
 # `plugins/terminal` — harness plugin
 
 Decaf port of the required capability surface of upstream
-`@deepseek-harness-tui/dsh-tui` 0.20.1. The upstream tree is reference-only
-(audit `SAA-1886`, pin `0caaae2c`): nothing here imports or reads it at runtime.
+`@deepseek-harness-tui/dsh-tui` 0.20.2. The upstream tree is reference-only
+(audit `SAA-1886`, pin `0caaae2c`; refreshed 2026-12-02 to `f3f7e7ce` by
+SAA-2194): nothing here imports or reads it at runtime.
 
-## Layout
+## Layout (v2, `shared`-first)
 
-- `src/bundle.ts` — `terminalBundle`; the manifest entrypoint.
-- `src/models/terminal-interaction.model.ts` — persisted question/approval rows.
-- `src/services/TerminalInteractionService.ts` — create / wait / submit / cancel
-  with the durable event append and the pending registry.
-- `src/services/TerminalQuestionsService.ts` — user-question provider seat and
-  the `ask_user_question` backend.
-- `src/services/TerminalApprovalService.ts` — approval handler for the tool
-  guard, fail-closed.
-- `src/services/TerminalSurfaceService.ts` — web terminal surface queries and
-  decisions.
-- `src/tools/ask-user-question.tool.ts` — model-facing tool.
-- `src/http/TerminalController.ts` — `/terminal/interactions` routes.
+- `src/shared/` — the persisted `TerminalInteraction` model, the
+  `@panel`-decorated read-only `TerminalSettings` model, pure interaction
+  contracts, the `TerminalEnvironment` config, and the error hierarchy.
+  Imported by both the backend and the client.
+- `src/backend/` — the interaction, question, approval, and surface services;
+  the `ask_user_question` tool; the `/terminal/interactions` controller; and
+  `terminalBundle` for the imperative seams. Node-only.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated models
+  so the client contribution plane can resolve `terminal.settings` by manifest
+  id without importing backend services.
+- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
+  `interactions.ts`, `models/`, `services/`, `tools/`, and `http/` are thin
+  re-export shims kept for existing deep-import consumers; new code imports
+  the `shared/`/`backend/` roots directly.
 - `@decaf-ts/for-angular/terminal` (for-angular subpath export, compiled into
   the client build) — `TerminalSurfaceComponent` (`ngx-decaf-terminal-surface`:
   pending interactions and decisions), `TerminalQuestionComponent`
@@ -27,6 +30,20 @@ Decaf port of the required capability surface of upstream
   `types.ts` interaction contract (`TerminalInteractionKind`,
   `TerminalInteractionStatus`, question/approval payloads, answers, and
   decisions).
+
+## Manifest and contributions
+
+- v2 manifest: `apiVersion: 2`, `id: "terminal"`, `entry: "./dist/index.js"`,
+  capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`.
+- The `@panel({ id: "terminal.settings", slot: "sidebar", … })` decorator on
+  `TerminalSettings` is the plugin's client contribution; the loader v2 entry
+  scan publishes it to the server catalog and the client plane renders it from
+  the shared model decoration. The settings model mirrors
+  `TerminalEnvironment.terminal` read-only.
+- The imperative registrations (persisted model, question tool and provider
+  seat, approval handler, controller, SSE) stay in the `terminalBundle` escape
+  hatch because they are not model metadata; each is pushed through
+  `ctx.effect` so disable unwinds it.
 
 ## Invariants
 
@@ -55,6 +72,6 @@ package changes.
 Tests belong to the parent ticket's Tester child and live in the harness
 `tests/unit` and `tests/integration` tree (`common/enforce-test-layout`). They
 load the real `PluginLoaderService` over this package's real `package.json` +
-`dist/bundle.js`, boot a real harness server with the plugin allowlisted, and
+`dist/index.js`, boot a real harness server with the plugin allowlisted, and
 exercise the question and approval round-trips through `/terminal/interactions`.
 Build the plugin (`npm run build:plugins`) before boot.
