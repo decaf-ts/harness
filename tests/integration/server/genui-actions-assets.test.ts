@@ -10,7 +10,7 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
-import { postJson, request, serverUrl } from "./server-support";
+import { postJson, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   GENUI_PLUGIN,

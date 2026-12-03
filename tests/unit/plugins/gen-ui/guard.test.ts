@@ -97,6 +97,41 @@ describe("gen-ui guard: valid and repaired specs", () => {
   });
 });
 
+describe("gen-ui guard: diagram kind default", () => {
+  const diagram = (kind?: string) => ({
+    type: "diagram",
+    ...(kind === undefined ? {} : { kind }),
+    nodes: [{ id: "start", label: "Start" }],
+  });
+
+  it("defaults an omitted diagram kind to flowchart through repair and validation", () => {
+    const raw = { items: [diagram()] };
+
+    expect(validateGenuiSpec(raw).ok).toBe(true);
+
+    const processed = processGenuiSpec(raw);
+    expect(processed.errors).toEqual([]);
+    expect(processed.spec?.items).toHaveLength(1);
+    expect((processed.spec?.items[0] as { kind?: string }).kind).toBe("flowchart");
+    expect(validateGenuiSpec(processed.spec).ok).toBe(true);
+
+    const repaired = repairGenuiSpec(diagram());
+    expect(repaired?.items[0]).toMatchObject({ type: "diagram", kind: "flowchart" });
+  });
+
+  it("still rejects a diagram with a present but invalid kind", () => {
+    const raw = { items: [diagram("definitely-not-a-diagram-kind")] };
+
+    const validation = validateGenuiSpec(raw);
+    expect(validation.ok).toBe(false);
+    expect(validation.errors.some((error) => error.includes("kind must be one of"))).toBe(true);
+
+    const processed = processGenuiSpec(raw);
+    expect(processed.spec?.items).toHaveLength(0);
+    expect(processed.errors.some((error) => error.startsWith("repair dropped"))).toBe(true);
+  });
+});
+
 describe("gen-ui guard: resource limits", () => {
   it("caps total nodes at maxNodes and flags the tail cut as renderable", () => {
     const items = Array.from({ length: GENUI_LIMITS.maxNodes + 50 }, (_, index) => text(`n${index}`));

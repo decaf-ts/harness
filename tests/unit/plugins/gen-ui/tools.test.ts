@@ -88,6 +88,17 @@ describe("validate_dsh_ui tool", () => {
     expect(output.content).not.toContain("repaired_json:");
   });
 
+  it("lists unescaped_backslash among the likely causes of a failed repair", async () => {
+    const tool = new ValidateGenuiTool();
+    const output = await tool.execute({
+      spec: '{"items":[{"type":"text","content":}]}',
+    });
+
+    expect(output.content).toContain("repair=failed");
+    expect(output.content).toContain("likely_causes=");
+    expect(output.content).toContain("unescaped_backslash");
+  });
+
   it("reports a missing body", async () => {
     const tool = new ValidateGenuiTool();
     const output = await tool.execute({ spec: "   " });

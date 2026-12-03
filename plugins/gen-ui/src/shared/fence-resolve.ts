@@ -5,9 +5,9 @@
  * @memberOf module:harness-genui
  */
 
-import { partialRepairGenuiSpec, processGenuiSpec, type GenuiProcessResult } from '../genui/guard.js'
-import { parsePartialGenuiSpec } from '../genui/parse-partial.js'
-import type { GenuiSpec } from '../genui/spec.js'
+import { partialRepairGenuiSpec, processGenuiSpec, type GenuiProcessResult } from './genui/guard.js'
+import { parsePartialGenuiSpec } from './genui/parse-partial.js'
+import type { GenuiSpec } from './genui/spec.js'
 import { completeFenceJson, repairFenceJson } from './fence-repair.js'
 
 /** 控制是否允许采用结构化 JSON 修复的选项。 */
@@ -64,12 +64,13 @@ export function resolveFence(raw: string, options: FenceResolveOptions): FenceRe
   }
   const parsed = parsePartialGenuiSpec(raw)
   let resolution = parsed === null ? unresolvedFence() : resolveParsedFence(parsed)
-  if (resolution.spec !== null) return resolution
+  if (resolution.spec !== null && completed === null) return resolution
 
   const repaired = repairFenceJson(raw)
   if (repaired !== null) {
     const reparsed = parsePartialGenuiSpec(repaired.text)
-    resolution = reparsed === null ? unresolvedFence() : resolveParsedFence(reparsed)
+    const candidate = reparsed === null ? unresolvedFence() : resolveParsedFence(reparsed)
+    if (candidate.spec !== null || resolution.spec === null) resolution = candidate
   }
   if (resolution.spec !== null || !options.settled) return resolution
 

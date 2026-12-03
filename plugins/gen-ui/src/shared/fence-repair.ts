@@ -226,6 +226,14 @@ function quoteCanClose(raw: string, index: number, key: boolean, scopes: JsonSco
   return true
 }
 
+/** True when the `\` at `slash` opens an escape JSON forbids; repairing emits a literal backslash before it. */
+function isInvalidJsonEscape(raw: string, slash: number): boolean {
+  const next = raw[slash + 1]
+  if (next === undefined) return false
+  if (next === 'u') return !/^[0-9a-f]{4}$/i.test(raw.slice(slash + 2, slash + 6))
+  return !'"\\/bfnrt'.includes(next)
+}
+
 /** Both tiers share the same string-aware scan and quote decisions. */
 function scanFenceCandidate(raw: string, complete: boolean, contentQuotes: ReadonlySet<number>): RepairScan {
   let out = ''
@@ -252,7 +260,15 @@ function scanFenceCandidate(raw: string, complete: boolean, contentQuotes: Reado
       continue
     }
     if (inString) {
-      if (ch === '\\') { out += ch; escaped = true; continue }
+      if (ch === '\\') {
+        if (isInvalidJsonEscape(raw, i)) {
+          out += '\\'
+          repairs++
+        }
+        out += ch
+        escaped = true
+        continue
+      }
       if (ch !== '"') { out += ch; continue }
       let next = i + 1
       while (next < raw.length && isJsonSpace(raw[next])) next++

@@ -1,1 +1,1 @@
-export { GENUI_LIMITS } from './limits.js'
+export * from "../../shared/genui/runtime/index.js";

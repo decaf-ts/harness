@@ -3,18 +3,36 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/gen-ui`) porting the
-audit-required capability surface of upstream `@changfenhuang/dsh-genui` 0.16.0
-(SAA-2026 verdict: **CLEAN**, audited HEAD `90c3617`). It teaches the model the
+audit-required capability surface of upstream `@changfenhuang/dsh-genui` 0.17.0
+(SAA-2026 verdict: **CLEAN**, audited HEAD `90c3617`; refreshed 2026-12-02 to
+`28c4509b` by SAA-2194 — additive component kinds remain unported). It teaches the model the
 ```dsh-ui fence language, validates and deterministically repairs specs, ships
 the `genui` skill, exposes the `render_ui` and `validate_dsh_ui` model tools,
 relays rendered-component actions back to the model, and serves the renderer's
-lazy engine bundles. It is loaded through `PluginLoaderService` from the
-`decaf.harness.plugin` manifest and only when the package name is in the plugin
+lazy engine bundles. It is loaded through `PluginLoaderService` from the v2
+`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "genui"`,
+`entry: "./dist/index.js"`) and only when the package name is in the plugin
 allowlist.
+
+## Layout (v2, `shared`-first)
+
+- `src/shared/` — the pure guard/parse/spec runtime (`genui/`), fence helpers,
+  contracts, environment config, errors, and the `@panel`-decorated
+  `GenuiSettings` model. Imported by both the backend and the client.
+- `src/backend/` — prompt sections, the two model tools, the bundled skill
+  provider, the action/asset/fence-feedback services, the `/genui` controller,
+  and the `genuiBundle` registration for the imperative seams.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated model and
+  the pure spec surface so the client contribution plane can resolve
+  `genui.settings` by manifest id.
+- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
+  `prompts.ts`, `genui/`, `fences/`, `tools/`, `skill/`, `services/`, and `http/`
+  are thin re-export shims kept for existing deep-import consumers; new code
+  imports the `shared/`/`backend/` roots directly.
 
 ## Boundaries
 
-- Owns the GenUI guard pipeline (`src/genui/`), fence JSON parse/repair
+- Owns the GenUI guard pipeline (`src/shared/genui/`), fence JSON parse/repair
   (`src/shared/`), the two model tools, the bundled skill provider, the fence
   prompt sections, the turn-boundary repair loop, the action relay, and the
   `/genui` routes.
@@ -56,7 +74,12 @@ parity map in `../../PARITY.md` current when this changes.
 - Every service is a core `@service("harness-genui-…")` class extending
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
-- All failures are `BaseError` subclasses from `src/errors.ts`.
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`.
+- The `@panel({ id: "genui.settings", slot: "sidebar", … })` decorator on
+  `GenuiSettings` is the plugin's client contribution; the loader v2 entry scan
+  publishes it to the server catalog. The `genuiBundle` escape hatch keeps the
+  non-metadata registrations (prompts, tools, skill provider, services,
+  turn-stopping hook, controller) reversible through `ctx.effect`.
 - Config is `Environment.accumulate` under the `genui` group.
 - Pure guard/parse helpers stay framework-free and synchronous so both the
   server and the renderer can use the same output.

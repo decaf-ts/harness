@@ -8,6 +8,7 @@ import {
   normalizeFenceLanguage,
 } from "../../../../plugins/gen-ui/src/shared/fence-language.js";
 import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve.js";
+import { parsePartialGenuiSpec } from "../../../../plugins/gen-ui/src/genui/parse-partial.js";
 import { mergePanelSpecs } from "../../../../plugins/gen-ui/src/shared/panel-merge.js";
 import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
 
@@ -52,6 +53,52 @@ describe("fence JSON repair", () => {
   });
 });
 
+describe("fence JSON repair: JSON-forbidden escapes", () => {
+  it("repairs an invalid single-character escape and keeps the literal backslash", () => {
+    const raw = String.raw`{"items":[{"type":"text","content":"before \q after"}]}`;
+    expect(() => JSON.parse(raw)).toThrow();
+
+    const repaired = repairFenceJson(raw);
+    expect(repaired).not.toBeNull();
+    expect(repaired!.repairs).toBeGreaterThanOrEqual(1);
+    expect(() => JSON.parse(repaired!.text)).not.toThrow();
+    expect(JSON.parse(repaired!.text)).toEqual({
+      items: [text(String.raw`before \q after`)],
+    });
+  });
+
+  it("repairs a malformed \\u escape with fewer than four hex digits", () => {
+    const raw = String.raw`{"items":[{"type":"text","content":"bad \u12"}]}`;
+    expect(() => JSON.parse(raw)).toThrow();
+
+    const repaired = repairFenceJson(raw);
+    expect(repaired).not.toBeNull();
+    expect(repaired!.repairs).toBeGreaterThanOrEqual(1);
+    expect(JSON.parse(repaired!.text)).toEqual({
+      items: [text(String.raw`bad \u12`)],
+    });
+  });
+
+  it("keeps the literal backslash when completing an unterminated escaped string", () => {
+    const raw = String.raw`{"items":[{"type":"text","content":"tail \q`;
+    expect(() => JSON.parse(raw)).toThrow();
+
+    const completed = completeFenceJson(raw);
+    expect(completed).not.toBeNull();
+    expect(completed!.repairs).toBeGreaterThanOrEqual(1);
+    expect(JSON.parse(completed!.text)).toEqual({
+      items: [text(String.raw`tail \q`)],
+    });
+  });
+
+  it("leaves a fully valid escape sequence untouched", () => {
+    const raw = String.raw`{"items":[{"type":"text","content":"line\nbreak"}]}`;
+    expect(() => JSON.parse(raw)).not.toThrow();
+    expect(repairFenceJson(raw)).toBeNull();
+    expect(completeFenceJson(raw)).toBeNull();
+  });
+});
+
 describe("fence language normalization", () => {
   it("accepts dsh-ui in any case and with trailing punctuation", () => {
     expect(isGenuiFenceLanguage("dsh-ui")).toBe(true);
@@ -89,6 +136,19 @@ describe("resolveFence", () => {
     });
     expect(resolution.spec).toBeNull();
     expect(resolution.unconsumedText).toBe(" and then text");
+  });
+
+  it("prefers the repaired whole body over a renderable prefix once settled", () => {
+    const raw = String.raw`{"items":[{"type":"text","content":"first"},{"type":"text","content":"later \q escape"}]}`;
+    expect(parsePartialGenuiSpec(raw)?.items).toHaveLength(1);
+
+    const resolution = resolveFence(raw, { settled: true });
+
+    expect(resolution.unconsumedText).toBeUndefined();
+    expect(resolution.spec?.items).toHaveLength(2);
+    expect(resolution.value).toEqual({
+      items: [text("first"), text(String.raw`later \q escape`)],
+    });
   });
 
   it("returns a null spec for an unreparable body", () => {

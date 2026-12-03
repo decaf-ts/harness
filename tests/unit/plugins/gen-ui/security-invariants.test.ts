@@ -8,6 +8,7 @@ import { processGenuiSpec } from "../../../../plugins/gen-ui/src/genui/guard.js"
 import {
   analyzeSubmissionRegistry,
   isSubmissionMemberAnswered,
+  resolveSubmitState,
 } from "../../../../plugins/gen-ui/src/genui/submission-registry.js";
 import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec.js";
 
@@ -135,6 +136,130 @@ describe("security invariant: secret input fields", () => {
         secretFields: new Set(["token"]),
       })
     ).toBe(false);
+  });
+});
+
+describe("security invariant: grouped multi-select submission members", () => {
+  const choiceSpec = (nodes: unknown[]) => ({ items: nodes }) as GenuiSpec;
+  const emptyState = () => ({
+    answers: {},
+    multiAnswers: {},
+    fields: {},
+    secretFields: new Set<string>(),
+  });
+
+  it("registers an unanswered grouped multi-select as a bounded checkbox member", () => {
+    const { registry, diagnostics } = analyzeSubmissionRegistry(
+      choiceSpec([
+        {
+          type: "choices",
+          group: "pick",
+          mode: "multi",
+          max: 2,
+          items: [{ label: "A" }, { label: "B" }, { label: "C" }],
+        },
+      ])
+    );
+
+    expect(diagnostics).toEqual([]);
+    const member = registry.members.get("pick");
+    expect(member?.kind).toBe("checkbox");
+    if (member?.kind !== "checkbox") throw new Error("expected checkbox member");
+    expect(member.key).toBe("pick");
+    expect([...member.choices.keys()]).toEqual(["A", "B", "C"]);
+    expect(member.limit).toBe(2);
+  });
+
+  it("clamps the limit to the number of available items", () => {
+    const { registry } = analyzeSubmissionRegistry(
+      choiceSpec([
+        {
+          type: "choices",
+          group: "pick",
+          mode: "multi",
+          max: 10,
+          items: [{ label: "A" }, { label: "B" }],
+        },
+      ])
+    );
+
+    const member = registry.members.get("pick");
+    expect(member?.kind).toBe("checkbox");
+    expect(member?.kind === "checkbox" ? member.limit : undefined).toBe(2);
+  });
+
+  it("reports a conflict when two limited members share a key", () => {
+    const { diagnostics } = analyzeSubmissionRegistry(
+      choiceSpec([
+        {
+          type: "choices",
+          group: "pick",
+          mode: "multi",
+          max: 1,
+          items: [{ label: "A" }, { label: "B" }],
+        },
+        {
+          type: "choices",
+          group: "pick",
+          mode: "multi",
+          max: 1,
+          items: [{ label: "C" }, { label: "D" }],
+        },
+      ])
+    );
+
+    expect(diagnostics.some((entry) => entry.includes("conflicts with") && entry.includes("'pick'"))).toBe(true);
+  });
+
+  it("keeps a grouped single-select as a radio member", () => {
+    const { registry } = analyzeSubmissionRegistry(
+      choiceSpec([
+        {
+          type: "choices",
+          group: "one",
+          items: [{ label: "A" }, { label: "B" }],
+        },
+      ])
+    );
+
+    expect(registry.members.get("one")).toMatchObject({
+      kind: "radio",
+      key: "one",
+      options: ["A", "B"],
+    });
+  });
+
+  it("counts an unanswered grouped multi-select through multiAnswers, not answers", () => {
+    const { registry } = analyzeSubmissionRegistry(
+      choiceSpec([
+        {
+          type: "choices",
+          group: "pick",
+          mode: "multi",
+          items: [{ label: "A" }, { label: "B" }],
+        },
+      ])
+    );
+    const member = registry.members.get("pick")!;
+
+    expect(isSubmissionMemberAnswered(member, { ...emptyState(), answers: { pick: "A" } })).toBe(false);
+    expect(isSubmissionMemberAnswered(member, { ...emptyState(), multiAnswers: { pick: ["A"] } })).toBe(true);
+    expect(isSubmissionMemberAnswered(member, { ...emptyState(), multiAnswers: { pick: ["not-a-choice"] } })).toBe(false);
+
+    const unanswered = resolveSubmitState({
+      registry,
+      groups: ["pick"],
+      state: { ...emptyState(), answers: { pick: "A" } },
+    });
+    expect(unanswered.answered).toBe(0);
+    expect(unanswered.total).toBe(1);
+
+    const answered = resolveSubmitState({
+      registry,
+      groups: ["pick"],
+      state: { ...emptyState(), multiAnswers: { pick: ["B"] } },
+    });
+    expect(answered.answered).toBe(1);
   });
 });
 

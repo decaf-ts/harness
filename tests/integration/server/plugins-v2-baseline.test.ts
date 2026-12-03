@@ -51,7 +51,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the five legacy-bundle plugins still activate through loader v2, files contributes its v2 panel, and the rest of the catalog stays empty",
+    "STEP 1 - the four legacy-bundle plugins still activate through loader v2, files and gen-ui each contribute a v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -101,18 +101,33 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        1,
+        2,
         catalog.body.panels.length,
-        "files is the only panel contributor"
+        "files and gen-ui are the only panel contributors"
       );
-      const panel = catalog.body.panels[0];
-      report.assertToBe("files.settings", panel?.id, "files panel id");
-      report.assertToBe("files", panel?.pluginId, "files panel plugin id");
-      report.assertToBe("sidebar", panel?.slot, "files panel slot");
+
+      const filesPanel = catalog.body.panels.find(
+        (entry) => entry.id === "files.settings"
+      );
+      report.assertToBeDefined(filesPanel, "files.settings panel in catalog");
+      report.assertToBe("files", filesPanel?.pluginId, "files panel plugin id");
+      report.assertToBe("sidebar", filesPanel?.slot, "files panel slot");
       report.assertToBe(
         "FilesSettings",
-        panel?.component,
+        filesPanel?.component,
         "files panel component"
+      );
+
+      const genuiPanel = catalog.body.panels.find(
+        (entry) => entry.id === "genui.settings"
+      );
+      report.assertToBeDefined(genuiPanel, "genui.settings panel in catalog");
+      report.assertToBe("genui", genuiPanel?.pluginId, "gen-ui panel plugin id");
+      report.assertToBe("sidebar", genuiPanel?.slot, "gen-ui panel slot");
+      report.assertToBe(
+        "GenuiSettings",
+        genuiPanel?.component,
+        "gen-ui panel component"
       );
 
       await submitReport(reporter, report, {

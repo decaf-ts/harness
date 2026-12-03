@@ -300,27 +300,47 @@ dropping it; (3) reference markers are rewritten onto the request for every
 step rather than appended as one durable `at-file-mention` user message, so the
 durable transcript keeps the user's plain `@path` prose.
 
-### gen-ui (`@decaf-ts/harness-genui`) — dsh-genui 0.16.0
+### gen-ui (`@decaf-ts/harness-genui`) — dsh-genui 0.17.0
 
 - Audit: `SAA-2026` (extension of `SAA-1886`), verdict **CLEAN** with five
   advisory findings (A-1…A-5, all LOW/INFO) and binding port-scope
-  requirements; audited HEAD `90c3617`; capability-surface port only.
-- Source: `plugins/gen-ui/`; package `@decaf-ts/harness-genui`; manifest
-  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+  requirements; audited HEAD `90c3617`; capability-surface port only. Refreshed
+  2026-12-02 (`SAA-2194`) to `28c4509b` (`0.17.0`): five existing-capability
+  fixes were reconciled (invalid-escape fence repair, fence-resolve recovery,
+  `unescaped_backslash` diagnostic cause, optional `diagram.kind` defaulting to
+  `flowchart`, grouped multi-select submission validation); additive component
+  kinds and their client renderers are recorded as unported in §7.
+- Source: `plugins/gen-ui/`; package `@decaf-ts/harness-genui`; v2 manifest
+  `decaf.harness.plugin = { apiVersion: 2, id: "genui", entry: "./dist/index.js" }`
+  with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
+  `skills`, `events`, `assets`. Layout is `shared/` (pure guard/parse/spec
+  runtime, fence helpers, contracts, config, errors, and the decorated
+  `GenuiSettings` model), `backend/` (prompt sections, tools, skill provider,
+  action/asset/fence-feedback services, controller, bundle), and `ui/`
+  (client-facing contribution surface re-exporting the shared model and spec).
+- Contribution: the `@panel({ id: "genui.settings", slot: "sidebar", … })`
+  decorator on `GenuiSettings` replaces manual UI registration and the loader v2
+  entry scan publishes it to the server contribution catalog. The imperative
+  backend registrations (prompt sections, tools, skill provider, services,
+  turn-stopping hook, `/genui` controller) stay in the `genuiBundle` escape
+  hatch because they are not model metadata.
 - Activation posture: allowlist-only, identical to `terminal`, `workflow`, and
   `files`. The client renderer is a separate `for-angular` subpath export
-  (`@decaf-ts/for-angular/gen-ui`), built before the web app consumes it.
+  (`@decaf-ts/for-angular/gen-ui`), built before the web app consumes it. The
+  plugin `ui/` entry re-exports the shared decorated model so the client
+  contribution plane resolves it by manifest id.
 
 | upstream dsh-genui surface | decaf replacement | What replaced what |
 |:--|:--|:--|
-| `src/client/guard.ts` + `genui-runtime/{schema,limits,normalize,diagnostics,value-utils}` + `spec.ts`, `safe-math.ts`, `computed.ts`, `submission-registry.ts`, `table-details.ts`, `walk-spec.ts`, `conditions.ts`, `map-data.ts`, `date-picker.ts`, `file-link.ts` | `src/genui/**` | Ported near-verbatim from the audited commit (security core). Allowlists, limits, deterministic repair, schema/field diagnostics, computed safe-math, and secret-field invariants are unchanged. |
-| `src/shared/{fence-language,fence-repair,fence-resolve,panel-merge}` | `src/shared/**` | Ported near-verbatim: fence label normalization, JSON completion/repair, settled resolution, panel merge. |
-| `src/plugin/tool.ts` (`render_ui`, `validate_dsh_ui`) | `src/tools/genui.tools.ts` | Both tools ported as structural harness tools. `render_ui` returns the repaired spec in `meta.presentationMeta`; the `native_fence_json`/dsh-go emission is dropped. `validate_*` keeps the same `[genui-validation]` protocol, including `validated_json`/`repaired_json`. |
-| `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `src/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
-| `src/plugin/index.ts` prompt sections + skill provider | `src/prompts.ts`, `GenuiSkillProvider` | `genui:fence` and `genui:reference` sections register at order `900/901`; the audited `SKILL.md` ships under `skills/genui` and the provider wins catalog ties with rank `50` (bundled precedence). The async skill-availability swap is simplified to a static quick reference because the decaf prompt section API is synchronous. |
+| `src/client/guard.ts` + `genui-runtime/{schema,limits,normalize,diagnostics,value-utils}` + `spec.ts`, `safe-math.ts`, `computed.ts`, `submission-registry.ts`, `table-details.ts`, `walk-spec.ts`, `conditions.ts`, `map-data.ts`, `date-picker.ts`, `file-link.ts` | `shared/genui/**` | Ported near-verbatim from the audited commit (security core). Allowlists, limits, deterministic repair, schema/field diagnostics, computed safe-math, and secret-field invariants are unchanged. |
+| `src/shared/{fence-language,fence-repair,fence-resolve,panel-merge}` | `shared/fence-*.ts`, `shared/panel-merge.ts` | Ported near-verbatim: fence label normalization, JSON completion/repair, settled resolution, panel merge. |
+| `src/plugin/tool.ts` (`render_ui`, `validate_dsh_ui`) | `backend/tools/genui.tools.ts` | Both tools ported as structural harness tools. `render_ui` returns the repaired spec in `meta.presentationMeta`; the `native_fence_json`/dsh-go emission is dropped. `validate_*` keeps the same `[genui-validation]` protocol, including `validated_json`/`repaired_json`. |
+| `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `backend/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
+| `src/plugin/index.ts` prompt sections + skill provider | `backend/prompts.ts`, `GenuiSkillProvider` | `genui:fence` and `genui:reference` sections register at order `900/901`; the audited `SKILL.md` ships under `skills/genui` and the provider wins catalog ties with rank `50` (bundled precedence). The async skill-availability swap is simplified to a static quick reference because the decaf prompt section API is synchronous. |
 | `src/plugin/index.ts` asset route | `GenuiAssetService` + `GenuiController` (`GET /genui/assets/:file`) | Flat-name regex, ETag/`If-None-Match`, versioned immutable cache, explicit content type; adds `X-Content-Type-Options: nosniff` (A-2). |
 | Action loop (`client/index.tsx` conversation send, panel relay) | `GenuiActionService` + `GenuiController` (`POST /genui/actions`) | One server-side intake validates the request, checks the session, appends `genui/action` with plugin provenance, and enqueues `[genui-action]` through `SessionsApiService.sendMessage` — the same serialized seam as the composer. The 16 KiB payload cap and JSON-only shape bound the channel (A-5). |
-| `src/client/i18n/{en,zh,runtime}` | `src/genui/i18n/**` | Ported for the server-side computed-text lookup; the Angular renderer owns the browser i18n binding. |
+| `src/client/i18n/{en,zh,runtime}` | `shared/genui/i18n/**` | Ported for the server-side computed-text lookup; the Angular renderer owns the browser i18n binding. |
+| Host-side plugin index registration (`src/plugin/index.ts`) | `shared/models/genui-settings.model.ts` (`@panel` contribution) + `backend/bundle.ts` (`genuiBundle` escape hatch) | The plugin now exposes a decorator-driven `genui.settings` panel for the sidebar through loader v2, while the capability registrations that are not model metadata remain in the imperative bundle. |
 | dsh-go native projection, standalone artifact export, gallery/demo/site, achievements, installers/e2e/acceptance scripts | **Dropped** | Explicitly excluded by SAA-2026; each is an entire second surface with no decaf counterpart, and dropping them removes A-3/A-4 exposure wholesale. |
 
 Mandatory security requirements carried by the port: A-1
