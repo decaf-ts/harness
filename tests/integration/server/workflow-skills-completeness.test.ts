@@ -43,12 +43,19 @@ const BUNDLED_TREES = [
 const BUNDLED_SKILL_COUNT = 66;
 
 /**
- * Skills contributed by the base harness bundle (deliverable 5 of SAA-2097),
- * not by the workflow plugin. They ship in the top-level `skills/` tree and are
- * merged into the same catalog, so they must be asserted separately from the
- * workflow-owned 66 and must not be mistaken for unexpected entries.
+ * Creator skills contributed by the base harness bundle (SAA-2210 phase 9),
+ * not by the workflow plugin. They ship as real directories in the top-level
+ * `skills/` tree and are merged into the same catalog, so they must be asserted
+ * separately from the workflow-owned 66 and must not be mistaken for unexpected
+ * entries.
  */
-const BASE_BUNDLED_SKILLS = ["harness-plugin-creator"] as const;
+const BASE_BUNDLED_SKILLS = [
+  "creator-mode",
+  "harness-plugin-publish",
+  "harness-provider",
+  "harness-theme",
+  "harness-ui-contrib",
+] as const;
 
 const REMOVED_SKILLS = ["make-bot-ui", "agent-browser"] as const;
 
@@ -129,7 +136,7 @@ describe("harness server integration: workflow skill catalog completeness", () =
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the merged catalog is exactly the 66 workflow bundled SKILL.md entries plus the base harness-plugin-creator skill, and the removed skills stay gone",
+    "STEP 1 - the merged catalog is exactly the 66 workflow bundled SKILL.md entries plus the five base creator skills, and the removed skills stay gone",
     async () => {
       const report = newReport();
       const skills = await libService<{

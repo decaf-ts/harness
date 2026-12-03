@@ -31,6 +31,11 @@
 
 # `npm run harness:skills` output: links to the vendored with-ai artifact.
 # The pinned tarball under /tools/vendor is tracked; its extraction is not.
+# First-party creator skills are real tracked directories.
 /skills/*
-!/skills/harness-plugin-creator/
+!/skills/harness-ui-contrib/
+!/skills/harness-provider/
+!/skills/harness-theme/
+!/skills/harness-plugin-publish/
+!/skills/creator-mode/
 /tools/vendor/with-ai/

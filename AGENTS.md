@@ -63,9 +63,24 @@ at their discretion.
 
 ## Skills setup (with-ai)
 
-Creator-mode skills come from a pinned `@decaf-ts/with-ai` artifact, not a
-mutable global install.
+Decaf-ts reference skills come from a pinned `@decaf-ts/with-ai` artifact, not a
+mutable global install. The first-party creator skills are real tracked
+directories under `skills/`; the vendored links are generated and git-ignored.
 
+- **Creator skills (tracked, first-party):**
+
+  | Skill | Use |
+  |:--|:--|
+  | `harness-ui-contrib` | `@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@uion` metadata, slot vocabulary, contribution templates |
+  | `harness-provider` | `@llmProvider` recipe, models/settings, key sourcing |
+  | `harness-theme` | scoped plugin stylesheets and token rules |
+  | `harness-plugin-publish` | scaffold, build, test, install, enable, update, publish |
+  | `creator-mode` | the composite request -> metadata -> install -> enable -> verify loop with per-step token budgets |
+
+  These are served by the base bundle's `BundledSkillProvider`
+  (`harness-bundled`, rank 50, read-only) from `skills/`, alongside the
+  vendored `with-ai` links. The base provider scans top-level real directories
+  only; it follows none of the generated symlinks.
 - **Command:** `npm run harness:skills` (from `harness/`). It is idempotent and
   safe to re-run.
 - **Vendored artifact:** `tools/vendor/decaf-ts-with-ai-2.11.0.tgz`
@@ -74,8 +89,8 @@ mutable global install.
   every `@decaf-ts/*` import from `harness/node_modules` (no extra dependency
   install), decrypts the packaged `dist/content` into
   `tools/vendor/with-ai/.decrypted/content`, and symlinks each skill into
-  `harness/skills`. `skills/harness-plugin-creator/` stays a real tracked
-  directory; the generated links are git-ignored.
+  `harness/skills`. Only the five creator skill directories above are tracked;
+  every generated link is git-ignored.
 - **Password source:** `harness/.with-ai` (git-ignored, never committed), or
   `ENCRYPTION_KEY` / `CRYPTO__ENCRYPTION_KEY` in the environment. The script
   passes the value to the installer and never logs it.

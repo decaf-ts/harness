@@ -87,7 +87,7 @@ those live in `src/core`. Current state only; no changelog.
 ## Profiles, bundles, and plugins
 
 - Built-in bundles: `base` (built-in tools, the skills filesystem provider and
-  `skill` tool, the bundled `harness-plugin-creator` skill provider, the skill
+  `skill` tool, the bundled creator-skill provider, the skill
   catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt
   tool schemas, workspace/guard/source sections, agent limit) and `web-app`
   (enables the SSE bridge and adds the web prompt section). Profiles: `base`,
