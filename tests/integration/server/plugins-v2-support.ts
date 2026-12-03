@@ -14,13 +14,13 @@ export const EXISTING_PLUGINS = [
 ];
 
 /**
- * The four first-party plugins that still activate through legacy bundles.
- * `@decaf-ts/harness-files` moved to plugin API v2 in phase 5a (SAA-2210) and
- * `@decaf-ts/harness-genui` moved in phase 5b (SAA-2223); both are asserted
- * separately.
+ * The three first-party plugins that still activate through legacy bundles.
+ * `@decaf-ts/harness-files` moved to plugin API v2 in phase 5a (SAA-2210),
+ * `@decaf-ts/harness-genui` moved in phase 5b (SAA-2223), and
+ * `@decaf-ts/harness-memory` moved in phase 5c (SAA-2224); those three are
+ * asserted separately.
  */
 export const LEGACY_BUNDLE_PLUGINS = [
-  "@decaf-ts/harness-memory",
   "@decaf-ts/harness-modlens",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
@@ -31,6 +31,9 @@ export const FILES_PLUGIN = "@decaf-ts/harness-files";
 
 /** The gen-ui plugin package now on plugin API v2 (phase 5b of SAA-2223). */
 export const GENUI_PLUGIN = "@decaf-ts/harness-genui";
+
+/** The memory plugin package now on plugin API v2 (phase 5c of SAA-2224). */
+export const MEMORY_PLUGIN = "@decaf-ts/harness-memory";
 
 /** v2 decorator + definePlugin fixture (no legacy `bundles` field). */
 export const CATALOG_FIXTURE = "harness-catalog-fixture";

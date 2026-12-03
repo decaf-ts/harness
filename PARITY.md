@@ -352,21 +352,37 @@ with the gallery. One residual: the decaf harness has no generic subagent
 marker on a session, so the repair loop cannot exclude child sessions by
 identity; it still bounds every session with the same caps.
 
-### memory (`@decaf-ts/harness-memory`) — dsh-mnemon 0.5.48
+### memory (`@decaf-ts/harness-memory`) — dsh-mnemon 0.5.59
 
 - Audit: `SAA-2049` (extension of `SAA-1886`), verdict **CLEAN** at vendored HEAD
   `341968ba`, capability-surface port only. Required functionality: layered
   memory, provider registry + local provider, View/Route/Action receipts,
   prompt assembly, skills read path, and the default-three-tier strategy.
-- Source: `plugins/memory/`; package `@decaf-ts/harness-memory`; manifest
-  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+  Refreshed 2026-12-02 (`SAA-2194`) to `acbd5b6b` (`0.5.59`); see §7 — the
+  delta is add-only (BM25 recall, snapshot compaction, localized-text locales)
+  and host snapshot-history/lifecycle machinery, so the ported capability
+  surface is unchanged.
+- Source: `plugins/memory/`; package `@decaf-ts/harness-memory`; v2 manifest
+  `decaf.harness.plugin = { apiVersion: 2, id: "memory", entry: "./dist/index.js" }`
+  with capabilities `panels`, `models`, `tools`, `services`, `skills`,
+  `events`. Layout is `shared/` (pure contracts/defaults/errors/config and the
+  decorated `MemoryEntry` + `MemorySettings` models), `backend/` (services,
+  provider registry, local provider, strategy, tools, skill provider, bundle),
+  and `ui/` (client-facing re-export of the shared models).
+- Contribution: the `@panel({ id: "memory.settings", slot: "sidebar", … })`
+  decorator on `MemorySettings` replaces manual UI registration and the loader
+  v2 entry scan publishes it to the server contribution catalog; `MemoryEntry`
+  persists via `harness_memory_entries` and carries the shared renderer
+  metadata. The imperative backend registrations (model, provider, View and
+  snapshot config, prompt sections, `agent/pre-step`, tools, skill provider)
+  stay in the `memoryBundle` escape hatch because they are not model metadata.
 - Activation posture: allowlist-only, identical to the other plugins.
 
 | upstream dsh-mnemon surface | decaf replacement | What replaced what |
 |:--|:--|:--|
 | Runtime Source (`source-runtime`: `USER.md`/`MEMORY.md`, add/replace/remove, importance, branch scopes, exact-snapshot grants) | `LayeredMemoryService` working layer + `MemoryEntry` model projection | Working memory is in-process per session (no disk write); the same add/replace/remove semantics, targets, importance ordering and exact-snapshot reads are preserved. Branch scopes are stored and validated but branch projection is not selected at read time. |
 | Memory Spaces persistence for project and cross-session records | `MemoryEntry` (`harness_memory_entries`) persisted through decaf `ModelService` over the configured adapter | Real fs/RAM/CouchDB persistence replaces the Mnemon pack store; one row per entry, JSON-safe fields, exact revision counters. |
-| Provider registry + `dsh-mnemon-provider-mnemon-native` descriptor/driver | `MemoryProviderRegistryService` (`harness-memory-providers`) + `providers/local.ts` | The audited local provider is the only shipped provider. The registry contract keeps descriptors, capabilities, source roles, secret-field metadata (values never stored) and reversible registration, so a future provider can be added without a schema change. The nine cloud providers are **dropped**. |
+| Provider registry + `dsh-mnemon-provider-mnemon-native` descriptor/driver | `MemoryProviderRegistryService` (`harness-memory-providers`) + `backend/providers/local.ts` | The audited local provider is the only shipped provider. The registry contract keeps descriptors, capabilities, source roles, secret-field metadata (values never stored) and reversible registration, so a future provider can be added without a schema change. The nine cloud providers are **dropped**. |
 | `default-three-tier` strategy (working eager, narrative/durable routed) | `DEFAULT_THREE_TIER_STRATEGY` + `MemoryStrategyService` (`harness-memory-strategies`) | Same role selection, one source per role, 90/5/5 projection split, route/action filtering, deterministic composition. Strategies are reversible registrations; `default-three-tier` is always available. |
 | Composable View safety envelope (`ComposableMemoryView`, read grants, route/action manifests, receipts, budgets) | `MemoryViewService` (`harness-memory-views`) | Views are composed per turn, digested, pinned to the session, and only offered ids execute. Read grants stay host-side and are never model-rendered. Receipts must report `completion: committed` with a timestamp or the action fails closed. |
 | `mnemon_view_route` / `mnemon_view_action` tools | `MemoryViewRouteTool` / `MemoryViewActionTool` | Same exact-id enforcement and model-facing protocol text. The write tool is `requiresApproval: true` (`SAA-2049` R1), so the harness guard approves every memory write. |

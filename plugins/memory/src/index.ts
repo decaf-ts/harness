@@ -17,19 +17,5 @@
  * only when its receipt proves it.
  * @category Plugins
  */
-export * from "./bundle.js";
-export * from "./config.js";
-export * from "./contracts.js";
-export * from "./defaults.js";
-export * from "./errors.js";
-export * from "./models/memory-entry.model.js";
-export * from "./providers/local.js";
-export * from "./services/LayeredMemoryService.js";
-export * from "./services/MemoryProviderRegistryService.js";
-export * from "./services/MemorySnapshotService.js";
-export * from "./services/MemoryStrategyService.js";
-export * from "./services/MemoryViewService.js";
-export * from "./skill/MemorySkillProvider.js";
-export * from "./strategies/default-three-tier.js";
-export * from "./tools/view-action.tool.js";
-export * from "./tools/view-route.tool.js";
+export * from "./shared/index.js";
+export * from "./backend/index.js";

@@ -14,6 +14,7 @@ import { bootHarnessFromLib } from "./terminal-server-support";
 import {
   EXISTING_PLUGINS,
   LEGACY_BUNDLE_PLUGINS,
+  MEMORY_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
 
@@ -51,7 +52,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the four legacy-bundle plugins still activate through loader v2, files and gen-ui each contribute a v2 panel, and the rest of the catalog stays empty",
+    "STEP 1 - the three legacy-bundle plugins still activate through loader v2, files, gen-ui and memory each contribute a v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -101,9 +102,9 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        2,
+        3,
         catalog.body.panels.length,
-        "files and gen-ui are the only panel contributors"
+        "files, gen-ui and memory are the only panel contributors"
       );
 
       const filesPanel = catalog.body.panels.find(
@@ -128,6 +129,33 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "GenuiSettings",
         genuiPanel?.component,
         "gen-ui panel component"
+      );
+
+      const memoryPanel = catalog.body.panels.find(
+        (entry) => entry.id === "memory.settings"
+      );
+      report.assertToBeDefined(memoryPanel, "memory.settings panel in catalog");
+      report.assertToBe(
+        "memory",
+        memoryPanel?.pluginId,
+        "memory panel plugin id"
+      );
+      report.assertToBe("sidebar", memoryPanel?.slot, "memory panel slot");
+      report.assertToBe(
+        "MemorySettings",
+        memoryPanel?.component,
+        "memory panel component"
+      );
+
+      const memoryStatus = statuses.find(
+        (entry) => entry.name === MEMORY_PLUGIN
+      );
+      report.assertToBeDefined(memoryStatus, "memory plugin discovered");
+      report.assertToBe(true, memoryStatus?.enabled, "memory plugin enabled");
+      report.assertToEqual(
+        ["memory"],
+        memoryStatus?.bundles,
+        "memory bundle resolved"
       );
 
       await submitReport(reporter, report, {

@@ -3,13 +3,32 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/memory`) porting the
-audit-required capability surface of upstream `dsh-mnemon` 0.5.48 (SAA-2049
-verdict: CLEAN). It provides composable, view-based context: layered working,
+audit-required capability surface of upstream `dsh-mnemon` 0.5.59 (SAA-2049
+verdict: CLEAN, audited HEAD `341968ba`; refreshed 2026-12-02 to `acbd5b6b` by
+SAA-2194). It provides composable, view-based context: layered working,
 project and cross-session memory, a reversible memory-provider registry, the
 View/Route/Action protocol with receipts, prompt assembly, and memory-backed
-skills. It is loaded through `PluginLoaderService` from the
-`decaf.harness.plugin` manifest and only when the package name is in the plugin
+skills. It is loaded through `PluginLoaderService` from the v2
+`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "memory"`,
+`entry: "./dist/index.js"`) and only when the package name is in the plugin
 allowlist.
+
+## Layout (v2, `shared`-first)
+
+- `src/shared/` — the pure contracts, defaults, errors and environment config,
+  plus the decorated `MemoryEntry` (persisted) and `MemorySettings` (`@panel`)
+  models. Imported by both the backend and the client.
+- `src/backend/` — the layered memory services, provider registry, local
+  provider, default-three-tier strategy, snapshot/View rendering, the two model
+  tools, the memory-backed skill provider, and the `memoryBundle` registration
+  for the imperative seams.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated models
+  so the client contribution plane can resolve `memory.settings` and the entry
+  model by manifest id.
+- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `defaults.ts`,
+  `errors.ts`, `models/`, `providers/`, `services/`, `skill/`, `strategies/`,
+  and `tools/` are thin re-export shims kept for existing deep-import
+  consumers; new code imports the `shared/`/`backend/` roots directly.
 
 ## Boundaries
 
@@ -52,9 +71,16 @@ allowlist.
 - Every service is a core `@service("harness-memory-…")` class extending
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
-- All failures are `BaseError` subclasses from `src/errors.ts`.
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`.
 - `MemoryEntry` uses `@pk()` alone; every other field is `@prop()`, and the
   array-typed `branches` field also carries `@list([String])`.
+- The `@panel({ id: "memory.settings", slot: "sidebar", … })` decorator on
+  `MemorySettings` is the plugin's client contribution; the loader v2 entry
+  scan publishes it to the server catalog. `MemoryEntry` carries the additive
+  `@uimodel`/`@uielement` metadata the shared model renderer consumes. The
+  `memoryBundle` escape hatch keeps the non-metadata registrations (model,
+  provider, View/snapshot config, prompt sections, `agent/pre-step`,
+  tools, skill provider) reversible through `ctx.effect`.
 - Config is `Environment.accumulate` under the `memory` group
   (`MEMORY__VIEW__MAX_PROJECTION_CHARACTERS`, `MEMORY__SNAPSHOT__ENABLED`, …).
 
