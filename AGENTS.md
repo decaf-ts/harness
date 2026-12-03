@@ -124,7 +124,7 @@ src/
     agent/     Agent model + turn/step loop
     skills/    skill registry and filesystem provider
     errors.ts  harness BaseError hierarchy
-  plugins/     plugin manifest types, loader, built-in bundles
+  plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
   server/      for-nest module, controllers, SSE bridge, env, bootstrap
   client/      for-angular app shell, transport, theme tokens
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)

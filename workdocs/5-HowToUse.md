@@ -57,6 +57,9 @@ cd src/client
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
+| `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six shipped plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
+| `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
+| `harness:skills` | Installs the vendored `@decaf-ts/with-ai` skills into `skills/` (idempotent; see [Skills](#skills)) |
 | `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
 | `lint` / `lint-fix` | ESLint over the module |
 | `docs` | Generated API documentation (`build-scripts --docs`) |
@@ -342,7 +345,7 @@ curl -X POST http://127.0.0.1:3080/skills/release-checklist
 
 ## Plugins
 
-A harness plugin is an npm package whose `package.json` declares bundle entrypoints:
+A harness plugin is an npm package whose `package.json` declares a `decaf.harness.plugin` manifest:
 
 ```json
 {
@@ -352,14 +355,17 @@ A harness plugin is an npm package whose `package.json` declares bundle entrypoi
   "decaf": {
     "harness": {
       "plugin": {
-        "bundles": ["./bundle.mjs"]
+        "apiVersion": 2,
+        "id": "my-plugin",
+        "capabilities": ["panels", "tools"],
+        "entry": "./dist/index.js"
       }
     }
   }
 }
 ```
 
-Entry points are package-relative specifiers or absolute paths. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins`, resolves each entrypoint, and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
+The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` is the scan target: the loader resolves it from the plugin directory and imports it through `ObjectLoader` (`@decaf-ts/integrations-loader`). The scan collects decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale` from `@decaf-ts/ui-decorators/plugin`, `@llmProvider` from `@decaf-ts/harness`), the plugin definitions, and any exported `{ name, register }` bundle objects (as a `bundles` array, a default export, or named exports). The collected metadata registers through the `ContributionRegistry` and is served at `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames; `capabilities` and `dependsOn` are recorded on the plugin status (`dependsOn` is informational). The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins` and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
 
 Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
 

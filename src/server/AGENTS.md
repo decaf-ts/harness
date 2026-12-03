@@ -22,7 +22,7 @@ those live in `src/core`. Current state only; no changelog.
 | `controllers/sessions.controller.ts` | `POST /sessions`, `GET /sessions`, `GET /sessions/:id`, `GET /sessions/:id/events`, `POST /sessions/:id/messages`. |
 | `controllers/settings.controller.ts` | `GET /settings`, `PUT /settings`. |
 | `controllers/skills.controller.ts` | `GET /skills`, `POST /skills/:name` (load, or save when `content` is supplied). |
-| `controllers/plugins.controller.ts` | `GET /plugins`, `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. Plugin self-management (install/remove/update) is tool-only — the approval-gated `harness_plugins` tool — and has no REST route. |
+| `controllers/plugins.controller.ts` | `GET /plugins`, `GET /plugins/ui-contributions` (revisioned client-plane contribution catalog with the served `catalogRevision` short-circuit), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. Plugin self-management (install/remove/update) is tool-only — the approval-gated `harness_plugins` tool — and has no REST route. |
 | `controllers/events.controller.ts` | `GET /sse/events/stream` and `GET /events/stream` as SSE, with optional `?sessionId=` filter. |
 
 ## Transport security

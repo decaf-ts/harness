@@ -1,42 +1,66 @@
 # AGENTS.md — `src/plugins`
 
-Plugin subsystem of the harness: the manifest contract, the loader, and the
-built-in profile bundles. A harness plugin is an npm package whose
-`package.json` declares `decaf.harness.plugin.bundles`; this module owns the
-manifest types, discovery, allowlist-gated activation, and reverse unwinding.
-User-facing usage examples live in `workdocs/5-HowToUse.md` §Plugins; the
-upstream→decaf admission mapping lives in `PARITY.md` §1.
+Plugin subsystem of the harness: the manifest contract, the loader, the
+built-in profile bundles, and the server contribution catalog. A harness plugin
+is an npm package whose `package.json` declares a `decaf.harness.plugin`
+manifest (v2: `apiVersion: 2`, `id`, `entry`, `capabilities`; the v1 `bundles`
+entrypoint list stays supported as the escape hatch); this module owns the
+manifest types, the v2 entry scan, discovery, allowlist-gated activation, and
+reverse unwinding. User-facing usage examples live in `workdocs/5-HowToUse.md`
+§Plugins; the upstream→decaf admission mapping lives in `PARITY.md` §1.
 
 ## Module map
 
 | Path | Responsibility |
 |:--|:--|
-| `types.ts` | `HarnessPluginManifest` (`decaf.harness.plugin.bundles`), `BundleContext`, `HarnessBundle`, `HarnessProfile`, `InstalledPlugin`, `PluginStatus`, `PLUGIN_TRUST_MODEL` (`"process"`), `BUNDLE_CONTEXT_SERVICE_KEYS`, and the `isHarnessBundle`/`isHarnessProfile` guards. |
-| `PluginLoaderService.ts` | Decaf service `harness-plugins`. Disk discovery, manifest validation, `ObjectLoader` bundle resolution, allowlist-gated activation, per-effect collection, reverse unwind on disable, `PluginStatus` reporting, and model-facing self-management: `install` (npm spec or local directory, staged placement under the install root, manifest re-validation, rollback), `remove` (disable-then-remove; built-ins refused), and `update` (reinstall preserving the enable state). |
+| `types.ts` | `HarnessPluginManifest` (v2 `apiVersion`/`id`/`entry`/`capabilities`/`dependsOn` plus the v1 `bundles` list), `BundleContext`, `HarnessBundle`, `HarnessProfile`, `InstalledPlugin`, `PluginStatus`, `PLUGIN_TRUST_MODEL` (`"process"`), `BUNDLE_CONTEXT_SERVICE_KEYS`, and the `isHarnessBundle`/`isHarnessProfile` guards. |
+| `PluginLoaderService.ts` | Decaf service `harness-plugins`. Disk discovery, manifest validation, `ObjectLoader` bundle resolution, the v2 entry scan (decorator contributions, definitions, `@llmProvider` exports, allowlist-gated activation, per-effect collection, reverse unwind on disable, `PluginStatus` reporting, and model-facing self-management: `install` (npm spec or local directory, staged placement under the install root, manifest re-validation, rollback), `remove` (disable-then-remove; built-ins refused), and `update` (reinstall preserving the enable state). |
+| `contributions/` | Server plane of the v2 plugin API: `ContributionRegistry` (revisioned catalog served by `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames) and the entry-scan helpers (`collectModuleContributions`, `collectLlmProviderContributions`) that turn `@panel`/`@page`/`@flow`/`@theme`/`@locale` (from `@decaf-ts/ui-decorators/plugin`) and `@llmProvider` (from `@decaf-ts/harness`) metadata into reversible catalog registrations. |
 | `tools/harness-plugins.tool.ts` | Approval-gated model tool `harness_plugins` exposing the six loader actions (`list`/`enable`/`disable`/`install`/`remove`/`update`); `requiresApproval` on every call because enable/install are trust-boundary changes. |
 | `tools/harness-inspect.tool.ts` | Read-only model tool `harness_inspect`: registered capabilities, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. |
 | `builtin/` | First-party profile bundles (`base`, `web-app`, profiles) registered through the same `BundleContext` as plugin bundles. |
 
 ## Plugin manifest
 
-One field, `bundles`:
+V2 is the standard (`apiVersion: 2`; no legacy fields required):
 
 ```json
 {
-  "decaf": { "harness": { "plugin": { "bundles": ["./dist/bundle.js"] } } }
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": 2,
+        "id": "my-plugin",
+        "capabilities": ["panels", "tools"],
+        "entry": "./dist/index.js"
+      }
+    }
+  }
 }
 ```
 
-- Entries are package-relative specifiers or absolute paths, resolved from the
-  plugin directory with `require.resolve` and imported through
-  `integrations-loader`'s `ObjectLoader`.
-- Each entrypoint module must export one or more `{ name, register }` bundle
-  objects — as a `bundles` array, a default export, or named exports
-  (`collectBundles` accepts all three).
-- A manifest declares capability only. Activation is allowlist-only:
-  `plugins.enabled` / `plugins.disabled` (config or the `harness.patch.json`
-  patch overlay; `disabled` wins). A discovered, non-allowlisted plugin stays
-  inactive until `enable()` or `POST /plugins/:id/enable`.
+- `entry` is the v2 scan target: the loader resolves it from the plugin
+  directory with `require.resolve` and imports it through
+  `integrations-loader`'s `ObjectLoader`. The scan collects decorator
+  contributions from `@panel`/`@page`/`@flow`/`@theme`/`@locale`
+  (`@decaf-ts/ui-decorators/plugin`) and `@llmProvider` (`@decaf-ts/harness`),
+  the plugin definitions, and any exported `{ name, register }` bundle objects —
+  as a `bundles` array, a default export, or named exports
+  (`collectBundles` accepts all three). The collected metadata registers
+  through the `ContributionRegistry` and is published at
+  `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames; disabling
+  the plugin removes it on the next catalog revision.
+- `capabilities` and `dependsOn` are recorded on the plugin status; `dependsOn`
+  is informational. A manifest declares capability only. Activation is
+  allowlist-only: `plugins.enabled` / `plugins.disabled` (config or the
+  `harness.patch.json` patch overlay; `disabled` wins). A discovered,
+  non-allowlisted plugin stays inactive until `enable()` or
+  `POST /plugins/:id/enable`.
+- The v1 `bundles` field stays supported: package-relative specifiers or
+  absolute paths, each imported through `ObjectLoader`, each exporting one or
+  more `{ name, register }` bundle objects. It is the imperative escape hatch
+  for registrations that are not model metadata; a v2 manifest may also export
+  the same bundle objects directly from `entry`.
 
 ## BundleContext contract
 
@@ -60,6 +84,9 @@ collector:
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |
 | `registerController(c)` | — | optional: mount a plugin Nest controller before the Nest module is built |
 | `registerModel(M)` | — | register a persisted model with the active adapter flavour so the server generates its REST routes (models must register before the module is built) |
+| `registerPanel(c)` / `registerPage(c)` / `registerFlowStep(c)` | — | optional: register client-plane panel/page/flow-step contributions through the revisioned `ContributionRegistry` (the v2 entry scan reaches the same paths from `@panel`/`@page`/`@flow` metadata) |
+| `registerTheme(c)` / `registerLocaleNamespace(c)` | — | optional: register a plugin stylesheet theme and a locale namespace (`@theme`/`@locale` metadata reaches the same paths) |
+| `contributions` | — | optional: the server-plane `ContributionRegistry` when the loader mounted the catalog (`pluginId` and `apiVersion` carry the manifest id and negotiated version) |
 | `registerLlmProvider(c)` | — | optional: register an LLM provider/model contribution with `LlmSelector` and the revisioned provider catalog; v2 entry modules can instead decorate a service class with `@llmProvider({ id, models })` |
 | `effect(disposer)` | — | collect a reversible effect |
 

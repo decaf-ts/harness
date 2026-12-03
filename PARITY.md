@@ -31,7 +31,7 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 | Cordis/upstream concept | decaf replacement | Notes |
 |:--|:--|:--|
 | Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.harness.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
-| Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.harness.plugin.bundles` + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
+| Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.harness.plugin` manifest (v2 `apiVersion`/`id`/`entry`, v1 `bundles`) + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
 | Context = service repository; capability via `ctx.<key>` (`ctx.tools`, `ctx.llm`, …) | `HarnessRegistry` capability locator + core `@service("<key>")` wiring | `src/core/registry/HarnessRegistry.ts`; service keys in `src/core/AGENTS.md` |
 | Declarative `inject` dependency resolution | Explicit boot order: adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest (plan §4) | `src/server/bootstrap.ts` |
 | Typed events with five dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/`bail`) | `EventBus` with the same five modes, reversible `register(...)` disposers, `observable(event)` live stream | `src/core/events/EventBus.ts` (plan §3.1); event vocabulary mirrors upstream (`turn/start`, `step/start`, `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*`, `session/event`, …) |
@@ -40,13 +40,25 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 | Isolated realms / per-plugin contexts (client `script-realm`, `script-realm-iframe`) | **Dropped** — one shared service graph; the OS process is the trust boundary | plan §0.4; trust model in `src/server/AGENTS.md` |
 | `core/scope` per-agent isolated scopes | **Dropped** in the phase-1 port — single registry scope | plan §3.2 anticipated an `AgentScope` wrapper; not shipped |
 
-The decaf plugin manifest is a single field; entrypoint resolution and the
+The v2 plugin manifest (`apiVersion: 2` plus a stable `id` and an `entry`
+module) is the standard; the v1 `bundles` field stays supported as the imperative
+escape hatch. Entrypoint resolution, the decorator-contribution scan, and the
 bundle export shapes are specified in `workdocs/5-HowToUse.md` §Plugins and the
 developer guide in `src/plugins/AGENTS.md`:
 
 | Manifest field | Type | Meaning |
 |:--|:--|:--|
-| `decaf.harness.plugin.bundles` | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
+| `decaf.harness.plugin.apiVersion` | `number` | `2` — switches the loader to the v2 entry-scan path. |
+| `decaf.harness.plugin.id` | `string` | Stable plugin id; the contribution catalog and the bundle-context `pluginId` use it. |
+| `decaf.harness.plugin.entry` | `string` | The entry module whose exports are scanned for decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@llmProvider`), plugin definitions, and `{ name, register }` bundle exports; defaults to the package `main`/`exports` root when omitted. |
+| `decaf.harness.plugin.capabilities` | `string[]` | Declared capability set, recorded on the plugin status; informational. |
+| `decaf.harness.plugin.dependsOn` | `Record<string, string>` | Dependency ranges keyed by plugin id. |
+| `decaf.harness.plugin.bundles` (v1) | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A v2 manifest may omit it and declare only `entry`. A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
+
+The loader v2 scan registers the collected contributions through the server
+`ContributionRegistry` and publishes the revisioned client-plane catalog at
+`GET /plugins/ui-contributions` (SSE channel `plugin.catalog`); §4.1 records
+each ported plugin's decorator contribution.
 
 Session persistence and the LLM seam are replaced at the same level:
 
