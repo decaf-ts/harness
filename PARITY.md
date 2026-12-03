@@ -230,12 +230,26 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 | `workspaces`, `command-trees`, `settings-sections`, `scenes`, `plugin-host`, `extensions` | **Dropped** | Not required by the audit inventory; the decaf harness owns those seams where needed. |
 | Ink screens/components/themes, self-updater (A-1), Windows installer/notify helper, migration adapters (A-4), Claude/Codex backends, usage stats, branding, IDE channel | **Dropped** | Out of the audited capability surface; the decaf UI is for-angular and the harness owns its LLM seam. |
 
-### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.5.0
+### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.6.0-rc.2
 
 - Audit: `SAA-1886`, verdict **CLEAN with one mandatory exclusion**, audited
-  commit `0d26fc4c`; capability-surface port only.
-- Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; manifest
-  `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`.
+  commit `0d26fc4c`; capability-surface port only. Refreshed 2026-12-02
+  (`SAA-2194`) to `dbf27e87` (`0.6.0-rc.2`); see §7 — the delta is upstream
+  host-API/packaging and a skill-set restructure, so the ported code surface is
+  unchanged and bundled skill content remains at the audited commit.
+- Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; v2 manifest
+  `decaf.harness.plugin = { apiVersion: 2, id: "workflow", entry: "./dist/index.js" }`
+  with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
+  `skills`, `events`. Layout is `shared/` (decorated role, preference and
+  settings models, role/route contracts, config, context helper, errors),
+  `backend/` (skill provider, services, tools, controller, bundle) and `ui/`
+  (client-facing model re-exports). Root files are thin re-export shims.
+- Contribution: the `@panel({ id: "workflow.settings", slot: "sidebar", … })`
+  decorator on `WorkflowSettings` replaces manual UI registration and the loader
+  v2 entry scan publishes it to the server contribution catalog; it mirrors the
+  read-only environment config. The persisted models, three skill providers,
+  tools, read-only guard, poteto prompt section, controller and SSE surface
+  remain imperative registrations in the `workflowBundle` escape hatch.
 - Activation posture: allowlist-only, identical to `terminal` — discovery never
   activates; `plugins.enabled` must name `@decaf-ts/harness-workflow` (or an
   operator enables it live), and `plugins.disabled` wins.

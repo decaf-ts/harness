@@ -13,10 +13,10 @@ import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
   EXISTING_PLUGINS,
-  LEGACY_BUNDLE_PLUGINS,
   MEMORY_PLUGIN,
   MODLENS_PLUGIN,
   TERMINAL_PLUGIN,
+  WORKFLOW_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
 
@@ -54,7 +54,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the remaining legacy-bundle plugin still activates through loader v2, files, gen-ui, memory, modlens and terminal each contribute a v2 panel, and the rest of the catalog stays empty",
+    "STEP 1 - all six first-party plugins activate through loader v2, each contributes its v2 panel, and the rest of the catalog stays empty",
     async () => {
       const report = newReport();
 
@@ -65,7 +65,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
 
       const statuses = await server.loader.status();
 
-      for (const name of LEGACY_BUNDLE_PLUGINS) {
+      for (const name of EXISTING_PLUGINS) {
         const status = statuses.find((entry) => entry.name === name);
         report.assertToBeDefined(status, `${name} discovered`);
         report.assertToBe(true, status?.enabled, `${name} enabled`);
@@ -84,11 +84,6 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         );
       }
 
-      for (const name of EXISTING_PLUGINS) {
-        const listed = plugins.body.find((entry) => entry.name === name);
-        report.assertToBe(true, listed?.enabled, `${name} listed as enabled`);
-      }
-
       const catalog = await request<CatalogBody>(
         `${baseUrl}/plugins/ui-contributions`
       );
@@ -104,9 +99,9 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        5,
+        6,
         catalog.body.panels.length,
-        "files, gen-ui, memory, modlens and terminal are the only panel contributors"
+        "files, gen-ui, memory, modlens, terminal and workflow are the only panel contributors"
       );
 
       const filesPanel = catalog.body.panels.find(
@@ -187,6 +182,25 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "terminal panel component"
       );
 
+      const workflowPanel = catalog.body.panels.find(
+        (entry) => entry.id === "workflow.settings"
+      );
+      report.assertToBeDefined(
+        workflowPanel,
+        "workflow.settings panel in catalog"
+      );
+      report.assertToBe(
+        "workflow",
+        workflowPanel?.pluginId,
+        "workflow panel plugin id"
+      );
+      report.assertToBe("sidebar", workflowPanel?.slot, "workflow panel slot");
+      report.assertToBe(
+        "WorkflowSettings",
+        workflowPanel?.component,
+        "workflow panel component"
+      );
+
       const memoryStatus = statuses.find(
         (entry) => entry.name === MEMORY_PLUGIN
       );
@@ -222,6 +236,21 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         ["terminal"],
         terminalStatus?.bundles,
         "terminal bundle resolved"
+      );
+
+      const workflowStatus = statuses.find(
+        (entry) => entry.name === WORKFLOW_PLUGIN
+      );
+      report.assertToBeDefined(workflowStatus, "workflow plugin discovered");
+      report.assertToBe(
+        true,
+        workflowStatus?.enabled,
+        "workflow plugin enabled"
+      );
+      report.assertToEqual(
+        ["workflow"],
+        workflowStatus?.bundles,
+        "workflow bundle resolved"
       );
 
       await submitReport(reporter, report, {

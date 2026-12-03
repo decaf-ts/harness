@@ -3,9 +3,43 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/workflow`) porting the
-audit-required capability surface of upstream `dsh-pstack` 0.5.0. It is loaded
-through `PluginLoaderService` from the `decaf.harness.plugin` manifest, and only
-when the package name is in the plugin allowlist.
+audit-required capability surface of upstream `dsh-pstack` 0.6.0-rc.2 (audited
+at `0d26fc4c`; refreshed 2026-12-02 to `dbf27e87` by SAA-2194). It is loaded
+through `PluginLoaderService` from its v2 `decaf.harness.plugin` manifest, and
+only when the package name is in the plugin allowlist.
+
+## Layout (v2, `shared`-first)
+
+- `src/shared/` — decorated decaf models (the persisted
+  `WorkflowRoleConfiguration` and `WorkflowPreferences`, plus the read-only
+  `@panel`-decorated `WorkflowSettings`), pure role/route contracts, the
+  `WorkflowEnvironment` config, the workflow context helper, and the error
+  hierarchy. Imported by both the backend and the client.
+- `src/backend/` — the skill provider, role/catalogue/preferences/readonly/
+  poteto/subagent services, the `pstack_*` tools, the `/workflow` controller,
+  and `workflowBundle` for the imperative seams. Node-only.
+- `src/ui/` — the client-facing entry; re-exports the shared decorated models
+  so the client contribution plane can resolve `workflow.settings` by manifest
+  id without importing backend services.
+- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `context.ts`,
+  `errors.ts`, `models/`, `roles/`, `services/`, `skills/`, `tools/`, and
+  `http/` are thin re-export shims kept for existing deep-import consumers; new
+  code imports the `shared/`/`backend/` roots directly.
+
+## Manifest and contributions
+
+- v2 manifest: `apiVersion: 2`, `id: "workflow"`, `entry: "./dist/index.js"`,
+  capabilities `panels`, `models`, `tools`, `services`, `controllers`,
+  `skills`, `events`.
+- The `@panel({ id: "workflow.settings", slot: "sidebar", … })` decorator on
+  `WorkflowSettings` is the plugin's client contribution; the loader v2 entry
+  scan publishes it to the server catalog and the client plane renders it from
+  the shared model decoration. The settings model mirrors
+  `WorkflowEnvironment.workflow` read-only.
+- The imperative registrations (persisted models, three skill providers, tools,
+  read-only guard, poteto prompt section, controller, SSE) stay in the
+  `workflowBundle` escape hatch because they are not model metadata; each is
+  pushed through `ctx.effect` so disable unwinds it.
 
 ## Boundaries
 
@@ -27,7 +61,7 @@ when the package name is in the plugin allowlist.
 - Every service is a core `@service("harness-workflow-…")` class extending
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
-- All failures are `BaseError` subclasses from `src/errors.ts`.
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`.
 - Persisted models use `@pk()` alone for the primary key and `@prop()` unless
   validation is stacked. The role and preference models are registered through
   `ctx.registerModel` by the bundle.

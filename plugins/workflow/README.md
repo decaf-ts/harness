@@ -1,11 +1,18 @@
 # `@decaf-ts/harness-workflow`
 
 Harness plugin that ports the audit-required capability surface of the upstream
-`dsh-pstack` 0.5.0 workflow plugin to the decaf harness. It is **not** a
+`dsh-pstack` 0.6.0-rc.2 workflow plugin to the decaf harness. It is **not** a
 line-by-line translation: the upstream security audit (`SAA-1886`, commit
 `0d26fc4c`) returned **CLEAN** and authorized a capability-surface port only,
 with one mandatory exclusion (`pstack/skills/make-bot-ui/`) and the playground
 dropped.
+
+The package uses the v2 plugin layout: `src/shared/` holds the decorated models
+and pure contracts imported by both sides, `src/backend/` holds the services,
+tools, skill provider, controller, and bundle, and `src/ui/` exposes the shared
+decorated models to the client contribution plane. The `@panel`-decorated
+`WorkflowSettings` model contributes the `workflow.settings` sidebar panel
+through loader v2; the imperative registrations remain in `workflowBundle`.
 
 ## What it provides
 
@@ -83,9 +90,11 @@ Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
 npm run build:plugins   # from harness/
 ```
 
-The package declares `decaf.harness.plugin.bundles = ["./dist/bundle.js"]`; the
-loader resolves it after the built-in profile bundles, but only when the package
-name is allowlisted.
+The package declares a v2 manifest
+`decaf.harness.plugin = { apiVersion: 2, id: "workflow", entry: "./dist/index.js" }`;
+the loader scans `dist/index.js` for decorated contributions and the exported
+`workflowBundle`, and resolves it after the built-in profile bundles, but only
+when the package name is allowlisted.
 
 ## Bundled skill content and provenance
 
