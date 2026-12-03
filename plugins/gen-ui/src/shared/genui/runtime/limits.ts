@@ -52,6 +52,14 @@ export const GENUI_LIMITS = {
   maxTimelineItems: 24,
   maxBreadcrumbItems: 12,
   maxKeyValuePairs: 24,
+  /** Social post previews: posts per X thread, images per post, text length. */
+  maxXThreadPosts: 25,
+  maxSocialImages: 4,
+  maxXPostText: 10_000,
+  maxLinkedInText: 6000,
+  /** Maximum `schedule` / `gantt` top-level rows and items per group. */
+  maxScheduleRows: 60,
+  maxScheduleItemsPerGroup: 60,
   /** Maximum `file-tree` nesting. */
   maxTreeDepth: 6,
   /** Maximum `blocks` figure rows / cells per row. Cells are data, not nodes,

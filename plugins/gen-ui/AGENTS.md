@@ -5,7 +5,9 @@
 Harness-internal plugin package (`harness/plugins/gen-ui`) porting the
 audit-required capability surface of upstream `@changfenhuang/dsh-genui` 0.17.0
 (SAA-2026 verdict: **CLEAN**, audited HEAD `90c3617`; refreshed 2026-12-02 to
-`28c4509b` by SAA-2194 — additive component kinds remain unported). It teaches the model the
+`28c4509b` by SAA-2194; additive component kinds `schedule`, `gantt`,
+`x-post`, `linkedin-post` ported server-side in phase 10 — their browser
+renderers remain a follow-up in `for-angular/gen-ui`). It teaches the model the
 ```dsh-ui fence language, validates and deterministically repairs specs, ships
 the `genui` skill, exposes the `render_ui` and `validate_dsh_ui` model tools,
 relays rendered-component actions back to the model, and serves the renderer's
@@ -36,6 +38,12 @@ allowlist.
   (`src/shared/`), the two model tools, the bundled skill provider, the fence
   prompt sections, the turn-boundary repair loop, the action relay, and the
   `/genui` routes.
+- Owns the server-side contract for the additive `schedule`, `gantt`, `x-post`,
+  and `linkedin-post` kinds: schema/spec types, `shared/genui/schedule-data.ts`
+  (time scales, axis ticks, repair, gantt-axis inference, semantic validation),
+  guard repair/validate branches, and the `GENUI_LIMITS` entries. The matching
+  browser renderers (and the `social-text` counting/fold helper) remain in
+  `for-angular/gen-ui`.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SystemPromptService`, `SkillRegistryService`,
   `SessionsApiService`). The Angular renderer lives in `for-angular/src/gen-ui`

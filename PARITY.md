@@ -340,8 +340,9 @@ durable transcript keeps the user's plain `@path` prose.
   2026-12-02 (`SAA-2194`) to `28c4509b` (`0.17.0`): five existing-capability
   fixes were reconciled (invalid-escape fence repair, fence-resolve recovery,
   `unescaped_backslash` diagnostic cause, optional `diagram.kind` defaulting to
-  `flowchart`, grouped multi-select submission validation); additive component
-  kinds and their client renderers are recorded as unported in §7.
+  `flowchart`, grouped multi-select submission validation); the additive
+  component kinds are ported server-side in phase 10 and their client renderers
+  remain a follow-up, recorded in §7.
 - Source: `plugins/gen-ui/`; package `@decaf-ts/harness-genui`; v2 manifest
   `decaf.harness.plugin = { apiVersion: 2, id: "genui", entry: "./dist/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,

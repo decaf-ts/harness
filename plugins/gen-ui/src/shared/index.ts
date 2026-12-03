@@ -30,6 +30,7 @@ export * from "./genui/conditions.js";
 export * from "./genui/date-picker.js";
 export * from "./genui/file-link.js";
 export * from "./genui/map-data.js";
+export * from "./genui/schedule-data.js";
 export * from "./genui/submission-registry.js";
 export * from "./genui/table-details.js";
 export * from "./genui/walk-spec.js";

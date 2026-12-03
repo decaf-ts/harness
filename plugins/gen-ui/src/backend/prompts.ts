@@ -98,6 +98,8 @@ export const GENUI_QUICK_REFERENCE = [
     .join(" · "),
   "- chart: kind (bars/line/donut), data [{label,value}]; table: columns + rows; callout: content, tone (info/success/warning/error).",
   "- stat: label + value; keyvalue: pairs [{key,value}]; steps: steps [{title}]; file-tree: items [{name,type}] (file/dir).",
+  "- schedule / gantt: axis {start,end} (optional on gantt; HH:mm, or YYYY-MM-DD / YYYY-MM-DD HH:mm on gantt), rows [{label,start,end,progress?,milestone?}] or [{group,items,axis?}].",
+  "- x-post / linkedin-post: author {name}, plus posts [{text}] or text for a social post preview.",
   "- button/choices need an action to reply to the model. Call validate_dsh_ui when available for structural or field diagnostics.",
   "Reply and write UI text in the conversation language. Never request passwords, API keys, tokens, or recovery codes. Validate complex specs with validate_dsh_ui and fix diagnostics. For panels, panel:true replaces the panel; append:true appends, within 200 nodes and 200 appends. Respond to panel actions with an updated panel.",
 ].join("\n");
