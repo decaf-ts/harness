@@ -271,6 +271,77 @@ grep -rn "@decaf-ts/integrations/plugins" harness/{src,plugins,harness-plugin-sd
 grep -rn "case 'schedule'\|case 'gantt'" harness/plugins/gen-ui/src/shared/genui/guard.ts
 ```
 
+## 8. Plugin distribution — recommendation (SAA-2309)
+
+Addendum to §4.4. Re-checked read-only at harness `95d9e01`; **nothing was published, and no
+`private` flag, `files` entry, or version was changed.**
+
+### 8.1 Evidence
+
+- `npm pack --dry-run` at `95d9e01`: 718 files, and the only top-level paths in the tarball are
+  `LICENSE.md`, `README.md`, `dist`, `lib`, `package.json`, `skills`. There are **0** paths under
+  `plugins/` and **0** under `harness-plugin-sdk/`. `dist` is the compiled client UI; `lib` is the
+  compiled harness core/server.
+- The six `plugins/*` workspaces (`@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`)
+  are `private: true`, build with `npm run build:plugins` into `plugins/*/lib`, and are identified by
+  name through each `package.json#decaf.harness.plugin` (`apiVersion: 2`, `entry: ./lib/esm/index.js`).
+- The harness root manifest does **not** declare any of the six as a dependency. `workspaces` only
+  links them in a source checkout; it has no effect on a consumer of the published tarball.
+- Discovery (`PluginLoaderService.roots()` / `scanRoot()`): when `plugins.roots` is empty the default
+  scan root is `process.cwd()/node_modules`; the install root `~/.decaf-harness/plugins` is always
+  added, and configured `plugins.roots` (`PLUGINS__ROOTS__*`) are scanned instead of the cwd default.
+  A package is discovered only when it sits directly (or as a scoped child) under one of those roots
+  and its `package.json` carries the `decaf.harness.plugin` manifest.
+- Consequence: a plain `npm install @decaf-ts/harness` with no other step yields **no discoverable
+  server plugin packages**, because none are placed under the consumer's `process.cwd()/node_modules`
+  or `~/.decaf-harness/plugins`. The client UI still ships under `dist/client`. The docs already
+  prescribe the workaround: `npm run build:plugins` then `PLUGINS__ROOTS__0="$PWD/node_modules"`
+  (README and `workdocs/5-HowToUse.md`).
+
+### 8.2 Options and trade-offs
+
+| Option | What it takes | Upside | Cost / risk |
+| ------ | ------------- | ------ | ----------- |
+| **(a) Bundle built server plugins in the harness tarball** | Extend `files`/build output to ship `plugins/*/lib` (plus each manifest) and teach the loader defaults to scan inside the harness package directory. | One install ships everything; no new npm packages. | Packaging + discovery-code change; larger tarball and duplicate dependency surface; plugin updates ride the harness version; not needed for repo/Docker delivery. |
+| **(b) Publish the six `@decaf-ts/harness-*` packages** | Drop `private`, add six releases to the set/order, and wire the harness manifest (`dependencies`/`optionalDependencies`) plus a discoverable install root. | Registry-native; plugins independently installable/upgradable by name. | Six more governed publishes and version lines; publishing alone does not make plain install discover them — the harness must depend on them; more release coordination. |
+| **(c) Declare repo/Docker/managed plugin-root deployment the supported path** | Document only: build with `npm run build:plugins`, point `plugins.roots` at the built workspaces (or use a managed root / Docker image). | No publish/version/manifest change; matches how the harness is actually built, tested, and shipped; keeps the five-publish set. | `npm install @decaf-ts/harness` alone is not a complete server; operators must supply plugin packages. |
+
+### 8.3 Recommendation: **(c)**, for the `0.1.0` delivery
+
+Declare repo/Docker/managed plugin-root deployment the supported path. It is the only option that
+needs no new publishes, no version churn, and no manifest or loader change, and it matches the
+current build/test/deploy flow, where `npm run build:plugins` populates `plugins/*/lib` before boot.
+Option (b) does not fix plain install by itself (the harness declares none of the six as
+dependencies), so it is a manifest change plus six publishes, not just dropping `private`. Option (a)
+is the right later step only if a single-package, self-contained npm install becomes a hard
+requirement.
+
+**Exact publish-order impact of (c): none.** The set/order stays exactly §3:
+
+1. `ui-decorators 0.25.0` → 2. `integrations 0.17.0` → 3. `for-angular 0.15.5` →
+4. `harness-plugin-sdk 0.1.0` → 5. `harness 0.1.0` (last). The six plugin packages stay `private`
+and unpublished.
+
+If (b) is later chosen, the set grows to eleven: steps 1–3 and the SDK unchanged, then the six
+`@decaf-ts/harness-*` packages (any internal order after `ui-decorators`/`integrations`), then the
+harness last. If (a) is later chosen, the publish set stays at five but the harness `files`, build
+output, and loader defaults change.
+
+### 8.4 Decision request
+
+This is a product/distribution decision, not a release-order bug: **is "a plain
+`npm install @decaf-ts/harness` yields a working server with its plugins" a `0.1.0` requirement?**
+Recommendation: **no** — ship (c) for `0.1.0`; revisit (a) if single-package install must
+self-contain plugins, or (b) if the plugin packages must be independently installable by name.
+No repository-setting change was made in SAA-2309.
+
+**Resolution (2026-12-03):** the board selected **option (c)** — repo/Docker/managed
+plugin-root deployment is the supported path for `0.1.0`. Therefore the §8.3 publish-order
+impact stands unchanged: five packages, harness last, six plugin packages `private` and
+unpublished. No `private` flag, `files` entry, version, manifest, or loader change follows
+from this decision; (a)/(b) remain future options only if single-package install or named
+plugin installs become requirements.
+
 ---
 
 ## 9. Revision 3 creator-mode publish set (SAA-2316)

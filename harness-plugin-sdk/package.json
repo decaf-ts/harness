@@ -100,7 +100,7 @@
     "@decaf-ts/ui-decorators": "^0.25.0"
   },
   "devDependencies": {
-    "@decaf-ts/utils": "2.3.0",
+    "@decaf-ts/utils": "^2.3.0",
     "@eslint/js": "^10.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
