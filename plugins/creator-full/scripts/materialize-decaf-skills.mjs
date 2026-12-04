@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Materialize the decaf-ts skill family from the vendored, encrypted with-ai
- * artifact into the git-ignored `skills/decaf/` directory.
+ * Materialize the decaf-ts skill family from the vendored with-ai npm package
+ * tarball into the git-ignored `skills/decaf/` directory.
  *
- * The script is package-local and self-contained: it verifies the pinned
- * tarball copied into `tools/`, extracts it into a git-ignored vendor folder,
- * resolves the decryption password from `ENCRYPTION_KEY` (or a git-ignored
- * `.with-ai` file), decrypts the content tree through the package's own
- * `EncryptionService`, and copies only `skills/decaf-ts` (exactly 118 skill
+ * The vendored `.tgz` is an ordinary gzipped npm package (about 2300 entries),
+ * not an encrypted archive: its private `dist/content/**` payload is stored as
+ * `.enc` files. The script is package-local and self-contained: it verifies the
+ * pinned tarball copied into `tools/`, extracts it into a git-ignored vendor
+ * folder, resolves the decryption password from `ENCRYPTION_KEY` (or a
+ * git-ignored `.with-ai` file), decrypts the content tree through the package's
+ * own `EncryptionService`, and copies only `skills/decaf-ts` (exactly 118 skill
  * directories). Plaintext is never written anywhere that git tracks.
  *
  * Usage:
@@ -54,7 +56,7 @@ function ensureExtracted() {
   if (!fs.existsSync(ARTIFACT)) {
     fail(
       `vendored artifact missing: ${ARTIFACT}. ` +
-        "Restore it from the harness repository tools/vendor directory."
+        "Restore it from the tools/ directory."
     );
   }
   const digest = sha256(ARTIFACT);

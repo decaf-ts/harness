@@ -96,8 +96,14 @@ and enabled through the same plugin loader as every other capability:
   warning, never a boot failure.
 - **No core artifacts:** there is no `harness/skills` tree, no
   `npm run harness:skills` script, and no `tools/vendor`/`tools/skills` copy in
-  the harness. The vendored `with-ai` tarball/installer lives entirely inside
-  `plugins/creator-full/tools/`.
+  the harness. The vendored with-ai npm-package tarball (an ordinary gzipped
+  package whose private `dist/content/**` payload is `.enc`-encrypted, not an
+  encrypted archive) and its installer live entirely inside
+  `plugins/creator-full/tools/`. The legacy installer is package-local: it
+  reads `plugins/creator-full/tools/decaf-ts-with-ai-2.11.0.tgz`, extracts
+  under `plugins/creator-full/tools/.vendor`, installs into
+  `plugins/creator-full/skills`, and reads the password from
+  `plugins/creator-full/.with-ai`.
 - **Private skills materialization:** run
   `npm --workspace @decaf-ts/harness-creator-full run materialize` while
   preparing that package; it uses the private `@decaf-ts/with-ai` devDependency

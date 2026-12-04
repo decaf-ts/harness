@@ -291,6 +291,16 @@ at a time. A compliant stylesheet:
 `unscoped-root`, `non-allowlisted-token`, and
 `host-token-outside-active-selector` findings. Run it before shipping a theme.
 
+The stylesheet URL is a second boundary. `PluginAssetResolver.resolveStylesheet`
+accepts only an `http`/`https` URL on the harness or document origin, a
+root-relative URL, or an origin listed in the comma-separated
+`HARNESS_PLUGIN_STYLESHEET_ORIGINS` global; `data:`, `javascript:`, and
+third-party origins resolve to an empty string and are skipped. Author-time
+validation is advisory, so `ThemeService` also re-runs `validateThemeCss` on a
+loaded same-origin sheet's rules and detaches the link (logging an error) when
+it finds an unscoped `:root` or a non-allowlisted `--dsw-alias-*`/`--dsh-*`
+token.
+
 ```css
 /* theme/creator.css — host tokens only while this theme is active */
 :root[data-harness-plugin-theme="creator"] {

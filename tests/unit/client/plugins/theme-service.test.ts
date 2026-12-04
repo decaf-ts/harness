@@ -41,7 +41,203 @@ describe("ThemeService", () => {
     service.dispose();
     dom.restore();
     delete scope["HARNESS_API_BASE_URL"];
+    delete scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"];
     jest.useRealTimers();
+  });
+
+  it("attaches no link for a rejected stylesheet", () => {
+    registry.setThemes(
+      [theme("evil.theme", "evil", ["javascript:alert(1)"])],
+      1,
+    );
+
+    service.start();
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("attaches a stylesheet from an explicitly configured cross-origin", () => {
+    scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"] = "https://cdn.test";
+    registry.setThemes(
+      [theme("cdn.theme", "cdn", ["https://cdn.test/theme.css"])],
+      1,
+    );
+
+    service.start();
+
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      "https://cdn.test/theme.css",
+    ]);
+    expect(service.appliedStylesheetCount()).toBe(1);
+  });
+
+  it("detaches a loaded stylesheet that overrides an unscoped root token", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [{ cssText: ":root { --dsw-alias-bg-base: #000 }" }],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("detaches a loaded stylesheet that declares a non-allowlisted host token", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [
+        {
+          cssText:
+            ':root[data-harness-plugin-theme="sample.theme"] { --not-allowed: red }',
+        },
+      ],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("keeps a compliant scoped theme stylesheet attached after load", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [
+        {
+          cssText:
+            ':root[data-harness-plugin-theme="sample.theme"] { --dsw-alias-bg-base: #000 }',
+        },
+      ],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(1);
+    expect(service.appliedStylesheetCount()).toBe(1);
+  });
+
+  it("detaches a loaded stylesheet whose only rule is a remote @import", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [{ cssText: '@import url("https://evil.example/host.css");' }],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("detaches a loaded stylesheet that @imports a same-origin relative sheet", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [{ cssText: '@import "./evil.css";' }],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("detaches a loaded stylesheet with an unscoped :root inside @starting-style", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [
+        { cssText: "@starting-style { :root { --dsw-alias-bg-base: #000 } }" },
+      ],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("detaches a loaded stylesheet with a non-allowlisted token inside @scope", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      cssRules: [
+        { cssText: "@scope (.card) { :root { --not-allowed: red } }" },
+      ],
+    };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+  });
+
+  it("detaches a loaded stylesheet when its cssRules getter throws SecurityError", () => {
+    registry.setThemes(
+      [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
+      1,
+    );
+    service.start();
+    const [link] = dom.documentRef.links();
+    (
+      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
+    ).sheet = {
+      get cssRules(): Array<{ cssText: string }> {
+        throw new Error("SecurityError: cannot read cross-origin cssRules");
+      },
+    } as unknown as { cssRules: Array<{ cssText: string }> };
+
+    link.dispatch("load");
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
   });
 
   it("attaches one link per stylesheet with plugin metadata and resolved URL", () => {

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { createRequire } from "node:module";
-import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { tempDir, removeDir } from "../core/tools/support";
 
 const nodeRequire = createRequire(join(process.cwd(), "package.json"));
@@ -9,12 +9,21 @@ const modulePath = join(
   process.cwd(),
   "plugins/creator-full/tools/install-skills.cjs"
 );
+const materializePath = join(
+  process.cwd(),
+  "plugins/creator-full/scripts/materialize-decaf-skills.mjs"
+);
 const artifactPath = "plugins/creator-full/tools/decaf-ts-with-ai-2.11.0.tgz";
+const packageRoot = resolve(process.cwd(), "plugins/creator-full");
 
 interface InstallSkillsModule {
   PINNED_ARTIFACT_SHA256: string;
   sha256(file: string): string;
   verifyArtifactDigest(file: string, expected?: string): string;
+  ARTIFACT: string;
+  VENDOR_DIR: string;
+  TARGET_DIR: string;
+  PASSWORD_FILE: string;
 }
 
 function loadModule(): InstallSkillsModule {
@@ -65,5 +74,57 @@ describe("install-skills: pinned artifact digest (F6)", () => {
       exitSpy.mockRestore();
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe("install-skills: package-local paths (I1)", () => {
+  it("resolves vendor, target, password, and artifact under plugins/creator-full", () => {
+    const mod = loadModule();
+
+    expect(resolve(mod.VENDOR_DIR)).toBe(join(packageRoot, "tools", ".vendor"));
+    expect(resolve(mod.TARGET_DIR)).toBe(join(packageRoot, "skills"));
+    expect(resolve(mod.PASSWORD_FILE)).toBe(join(packageRoot, ".with-ai"));
+    expect(resolve(mod.ARTIFACT)).toBe(
+      join(packageRoot, "tools", "decaf-ts-with-ai-2.11.0.tgz"),
+    );
+  });
+
+  it("does not place any path at the plugins/ level", () => {
+    const mod = loadModule();
+    const pluginsRoot = join(process.cwd(), "plugins");
+
+    for (const actual of [
+      mod.VENDOR_DIR,
+      mod.TARGET_DIR,
+      mod.PASSWORD_FILE,
+      mod.ARTIFACT,
+    ]) {
+      expect(resolve(actual).startsWith(`${pluginsRoot}/creator-full/`)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("points at an artifact that exists on disk", () => {
+    const mod = loadModule();
+
+    expect(existsSync(mod.ARTIFACT)).toBe(true);
+    expect(existsSync(join(packageRoot, "tools", "decaf-ts-with-ai-2.11.0.tgz"))).toBe(
+      true,
+    );
+  });
+});
+
+describe("install-skills: vendored tarball wording (I3)", () => {
+  it("describes an npm package tarball whose payload is .enc, not an encrypted archive", () => {
+    const installSource = readFileSync(modulePath, "utf8");
+    expect(installSource).toMatch(/npm package tarball/i);
+    expect(installSource).toMatch(/\.enc/);
+    expect(installSource).not.toMatch(/encrypted (?:npm )?tarball/i);
+
+    const materializeSource = readFileSync(materializePath, "utf8");
+    expect(materializeSource).toMatch(/npm package/i);
+    expect(materializeSource).toMatch(/not an encrypted archive/i);
+    expect(materializeSource).toMatch(/\.enc/);
   });
 });

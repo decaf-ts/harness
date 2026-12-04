@@ -4,7 +4,10 @@ import type { ThemeContribution } from "@decaf-ts/ui-decorators/plugin";
 import { asError } from "../utils/errors";
 import { ContributionRegistry } from "./contribution-registry";
 import { PluginAssetResolver } from "./plugin-asset-resolver";
-import { ACTIVE_THEME_ATTRIBUTE } from "./theme-token-policy";
+import {
+  ACTIVE_THEME_ATTRIBUTE,
+  validateThemeCss,
+} from "./theme-token-policy";
 
 /** Core color scheme selected by the user or the system. */
 export type HarnessColorScheme = "system" | "light" | "dark";
@@ -248,12 +251,17 @@ export class ThemeService {
       const isActive = contribution.id === this.activeThemeIdSignal();
       if (active && contribution.name !== active && !isActive) continue;
       contribution.stylesheets.forEach((stylesheet, index) => {
-        const href = this.assets.resolve(
+        const href = this.assets.resolveStylesheet(
           stylesheet,
           contribution.pluginId,
           revision,
         );
-        if (!href) return;
+        if (!href) {
+          this.log.warn(
+            `Blocked plugin theme stylesheet "${stylesheet}" from ${contribution.pluginId ?? "local"}: it is not an http(s) same-origin URL`,
+          );
+          return;
+        }
         const key = stylesheetKey(contribution, index);
         desired.set(key, { contribution, href });
       });
@@ -289,13 +297,81 @@ export class ThemeService {
           `Plugin theme stylesheet failed to load: ${entry.href}`,
         );
       });
-      element.addEventListener("load", () => this.refreshThemeColor());
+      element.addEventListener("load", () => {
+        this.enforceThemeTokenPolicy(element, entry.contribution);
+        this.refreshThemeColor();
+      });
       head.appendChild(element);
       this.applied.set(key, { element, href: entry.href });
     }
 
     this.appliedStylesheetCount.set(this.applied.size);
     this.refreshThemeColor();
+  }
+
+  /**
+   * @description Enforces the host-token allowlist on a loaded theme stylesheet.
+   * @summary Author-time validation is advisory: a plugin can still ship
+   * unscoped `:root` rules or non-allowlisted host tokens. Once a same-origin
+   * stylesheet loads, its `cssRules` are readable; this rescans them with
+   * {@link validateThemeCss} and detaches the link when it reports an error, so
+   * the runtime refuses a policy-violating theme instead of letting it restyle
+   * the host. The policy is fail-secure: if reading `cssRules` throws because
+   * the sheet is cross-origin (unreadable), the link is detached rather than
+   * trusted.
+   * @param {HTMLLinkElement} element - the attached stylesheet link.
+   * @param {ThemeContribution} contribution - the owning theme contribution.
+   * @return {void}
+   * @method
+   */
+  private enforceThemeTokenPolicy(
+    element: HTMLLinkElement,
+    contribution: ThemeContribution,
+  ): void {
+    const sheet = (element as HTMLLinkElement & { sheet?: CSSStyleSheet | null })
+      .sheet;
+    if (!sheet) return;
+    let css: string;
+    try {
+      css = Array.from(sheet.cssRules ?? [])
+        .map((rule) => rule.cssText)
+        .join("\n");
+    } catch {
+      this.log.error(
+        `Plugin theme "${contribution.id}" stylesheet rules are unreadable (cross-origin); detaching its stylesheet.`,
+      );
+      this.detachStylesheet(element);
+      return;
+    }
+    if (!css) return;
+    const validation = validateThemeCss(css, {
+      themeId: contribution.id,
+      pluginId: contribution.pluginId,
+    });
+    if (validation.valid) return;
+    this.log.error(
+      `Plugin theme "${contribution.id}" violates the host token policy (${validation.errors
+        .map((issue) => issue.code)
+        .join(", ")}); detaching its stylesheet.`,
+    );
+    this.detachStylesheet(element);
+  }
+
+  /**
+   * @description Removes a detached theme stylesheet from the document and bookkeeping.
+   * @summary Detaches the `<link>` element, drops the matching entry from the
+   * applied-stylesheet map, and refreshes the applied count so later reloads do
+   * not treat the rejected sheet as still attached.
+   * @param {HTMLLinkElement} element The stylesheet link to detach.
+   * @return {void}
+   * @method
+   */
+  private detachStylesheet(element: HTMLLinkElement): void {
+    element.remove();
+    for (const [key, applied] of [...this.applied.entries()]) {
+      if (applied.element === element) this.applied.delete(key);
+    }
+    this.appliedStylesheetCount.set(this.applied.size);
   }
 
   /**

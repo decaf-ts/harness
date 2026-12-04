@@ -220,8 +220,12 @@ request context, persistence composition, and the SSE bridge.
   `theme-token-policy.ts` restricts host overrides to the `--dsw-alias-*` /
   `--dsh-*` allowlist, keeps plugin-private `--ds-plugin-<id>-*` tokens under
   `[data-plugin-id="<id>"]`, and `validateThemeCss` rejects unscoped `:root`
-  rules. The active-theme selector and allowlist are a security boundary, not
-  just a style convention.
+  rules. `PluginAssetResolver.resolveStylesheet` further limits a sheet to the
+  harness/document origin, a root-relative URL, or an origin listed in
+  `HARNESS_PLUGIN_STYLESHEET_ORIGINS`, and `ThemeService` re-runs the token
+  check on a loaded same-origin sheet and detaches it on violation. The
+  active-theme selector, token allowlist, and origin allowlist are a security
+  boundary, not just a style convention.
 
 The client has two plugin-UI paths:
 

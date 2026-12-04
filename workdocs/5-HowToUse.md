@@ -376,8 +376,13 @@ available. The dedicated template repository is an open release item (see
 
 Each template ships a `template.json` manifest and a SHA-256 tree digest in
 `integrity.json`; the resolved ref and digest are recorded in the generated
-`.decaf-scaffold.json`, and the pinned/default ref is verified with a hard error
-on mismatch. Fetched trees cache under
+`.decaf-scaffold.json`. The pinned/default ref and the embedded tree are
+verified against that manifest with a hard error on mismatch. Any other
+`--template-ref` is outside the manifest and is refused unless you supply its
+expected digest with `--template-integrity <sha256>` (or `templateIntegrity`).
+Remote downloads are capped at 64 MiB and decompression at 256 MiB by default;
+callers can override both through the API's
+`maxDownloadBytes`/`maxUncompressedBytes`. Fetched trees cache under
 `~/.cache/decaf/plugin-templates/<owner>/<repo>/<ref>` (`--cache-dir` or
 `DECAF_PLUGIN_TEMPLATE_CACHE` moves the root), so `--offline` works without the
 network. Template rendering is confined to the resolved template root: absolute
@@ -392,8 +397,14 @@ overrides only the allowlisted `--dsw-alias-*` / `--dsh-*` host tokens under
 `:root[data-harness-plugin-theme="<id>"]`, and keeps plugin-private
 `--ds-plugin-<id>-*` tokens and DOM rules under `[data-plugin-id="<id>"]`.
 Unscoped `:root` overrides are rejected; `theme-token-policy.ts`'s
-`validateThemeCss` reports the violations. The scaffold emits this layout as
-`theme/<id>.css`. See
+`validateThemeCss` reports the violations. A theme stylesheet is also
+origin-restricted: it may load from the harness or document origin, a
+root-relative URL, or an origin listed in the comma-separated
+`HARNESS_PLUGIN_STYLESHEET_ORIGINS` global, and any other `http(s)` origin is
+blocked. Once a same-origin sheet loads, `ThemeService` re-runs
+`validateThemeCss` on its rules and detaches the link if it finds an unscoped
+`:root` or a non-allowlisted `--dsw-alias-*`/`--dsh-*` token. The scaffold
+emits this layout as `theme/<id>.css`. See
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.harness.plugin` manifest:

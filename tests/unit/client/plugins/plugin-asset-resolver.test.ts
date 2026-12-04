@@ -17,6 +17,69 @@ describe("PluginAssetResolver", () => {
     delete scope["HARNESS_API_BASE_URL"];
     delete scope["HARNESS_PLUGIN_ASSET_BASE"];
     delete scope["HARNESS_PLUGIN_UI_BASE"];
+    delete scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"];
+  });
+
+  describe("resolveStylesheet", () => {
+    it("accepts plugin-relative, root-relative, and same-origin http(s) references", () => {
+      expect(
+        resolver.resolveStylesheet("./theme/dark.css", "p1", 3),
+      ).toBe(`${API_BASE}/plugins/p1/theme/dark.css?rev=3`);
+      expect(resolver.resolveStylesheet("/assets/theme.css", "p1", 0)).toBe(
+        "/assets/theme.css",
+      );
+      expect(
+        resolver.resolveStylesheet(`${API_BASE}/plugins/p1/theme.css`, "p1", 0),
+      ).toBe(`${API_BASE}/plugins/p1/theme.css`);
+    });
+
+    it("rejects data:, javascript:, and cross-origin protocol-relative references", () => {
+      expect(
+        resolver.resolveStylesheet("data:text/css,:root{}", "p1", 0),
+      ).toBe("");
+      expect(
+        resolver.resolveStylesheet("javascript:alert(1)", "p1", 0),
+      ).toBe("");
+      expect(
+        resolver.resolveStylesheet("//evil.test/theme.css", "p1", 0),
+      ).toBe("");
+    });
+
+    it("rejects root-relative backslash bypass attempts", () => {
+      // SAA-2337 L2: a root-relative value must not skip parsing on the
+      // assumption that "/" makes it same-origin, so backslashes (which some
+      // URL parsers normalize to "/") must be rejected.
+      expect(resolver.resolveStylesheet("/\\evil.example/theme.css", "p1", 0)).toBe(
+        "",
+      );
+      expect(
+        resolver.resolveStylesheet("/\\\\evil.example/theme.css", "p1", 0),
+      ).toBe("");
+      expect(
+        resolver.resolveStylesheet("/\\/evil.example/theme.css", "p1", 0),
+      ).toBe("");
+    });
+
+    it("rejects resolved values containing ASCII control characters", () => {
+      expect(
+        resolver.resolveStylesheet("/assets/theme\u0001.css", "p1", 0),
+      ).toBe("");
+    });
+
+    it("allows an explicitly configured cross-origin stylesheet origin", () => {
+      scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"] =
+        "https://cdn.test, https://two.test";
+
+      expect(
+        resolver.resolveStylesheet("https://cdn.test/theme.css", "p1", 0),
+      ).toBe("https://cdn.test/theme.css");
+      expect(
+        resolver.resolveStylesheet("https://two.test/theme.css", "p1", 0),
+      ).toBe("https://two.test/theme.css");
+      expect(
+        resolver.resolveStylesheet("https://unlisted.test/theme.css", "p1", 0),
+      ).toBe("");
+    });
   });
 
   describe("root prefixes", () => {

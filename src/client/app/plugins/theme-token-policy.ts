@@ -63,15 +63,17 @@ export const HOST_THEME_TOKEN_ALLOWLIST: readonly string[] =
  * @description Why a theme stylesheet failed or earned a warning.
  * @summary `unscoped-root` marks a global `:root` override,
  * `non-allowlisted-token` marks a host custom property outside the allowlist,
- * and `host-token-outside-active-selector` warns about an allowlisted host
- * token declared outside the active-theme selector.
- * @typedef {("unscoped-root"|"non-allowlisted-token"|"host-token-outside-active-selector")} ThemeCssIssueCode
+ * `host-token-outside-active-selector` warns about an allowlisted host token
+ * declared outside the active-theme selector, and `untrusted-import` marks a
+ * stylesheet-loading `@import` at-rule.
+ * @typedef {("unscoped-root"|"non-allowlisted-token"|"host-token-outside-active-selector"|"untrusted-import")} ThemeCssIssueCode
  * @category Client
  */
 export type ThemeCssIssueCode =
   | "unscoped-root"
   | "non-allowlisted-token"
-  | "host-token-outside-active-selector";
+  | "host-token-outside-active-selector"
+  | "untrusted-import";
 
 /**
  * @description One deterministic finding produced by {@link validateThemeCss}.
@@ -218,7 +220,8 @@ function addressesRoot(selector: string): boolean {
 /**
  * @description Validates theme CSS against the host-token override policy.
  * @summary Parses style rules (including rules nested in `@media`,
- * `@supports`, `@layer`, and `@container`), then reports:
+ * `@supports`, `@layer`, `@container`, `@scope`, and `@starting-style`), then
+ * reports:
  *
  * - `unscoped-root` (error): a `:root` selector that is not scoped to the
  *   active theme attribute. Such a rule leaks globally.
@@ -228,6 +231,8 @@ function addressesRoot(selector: string): boolean {
  * - `host-token-outside-active-selector` (warning): an allowlisted host token
  *   declared on a non-root or plugin-local selector instead of the active
  *   theme root.
+ * - `untrusted-import` (error): a stylesheet-loading `@import` at-rule. A
+ *   theme may not pull in another sheet, so any `@import` fails validation.
  *
  * The parser is intentionally small and static: it never executes CSS and
  * never mutates it. It is deterministic for the same input.
@@ -247,49 +252,63 @@ export function validateThemeCss(
     return emptyValidation();
   }
 
-  walkRules(stripComments(css), (selectorText, body) => {
-    const selectors = splitSelectorList(selectorText);
-    const tokens = customProperties(body);
-    for (const selector of selectors) {
-      const scopedToActive = isActiveThemeRootSelector(selector, themeId);
-      if (addressesRoot(selector) && !scopedToActive) {
-        issues.push({
-          code: "unscoped-root",
-          severity: "error",
-          selector,
-          message:
-            `Unscoped ":root" selector "${selector}" leaks globally; ` +
-            `scope host-token overrides under ${activeThemeRootSelector(themeId)}.`,
-        });
-      }
-      for (const token of tokens) {
-        if (isPluginPrivateToken(token)) continue;
-        if (!isAllowlistedHostToken(token)) {
+  walkRules(
+    stripComments(css),
+    (selectorText, body) => {
+      const selectors = splitSelectorList(selectorText);
+      const tokens = customProperties(body);
+      for (const selector of selectors) {
+        const scopedToActive = isActiveThemeRootSelector(selector, themeId);
+        if (addressesRoot(selector) && !scopedToActive) {
           issues.push({
-            code: "non-allowlisted-token",
+            code: "unscoped-root",
             severity: "error",
             selector,
-            token,
             message:
-              `Host token "${token}" is not allowlisted; ` +
-              `themes may override only ${HOST_THEME_TOKEN_FAMILIES.join(", ")}.`,
+              `Unscoped ":root" selector "${selector}" leaks globally; ` +
+              `scope host-token overrides under ${activeThemeRootSelector(themeId)}.`,
           });
-          continue;
         }
-        if (!scopedToActive) {
-          issues.push({
-            code: "host-token-outside-active-selector",
-            severity: "warning",
-            selector,
-            token,
-            message:
-              `Allowlisted host token "${token}" is declared outside ` +
-              `${activeThemeRootSelector(themeId)}.`,
-          });
+        for (const token of tokens) {
+          if (isPluginPrivateToken(token)) continue;
+          if (!isAllowlistedHostToken(token)) {
+            issues.push({
+              code: "non-allowlisted-token",
+              severity: "error",
+              selector,
+              token,
+              message:
+                `Host token "${token}" is not allowlisted; ` +
+                `themes may override only ${HOST_THEME_TOKEN_FAMILIES.join(", ")}.`,
+            });
+            continue;
+          }
+          if (!scopedToActive) {
+            issues.push({
+              code: "host-token-outside-active-selector",
+              severity: "warning",
+              selector,
+              token,
+              message:
+                `Allowlisted host token "${token}" is declared outside ` +
+                `${activeThemeRootSelector(themeId)}.`,
+            });
+          }
         }
       }
-    }
-  });
+    },
+    (prelude) => {
+      if (/^@import\b/i.test(prelude)) {
+        issues.push({
+          code: "untrusted-import",
+          severity: "error",
+          message:
+            `Stylesheet-loading at-rule "${prelude.slice(0, 80)}" is not ` +
+            `allowed; theme stylesheets may not @import other sheets.`,
+        });
+      }
+    },
+  );
 
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -310,15 +329,30 @@ function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-const AT_RULE_WITH_BODY = /^@(media|supports|layer|container|document)\b/i;
+const AT_RULE_WITH_BODY =
+  /^@(media|supports|layer|container|document|scope|starting-style)\b/i;
 
 /**
- * Walks top-level rules, recursing into conditional at-rules. Invokes
- * `visit(selectorText, declarationBody)` for every style rule.
+ * @description Walks CSS rules in source order.
+ * @summary Invokes `visit(selectorText, declarationBody)` for every style rule
+ * and recurses into conditional at-rules that have a body (`@media`,
+ * `@supports`, `@layer`, `@container`, `@document`, `@scope`, and
+ * `@starting-style`), so rules nested in those blocks are scanned too. When
+ * supplied, `onAtRule` receives the trimmed prelude of every statement
+ * at-rule (`@import`, `@charset`, ...) and every at-rule with a body, letting
+ * callers reject preludes such as stylesheet-loading `@import` without
+ * changing the style-rule visitor.
+ * @param {string} css Stylesheet source to walk.
+ * @param {function(string, string): void} visit Callback for each style rule.
+ * @param {function(string): void} [onAtRule] Callback for statement and
+ * at-rule preludes.
+ * @returns {void}
+ * @function walkRules
  */
 function walkRules(
   css: string,
   visit: (selectorText: string, body: string) => void,
+  onAtRule?: (prelude: string) => void,
 ): void {
   let index = 0;
   const length = css.length;
@@ -350,6 +384,7 @@ function walkRules(
 
     const prelude = css.slice(preludeStart, index).trim();
     if (css[index] === ";") {
+      if (prelude.startsWith("@")) onAtRule?.(prelude);
       index += 1;
       continue;
     }
@@ -375,7 +410,10 @@ function walkRules(
 
     if (!prelude) continue;
     if (prelude.startsWith("@")) {
-      if (AT_RULE_WITH_BODY.test(prelude)) walkRules(body, visit);
+      onAtRule?.(prelude);
+      if (AT_RULE_WITH_BODY.test(prelude)) {
+        walkRules(body, visit, onAtRule);
+      }
       continue;
     }
     visit(prelude, body);

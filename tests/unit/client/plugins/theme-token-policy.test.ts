@@ -167,6 +167,38 @@ describe("theme token policy", () => {
     );
   });
 
+  it("reports @import as an untrusted-import error", () => {
+    const result = validateThemeCss(
+      '@import url("https://evil.example/host.css");',
+      { themeId: THEME_ID },
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.map((issue) => issue.code)).toContain(
+      "untrusted-import",
+    );
+  });
+
+  it("recurses into @scope and @starting-style bodies", () => {
+    const scoped = validateThemeCss(
+      "@scope (.card) { :root { --not-allowed: red } }",
+      { themeId: THEME_ID },
+    );
+    expect(scoped.valid).toBe(false);
+    expect(scoped.errors.map((issue) => issue.code)).toContain(
+      "non-allowlisted-token",
+    );
+
+    const starting = validateThemeCss(
+      "@starting-style { :root { --dsw-alias-bg-base: #000 } }",
+      { themeId: THEME_ID },
+    );
+    expect(starting.valid).toBe(false);
+    expect(starting.errors.map((issue) => issue.code)).toContain(
+      "unscoped-root",
+    );
+  });
+
   it("treats empty css as valid", () => {
     expect(validateThemeCss("", { themeId: THEME_ID })).toEqual({
       valid: true,
