@@ -61,13 +61,18 @@ at their discretion.
   status --porcelain` must return empty (zero modifications), and no file
   under `src/` may reference `upstream/deepseek` (grep acceptance check).
 
-## Skills setup (with-ai)
+## Skills setup (creator plugin packages)
 
-Decaf-ts reference skills come from a pinned `@decaf-ts/with-ai` artifact, not a
-mutable global install. The first-party creator skills are real tracked
-directories under `skills/`; the vendored links are generated and git-ignored.
+The harness core bundles no creator skills and has **no `@decaf-ts/with-ai`
+dependency edge**. Creator skills ship as optional plugin packages, discovered
+and enabled through the same plugin loader as every other capability:
 
-- **Creator skills (tracked, first-party):**
+- **`@decaf-ts/harness-creator`** (lean, unpublished/private): the five
+  first-party creator skills and the creator theme. It has no `with-ai` edge.
+- **`@decaf-ts/harness-creator-full`** (`private`): the same five skills plus a
+  materialized snapshot of the decaf-ts reference skills under `skills/decaf`.
+  This is the only package with a `@decaf-ts/with-ai` provenance edge, and it is
+  a `devDependency` used to materialize the snapshot, never a harness-core edge.
 
   | Skill | Use |
   |:--|:--|
@@ -77,38 +82,26 @@ directories under `skills/`; the vendored links are generated and git-ignored.
   | `harness-plugin-publish` | scaffold, build, test, install, enable, update, publish |
   | `creator-mode` | the composite request -> metadata -> install -> enable -> verify loop with per-step token budgets |
 
-  These are served by the base bundle's `BundledSkillProvider`
-  (`harness-bundled`, rank 50, read-only) from `skills/`, alongside the
-  vendored `with-ai` links. The base provider scans top-level real directories
-  only; it follows none of the generated symlinks.
-- **Command:** `npm run harness:skills` (from `harness/`). It is idempotent and
-  safe to re-run.
-- **Vendored artifact:** `tools/vendor/decaf-ts-with-ai-2.11.0.tgz`
-  (SHA-256 `3229c0d9d387aa37ceebff7a0f3cb7645294b2b879524fa094adbe3498181b45`).
-  The script extracts it to the git-ignored `tools/vendor/with-ai`, resolves
-  every `@decaf-ts/*` import from `harness/node_modules` (no extra dependency
-  install), decrypts the packaged `dist/content` into
-  `tools/vendor/with-ai/.decrypted/content`, and symlinks each skill into
-  `harness/skills`. Only the five creator skill directories above are tracked;
-  every generated link is git-ignored.
-- **Password source:** `harness/.with-ai` (git-ignored, never committed), or
-  `ENCRYPTION_KEY` / `CRYPTO__ENCRYPTION_KEY` in the environment. The script
-  passes the value to the installer and never logs it.
-- **Dedupe shim:** `tools/skills/registration-shim.cjs` preloads
-  `Metadata.allowReregistration(true)` (equivalently
-  `Metadata._allowReRegistration = true`). A standalone
-  `decaf-with-ai install-skills` can load two `@decaf-ts/core` copies (a nested
-  copy under `@decaf-ts/crypto`) and throw
-  `Library already @decaf-ts/core registered...`; the shim removes that
-  duplicate-registration failure. `install-skills.cjs` preloads it first; to
-  drive the raw CLI instead:
-  `node --require tools/skills/registration-shim.cjs tools/vendor/with-ai/lib/cjs/bin/cli.cjs install-skills --harness opencode --target skills --package-dir tools/vendor/with-ai`.
-- **Recovery:** restore a missing tarball with
-  `git checkout -- tools/vendor/decaf-ts-with-ai-2.11.0.tgz`. Obtain a missing
-  `.with-ai` out of band from whoever provisions the harness; never commit it.
-  Delete `tools/vendor/with-ai` to force a clean re-extract. Re-run the command.
-- **Scope:** this tooling never imports or mutates `src/**`; it only populates
-  `skills/`.
+- **Build:** `npm run build:plugins` builds the six capability plugins, then
+  `@decaf-ts/harness-creator` and `@decaf-ts/harness-creator-full`, each into
+  its package `dist/`.
+- **Enable:** add the package name to `plugins.enabled` (`PLUGINS__ENABLED__N`)
+  with the plugin package discoverable under a configured `plugins.roots`,
+  `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`. The creator
+  bundle registers its `SKILL.md` roots as `BundledSkillProvider`s at rank 50
+  (creator) and 60 (decaf subset) through `ctx.skills.registerProvider`.
+- **Degradation:** creator absent -> no creator skills and no boot error;
+  creator enabled -> exactly the five creator skills; creator-full present but
+  its `skills/decaf` snapshot missing -> lean five-skill fallback with a
+  warning, never a boot failure.
+- **No core artifacts:** there is no `harness/skills` tree, no
+  `npm run harness:skills` script, and no `tools/vendor`/`tools/skills` copy in
+  the harness. The vendored `with-ai` tarball/installer lives entirely inside
+  `plugins/creator-full/tools/`.
+- **Private skills materialization:** run
+  `npm --workspace @decaf-ts/harness-creator-full run materialize` while
+  preparing that package; it uses the private `@decaf-ts/with-ai` devDependency
+  and writes only under `plugins/creator-full/skills/decaf`.
 
 ## Module map
 

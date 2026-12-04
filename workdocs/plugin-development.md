@@ -49,18 +49,72 @@ The six shipped plugins under `plugins/*` are working v2 examples. All use
 
 ## Authoring SDK
 
-`@decaf-ts/harness-plugin-sdk` lives at `harness/harness-plugin-sdk`. It is
-self-contained: it depends only on the standalone plugin API packages
+The generic authoring SDK lives in `@decaf-ts/integrations/plugins/sdk`. It
+depends only on the standalone plugin API packages
 (`@decaf-ts/ui-decorators/plugin` and `@decaf-ts/integrations/plugins`), never
 on the harness runtime.
 
+`@decaf-ts/harness-plugin-sdk@0.2.0` at `harness/harness-plugin-sdk` is a thin
+harness adapter: it re-exports `@decaf-ts/integrations/plugins/sdk` and adds only
+the harness-specific pieces below. It still never depends on the harness runtime,
+so plugin packages can be type-checked and tested without booting the server.
+
 ```text
-@decaf-ts/harness-plugin-sdk
+@decaf-ts/integrations/plugins/sdk
 ├── .                 definePlugin / defineBundle / registerContributions + @panel/@page/@flow/@theme/@locale
 ├── ./shared          contribution models, catalog types, key/dedupe helpers
-├── ./testing         mock context and assertions for unit tests
-└── ./backend         type pass-through for backend plugin contracts
+├── ./testing         generic mock context and assertions
+├── ./skills          BundledSkillProvider / createBundledSkillProvider
+└── ./backend         backend plugin contracts (type-only)
+
+@decaf-ts/harness-plugin-sdk
+├── .                 re-exports the generic SDK
+├── ./shared          endpoint-shaped catalog re-exports
+├── ./testing         harness BundleContext mock + harness assertions
+└── ./backend         re-exports @decaf-ts/integrations/plugins (and its SDK)
 ```
+
+### Scaffolding a plugin
+
+`@decaf-ts/integrations/plugins/cli` ships the `create-decaf-plugin` /
+`decaf-plugin` bins. They resolve the v2 plugin template and write a package
+that already carries the `decaf.harness.plugin` manifest:
+
+```bash
+npx decaf-plugin my-plugin --description "My harness plugin"
+npx decaf-plugin @decaf-ts/notes --id notes --dir notes --offline
+```
+
+| Option | Meaning |
+|:--|:--|
+| `-d, --dir <path>` | Target directory (default: the unscoped package name) |
+| `--id <id>` | Explicit plugin id (default: derived from the name) |
+| `--template-source <s>` | Local directory, `.tar.gz`, or `github:owner/repo#ref` |
+| `--template-path <p>` | Subdirectory inside a GitHub template repository |
+| `--template-ref <r>` | Template tag or commit sha (default: the CLI pin) |
+| `--offline` | Use the template cache or the embedded fallback |
+| `--dry-run` | Print the files that would be written |
+| `--cache-dir <path>` | Template cache root (default: `~/.cache/decaf/plugin-templates`) |
+
+The default source is `github:decaf-ts/decaf-plugin-templates#v2.0.0` at path
+`plugin/v2`; the embedded fallback ships under
+`integrations/templates/plugin/v2`. The dedicated template repository is an
+open release item recorded in `workdocs/release-order.md` §9.
+
+Every template carries a `template.json` manifest (schema
+`decaf.plugin.template.v2`) and a SHA-256 tree digest recorded in
+`integrity.json`. The resolved ref, digest, `pluginApiVersion`, and `sdkRange`
+land in the generated `.decaf-scaffold.json`; the pinned/default ref and the
+embedded copy are verified against their recorded digest, and a mismatch is a
+hard `PluginError`, never a silent fallback. Fetched trees cache under
+`~/.cache/decaf/plugin-templates/<owner>/<repo>/<ref>` (override with
+`--cache-dir` or `DECAF_PLUGIN_TEMPLATE_CACHE`), so `--offline` bootstraps from
+the cache or the embedded copy without touching the network.
+
+Template rendering is confined to the resolved template root: an absolute
+source path, a `..` segment, or a symlink whose real path escapes the root is
+rejected before any read, and a missing source fails loudly instead of emitting
+outside the tree. A template is inert data; nothing in it executes.
 
 - `definePlugin({ id, contributions, setup? })` scans decorated sources,
   registers their contributions, then runs optional imperative wiring.
@@ -179,9 +233,84 @@ containment mechanism on disable/uninstall.
 | Skill providers | Implement `discover`/`load` (optional `save`/`watch`) and `ctx.skills.registerProvider(...)`. |
 | LLM providers | `@llmProvider({ id, models })` on a service class, or `ctx.registerLlmProvider(...)`. |
 | UI panels/pages/flows | `@panel`/`@page`/`@flow` decorators or `ctx.registerPanel`/`Page`/`FlowStep`. |
-| Themes / locales | `@theme`/`@locale` decorators or `ctx.registerTheme`/`registerLocaleNamespace`. |
+| Themes | Register a `ThemeContribution` as data (`@theme` for compatibility, or `ctx.registerTheme`); the visuals live in CSS (see [Theming](#theming-data--css)). |
+| Locales | `@locale` decorator or `ctx.registerLocaleNamespace`. |
 | Services | decaf `@service("key")` on the class, or `ctx.registerService(key, value)`. |
 | Assets | Resolve `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` references through `PluginAssetResolver`. |
+
+## Theming: data + CSS
+
+A theme is **data plus CSS**, not a model or wrapper class. The contribution is
+just `{ kind: "theme", id, name, stylesheets: string[] }`; the host applies each
+stylesheet as an ordered `<link data-plugin data-theme data-plugin-id
+data-theme-id rel="stylesheet">` after the core token layer. There is no
+`ThemeModel`/`createThemeModel` and no generated `*-theme.model.ts` — the
+`@theme` decorator and `ctx.registerTheme` remain for compatibility, but the
+imperative or decorator-free data path is the default:
+
+```ts
+// src/backend/index.ts
+import type { BackendPluginContext } from "@decaf-ts/integrations/plugins";
+
+export function registerBackend(context: BackendPluginContext): void {
+  context.effect(
+    context.registerTheme({
+      kind: "theme",
+      id: "creator",
+      name: "creator",
+      stylesheets: ["./theme/creator.css"],
+    })
+  );
+}
+```
+
+All visual work is in `theme/<id>.css`, which the plugin `package.json` ships
+under `"files"` and `PluginAssetResolver` maps from `theme:` to
+`/plugins/<id>/theme/...`.
+
+### Active theme and token allowlist (security boundary)
+
+A theme may restyle the host only while it is the active theme. The client
+`ThemeService` sets `html[data-harness-plugin-theme="<themeId>"]` through
+`activateTheme(id)` (or `setActiveTheme(id | name)`); `deactivateTheme()` clears
+it and switching replaces it, so exactly one theme's host-token overrides apply
+at a time. A compliant stylesheet:
+
+- scopes every host-token override under
+  `:root[data-harness-plugin-theme="<themeId>"]` and never emits an unscoped
+  `:root` block;
+- overrides only the allowlisted host token families `--dsw-alias-*` and
+  `--dsh-*`;
+- keeps plugin-private tokens (`--ds-plugin-<id>-*`) and plugin-owned DOM rules
+  under `[data-plugin-id="<id>"]`.
+
+`theme-token-policy.ts` owns that policy: `HOST_THEME_TOKEN_FAMILIES` /
+`HOST_THEME_TOKEN_ALLOWLIST`, the activation-selector helpers
+(`activeThemeRootSelector`, `isActiveThemeRootSelector`), and
+`validateThemeCss(css, { themeId, pluginId? })`, which returns deterministic
+`unscoped-root`, `non-allowlisted-token`, and
+`host-token-outside-active-selector` findings. Run it before shipping a theme.
+
+```css
+/* theme/creator.css — host tokens only while this theme is active */
+:root[data-harness-plugin-theme="creator"] {
+  --dsw-alias-bg-base: #0f1115;
+  --dsw-alias-label-primary: #f4f6fb;
+  --dsw-alias-border-l3: #2a2f3a;
+}
+
+/* Plugin-owned DOM and plugin-private tokens */
+[data-plugin-id="creator"] {
+  --ds-plugin-creator-accent: #7c5cff;
+}
+[data-plugin-id="creator"] .creator-card {
+  border: 1px solid var(--dsw-alias-border-l3);
+}
+```
+
+The scaffold generates exactly this layout (`theme/<id>.css`, no theme model).
+Because CSS can restyle the whole shell, treat the active-theme selector and the
+token allowlist as security boundaries, not just style conventions.
 
 ## Panels, slots, and dynamic rendering
 

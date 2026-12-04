@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-plugin-sdk",
-  "version": "0.1.0",
-  "description": "Self-contained authoring SDK for decaf harness plugins: decorator-first defineBundle/definePlugin helpers, shared contribution models, and in-memory test utilities. Depends only on the standalone plugin API packages, never on the harness runtime.",
+  "version": "0.2.0",
+  "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
   "type": "module",
   "exports": {
     ".": {
@@ -96,7 +96,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^0.17.0",
+    "@decaf-ts/integrations": "^0.18.0",
     "@decaf-ts/ui-decorators": "^0.25.0"
   },
   "devDependencies": {

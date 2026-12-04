@@ -24,7 +24,7 @@ plugin unwinds the contributions on the next catalog revision.
 | Add a card/tab/overlay | `@panel` | `src/shared/*-panel.model.ts` | `panels` |
 | Add a route/nav screen | `@page` | `src/shared/*-page.model.ts` | `pages` |
 | Run something at boot/session | `@flow` | `src/shared/*-flow.model.ts` | `flow` |
-| Add a stylesheet theme | `@theme` | `src/shared/*-theme.model.ts` | `theme` |
+| Add a stylesheet theme | `@theme` (or `ctx.registerTheme`) | `theme/<id>.css` | `theme` |
 | Add a translation namespace | `@locale` | `src/shared/*-locale.model.ts` | `locales` |
 | Handle a UI event | `@uion` | on the model field | metadata only |
 
@@ -114,6 +114,8 @@ export class NotesPageModel extends Model {}
 @flow({ phase: "after-home", order: 30 })
 export class NotesWarmupModel extends Model {}
 
+// A theme is data + CSS: no ThemeModel/createThemeModel and no
+// `*-theme.model.ts`; the visuals live in theme/notes-dark.css.
 @theme({ name: "notes-dark", stylesheets: ["./theme/notes-dark.css"] })
 export class NotesTheme {}
 
@@ -134,7 +136,7 @@ import { defineBundle } from "@decaf-ts/harness-plugin-sdk";
 import { NotesLocale } from "./notes-locale.model.js";
 import { NotesPageModel } from "./notes-page.model.js";
 import { NotesPanelModel } from "./notes-panel.model.js";
-import { NotesTheme } from "./notes-theme.model.js";
+import { NotesTheme } from "./notes-theme.js";
 
 export const notesBundle = defineBundle({
   name: "notes",
@@ -198,7 +200,7 @@ after disable.
 - Same `kind` + `id` replaces the previous entry within one plugin; across
   plugins the contribution key includes `pluginId`, so both entries survive.
   Namespace ids with the plugin id and use `order`/`weight` for placement.
-- Keep theme/i18n/asset files inside the package `files` list.
+- Keep `theme/<id>.css`, i18n, and asset files inside the package `files` list.
 
 Composes with the with-ai skills `ui-decorators-ui-models`, `ui-decorators`,
 `for-angular-components`, and `core-model-decoration`; load one only when the

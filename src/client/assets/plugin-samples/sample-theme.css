@@ -1,4 +1,10 @@
-[data-plugin="harness-samples"] {
+/* Host-token overrides may only apply while this theme is the active one. */
+:root[data-harness-plugin-theme="sample.theme"] {
+  --dsw-alias-label-primary: #3b2f6b;
+}
+
+/* Plugin-private tokens stay in the --ds-plugin-<id>-* namespace. */
+[data-plugin-id="harness-samples"] {
   --ds-plugin-harness-samples-accent: #7c5cff;
   --ds-plugin-harness-samples-tint: color-mix(
     in srgb,
@@ -7,7 +13,7 @@
   );
 }
 
-[data-plugin="harness-samples"] .harness-plugin-demo__sample-theme {
+[data-plugin-id="harness-samples"] .harness-plugin-demo__sample-theme {
   margin: 0;
   padding: 0.5rem 0.75rem;
   border-inline-start: 4px solid var(--ds-plugin-harness-samples-accent);
@@ -16,7 +22,7 @@
   color: var(--dsw-alias-label-primary);
 }
 
-[data-plugin="harness-samples"] .harness-plugin-demo__sample-mark {
+[data-plugin-id="harness-samples"] .harness-plugin-demo__sample-mark {
   display: block;
   width: 2rem;
   height: 2rem;

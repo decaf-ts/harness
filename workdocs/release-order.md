@@ -270,3 +270,90 @@ grep -rn "@decaf-ts/ui-decorators/plugin" harness/{src,plugins,harness-plugin-sd
 grep -rn "@decaf-ts/integrations/plugins" harness/{src,plugins,harness-plugin-sdk}
 grep -rn "case 'schedule'\|case 'gantt'" harness/plugins/gen-ui/src/shared/genui/guard.ts
 ```
+
+---
+
+## 9. Revision 3 creator-mode publish set (SAA-2316)
+
+Supersedes the publish set and order in §3 and the §8.3 impact statement; the
+§1/§2 evidence and §8 distribution decision (option **c**) still apply. Re-checked
+against the WS-A/WS-B/WS-C working trees. **Nothing was published, pushed,
+branched, or opened as a PR for this revision.**
+
+| Order | Package | Target | Status | Why |
+| ----: | ------- | ------ | ------ | --- |
+| 1 | `@decaf-ts/ui-decorators` | `0.25.0` | **already released** | New public `./plugin` subpath consumed by the SDK, plugins, and client. |
+| 2 | `@decaf-ts/integrations` | **`0.18.0`** | to publish | Adds the generic `./plugins/sdk` authoring SDK and the `./plugins/cli` scaffolder (embedded template fallback) on top of the `./plugins` backend contract. |
+| 3 | `@decaf-ts/for-angular` | **`0.16.0`** | **already released** | Additive gen-ui renderers (`schedule`/`gantt`/`social-post`). `0.16.0` is the actual registry target; there is no `0.15.5` (404). |
+| 4 | `@decaf-ts/harness-plugin-sdk` | **`0.2.0`** | to publish | Thin harness adapter over `@decaf-ts/integrations/plugins/sdk`; adds only the harness `BundleContext` test mock, endpoint-shaped catalog re-exports, and harness assertions. |
+| 5 | `@decaf-ts/harness` | `0.1.0` | to publish | Delivery target; always last. Still unpublished. |
+
+**Dependency rationale.** `harness-plugin-sdk@0.2.0` re-exports
+`@decaf-ts/integrations/plugins/sdk`, so integrations `0.18.0` must land before
+it. The harness runtime still imports only `@decaf-ts/ui-decorators/plugin` and
+`@decaf-ts/integrations/plugins` directly; it does **not** import the SDK.
+While `integrations@0.18.0` is unpublished, the harness `package.json` declares
+`@decaf-ts/integrations` as `file:../integrations` in both `dependencies` and
+`overrides`, so the lock resolves the local submodule at `0.18.0`; after step 2
+publishes `0.18.0`, both specs revert to the exact registry pin `"0.18.0"` and
+the lock is regenerated.
+
+**Plugin packages.** The creator packages are **private/unpublished**:
+
+- `@decaf-ts/harness-creator` — lean five creator skills + theme, no `with-ai`
+  edge. Unpublished; consumed as a plugin package, not a harness dependency.
+- `@decaf-ts/harness-creator-full` — five creator skills + materialized decaf
+  subset, `private: true`; the only package with a `@decaf-ts/with-ai` edge
+  (`devDependency`). Unpublished.
+- The six capability plugins (`@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`)
+  stay `private: true` and unpublished (option **c** above).
+
+**No root `create-decaf-plugin` package remains.** The standalone
+`create-decaf-plugin/` workspace is gone; scaffolding now ships from
+`@decaf-ts/integrations/plugins/cli` (bin `create-decaf-plugin` /
+`decaf-plugin`) with an embedded template under
+`integrations/templates/plugin/v2`.
+
+**Open item — dedicated template repository.** The scaffolder defaults to
+`DEFAULT_TEMPLATE_SOURCE = { repo: "decaf-ts/decaf-plugin-templates", path: "plugin/v2", ref: "v2.0.0" }`
+with an embedded fallback. A read-only `git ls-remote` could not confirm that
+repository exists (GitHub prompted for credentials in this environment), so the
+decision is recorded as **open**: either create/publish the dedicated
+`decaf-ts/decaf-plugin-templates` repo at `plugin/v2` / `v2.0.0`, or switch the
+default to an existing source. Until then the embedded template is the working
+fallback and no registry publish is required for it.
+
+**Verification state (SAA-2321, 2026-12-03).** The harness manifest pins
+`@decaf-ts/for-angular` to `^0.16.0` in both `dependencies` and `overrides`, and
+`package-lock.json` resolves `node_modules/@decaf-ts/for-angular` to the
+registry `0.16.0` tarball (with integrity). The resolved version satisfies the
+pin under pre-1.0 caret semantics (`^0.16.0` accepts `>=0.16.0 <0.17.0`), and
+the stale `file:../for-angular/dist/lib` / `0.15.3` entry is gone.
+`@decaf-ts/ui-decorators` stays pinned and resolved at registry `0.25.0`.
+
+`@decaf-ts/integrations@0.18.0` is still unpublished (registry latest `0.17.0`;
+`0.18.0` returns 404), so the manifest declares `@decaf-ts/integrations` as
+`file:../integrations` in `dependencies` and `overrides`, and the lock records
+`version 0.18.0`, `resolved: file:../integrations`.
+`@decaf-ts/harness-plugin-sdk` is the in-repo workspace (`0.2.0`, lock
+`link: true`), not a registry fetch, so it follows the release order without a
+fabricated registry entry.
+
+A clean install **today** therefore requires the umbrella checkout with the
+`integrations` submodule present and built (`lib/`, `dist/`, `bin/`,
+`templates/`); `NODE_ENV=development npm ci` passes against this lock in that
+state. **After step 2 publishes `integrations@0.18.0`**, change the harness
+`dependencies` and `overrides` integrations spec back to the exact `"0.18.0"`
+pin and regenerate the lock; from then on a plain `npm ci` needs no local
+submodule. `for-angular` needs no such caveat because `0.16.0` is already on
+the registry.
+
+**Discrepancy found at WS-E verification (resolved against `0.16.0` by
+SAA-2321).** `npm view @decaf-ts/for-angular versions` reports `0.15.0`–`0.15.4`
+then `0.16.0`, with `0.16.0` as `latest`; `@decaf-ts/for-angular@0.15.5` returns
+404. The `for-angular` working tree is tagged `v0.16.0` and its
+`dist/lib/package.json` is `0.16.0`. Resolution: the harness manifest now pins
+`^0.16.0` in both places and the lock resolves registry `0.16.0`, so the
+previous `^0.15.5` range plus the stale `file:`/`0.15.3` lock entry are gone. No
+`0.15.5` will be published. This was a dependency-metadata correction, not a
+plugin-code change.

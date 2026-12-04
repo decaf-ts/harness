@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { tempDir, removeDir } from "../core/tools/support";
 
 const nodeRequire = createRequire(join(process.cwd(), "package.json"));
-const modulePath = join(process.cwd(), "tools/skills/install-skills.cjs");
-const artifactPath = "tools/vendor/decaf-ts-with-ai-2.11.0.tgz";
+const modulePath = join(
+  process.cwd(),
+  "plugins/creator-full/tools/install-skills.cjs"
+);
+const artifactPath = "plugins/creator-full/tools/decaf-ts-with-ai-2.11.0.tgz";
 
 interface InstallSkillsModule {
   PINNED_ARTIFACT_SHA256: string;

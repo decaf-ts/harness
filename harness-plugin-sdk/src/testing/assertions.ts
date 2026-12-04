@@ -1,156 +1,134 @@
-import {
-  PluginError,
-  type PluginContributionKind,
-} from "@decaf-ts/ui-decorators/plugin";
-import {
-  contributionsOfKind,
-  findContribution,
-  hasContribution,
-  type ContributionCatalog,
-} from "../shared/catalog";
+import { PluginError } from "@decaf-ts/ui-decorators/plugin";
+import type {
+  BundleServiceCall,
+  BundleServiceName,
+  MockHarnessBundleContext,
+} from "./bundle-context";
+
+export {
+  assertContribution,
+  assertNoContribution,
+  assertCatalogContains,
+  assertContributionOrder,
+  requireContribution,
+} from "@decaf-ts/integrations/plugins/sdk";
+export type { ExpectedContribution } from "@decaf-ts/integrations/plugins/sdk";
+
+const BUNDLE_SERVICE_NAMES: BundleServiceName[] = [
+  "tools",
+  "prompts",
+  "skills",
+  "agents",
+  "llm",
+];
 
 /**
- * @description Expected contribution identity for catalog assertions.
- * @interface
+ * @description Asserts that a value is a harness bundle context mock.
+ * @summary Checks for the five service proxies (tools, prompts, skills, agents,
+ * llm) and an `effect` collector. Narrows the value so later assertions can use
+ * the typed mock.
+ * @param {unknown} value Value to validate.
+ * @returns {asserts value is MockHarnessBundleContext}
+ * @throws {PluginError} When the value is not a bundle context mock.
+ * @function assertBundleContext
  * @memberOf module:harness-plugin-sdk.testing
  */
-export interface ExpectedContribution {
-  /** Contribution kind. */
-  kind: PluginContributionKind;
-  /** Contribution id. */
-  id: string;
-}
-
-function describe(expected: ExpectedContribution): string {
-  return `${expected.kind}:${expected.id}`;
-}
-
-/**
- * @description Asserts that a catalog contains a contribution.
- * @summary Throws a {@link PluginError} listing the catalog contents when the
- * expected `kind`/`id` pair is absent.
- * @param {ContributionCatalog} catalog Catalog to inspect.
- * @param {ExpectedContribution} expected Contribution to require.
- * @returns {void}
- * @throws {PluginError} When the contribution is absent.
- * @function assertContribution
- * @memberOf module:harness-plugin-sdk.testing
- *
- * @example
- * ```typescript
- * import {
- *   assertContribution,
- *   createMockPluginContext,
- *   runBundle,
- * } from "@decaf-ts/harness-plugin-sdk/testing";
- *
- * const { catalog } = await runBundle(notesBundle);
- * assertContribution(catalog, { kind: "panel", id: "notes.sidebar" });
- * ```
- */
-export function assertContribution(
-  catalog: ContributionCatalog,
-  expected: ExpectedContribution
-): void {
-  if (hasContribution(catalog, expected.kind, expected.id)) return;
-  const seen = contributionsOfKind(catalog, expected.kind)
-    .map((entry) => entry.id)
-    .join(", ");
-  throw new PluginError(
-    `Expected catalog to contain ${describe(expected)}; found [${
-      seen || "none"
-    }] at revision ${catalog.catalogRevision}`
-  );
-}
-
-/**
- * @description Asserts that a catalog does not contain a contribution.
- * @param {ContributionCatalog} catalog Catalog to inspect.
- * @param {ExpectedContribution} expected Contribution to forbid.
- * @returns {void}
- * @throws {PluginError} When the contribution is present.
- * @function assertNoContribution
- * @memberOf module:harness-plugin-sdk.testing
- */
-export function assertNoContribution(
-  catalog: ContributionCatalog,
-  expected: ExpectedContribution
-): void {
-  if (!hasContribution(catalog, expected.kind, expected.id)) return;
-  throw new PluginError(
-    `Expected catalog not to contain ${describe(expected)} at revision ${
-      catalog.catalogRevision
-    }`
-  );
-}
-
-/**
- * @description Asserts that every expected contribution is present.
- * @param {ContributionCatalog} catalog Catalog to inspect.
- * @param {ExpectedContribution[]} expected Contributions to require.
- * @returns {void}
- * @throws {PluginError} When any contribution is absent.
- * @function assertCatalogContains
- * @memberOf module:harness-plugin-sdk.testing
- */
-export function assertCatalogContains(
-  catalog: ContributionCatalog,
-  expected: ExpectedContribution[]
-): void {
-  for (const entry of expected) assertContribution(catalog, entry);
-}
-
-/**
- * @description Asserts the exact ordered ids registered for one kind.
- * @summary Useful for order/weight assertions on panels and flow steps.
- * @param {ContributionCatalog} catalog Catalog to inspect.
- * @param {PluginContributionKind} kind Contribution kind.
- * @param {string[]} ids Expected id order.
- * @returns {void}
- * @throws {PluginError} When the ids or their order differ.
- * @function assertContributionOrder
- * @memberOf module:harness-plugin-sdk.testing
- */
-export function assertContributionOrder(
-  catalog: ContributionCatalog,
-  kind: PluginContributionKind,
-  ids: string[]
-): void {
-  const actual = contributionsOfKind(catalog, kind).map((entry) => entry.id);
-  if (
-    actual.length === ids.length &&
-    actual.every((id, index) => id === ids[index])
-  ) {
-    return;
+export function assertBundleContext(value: unknown): asserts value is MockHarnessBundleContext {
+  if (!value || typeof value !== "object") {
+    throw new PluginError("Expected a harness BundleContext mock object");
   }
-  throw new PluginError(
-    `Expected ${kind} order [${ids.join(", ")}]; found [${actual.join(", ")}]`
-  );
-}
-
-/**
- * @description Returns the contribution or throws.
- * @summary A typed alternative to `assertContribution` when the test also needs
- * the contribution record (for example to assert slot or weight).
- * @template K Contribution kind.
- * @param {ContributionCatalog} catalog Catalog to inspect.
- * @param {K} kind Contribution kind.
- * @param {string} id Contribution id.
- * @returns {PluginContributionOfKind<K>} The contribution.
- * @throws {PluginError} When the contribution is absent.
- * @function requireContribution
- * @memberOf module:harness-plugin-sdk.testing
- */
-export function requireContribution<K extends PluginContributionKind>(
-  catalog: ContributionCatalog,
-  kind: K,
-  id: string
-) {
-  const contribution = findContribution(catalog, kind, id);
-  if (!contribution) {
+  const context = value as Partial<MockHarnessBundleContext>;
+  for (const name of BUNDLE_SERVICE_NAMES) {
+    if (!context[name] || typeof context[name] !== "object") {
+      throw new PluginError(
+        `Expected harness BundleContext mock to expose the "${name}" service`
+      );
+    }
+  }
+  if (typeof context.effect !== "function") {
     throw new PluginError(
-      `Expected catalog to contain ${kind}:${id} at revision ${catalog.catalogRevision}`
+      "Expected harness BundleContext mock to expose an effect() collector"
     );
   }
-  return contribution;
+}
+
+function matchingCalls(
+  context: MockHarnessBundleContext,
+  service: BundleServiceName,
+  method: string
+): BundleServiceCall[] {
+  return context.calls.filter(
+    (call) => call.service === service && call.method === method
+  );
+}
+
+/**
+ * @description Asserts that a service method was called and returns that call.
+ * @param {MockHarnessBundleContext} context Bundle context mock.
+ * @param {BundleServiceName} service Service name.
+ * @param {string} method Method name.
+ * @returns {BundleServiceCall} The first matching call record.
+ * @throws {PluginError} When the method was never called.
+ * @function assertBundleServiceCall
+ * @memberOf module:harness-plugin-sdk.testing
+ */
+export function assertBundleServiceCall(
+  context: MockHarnessBundleContext,
+  service: BundleServiceName,
+  method: string
+): BundleServiceCall {
+  const call = matchingCalls(context, service, method)[0];
+  if (!call) {
+    throw new PluginError(
+      `Expected ${service}.${method}() to be called on the harness BundleContext mock`
+    );
+  }
+  return call;
+}
+
+/**
+ * @description Asserts that a service method was not called.
+ * @param {MockHarnessBundleContext} context Bundle context mock.
+ * @param {BundleServiceName} service Service name.
+ * @param {string} method Method name.
+ * @returns {void}
+ * @throws {PluginError} When the method was called at least once.
+ * @function assertNoBundleServiceCall
+ * @memberOf module:harness-plugin-sdk.testing
+ */
+export function assertNoBundleServiceCall(
+  context: MockHarnessBundleContext,
+  service: BundleServiceName,
+  method: string
+): void {
+  if (matchingCalls(context, service, method).length) {
+    throw new PluginError(
+      `Expected ${service}.${method}() not to be called on the harness BundleContext mock`
+    );
+  }
+}
+
+/**
+ * @description Asserts the exact number of calls to a service method.
+ * @param {MockHarnessBundleContext} context Bundle context mock.
+ * @param {BundleServiceName} service Service name.
+ * @param {string} method Method name.
+ * @param {number} count Expected call count.
+ * @returns {void}
+ * @throws {PluginError} When the actual call count differs.
+ * @function assertBundleServiceCallCount
+ * @memberOf module:harness-plugin-sdk.testing
+ */
+export function assertBundleServiceCallCount(
+  context: MockHarnessBundleContext,
+  service: BundleServiceName,
+  method: string,
+  count: number
+): void {
+  const actual = matchingCalls(context, service, method).length;
+  if (actual !== count) {
+    throw new PluginError(
+      `Expected ${service}.${method}() to be called ${count} time(s); found ${actual}`
+    );
+  }
 }

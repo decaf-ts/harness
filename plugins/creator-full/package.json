@@ -1,0 +1,76 @@
+{
+  "name": "@decaf-ts/harness-creator-full",
+  "version": "0.1.0",
+  "description": "Full creator-mode plugin for the decaf harness: the five creator skills plus the materialized 118-skill decaf-ts subset. Private because it carries the with-ai provenance edge.",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "skills/creator",
+    "theme"
+  ],
+  "decaf": {
+    "harness": {
+      "plugin": {
+        "apiVersion": 2,
+        "id": "creator-full",
+        "capabilities": [
+          "skills",
+          "theme"
+        ],
+        "entry": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "clean": "rm -rf dist",
+    "materialize": "node scripts/materialize-decaf-skills.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --runInBand --config jest.config.cjs",
+    "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "creator",
+    "decaf-ts"
+  ],
+  "license": "MPL-2.0 OR AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@decaf-ts/integrations": "^0.18.0",
+    "@decaf-ts/logging": "^0.30.3",
+    "@decaf-ts/ui-decorators": "^0.25.0"
+  },
+  "devDependencies": {
+    "@decaf-ts/with-ai": "2.11.0",
+    "@eslint/js": "^10.0.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "globals": "^17.0.0",
+    "jest": "^30.0.0",
+    "ts-jest": "^29.0.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

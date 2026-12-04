@@ -61,10 +61,111 @@ describe("ThemeService", () => {
       `${API_BASE}/plugins/p1/theme/dark.css?rev=5`,
     );
     expect(link.dataset["plugin"]).toBe("p1");
+    expect(link.dataset["pluginId"]).toBe("p1");
     expect(link.dataset["theme"]).toBe("harness-sample");
+    expect(link.dataset["themeId"]).toBe("sample.theme");
     expect(link.dataset["contributionId"]).toBe("sample.theme");
     expect(link.dataset["catalogRevision"]).toBe("5");
     expect(service.appliedStylesheetCount()).toBe(1);
+  });
+
+  it("sets, switches, and clears the active-theme selector", () => {
+    registry.setThemes(
+      [
+        theme("one.theme", "one", ["./one.css"], "p1", 1),
+        theme("two.theme", "two", ["./two.css"], "p2", 2),
+      ],
+      1,
+    );
+    service.start();
+    const root = dom.documentRef.documentElement;
+
+    expect(root.getAttribute("data-harness-plugin-theme")).toBeNull();
+    expect(service.activeThemeId()).toBeNull();
+
+    service.activateTheme("one.theme");
+    expect(root.getAttribute("data-harness-plugin-theme")).toBe("one.theme");
+    expect(root.dataset["harnessPluginTheme"]).toBe("one.theme");
+    expect(service.activeThemeId()).toBe("one.theme");
+
+    service.activateTheme("two.theme");
+    expect(root.getAttribute("data-harness-plugin-theme")).toBe("two.theme");
+    expect(root.dataset["harnessPluginTheme"]).toBe("two.theme");
+    expect(service.activeThemeId()).toBe("two.theme");
+
+    service.deactivateTheme();
+    expect(root.getAttribute("data-harness-plugin-theme")).toBeNull();
+    expect(root.dataset["harnessPluginTheme"]).toBeUndefined();
+    expect(service.activeThemeId()).toBeNull();
+  });
+
+  it("resolves setActiveTheme by id or name and filters the catalog links", () => {
+    registry.setThemes(
+      [
+        theme("one.theme", "one", ["./one.css"], "p1", 1),
+        theme("two.theme", "two", ["./two.css"], "p2", 2),
+      ],
+      3,
+    );
+    service.start();
+    const root = dom.documentRef.documentElement;
+
+    service.setActiveTheme("two");
+    expect(root.getAttribute("data-harness-plugin-theme")).toBe("two.theme");
+    expect(service.activeTheme()).toBe("two");
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      `${API_BASE}/plugins/p2/two.css?rev=3`,
+    ]);
+
+    service.setActiveTheme("one.theme");
+    expect(root.getAttribute("data-harness-plugin-theme")).toBe("one.theme");
+    expect(service.activeTheme()).toBe("one");
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      `${API_BASE}/plugins/p1/one.css?rev=3`,
+    ]);
+
+    service.setActiveTheme(null);
+    expect(root.getAttribute("data-harness-plugin-theme")).toBeNull();
+    expect(service.activeTheme()).toBeNull();
+    expect(dom.documentRef.links()).toHaveLength(2);
+  });
+
+  it("keeps the active theme stylesheet while a name filter excludes it", () => {
+    registry.setThemes(
+      [
+        theme("one.theme", "one", ["./one.css"], "p1", 1),
+        theme("two.theme", "two", ["./two.css"], "p2", 2),
+      ],
+      2,
+    );
+    service.start();
+
+    service.setActiveTheme("one");
+    service.activateTheme("two.theme");
+
+    expect(
+      dom.documentRef.documentElement.getAttribute(
+        "data-harness-plugin-theme",
+      ),
+    ).toBe("two.theme");
+    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+      `${API_BASE}/plugins/p1/one.css?rev=2`,
+      `${API_BASE}/plugins/p2/two.css?rev=2`,
+    ]);
+  });
+
+  it("clears the active-theme selector when the active contribution disappears", () => {
+    registry.setThemes([theme("one.theme", "one", ["./one.css"])], 1);
+    service.start();
+    service.activateTheme("one.theme");
+
+    const root = dom.documentRef.documentElement;
+    expect(root.getAttribute("data-harness-plugin-theme")).toBe("one.theme");
+
+    registry.setThemes([], 2);
+
+    expect(root.getAttribute("data-harness-plugin-theme")).toBeNull();
+    expect(service.activeThemeId()).toBeNull();
   });
 
   it("applies stylesheets in catalog order and removes disappeared contributions", () => {
@@ -194,10 +295,16 @@ describe("ThemeService", () => {
     registry.setThemes([theme("a", "one", ["./a.css"])], 1);
     service.start();
     service.setColorScheme("dark");
+    service.activateTheme("a");
 
     expect(dom.documentRef.links()).toHaveLength(1);
     expect(dom.documentRef.themeColorMetas()).toHaveLength(1);
     expect(registry.listenerCount()).toBe(1);
+    expect(
+      dom.documentRef.documentElement.getAttribute(
+        "data-harness-plugin-theme",
+      ),
+    ).toBe("a");
 
     service.dispose();
 
@@ -216,6 +323,12 @@ describe("ThemeService", () => {
     expect(
       dom.documentRef.documentElement.getAttribute("data-harness-color-scheme"),
     ).toBeNull();
+    expect(
+      dom.documentRef.documentElement.getAttribute(
+        "data-harness-plugin-theme",
+      ),
+    ).toBeNull();
+    expect(service.activeThemeId()).toBeNull();
     expect(
       dom.documentRef.body.getAttribute("data-harness-color-scheme"),
     ).toBeNull();

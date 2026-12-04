@@ -51,7 +51,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the `plugins/*` npm-workspace packages (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`, matching each plugin manifest's `entry`); required before booting with a plugin allowlisted |
+| `build:plugins` | Build the plugin npm-workspace packages: the six capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`), then the `@decaf-ts/harness-creator` and `@decaf-ts/harness-creator-full` packages into their `dist/` builds; required before booting with a plugin allowlisted |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -59,7 +59,6 @@ cd src/client
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
 | `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six shipped plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
 | `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
-| `harness:skills` | Installs the vendored `@decaf-ts/with-ai` skills into `skills/` (idempotent; see [Skills](#skills)) |
 | `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
 | `lint` / `lint-fix` | ESLint over the module |
 | `docs` | Generated API documentation (`build-scripts --docs`) |
@@ -327,6 +326,7 @@ The effective guard mode and workspace root are injected into the system prompt 
 Skills are Markdown instruction files the agent can consult mid-turn. A skill is a directory with a `SKILL.md` whose optional frontmatter carries `name` and `description`; the first body paragraph backs the description when frontmatter is missing. Names must be kebab-case.
 
 - **Layers and precedence.** The catalog merges three layers — `project` (rank 100), `custom` (200), and `user` (300); the highest-rank definition of a name wins. The filesystem provider ships roots for `project` (`<workspaceRoot>/.harness/skills`) and `user` (`~/.decaf-harness/skills`); custom layers come from additional providers.
+- **Creator skills are plugins, not core data.** The harness core bundles no creator skills and has no `@decaf-ts/with-ai` edge. Enable `@decaf-ts/harness-creator` for the five first-party creator skills and theme (rank 50), or the private `@decaf-ts/harness-creator-full` for the five plus a materialized decaf-ts reference subset (rank 60). When creator is absent the catalog simply has no creator entries and boot still succeeds; when creator-full's `skills/decaf` snapshot is missing it falls back to the lean five-skill set with a warning.
 - **Slash commands.** Typing `/skill-name` in the chat composer invokes that skill; the client lists available commands from the catalog.
 - **The `skill` tool.** The agent's built-in `skill` tool lists the catalog (rendered as an `<available_skills>` block) or loads one skill's full instructions; the prompt is assembled with tool schemas, so the model can discover skills on its own.
 - **Live updates.** The filesystem provider watches its roots and invalidates the catalog on change; a root that does not exist yet is covered by a watcher on its nearest existing ancestor and promoted once the root appears. Writes the agent makes through its own `fs_write`/`fs_edit` tools also invalidate the catalog (first-time `SKILL.md` creation needs no restart), and every active conversation receives a durable `skills/catalog-update` system-reminder message carrying the complete replacement catalog whenever the catalog digest changes mid-session. The catalog is mirrored into the `harness_skills` read model served by `GET /skills`.
@@ -354,6 +354,47 @@ cross-plugin composition, trust model) see
 [`workdocs/architecture.md`](./workdocs/architecture.md); for the full developer
 API and examples see
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md).
+
+**Authoring SDK and scaffolder.** The generic plugin SDK now lives in
+`@decaf-ts/integrations/plugins/sdk`; `@decaf-ts/harness-plugin-sdk@0.2.0` is a
+thin harness adapter that re-exports it and adds only the harness `BundleContext`
+test mock, endpoint-shaped catalog re-exports, and harness assertions. Scaffold a
+package with the CLI from `@decaf-ts/integrations/plugins/cli`:
+
+```bash
+npx decaf-plugin my-plugin --description "My harness plugin"
+npx decaf-plugin @decaf-ts/notes --id notes --offline
+```
+
+The CLI ships as the `create-decaf-plugin`/`decaf-plugin` bins. Its default
+template source is `github:decaf-ts/decaf-plugin-templates#v2.0.0` at path
+`plugin/v2`; `--template-source`, `--template-path`, and `--template-ref`
+override the repo/path/ref, `--offline` forces the cache or embedded fallback,
+and the embedded template under `integrations/templates/plugin/v2` is always
+available. The dedicated template repository is an open release item (see
+`workdocs/release-order.md` §9).
+
+Each template ships a `template.json` manifest and a SHA-256 tree digest in
+`integrity.json`; the resolved ref and digest are recorded in the generated
+`.decaf-scaffold.json`, and the pinned/default ref is verified with a hard error
+on mismatch. Fetched trees cache under
+`~/.cache/decaf/plugin-templates/<owner>/<repo>/<ref>` (`--cache-dir` or
+`DECAF_PLUGIN_TEMPLATE_CACHE` moves the root), so `--offline` works without the
+network. Template rendering is confined to the resolved template root: absolute
+paths, `..` traversal, and symlinks that escape the root are rejected, so a
+template cannot read or write outside its tree.
+
+**Theming is data + CSS.** A theme is a `ThemeContribution`
+(`{ kind: "theme", id, name, stylesheets }`) plus a stylesheet — no theme model
+class or wrapper is needed. The client `ThemeService` activates one theme at a
+time via `html[data-harness-plugin-theme="<id>"]`; a compliant stylesheet
+overrides only the allowlisted `--dsw-alias-*` / `--dsh-*` host tokens under
+`:root[data-harness-plugin-theme="<id>"]`, and keeps plugin-private
+`--ds-plugin-<id>-*` tokens and DOM rules under `[data-plugin-id="<id>"]`.
+Unscoped `:root` overrides are rejected; `theme-token-policy.ts`'s
+`validateThemeCss` reports the violations. The scaffold emits this layout as
+`theme/<id>.css`. See
+[`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.harness.plugin` manifest:
 
@@ -869,7 +910,7 @@ Built-in bundles:
 
 | Bundle | Registers |
 |:--|:--|
-| `base` | Built-in tools, the skills filesystem provider and `skill` tool, the bundled `harness-plugin-creator` skill, the skill-catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt tool-schema provider, workspace/guard/source prompt sections, and the agent-loop step limit |
+| `base` | Built-in tools, the skills filesystem provider and `skill` tool, the skill-catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt tool-schema provider, workspace/guard/source prompt sections, and the agent-loop step limit. No creator skills: those are contributed by the creator plugin packages |
 | `web-app` | The SSE bridge and the web prompt section |
 
 Built-in profiles:

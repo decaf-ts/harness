@@ -56,8 +56,9 @@ architecture and rules only — no history.
   the frozen `slot-vocabulary`, the `decaf-slot` / `decaf-page-outlet` /
   `decaf-desktop-overlay` outlets, the per-contribution error boundary, the
   `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:`
-  references and plugin-root URLs), `ThemeService` (core color scheme plus
-  plugin `<link data-plugin data-theme>` stylesheets), `PluginI18nService`
+  references and plugin-root URLs), `ThemeService` (core color scheme, ordered
+  plugin stylesheets, and the `html[data-harness-plugin-theme]` active-theme
+  selector), the theme token policy (`theme-token-policy.ts`), `PluginI18nService`
   (plugin locale namespaces merged through `TranslateService`), and the
   build-time sample set.
 - `app/pages/plugin-demo/` — development surface that registers one sample
@@ -158,10 +159,33 @@ transcript without per-plugin client code.
   upstream `ThemePresenter`; the shell theme button cycles
   `system → light → dark` and the settings drawer applies the saved `theme`.
   Plugin `@theme` contributions are attached as ordered
-  `<link data-plugin data-theme rel="stylesheet">` elements from the catalog
-  and removed when the plugin's contribution disappears (disable/uninstall).
-  Plugins override only their own `--ds-plugin-<id>-*` properties, scoped under
-  `[data-plugin="<id>"]`, so plugin styles never change core tokens.
+  `<link data-plugin data-theme data-plugin-id data-theme-id rel="stylesheet">`
+  elements from the catalog and removed when the plugin's contribution
+  disappears (disable/uninstall). The explicit `data-plugin-id`/`data-theme-id`
+  attributes carry the identity the host and `PluginAssetResolver` need; do not
+  assume the link's attributes are inherited by rendered contribution content.
+  A theme is data + CSS only: `{ kind: "theme", id, name, stylesheets }`; no
+  theme model class or wrapper is required.
+- **Theme override policy (security boundary).** Exactly one theme is active for
+  host-token overrides at a time. `ThemeService.activateTheme(id)` (or
+  `setActiveTheme(id | name)`) sets
+  `html[data-harness-plugin-theme="<themeId>"]`; `deactivateTheme()` clears it,
+  and switching replaces it. A compliant theme CSS overrides only the
+  allowlisted host token families `--dsw-alias-*` and `--dsh-*`, and only under
+  `:root[data-harness-plugin-theme="<themeId>"]`. Unscoped `:root` rules from a
+  plugin leak globally and are rejected. Plugin-private tokens stay
+  `--ds-plugin-<id>-*` and are declared on plugin-owned DOM scoped with
+  `[data-plugin-id="<id>"]` (not `[data-plugin]`). Every other custom property
+  is a non-allowlisted host token and is rejected.
+- `theme-token-policy.ts` exports the allowlist
+  (`HOST_THEME_TOKEN_FAMILIES`/`HOST_THEME_TOKEN_ALLOWLIST`), the activation
+  selector helpers (`activeThemeRootSelector`,
+  `isActiveThemeRootSelector`), and `validateThemeCss(css, { themeId })`.
+  `validateThemeCss` returns deterministic errors (`unscoped-root`,
+  `non-allowlisted-token`) and warnings
+  (`host-token-outside-active-selector`); scaffold/template authors and plugin
+  tests should run it before shipping a theme stylesheet. The sample
+  `assets/plugin-samples/sample-theme.css` follows this policy.
 - `PluginI18nService` merges `@locale` namespaces for the active and fallback
   languages through `TranslateService.setTranslation(..., true)`, and re-merges
   on catalog or language changes. Locale files may use a `{lang}` placeholder,

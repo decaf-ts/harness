@@ -7,7 +7,7 @@
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the shipped capability plugins are npm-workspace packages under `plugins/*` (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`) |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`) and the lean `creator` / private `creator-full` skill plugins are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter |
 
 ## Design principles
 
@@ -23,6 +23,6 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 ## Architecture and plugin development
 
 - [`workdocs/architecture.md`](./workdocs/architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
-- [`workdocs/plugin-development.md`](./workdocs/plugin-development.md) — the developer plugin API: package manifest, `@decaf-ts/harness-plugin-sdk`, `BundleContext`, extension points, lifecycle, testing, and the panel/slot model.
+- [`workdocs/plugin-development.md`](./workdocs/plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
 
 Code-adjacent references: `PARITY.md` §4.3 (validated extension surfaces and precedence) and `src/{core,server,client,plugins}/AGENTS.md`.

@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { BundledSkillProvider } from "../../../src/core/skills/BundledSkillProvider";
 import { SKILL_NAME_PATTERN } from "../../../src/core/skills/SkillRegistryService";
 
-const skillsRoot = join(process.cwd(), "skills");
+const skillsRoot = join(process.cwd(), "plugins", "creator", "skills");
 
 const CREATOR_SKILLS = [
   "creator-mode",
@@ -30,7 +30,7 @@ async function realSkillDirectories(): Promise<string[]> {
   return names.sort();
 }
 
-describe("bundled creator skills in the harness skills root", () => {
+describe("bundled creator skills in the creator plugin skills root", () => {
   const provider = new BundledSkillProvider({
     name: "base-creator-skills",
     root: skillsRoot,

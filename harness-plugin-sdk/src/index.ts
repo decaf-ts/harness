@@ -1,19 +1,27 @@
 /**
- * @namespace harness-plugin-sdk
- * @summary Self-contained authoring SDK for decaf harness plugins.
- * @description Re-exports the standalone plugin API surface
- * (`@decaf-ts/ui-decorators/plugin`), the decorator-first
- * {@link defineBundle}/{@link definePlugin} wrappers, the shared contribution
- * models/catalog, and the in-memory test utilities. The decorator metadata is
- * authoritative; the wrappers only collect and register it. This package
- * depends on the standalone plugin API packages, never on the harness runtime.
- * @memberOf module:harness-plugin-sdk
+ * @module harness-plugin-sdk
+ * @summary Thin harness adapter over the generic plugin SDK.
+ * @description Re-exports the authoring SDK from
+ * `@decaf-ts/integrations/plugins/sdk` and adds only the harness-specific test
+ * double (`BundleContext` mock) and harness assertions. The generic
+ * define/collect/dedupe/order/catalog/mock utilities and the bundled skill
+ * provider live in `@decaf-ts/integrations`; import them from there when a
+ * package does not need the harness surfaces.
  */
-export * from "./shared/index";
-export * from "./testing/index";
-export { defineBundle, definePlugin, registerContributions } from "./define";
-export type {
-  DefineBundleOptions,
-  DefinePluginOptions,
-} from "./define";
-export * from "@decaf-ts/ui-decorators/plugin";
+export * from "@decaf-ts/integrations/plugins/sdk";
+export {
+  createMockBundleContext,
+  type BundleServiceCall,
+  type BundleServiceName,
+  type MockBundleContextOptions,
+  type MockBundleService,
+  type MockBundleServices,
+  type MockHarnessBundleContext,
+  type MockInstalledPlugin,
+} from "./testing/bundle-context";
+export {
+  assertBundleContext,
+  assertBundleServiceCall,
+  assertBundleServiceCallCount,
+  assertNoBundleServiceCall,
+} from "./testing/assertions";

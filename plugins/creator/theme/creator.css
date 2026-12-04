@@ -1,0 +1,44 @@
+/*
+ * Creator theme (lean profile).
+ *
+ * Host token overrides apply only while the theme is active. The selectors
+ * and tokens are the frozen host contract: `data-harness-plugin-theme` scopes
+ * the `--dsw-alias-*` and `--dsh-*` variables, and `data-plugin-id` scopes
+ * plugin-owned DOM and plugin-private tokens.
+ */
+
+:root[data-harness-plugin-theme="creator"] {
+  --dsw-alias-bg-base: #0f1115;
+  --dsw-alias-bg-layer-1: #161b24;
+  --dsw-alias-bg-layer-2: #1c2330;
+  --dsw-alias-label-primary: #f4f6fb;
+  --dsw-alias-label-secondary: #aab2c5;
+  --dsw-alias-border-l1: #232936;
+  --dsw-alias-border-l2: #2a2f3a;
+  --dsw-alias-border-l3: #343b49;
+  --dsh-surface-raised: #161b24;
+  --dsh-surface-overlay: #1c2330;
+  --dsh-focus-ring: #7c5cff;
+}
+
+[data-plugin-id="creator"] {
+  --ds-plugin-creator-accent: #7c5cff;
+  --ds-plugin-creator-accent-muted: #5b46bd;
+  --ds-plugin-creator-radius: 10px;
+  color: var(--dsw-alias-label-primary);
+}
+
+[data-plugin-id="creator"] .creator-card {
+  background: var(--dsh-surface-raised);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--ds-plugin-creator-radius);
+}
+
+[data-plugin-id="creator"] .creator-card:focus-visible {
+  outline: 2px solid var(--dsh-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-plugin-id="creator"] .creator-badge {
+  color: var(--ds-plugin-creator-accent);
+}

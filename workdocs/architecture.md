@@ -25,7 +25,7 @@ source dependency points at it.
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition. |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, the `AgentChatTransport` implementation, and the client contribution plane. |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, and six shipped capability plugins as npm workspaces. |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, the six capability plugins plus the `creator`/`creator-full` skill plugins as npm workspaces, and the harness adapter over `@decaf-ts/integrations/plugins/sdk`. |
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
@@ -211,6 +211,17 @@ request context, persistence composition, and the SSE bridge.
   `ContributionRegistry`, the dynamic `PluginUiModuleLoader` (`/plugins/:id/ui/index.js`),
   the frozen slot vocabulary, the `decaf-slot` / `decaf-page-outlet` /
   `decaf-desktop-overlay` outlets, `ThemeService`, and `PluginI18nService`.
+- **Theming is data + CSS.** A `ThemeContribution` is `{ kind: "theme", id,
+  name, stylesheets }` applied as ordered `<link>` stylesheets; no theme model
+  class or `ThemeModel`/`createThemeModel` wrapper is required. `ThemeService`
+  activates exactly one theme at a time via
+  `html[data-harness-plugin-theme="<themeId>"]`, so only that theme's
+  `:root[data-harness-plugin-theme="<id>"]` rules can override host tokens.
+  `theme-token-policy.ts` restricts host overrides to the `--dsw-alias-*` /
+  `--dsh-*` allowlist, keeps plugin-private `--ds-plugin-<id>-*` tokens under
+  `[data-plugin-id="<id>"]`, and `validateThemeCss` rejects unscoped `:root`
+  rules. The active-theme selector and allowlist are a security boundary, not
+  just a style convention.
 
 The client has two plugin-UI paths:
 
@@ -256,8 +267,15 @@ A harness plugin is an npm package whose `package.json` carries
 | `dependsOn` | Dependency ranges keyed by plugin id. **Recorded, not enforced**: the loader neither topologically sorts nor gates activation on it. |
 | `bundles` (v1) | Legacy imperative entrypoint list. Still supported as the escape hatch; each module is imported directly and decorator metadata is not scanned. |
 
-All six shipped plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`,
-`modlens`) use `apiVersion: 2` and `entry: "./lib/esm/index.js"`.
+All six capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
+`memory`, `modlens`) use `apiVersion: 2` and `entry: "./lib/esm/index.js"`. The
+`@decaf-ts/harness-creator` and private `@decaf-ts/harness-creator-full` skill
+plugins use the same manifest shape with `entry: "./dist/index.js"` and
+contribute bundled skill providers plus a theme. The lean package packs its
+five skills; creator-full's materialized `skills/decaf` subset is git-ignored,
+regenerated locally by `npm --workspace @decaf-ts/harness-creator-full run
+materialize`, and excluded from its package `files`/tarball, which ship only
+`dist`, `skills/creator`, and `theme`.
 
 ### Discovery, allowlist, lifecycle
 
@@ -422,11 +440,23 @@ parallel runtime.
 - **Environment and errors.** Plugin config uses `Environment.accumulate` with
   grouped `GROUP__KEY` variables; failures are decaf `BaseError` subclasses and
   are logged through the contextual logger, never `console.*`.
-- **SDK isolation.** `@decaf-ts/harness-plugin-sdk` is a self-contained authoring
-  package at `harness/harness-plugin-sdk`. It depends only on the standalone
-  plugin API packages (`@decaf-ts/ui-decorators/plugin` and
-  `@decaf-ts/integrations/plugins`), never on the harness runtime, so plugin
-  packages can be type-checked and tested without booting the server.
+- **SDK isolation.** The generic authoring SDK is
+  `@decaf-ts/integrations/plugins/sdk`; the scaffolder is
+  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.2.0` at
+  `harness/harness-plugin-sdk` is a thin adapter that re-exports the generic SDK
+  and adds only the harness `BundleContext` mock, endpoint-shaped catalog
+  re-exports, and harness assertions. Neither package depends on the harness
+  runtime, so plugin packages can be type-checked and tested without booting the
+  server.
+- **Plugin scaffolder.** `@decaf-ts/integrations/plugins/cli` renders a pinned
+  template as data: a `template.json` manifest (`decaf.plugin.template.v2`) plus
+  rendered files, with a SHA-256 tree digest recorded in `integrity.json`.
+  `--template-ref` pins a tag or commit, fetched trees cache under
+  `~/.cache/decaf/plugin-templates/<owner>/<repo>/<ref>`, and the CLI falls back
+  to the embedded `templates/plugin/v2` copy offline. Template sources are
+  confined to the resolved template root — absolute paths, `..` traversal, and
+  symlinks that escape the root are rejected — so the renderer cannot read or
+  write outside the tree.
 
 ## Source-of-truth map
 
@@ -437,4 +467,4 @@ parallel runtime.
 | Client and contribution plane | `harness/src/client/AGENTS.md`, `harness/src/client/app/plugins/**` |
 | Manifest, loader, lifecycle, trust | `harness/src/plugins/types.ts`, `harness/src/plugins/PluginLoaderService.ts`, `harness/src/plugins/AGENTS.md` |
 | Catalog, keys, slots, precedence | `harness/src/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |
-| Developer plugin API | `harness/workdocs/plugin-development.md`, `harness/harness-plugin-sdk/src/**` |
+| Developer plugin API | `harness/workdocs/plugin-development.md`, `integrations/src/plugins/sdk/**`, `integrations/src/plugins/cli/**`, `harness/harness-plugin-sdk/src/**` |

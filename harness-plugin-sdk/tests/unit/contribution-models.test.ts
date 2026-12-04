@@ -9,7 +9,6 @@ import {
   createLocaleModel,
   createPageModel,
   createPanelModel,
-  createThemeModel,
 } from "../../src/shared/contribution-models";
 
 describe("contribution model factories", () => {
@@ -50,17 +49,6 @@ describe("contribution model factories", () => {
     expect(createFlowModel({ phase: "shutdown" })).toMatchObject({
       kind: "flow",
       id: "shutdown:step",
-    });
-  });
-
-  it("derives a theme id from the name", () => {
-    expect(
-      createThemeModel({ name: "dark", stylesheets: ["./dark.css"] })
-    ).toEqual({
-      kind: "theme",
-      id: "dark",
-      name: "dark",
-      stylesheets: ["./dark.css"],
     });
   });
 

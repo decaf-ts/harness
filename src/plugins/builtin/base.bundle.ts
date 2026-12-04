@@ -1,8 +1,6 @@
 import "reflect-metadata";
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { BundledSkillProvider } from "../../core/skills/BundledSkillProvider";
 import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
 import { SkillTool } from "../../core/tools/builtin/skill.tool";
 import { registerBuiltinTools } from "../../core/tools/builtin/index";
@@ -37,38 +35,12 @@ function workspaceRootOf(ctx: BundleContext): string {
 }
 
 /**
- * @description Locate the bundled skill directory shipped with the harness
- * @summary Checks the explicit environment override first, then the module
- * directory, and finally the source and package layouts. Bundled skills are
- * static read-only package data, so a missing directory simply skips the
- * provider instead of failing boot.
- * @return {string | undefined} the bundled skill root when it exists.
- * @function bundledSkillsRoot
- * @category Plugins
- */
-function bundledSkillsRoot(): string | undefined {
-  const override = process.env.HARNESS__BUNDLED_SKILLS_DIR;
-  const moduleDir = typeof __dirname === "string" ? __dirname : undefined;
-  const candidates = [
-    ...(override ? [override] : []),
-    ...(moduleDir
-      ? [
-          join(moduleDir, "skills"),
-          join(moduleDir, "..", "..", "..", "skills"),
-          join(moduleDir, "..", "..", "..", "..", "skills"),
-        ]
-      : []),
-    join(process.cwd(), "skills"),
-  ];
-  return candidates.find((candidate) => existsSync(candidate));
-}
-
-/**
  * @description Base harness bundle
- * @summary Registers the built-in tool set, the skills provider and tool, the
- * bundled creator skill, the skill-catalog republisher, the plugin management
- * and runtime inspection tools, the prompt tool-schema provider, the
- * workspace/guard/source prompt sections, and the agent-loop step limit.
+ * @summary Registers the built-in tool set, the filesystem skills provider and
+ * `skill` tool, the skill-catalog republisher, the plugin management and runtime
+ * inspection tools, the prompt tool-schema provider, the workspace/guard/source
+ * prompt sections, and the agent-loop step limit. Creator skills are contributed
+ * by the separate creator plugin packages, so the harness core bundles none.
  * Everything is a reversible effect so a profile can be composed and unwound.
  * @const baseBundle
  * @category Plugins
@@ -135,20 +107,6 @@ export const baseBundle: HarnessBundle = {
       watch: true,
     });
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
-
-    const bundledRoot = bundledSkillsRoot();
-    if (bundledRoot) {
-      ctx.effect(
-        ctx.skills.registerProvider(
-          new BundledSkillProvider({
-            name: "harness-bundled",
-            root: bundledRoot,
-            rank: 50,
-          }),
-          ctx.context
-        )
-      );
-    }
 
     ctx.effect(
       ctx.bus.register(

@@ -4,6 +4,7 @@ import type { ThemeContribution } from "@decaf-ts/ui-decorators/plugin";
 import { asError } from "../utils/errors";
 import { ContributionRegistry } from "./contribution-registry";
 import { PluginAssetResolver } from "./plugin-asset-resolver";
+import { ACTIVE_THEME_ATTRIBUTE } from "./theme-token-policy";
 
 /** Core color scheme selected by the user or the system. */
 export type HarnessColorScheme = "system" | "light" | "dark";
@@ -22,13 +23,17 @@ const THEME_COLOR_META = "theme-color";
 /**
  * @description Applies the core color scheme and plugin-contributed stylesheets.
  * @summary Theme contributions arrive through the contribution catalog (or a
- * local registration) and are applied as `<link data-plugin data-theme>`
- * elements on the document, in catalog order, so they cascade after the core
- * token layer. Disabling a plugin removes its entry from the catalog and the
- * matching links are removed on the next reconcile, so no stylesheet outlives
- * its contribution. Core light/dark follows `system` (media query), `light`,
- * or `dark` through the `body[data-ds-dark-theme]` attribute the copied
- * deepseek token sheets already key on.
+ * local registration) and are applied as `<link data-plugin data-theme>` (plus
+ * the explicit `data-plugin-id` / `data-theme-id` identity) elements on the
+ * document, in catalog order, so they cascade after the core token layer.
+ * Disabling a plugin removes its entry from the catalog and the matching links
+ * are removed on the next reconcile, so no stylesheet outlives its
+ * contribution. `html[data-harness-plugin-theme]` names exactly one active
+ * theme; only that theme's `:root[data-harness-plugin-theme="<id>"]` rules can
+ * override the allowlisted host token families. Core light/dark follows
+ * `system` (media query), `light`, or `dark` through the
+ * `body[data-ds-dark-theme]` attribute the copied deepseek token sheets
+ * already key on.
  * @class ThemeService
  * @category Client
  */
@@ -42,9 +47,11 @@ export class ThemeService {
   private readonly colorSchemeSignal = signal<HarnessColorScheme>("system");
   private readonly systemDarkSignal = signal(false);
   private readonly activeThemeSignal = signal<string | null>(null);
+  private readonly activeThemeIdSignal = signal<string | null>(null);
   private unsubscribe?: () => void;
   private media?: MediaQueryList;
   private themeColorMeta?: HTMLMetaElement;
+  private activeThemeSeen = false;
   private started = false;
   private disposed = false;
 
@@ -58,6 +65,13 @@ export class ThemeService {
 
   /** Optional plugin theme name filter; `null` applies every catalog theme. */
   readonly activeTheme = this.activeThemeSignal.asReadonly();
+
+  /**
+   * Theme id exposed through `html[data-harness-plugin-theme]`. Exactly one
+   * theme may override allowlisted host tokens at a time; `null` means no
+   * theme is active for host-token overrides.
+   */
+  readonly activeThemeId = this.activeThemeIdSignal.asReadonly();
 
   /** Whether the effective palette is dark. */
   readonly isDark = computed(
@@ -95,15 +109,78 @@ export class ThemeService {
   }
 
   /**
-   * @description Restricts the applied plugin themes to one theme name.
-   * @summary `null` (the default) applies every catalog theme in order.
-   * @param {string | null} name - the theme `name`, or `null` for all.
+   * @description Restricts the applied plugin themes and sets the active theme.
+   * @summary Accepts a theme `id` first and falls back to a theme `name` for
+   * compatibility with the previous name-only filter. A match filters the
+   * attached stylesheets to that theme's name and exposes its id through
+   * `html[data-harness-plugin-theme]`, so only its host-token overrides apply.
+   * `null` (the default) clears the filter and the active-theme selector.
+   * @param {string | null} themeIdOrName - the theme id/name, or `null`.
    * @return {void}
    * @method
    */
-  setActiveTheme(name: string | null): void {
-    this.activeThemeSignal.set(name && name.length ? name : null);
+  setActiveTheme(themeIdOrName: string | null): void {
+    const value = normalizeThemeKey(themeIdOrName);
+    if (!value) {
+      this.activeThemeSignal.set(null);
+      this.setActiveThemeId(null);
+      this.sync();
+      return;
+    }
+    const match = this.findTheme(value);
+    this.activeThemeSignal.set(match ? match.name : value);
+    this.setActiveThemeId(match ? match.id : value);
     this.sync();
+  }
+
+  /**
+   * @description Explicitly sets the active theme id for host-token overrides.
+   * @summary Sets `html[data-harness-plugin-theme="<id>"]` and keeps the
+   * theme's stylesheet attached even when a legacy name filter excludes it. It
+   * does not change the catalog name filter used by {@link setActiveTheme}.
+   * Pass `null` to clear the selector without changing the link filter.
+   * @param {string | null} themeId - the theme id, or `null` to clear.
+   * @return {void}
+   * @method
+   */
+  activateTheme(themeId: string | null): void {
+    this.setActiveThemeId(normalizeThemeKey(themeId));
+    this.sync();
+  }
+
+  /**
+   * @description Deactivates host-token overrides.
+   * @summary Clears `html[data-harness-plugin-theme]`; every plugin stylesheet
+   * stays attached, so plugin-owned DOM styling keeps working, but no theme
+   * can override host tokens until one is activated again.
+   * @return {void}
+   * @method
+   */
+  deactivateTheme(): void {
+    this.setActiveThemeId(null);
+    this.sync();
+  }
+
+  private setActiveThemeId(themeId: string | null): void {
+    this.activeThemeIdSignal.set(themeId);
+    this.activeThemeSeen = false;
+    const root = documentTarget()?.documentElement;
+    if (!root) return;
+    if (themeId) {
+      root.setAttribute(ACTIVE_THEME_ATTRIBUTE, themeId);
+      if (root.dataset) root.dataset["harnessPluginTheme"] = themeId;
+    } else {
+      root.removeAttribute(ACTIVE_THEME_ATTRIBUTE);
+      if (root.dataset) delete root.dataset["harnessPluginTheme"];
+    }
+  }
+
+  private findTheme(themeIdOrName: string): ThemeContribution | undefined {
+    const themes = this.registry.themes();
+    return (
+      themes.find((contribution) => contribution.id === themeIdOrName) ??
+      themes.find((contribution) => contribution.name === themeIdOrName)
+    );
   }
 
   /**
@@ -136,6 +213,10 @@ export class ThemeService {
    * @summary Idempotent. Links are keyed by plugin, contribution, and stylesheet
    * index; unchanged links are left in place, changed URLs update `href`, and
    * links with no matching contribution are removed (plugin disable/unload).
+   * The explicitly active theme id always keeps its stylesheet attached, even
+   * when a legacy name filter would exclude it, so its host-token overrides
+   * stay available. If the active theme disappears from the catalog (plugin
+   * disable/uninstall) the active-theme selector is cleared.
    * @return {void}
    * @method
    */
@@ -144,14 +225,28 @@ export class ThemeService {
     const documentRef = documentTarget();
     const head = documentRef?.head;
     if (!head) return;
+    const allThemes = this.registry.themes();
+    const activeId = this.activeThemeIdSignal();
+    const activePresent =
+      !!activeId &&
+      allThemes.some((contribution) => contribution.id === activeId);
+    if (activeId && this.activeThemeSeen && !activePresent) {
+      this.log.warn(
+        `Active plugin theme "${activeId}" disappeared from the catalog; clearing the active-theme selector.`,
+      );
+      this.setActiveThemeId(null);
+    } else if (activePresent) {
+      this.activeThemeSeen = true;
+    }
     const active = this.activeThemeSignal();
     const revision = this.registry.catalogRevision();
     const desired = new Map<
       string,
       { contribution: ThemeContribution; href: string }
     >();
-    for (const contribution of this.registry.themes()) {
-      if (active && contribution.name !== active) continue;
+    for (const contribution of allThemes) {
+      const isActive = contribution.id === this.activeThemeIdSignal();
+      if (active && contribution.name !== active && !isActive) continue;
       contribution.stylesheets.forEach((stylesheet, index) => {
         const href = this.assets.resolve(
           stylesheet,
@@ -184,7 +279,9 @@ export class ThemeService {
       element.type = "text/css";
       element.href = entry.href;
       element.dataset["plugin"] = entry.contribution.pluginId ?? "local";
+      element.dataset["pluginId"] = entry.contribution.pluginId ?? "local";
       element.dataset["theme"] = entry.contribution.name;
+      element.dataset["themeId"] = entry.contribution.id;
       element.dataset["contributionId"] = entry.contribution.id;
       element.dataset["catalogRevision"] = String(revision);
       element.addEventListener("error", () => {
@@ -216,11 +313,15 @@ export class ThemeService {
     for (const { element } of this.applied.values()) element.remove();
     this.applied.clear();
     this.appliedStylesheetCount.set(0);
+    this.activeThemeIdSignal.set(null);
+    this.activeThemeSignal.set(null);
     const documentRef = documentTarget();
     const root = documentRef?.documentElement;
     root?.style.removeProperty("color-scheme");
     root?.removeAttribute(THEME_SOURCE_ATTRIBUTE);
     root?.removeAttribute(SCHEME_ATTRIBUTE);
+    root?.removeAttribute(ACTIVE_THEME_ATTRIBUTE);
+    if (root?.dataset) delete root.dataset["harnessPluginTheme"];
     documentRef?.body?.removeAttribute(SCHEME_ATTRIBUTE);
     this.themeColorMeta?.remove();
     this.themeColorMeta = undefined;
@@ -280,6 +381,11 @@ export class ThemeService {
 
 function stylesheetKey(contribution: ThemeContribution, index: number): string {
   return `${contribution.pluginId ?? "local"}:${contribution.id}:${index}`;
+}
+
+function normalizeThemeKey(value: string | null | undefined): string | null {
+  const normalized = typeof value === "string" ? value.trim() : "";
+  return normalized.length ? normalized : null;
 }
 
 function documentTarget(): Document | undefined {

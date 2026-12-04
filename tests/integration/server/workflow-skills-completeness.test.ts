@@ -42,21 +42,6 @@ const BUNDLED_TREES = [
  */
 const BUNDLED_SKILL_COUNT = 66;
 
-/**
- * Creator skills contributed by the base harness bundle (SAA-2210 phase 9),
- * not by the workflow plugin. They ship as real directories in the top-level
- * `skills/` tree and are merged into the same catalog, so they must be asserted
- * separately from the workflow-owned 66 and must not be mistaken for unexpected
- * entries.
- */
-const BASE_BUNDLED_SKILLS = [
-  "creator-mode",
-  "harness-plugin-publish",
-  "harness-provider",
-  "harness-theme",
-  "harness-ui-contrib",
-] as const;
-
 const REMOVED_SKILLS = ["make-bot-ui", "agent-browser"] as const;
 
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -136,7 +121,7 @@ describe("harness server integration: workflow skill catalog completeness", () =
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the merged catalog is exactly the 66 workflow bundled SKILL.md entries plus the five base creator skills, and the removed skills stay gone",
+    "STEP 1 - the catalog is exactly the 66 workflow bundled SKILL.md entries and the removed skills stay gone",
     async () => {
       const report = newReport();
       const skills = await libService<{
@@ -157,31 +142,23 @@ describe("harness server integration: workflow skill catalog completeness", () =
 
       const catalog = await skills.catalog();
       const names = catalog.map((entry) => entry.name);
-      const expected = new Set([...onDisk, ...BASE_BUNDLED_SKILLS]);
+      const expected = new Set(onDisk);
 
       report.assertToBe(
-        BUNDLED_SKILL_COUNT + BASE_BUNDLED_SKILLS.length,
+        BUNDLED_SKILL_COUNT,
         catalog.length,
-        "merged catalog count (workflow skills plus base bundled skill)"
+        "workflow catalog count"
       );
       report.assertToEqual(
         [...expected].sort(),
         [...names].sort(),
-        "merged catalog name set"
+        "catalog name set"
       );
 
       const missing = [...expected].filter((name) => !names.includes(name));
       const unexpected = names.filter((name) => !expected.has(name));
       report.assertToEqual([], missing, "no bundled skill is missing");
       report.assertToEqual([], unexpected, "no unexpected skill is present");
-
-      for (const baseSkill of BASE_BUNDLED_SKILLS) {
-        report.assertToBe(
-          1,
-          names.filter((name) => name === baseSkill).length,
-          `base bundled skill ${baseSkill} is present exactly once`
-        );
-      }
 
       for (const removed of REMOVED_SKILLS) {
         report.assertToBe(false, names.includes(removed), `${removed} absent`);
@@ -208,7 +185,6 @@ describe("harness server integration: workflow skill catalog completeness", () =
         data: {
           count: catalog.length,
           expectedCount: expected.size,
-          baseBundled: [...BASE_BUNDLED_SKILLS],
           removed: [...REMOVED_SKILLS],
           locked,
           sample: names.slice(0, 8),

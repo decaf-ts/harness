@@ -21,15 +21,24 @@ convenience, not a second definition path.
 
 ## 1. Scaffold
 
-From the umbrella repository:
+The v2 scaffolder ships as the `create-decaf-plugin` / `decaf-plugin` bins in
+`@decaf-ts/integrations`; the former root `create-decaf-plugin` package is
+retired. From the umbrella repository:
 
 ```bash
-node create-decaf-plugin/bin/create-decaf-plugin.js @acme/notes --dir packages/notes
+npx create-decaf-plugin @acme/notes --dir packages/notes
 ```
 
-or, if the package is installed, `npx create-decaf-plugin @acme/notes --dir
-packages/notes`. Use `--dry-run` to list files, `--id notes` to pin the plugin
-id, and `-f` only to overwrite.
+Without a global install (or when the bin is not on `PATH`), run it through the
+package:
+
+```bash
+npx --package @decaf-ts/integrations create-decaf-plugin @acme/notes --dir packages/notes
+npx --package @decaf-ts/integrations decaf-plugin @acme/notes --id notes --offline
+```
+
+Use `--dry-run` to list files, `--id notes` to pin the plugin id, and `-f` only
+to overwrite.
 
 The generated layout follows the v2 standard:
 
