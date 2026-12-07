@@ -11,9 +11,11 @@ import type {
 import { rewriteRequestMentions } from "./mention";
 import { FilesSettings } from "../shared/models/files-settings.model";
 import { FilesController } from "./http/FilesController";
+import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
 import { FilesSettingsService } from "./services/FilesSettingsService";
 
+void FileOpenService;
 void FileSearchService;
 void FilesSettingsService;
 
@@ -132,7 +134,7 @@ export const filesBundle: FilesHarnessBundle = {
 
 /**
  * @description Bundles exported by this package
- * @summary The harness loader reads the v2 `decaf.harness.plugin` entry
+ * @summary The harness loader reads the v2 `decaf.plugin` entry
  * (`./lib/esm/index.js`) and registers every exported bundle; this array is
  * the programmatic equivalent for tests and custom loaders.
  * @const bundles

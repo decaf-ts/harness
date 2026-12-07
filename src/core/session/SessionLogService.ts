@@ -223,6 +223,20 @@ export class SessionLogService extends Service {
     return session;
   }
 
+  async listSessions(
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session[]> {
+    const { log } = (await this.logCtx(args, "listSessions", true)).for(
+      this.listSessions
+    );
+    await this.ensureReady();
+    const sessions = (await this.sessions!.select()
+      .orderBy("createdAt", OrderDirection.DSC)
+      .execute(...args)) as Session[];
+    log.debug(`Listed ${sessions.length} harness session(s)`);
+    return sessions;
+  }
+
   /**
    * @description Append one durable event to a session log
    * @summary Opens the session on first use, assigns the next monotonic
@@ -318,6 +332,44 @@ export class SessionLogService extends Service {
       .execute(...args);
     log.debug(`Read ${events.length} event(s) for session "${sessionId}"`);
     return events as SessionEvent[];
+  }
+
+  /**
+   * @description Wait for the session log to be durable
+   * @summary Drains every append still queued for the session, then returns
+   * the highest sequence known to be persisted. A checkpoint calls this before
+   * a model request or tool side effect so recovery never depends on a write
+   * that was still in flight.
+   * @param {string} sessionId - the session to flush.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<number>} the durable tail sequence, or -1 for an empty log.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async flush(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number> {
+    const { log } = (await this.logCtx(args, "flush", true)).for(this.flush);
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const pending = this.queues.get(sessionId);
+    if (pending) await pending;
+    const cached = this.lastSeq.get(sessionId);
+    if (cached !== undefined) {
+      log.debug(`Flushed session "${sessionId}" at seq ${cached}`);
+      return cached;
+    }
+    const tail = await this.events!.select()
+      .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
+      .orderBy("seq", OrderDirection.DSC)
+      .limit(1)
+      .execute(...args);
+    const [last] = tail as SessionEvent[];
+    const seq = last ? last.seq : -1;
+    this.lastSeq.set(sessionId, seq);
+    log.debug(`Flushed session "${sessionId}" at seq ${seq}`);
+    return seq;
   }
 
   /**

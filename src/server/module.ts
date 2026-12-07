@@ -10,15 +10,28 @@ import { PluginsController } from "./controllers/plugins.controller";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SettingsController } from "./controllers/settings.controller";
 import { SkillsController } from "./controllers/skills.controller";
+import { JobsController } from "./controllers/jobs.controller";
+import { WorkspaceController } from "./controllers/workspace.controller";
+import { WorkspaceFilesController } from "./controllers/workspace-files.controller";
 import {
+  JobSseController,
   RootSseController,
   SseController,
 } from "./controllers/events.controller";
 import { Settings } from "./models/settings.model";
 import { SkillRecord } from "./models/skill-record.model";
+import { Attachment } from "../core/attachment/models";
+import { AttachmentController } from "./controllers/attachments.controller";
+import { HostController } from "./host/HostController";
+import { HostShellController } from "./host/HostShellController";
+import { HostAccessGuard } from "./host/access";
+import "./host/open-in-app/OpenInAppService";
+import "./host/PluginInventoryService";
+import "./host/StaticShellService";
 import { PluginLoaderService } from "../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
 import { SseBridgeService } from "./events/sse";
+import { RemoteMethodGuard } from "./auth/remote-method.guard";
 import { SessionsApiService } from "./services/SessionsApiService";
 import { SettingsService } from "./services/SettingsService";
 import { SkillsApiService } from "./services/SkillsApiService";
@@ -36,6 +49,7 @@ export const HARNESS_SERVER_MODELS = [
   SessionEvent,
   Settings,
   SkillRecord,
+  Attachment,
 ] as const;
 
 /**
@@ -76,8 +90,14 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     SettingsController,
     SkillsController,
     PluginsController,
+    JobsController,
+    WorkspaceController,
+    WorkspaceFilesController,
+    AttachmentController,
+    HostController,
+    HostShellController,
   ];
-  if (includeWeb) controllers.push(SseController, RootSseController);
+  if (includeWeb) controllers.push(SseController, RootSseController, JobSseController);
   return controllers;
 }
 
@@ -96,9 +116,13 @@ export function createHarnessServerModule(
 ): DynamicModule {
   const includeWeb = options.includeWeb !== false;
   const core = DecafCoreModule.forRoot(options.decaf);
+  const controllerExposure = {
+    ...(options.controllerExposure ?? {}),
+    Attachment: false as const,
+  };
   const models = getModuleFor(options.flavour).forRoot(options.flavour, {
     autoServices: false,
-    controllerExposure: options.controllerExposure,
+    controllerExposure,
     aggregations: false,
   });
   const contributions =
@@ -115,6 +139,8 @@ export function createHarnessServerModule(
       SettingsService,
       SkillsApiService,
       SseBridgeService,
+      RemoteMethodGuard,
+      HostAccessGuard,
       PluginLoaderService,
       { provide: ContributionRegistry, useValue: contributions },
     ],

@@ -1,4 +1,4 @@
-[![Banner](./workdocs/assets/Banner.png)](https://github.com/decaf-ts/harness)
+[![Banner](./workdocs/assets/decaf-logo.svg)](https://github.com/decaf-ts/harness)
 
 # Decaf TS — AI Harness Package
 

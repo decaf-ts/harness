@@ -1,0 +1,90 @@
+@if (open()) {
+  <div
+    class="composer-command-palette"
+    role="dialog"
+    [attr.aria-label]="
+      'harness.composer.commands.label' | translateFallback: 'Command palette'
+    "
+  >
+    <label class="composer-command-palette__label" [attr.for]="inputId">
+      {{
+        "harness.composer.commands.label" | translateFallback: "Command palette"
+      }}
+    </label>
+    <input
+      #search
+      class="composer-command-palette__input"
+      [id]="inputId"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      spellcheck="false"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="filtered().length > 0"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="activeDescendant()"
+      [attr.placeholder]="
+        'harness.composer.commands.placeholder'
+          | translateFallback: 'Type a command…'
+      "
+      [value]="localQuery()"
+      [disabled]="disabled()"
+      (input)="onQueryInput($event)"
+      (keydown)="onKeydown($event)"
+    />
+
+    <ul class="composer-command-palette__list" role="listbox" [id]="listId">
+      @if (filtered().length === 0) {
+        <li class="composer-command-palette__empty" role="presentation">
+          <p role="status">
+            {{
+              "harness.composer.commands.empty"
+                | translateFallback: "No matching commands"
+            }}
+          </p>
+        </li>
+      }
+      @for (group of groups(); track group.group) {
+        <li class="composer-command-palette__group" role="presentation">
+          <p class="composer-command-palette__group-title" role="presentation">
+            {{ groupLabel(group.group) }}
+          </p>
+          <ul role="group" [attr.aria-label]="groupLabel(group.group)">
+            @for (command of group.commands; track command.name) {
+              <li role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  class="composer-command-palette__option"
+                  [class.composer-command-palette__option--active]="
+                    activeIndex() === flatIndex(command)
+                  "
+                  [id]="optionId(flatIndex(command))"
+                  tabindex="-1"
+                  [disabled]="disabled()"
+                  [attr.aria-selected]="activeIndex() === flatIndex(command)"
+                  [attr.data-command]="command.name"
+                  (mousemove)="activeIndex.set(flatIndex(command))"
+                  (click)="choose(command)"
+                >
+                  <span class="composer-command-palette__name">
+                    <span
+                      aria-hidden="true"
+                      class="composer-command-palette__char"
+                      >/</span
+                    >{{ command.name }}
+                  </span>
+                  @if (command.description) {
+                    <span class="composer-command-palette__description">{{
+                      command.description
+                    }}</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  </div>
+}

@@ -30,8 +30,8 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 
 | Cordis/upstream concept | decaf replacement | Notes |
 |:--|:--|:--|
-| Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.harness.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
-| Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.harness.plugin` manifest (v2 `apiVersion`/`id`/`entry`, v1 `bundles`) + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
+| Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
+| Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.plugin` manifest (v2 `apiVersion`/`id`/`entry`, v1 `bundles`) + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
 | Context = service repository; capability via `ctx.<key>` (`ctx.tools`, `ctx.llm`, …) | `HarnessRegistry` capability locator + core `@service("<key>")` wiring | `src/core/registry/HarnessRegistry.ts`; service keys in `src/core/AGENTS.md` |
 | Declarative `inject` dependency resolution | Explicit boot order: adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest (plan §4) | `src/server/bootstrap.ts` |
 | Typed events with five dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/`bail`) | `EventBus` with the same five modes, reversible `register(...)` disposers, `observable(event)` live stream | `src/core/events/EventBus.ts` (plan §3.1); event vocabulary mirrors upstream (`turn/start`, `step/start`, `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*`, `session/event`, …) |
@@ -48,12 +48,12 @@ developer guide in `src/plugins/AGENTS.md`:
 
 | Manifest field | Type | Meaning |
 |:--|:--|:--|
-| `decaf.harness.plugin.apiVersion` | `number` | `2` — switches the loader to the v2 entry-scan path. |
-| `decaf.harness.plugin.id` | `string` | Stable plugin id; the contribution catalog and the bundle-context `pluginId` use it. |
-| `decaf.harness.plugin.entry` | `string` | The entry module whose exports are scanned for decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@llmProvider`), plugin definitions, and `{ name, register }` bundle exports; defaults to the package `main`/`exports` root when omitted. |
-| `decaf.harness.plugin.capabilities` | `string[]` | Declared capability set, recorded on the plugin status; informational. |
-| `decaf.harness.plugin.dependsOn` | `Record<string, string>` | Dependency ranges keyed by plugin id. Recorded on the manifest/status only: the loader does not topologically sort or gate activation on it (`PluginLoaderService.ts:373-403`, `:1221-1225`). |
-| `decaf.harness.plugin.bundles` (v1) | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A v2 manifest may omit it and declare only `entry`. A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
+| `decaf.plugin.apiVersion` | `number` | `2` — switches the loader to the v2 entry-scan path. |
+| `decaf.plugin.id` | `string` | Stable plugin id; the contribution catalog and the bundle-context `pluginId` use it. |
+| `decaf.plugin.entry` | `string` | The entry module whose exports are scanned for decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@llmProvider`), plugin definitions, and `{ name, register }` bundle exports; defaults to the package `main`/`exports` root when omitted. |
+| `decaf.plugin.capabilities` | `string[]` | Declared capability set, recorded on the plugin status; informational. |
+| `decaf.plugin.dependsOn` | `Record<string, string>` | Dependency ranges keyed by plugin id. Recorded on the manifest/status only: the loader does not topologically sort or gate activation on it (`PluginLoaderService.ts:373-403`, `:1221-1225`). |
+| `decaf.plugin.bundles` (v1) | `string[]` | Bundle entrypoints (package-relative specifiers or absolute paths), resolved from the plugin directory and imported through `ObjectLoader`; each module exports one or more `{ name, register }` bundles (a `bundles` array, a default export, or named exports). A v2 manifest may omit it and declare only `entry`. A manifest declares capability only — activation is allowlist-only (`plugins.enabled`; `plugins.disabled` wins), via config or the patch overlay. |
 
 The loader v2 scan registers the collected contributions through the server
 `ContributionRegistry` and publishes the revisioned client-plane catalog at
@@ -65,7 +65,7 @@ Session persistence and the LLM seam are replaced at the same level:
 | Upstream | decaf replacement | Notes |
 |:--|:--|:--|
 | `session/session-persistence-jsonl`, `session-persistence-sqlite`, `session/session-format-*` versioned formats + migrations | decaf `ModelService` over the `SessionEvent` decorated model; fs adapter default, RAM for unit tests, CouchDB switchable (plan §0.3) | Append-only log, ids `${sessionId}:${seq}`; format versioning replaced by decaf adapter storage; the `deriveMessages` projection is reimplemented in `SessionLogService` |
-| `llm/llm` provider abstraction, `llm-deepseek`, `deepseek-llm-api-extensions` | `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` — decaf `Adapter`s are persistence-only (plan §0.2); `DeepSeekLlmService` (OpenAI-compatible wire with `reasoning_content`, prefix completion, logprobs, FIM), `MockLlmService`, `OpenAiLlmService`, `LlmSelector` | `src/core/llm/`; `llm-retry`, `token-meter`, `llm-pi-ai`, `llm-deepseek-account`, `llm-deepseek-api-key` dropped (single-attempt + decaf `BaseError` hierarchy; metering/account flows out of phase-1 scope). Multi-provider/model registration is a plugin contribution (`@llmProvider` / `registerLlmProvider`, plan §10.2) |
+| `llm/llm` provider abstraction, `llm-deepseek`, `deepseek-llm-api-extensions` | `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` — decaf `Adapter`s are persistence-only (plan §0.2); `DeepSeekLlmService` (OpenAI-compatible wire with `reasoning_content`, prefix completion, logprobs, FIM), `MockLlmService`, `OpenAiLlmService`, `LlmSelector` | `src/core/llm/`; `llm-retry` and `token-meter` are ported (`LlmRetryPolicy.ts`, `TokenMeterService.ts`), while `llm-pi-ai`, `llm-deepseek-account`, and `llm-deepseek-api-key` remain dropped with the account/identity surface. Multi-provider/model registration is a plugin contribution (`@llmProvider` / `registerLlmProvider`, plan §10.2) |
 | `core/agent-loop`, `core/agent` | `AgentLoopService` (`harness-agents`) + `Agent` model class | Same turn/step flow and event ordering (plan §3.7) |
 | Settings catalog (`settings/settings`, `docs/config-catalog`) | `Environment.accumulate` nested `__` groups, immutable at runtime (plan §0.6); user-tunable subset as the decorated `Settings` model (`GET/PUT /settings`) | `src/server/env.ts`, `src/server/models/settings.model.ts` |
 
@@ -93,16 +93,28 @@ is dropped (§3).
 | `bundle/sdk-minimal`, profile bundles | `src/plugins/builtin/` — `base.bundle.ts`, `web-app.bundle.ts`, `profiles.ts` | Profiles `base` and `web`; bundles register tools/skills/prompt sections/SSE |
 | `boot/plugin-manager` | `src/plugins/PluginLoaderService.ts` + `harness_plugins` tool (`src/plugins/tools/harness-plugins.tool.ts`) | Root discovery, manifest validation, allowlist-gated activation, reverse unwind on disable, plus model-facing self-management: `install` (npm spec or local directory, staged placement, manifest re-validation, rollback), `remove` (disable-then-remove, built-ins refused), and `update` (reinstall preserving the enable state) — installation never activates; activation stays allowlist-gated |
 | `extensions/tool-cordis` (`cordis_inspect`) | `harness_inspect` tool (`src/plugins/tools/harness-inspect.tool.ts`) | Read-only runtime snapshot: registered capabilities/services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. Upstream serves a generated cordis API catalog; decaf reads the live registries instead |
-| `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); `api/remote-access`, `api/remotes`, `api/job-controller`, `api/workspace-*`, `api/terminal-controller` dropped |
+| `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); jobs and workspace surfaces are provided by `jobs.controller.ts` / `workspace*.controller.ts`, while `api/remote-access`, `api/remotes`, and `api/terminal-controller` remain dropped |
 | `client/web` shell + `apps/web` (`dsh web`) | `src/client/` — for-angular app shell, pages, transport | Same surface: session sidebar, chat, composer, tool/reasoning rendering, settings drawer (plan §0.5) |
 | `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `@decaf-ts/for-angular/agent` components (extend, don't re-implement) + generic `dsw-*` components in the for-angular agent area + harness pages | plan §0.5/§0.7/§5; settings drawer renders decorated models through the model renderer |
 | `client/connection`, `client/store` | `src/client/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12) |
 | `ui-theme` dsw design system | `src/client/theme/` — copied `--dsw-*` token SCSS; `ThemeService` applies `body[data-ds-dark-theme]`, `html` `color-scheme`, `data-ds-theme-source`, and a presenter-owned `meta[name="theme-color"]` for the core palette, plus plugin theme stylesheets | Copy, never import (plan §0.10/§5.1); runtime color-scheme selection matches upstream `ThemePresenter` (`ui-layout/src/client/theme-presenter.ts`), and plugin `@theme` stylesheets are loaded as `<link data-plugin data-theme>` by the engine (plan §10.1) |
-| `context/*` request contexts (agent-instructions, file-reference, time-context, …) | **Dropped** in phase 1 | Prompt sections remain plugin-extensible via `SystemPromptService` |
-| `workspace/workspace` | **Dropped** as an entity model | Per-session working directory + workspace-rooted tool guards remain |
-| `interaction/tool-ask-user` | **Dropped** as a tool | Guard `ask` mode + approval-handler contract covers the approval surface (plan §3.6) |
-| `plan/plan-mode`, `goal`, `schedule`, `preset` | **Dropped** in phase 1 | `todo` tools only |
-| `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-telemetry(-otel)`, `session/session-turn-outline`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | **Dropped** in phase 1 | Session titles are user-provided (`createSession`); projection lives in `SessionLogService.deriveMessages`; working directory is per-session tool config |
+| `context/*` request contexts (agent-instructions, file-reference, time-context, …) | `src/core/context/` — `instructions.ts`, `file-references.ts`, `time-context.ts`, `prompt-snapshot.ts`, `precedence.ts`, `wiring.ts` | Context loaders feed `SystemPromptService` sections with a fixed precedence; `telemetry`-only contexts remain dropped |
+| `workspace/workspace` | `src/core/workspace/` — `WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`; `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspace registry + bounded file browse/pick surface; per-session working directory also lives in `src/core/session/working-directory.ts` |
+| `interaction/tool-ask-user` | `src/core/interaction/` — `InteractionService`, `PermissionPresetService`, `tools.ts` | Ask-user/permission interactions are a core service plus the tool guard `ask` mode (plan §3.6/§3.8) |
+| `plan/plan-mode`, `goal`, `schedule`, `preset` | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Ported in Phases 4.4–4.7: logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, and the per-agent preset registry |
+| `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | `src/core/session/` — `SessionQueryService.ts`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts` | Session title/query/projection/stats, semantic checkpoints and the durable working-directory event are ported; `session-telemetry(-otel)` and `session-turn-outline` remain dropped |
+| `attachment/*` (attachment service/store/normalize/projection) | `src/core/attachment/` — `AttachmentService` (`harness-attachments`), `AttachmentStore`, `normalize.ts`, `projection.ts`; `src/server/controllers/attachments.controller.ts` | Durable content-addressed attachments, upload route, image normalization and request projection (Phase 5.1) |
+| `deliverables` (`present` tool + workspace-change ledger) | `src/core/deliverables/` — `DeliverableService`, `ledger.ts`, `normalize.ts`, `projection.ts` | `present` tool, Deliverable model and workspace-change ledger (Phase 5.2) |
+| `document` (`office-kit`, `tool-document`, `skill-office`) | `plugins/office` (`@decaf-ts/harness-office`) | Three model-facing Office tools (`office_render`/`office_convert`/`office_recalculate`) over a sandboxed external engine; upstream native bindings replaced by a pluggable sandbox runner (Phase 5.3) |
+| `storage`, `spill` | `src/core/attachment/AttachmentStore.ts`, `src/core/tools/SpillStore.ts`, `src/core/tools/SpillPolicy.ts` | Content-addressed storage plus the token-budgeted spill store/retrieval policy |
+| `sandbox`, `subprocess`, `jobs` | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts` + `src/server/controllers/jobs.controller.ts` | Sandbox seam/policy, managed subprocess seam, and the background-job registry with HTTP observation (Phases 2.1–2.10) |
+| `mcp`, `lsp` | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts` | MCP tool bridge and the LSP navigation tool (Phase 3.5/3.6) |
+| `subagent`, `team` | `src/core/subagent/`, `src/core/team/` | Subagent service (spawn/fork, depth caps) and the agent-team task DAG (Phases 3.1–3.3) |
+| `compaction` | `src/core/session/CompactionService.ts`, `src/core/session/BasicCompactionService.ts`; `src/core/llm/TokenMeterService.ts` | Token meter, compaction contract and basic summarizer, LLM retry (Phases 1.1–1.5) |
+| `credentials` | `src/core/credentials/` — `CredentialReference`, `types.ts`; `src/server/auth/remote-method.guard.ts` | Credential references plus the remote-method authorization guard; `identity`/`account` and `telemetry` remain dropped |
+| `acp`, `sdk` | `src/acp/` (`protocol/server/client`), `src/sdk/` (`protocol/server/client`) | ACP bridge and the public SDK surface (Phases 5.4+) |
+| `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` + `apps/cli`, `src/client/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
+| `session-query` | `src/core/session/SessionQueryService.ts` | Query/filter/trace service with a projection cache and stats |
 
 ### Session event vocabulary
 
@@ -124,7 +136,9 @@ registry):
 | `tool-skill` available-skills replacement (upstream per-step pre-check) | `skills/catalog-update` | role `user`; message read from `payload.message` — the payload also carries the catalog, its SHA-256 digest, and the registry revision; appended mid-session by `SkillCatalogPublisher` when the catalog digest changes |
 | `model/selection` | derived model-selection snapshot on `Agent` (`LlmSelector` env resolution) — not a session event type | — |
 | `approval/asked`, `approval/decided`, `approval/policy` | plugin session events `terminal/question` / `terminal/approval` / `terminal/answer` / `terminal/decision` plus the guard pipeline (§4.1) | — |
-| `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed`, and the upstream-only groups (`compaction/*`, `feedback/*`, `goal/*`, `hook/*`, `image/offload`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `tool/ptc-*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `agent/inbox/spliced`, `command/*`, `deliverables/presented`, `session-log-deepseek/delivery-accepted`) | **Dropped** with their upstream areas (§2 rows, §3) | — |
+| `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed` | Registered decaf session event types / service emissions (`session/titles.ts`, `session/checkpoints.ts`, `core/llm/LlmRetryPolicy.ts`) | Ported with their upstream areas (§2 rows) |
+| Upstream event groups now ported: `compaction/*`, `goal/*`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `deliverables/presented` | Emitted by the corresponding `src/core/**` service and its event definitions (`core/session/compaction.ts`, `core/events/job-events.ts`, `core/events/interaction-events.ts`, `core/subagent/events.ts`, `core/plan/`, `core/schedule/`, `core/goal/`, `core/team/`, `plugins/workflow`, `core/tools/SandboxPolicy.ts`, `core/workspace/`, `core/preset/`, `core/deliverables/`) | Ported in the phases named in §2 |
+| `feedback/*`, `hook/*`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `command/*`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
 
 Semantics: a decaf definition may declare `messageRole` (the LLM role the event
 projects as in `deriveMessages`) and `messageField` (where the message object
@@ -140,26 +154,31 @@ upstream (§1): `agent/pre-step`, `agent/request`, `agent/turn-stopping`,
 `registry/capability-registered`, `skills/change`, `session/created`,
 `session/updated`, and the `session/event` broadcast.
 
-## 3. Dropped wholesale (out of phase-1 scope)
+## 3. Not ported (residual)
 
 This section covers `upstream/deepseek/packages` groups; third-party plugins
 under `upstream/plugins/` are tracked in §4.1 (vendored pins in
 `UPSTREAM_REFS.md`).
 
-Upstream areas with no decaf counterpart in this port: `desktop`,
-`desktop-host`, `desktop-publisher`, `plugin-market-generator` apps; `sandbox`,
-`ssh`, `terminal`, `subprocess`, `ptc-runtime`, `lsp`, `mcp`, `browser-use`,
-`computer-use`, `subagent`, `team`, `jobs`, `workflow`, `compaction`,
-`attachment`, `spill`, `storage`, `deliverables`, `document`, `feedback`,
-`identity`, `account`, `credentials`, `acp`, `sdk`, `host`, `telemetry`,
-`session-query`, `connector`, `extensions`, `experimental`, `typert`, `util`,
-`test-support`; plus `python/`, `native/`, `benchmarks/`, `website/`,
+Upstream areas with **no** decaf counterpart in the delivered Phase 0–6 port:
+`desktop`, `desktop-host`, `desktop-publisher`, `plugin-market-generator` apps;
+`ssh`, `ptc-runtime`, `browser-use`, `computer-use`, `feedback`, `identity`,
+`account`, `telemetry`, `connector`, `extensions`, `experimental`, `typert`,
+`util`, `test-support`; plus `python/`, `native/`, `benchmarks/`, `website/`,
 `snapshots/`, and the vendored Cordis source under `vendor/` itself.
 
-Rationale: the port is a single-package `@decaf-ts/harness` covering the core
-agent runtime and the web surface (plan §1). Each dropped area can be
-re-introduced later as a decaf service or plugin without changing the seams
-recorded above.
+Areas that were originally deferred ("phase 1") and **are now ported** in
+Phases 1–6 are mapped in §2 rather than listed here: `sandbox`, `terminal`,
+`subprocess`, `lsp`, `mcp`, `subagent`, `team`, `jobs`, `workflow`,
+`compaction`, `attachment`, `spill`, `storage`, `deliverables`, `document`
+(`plugins/office`), `credentials`, `acp`, `sdk`, `host`, `session-query`,
+`workspace`, and `plan`/`goal`/`schedule`/`preset`. Each maps to the
+`src/core/**`, `src/server/**`, `src/acp`, `src/sdk`, or `plugins/**` module
+named in its §2 row.
+
+Rationale: the delivered port is the single-package `@decaf-ts/harness` plus its
+plugins; the residual areas can be re-introduced later as a decaf service or
+plugin without changing the seams recorded above.
 
 ## 4. Added by the port (no upstream counterpart)
 
@@ -205,8 +224,9 @@ pins in `UPSTREAM_REFS.md`) and ported, one audit gate at a time, to
 harness-internal packages under `plugins/<name>/`. The audit verdict for each
 plugin defines the required surface; the port is named after the plugin and
 loaded by `PluginLoaderService`. Inventory: `terminal`, `workflow`, `files`,
-`gen-ui`, `memory`, and `modlens` are ported below; `sidebar` is vendored but
-**NOT ported** — its capability is a client workbench UI (a per-conversation
+`gen-ui`, `memory`, and `modlens` are ported below; the first-party
+`document`/`office` capability is not a third-party plugin and is mapped in §2
+(`plugins/office`); `sidebar` is vendored but **NOT ported** — its capability is a client workbench UI (a per-conversation
 side column of file tree, editor, workspace changes, tasks, and side chat)
 absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 `plugins/` ports it.
@@ -214,11 +234,12 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 ### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.2
 
 - Audit: `SAA-1886`, verdict **CLEAN**, commit `0caaae2c`; capability-surface
-  port only. Refreshed 2026-12-02 (`SAA-2194`) to `f3f7e7ce` (`0.20.2`); see
-  §7 — the delta is dropped Terminal UI/plugin-host surface plus a host-replica
-  version constant, so the ported surface is unchanged.
+  port only. Re-pinned 2026-12-05 (`SAA-2469`) to `4c1ecee7` (`0.20.2`; 72
+  commits past the previous `f3f7e7ce` pin); see §7 — the delta is dropped Ink
+  UI/host-integration work plus a status-bar `cacheScope` setting and
+  question-wait notices, so the ported capability surface is unchanged.
 - Source: `plugins/terminal/`; package `@decaf-ts/harness-terminal`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "terminal", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "terminal", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `events`. Layout is `shared/` (persisted `TerminalInteraction`, decorated
   `TerminalSettings`, contracts, config, errors), `backend/` (interaction,
@@ -250,12 +271,14 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 ### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.6.0-rc.2
 
 - Audit: `SAA-1886`, verdict **CLEAN with one mandatory exclusion**, audited
-  commit `0d26fc4c`; capability-surface port only. Refreshed 2026-12-02
-  (`SAA-2194`) to `dbf27e87` (`0.6.0-rc.2`); see §7 — the delta is upstream
-  host-API/packaging and a skill-set restructure, so the ported code surface is
-  unchanged and bundled skill content remains at the audited commit.
+  commit `0d26fc4c`; capability-surface port only. Re-pinned 2026-12-05
+  (`SAA-2469`) to `a8a7311f` (`0.6.0-rc.2`; 10 commits past the previous
+  `dbf27e87` pin); see §7 — the delta is client manual-skill UI, governance
+  scripts/docs, and a skill-content restructure, so the ported backend/shared
+  code surface is unchanged and bundled skill content remains at the audited
+  commit.
 - Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `skills`, `events`. Layout is `shared/` (decorated role, preference and
   settings models, role/route contracts, config, context helper, errors),
@@ -305,7 +328,7 @@ they exist for plugin ports, not only for this one.
   advisories and four binding port-scope requirements; capability-surface port
   only (audited HEAD `da602d1a`, zero upstream modifications).
 - Source: `plugins/files/`; package `@decaf-ts/harness-files`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "files", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "files", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `services`, `controllers`, `events`.
   Layout is `shared/` (decorated `FilesSettings` model plus pure contracts),
   `backend/` (services, walker, mention rewrite, controller, bundle), and `ui/`
@@ -356,7 +379,7 @@ durable transcript keeps the user's plain `@path` prose.
   component kinds are ported server-side in phase 10 and their client renderers
   remain a follow-up, recorded in §7.
 - Source: `plugins/gen-ui/`; package `@decaf-ts/harness-genui`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "genui", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "genui", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `skills`, `events`, `assets`. Layout is `shared/` (pure guard/parse/spec
   runtime, fence helpers, contracts, config, errors, and the decorated
@@ -408,7 +431,7 @@ identity; it still bounds every session with the same caps.
   and host snapshot-history/lifecycle machinery, so the ported capability
   surface is unchanged.
 - Source: `plugins/memory/`; package `@decaf-ts/harness-memory`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "memory", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "memory", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `skills`,
   `events`. Layout is `shared/` (pure contracts/defaults/errors/config and the
   decorated `MemoryEntry` + `MemorySettings` models), `backend/` (services,
@@ -452,7 +475,7 @@ and memory-spaces cloud providers.
   a host catalog re-sweep, and the dropped launcher pin, so the ported engine is
   unchanged.
 - Source: `plugins/modlens/`; package `@decaf-ts/harness-modlens`; v2 manifest
-  `decaf.harness.plugin = { apiVersion: 2, id: "modlens", entry: "./lib/esm/index.js" }`
+  `decaf.plugin = { apiVersion: 2, id: "modlens", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `skills`. Layout is
   `shared/` (pure contracts/defaults/errors/config, prompt, schema, redaction,
   JSON helpers and the decorated `ModlensSettings` model), `backend/` (image
@@ -490,7 +513,8 @@ pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
 
 ## 4.2 Parity + demo CI gates (phase 8)
 
-The six first-party plugins have a machine-checked parity/demo gate set. It is
+The six parity capability plugins have a machine-checked parity/demo gate set
+(the standalone `office` plugin is backend-only and has no parity gate). It is
 test infrastructure only (it changes no product surface) and every gate writes
 one evidence artifact per plugin under `workdocs/parity/evidence/<plugin>/`
 (git-ignored; CI uploads it).
@@ -533,7 +557,7 @@ real limits so the next parity pass does not inherit an overclaim.
 
 ### 4.3.1 How is the harness customizable forever?
 
-A harness plugin is an npm package with a `package.json#decaf.harness.plugin`
+A harness plugin is an npm package with a `package.json#decaf.plugin`
 manifest (v2 `apiVersion`/`id`/`capabilities`/`dependsOn`/`entry`, or the v1
 `bundles` list). The loader discovers packages, admits only allowlisted ids,
 imports the entry through `ObjectLoader`, and registers everything the module
@@ -679,13 +703,11 @@ Manifest example:
 ```json
 {
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "memory",
-        "capabilities": ["panels", "models", "tools", "services", "skills", "events"],
-        "entry": "./lib/esm/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "memory",
+      "capabilities": ["panels", "models", "tools", "services", "skills", "events"],
+      "entry": "./lib/esm/index.js"
     }
   }
 }
@@ -721,15 +743,21 @@ ordering or cross-plugin override because neither is implemented.
   vendored repositories (`upstream/deepseek` plus the seven trees under
   `upstream/plugins/`) with origin, pinned commit, HEAD subject, and port
   status, and holds the refresh procedure — fresh-checkout re-vendoring, pin
-  re-resolution on every harness port update with this §5 pin updated in the
-  same change, and `git -C upstream/<repo> status --porcelain` empty for every
-  repo. Current `upstream/deepseek` pin: commit
+  re-resolution on every harness port update **and at every delivery-phase exit
+  (the per-phase refresh gate in `UPSTREAM_REFS.md`)** with this §5 pin updated
+  in the same change, and `git -C upstream/<repo> status --porcelain` empty for
+  every repo. Current `upstream/deepseek` pin: commit
   `841f76d3c51966375ebed9b25512ebce4ac02079` (`0.2.3-alpha.3`).
 - Upstream is never a runtime, build, or publish input; the user deletes it
   after delivery at their discretion.
 
 ## 6. Updating parity when upstream changes
 
+0. **Every phase exit runs the refresh gate, not only an explicit upstream
+   bump.** Re-read all eight pins (`git -C upstream/<path> rev-parse HEAD`),
+   diff them against `UPSTREAM_REFS.md`, and if any moved execute steps 1–5 and
+   record a dated refresh entry (see the per-phase refresh gate in
+   `UPSTREAM_REFS.md`).
 1. Re-vendor the new upstream deepseek version as a fresh git checkout under
    `upstream/deepseek` — never edit the vendored tree in place. Re-resolve
    every vendored pin per `UPSTREAM_REFS.md` and update that file plus the §5
@@ -752,6 +780,31 @@ ported capability, and what was done. `files` did not move. The refresh
 re-resolved every remote HEAD and re-vendored `gen-ui`, `memory`, `modlens`, and
 `sidebar` as fresh checkouts; `deepseek`, `terminal`, and `workflow` were
 verified at their new HEAD.
+
+### Phase 0.6 refresh — terminal `f3f7e7ce` → `4c1ecee7`, workflow `dbf27e87` → `a8a7311f` (SAA-2469, 2026-12-05)
+
+**Outcome: no decaf source change; pins reconciled.** All eight vendored trees
+were re-read and were clean. Six were unchanged; `terminal` was 72 commits ahead
+and `workflow` 10 commits ahead of their manifest pins. Raw drift evidence is
+archived in
+`workdocs/parity/2026-12-05-upstream-refresh-terminal-workflow.md`.
+
+- terminal: the delta is Ink UI (`src/ink`, `src/components`, `src/screens`),
+  dropped plugin-host/IDE-channel/update/launcher integration, a status-bar
+  `cacheScope` setting, and question-wait/approval queued-state notices
+  (`src/dsh-adapter/question-wait-notice.ts`, `approvals.ts`, `plugin.ts`). None
+  of that changes the audited capability surface the port reimplements
+  (`TerminalQuestionsService`, `TerminalApprovalService`,
+  `TerminalSurfaceService`); the decaf interactions already emit durable state
+  events. `providerGuard.ts` and the rest of the ported adapter contract are
+  unchanged. No harness change.
+- workflow: the delta is entirely `src/client` manual-skill UI, governance
+  scripts/docs (`scripts/manual-skills*`, `docs/*`, `native/*`, `playground/*`),
+  and a `skills/authored/docs-drift` restructure plus a `pstack` 0.15.50 bump.
+  The ported backend/shared `src` surface is byte-identical; the bundled
+  `plugins/workflow/skills/` content stays at the audited `0d26fc4c` commit, so
+  refreshing it to 0.6.0-rc.2 remains the recorded audit-gated parity gap. No
+  harness change.
 
 ### deepseek `2e39e704` → `841f76d3` (0.2.2 → 0.2.3-alpha.3)
 

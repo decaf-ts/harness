@@ -1,4 +1,4 @@
-[![Banner](./workdocs/assets/Banner.png)](https://github.com/decaf-ts/harness)
+[![Banner](./workdocs/assets/decaf-logo.svg)](https://github.com/decaf-ts/harness)
 
 # Decaf TS — AI Harness Package
 
@@ -38,14 +38,14 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`) and the lean `creator` / private `creator-full` skill plugins are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, and the single merged `creator` skill plugin are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with two product providers — `DeepSeekLlmService` and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
-- **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.harness.plugin` manifest are loaded at boot by the plugin loader.
+- **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
 - **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
 
@@ -80,7 +80,7 @@ This guide covers installing, configuring, building, running, and extending `@de
 ## Requirements
 
 - Node.js `>= 20` and npm `>= 10` (see `engines` in `package.json`).
-- The `decaf-ts` workspace checkout that contains this module: `@decaf-ts/for-angular` is linked as a `file:../for-angular/dist/lib` dependency, so the sibling `for-angular` module must be built (`cd ../for-angular && npm run build`) before the harness resolves it.
+- The `decaf-ts` workspace checkout that contains this module. `@decaf-ts/for-angular` is a normal registry dependency (`^1.0.0`, resolved to `1.0.0`), not a `file:` link, so no sibling `for-angular` build is required to resolve the harness dependencies. (The client build still uses the sibling `for-angular` Angular CLI; see [Building](#building).)
 
 ## Installation
 
@@ -112,13 +112,13 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the plugin npm-workspace packages: the six capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`), then the `@decaf-ts/harness-creator` and `@decaf-ts/harness-creator-full` packages into their `dist/` builds; required before booting with a plugin allowlisted |
+| `build:plugins` | Build the plugin npm-workspace packages: the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`), then the merged `@decaf-ts/harness-creator` package into its `dist/` build; required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
-| `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six shipped plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
+| `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six parity capability plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
 | `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
 | `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
 | `lint` / `lint-fix` | ESLint over the module |
@@ -387,7 +387,7 @@ The effective guard mode and workspace root are injected into the system prompt 
 Skills are Markdown instruction files the agent can consult mid-turn. A skill is a directory with a `SKILL.md` whose optional frontmatter carries `name` and `description`; the first body paragraph backs the description when frontmatter is missing. Names must be kebab-case.
 
 - **Layers and precedence.** The catalog merges three layers — `project` (rank 100), `custom` (200), and `user` (300); the highest-rank definition of a name wins. The filesystem provider ships roots for `project` (`<workspaceRoot>/.harness/skills`) and `user` (`~/.decaf-harness/skills`); custom layers come from additional providers.
-- **Creator skills are plugins, not core data.** The harness core bundles no creator skills and has no `@decaf-ts/with-ai` edge. Enable `@decaf-ts/harness-creator` for the five first-party creator skills and theme (rank 50), or the private `@decaf-ts/harness-creator-full` for the five plus a materialized decaf-ts reference subset (rank 60). When creator is absent the catalog simply has no creator entries and boot still succeeds; when creator-full's `skills/decaf` snapshot is missing it falls back to the lean five-skill set with a warning.
+- **Creator skills are plugins, not core data.** The harness core bundles no creator skills and has no `@decaf-ts/with-ai` edge. Enable `@decaf-ts/harness-creator` for the five first-party creator skills and theme (rank 50) and, when unlocked, the gated decaf-ts reference subset (rank 60). When creator is absent the catalog simply has no creator entries and boot still succeeds; when the decaf subset is absent or locked it falls back to the five first-party skills with one informational line.
 - **Slash commands.** Typing `/skill-name` in the chat composer invokes that skill; the client lists available commands from the catalog.
 - **The `skill` tool.** The agent's built-in `skill` tool lists the catalog (rendered as an `<available_skills>` block) or loads one skill's full instructions; the prompt is assembled with tool schemas, so the model can discover skills on its own.
 - **Live updates.** The filesystem provider watches its roots and invalidates the catalog on change; a root that does not exist yet is covered by a watcher on its nearest existing ancestor and promoted once the root appears. Writes the agent makes through its own `fs_write`/`fs_edit` tools also invalidate the catalog (first-time `SKILL.md` creation needs no restart), and every active conversation receives a durable `skills/catalog-update` system-reminder message carrying the complete replacement catalog whenever the catalog digest changes mid-session. The catalog is mirrored into the `harness_skills` read model served by `GET /skills`.
@@ -417,10 +417,12 @@ API and examples see
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md).
 
 **Authoring SDK and scaffolder.** The generic plugin SDK now lives in
-`@decaf-ts/integrations/plugins/sdk`; `@decaf-ts/harness-plugin-sdk@0.2.0` is a
-thin harness adapter that re-exports it and adds only the harness `BundleContext`
-test mock, endpoint-shaped catalog re-exports, and harness assertions. Scaffold a
-package with the CLI from `@decaf-ts/integrations/plugins/cli`:
+`@decaf-ts/integrations/plugins/sdk`; `@decaf-ts/harness-plugin-sdk@0.3.0` is a
+thin harness adapter that re-exports it and adds the harness `BundleContext`
+test mock, endpoint-shaped catalog re-exports, harness assertions, and the
+canonical `./skills` `BundledSkillProvider` (moved out of
+`@decaf-ts/integrations` in `1.1.0`). Scaffold a package with the CLI from
+`@decaf-ts/integrations/plugins/cli`:
 
 ```bash
 npx decaf-plugin my-plugin --description "My harness plugin"
@@ -468,7 +470,7 @@ blocked. Once a same-origin sheet loads, `ThemeService` re-runs
 emits this layout as `theme/<id>.css`. See
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
 
-A harness plugin is an npm package whose `package.json` declares a `decaf.harness.plugin` manifest:
+A harness plugin is an npm package whose `package.json` declares a `decaf.plugin` manifest:
 
 ```json
 {
@@ -476,19 +478,17 @@ A harness plugin is an npm package whose `package.json` declares a `decaf.harnes
   "version": "1.0.0",
   "type": "module",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "my-plugin",
-        "capabilities": ["panels", "tools"],
-        "entry": "./lib/esm/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "my-plugin",
+      "capabilities": ["panels", "tools"],
+      "entry": "./lib/esm/index.js"
     }
   }
 }
 ```
 
-The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` is the scan target: the loader resolves it from the plugin directory and imports it through `ObjectLoader` (`@decaf-ts/integrations-loader`). The scan collects decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale` from `@decaf-ts/ui-decorators/plugin`, `@llmProvider` from `@decaf-ts/harness`), the plugin definitions, and any exported `{ name, register }` bundle objects (as a `bundles` array, a default export, or named exports). The collected metadata registers through the `ContributionRegistry` and is served at `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames; `capabilities` and `dependsOn` are recorded on the plugin status (`dependsOn` is informational). The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins` and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
+The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` is the scan target: the loader resolves it from the plugin directory and imports it through `ObjectLoader` (`@decaf-ts/integrations-loader`). The scan collects decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@generator` from `@decaf-ts/ui-decorators/plugin`, `@llmProvider` from `@decaf-ts/harness`), the plugin definitions, and any exported `{ name, register }` bundle objects (as a `bundles` array, a default export, or named exports). The collected metadata registers through the `ContributionRegistry` and is served at `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames; `capabilities` and `dependsOn` are recorded on the plugin status (`dependsOn` is informational). The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins` and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
 
 Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
 
@@ -532,7 +532,7 @@ Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:
 
 The base bundle registers two model-facing tools for the agent itself (and for operators driving the agent):
 
-- **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, and `update`, backed by `PluginLoaderService`. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, stages the package under the managed install root (`~/.decaf-harness/plugins`), re-validates the `decaf.harness.plugin` manifest after placement, and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; `update` reinstalls the original spec (or `name@latest`) while preserving the enable state. **Every call requires tool approval**: enabling or installing a plugin is a trust-boundary change (process-level trust; see [Trust model](#trust-model)), not an ordinary file edit.
+- **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, and `update`, backed by `PluginLoaderService`. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, stages the package under the managed install root (`~/.decaf-harness/plugins`), re-validates the `decaf.plugin` manifest after placement, and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; `update` reinstalls the original spec (or `name@latest`) while preserving the enable state. **Every call requires tool approval**: enabling or installing a plugin is a trust-boundary change (process-level trust; see [Trust model](#trust-model)), not an ordinary file edit.
 - **`harness_inspect`** — read-only runtime snapshot of the running harness: registered services/capabilities, event channels, session event types, tools, skills, prompt sections, plugin status, and the effective configuration with secret-shaped keys (`apiKey`, `token`, `secret`, …) redacted. It takes no arguments and has no mutation path.
 
 There is deliberately **no market/registry discovery** (upstream `plugin-market` has no decaf counterpart yet — a user decision is required before any browsing surface ships), and plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security.
@@ -971,6 +971,37 @@ Plugin behavior is configured with `Environment.accumulate` under `MODLENS__…`
 | `MODLENS__TOOL__REQUIRES_APPROVAL` | `false` | Route every tool call through the guard's approval flow before it runs. |
 | `MODLENS__PROMPTS__ENABLED` | `true` | Register the `modlens:vision-bridge` prompt section (order `160`). |
 | `MODLENS__SKILLS__ENABLED` | `true` | Register the bundled `modlens` skill provider. |
+
+### Shipped plugin: `@decaf-ts/harness-office`
+
+Standalone backend-only plugin (`plugins/office`, manifest id `office`) that
+contributes three model-facing Office document tools. It has no panel, page,
+controller, or client surface, and it is absent-safe: when it is not installed
+or not allowlisted, no `office_*` tool is registered and boot is unchanged.
+
+| Tool | Purpose |
+|:--|:--|
+| `office_render` | Render pages, slides, or worksheet areas as PNG images in the office output store. |
+| `office_convert` | Convert a document to `pdf`, `docx`, `odt`, `txt`, `xlsx`, `ods`, `csv`, `pptx`, or `odp`. |
+| `office_recalculate` | Recalculate every formula of an `xls`/`xlsx`/`ods` workbook and save it. |
+
+Source documents are read through a bounded, containment-checked reader; only
+bytes cross into the sandbox runner, so a path (or symlink) that escapes the
+workspace fails as a structured `sandbox-denied` result. Engine work runs in a
+private scratch directory through the `@decaf-ts/integrations` managed process
+seam, optionally OS-confined. Build it independently of the parity set:
+
+```bash
+npm --prefix plugins/office run build
+```
+
+Enable it like any other plugin (add `@decaf-ts/harness-office` to
+`plugins.enabled`). Configuration is the `office.*` environment slice: the
+master switch `OFFICE__ENABLED`, sandbox controls under
+`OFFICE__SANDBOX__*` (including `REQUIRE_CONFINEMENT`, which defaults to
+`true`), and size/retention budgets under `OFFICE__LIMITS__*`. The output store
+defaults to `<workspaceRoot>/.harness/office/outputs`. See
+`plugins/office/AGENTS.md` for the full tool and configuration contract.
 
 ### Patch overlay
 

@@ -1,6 +1,5 @@
 const config = {
   verbose: true,
-  // eslint-disable-next-line no-undef
   rootDir: __dirname,
   transform: {
     "^.+\\.ts$": ["ts-jest", { tsconfig: { module: "commonjs", moduleResolution: "node10", ignoreDeprecations: "6.0" } }],
@@ -38,5 +37,4 @@ const config = {
   watchman: false,
 };
 
-// eslint-disable-next-line no-undef
 module.exports = config;

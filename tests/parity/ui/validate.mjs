@@ -11,7 +11,8 @@
  * Usage: node tests/parity/ui/validate.mjs [--run 1]
  * Exit: 0 = all captures valid, 2 = validation failures, 3 = harness error.
  */
-import { existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   REPO_ROOT,
@@ -20,6 +21,7 @@ import {
   writeJson,
 } from "../lib/evidence.mjs";
 import { NOT_READY_TEXT, validatePng } from "./png.mjs";
+import { expectedCaptureIds } from "./surfaces.mjs";
 
 /** SAA-2188 lesson: a screenshot smaller than 8KB is treated as broken. */
 export const MIN_PNG_BYTES = 8192;
@@ -36,12 +38,11 @@ function parseArgs(raw) {
 }
 
 function expectedIds(plugins) {
-  return [
-    ...plugins.map((plugin) => `plugins-${plugin.id}`),
-    "plugin-demo",
-    "terminal",
-    "chat",
-  ].sort();
+  return expectedCaptureIds(plugins);
+}
+
+function fileSha256(file) {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
 export function validateRun(run) {
@@ -75,8 +76,17 @@ export function validateRun(run) {
       failures.push({ id, reason: `sub-8KB PNG (${bytes} bytes < ${MIN_PNG_BYTES})` });
       continue;
     }
+    const sha256 = fileSha256(file);
+    if (!entry.sha256) {
+      failures.push({ id, reason: "manifest entry has no sha256 hash" });
+    } else if (entry.sha256 !== sha256) {
+      failures.push({
+        id,
+        reason: `manifest sha256 does not match the PNG (manifest ${entry.sha256.slice(0, 12)}…, file ${sha256.slice(0, 12)}…)`,
+      });
+    }
     const validation = validatePng(file, { renderedText: entry.renderedText });
-    checked.push({ id, bytes, status: validation.status });
+    checked.push({ id, bytes, status: validation.status, sha256 });
     if (validation.status !== "ok") {
       failures.push({
         id,

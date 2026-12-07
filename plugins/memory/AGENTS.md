@@ -9,7 +9,7 @@ SAA-2194). It provides composable, view-based context: layered working,
 project and cross-session memory, a reversible memory-provider registry, the
 View/Route/Action protocol with receipts, prompt assembly, and memory-backed
 skills. It is loaded through `PluginLoaderService` from the v2
-`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "memory"`,
+`decaf.plugin` manifest (`apiVersion: 2`, `id: "memory"`,
 `entry: "./lib/esm/index.js"`) and only when the package name is in the plugin
 allowlist.
 

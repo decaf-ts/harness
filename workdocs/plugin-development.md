@@ -9,7 +9,7 @@ read `src/plugins/AGENTS.md` and `PARITY.md` §4.3.
 ## What a plugin is
 
 A harness plugin is an npm package whose `package.json` declares a
-`decaf.harness.plugin` manifest. The package exports a module (the `entry`) that
+`decaf.plugin` manifest. The package exports a module (the `entry`) that
 the loader scans for decorator contributions, plugin definitions, and bundle
 objects. The loader activates only packages that are allowlisted, and every
 registration a plugin makes is reversible.
@@ -23,13 +23,11 @@ Version 2 is the standard manifest:
   "type": "module",
   "main": "./lib/esm/index.js",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "notes",
-        "capabilities": ["panels", "models", "tools", "services", "events"],
-        "entry": "./lib/esm/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "notes",
+      "capabilities": ["panels", "models", "tools", "services", "events"],
+      "entry": "./lib/esm/index.js"
     }
   }
 }
@@ -44,8 +42,11 @@ Version 2 is the standard manifest:
 | `dependsOn` | no | Dependency ranges. Recorded but **not** used for ordering or activation gating. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The six shipped plugins under `plugins/*` are working v2 examples. All use
-`apiVersion: 2` and `entry: "./lib/esm/index.js"`.
+The shipped plugins under `plugins/*` are working v2 examples: the six parity
+capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`,
+`modlens`), the standalone backend-only `office` plugin, and the merged
+`creator` skill plugin. All capability plugins use `apiVersion: 2` and
+`entry: "./lib/esm/index.js"`; `creator` uses `entry: "./dist/index.js"`.
 
 ## Authoring SDK
 
@@ -54,31 +55,37 @@ depends only on the standalone plugin API packages
 (`@decaf-ts/ui-decorators/plugin` and `@decaf-ts/integrations/plugins`), never
 on the harness runtime.
 
-`@decaf-ts/harness-plugin-sdk@0.2.0` at `harness/harness-plugin-sdk` is a thin
-harness adapter: it re-exports `@decaf-ts/integrations/plugins/sdk` and adds only
-the harness-specific pieces below. It still never depends on the harness runtime,
+`@decaf-ts/harness-plugin-sdk@0.3.0` at `harness/harness-plugin-sdk` is a thin
+harness adapter: it re-exports `@decaf-ts/integrations/plugins/sdk` and adds the
+harness-specific pieces below. It still never depends on the harness runtime,
 so plugin packages can be type-checked and tested without booting the server.
+
+`@decaf-ts/integrations@1.1.0` removed the generic `./plugins/sdk/skills`
+surface; the canonical `BundledSkillProvider` now lives in the harness SDK at
+`./skills` and is re-exported from the SDK root. Import it from
+`@decaf-ts/harness-plugin-sdk/skills`, never from the integrations SDK.
 
 ```text
 @decaf-ts/integrations/plugins/sdk
 ├── .                 definePlugin / defineBundle / registerContributions + @panel/@page/@flow/@theme/@locale
 ├── ./shared          contribution models, catalog types, key/dedupe helpers
 ├── ./testing         generic mock context and assertions
-├── ./skills          BundledSkillProvider / createBundledSkillProvider
 └── ./backend         backend plugin contracts (type-only)
+                      (no ./skills since 1.1.0 — use the harness SDK)
 
 @decaf-ts/harness-plugin-sdk
-├── .                 re-exports the generic SDK
+├── .                 re-exports the generic SDK (incl. the ./skills provider)
 ├── ./shared          endpoint-shaped catalog re-exports
 ├── ./testing         harness BundleContext mock + harness assertions
-└── ./backend         re-exports @decaf-ts/integrations/plugins (and its SDK)
+├── ./backend         re-exports @decaf-ts/integrations/plugins (and its SDK)
+└── ./skills          canonical BundledSkillProvider / createBundledSkillProvider
 ```
 
 ### Scaffolding a plugin
 
 `@decaf-ts/integrations/plugins/cli` ships the `create-decaf-plugin` /
 `decaf-plugin` bins. They resolve the v2 plugin template and write a package
-that already carries the `decaf.harness.plugin` manifest:
+that already carries the `decaf.plugin` manifest:
 
 ```bash
 npx decaf-plugin my-plugin --description "My harness plugin"
@@ -394,4 +401,7 @@ surface and no vm-based runner.
   trust model, and testing rules.
 - `harness-plugin-sdk/src/**` — SDK source and examples.
 - `plugins/terminal`, `plugins/workflow`, `plugins/files`, `plugins/gen-ui`,
-  `plugins/memory`, `plugins/modlens` — shipped plugin packages.
+  `plugins/memory`, `plugins/modlens` — shipped parity capability plugin
+  packages.
+- `plugins/office` — standalone backend-only Office document tools plugin.
+- `plugins/creator` — merged creator skill plugin.

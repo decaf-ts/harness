@@ -328,7 +328,7 @@ export interface FilesBundleContext {
 /**
  * @description Manifest of a harness plugin bundle
  * @summary Loaded by the harness `PluginLoaderService` from the package's
- * `decaf.harness.plugin.bundles` manifest.
+ * `decaf.plugin.bundles` manifest.
  * @interface FilesHarnessBundle
  * @property {string} name - bundle name.
  * @memberOf module:harness-files
@@ -342,4 +342,18 @@ export interface FilesHarnessBundle {
    * @returns {void | Promise<void>}
    */
   register(ctx: FilesBundleContext): void | Promise<void>;
+}
+
+export type FileOpenAction = "open" | "reveal";
+
+export interface FileOpenRequest {
+  readonly path: string;
+  readonly action?: FileOpenAction;
+}
+
+export interface FileOpenResult {
+  readonly opened: true;
+  readonly path: string;
+  readonly action: FileOpenAction;
+  readonly dryRun: boolean;
 }

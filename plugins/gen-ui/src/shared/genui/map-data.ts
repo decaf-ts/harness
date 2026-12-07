@@ -15,7 +15,7 @@ export const MAP_MERCATOR_LATITUDE = 85.051129
 
 /**
  * @description Test whether a coordinate can be projected on the map
- * @param {readonly [number, number]} point `[longitude, latitude]`.
+ * @param {number[]} point `[longitude, latitude]`.
  * @returns {boolean} `true` when the latitude is within the Mercator limit.
  * @function
  * @memberOf module:harness-genui
@@ -136,7 +136,7 @@ export function validateMap(v: Record<string, unknown>, at: string, errors: stri
  * @summary Handles points that straddle the antimeridian by choosing the
  * smallest longitude interval, so a route crossing ±180° does not span the
  * whole world.
- * @param {readonly [number, number][]} points Map points.
+ * @param {number[][]} points Map points.
  * @returns {[[number, number], [number, number]]|undefined} `[[west, south],
  * [east, north]]`, or `undefined` for no points.
  * @function

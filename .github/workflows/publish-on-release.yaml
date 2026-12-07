@@ -34,3 +34,85 @@ jobs:
   publish:
     uses: decaf-ts/reusable-actions/.github/workflows/publish-on-release.yaml@master
     secrets: inherit
+
+  # The reusable workflow above publishes exactly one package (the repo root).
+  # This job publishes the npm workspaces (`harness-plugin-sdk` + `plugins/*`)
+  # that are shipped from the same repo/tag.
+  #
+  # Trusted publishing still works for these packages: npm validates the
+  # CALLING workflow filename (publish-on-release.yaml), which is unchanged.
+  # Each workspace package must have its trusted publisher configured on npm
+  # for repository `decaf-ts/harness` + workflow `publish-on-release.yaml`.
+  # First publications of brand-new packages may still need one manual
+  # `npm publish` before the trusted publisher can be configured.
+  publish-workspaces:
+    if: github.event_name != 'release' || !endsWith(github.event.release.body || '', '[skip ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - name: Check out the released commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org/"
+
+      - name: Use npm with trusted publishing support
+        run: npm install --global npm@11.15.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build plugin workspaces
+        # produces lib/ for harness-plugin-sdk and every plugins/* package
+        run: npm run build:plugins
+
+      - name: Publish workspace packages
+        # Publishes each workspace (and only the workspaces) that is not
+        # private. Versions already on the registry are skipped so a re-run of
+        # this job is safe.
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const dirs = [];
+            for (const ws of require("./package.json").workspaces || []) {
+              if (ws.endsWith("/*")) {
+                const base = ws.slice(0, -2);
+                for (const entry of fs.readdirSync(base)) {
+                  const dir = path.join(base, entry);
+                  if (fs.existsSync(path.join(dir, "package.json"))) dirs.push(dir);
+                }
+              } else if (fs.existsSync(path.join(ws, "package.json"))) {
+                dirs.push(ws);
+              }
+            }
+            for (const dir of dirs.sort()) {
+              const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+              if (!pkg.name || !pkg.version || pkg.private) continue;
+              const registry = (pkg.publishConfig && pkg.publishConfig.registry) || "";
+              if (registry && !registry.includes("registry.npmjs.org")) continue;
+              console.log([dir, pkg.name, pkg.version].join("\t"));
+            }
+          ' > /tmp/workspace-packages.txt
+
+          while IFS=$'\t' read -r dir name version; do
+            [ -n "${name:-}" ] || continue
+            if npm view "${name}@${version}" version \
+              --registry https://registry.npmjs.org/ \
+              --@decaf-ts:registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+              echo "skip ${name}@${version} (already published)"
+              continue
+            fi
+            echo "publishing ${name}@${version} from ${dir}"
+            npm publish "./${dir}" \
+              --registry https://registry.npmjs.org/ \
+              --@decaf-ts:registry=https://registry.npmjs.org/ \
+              --access public --provenance
+          done < /tmp/workspace-packages.txt

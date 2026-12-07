@@ -1,0 +1,32 @@
+{
+  "name": "@decaf-ts/harness-cli",
+  "version": "0.1.0",
+  "description": "Decaf-native command-line app for @decaf-ts/harness: serve, headless run, sessions, models, skills, plugins and config",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "harness": "./bin/harness.cjs"
+  },
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./cli-module": {
+      "import": "./src/cli-module.ts",
+      "default": "./src/cli-module.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MPL-2.0",
+  "dependencies": {
+    "@decaf-ts/cli": "0.14.1",
+    "commander": "^13.1.0 || ^15.1.0"
+  }
+}

@@ -15,6 +15,7 @@ import { bootHarness, toolsOf } from "./server-support";
 
 delete process.env.HARNESS__GUARD__MODE;
 process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__SANDBOX__MODE = "danger-full-access";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-guard-auto-workspace-"));
 process.env.HARNESS__LLM__PROVIDER = "mock";

@@ -6,3 +6,4 @@ export * from "./services/TerminalQuestionsService";
 export * from "./services/TerminalSurfaceService";
 export * from "./tools/ask-user-question.tool";
 export * from "./tools/types";
+export * from "./pty";

@@ -17,7 +17,7 @@ dependency may point at it.
    `env.harness.llm.provider`.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config.
-4. Plugins are npm packages with a `decaf.harness.plugin` manifest, loaded by
+4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
    `PluginLoaderService` on top of `integrations-loader`; profile/bundle/patch
    layering is preserved.
 5. Default UI targets the DeepSeek `dsh web` surface: session sidebar,
@@ -61,18 +61,19 @@ at their discretion.
   status --porcelain` must return empty (zero modifications), and no file
   under `src/` may reference `upstream/deepseek` (grep acceptance check).
 
-## Skills setup (creator plugin packages)
+## Skills setup (creator plugin)
 
 The harness core bundles no creator skills and has **no `@decaf-ts/with-ai`
-dependency edge**. Creator skills ship as optional plugin packages, discovered
-and enabled through the same plugin loader as every other capability:
+dependency edge**. Creator skills ship as the optional
+`@decaf-ts/harness-creator` plugin, discovered and enabled through the same
+plugin loader as every other capability. The former `harness-creator-full`
+package is retired; this single package replaces both profiles.
 
-- **`@decaf-ts/harness-creator`** (lean, unpublished/private): the five
-  first-party creator skills and the creator theme. It has no `with-ai` edge.
-- **`@decaf-ts/harness-creator-full`** (`private`): the same five skills plus a
-  materialized snapshot of the decaf-ts reference skills under `skills/decaf`.
-  This is the only package with a `@decaf-ts/with-ai` provenance edge, and it is
-  a `devDependency` used to materialize the snapshot, never a harness-core edge.
+- **`@decaf-ts/harness-creator`** (public): the five first-party creator skills
+  and the creator theme, plus an optional gated decaf-ts skill subset.
+  `@decaf-ts/with-ai` is the only with-ai edge and appears in `devDependencies`
+  and as an optional `peerDependencies` entry: it is build-time only. Runtime
+  decryption uses `@decaf-ts/crypto`.
 
   | Skill | Use |
   |:--|:--|
@@ -82,32 +83,32 @@ and enabled through the same plugin loader as every other capability:
   | `harness-plugin-publish` | scaffold, build, test, install, enable, update, publish |
   | `creator-mode` | the composite request -> metadata -> install -> enable -> verify loop with per-step token budgets |
 
-- **Build:** `npm run build:plugins` builds the six capability plugins, then
-  `@decaf-ts/harness-creator` and `@decaf-ts/harness-creator-full`, each into
-  its package `dist/`.
+- **Build:** `npm run build:plugins` builds the six parity capability plugins,
+  then `@decaf-ts/harness-creator` into its package `dist/`. The standalone
+  backend-only `@decaf-ts/harness-office` plugin is not part of that script and
+  builds with `npm --prefix plugins/office run build`.
 - **Enable:** add the package name to `plugins.enabled` (`PLUGINS__ENABLED__N`)
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`. The creator
-  bundle registers its `SKILL.md` roots as `BundledSkillProvider`s at rank 50
-  (creator) and 60 (decaf subset) through `ctx.skills.registerProvider`.
+  bundle always registers the five first-party `SKILL.md` roots at rank 50 and,
+  when the gated decaf subset is available, the decaf provider at rank 60
+  through `ctx.skills.registerProvider`.
 - **Degradation:** creator absent -> no creator skills and no boot error;
-  creator enabled -> exactly the five creator skills; creator-full present but
-  its `skills/decaf` snapshot missing -> lean five-skill fallback with a
-  warning, never a boot failure.
+  creator enabled -> the five first-party skills; decaf subset absent or locked
+  -> five-skill set with one informational line, never a boot failure.
 - **No core artifacts:** there is no `harness/skills` tree, no
   `npm run harness:skills` script, and no `tools/vendor`/`tools/skills` copy in
-  the harness. The vendored with-ai npm-package tarball (an ordinary gzipped
+  the harness. The pinned with-ai npm-package tarball (an ordinary gzipped
   package whose private `dist/content/**` payload is `.enc`-encrypted, not an
   encrypted archive) and its installer live entirely inside
-  `plugins/creator-full/tools/`. The legacy installer is package-local: it
-  reads `plugins/creator-full/tools/decaf-ts-with-ai-2.11.0.tgz`, extracts
-  under `plugins/creator-full/tools/.vendor`, installs into
-  `plugins/creator-full/skills`, and reads the password from
-  `plugins/creator-full/.with-ai`.
+  `plugins/creator/tools/`. Build output goes to `plugins/creator/content/decaf`;
+  the legacy installer is package-local and reads the password from
+  `plugins/creator/.with-ai`, `ENCRYPTION_KEY`, or `CRYPTO__ENCRYPTION_KEY`.
 - **Private skills materialization:** run
-  `npm --workspace @decaf-ts/harness-creator-full run materialize` while
-  preparing that package; it uses the private `@decaf-ts/with-ai` devDependency
-  and writes only under `plugins/creator-full/skills/decaf`.
+  `npm --workspace @decaf-ts/harness-creator run materialize`; it uses the
+  private build input to produce the encrypted `content/decaf` payload, and
+  `materialize:verify` checks the decrypted skill count. Plaintext is never
+  committed.
 
 ## Module map
 
@@ -133,6 +134,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   gen-ui/      dsh-genui capability port: dsh-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
+  office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
+  creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
 tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```

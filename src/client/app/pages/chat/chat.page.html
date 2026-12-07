@@ -10,6 +10,30 @@
   <decaf-slot slot="chat-region" class="harness-chat-page__chat-region" />
 
   <div class="harness-chat-page__conversation">
+    <button
+      type="button"
+      class="harness-chat-page__sidebar-toggle"
+      [attr.aria-expanded]="sidebarOpen()"
+      aria-controls="harness-chat-sidebar"
+      [attr.title]="'harness.sidebar.toggle' | translateFallback: 'Workspace & files'"
+      (click)="toggleSidebar()"
+    >
+      <span aria-hidden="true">▤</span>
+      <span class="harness-chat-page__sidebar-toggle-label">
+        {{ 'harness.sidebar.toggle' | translateFallback: 'Workspace & files' }}
+      </span>
+    </button>
+
+    @if (sidebarOpen()) {
+      <ngx-harness-chat-sidebar
+        id="harness-chat-sidebar"
+        class="harness-chat-page__sidebar"
+        [sessionId]="sessionId()"
+        (insertMention)="insertFileMention($event)"
+        (closed)="closeSidebar()"
+      />
+    }
+
     @for (id of ids(); track id) {
       <ngx-decaf-agent-chat
         #chat
@@ -20,10 +44,33 @@
         headerTitleFallback="Decaf Harness"
       />
     }
+    <ngx-harness-session-panel
+      [sessionId]="sessionId()"
+      [running]="chat()?.running() ?? false"
+    />
+    <ngx-harness-workflow-panel [sessionId]="sessionId()" />
   </div>
 
+  <div class="harness-chat-page__skills">
+    <ngx-harness-chat-skills-bar
+      [skills]="skills()"
+      (select)="insertSkill($event)"
+    />
+  </div>
+
+  <ngx-harness-deliverable-list
+    class="harness-chat-page__deliverables"
+    [sessionId]="sessionId()"
+  />
+
   @if (filesSurface() === true) {
-    <div class="harness-chat-page__composer harness-chat-page__composer--files">
+    <div
+      class="harness-chat-page__composer harness-chat-page__composer--files"
+      [class.is-file-drop]="fileDropActive()"
+      (dragover)="onComposerDragOver($event)"
+      (dragleave)="onComposerDragLeave($event)"
+      (drop)="onComposerDrop($event)"
+    >
       <div class="harness-composer">
         <ngx-decaf-at-file-composer
           [value]="chat()?.draft() ?? ''"
@@ -35,9 +82,9 @@
           (stop)="stop()"
         />
         <div class="harness-composer__tools">
-          <ngx-decaf-chat-attachment-input
+          <ngx-harness-composer-attachments
             [disabled]="chat()?.running() ?? false"
-            (filesSelected)="onFilesSelected($event)"
+            (ready)="onAttachmentsReady($event)"
           />
         </div>
       </div>
@@ -45,6 +92,10 @@
   } @else {
     <ngx-decaf-dsw-composer-shell
       class="harness-chat-page__composer"
+      [class.is-file-drop]="fileDropActive()"
+      (dragover)="onComposerDragOver($event)"
+      (dragleave)="onComposerDragLeave($event)"
+      (drop)="onComposerDrop($event)"
       [value]="chat()?.draft() ?? ''"
       [running]="chat()?.running() ?? false"
       [placeholder]="'harness.composer.placeholder' | translate"

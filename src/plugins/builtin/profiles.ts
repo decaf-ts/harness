@@ -10,10 +10,61 @@ import { webAppBundle } from "./web-app.bundle";
  * @const BUILTIN_BUNDLES
  * @category Plugins
  */
+const sdkAppBundle: HarnessBundle = {
+  name: "sdk-app",
+  register(ctx): void {
+    ctx.effect(
+      ctx.prompts.section(
+        {
+          name: "harness:sdk-app",
+          order: -860,
+          text: "An SDK client is attached through the harness stdio JSON-RPC surface; stream progress as session events.",
+        },
+        ctx.context
+      )
+    );
+  },
+};
+
+const acpAppBundle: HarnessBundle = {
+  name: "acp-app",
+  register(ctx): void {
+    ctx.effect(
+      ctx.prompts.section(
+        {
+          name: "harness:acp-app",
+          order: -860,
+          text: "An Agent Client Protocol client is attached through the harness stdio JSON-RPC surface; announce progress as ordered session/update frames.",
+        },
+        ctx.context
+      )
+    );
+  },
+};
+
+const hostAppBundle: HarnessBundle = {
+  name: "host-app",
+  register(ctx): void {
+    ctx.effect(
+      ctx.prompts.section(
+        {
+          name: "harness:host-app",
+          order: -855,
+          text: "A harness host surface serves the static shell, directory picker, open-in-app, and plugin inventory routes; host access is governed by token or desktop authentication.",
+        },
+        ctx.context
+      )
+    );
+  },
+};
+
 export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
   [baseBundle.name]: baseBundle,
   [providerBundle.name]: providerBundle,
   [webAppBundle.name]: webAppBundle,
+  [sdkAppBundle.name]: sdkAppBundle,
+  [acpAppBundle.name]: acpAppBundle,
+  [hostAppBundle.name]: hostAppBundle,
 };
 
 /**
@@ -25,6 +76,9 @@ export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
   baseBundle.name,
   providerBundle.name,
   webAppBundle.name,
+  sdkAppBundle.name,
+  acpAppBundle.name,
+  hostAppBundle.name,
 ];
 
 /**
@@ -37,9 +91,39 @@ export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
     name: "base",
     bundles: [baseBundle.name, providerBundle.name],
   },
+  headless: {
+    name: "headless",
+    bundles: [baseBundle.name, providerBundle.name],
+  },
   web: {
     name: "web",
-    bundles: [baseBundle.name, providerBundle.name, webAppBundle.name],
+    bundles: [
+      baseBundle.name,
+      providerBundle.name,
+      webAppBundle.name,
+      hostAppBundle.name,
+    ],
+  },
+  desktop: {
+    name: "desktop",
+    bundles: [
+      baseBundle.name,
+      providerBundle.name,
+      webAppBundle.name,
+      hostAppBundle.name,
+    ],
+  },
+  sdk: {
+    name: "sdk",
+    bundles: [baseBundle.name, providerBundle.name, sdkAppBundle.name],
+  },
+  acp: {
+    name: "acp",
+    bundles: [baseBundle.name, providerBundle.name, acpAppBundle.name],
+  },
+  "acp-app": {
+    name: "acp-app",
+    bundles: [baseBundle.name, providerBundle.name, acpAppBundle.name],
   },
 };
 
@@ -87,4 +171,10 @@ export function includesWebSurface(profile: HarnessProfile): boolean {
   return profile.bundles.includes(webAppBundle.name);
 }
 
-export { baseBundle, webAppBundle };
+export {
+  baseBundle,
+  webAppBundle,
+  sdkAppBundle,
+  acpAppBundle,
+  hostAppBundle,
+};

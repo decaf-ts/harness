@@ -1,3 +1,10 @@
+> **Scope note.** This file is the decaf-ts workspace scaffold guide carried
+> from the ts-template. The harness has its own scripts, layout, and commands:
+> use root `README.md`, `AGENTS.md`, and `workdocs/5-HowToUse.md` as the
+> authoritative source. Template-only tooling referenced here (for example
+> `sync-codex` and the generic repository-structure tree) is not defined by the
+> harness unless the root `package.json` lists it.
+
 ## **_Initial Setup_**
 
 #### if you use GitHub

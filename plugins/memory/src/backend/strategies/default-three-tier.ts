@@ -16,7 +16,7 @@ import {
  * @description Source roles the default strategy admits
  * @summary Any other role is reported as an `unsupported-source-role`
  * diagnostic and contributes nothing to the View.
- * @type {readonly MemorySourceRole[]}
+ * @type {MemorySourceRole[]}
  */
 const VIEW_ROLES: readonly MemorySourceRole[] = [
   "working-context",
@@ -35,7 +35,7 @@ const ALLOWED_ROUTES = new Set(["search", "recall", "related", "inspect"]);
  * @summary Sorts matches by instance key and rejects ambiguity: two available
  * sources with the same role make the composition fail because the strategy
  * cannot choose deterministically.
- * @param {readonly MemoryAvailableSource[]} sources - sources available this turn.
+ * @param {MemoryAvailableSource[]} sources - sources available this turn.
  * @param {MemorySourceRole} role - role to select.
  * @returns {MemoryAvailableSource | undefined} the sole source, or `undefined` when none is available.
  * @throws {Error} when more than one available source declares the role.
@@ -61,7 +61,7 @@ function soleSource(
  * @description Report available sources whose role the strategy does not admit
  * @summary Produces one diagnostic per unsupported source so the View explains
  * why installed memory contributes nothing, instead of silently ignoring it.
- * @param {readonly MemoryAvailableSource[]} sources - sources available this turn.
+ * @param {MemoryAvailableSource[]} sources - sources available this turn.
  * @returns {MemoryCompositionDiagnostic[]} diagnostics in instance-key order.
  */
 function unsupportedRoleDiagnostics(
@@ -91,7 +91,7 @@ function unsupportedRoleDiagnostics(
  * allocation. The selected routes are filtered to
  * `search`, `recall`, `related` and `inspect`.
  * @param {MemoryViewRequest} request - scope, scenario, and budget.
- * @param {readonly MemoryAvailableSource[]} sources - sources available this turn.
+ * @param {MemoryAvailableSource[]} sources - sources available this turn.
  * @returns {MemoryViewSpec} the deterministic composition plan.
  * @throws {Error} when a role has more than one available source (via {@link soleSource}).
  */

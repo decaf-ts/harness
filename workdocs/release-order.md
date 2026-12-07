@@ -7,6 +7,14 @@
 - **Scope:** the `@decaf-ts/*` publish set and dependency-correct order for the harness delivery, plus the
   plugin-code provenance answer. **Nothing was published, pushed, branched, or opened as a PR.** The only
   repository change is this document and the harness manifest pins in §5.
+- **Current posture (authoritative):** **§12 (SAA-2931, 2026-12-06) is the authoritative
+  board-manual ordered release list** (integration `1.1.0`, harness plugin SDK `0.3.0`,
+  harness creator `0.2.0`, harness `0.1.0` last), plus the decoration/logging `1.0.0`
+  dependency-update propagation triggered by the board's dependency update. §12 supersedes
+  §10/§11 for the ordered publish list. `@decaf-ts/integrations` `1.0.0 -> 1.1.0`
+  (**minor**, not major), `@decaf-ts/harness-plugin-sdk` `0.3.0`,
+  `@decaf-ts/harness-creator` `0.2.0` (merged; `@decaf-ts/harness-creator-full` removed).
+  §1–§9 are historical revisions; their `0.16.6`/`0.17.0`/`0.18.0`/SDK `0.2.0` targets are superseded.
 
 ## TL;DR — the previous "nothing needs releasing" verdict was wrong
 
@@ -203,7 +211,7 @@ They live at `harness/plugins/{files,gen-ui,memory,modlens,terminal,workflow}` a
 `private: true`: `@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`. Their source imports the
 published API subpaths directly (`@decaf-ts/ui-decorators/plugin`, `@decaf-ts/integrations/plugins`), not the
 SDK. `npm run build:plugins` builds each to `plugins/*/lib` (ESM entry `lib/esm/index.js`, matching each
-package's `decaf.harness.plugin` v2 manifest). They are private, so they get no independent npm release and
+package's `decaf.plugin` v2 manifest). They are private, so they get no independent npm release and
 no independent version.
 
 Packaging nuance (verified with `npm pack --dry-run`): the harness tarball (`files: lib, dist, skills`)
@@ -284,14 +292,14 @@ Addendum to §4.4. Re-checked read-only at harness `95d9e01`; **nothing was publ
   compiled harness core/server.
 - The six `plugins/*` workspaces (`@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`)
   are `private: true`, build with `npm run build:plugins` into `plugins/*/lib`, and are identified by
-  name through each `package.json#decaf.harness.plugin` (`apiVersion: 2`, `entry: ./lib/esm/index.js`).
+  name through each `package.json#decaf.plugin` (`apiVersion: 2`, `entry: ./lib/esm/index.js`).
 - The harness root manifest does **not** declare any of the six as a dependency. `workspaces` only
   links them in a source checkout; it has no effect on a consumer of the published tarball.
 - Discovery (`PluginLoaderService.roots()` / `scanRoot()`): when `plugins.roots` is empty the default
   scan root is `process.cwd()/node_modules`; the install root `~/.decaf-harness/plugins` is always
   added, and configured `plugins.roots` (`PLUGINS__ROOTS__*`) are scanned instead of the cwd default.
   A package is discovered only when it sits directly (or as a scoped child) under one of those roots
-  and its `package.json` carries the `decaf.harness.plugin` manifest.
+  and its `package.json` carries the `decaf.plugin` manifest.
 - Consequence: a plain `npm install @decaf-ts/harness` with no other step yields **no discoverable
   server plugin packages**, because none are placed under the consumer's `process.cwd()/node_modules`
   or `~/.decaf-harness/plugins`. The client UI still ships under `dist/client`. The docs already
@@ -369,13 +377,14 @@ While `integrations@0.18.0` is unpublished, the harness `package.json` declares
 publishes `0.18.0`, both specs revert to the exact registry pin `"0.18.0"` and
 the lock is regenerated.
 
-**Plugin packages.** The creator packages are **private/unpublished**:
+**Plugin packages.** Creator skills ship from one public package:
 
-- `@decaf-ts/harness-creator` — lean five creator skills + theme, no `with-ai`
-  edge. Unpublished; consumed as a plugin package, not a harness dependency.
-- `@decaf-ts/harness-creator-full` — five creator skills + materialized decaf
-  subset, `private: true`; the only package with a `@decaf-ts/with-ai` edge
-  (`devDependency`). Unpublished.
+- `@decaf-ts/harness-creator` — five first-party creator skills + theme plus an
+  optional gated decaf-ts subset. The only package with a `@decaf-ts/with-ai`
+  edge, and only as a `devDependencies` build input plus an optional
+  `peerDependencies` entry. Runtime decryption uses `@decaf-ts/crypto`.
+  Published as the merged `0.2.0` package.
+- `@decaf-ts/harness-creator-full` — removed; the split is retired.
 - The six capability plugins (`@decaf-ts/harness-{files,genui,memory,modlens,terminal,workflow}`)
   stay `private: true` and unpublished (option **c** above).
 
@@ -428,3 +437,305 @@ then `0.16.0`, with `0.16.0` as `latest`; `@decaf-ts/for-angular@0.15.5` returns
 previous `^0.15.5` range plus the stale `file:`/`0.15.3` lock entry are gone. No
 `0.15.5` will be published. This was a dependency-metadata correction, not a
 plugin-code change.
+
+---
+
+## 10. Revision 4 — Phase 0.1 `BundledSkillProvider` relocation (SAA-2460)
+
+Supersedes the `@decaf-ts/integrations` target stated in §3 and §9 for this
+delivery. Board direction (comment `6430050f` on SAA-1741, relayed on SAA-2460):
+the removal of `BundledSkillProvider` from `@decaf-ts/integrations` ships as a
+**minor**, not a major. Nothing was published, pushed, branched, or opened as a
+PR for this revision; publishing remains board-owned.
+
+| Order | Package | Current HEAD | Target | Bump | Why |
+| ----: | ------- | ------------ | ------ | ---- | --- |
+| 1 | `@decaf-ts/ui-decorators` | released | released | — | Unchanged by Phase 0.1; prerequisite for the SDK. |
+| 2 | `@decaf-ts/integrations` | `1.0.0` | **`1.1.0`** | minor | Removes the generic-SDK `./plugins/sdk/skills` surface (`BundledSkillProvider`, `createBundledSkillProvider`); callers import the canonical provider from the harness SDK. **Do not ship `2.0.0`.** |
+| 3 | `@decaf-ts/harness-plugin-sdk` | `0.2.0` | **`0.3.0`** | minor, additive | Adds the canonical `BundledSkillProvider` at `./skills` (plus a root export). Existing exports preserved. |
+| 4 | `@decaf-ts/harness` | — | patch/minor | — | `src/core/skills/BundledSkillProvider.ts` becomes a one-line re-export shim from `@decaf-ts/harness-plugin-sdk/skills`; keep for one minor for back-compat, then delete. |
+| 5 | `@decaf-ts/harness-creator` | `0.2.0` | **`0.2.0`** (merged) | — | Single merged creator package (five skills + theme). `@decaf-ts/harness-creator-full` is removed (§9). |
+
+**Canonical source and compatibility.** The single implementation is
+`harness/harness-plugin-sdk/src/skills/BundledSkillProvider.ts`, exported from
+`./skills` and the SDK root. There is no second implementation. The integrations
+copy is deleted and no new integrations shim is added; the only compatibility
+shim is the harness-core re-export above. Workflow and creator import the
+provider from the harness SDK.
+
+**Dependency notes.** The SDK keeps `@decaf-ts/integrations: ^1.0.0`, which
+`1.1.0` satisfies, so the minor removal needs no SDK dependency-range change.
+The harness root, workflow, and creator declare
+`@decaf-ts/harness-plugin-sdk: ^0.3.0`. The steward's single install must
+refresh the lockfiles; publishing is still a governed board action.
+
+**Version notes.** Integrations `1.0.0 -> 1.1.0` (minor, board-corrected
+posture). Harness SDK `0.2.0 -> 0.3.0` (additive `./skills`). The merged
+`@decaf-ts/harness-creator` stays `0.2.0`; `@decaf-ts/harness-creator-full` is
+removed. Phase 0.1 test migration/execution is delegated to SAA-2466; no publish
+follows from this document.
+
+---
+
+## 11. Delivered-tree confirmation — SAA-2828 final gate (2026-12-06)
+
+This section confirms — it does not change — the §10 publish set and order
+against the Phase 0–6 delivery candidate: umbrella `cb2b3b8`, harness `51a6db7`,
+integrations `3d5fe2b`, `harness/upstream/**` clean at all eight pins. Nothing
+was published, pushed, tagged, branched, or opened as a PR. Publishing remains
+board-owned.
+
+### 11.1 Publish set and order (unchanged from §10)
+
+1. `@decaf-ts/ui-decorators` — already released (delivered `1.0.0`); prerequisite for the SDK.
+2. `@decaf-ts/integrations` — target `1.1.0` (minor; removes the generic-SDK `./plugins/sdk/skills` surface).
+3. `@decaf-ts/harness-plugin-sdk` — target `0.3.0` (additive canonical `./skills` `BundledSkillProvider`).
+4. `@decaf-ts/harness` — `0.1.0`, always last.
+5. `@decaf-ts/harness-creator` — `0.2.0` (merged; `harness-creator-full` retired).
+
+`@decaf-ts/for-angular` is **already released** (`1.0.0`) and is not in the
+publish set; the harness consumes it as the registry range `^1.0.0`.
+
+### 11.2 Version pins at the delivered tree
+
+| Package | Delivered version | Harness declaration | Lock resolution |
+|:--|:--|:--|:--|
+| `@decaf-ts/ui-decorators` | `1.0.0` | `^1.0.0` | registry `1.0.0` |
+| `@decaf-ts/integrations` | `1.1.0` (submodule) | `^1.0.0` | registry `1.0.0` (target `1.1.0` still unpublished; lock refreshes after step 2) |
+| `@decaf-ts/for-angular` | `1.0.0` | `^1.0.0` | registry `1.0.0` |
+| `@decaf-ts/harness-plugin-sdk` | `0.3.0` | `^0.3.0` | workspace link (`harness-plugin-sdk`) |
+| `@decaf-ts/harness` | `0.1.0` | — | root `0.1.0` |
+| `@decaf-ts/harness-creator` | `0.2.0` | workspace | workspace link (`plugins/creator`) |
+| six parity plugins (`files`, `genui`, `memory`, `modlens`, `terminal`, `workflow`) | `0.1.0` | workspace | not published |
+| `@decaf-ts/harness-office` | `0.1.0` | workspace | **absent from `package-lock.json`** |
+
+`@decaf-ts/harness-plugin-sdk@0.3.0` depends on `@decaf-ts/integrations@^1.0.0`
+and `@decaf-ts/ui-decorators@^1.0.0`; `1.1.0` satisfies the SDK range, so the
+integrations minor needs no SDK range change (matches §10).
+
+### 11.3 `file:` pins — resolved
+
+There are **no `file:` pins** in `harness/package.json` or
+`harness/package-lock.json` at the delivered tree. The historical
+`file:../for-angular/dist/lib` and `file:../integrations` specs from §3/§9 are
+gone: `for-angular` (`^1.0.0`), `ui-decorators` (`^1.0.0`), and `integrations`
+(`^1.0.0`) all resolve from the registry. The only local links are the explicit
+npm workspaces (`harness-plugin-sdk`, `plugins/*`).
+
+### 11.4 Mismatches recorded (advisory only; no source change in this gate)
+
+1. **Plugin count and privacy flag.** §4.4 and §9 describe "six capability
+   plugins" that are `private: true` and unpublished. The delivered tree has
+   **seven** capability plugin packages (the six plus `@decaf-ts/harness-office`)
+   and **none of them carries `private: true`** — all declare `0.1.0` and are
+   therefore publishable as written. This does not change the §8 option-(c)
+   recommendation (repo/Docker/managed plugin-root deployment) or the publish
+   set; it is a manifest-posture mismatch for the board to confirm. Restoring
+   `private: true` is a `package.json` (source) change, out of scope for the
+   docs gate.
+2. **`office` not in `build:plugins` or the lockfile.** `package.json`
+   `build:plugins` builds the six parity plugins plus `harness-creator`, but not
+   `plugins/office`; `package-lock.json` has no workspace entry for
+   `@decaf-ts/harness-office`. The plugin has a prebuilt `lib/esm` and builds
+   with `npm --prefix plugins/office run build`; wiring it into `build:plugins`
+   and regenerating the lock is a follow-up (source/build) item.
+3. **Historical tarball text.** §4.3 and §8.1 describe the harness `files` as
+   `lib, dist, skills`; the delivered root manifest `files` is `["lib","dist"]`.
+   Those sections are historical (pre-`creator` merge) and not current posture.
+
+---
+
+## 12. Board-manual ordered release list — final (SAA-2931, 2026-12-06)
+
+Authoritative for the board's manual publish run (interaction `24783668`, 2026-12-06T12:28Z):
+the board publishes, starts from `@decaf-ts/injectable-decorators`, keeps the harness
+manifests on `@decaf-ts/*` package notation, and updates pins as each release lands.
+**Nothing was committed, pushed, tagged, branched, or published by the agent.** Tree pins:
+umbrella `cb2b3b8`, harness `51a6db7` (+ Phase 0–6 + SAA-2867 hardening), integrations
+`3d5fe2b` (`1.1.0`); `harness/upstream/**` untouched (0 dirty; 8/8 pins current).
+
+### 12.1 Manifest normalization applied (uncommitted)
+
+Board direction: "revert them back to the `@decaf-ts/*` notation (i'll update them as i
+release)". Applied to `harness/package.json`, `harness/harness-plugin-sdk/package.json`,
+and `harness/plugins/{creator,files,gen-ui,memory,modlens,terminal,workflow}/package.json`:
+
+- `@decaf-ts/decoration`: `"0.20.2"` -> `"^1.0.0"` — 9 occurrences in 8 files
+  (root `dependencies` + root `overrides`; one dependency each in the seven plugins).
+  Decoration `1.0.0` is published (2026-12-05) and is **code-identical** to `0.20.2`
+  (empty `src` diff between the tags), so this is a range-alignment, not an API change.
+- Every `@decaf-ts/*` entry is now a package name + SemVer range. No `file:`, `link:`,
+  `workspace:`, git, or tarball spec remains. Remaining exact pins are all published:
+  `as-zod 1.17.1`, `db-decorators 0.21.0`, `decorator-validation 1.26.0`,
+  `for-testing 1.4.0`, `injectable-decorators 1.22.0`, `transactional-decorators 0.15.0`,
+  `with-ai 2.11.0`.
+- `@decaf-ts/integrations` stays `^1.0.0` — **not** pre-bumped to `^1.1.0`; the board
+  bumps it after publishing `1.1.0`.
+- No `package.json` `version` field changed. `package-lock.json` not regenerated
+  (post-publish refresh only, §12.4).
+
+### 12.2 Ordered release list (dependency-first)
+
+Prerequisites (already at target on npm, no release unless the board re-tags):
+
+| # | Package | npm now | local | target | action | rationale |
+|--:|:--|:--|:--|:--|:--|:--|
+| P1 | `@decaf-ts/decoration` | `1.0.0` | `1.0.0` | `1.0.0` | already published | Base of the graph; `1.0.0` == `0.20.2` code. |
+| P2 | `@decaf-ts/logging` | `1.0.0` | `1.0.0` | `1.0.0` | already published | SAA-2712 pino/structured-emit fixes are in `1.0.0`. |
+| P3 | `@decaf-ts/decorator-validation` | `1.26.0` | `1.26.0`* | `1.26.1` | **MUST** — release first | Published tarball declares `decoration ^0.20.0`; working tree declares `^1.0.0`. Patch for the dependency-range bump. |
+
+\* local version unchanged; the board's dependency update (working tree) is uncommitted.
+
+Release set, starting at the board's anchor `@decaf-ts/injectable-decorators`:
+
+| # | Package | npm now | local | target | action | rationale |
+|--:|:--|:--|:--|:--|:--|:--|
+| 1 | `@decaf-ts/injectable-decorators` | `1.22.0` | `1.22.0`* | `1.22.1` | **MUST** | Patch: `decoration ^1.0.0` dependency-range bump only. |
+| 2 | `@decaf-ts/as-zod` | `1.17.1` | `1.17.1`* | `1.17.2` | **MUST** | Patch: `decoration ^1.0.0`. |
+| 3 | `@decaf-ts/db-decorators` | `0.21.0` | `0.21.0`* | `0.21.1` | **MUST** | Patch: `decoration ^1.0.0` + `logging ^1.0.0`. |
+| 4 | `@decaf-ts/transactional-decorators` | `0.15.0` | `0.15.0`* | `0.15.1` | **MUST** | Patch: `decoration ^1.0.0` + `logging ^1.0.0`. |
+| 5 | `@decaf-ts/core` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump; published `src` is already identical to local HEAD. |
+| 6 | `@decaf-ts/crypto` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump. |
+| 7 | `@decaf-ts/for-http` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump. |
+| 8 | `@decaf-ts/ui-decorators` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump; prerequisite for the SDK/harness. |
+| 9 | `@decaf-ts/for-couchdb` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump (harness override + lock closure). |
+| 10 | `@decaf-ts/for-nano` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump. |
+| 11 | `@decaf-ts/for-typeorm` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump. |
+| 12 | `@decaf-ts/for-nest` | `1.0.0` | `1.0.0` (+SAA-2712) | `1.1.0` | **OPTIONAL** | Minor: adds `NestLoggerAdapter` (SAA-2712) + dependency bump. The harness imports only `DecafRequestContext`/`Service` from `for-nest`, never the logger adapter, so no harness code requires it; release it to publish the new adapter and align the range. |
+| 13 | `@decaf-ts/styles` | `1.0.0` | `1.0.0` | `1.0.0` | none | No `@decaf-ts/*` dependency and no unpublished delta; skip. |
+| 14 | `@decaf-ts/integrations` | `1.0.0` | `1.1.0` | `1.1.0` | **MUST** | Minor (board posture): removes the generic-SDK `./plugins/sdk/skills` `BundledSkillProvider` surface + dependency bump. Published `1.0.0` lacks the local source. |
+| 15 | `@decaf-ts/as-graph` | `0.12.0` | `0.12.0`* | `0.12.1` | **MUST** | Patch: dependency-range bump. |
+| 16 | `@decaf-ts/for-angular` | `1.0.0` | `1.0.0`* | `1.0.1` | **MUST** | Patch: dependency-range bump; harness client consumes the registry range. |
+| 17 | `@decaf-ts/harness-plugin-sdk` | unpublished | `0.3.0` | `0.3.0` | **MUST** | First publish (additive canonical `./skills` `BundledSkillProvider`). |
+| 18 | `@decaf-ts/harness-creator` | unpublished | `0.2.0` | `0.2.0` | **OPTIONAL** | First publish; only needed if creator is distributed standalone (otherwise it ships as a workspace plugin). |
+| 19 | `@decaf-ts/harness` | unpublished | `0.1.0` | `0.1.0` | **MUST — always last** | Delivery target. |
+
+Dev-only (not installed for a published harness): `@decaf-ts/utils 2.3.0 -> 2.3.1` and
+`@decaf-ts/for-testing 1.4.0 -> 1.4.1` (patch; `logging ^1.0.0`) — **optional**. The
+transitive `@decaf-ts/cli 0.14.1` in the harness lock is a dev dependency of
+`integrations` and is **not** harness-required, so it is excluded.
+
+### 12.3 Why the closure needs the patches (single-instance install)
+
+The board's dependency update bumps `decoration` to `^1.0.0` and `logging` to `^1.0.0` in
+every closure submodule (working tree; uncommitted). The published tarballs still declare
+`decoration ^0.20.x` / `logging ^0.30.x`, so a fresh `npm install` of the harness (which now
+declares `decoration ^1.0.0`) would place `decoration@1.0.0` at the root and nest
+`0.20.x` under the closure packages — two module instances, i.e. two decorator/metadata
+registries. Republishing the closure with the new ranges (or, minimally, keeping the
+harness on `^0.20.2`) restores a single instance. **Minimal harness publish set** if the
+dependency-update propagation is deferred: `integrations@1.1.0` -> `harness-plugin-sdk@0.3.0`
+-> `harness-creator@0.2.0` (optional) -> `harness@0.1.0`.
+
+### 12.4 Board-manual publish + pin-update protocol
+
+1. In each repo, commit the board's dependency update and the tag-release version bump, then
+   run the repo's `npm run release` (= `tag-release`), one package at a time in §12.2 order.
+2. After each publish, update the harness/SDK/plugin manifest pin to the new range in the same
+   order. Keep `@decaf-ts/integrations` at `^1.0.0` until `1.1.0` is published, then bump it to
+   `^1.1.0`. Update the remaining exact pins (`db-decorators`, `decorator-validation`,
+   `injectable-decorators`, `as-zod`, `transactional-decorators`) to the new patch ranges as they
+   release, or they will keep resolving the pre-update tarball.
+3. Never pre-bump a pin to an unpublished version; update it as each release lands.
+4. `@decaf-ts/harness` is always last; its workspace packages (`harness-plugin-sdk`,
+   `harness-creator`, `plugins/*`) publish after their source is committed.
+5. **Post-publish lock refresh:** only after the integrations/closure/SDK/harness publishes,
+   run `npm install` in `harness/` to refresh `package-lock.json` to the new ranges. Do not
+   regenerate the lock before publishing (it would resolve registry versions that do not exist
+   yet).
+
+### 12.5 Delivery inventory re-confirmation (rev 4 + current drift)
+
+- **harness** (HEAD `51a6db7`): `git add -A` = **1264 files, +160,637 / −4,591** (1044 A,
+  187 M, 23 D, 10 R). Same 1264-file set as rev 4; the diffstat delta vs rev-4 (`+160,497`) is
+  the decoration pin normalization (9 lines), the 10:44Z `package-lock.json` refresh, and this
+  §12 addition.
+- **integrations** (HEAD `3d5fe2b`): `git add -A` = **296 files, +43,760 / −731** =
+  **258 intended** (`+37,067 / −727`) + **38 foreign** (`+5,693 / −4`).
+- **Foreign set is now 38, not 35.** Rev 4's 35 P4-03/P3-04 `triggers/comms/compression/devops`
+  paths plus **3 devops test files added 08:04–08:05Z** (`tests/integration/devops/git.test.ts`,
+  `tests/unit/devops/ssh.test.ts`, `tests/unit/devops/totp.test.ts`). All 38 are foreign to
+  SAA-1741: exclude them with `git reset -q HEAD -- <the 38 paths>` before the integrations
+  commit; **never revert them**.
+- **umbrella:** temp-index commit = exactly **2 gitlinks** (`harness`, `integrations`),
+  2 insertions / 2 deletions.
+- **upstream:** `harness/upstream/**` clean (0 dirty); 8/8 pins current (`deepseek 841f76d3`,
+  `sidebar 6e2d7f6d`, `memory acbd5b6b`, `gen-ui 28c4509b`, `workflow a8a7311f`,
+  `terminal 4c1ecee7`, `modlens f5d3d0d6`, `files da602d1a`).
+
+---
+
+## 13. Scope-correct rev5 delivery — `for-http 1.0.1` is NOT required (SAA-2942, 2026-12-06)
+
+This section supersedes the inventory numbers in §12.5 and corrects one dependency claim in
+§12.2. Nothing was committed, pushed, tagged, branched, opened as a PR, or published.
+
+### 13.1 `@decaf-ts/for-http 1.0.1` is not part of the SAA-1741 delivery
+
+The only code in the integrations delivery surface that imports the unpublished route-gate API
+(`appendRouteGate` / `applyRouteGateExtension` / `RouteGateMetadata` from
+`@decaf-ts/for-http/server`) is `src/feature-flags/decorators.ts`. That file is the
+**separately delivered SAA-2386 feature-flags lane**, not SAA-1741; the harness imports neither
+feature-flags nor its decorators. The SAA-1741 integrations commit therefore **excludes**
+`src/feature-flags/**`, its tests, and `workdocs/services/feature-flags.md`.
+
+Consequently the SAA-1741 intended snapshot typechecks against the **published**
+`@decaf-ts/for-http@1.0.0` (no `src/server/gates.ts`): `tsc --noEmit` on the rev5 intended tree
+is exit 0 with registry `for-http@1.0.0`. `for-http 1.0.1` is needed **only** when the
+feature-flags/route-gate lane gets its own commit and publish. It is **not** a prerequisite of
+the SAA-1741 three-commit delivery.
+
+### 13.2 Release order that SAA-1741 actually requires (dependency-first)
+
+```
+@decaf-ts/integrations 1.0.0 -> 1.1.0
+  -> @decaf-ts/harness-plugin-sdk 0.3.0
+  -> @decaf-ts/harness-creator 0.2.0        (optional; only if distributed standalone)
+  -> @decaf-ts/harness 0.1.0                (always last)
+```
+
+The closure patch/minor releases in §12.2 are **optional** and only needed if the board chooses
+to propagate the normalised ranges. Do not pre-bump a pin to an unpublished version; update it
+as each release lands (§12.4). At the time of this re-freeze the board had already published
+`decoration 1.0.0`, `logging 1.0.0`, `decorator-validation 1.26.1`, `injectable-decorators
+1.23.0`, `as-zod 1.18.0`, `db-decorators 1.0.0`, and `core`/`crypto`/`for-http`/`for-nano`/
+`ui-decorators 1.0.0`. Still outstanding (and currently forward-referenced by the working-tree
+manifests): `transactional-decorators 1.0.0` (npm latest is `0.15.0`), `integrations 1.1.0`,
+`harness-plugin-sdk 0.3.0`, `harness 0.1.0`, and `with-ai 3.0.0` (npm latest is `2.11.0`,
+a build-time devDependency of `plugins/creator`). `npm ci` can only be green after those publish
+(or after the ranges are held at the published versions); this is publish ordering, not a source
+or build defect.
+
+### 13.3 Rev5 integrations surface — the only paths that belong in the SAA-1741 commit
+
+A whitelist derived from the accepted Phase 0–6 ledgers and the rev4 intended surface, minus every
+concurrent non-SAA-1741 lane. On the frozen snapshot it is **170 files, +20,544 / −684**
+(138 A, 26 M, 6 D). It excludes **130** concurrent paths:
+
+- **SAA-2386 feature-flags lane (34):** `src/feature-flags/**`, `tests/unit/feature-flags*`,
+  `workdocs/services/feature-flags.md`.
+- **SAA-2933 nest/pino lane (4):** `src/nest/pino/**`, `tests/unit/nest-logger-adapter.test.ts`,
+  `tests/integration/nest-logging-wiring.integration.test.ts`.
+- **io foreign lane SAA-2851/SAA-2877 (38):** `src/{devops,comms,compression,triggers}/**` and
+  the matching tests, including the `src/devops/index.ts` modification.
+- **as-graph P1/P2 lane SAA-2545 (54):** `src/{a2a,browser,cache,knowledge}/**`, their tests,
+  and `src/redis/**` (`RedisTransport.ts` + the `src/redis/index.ts` edit; SAA-2593/SAA-2545).
+
+`src/index.ts` is a mixed barrel: it carries the SAA-1741 exports (`utils/timeout`, `process`,
+`fs`, `jobs`, `pty`, `sandbox`, `mcp`, `lsp`, `web`, `secrets/credentials`) **plus** the as-graph
+`export * from "./knowledge";` line. Stage the SAA-1741-only barrel without touching the worktree:
+
+```sh
+BLOB=$(git show :src/index.ts | grep -v 'export \* from "./knowledge";' | git hash-object -w --stdin)
+git update-index --cacheinfo 100644,$BLOB,src/index.ts
+```
+
+### 13.4 Rev5 inventories
+
+- **harness** (`51a6db7`): `git add -A` = full dirty tree (all SAA-1741 Phase 0–6 + SAA-2867
+  hardening); the exact count is recorded in the `delivery-commit-package` rev5 on SAA-2942 and
+  is re-frozen immediately before the commit.
+- **integrations** (`3d5fe2b`): **170 intended** (+20,544 / −684) of the **300** dirty paths;
+  the other **130** are the four foreign lanes above.
+- **umbrella** (`cb2b3b8`): temp-index commit = exactly **2 gitlinks** (`harness`, `integrations`).
+- **upstream:** `harness/upstream/**` clean (0 dirty); 8/8 pins current.

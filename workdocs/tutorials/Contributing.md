@@ -1,7 +1,7 @@
 ## Contributing
 
-[fork]: https://github.com/decaf-ts/ts-workspace/fork
-[pr]: https://github.com/decaf-ts/ts-workspace/compare
+[fork]: https://github.com/decaf-ts/harness/fork
+[pr]: https://github.com/decaf-ts/harness/compare
 [code-of-conduct]: CODE_OF_CONDUCT.md
 [developers-guide]: ./For%20Developers.md
 
@@ -18,8 +18,8 @@ to abide by its terms.
 ### Bootstrapping the project
 
 ```bash
-git clone https://github.com/decaf-ts/ts-workspace.git
-cd ts-workspace
+git clone https://github.com/decaf-ts/harness.git
+cd harness
 npm install
 npm run build
 ```
@@ -30,7 +30,10 @@ npm run build
 npm run test:all
 ```
 
-_Note_: We don't have any useful tests yet, contributions are welcome!
+`test:all` runs the unit and integration suites (real adapters and real
+loopback HTTP); `test:dist` runs them against the built `lib`/`dist` output and
+the parity gates live under `npm run parity:*`. New behaviour needs a test in
+`tests/unit/**` or `tests/integration/**`.
 
 ## Submitting a pull request
 

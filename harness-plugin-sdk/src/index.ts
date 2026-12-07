@@ -9,6 +9,18 @@
  * package does not need the harness surfaces.
  */
 export * from "@decaf-ts/integrations/plugins/sdk";
+export * from "./skills";
+export {
+  BUNDLED_SKILL_NAME_PATTERN,
+  BundledSkillProvider,
+  createBundledSkillProvider,
+  type BundledSkillCandidate,
+  type BundledSkillContent,
+  type BundledSkillInclude,
+  type BundledSkillLayer,
+  type BundledSkillProviderConfig,
+  type BundledSkillProviderContract,
+} from "./skills";
 export {
   createMockBundleContext,
   type BundleServiceCall,

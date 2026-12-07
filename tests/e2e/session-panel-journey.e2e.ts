@@ -1,0 +1,191 @@
+// Verification journey for SAA-2689 Phase 6.4 (UI-04) — trajectory/session panel.
+//
+// SAA-2714 exit assertion 4. Boots the REAL compiled harness server with the
+// deterministic mock LLM provider (`harness-mock-server.mjs`), serves the built
+// Angular client statically, opens a chat, runs one real agent turn through the
+// composer, then exercises the session panel end to end:
+//   - toggle accessible name/title `Session panel`, truthful aria-expanded/controls
+//   - stats tiles and virtualized trajectory rows render from the durable log
+//   - live status transitions running -> done
+//   - Escape closes the panel and returns focus to the toggle
+//   - the surface stays responsive at a narrow viewport
+//   - the whole journey emits ZERO console/page errors
+import { test, expect, type Page } from "@playwright/test";
+
+const API_BASE = `http://127.0.0.1:${process.env.HARNESS_MOCK_PORT ?? 3091}`;
+
+/**
+ * Records every distinct `data-status` value the panel live badge renders into
+ * `window.__panelStatusLog`. A MutationObserver catches transitions a polling
+ * assertion could miss if a turn settles quickly.
+ */
+async function initPage(page: Page): Promise<void> {
+  // Baseline-noise neutralizer (unrelated to the session-panel UI-04 surface):
+  // the client contribution plane dynamically imports `/plugins/:id/ui/index.js`
+  // for every enabled plugin. The mock API bundles no plugin UI, so the files
+  // plugin probe would 404 and the browser would log a console error. Serve an
+  // empty ES module; the files plugin contributes no component this journey
+  // exercises, and this asset is orthogonal to trajectory/stats/panel behavior.
+  await page.route(/\/plugins\/[^/]+\/ui\/index\.js(\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: "export {};",
+    }),
+  );
+  await page.addInitScript((apiBase: string) => {
+    (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
+      apiBase;
+    const log: string[] = [];
+    (globalThis as unknown as Record<string, unknown>)["__panelStatusLog"] = log;
+    const record = (): void => {
+      document
+        .querySelectorAll(".harness-session-panel__live")
+        .forEach((element) => {
+          const value = element.getAttribute("data-status");
+          if (value && log[log.length - 1] !== value) log.push(value);
+        });
+    };
+    new MutationObserver(record).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-status"],
+    });
+    record();
+  }, API_BASE);
+}
+
+test("session panel trajectory journey on a real mock-LLM turn", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+
+  const sessionId = `panel-journey-${Date.now()}`;
+  const created = await request.post(`${API_BASE}/sessions`, {
+    data: { sessionId, title: "Session panel journey" },
+    headers: { "content-type": "application/json" },
+  });
+  expect(created.ok(), `create session status ${created.status()}`).toBeTruthy();
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => pageErrors.push(`${error.name}: ${error.message}`));
+
+  await initPage(page);
+  const response = await page.goto(`/chat/${sessionId}`, {
+    waitUntil: "domcontentloaded",
+  });
+  expect(response, "navigation response").not.toBeNull();
+  expect(response?.ok(), `document status ${response?.status()}`).toBe(true);
+
+  await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+
+  // Exact match: the panel also renders a "Close session panel" button that a
+  // loose /Session panel/i role name would also resolve to once it is open.
+  const toggle = page.getByRole("button", { name: "Session panel", exact: true });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("title", "Session panel");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const controls = await toggle.getAttribute("aria-controls");
+  expect(controls, "toggle aria-controls").toBeTruthy();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = page.locator(`#${controls}`);
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute("role", "complementary");
+
+  // Empty before the first turn: no rows, idle status.
+  await expect(panel.locator(".harness-trajectory__count")).toHaveText("0");
+  await expect(page.locator(".harness-session-panel__live")).toHaveAttribute(
+    "data-status",
+    "idle",
+  );
+
+  // Run one real turn through the composer.
+  await page.fill(".chat-composer__input:visible", "Summarise the harness status.");
+  await page.click('[data-action="send"]:visible');
+
+  // The panel settles to done once the turn closes.
+  const live = page.locator(".harness-session-panel__live");
+  await expect(live).toHaveAttribute("data-status", "done", { timeout: 60_000 });
+
+  // Every stats tile is present and populated.
+  const statNames = [
+    "turns",
+    "steps",
+    "messages",
+    "tools",
+    "tokens",
+    "llm",
+    "toolTime",
+    "duration",
+  ];
+  for (const name of statNames) {
+    await expect(panel.locator(`[data-stat="${name}"]`)).toBeVisible();
+  }
+  const statValue = (name: string): string =>
+    panel.locator(`[data-stat="${name}"] .harness-session-panel__stat-value`).innerText();
+  expect(await panel.locator('[data-stat="turns"] .harness-session-panel__stat-value').innerText()).toBe("1");
+  expect(Number(await statValue("steps"))).toBeGreaterThanOrEqual(1);
+  expect(Number(await statValue("messages"))).toBeGreaterThanOrEqual(2);
+  // Tokens tile renders "in / out"; require it to be populated with two numbers.
+  expect(await statValue("tokens")).toMatch(/^\d+ \/ \d+$/);
+
+  // Trajectory ledger renders turn/user/assistant rows from the durable log.
+  const rows = panel.locator(".harness-trajectory__row");
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+  const kinds = await rows.evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute("data-kind")),
+  );
+  expect(kinds).toContain("turn");
+  expect(kinds).toContain("user");
+  expect(kinds).toContain("assistant");
+  // The ledger stays virtualized: rendered rows never exceed the log count and
+  // the row count marker matches.
+  await expect(panel.locator(".harness-trajectory__count")).toHaveText(String(kinds.length));
+
+  await page.screenshot({ path: "/tmp/session-panel-journey.png", animations: "disabled" });
+
+  // Live status observed a running phase before settling to done.
+  const statusLog = await page.evaluate(
+    () => (globalThis as unknown as { __panelStatusLog: string[] }).__panelStatusLog,
+  );
+  expect(statusLog, `status log: ${statusLog.join(" -> ")}`).toContain("running");
+  expect(statusLog[statusLog.length - 1]).toBe("done");
+
+  // Escape closes the panel and returns focus to the toggle.
+  await panel.locator(".harness-trajectory__ledger").focus();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+
+  // Responsive at a narrow viewport: reopening keeps the panel on screen.
+  await page.setViewportSize({ width: 480, height: 800 });
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box, "panel bounding box").not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(-1);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(481);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(801);
+
+  // Give deferred work a bounded window to surface any late errors.
+  await page.waitForTimeout(750);
+
+  expect(
+    pageErrors,
+    `page errors:\n${pageErrors.map((entry) => `- ${entry}`).join("\n")}`,
+  ).toEqual([]);
+  expect(
+    consoleErrors,
+    `console errors:\n${consoleErrors.map((entry) => `- ${entry}`).join("\n")}`,
+  ).toEqual([]);
+});

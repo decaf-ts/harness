@@ -11,7 +11,7 @@ export function createPluginRoot(prefix: string): Promise<string> {
 
 export interface BundlePluginOptions {
   version?: string;
-  /** Omit or set to `null` to write a package without `decaf.harness.plugin`. */
+  /** Omit or set to `null` to write a package without `decaf.plugin`. */
   plugin?: Record<string, any> | null;
   bundleSource?: string;
 }
@@ -36,9 +36,7 @@ export async function writeBundlePlugin(
   };
   if (options.plugin !== null) {
     manifest.decaf = {
-      harness: {
-        plugin: options.plugin ?? { bundles: ["./bundle.mjs"] },
-      },
+      plugin: options.plugin ?? { bundles: ["./bundle.mjs"] },
     };
   }
   await writeFile(
@@ -83,13 +81,11 @@ export async function writeEntryPlugin(
         private: true,
         type: "module",
         decaf: {
-          harness: {
-            plugin: {
-              apiVersion: 2,
-              id: options.id,
-              capabilities: options.capabilities,
-              entry: `./${entryFile}`,
-            },
+          plugin: {
+            apiVersion: 2,
+            id: options.id,
+            capabilities: options.capabilities,
+            entry: `./${entryFile}`,
           },
         },
       },

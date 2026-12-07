@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "llm-provider-fixture",
-        "capabilities": ["llm-provider"],
-        "entry": "./entry.mjs"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "llm-provider-fixture",
+      "capabilities": [
+        "llm-provider"
+      ],
+      "entry": "./entry.mjs"
     }
   }
 }

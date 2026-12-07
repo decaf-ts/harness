@@ -10,6 +10,11 @@ import { Environment } from "@decaf-ts/logging";
 import type { LlmMessage, LlmRole } from "../session/models";
 import { EventBus } from "../events/EventBus";
 import { LlmServiceError } from "../errors";
+import {
+  containsCredentialReference,
+  LlmCredentialError,
+  type LlmCredentialResolver,
+} from "../credentials";
 
 /**
  * @description Supported LLM provider identifiers
@@ -238,6 +243,7 @@ export interface LlmServiceConfig {
   chatPath?: string;
   fimPath?: string;
   responses?: LlmOfflineResponse[];
+  credentialResolver?: LlmCredentialResolver;
 }
 
 /**
@@ -526,6 +532,7 @@ export function resolveLlmConfig(
     chatPath: explicit?.chatPath ?? DEFAULT_CHAT_PATH,
     fimPath: explicit?.fimPath ?? DEFAULT_FIM_PATH,
     responses: explicit?.responses,
+    credentialResolver: explicit?.credentialResolver,
   };
 }
 
@@ -1447,6 +1454,10 @@ export abstract class BaseLlmService extends ClientBasedService<
   @service("harness-event-bus")
   protected bus!: EventBus;
 
+  private credentialReference?: string;
+  private credentialResolver?: LlmCredentialResolver;
+  private credentialConfig?: LlmServiceConfig;
+
   /**
    * @description Create the service
    * @summary Configuration and the provider client are assigned later by the
@@ -1506,12 +1517,82 @@ export abstract class BaseLlmService extends ClientBasedService<
       this.initialize
     );
     const config = this.resolveConfig(findLlmConfig(args));
-    log.info(`Initializing ${config.provider} LLM service`, {
-      model: config.model,
-      baseUrl: config.baseUrl,
-      hasApiKey: !!config.apiKey,
+    const resolvedConfig = await this.resolveCredentialConfig(config);
+    this.credentialConfig = resolvedConfig;
+    this.credentialReference = containsCredentialReference(config.apiKey)
+      ? config.apiKey
+      : undefined;
+    this.credentialResolver = config.credentialResolver;
+    log.info(`Initializing ${resolvedConfig.provider} LLM service`, {
+      model: resolvedConfig.model,
+      baseUrl: resolvedConfig.baseUrl,
+      hasApiKey: !!resolvedConfig.apiKey,
     });
-    return { config, client: this.createClient(config) };
+    return {
+      config: resolvedConfig,
+      client: this.createClient(resolvedConfig),
+    };
+  }
+
+  protected async resolveCredentialConfig(
+    config: LlmServiceConfig
+  ): Promise<LlmServiceConfig> {
+    const source = config.apiKey;
+    if (!containsCredentialReference(source)) return config;
+    const resolver = config.credentialResolver;
+    if (!resolver || typeof resolver.resolve !== "function") {
+      throw new LlmCredentialError(
+        "CREDENTIAL_RESOLVER_MISSING",
+        `LLM provider "${config.provider}" is configured with a credential reference but no credential resolver is available`,
+        { reference: source }
+      );
+    }
+    let resolved: string;
+    try {
+      resolved = await resolver.resolve(source);
+    } catch (error) {
+      throw new LlmCredentialError(
+        "CREDENTIAL_RESOLUTION_FAILED",
+        `Failed to resolve the "${config.provider}" LLM credential reference`,
+        { reference: source, cause: error }
+      );
+    }
+    if (typeof resolved !== "string" || resolved.trim().length === 0) {
+      throw new LlmCredentialError(
+        "CREDENTIAL_REFERENCE_UNRESOLVED",
+        `The "${config.provider}" LLM credential reference did not resolve to a value`,
+        { reference: source }
+      );
+    }
+    return {
+      ...config,
+      apiKey: this.validateResolvedCredential(resolved),
+    };
+  }
+
+  protected validateResolvedCredential(value: string): string {
+    return value;
+  }
+
+  async refreshCredential(): Promise<boolean> {
+    const resolver = this.credentialResolver;
+    const source = this.credentialReference;
+    if (!resolver || !source) return false;
+    const resolved = resolver.refresh
+      ? await resolver.refresh(source)
+      : await resolver.resolve(source);
+    if (typeof resolved !== "string" || resolved.trim().length === 0) {
+      throw new LlmCredentialError(
+        "CREDENTIAL_REFERENCE_UNRESOLVED",
+        `The "${this.config.provider}" LLM credential reference did not resolve to a value`,
+        { reference: source }
+      );
+    }
+    const value = this.validateResolvedCredential(resolved);
+    if (this.credentialConfig) {
+      this.credentialConfig.apiKey = value;
+    }
+    return true;
   }
 
   /**

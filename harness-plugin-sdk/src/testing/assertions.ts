@@ -28,7 +28,7 @@ const BUNDLE_SERVICE_NAMES: BundleServiceName[] = [
  * llm) and an `effect` collector. Narrows the value so later assertions can use
  * the typed mock.
  * @param {unknown} value Value to validate.
- * @returns {asserts value is MockHarnessBundleContext}
+ * @returns {void}
  * @throws {PluginError} When the value is not a bundle context mock.
  * @function assertBundleContext
  * @memberOf module:harness-plugin-sdk.testing

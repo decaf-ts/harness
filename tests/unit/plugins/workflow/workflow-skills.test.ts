@@ -1,12 +1,23 @@
 import "reflect-metadata";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SKILL_NAME_PATTERN, SkillRegistryService } from "../../../../src/core/skills/SkillRegistryService";
+import {
+  SKILL_NAME_PATTERN,
+  SkillRegistryService,
+  type SkillProvider,
+} from "../../../../src/core/skills/SkillRegistryService";
 import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
-import { BundledSkillProvider } from "../../../../plugins/workflow/src/skills/BundledSkillProvider";
+import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { removeDir, tempDir } from "../../core/tools/support";
 
 const skillsRoot = join(process.cwd(), "plugins", "workflow", "skills");
+
+// The SDK provider declares `layers`/`source` as `string`, while the core
+// registry narrows them to the `SkillLayer` union. The provider is structurally
+// compatible at runtime (the registry normalises unknown layers to `custom`),
+// so cast only at the registration boundary.
+const asSkillProvider = (provider: BundledSkillProvider): SkillProvider =>
+  provider as unknown as SkillProvider;
 
 function skillContent(name: string, description: string, body: string): string {
   return `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
@@ -20,25 +31,31 @@ describe("workflow bundled skill providers over the shipped plugin skills", () =
     skills = new SkillRegistryService();
     disposers = [
       skills.registerProvider(
-        new BundledSkillProvider({
-          name: "workflow-authored",
-          root: join(skillsRoot, "authored"),
-          rank: 150,
-        })
+        asSkillProvider(
+          new BundledSkillProvider({
+            name: "workflow-authored",
+            root: join(skillsRoot, "authored"),
+            rank: 150,
+          })
+        )
       ),
       skills.registerProvider(
-        new BundledSkillProvider({
-          name: "workflow-pstack",
-          root: join(skillsRoot, "pstack", "skills"),
-          rank: 200,
-        })
+        asSkillProvider(
+          new BundledSkillProvider({
+            name: "workflow-pstack",
+            root: join(skillsRoot, "pstack", "skills"),
+            rank: 200,
+          })
+        )
       ),
       skills.registerProvider(
-        new BundledSkillProvider({
-          name: "workflow-vendored",
-          root: join(skillsRoot, "vendored"),
-          rank: 250,
-        })
+        asSkillProvider(
+          new BundledSkillProvider({
+            name: "workflow-vendored",
+            root: join(skillsRoot, "vendored"),
+            rank: 250,
+          })
+        )
       ),
     ];
   });
@@ -127,18 +144,22 @@ describe("workflow bundled skill precedence through the real registry", () => {
     skills = new SkillRegistryService();
     disposers = [
       skills.registerProvider(
-        new BundledSkillProvider({
-          name: "workflow-authored",
-          root: authoredRoot,
-          rank: 150,
-        })
+        asSkillProvider(
+          new BundledSkillProvider({
+            name: "workflow-authored",
+            root: authoredRoot,
+            rank: 150,
+          })
+        )
       ),
       skills.registerProvider(
-        new BundledSkillProvider({
-          name: "workflow-pstack",
-          root: pstackRoot,
-          rank: 200,
-        })
+        asSkillProvider(
+          new BundledSkillProvider({
+            name: "workflow-pstack",
+            root: pstackRoot,
+            rank: 200,
+          })
+        )
       ),
     ];
   });

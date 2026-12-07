@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "decision-audit": {
       "source": "./skills/authored",
@@ -16,25 +16,63 @@
       "sourceType": "local",
       "computedHash": "0fb8981ec6d6a9584c6e316f21442208c023703ee24636b19b9f6db81497a2de"
     },
-    "retro": {
-      "source": "mattpocock/skills",
-      "ref": "59db609eb1e18aaf59b63284d0e52255aff0c63c",
-      "sourceType": "github",
-      "skillPath": "skills/engineering/retro/SKILL.md",
-      "computedHash": "b8d55851a2909e26c2dbb2e8563719c87b3b700559f604e4df344f8c27e21047",
-      "via": "."
-    },
     "setup-project-docs": {
       "source": "./skills/authored",
       "sourceType": "local",
       "computedHash": "583d7d1660661e6427febdc23562fc56bd5bf3f380f75c152e5064eb91e09370"
     },
-    "writing-for-agents": {
-      "source": "mattpocock/skills",
-      "ref": "59db609eb1e18aaf59b63284d0e52255aff0c63c",
+    "control-cli": {
+      "commit": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "computedHash": "5d995de261563ebd1686c6156bf8ec5009438c27c980384073017bdde4ae1b87",
+      "ref": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "skillPath": "cursor-team-kit/skills/control-cli/SKILL.md",
+      "source": "cursor/plugins",
       "sourceType": "github",
+      "via": "."
+    },
+    "control-ui": {
+      "commit": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "computedHash": "6f0bd87953f7393fad7bf47889392fe2a10590394a2348bc168fc7d90b1da56a",
+      "ref": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "skillPath": "cursor-team-kit/skills/control-ui/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github",
+      "via": "."
+    },
+    "deslop": {
+      "commit": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "computedHash": "104e1041830c5ad58da3805289a77dbba4eee7dd96d4547b3eaeecbd761618d8",
+      "ref": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
+      "skillPath": "cursor-team-kit/skills/deslop/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github",
+      "via": "."
+    },
+    "domain-modeling": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "ac7f5e4da794edf7939deeef09bce56c3e5d24de32d63c04eea2b8adb8b05880",
+      "ref": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "via": "."
+    },
+    "retro": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "e260aefb7b75b3548a3ee9883afbf8808e521f2e86feec92399617894f83b7c2",
+      "ref": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "skillPath": "skills/engineering/retro/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "via": "."
+    },
+    "writing-for-agents": {
+      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "ref": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
       "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
-      "computedHash": "95da47fc97af998e85b7d7e6d57b3ac76727c1e290cfe9ea09005aacb826959f",
+      "source": "mattpocock/skills",
+      "sourceType": "github",
       "via": "."
     }
   }

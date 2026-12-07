@@ -1,0 +1,142 @@
+<div class="harness-workspace-picker">
+  <button
+    #trigger
+    type="button"
+    class="harness-workspace-picker__trigger"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="menuId"
+    [attr.aria-label]="('harness.workspace.switch' | translateFallback: 'Switch workspace') + ': ' + activeTitle()"
+    (click)="toggle()"
+  >
+    <span class="harness-workspace-picker__icon" aria-hidden="true">▧</span>
+    <span class="harness-workspace-picker__label">{{ activeTitle() }}</span>
+    @if (loading()) {
+      <span class="harness-workspace-picker__loading" role="status">
+        {{ 'harness.workspace.loading' | translateFallback: 'Loading…' }}
+      </span>
+    }
+    <span class="harness-workspace-picker__chevron" aria-hidden="true">▾</span>
+  </button>
+
+  @if (open()) {
+    <div
+      class="harness-workspace-picker__menu"
+      [id]="menuId"
+      role="menu"
+      [attr.aria-label]="'harness.workspace.list' | translateFallback: 'Workspaces'"
+      (keydown)="onKeydown($event)"
+    >
+      @if (workspaces().length > 1) {
+        <input
+          type="search"
+          class="harness-workspace-picker__search"
+          [value]="query()"
+          [attr.placeholder]="'harness.workspace.search' | translateFallback: 'Filter workspaces'"
+          [attr.aria-label]="'harness.workspace.search' | translateFallback: 'Filter workspaces'"
+          (input)="onQuery($event)"
+        />
+      }
+
+      @for (workspace of filtered(); track workspace.workspaceId) {
+        <div
+          class="harness-workspace-picker__row"
+          [class.is-active]="workspace.workspaceId === activeWorkspaceId()"
+          [class.is-dragging]="draggedId() === workspace.workspaceId"
+          [class.is-drop-target]="dropTargetId() === workspace.workspaceId"
+          draggable="true"
+          (dragstart)="onDragStart(workspace, $event)"
+          (dragover)="onDragOver(workspace, $event)"
+          (drop)="onDrop(workspace, $event)"
+          (dragend)="onDragEnd()"
+        >
+          @if (renamingId() === workspace.workspaceId) {
+            <input
+              type="text"
+              class="harness-workspace-picker__rename"
+              [value]="renameDraft()"
+              [attr.aria-label]="'harness.workspace.rename' | translateFallback: 'Rename workspace'"
+              (input)="onRenameInput($event)"
+              (keydown.enter)="commitRename(workspace)"
+              (keydown.escape)="cancelRename()"
+            />
+            <button
+              type="button"
+              class="harness-workspace-picker__action"
+              [attr.aria-label]="'harness.workspace.saveName' | translateFallback: 'Save name'"
+              (click)="commitRename(workspace)"
+            >✓</button>
+            <button
+              type="button"
+              class="harness-workspace-picker__action"
+              [attr.aria-label]="'harness.workspace.cancelRename' | translateFallback: 'Cancel rename'"
+              (click)="cancelRename()"
+            >×</button>
+          } @else {
+            <button
+              type="button"
+              role="menuitem"
+              class="harness-workspace-picker__select"
+              [attr.aria-current]="workspace.workspaceId === activeWorkspaceId() ? 'true' : null"
+              (click)="choose(workspace)"
+            >
+              <span class="harness-workspace-picker__check" aria-hidden="true">
+                {{ workspace.workspaceId === activeWorkspaceId() ? '✓' : '' }}
+              </span>
+              <span class="harness-workspace-picker__name">{{ workspace.title || 'Workspace' }}</span>
+              <span class="harness-workspace-picker__path" [attr.title]="workspace.path">{{ workspace.path }}</span>
+            </button>
+            <span class="harness-workspace-picker__grip" aria-hidden="true">⠿</span>
+            <button
+              type="button"
+              class="harness-workspace-picker__action"
+              [attr.aria-label]="('harness.workspace.moveUp' | translateFallback: 'Move workspace up') + ': ' + (workspace.title || 'Workspace')"
+              (click)="moveUp(workspace)"
+            >↑</button>
+            <button
+              type="button"
+              class="harness-workspace-picker__action"
+              [attr.aria-label]="('harness.workspace.moveDown' | translateFallback: 'Move workspace down') + ': ' + (workspace.title || 'Workspace')"
+              (click)="moveDown(workspace)"
+            >↓</button>
+            <button
+              type="button"
+              class="harness-workspace-picker__action"
+              [attr.aria-label]="('harness.workspace.rename' | translateFallback: 'Rename workspace') + ': ' + (workspace.title || 'Workspace')"
+              (click)="beginRename(workspace)"
+            >✎</button>
+            <button
+              type="button"
+              class="harness-workspace-picker__action harness-workspace-picker__action--danger"
+              [class.is-confirming]="confirmDeleteId() === workspace.workspaceId"
+              [attr.aria-label]="confirmDeleteId() === workspace.workspaceId ? ('harness.workspace.confirmDelete' | translateFallback: 'Confirm delete workspace') : ('harness.workspace.delete' | translateFallback: 'Delete workspace')"
+              (click)="requestDelete(workspace)"
+            >{{ confirmDeleteId() === workspace.workspaceId ? '!' : '🗑' }}</button>
+          }
+        </div>
+      } @empty {
+        <p class="harness-workspace-picker__empty">
+          {{ 'harness.workspace.none' | translateFallback: 'No workspaces yet' }}
+        </p>
+      }
+
+      <div
+        class="harness-workspace-picker__footer"
+        (dragover)="$event.preventDefault()"
+        (drop)="onDropAtEnd($event)"
+      >
+        <button
+          type="button"
+          class="harness-workspace-picker__add"
+          (click)="requestAdd()"
+        >
+          <span aria-hidden="true">＋</span>
+          {{ 'harness.workspace.add' | translateFallback: 'Add workspace' }}
+        </button>
+      </div>
+
+      @if (error(); as message) {
+        <p class="harness-workspace-picker__error" role="alert">{{ message }}</p>
+      }
+    </div>
+  }
+</div>

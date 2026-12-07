@@ -91,6 +91,7 @@ const unordered: PluginContribution[] = [
 const ENDPOINT_KEYS = [
   "catalogRevision",
   "flow",
+  "generators",
   "locales",
   "pages",
   "panels",
@@ -111,6 +112,7 @@ describe("ContributionCatalog endpoint shape", () => {
     expect(Array.isArray(catalog.flow)).toBe(true);
     expect(Array.isArray(catalog.theme)).toBe(true);
     expect(Array.isArray(catalog.locales)).toBe(true);
+    expect(Array.isArray(catalog.generators)).toBe(true);
   });
 
   it("round-trips through JSON without changing the wire shape", () => {

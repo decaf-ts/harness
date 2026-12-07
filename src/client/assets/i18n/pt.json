@@ -33,26 +33,65 @@
       },
       "model": {
         "label": "Modelo predefinido",
-        "placeholder": "deepseek-chat"
+        "placeholder": "deepseek-chat",
+        "help": "Escolha o modelo predefinido usado ao iniciar uma conversa.",
+        "none": "Não há modelos disponíveis."
       },
       "guard": {
         "label": "Proteção de ferramentas",
-        "placeholder": "ask"
+        "placeholder": "ask",
+        "auto": "Automático",
+        "ask": "Perguntar",
+        "never": "Nunca"
       },
       "theme": {
         "label": "Tema",
-        "placeholder": "system"
+        "placeholder": "system",
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Escuro"
       },
       "language": {
         "label": "Idioma",
-        "placeholder": "en"
+        "placeholder": "en",
+        "en": "English",
+        "pt": "Português"
       },
       "selfUpdate": {
         "label": "Atualização automática de skills"
       },
       "updatedAt": {
         "label": "Atualizado em"
-      }
+      },
+      "sections": {
+        "models": "Seleção de modelo",
+        "account": "Conta",
+        "secrets": "Segredos",
+        "general": "Geral"
+      },
+      "currentModel": "Modelo atual",
+      "account": {
+        "name": "Conta local do harness",
+        "help": "Estado do fornecedor e das credenciais para este espaço de trabalho.",
+        "provider": "Fornecedor",
+        "baseUrl": "URL base",
+        "auth": "Autenticação",
+        "environment": "As credenciais são lidas do ambiente do servidor.",
+        "local": "A autenticação é gerida pelo ambiente do servidor.",
+        "noAuth": "Não são necessárias credenciais."
+      },
+      "secrets": {
+        "note": "Os valores secretos nunca são apresentados nem escritos nos registos.",
+        "hidden": "Oculto",
+        "empty": "Não há credenciais armazenadas nas configurações.",
+        "stored": "Segredos armazenados",
+        "environment": "Variável de ambiente"
+      },
+      "saving": "A guardar…",
+      "saved": "Configurações guardadas.",
+      "cancel": "Cancelar",
+      "saveFailed": "Não foi possível guardar as configurações.",
+      "retry": "Tentar novamente"
     },
     "plugins": {
       "title": "Extensões",
@@ -71,7 +110,10 @@
         "label": "Versão"
       },
       "state": {
-        "label": "Estado"
+        "label": "Estado",
+        "active": "Ativa",
+        "inactive": "Inativa",
+        "error": "Com erro"
       },
       "bundles": {
         "label": "Pacotes"
@@ -120,7 +162,16 @@
         "chatRegion": "Região de conversa",
         "pages": "Páginas",
         "theme": "Tema e idioma"
-      }
+      },
+      "loading": "A carregar extensões…",
+      "retry": "Tentar novamente",
+      "summary": {
+        "active": "ativas",
+        "inactive": "inativas",
+        "error": "com erro"
+      },
+      "updated": "Estado da extensão atualizado.",
+      "failed": "Não foi possível atualizar o estado da extensão."
     },
     "skills": {
       "title": "Skills",
@@ -272,6 +323,42 @@
           "label": "Atualizado em"
         }
       }
+    },
+    "creator": {
+      "title": "Skills with-ai",
+      "subtitle": "Desbloqueie o catálogo de skills with-ai em tempo de execução com a chave de desencriptação. A chave é mantida apenas em memória e nunca é guardada.",
+      "id": {
+        "label": "Id das definições do creator"
+      },
+      "status": {
+        "label": "Estado do desbloqueio",
+        "loading": "A verificar o estado do desbloqueio…",
+        "locked": "Bloqueado. Introduza a chave de desencriptação para carregar as skills with-ai.",
+        "env": "Desbloqueado a partir do ambiente no arranque.",
+        "ui": "Desbloqueado em tempo de execução.",
+        "unavailable": "O serviço de desbloqueio não está disponível.",
+        "error": "Não foi possível ler o estado do desbloqueio."
+      },
+      "source": {
+        "label": "Origem do desbloqueio",
+        "env": "Ambiente",
+        "ui": "Tempo de execução",
+        "none": "Nenhuma"
+      },
+      "skills": {
+        "label": "Skills desbloqueadas"
+      },
+      "revision": {
+        "label": "Revisão do catálogo de skills"
+      },
+      "key": {
+        "label": "Chave de desencriptação",
+        "placeholder": "Introduza a chave de desencriptação with-ai"
+      },
+      "unlock": "Desbloquear",
+      "lock": "Bloquear",
+      "wrongKey": "A chave de desencriptação foi rejeitada. Tente novamente.",
+      "error": "Não foi possível desbloquear as skills with-ai."
     }
   },
   "at": {
@@ -394,6 +481,14 @@
         "allowOnce": "Permitir uma vez",
         "reject": "Rejeitar",
         "cancel": "Cancelar"
+      }
+    },
+    "chat": {
+      "modelSelector": {
+        "label": "Modelo",
+        "trigger": "Selecionar modelo",
+        "search": "Pesquisar modelos…",
+        "empty": "Nenhum modelo corresponde à sua pesquisa."
       }
     }
   }

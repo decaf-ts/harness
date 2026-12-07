@@ -1,19 +1,114 @@
 import "reflect-metadata";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { Logging } from "@decaf-ts/logging";
+import { stat } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { registerContextLoaders } from "../../core/context/wiring";
+import { TokenMeterService } from "../../core/llm/TokenMeterService";
+import { BasicCompactionService } from "../../core/session/BasicCompactionService";
+import { SubagentService } from "../../core/subagent/SubagentService";
+import { registerCompactionEventType } from "../../core/session/compaction";
+import {
+  SessionCheckpointService,
+  registerCheckpointEventType,
+} from "../../core/session/checkpoints";
+import { registerWorkingDirectoryEventTypes } from "../../core/session/working-directory";
+import { SessionQueryService } from "../../core/session/SessionQueryService";
+import {
+  SessionTitleService,
+  registerSessionTitleEventType,
+} from "../../core/session/titles";
 import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
+import {
+  FsEditTool,
+  FsListTool,
+  FsMetaTool,
+} from "../../core/tools/builtin/fs.tool";
+import { GlobTool } from "../../core/tools/builtin/glob.tool";
+import { GrepTool } from "../../core/tools/builtin/grep.tool";
+import { StrReplaceTool } from "../../core/tools/builtin/str-replace.tool";
+import { PatchTool } from "../../core/tools/builtin/patch.tool";
+import { ObservationPolicy } from "../../core/tools/ObservationPolicy";
 import { SkillTool } from "../../core/tools/builtin/skill.tool";
-import { registerBuiltinTools } from "../../core/tools/builtin/index";
+import { CompactTool } from "../../core/tools/builtin/compact.tool";
+import { registerCompactRequestEventType } from "../../core/tools/builtin/compact";
+import { SpillTool } from "../../core/tools/builtin/spill.tool";
+import {
+  registerBuiltinTools,
+  registerGoalTools,
+  registerPlanModeTools,
+  registerScheduleTools,
+  registerSubagentTools,
+  registerTeamTools,
+  registerWebBundle,
+} from "../../core/tools/builtin/index";
+import { TeamTaskService } from "../../core/team/TeamTaskService";
+import { TeamRunner } from "../../core/team/TeamRunner";
+import "../../core/tools/builtin/job.service";
+import type { HarnessJobService } from "../../core/tools/builtin/job.service";
+import {
+  JobCreateTool,
+  JobKillTool,
+  JobListTool,
+  JobOutputTool,
+} from "../../core/tools/builtin/job.tool";
+import "../../core/tools/builtin/pty.service";
+import type { HarnessPtyService } from "../../core/tools/builtin/pty.service";
+import { PtyTool } from "../../core/tools/builtin/pty.tool";
+import { PersistentBashTool } from "../../core/tools/builtin/bash.tool";
+import { ShellService } from "../../core/tools/shell.service";
+import {
+  SandboxPolicyService,
+  registerSandboxPolicyEventType,
+  type SandboxMode,
+} from "../../core/tools/SandboxPolicy";
 import {
   HarnessToolsEnvironment,
   type ToolRegistry,
 } from "../../core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
+  TOOL_PRE_EXECUTE_EVENT,
+  createToolDeadlineHooks,
+  createToolResultPrunerListener,
+  type ToolDeadlinePolicy,
   type ToolGuardMode,
   type ToolPostExecutionContext,
 } from "../../core/tools/pipeline";
-import { resolveToolGuardMode } from "../../server/env";
+import { SpillPolicy } from "../../core/tools/SpillPolicy";
+import { SpillStore } from "../../core/tools/SpillStore";
+import { ToolResultPruner } from "../../core/tools/ToolResultPruner";
+import { registerMcpBundle } from "../../core/tools/McpToolBridge";
+import { registerLspBundle } from "../../core/tools/builtin/lsp.tool";
+import { InteractionService } from "../../core/interaction/InteractionService";
+import { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
+import {
+  AskUserQuestionTool,
+  PermissionPresetTool,
+} from "../../core/interaction/tools";
+import { registerInteractionEventTypes } from "../../core/events/interaction-events";
+import type { PlanModeService } from "../../core/plan/PlanModeService";
+import "../../core/plan/PlanModeService";
+import { CORE_PRESETS, STANDARD_PRESET_ID } from "../../core/preset/builtins";
+import type { PresetRegistry } from "../../core/preset/PresetRegistry";
+import "../../core/preset/PresetRegistry";
+import type { GoalService } from "../../core/goal/GoalService";
+import "../../core/goal/GoalService";
+import type { GoalRoundDriverService } from "../../core/goal/GoalRoundDriverService";
+import "../../core/goal/GoalRoundDriverService";
+import { ScheduleService } from "../../core/schedule/ScheduleService";
+import { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
+import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
+import { AttachmentService } from "../../core/attachment/AttachmentService";
+import { DeliverableService } from "../../core/deliverables/DeliverableService";
+import { registerPresentTool } from "../../core/tools/builtin/present.tool";
+import {
+  envStringArray,
+  expandHomePath,
+  resolveToolGuardMode,
+} from "../../server/env";
+import { HarnessError } from "../../core/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
 import type { HarnessBundle, BundleContext } from "../types";
@@ -35,6 +130,180 @@ function workspaceRootOf(ctx: BundleContext): string {
 }
 
 /**
+ * @description Whether the workspace root can host harness subdirectories
+ * @summary A root that exists but is not a directory (a regular file, or a path
+ * whose parent is a file) cannot be used as the base for `.harness` storage, so
+ * callers skip directory creation instead of failing boot. A missing root is
+ * treated as usable because recursive creation still makes it.
+ * @param {string} root - absolute workspace root.
+ * @return {Promise<boolean>} true when the root is a directory or absent.
+ * @function isUsableWorkspaceRoot
+ * @category Plugins
+ */
+async function isUsableWorkspaceRoot(root: string): Promise<boolean> {
+  try {
+    return (await stat(root)).isDirectory();
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+  }
+}
+
+const log = Logging.for("HarnessBaseBundle");
+
+/**
+ * @description Resolve the deployment sandbox default mode
+ * @summary `HARNESS__SANDBOX__MODE` overrides the fail-safe `read-only` default.
+ * An unknown value throws instead of falling back silently, so a typo cannot
+ * silently widen the sandbox.
+ * @return {SandboxMode} the configured default mode.
+ * @function resolveSandboxMode
+ * @category Plugins
+ */
+function resolveSandboxMode(): SandboxMode {
+  const configured = process.env.HARNESS__SANDBOX__MODE;
+  if (configured === undefined || configured.length === 0) return "read-only";
+  if (
+    configured === "read-only" ||
+    configured === "workspace-write" ||
+    configured === "danger-full-access"
+  ) {
+    return configured;
+  }
+  throw new HarnessError(
+    `Unknown sandbox mode "${configured}"; expected read-only, workspace-write or danger-full-access`,
+    "ConfigurationError",
+    400
+  );
+}
+
+function workspaceRootsFromEnv(): string[] {
+  const direct = process.env.HARNESS__WORKSPACES__ROOTS;
+  if (direct !== undefined && direct.trim().length > 0) {
+    return envStringArray(direct);
+  }
+  const indexed: string[] = [];
+  for (let index = 0; ; index += 1) {
+    const value = process.env[`HARNESS__WORKSPACES__ROOTS__${index}`];
+    if (value === undefined) break;
+    indexed.push(value);
+  }
+  return indexed;
+}
+
+function resolveWorkspaceAllowedRoots(workspaceRoot: string): string[] {
+  const configured = workspaceRootsFromEnv();
+  const roots =
+    configured.length > 0 ? configured : [workspaceRoot, homedir(), tmpdir()];
+  const resolved: string[] = [];
+  for (const root of roots) {
+    if (typeof root !== "string" || root.trim().length === 0) continue;
+    const expanded = expandHomePath(root.trim());
+    const absolute = isAbsolute(expanded) ? expanded : resolve(expanded);
+    if (!resolved.includes(absolute)) resolved.push(absolute);
+  }
+  return resolved;
+}
+
+const DEFAULT_TOOL_DEADLINE_MS = 120_000;
+
+function parseToolDeadlineValue(
+  raw: string | undefined,
+  name: string
+): number | undefined {
+  if (raw === undefined || raw.trim().length === 0) return undefined;
+  const normalized = raw.trim().toLowerCase();
+  if (
+    normalized === "off" ||
+    normalized === "false" ||
+    normalized === "disabled" ||
+    normalized === "0"
+  ) {
+    return 0;
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new HarnessError(
+      `Invalid ${name} "${raw}"; expected non-negative milliseconds or "off"`,
+      "ConfigurationError",
+      400
+    );
+  }
+  return value;
+}
+
+function parseToolDeadlineMap(
+  raw: string | undefined,
+  name: string
+): Record<string, number> {
+  if (raw === undefined || raw.trim().length === 0) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HarnessError(
+      `Invalid ${name}: expected a JSON object of tool name to milliseconds`,
+      "ConfigurationError",
+      400
+    );
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HarnessError(
+      `Invalid ${name}: expected a JSON object of tool name to milliseconds`,
+      "ConfigurationError",
+      400
+    );
+  }
+  const map: Record<string, number> = {};
+  for (const [toolName, value] of Object.entries(
+    parsed as Record<string, unknown>
+  )) {
+    const milliseconds =
+      typeof value === "number" ? value : Number(String(value));
+    if (!Number.isFinite(milliseconds) || milliseconds < 0) {
+      throw new HarnessError(
+        `Invalid ${name} entry "${toolName}": expected non-negative milliseconds`,
+        "ConfigurationError",
+        400
+      );
+    }
+    map[toolName] = milliseconds;
+  }
+  return map;
+}
+
+function resolveToolDeadlinePolicy(): ToolDeadlinePolicy {
+  const configuredDefault = parseToolDeadlineValue(
+    process.env.HARNESS__TOOL__DEADLINE_MS,
+    "HARNESS__TOOL__DEADLINE_MS"
+  );
+  const configuredMax = parseToolDeadlineValue(
+    process.env.HARNESS__TOOL__DEADLINE__MAX_MS,
+    "HARNESS__TOOL__DEADLINE__MAX_MS"
+  );
+  const toolTimeouts = parseToolDeadlineMap(
+    process.env.HARNESS__TOOL__DEADLINE__TOOLS,
+    "HARNESS__TOOL__DEADLINE__TOOLS"
+  );
+  const defaultTimeoutMs =
+    configuredDefault === undefined
+      ? DEFAULT_TOOL_DEADLINE_MS
+      : configuredDefault;
+  return {
+    ...(configuredMax !== undefined && configuredMax > 0
+      ? { maxTimeoutMs: configuredMax }
+      : {}),
+    resolve: ({ tool }) => {
+      if (Object.prototype.hasOwnProperty.call(toolTimeouts, tool.name)) {
+        return toolTimeouts[tool.name];
+      }
+      const declared = (tool as { timeoutMs?: number }).timeoutMs;
+      if (typeof declared === "number") return declared;
+      return defaultTimeoutMs;
+    },
+  };
+}
+
+/**
  * @description Base harness bundle
  * @summary Registers the built-in tool set, the filesystem skills provider and
  * `skill` tool, the skill-catalog republisher, the plugin management and runtime
@@ -47,11 +316,71 @@ function workspaceRootOf(ctx: BundleContext): string {
  */
 export const baseBundle: HarnessBundle = {
   name: "base",
-  register(ctx: BundleContext): void {
+  async register(ctx: BundleContext): Promise<void> {
     const settings = HarnessToolsEnvironment.harness;
     const workspaceRoot = workspaceRootOf(ctx);
     const guardMode: ToolGuardMode = resolveToolGuardMode();
     const tools: ToolRegistry = ctx.tools;
+
+    ctx.effect(registerCheckpointEventType());
+    ctx.effect(registerWorkingDirectoryEventTypes());
+    ctx.effect(registerSessionTitleEventType());
+    const checkpoints = new SessionCheckpointService({
+      sessions: ctx.sessions,
+      bus: ctx.bus,
+    });
+    ctx.effect(checkpoints.attach(ctx.context));
+
+    const sessionTitles = new SessionTitleService();
+    ctx.effect(sessionTitles.initialize({ sessions: ctx.sessions }, {}, ctx.context));
+    const sessionQuery = new SessionQueryService();
+    ctx.effect(
+      sessionQuery.initialize(
+        { sessions: ctx.sessions, bus: ctx.bus },
+        {},
+        ctx.context
+      )
+    );
+
+    const observationPolicy = new ObservationPolicy({
+      workspaceRoot,
+    });
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_PRE_EXECUTE_EVENT,
+        "bail",
+        observationPolicy.guard,
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_POST_EXECUTE_EVENT,
+        "serial",
+        observationPolicy.capture,
+        ctx.context
+      )
+    );
+
+    const toolDeadlineHooks = createToolDeadlineHooks(
+      resolveToolDeadlinePolicy()
+    );
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_PRE_EXECUTE_EVENT,
+        "bail",
+        toolDeadlineHooks.preExecute,
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_POST_EXECUTE_EVENT,
+        "serial",
+        toolDeadlineHooks.postExecute,
+        ctx.context
+      )
+    );
 
     tools.configure(
       {
@@ -62,8 +391,91 @@ export const baseBundle: HarnessBundle = {
       ctx.context
     );
 
-    ctx.effect(registerBuiltinTools(tools, {}, ctx.context));
+    const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    sandbox.configure(
+      {
+        defaultMode: resolveSandboxMode(),
+        workspaceRoot,
+      },
+      ctx.context
+    );
+    ctx.effect(registerSandboxPolicyEventType());
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_POST_EXECUTE_EVENT,
+        "serial",
+        sandbox.createPolicyRecordingListener(),
+        ctx.context
+      )
+    );
+    ctx.effect(() => {
+      void sandbox.dispose();
+    });
+
+    ctx.effect(registerBuiltinTools(tools, { webFetch: false }, ctx.context));
+
+    const jobs = Service.get<HarnessJobService>("harness-jobs");
+    const jobToolsConfig = {
+      workspaceRoot,
+      allowedCommands: settings.tools.shell.allowedCommands,
+    };
+    ctx.effect(
+      tools.register(new JobCreateTool(jobs, jobToolsConfig), ctx.context)
+    );
+    ctx.effect(tools.register(new JobListTool(jobs), ctx.context));
+    ctx.effect(tools.register(new JobOutputTool(jobs), ctx.context));
+    ctx.effect(tools.register(new JobKillTool(jobs), ctx.context));
+
+    const pty = Service.get<HarnessPtyService>("harness-pty");
+    const shell = Service.get<ShellService>("harness-shell");
+    ctx.effect(
+      tools.register(new PtyTool(pty, { workspaceRoot }), ctx.context)
+    );
+    ctx.effect(
+      tools.register(
+        new PersistentBashTool(pty, { workspaceRoot }, shell),
+        ctx.context
+      )
+    );
+    ctx.effect(() => {
+      void pty.dispose();
+    });
+    ctx.effect(() => {
+      void shell.dispose();
+    });
+    const fsLimits = settings.tools.fs;
+    const fsToolConfig = {
+      workspaceRoot,
+      maxReadBytes: fsLimits.maxReadBytes,
+      maxWriteBytes: fsLimits.maxWriteBytes,
+    };
+    ctx.effect(tools.register(new FsListTool(fsToolConfig), ctx.context));
+    ctx.effect(tools.register(new FsMetaTool(fsToolConfig), ctx.context));
+    ctx.effect(tools.register(new FsEditTool(fsToolConfig), ctx.context));
+    ctx.effect(tools.register(new StrReplaceTool(fsToolConfig), ctx.context));
+    ctx.effect(
+      tools.register(
+        new PatchTool({
+          workspaceRoot,
+          maxBytes: fsLimits.maxWriteBytes,
+          observationPolicy,
+        }),
+        ctx.context
+      )
+    );
+    ctx.effect(tools.register(new GlobTool({ workspaceRoot }), ctx.context));
+    ctx.effect(tools.register(new GrepTool({ workspaceRoot }), ctx.context));
     ctx.effect(tools.register(new SkillTool(ctx.skills), ctx.context));
+
+    const spillStore = new SpillStore();
+    ctx.effect(
+      spillStore.initialize(
+        {},
+        { root: join(workspaceRoot, ".harness", "spill") },
+        ctx.context
+      )
+    );
+    ctx.effect(tools.register(new SpillTool(spillStore), ctx.context));
 
     if (ctx.plugins) {
       ctx.effect(registerHarnessPluginsTool(tools, ctx.plugins, ctx.context));
@@ -84,20 +496,17 @@ export const baseBundle: HarnessBundle = {
     );
 
     ctx.effect(
-      ctx.prompts.tools(
-        () => {
-          const definitions = tools.list(ctx.context);
-          return {
-            schemas: definitions.map((definition) => ({
-              name: definition.name,
-              description: definition.description,
-              parameters: definition.parameters,
-            })),
-            knownNames: definitions.map((definition) => definition.name),
-          };
-        },
-        ctx.context
-      )
+      ctx.prompts.tools(() => {
+        const definitions = tools.list(ctx.context);
+        return {
+          schemas: definitions.map((definition) => ({
+            name: definition.name,
+            description: definition.description,
+            parameters: definition.parameters,
+          })),
+          knownNames: definitions.map((definition) => definition.name),
+        };
+      }, ctx.context)
     );
 
     const provider = new SkillFsProvider({
@@ -165,6 +574,244 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       )
     );
 
+    const tokenMeter = new TokenMeterService();
+    ctx.effect(
+      tokenMeter.initialize(
+        { bus: ctx.bus, sessions: ctx.sessions },
+        ctx.context
+      )
+    );
+
+    ctx.effect(registerCompactionEventType());
+    ctx.effect(registerCompactRequestEventType());
+    const compaction = new BasicCompactionService();
+    ctx.effect(
+      compaction.initialize(
+        { sessions: ctx.sessions, meter: tokenMeter },
+        {},
+        ctx.context
+      )
+    );
+    ctx.effect(
+      tools.register(new CompactTool(compaction, ctx.sessions), ctx.context)
+    );
+
+    const spillPolicy = new SpillPolicy();
+    ctx.effect(
+      spillPolicy.initialize(
+        { bus: ctx.bus, store: spillStore },
+        {},
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_POST_EXECUTE_EVENT,
+        "serial",
+        (payload: ToolPostExecutionContext) =>
+          spillPolicy.spillOnPostExecute(payload),
+        ctx.context
+      )
+    );
+
+    const pruner = new ToolResultPruner();
+    ctx.effect(
+      pruner.initialize(
+        {
+          bus: ctx.bus,
+          trigger: async (sessionId: string) =>
+            (await compaction.evaluate(sessionId, ctx.context)).shouldCompact,
+        },
+        {},
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.bus.register(
+        TOOL_POST_EXECUTE_EVENT,
+        "serial",
+        createToolResultPrunerListener(pruner),
+        ctx.context
+      )
+    );
+
+    const subagents = new SubagentService();
+    ctx.effect(subagents.initialize({}, ctx.context));
+    ctx.effect(
+      registerSubagentTools(
+        tools,
+        { subagents, agents: ctx.agents },
+        ctx.context
+      )
+    );
+
+    const teamTaskService = new TeamTaskService();
+    const teamRunner = new TeamRunner(teamTaskService);
+    ctx.effect(
+      registerTeamTools(
+        tools,
+        { teams: teamTaskService, runner: teamRunner, subagents },
+        ctx.context
+      )
+    );
+    ctx.effect(() => teamTaskService.dispose());
+
+    const interactions = Service.get<InteractionService>(
+      "harness-interactions"
+    );
+    const permissionPresets = Service.get<PermissionPresetService>(
+      "harness-permissions"
+    );
+    ctx.effect(registerInteractionEventTypes());
+    ctx.effect(
+      tools.register(new PermissionPresetTool(permissionPresets), ctx.context)
+    );
+    ctx.effect(
+      tools.register(
+        new AskUserQuestionTool(interactions, { name: "ask_user" }),
+        ctx.context
+      )
+    );
+
+    const planMode = Service.get<PlanModeService>("harness-plan-mode");
+    ctx.effect(
+      planMode.initialize(
+        { sessions: ctx.sessions, prompts: ctx.prompts, bus: ctx.bus },
+        {},
+        ctx.context
+      )
+    );
+    ctx.effect(
+      registerPlanModeTools(tools, { planMode, interactions }, ctx.context)
+    );
+
+    const goals = Service.get<GoalService>("harness-goals");
+    ctx.effect(
+      goals.initialize(
+        { sessions: ctx.sessions, bus: ctx.bus },
+        {},
+        ctx.context
+      )
+    );
+    ctx.effect(registerGoalTools(tools, { goals }, ctx.context));
+
+    const goalDriver = Service.get<GoalRoundDriverService>(
+      "harness-goal-round-driver"
+    );
+    ctx.effect(goalDriver.initialize({}, ctx.context));
+
+    const presets = Service.get<PresetRegistry>("harness-presets");
+    ctx.effect(
+      presets.initialize(
+        { presets: [...CORE_PRESETS], default: STANDARD_PRESET_ID },
+        ctx.context
+      )
+    );
+
+    const schedules = new ScheduleService();
+    ctx.effect(
+      schedules.initialize(
+        { sessions: ctx.sessions },
+        { autoStart: true },
+        ctx.context
+      )
+    );
+    ctx.effect(registerScheduleTools(tools, { schedules }, ctx.context));
+
+    const workspaces = Service.get<WorkspaceRegistry>(
+      "harness-workspace-registry"
+    );
+    await workspaces.initialize(
+      { bus: ctx.bus, sessions: ctx.sessions },
+      {
+        alias: ctx.sessions.adapterAlias,
+        allowedRoots: resolveWorkspaceAllowedRoots(workspaceRoot),
+      },
+      ctx.context
+    );
+    ctx.effect(() => {
+      void workspaces.dispose();
+    });
+
+    const workspaceFiles = Service.get<WorkspaceFiles>(
+      "harness-workspace-files"
+    );
+    ctx.effect(
+      workspaceFiles.initialize(
+        workspaces,
+        { maxReadBytes: fsLimits.maxReadBytes },
+        ctx.context
+      )
+    );
+
+    const workspaceRootUsable = await isUsableWorkspaceRoot(workspaceRoot);
+    const configuredAttachmentRoot =
+      process.env.HARNESS__ATTACHMENTS__ROOT;
+    const attachmentOverride =
+      configuredAttachmentRoot && configuredAttachmentRoot.trim().length > 0
+        ? resolve(configuredAttachmentRoot)
+        : undefined;
+    if (attachmentOverride !== undefined || workspaceRootUsable) {
+      const attachmentBlobRoot =
+        attachmentOverride ?? join(workspaceRoot, ".harness", "attachments");
+      const attachments = new AttachmentService();
+      ctx.effect(
+        await attachments.initialize(
+          {},
+          {
+            alias: ctx.sessions.adapterAlias,
+            blobRoot: attachmentBlobRoot,
+          },
+          ctx.context
+        )
+      );
+    } else {
+      log.warn(
+        `Attachment storage disabled: workspace root "${workspaceRoot}" is not a directory`
+      );
+    }
+
+    if (workspaceRootUsable) {
+      const deliverables = new DeliverableService();
+      ctx.effect(
+        await deliverables.initialize(
+          {},
+          {
+            alias: ctx.sessions.adapterAlias,
+            root: join(workspaceRoot, ".harness", "data"),
+            workspaceRoot,
+          },
+          ctx.context
+        )
+      );
+      ctx.effect(registerPresentTool(tools, { deliverables }, ctx.context));
+    } else {
+      log.warn(
+        `Deliverable storage disabled: workspace root "${workspaceRoot}" is not a directory`
+      );
+    }
+
+    const mcp = registerMcpBundle(tools);
+    ctx.effect(() => mcp.dispose());
+    void mcp.ready.catch(() => undefined);
+
+    const lsp = registerLspBundle(tools);
+    ctx.effect(() => lsp.dispose());
+    void lsp.ready.catch(() => undefined);
+
+    const web = registerWebBundle(tools, {
+      allowlist: settings.tools.webFetch.allowlist,
+      timeoutMs: settings.tools.webFetch.timeoutMs,
+      maxBytes: settings.tools.webFetch.maxBytes,
+    });
+    ctx.effect(() => web.dispose());
+    void web.ready.catch(() => undefined);
+
     ctx.agents.configure({ maxSteps: 8 }, ctx.context);
+
+    await registerContextLoaders(ctx, {
+      workspaceRoot,
+      timeZone: process.env.TZ,
+    });
   },
 };

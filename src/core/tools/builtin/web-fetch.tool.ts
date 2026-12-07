@@ -1,28 +1,19 @@
 import { HarnessError } from "../../errors";
 import { normalizeStringArray } from "../string-array";
-import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
+import {
+  Tool,
+  type JsonSchema,
+  type ToolExecutionContext,
+  type ToolOutput,
+} from "../Tool";
 
-/**
- * @description Configuration for {@link WebFetchTool}
- * @summary `allowlist` holds accepted hostnames; an empty list denies every
- * host. Entries may be exact hostnames or `*.example.com` wildcards.
- * `timeoutMs` is the request timeout in milliseconds and `maxBytes` the body
- * size limit.
- * @interface WebFetchToolConfig
- * @category Tools
- */
 export interface WebFetchToolConfig {
   allowlist?: string[];
   timeoutMs?: number;
   maxBytes?: number;
+  service?: WebFetchServiceLike | WebFetchServiceFactory;
 }
 
-/**
- * @description Default web-fetch time and size limits
- * @summary 30,000 ms timeout and 1,048,576 bytes (1 MiB) body limit.
- * @const DEFAULT_WEB_FETCH_CONFIG
- * @category Tools
- */
 export const DEFAULT_WEB_FETCH_CONFIG = {
   timeoutMs: 30_000,
   maxBytes: 1_048_576,
@@ -44,18 +35,123 @@ const WEB_FETCH_PARAMETERS: JsonSchema = {
   },
 };
 
-/**
- * @description Whether a hostname is permitted by an allowlist
- * @summary Matching is case-insensitive and trims entries. An exact entry
- * matches only that host; a `*.suffix` entry matches the bare suffix and any
- * subdomain. Empty entries are ignored, so an empty allowlist allows nothing.
- * @param {string} hostname - the host to test, without a port.
- * @param {Array<string>} allowlist - accepted hosts and wildcard patterns.
- * @returns {boolean} true when the host is allowed.
- * @function isAllowedHost
- * @category Tools
- */
-export function isAllowedHost(hostname: string, allowlist: readonly string[]): boolean {
+export interface WebFetchBodyLike {
+  kind: "html" | "text";
+  content: string;
+}
+
+export interface WebFetchResultLike {
+  url: string;
+  statusCode: number;
+  statusText?: string;
+  contentType?: string | null;
+  body: WebFetchBodyLike;
+  truncated: boolean;
+}
+
+export interface WebFetchRequestLike {
+  url: string;
+}
+
+export interface WebSearchSourceLike {
+  url: string;
+  title?: string;
+  snippet?: string;
+  summary?: string;
+  publishedAt?: string;
+}
+
+export interface WebSearchResultLike {
+  content?: string;
+  sources: readonly WebSearchSourceLike[];
+  truncated: boolean;
+}
+
+export interface WebSearchRequestLike {
+  query: string;
+  maxResults?: number;
+  llmProvider?: string;
+}
+
+export interface WebFetchProviderLike {
+  id: string;
+  available(): boolean;
+  fetch(
+    request: WebFetchRequestLike,
+    signal?: AbortSignal
+  ): Promise<WebFetchResultLike>;
+}
+
+export interface WebSearchProviderLike {
+  id: string;
+  available(): boolean;
+  search(
+    request: WebSearchRequestLike,
+    signal?: AbortSignal
+  ): Promise<WebSearchResultLike>;
+}
+
+export interface WebServiceConfigLike {
+  searchProvider?: string;
+  fetchProvider?: string;
+  preferredSearchProvider?: string;
+}
+
+export interface WebServiceLike {
+  registerFetchProvider(provider: WebFetchProviderLike): () => void;
+  registerSearchProvider(provider: WebSearchProviderLike): () => void;
+  fetch(
+    request: WebFetchRequestLike,
+    signal?: AbortSignal
+  ): Promise<WebFetchResultLike>;
+  search(
+    request: WebSearchRequestLike,
+    signal?: AbortSignal
+  ): Promise<WebSearchResultLike>;
+  dispose?(): void;
+}
+
+export interface HttpFetchProviderConfigLike {
+  id?: string;
+  allowlist?: readonly string[];
+  allowPrivateHosts?: boolean;
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+  userAgent?: string;
+}
+
+export interface DeepSeekSearchProviderConfigLike {
+  id?: string;
+  baseURL?: string;
+  apiKey?: string;
+  model?: string;
+  apiVersion?: string;
+  maxTokens?: number;
+  maxUses?: number;
+  timeoutMs?: number;
+}
+
+export interface WebModuleLike {
+  WebService: new (config?: WebServiceConfigLike) => WebServiceLike;
+  HttpFetchProvider: new (
+    options?: HttpFetchProviderConfigLike
+  ) => WebFetchProviderLike;
+  DeepSeekSearchProvider?: new (
+    options: DeepSeekSearchProviderConfigLike
+  ) => WebSearchProviderLike;
+}
+
+export type WebFetchServiceLike = Pick<WebServiceLike, "fetch">;
+export type WebFetchServiceFactory = () => Promise<
+  WebFetchServiceLike | undefined
+>;
+export type WebModuleLoader = () => Promise<WebModuleLike>;
+
+export function isAllowedHost(
+  hostname: string,
+  allowlist: readonly string[]
+): boolean {
   const host = hostname.toLowerCase();
   return allowlist.some((entry) => {
     const value = entry.trim().toLowerCase();
@@ -68,19 +164,6 @@ export function isAllowedHost(hostname: string, allowlist: readonly string[]): b
   });
 }
 
-/**
- * @description Validate a URL against the http(s) and host policies
- * @summary Requires a non-empty string that parses as an absolute `http:` or
- * `https:` URL whose hostname passes {@link isAllowedHost}. Fails closed for an
- * empty allowlist.
- * @param {unknown} rawUrl - the model-supplied URL value.
- * @param {Array<string>} allowlist - accepted hosts and wildcard patterns.
- * @returns {URL} the parsed URL.
- * @throws {HarnessError} when the value is missing or not a string, cannot be
- * parsed, uses a non-http(s) protocol, or its host is not allowlisted.
- * @function assertAllowedUrl
- * @category Tools
- */
 export function assertAllowedUrl(
   rawUrl: unknown,
   allowlist: readonly string[]
@@ -107,70 +190,144 @@ export function assertAllowedUrl(
   return url;
 }
 
-/**
- * @description Built-in `web_fetch` tool for allowlisted http(s) requests
- * @summary Validates the URL against the host allowlist, issues the request
- * with a timeout and the caller's abort signal, and returns status, content
- * type, and text body. The body is cut with `String#slice(0, maxBytes)` when
- * its UTF-8 size exceeds the limit, and the truncation is reported. An empty
- * allowlist makes every request fail.
- * @class WebFetchTool
- * @extends Tool
- * @category Tools
- * @example
- * ```typescript
- * const tool = new WebFetchTool({ allowlist: ["docs.example.com"] });
- * const output = await tool.execute({ url: "https://docs.example.com/api" }, context);
- * ```
- */
+export async function loadPackagedWebModule(): Promise<WebModuleLike> {
+  const specifier: string = "@decaf-ts/integrations";
+  let module: Record<string, unknown>;
+  try {
+    module = (await import(specifier)) as Record<string, unknown>;
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new HarnessError(
+      `failed to load the packaged web service from ${specifier}: ${detail}`,
+      "WebRegistryUnavailableError",
+      500
+    );
+  }
+  const Service = module.WebService;
+  const HttpProvider = module.HttpFetchProvider;
+  if (typeof Service !== "function") {
+    throw new HarnessError(
+      `${specifier} does not export the web service (WebService)`,
+      "WebRegistryUnavailableError",
+      500
+    );
+  }
+  if (typeof HttpProvider !== "function") {
+    throw new HarnessError(
+      `${specifier} does not export the HTTP fetch provider (HttpFetchProvider)`,
+      "WebRegistryUnavailableError",
+      500
+    );
+  }
+  return {
+    WebService: Service as WebModuleLike["WebService"],
+    HttpFetchProvider: HttpProvider as WebModuleLike["HttpFetchProvider"],
+    ...(typeof module.DeepSeekSearchProvider === "function"
+      ? {
+          DeepSeekSearchProvider:
+            module.DeepSeekSearchProvider as WebModuleLike["DeepSeekSearchProvider"],
+        }
+      : {}),
+  };
+}
+
+function isWebErrorLike(
+  value: unknown
+): value is { webCode: string; message: string } {
+  if (!(value instanceof Error)) return false;
+  const code = (value as { webCode?: unknown }).webCode;
+  return typeof code === "string" && code.length > 0;
+}
+
+export function translateWebError(error: unknown): unknown {
+  if (!isWebErrorLike(error)) return error;
+  return new HarnessError(error.message, error.webCode, 502);
+}
+
+export function renderWebFetchResult(result: WebFetchResultLike): ToolOutput {
+  const contentType = result.contentType ?? "unknown";
+  const lines = [
+    `url: ${result.url}`,
+    `status: ${result.statusCode}${
+      result.statusText ? ` ${result.statusText}` : ""
+    }`,
+    `content-type: ${contentType}`,
+    `body:\n${result.body.content}`,
+  ];
+  if (result.truncated) {
+    lines.push("body truncated at the configured byte limit");
+  }
+  return {
+    content: lines.join("\n"),
+    meta: {
+      url: result.url,
+      status: result.statusCode,
+      contentType: result.contentType ?? null,
+      truncated: result.truncated,
+    },
+  };
+}
+
 export class WebFetchTool extends Tool {
-  /**
-   * @description Tool name, `web_fetch`
-   */
   readonly name = "web_fetch";
 
-  /**
-   * @description Model-facing description of the fetch tool
-   */
   readonly description =
     "Fetch an allowlisted http(s) URL and return its status, content type and text body.";
 
-  /**
-   * @description JSON schema requiring `url` plus an optional `method`
-   */
   readonly parameters = WEB_FETCH_PARAMETERS;
 
-  private readonly allowlist: readonly string[];
+  readonly allowlist: readonly string[];
   private readonly timeoutMs: number;
   private readonly maxBytes: number;
+  private readonly service?: WebFetchServiceLike | WebFetchServiceFactory;
 
-  /**
-   * @description Create a fetch tool with a host policy and limits
-   * @param {WebFetchToolConfig} [config] - allowlist, timeout, and body limit;
-   * defaults are empty allowlist, 30 s, and 1 MiB.
-   */
   constructor(config: WebFetchToolConfig = {}) {
     super();
     this.allowlist = normalizeStringArray(config.allowlist ?? []);
     this.timeoutMs = config.timeoutMs ?? DEFAULT_WEB_FETCH_CONFIG.timeoutMs;
     this.maxBytes = config.maxBytes ?? DEFAULT_WEB_FETCH_CONFIG.maxBytes;
+    if (config.service !== undefined) this.service = config.service;
   }
 
-  /**
-   * @description Fetch an allowlisted URL and return its text response
-   * @summary `method` defaults to `GET` and is upper-cased. The request is
-   * aborted when the configured timeout elapses or the context signal fires;
-   * both surface as the same timeout failure. Response metadata includes the
-   * final URL, status, content type, and truncation flag.
-   * @param {Record<string, any>} args - required `url` and optional `method`.
-   * @param {ToolExecutionContext} context - carries the caller's abort signal.
-   * @returns {Promise<ToolOutput>} a formatted status/content-type/body report
-   * plus response metadata.
-   * @throws {HarnessError} when the URL is invalid or not allowlisted, or when
-   * the request times out or is cancelled (`ToolTimeoutError`, 504). Other
-   * network errors are rethrown unchanged.
-   */
   async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    const service = await this.resolveService();
+    if (service !== undefined) {
+      return this.executeViaService(service, args, context);
+    }
+    return this.executeLegacy(args, context);
+  }
+
+  private async resolveService(): Promise<WebFetchServiceLike | undefined> {
+    if (this.service === undefined) return undefined;
+    try {
+      return typeof this.service === "function"
+        ? await this.service()
+        : this.service;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async executeViaService(
+    service: WebFetchServiceLike,
+    args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    if (typeof args.url !== "string" || args.url.length === 0) {
+      throw new HarnessError("web_fetch requires a url string");
+    }
+    try {
+      const result = await service.fetch({ url: args.url }, context.signal);
+      return renderWebFetchResult(result);
+    } catch (error: unknown) {
+      throw translateWebError(error);
+    }
+  }
+
+  private async executeLegacy(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {

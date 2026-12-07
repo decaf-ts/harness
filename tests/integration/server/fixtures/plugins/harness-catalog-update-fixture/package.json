@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "harness-catalog-update-fixture",
-        "capabilities": ["panel"],
-        "entry": "./entry.mjs"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "harness-catalog-update-fixture",
+      "capabilities": [
+        "panel"
+      ],
+      "entry": "./entry.mjs"
     }
   }
 }

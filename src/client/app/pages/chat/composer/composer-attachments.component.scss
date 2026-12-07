@@ -1,0 +1,209 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.harness-composer-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.harness-composer-attachments__rail {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.harness-composer-attachments__card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  min-width: 12rem;
+  max-width: 20rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+
+.harness-composer-attachments__card[data-status="error"] {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.harness-composer-attachments__thumb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.harness-composer-attachments__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.harness-composer-attachments__thumb:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.harness-composer-attachments__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.harness-composer-attachments__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.harness-composer-attachments__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.82rem;
+}
+
+.harness-composer-attachments__meta {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 0.72rem;
+}
+
+.harness-composer-attachments__error {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.harness-composer-attachments__progress {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.2rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dsw-alias-border-l3);
+  overflow: hidden;
+}
+
+.harness-composer-attachments__bar {
+  display: block;
+  height: 100%;
+  background: var(--dsw-alias-state-business-primary);
+  transition: width 120ms linear;
+}
+
+.harness-composer-attachments__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.harness-composer-attachments__action:hover {
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.harness-composer-attachments__action--remove:hover {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.harness-composer-attachments__action:focus-visible,
+.harness-composer-attachments__thumb:focus-visible,
+.harness-composer-attachments__dialog:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.harness-composer-attachments__preview {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.harness-composer-attachments__backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent);
+}
+
+.harness-composer-attachments__dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: min(90vw, 44rem);
+  max-height: 85vh;
+  padding: 1rem;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-shadow-lg, 0 12px 32px rgb(0 0 0 / 24%));
+}
+
+.harness-composer-attachments__dialog-title {
+  margin: 0;
+  padding-right: 2rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.harness-composer-attachments__dialog-image {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+
+.harness-composer-attachments__dialog-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .harness-composer-attachments__bar {
+    transition: none;
+  }
+}

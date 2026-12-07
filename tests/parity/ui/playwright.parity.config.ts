@@ -26,6 +26,18 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL: BASE_URL,
     viewport: { width: 1440, height: 900 },
+    // Stabilize text rasterization so the repeat-run byte-identity gate is not
+    // defeated by sub-pixel anti-aliasing drift between capture processes. The
+    // `terminal` surface differed by 6/1296000 px (max channel delta 2) on a
+    // grayscale text edge only; disabling LCD sub-pixel text and sub-pixel font
+    // positioning keeps glyph coverage deterministic across runs.
+    launchOptions: {
+      args: [
+        "--disable-lcd-text",
+        "--disable-font-subpixel-positioning",
+        "--force-color-profile=srgb",
+      ],
+    },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },

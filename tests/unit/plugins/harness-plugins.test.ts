@@ -28,6 +28,10 @@ const FIXTURE_SECTION = "harness-plugins-fixture:section";
 
 interface FixtureOptions {
   manifest: "valid" | "missing" | "malformed";
+  version?: string;
+  toolName?: string;
+  sectionName?: string;
+  bundleFile?: string;
 }
 
 async function writePluginFixture(
@@ -36,17 +40,21 @@ async function writePluginFixture(
   options: FixtureOptions = { manifest: "valid" }
 ): Promise<string> {
   await mkdir(directory, { recursive: true });
+  const version = options.version ?? "1.0.0";
+  const toolName = options.toolName ?? FIXTURE_TOOL;
+  const sectionName = options.sectionName ?? FIXTURE_SECTION;
+  const bundleFile = options.bundleFile ?? "bundle.mjs";
   const manifest: Record<string, any> = {
     name,
-    version: "1.0.0",
+    version,
     private: true,
     type: "module",
   };
   if (options.manifest === "valid") {
-    manifest.decaf = { harness: { plugin: { bundles: ["./bundle.mjs"] } } };
+    manifest.decaf = { plugin: { bundles: [`./${bundleFile}`] } };
   }
   if (options.manifest === "malformed") {
-    manifest.decaf = { harness: { plugin: {} } };
+    manifest.decaf = { plugin: {} };
   }
   await writeFile(
     join(directory, "package.json"),
@@ -54,12 +62,12 @@ async function writePluginFixture(
     "utf8"
   );
   await writeFile(
-    join(directory, "bundle.mjs"),
+    join(directory, bundleFile),
     `export const bundles = [{
   name: "${name}-bundle",
   register(ctx) {
     ctx.effect(ctx.tools.register({
-      name: "${FIXTURE_TOOL}",
+      name: "${toolName}",
       description: "Fixture tool installed by a local harness plugin",
       parameters: { type: "object", properties: {}, additionalProperties: false },
       requiresApproval: false,
@@ -68,7 +76,7 @@ async function writePluginFixture(
       },
     }));
     ctx.effect(ctx.prompts.section({
-      name: "${FIXTURE_SECTION}",
+      name: "${sectionName}",
       order: -500,
       text: "HARNESS PLUGINS FIXTURE SECTION",
     }));
@@ -158,7 +166,121 @@ describe("harness_plugins: local install round-trip without a registry", () => {
     await expect(access(target)).rejects.toBeDefined();
   });
 
-  it("rejects a local package without the decaf.harness.plugin manifest and leaves no target or staging tree", async () => {
+  it("preserves an enabled plugin's active state across a successful update and unwinds the previous registration", async () => {
+    const name = "harness-update-fixture";
+    const source = join(base, "update-source");
+    const toolV1 = "harness_update_fixture_tool_v1";
+    const toolV2 = "harness_update_fixture_tool_v2";
+    const sectionV1 = "harness-update-fixture:v1";
+    const sectionV2 = "harness-update-fixture:v2";
+
+    await writePluginFixture(source, name, {
+      manifest: "valid",
+      version: "1.0.0",
+      toolName: toolV1,
+      sectionName: sectionV1,
+    });
+
+    const installed = await loader.install(source);
+    expect(installed.version).toBe("1.0.0");
+    expect(installed.enabled).toBe(false);
+
+    const enabled = await loader.enable(name);
+    expect(enabled.enabled).toBe(true);
+    expect(tools.has(toolV1)).toBe(true);
+    expect(tools.has(toolV2)).toBe(false);
+    expect(prompts.listSections().map((section) => section.name)).toContain(
+      sectionV1
+    );
+
+    await writePluginFixture(source, name, {
+      manifest: "valid",
+      version: "2.0.0",
+      toolName: toolV2,
+      sectionName: sectionV2,
+      bundleFile: "bundle.v2.mjs",
+    });
+
+    const updated = await loader.update(name);
+
+    expect(updated.name).toBe(name);
+    expect(updated.version).toBe("2.0.0");
+    expect(updated.enabled).toBe(true);
+    expect(tools.has(toolV1)).toBe(false);
+    expect(tools.has(toolV2)).toBe(true);
+    const sections = prompts.listSections().map((section) => section.name);
+    expect(sections).not.toContain(sectionV1);
+    expect(sections).toContain(sectionV2);
+
+    const status = (await loader.status()).find((entry) => entry.name === name);
+    expect(status?.version).toBe("2.0.0");
+    expect(status?.enabled).toBe(true);
+  });
+
+  it("loads the new bundle across an update that keeps the same entry filename (SAA-3100)", async () => {
+    const name = "harness-update-same-entry-fixture";
+    const source = join(base, "update-same-entry-source");
+    const toolV1 = "harness_update_same_entry_tool_v1";
+    const toolV2 = "harness_update_same_entry_tool_v2";
+    const sectionV1 = "harness-update-same-entry-fixture:v1";
+    const sectionV2 = "harness-update-same-entry-fixture:v2";
+
+    await writePluginFixture(source, name, {
+      manifest: "valid",
+      version: "1.0.0",
+      toolName: toolV1,
+      sectionName: sectionV1,
+    });
+
+    const installed = await loader.install(source);
+    expect(installed.version).toBe("1.0.0");
+    expect(installed.enabled).toBe(false);
+
+    const enabled = await loader.enable(name);
+    expect(enabled.enabled).toBe(true);
+    expect(tools.has(toolV1)).toBe(true);
+    expect(tools.has(toolV2)).toBe(false);
+    expect(prompts.listSections().map((section) => section.name)).toContain(
+      sectionV1
+    );
+
+    await writePluginFixture(source, name, {
+      manifest: "valid",
+      version: "2.0.0",
+      toolName: toolV2,
+      sectionName: sectionV2,
+    });
+
+    const updated = await loader.update(name);
+
+    expect(updated.name).toBe(name);
+    expect(updated.version).toBe("2.0.0");
+    expect(updated.enabled).toBe(true);
+    expect(tools.has(toolV1)).toBe(false);
+    expect(tools.has(toolV2)).toBe(true);
+    const sections = prompts.listSections().map((section) => section.name);
+    expect(sections).not.toContain(sectionV1);
+    expect(sections).toContain(sectionV2);
+
+    const status = (await loader.status()).find((entry) => entry.name === name);
+    expect(status?.version).toBe("2.0.0");
+    expect(status?.enabled).toBe(true);
+
+    await loader.disable(name);
+    expect(tools.has(toolV2)).toBe(false);
+    expect(prompts.listSections().map((section) => section.name)).not.toContain(
+      sectionV2
+    );
+
+    const reenabled = await loader.enable(name);
+    expect(reenabled.enabled).toBe(true);
+    expect(tools.has(toolV2)).toBe(true);
+    expect(prompts.listSections().map((section) => section.name)).toContain(
+      sectionV2
+    );
+  });
+
+  it("rejects a local package without the decaf.plugin manifest and leaves no target or staging tree", async () => {
     const source = await writePluginFixture(
       join(base, "invalid-source"),
       "harness-invalid-manifest",

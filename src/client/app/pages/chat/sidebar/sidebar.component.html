@@ -1,0 +1,57 @@
+<aside
+  class="harness-chat-sidebar"
+  role="complementary"
+  [attr.aria-label]="'harness.sidebar.title' | translateFallback: 'Workspace and files'"
+>
+  <header class="harness-chat-sidebar__header">
+    <h2 class="harness-chat-sidebar__title">
+      {{ 'harness.sidebar.title' | translateFallback: 'Workspace and files' }}
+    </h2>
+    <div class="harness-chat-sidebar__header-actions">
+      <button
+        type="button"
+        class="harness-chat-sidebar__icon-button"
+        [attr.aria-label]="'harness.sidebar.refresh' | translateFallback: 'Refresh workspaces'"
+        [attr.title]="'harness.sidebar.refresh' | translateFallback: 'Refresh workspaces'"
+        (click)="refresh()"
+      >⟳</button>
+      <button
+        type="button"
+        class="harness-chat-sidebar__icon-button"
+        [attr.aria-label]="'harness.sidebar.close' | translateFallback: 'Close sidebar'"
+        [attr.title]="'harness.sidebar.close' | translateFallback: 'Close sidebar'"
+        (click)="toggle()"
+      >×</button>
+    </div>
+  </header>
+
+  <div class="harness-chat-sidebar__workspace">
+    <ngx-harness-workspace-picker
+      [workspaces]="workspaces()"
+      [activeWorkspaceId]="activeWorkspaceId()"
+      [loading]="loading()"
+      [error]="error()"
+      (select)="selectWorkspace($event)"
+      (add)="requestAdd()"
+      (rename)="renameWorkspace($event)"
+      (remove)="removeWorkspace($event)"
+      (reorder)="reorderWorkspace($event)"
+    />
+  </div>
+
+  <div class="harness-chat-sidebar__files">
+    <ngx-harness-file-tree
+      [workspaceId]="activeWorkspaceId()"
+      [activeWorkspaceId]="activeWorkspaceId()"
+      [workspaceTitle]="activeWorkspace()?.title || 'Workspace'"
+      (insertMention)="onInsertMention($event)"
+    />
+  </div>
+
+  <ngx-harness-directory-picker
+    [open]="pickerOpen()"
+    [busy]="creating()"
+    (picked)="createFromPicker($event)"
+    (closed)="closePicker()"
+  />
+</aside>

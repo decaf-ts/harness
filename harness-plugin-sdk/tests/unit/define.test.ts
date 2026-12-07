@@ -40,12 +40,10 @@ class NotesLocale {}
 const manifest = {
   name: "@decaf-ts/notes",
   decaf: {
-    harness: {
-      plugin: {
-        apiVersion: 2,
-        id: "manifest.plugin",
-        capabilities: ["panels", "pages"],
-      },
+    plugin: {
+      apiVersion: 2,
+      id: "manifest.plugin",
+      capabilities: ["panels", "pages"],
     },
   },
 };

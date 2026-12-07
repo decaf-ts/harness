@@ -2,73 +2,147 @@
   <header class="harness-plugins-page__header">
     <h1 class="harness-plugins-page__title">{{ "harness.plugins.title" | translate }}</h1>
     <p class="harness-plugins-page__subtitle">{{ "harness.plugins.subtitle" | translate }}</p>
+    @if (status() === "ready" && hasPlugins()) {
+      <p class="harness-plugins-page__summary" aria-live="polite">
+        <span class="harness-plugins-page__count harness-plugins-page__count--active">
+          {{ activeCount() }} {{ "harness.plugins.summary.active" | translate }}
+        </span>
+        @if (inactiveCount() > 0) {
+          <span class="harness-plugins-page__count harness-plugins-page__count--inactive">
+            {{ inactiveCount() }} {{ "harness.plugins.summary.inactive" | translate }}
+          </span>
+        }
+        @if (errorCount() > 0) {
+          <span class="harness-plugins-page__count harness-plugins-page__count--error">
+            {{ errorCount() }} {{ "harness.plugins.summary.error" | translate }}
+          </span>
+        }
+      </p>
+    }
   </header>
 
-  @if (status() === "error") {
-    <p class="harness-plugins-page__error" role="alert">
-      {{ "harness.plugins.errorMessage" | translate }}
+  @if (status() === "loading") {
+    <p class="harness-plugins-page__status" role="status">
+      {{ "harness.plugins.loading" | translate }}
+    </p>
+  } @else if (status() === "error") {
+    <div class="harness-plugins-page__error" role="alert">
+      <span>{{ "harness.plugins.errorMessage" | translate }}</span>
+      <button
+        type="button"
+        class="harness-plugins-page__retry"
+        (click)="refresh()"
+      >
+        {{ "harness.plugins.retry" | translate }}
+      </button>
+    </div>
+  }
+
+  @if (lastMessage()) {
+    <p class="harness-plugins-page__live" role="status" aria-live="polite">
+      {{ lastMessage() | translate }}
     </p>
   }
 
-  <div class="harness-plugins-page__grid">
-    @for (plugin of plugins(); track plugin.id) {
-      <article class="harness-card">
-        <ngx-decaf-model-renderer [model]="plugin" />
-        <div class="harness-card__actions">
-          <button
-            type="button"
-            class="harness-card__button"
-            [disabled]="busy() === plugin.id"
-            (click)="toggle(plugin)"
-          >
-            {{
-              (plugin.state === "active"
-                ? "harness.plugins.disable"
-                : "harness.plugins.enable") | translate
-            }}
-          </button>
-        </div>
-      </article>
-    } @empty {
-      <p class="harness-plugins-page__empty">{{ "harness.plugins.empty" | translate }}</p>
-    }
-  </div>
+  @if (status() === "ready") {
+    <div class="harness-plugins-page__grid">
+      @for (plugin of plugins(); track plugin.id) {
+        <article
+          class="harness-card"
+          [class.harness-card--error]="plugin.state === 'error'"
+          [attr.data-plugin-state]="plugin.state"
+        >
+          <header class="harness-card__header">
+            <span
+              class="harness-card__state harness-card__state--{{ plugin.state }}"
+              [attr.data-state]="plugin.state"
+            >
+              {{ ("harness.plugins.state." + plugin.state) | translate }}
+            </span>
+          </header>
+          @if (plugin.error) {
+            <p class="harness-card__error" role="alert">{{ plugin.error }}</p>
+          }
+          <ngx-decaf-model-renderer [model]="plugin" />
+          <div class="harness-card__actions">
+            <button
+              type="button"
+              class="harness-card__button"
+              [disabled]="busy() === plugin.id"
+              [attr.aria-busy]="busy() === plugin.id"
+              [attr.aria-label]="
+                ((plugin.state === 'active'
+                  ? 'harness.plugins.disable'
+                  : 'harness.plugins.enable'
+                ) | translate) +
+                ' ' +
+                plugin.name
+              "
+              (click)="toggle(plugin)"
+            >
+              {{
+                (plugin.state === "active"
+                  ? "harness.plugins.disable"
+                  : "harness.plugins.enable") | translate
+              }}
+            </button>
+          </div>
+        </article>
+      } @empty {
+        <p class="harness-plugins-page__empty">{{ "harness.plugins.empty" | translate }}</p>
+      }
+    </div>
 
-  <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
-    <h2 class="harness-plugins-page__title">{{ "harness.plugins.config.title" | translate }}</h2>
-    <p class="harness-plugins-page__subtitle">{{ "harness.plugins.config.subtitle" | translate }}</p>
-  </header>
+    <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
+      <h2 class="harness-plugins-page__title">{{ "harness.plugins.config.title" | translate }}</h2>
+      <p class="harness-plugins-page__subtitle">{{ "harness.plugins.config.subtitle" | translate }}</p>
+    </header>
 
-  <div class="harness-plugins-page__grid">
-    @if (filesSettings(); as filesModel) {
-      <article class="harness-card harness-card--config">
-        <h3 class="harness-card__title">{{ "harness.plugins.config.filesTitle" | translate }}</h3>
-        <ngx-decaf-model-renderer [model]="filesModel" />
-      </article>
-    }
-    @if (workflowPreferences(); as workflowModel) {
-      <article class="harness-card harness-card--config">
-        <h3 class="harness-card__title">{{ "harness.plugins.config.workflowTitle" | translate }}</h3>
-        <ngx-decaf-model-renderer [model]="workflowModel" />
-      </article>
-    }
-    @if (!filesSettings() && !workflowPreferences()) {
-      <p class="harness-plugins-page__empty">{{ "harness.plugins.config.empty" | translate }}</p>
-    }
-  </div>
+    <div class="harness-plugins-page__grid">
+      @if (filesSettings(); as filesModel) {
+        <article class="harness-card harness-card--config">
+          <h3 class="harness-card__title">{{ "harness.plugins.config.filesTitle" | translate }}</h3>
+          <ngx-decaf-model-renderer [model]="filesModel" />
+        </article>
+      }
+      @if (workflowPreferences(); as workflowModel) {
+        <article class="harness-card harness-card--config">
+          <h3 class="harness-card__title">{{ "harness.plugins.config.workflowTitle" | translate }}</h3>
+          <ngx-decaf-model-renderer [model]="workflowModel" />
+        </article>
+      }
+      @if (creatorModel(); as creator) {
+        <article class="harness-card harness-card--config harness-card--creator">
+          <h3 class="harness-card__title">{{ "harness.creator.title" | translate }}</h3>
+          <p class="harness-card__hint">{{ "harness.creator.subtitle" | translate }}</p>
+          <ngx-harness-creator-unlock
+            [model]="creator"
+            [state]="creatorState()"
+            [busy]="creatorBusy()"
+            [error]="creatorError()"
+            (unlockRequest)="unlockCreator($event)"
+            (lockRequest)="lockCreator()"
+          />
+        </article>
+      }
+      @if (!filesSettings() && !workflowPreferences() && !creatorModel()) {
+        <p class="harness-plugins-page__empty">{{ "harness.plugins.config.empty" | translate }}</p>
+      }
+    </div>
 
-  <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
-    <h2 class="harness-plugins-page__title">{{ "harness.skills.title" | translate }}</h2>
-    <p class="harness-plugins-page__subtitle">{{ "harness.skills.subtitle" | translate }}</p>
-  </header>
+    <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
+      <h2 class="harness-plugins-page__title">{{ "harness.skills.title" | translate }}</h2>
+      <p class="harness-plugins-page__subtitle">{{ "harness.skills.subtitle" | translate }}</p>
+    </header>
 
-  <div class="harness-plugins-page__grid">
-    @for (skill of skills(); track skill.id) {
-      <article class="harness-card">
-        <ngx-decaf-model-renderer [model]="skill" />
-      </article>
-    } @empty {
-      <p class="harness-plugins-page__empty">{{ "harness.skills.empty" | translate }}</p>
-    }
-  </div>
+    <div class="harness-plugins-page__grid">
+      @for (skill of skills(); track skill.id) {
+        <article class="harness-card">
+          <ngx-decaf-model-renderer [model]="skill" />
+        </article>
+      } @empty {
+        <p class="harness-plugins-page__empty">{{ "harness.skills.empty" | translate }}</p>
+      }
+    </div>
+  }
 </section>

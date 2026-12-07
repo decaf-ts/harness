@@ -74,6 +74,7 @@ export interface ToolPipelineContext {
   tool: ToolDefinition;
   sessionId?: string;
   decision?: ToolGuardDecision;
+  deadline?: ToolDeadline;
 }
 
 /**
@@ -87,6 +88,43 @@ export interface ToolPostExecutionContext {
   call: ToolCall;
   tool: ToolDefinition;
   result: ToolResult;
+  /**
+   * Owning session, when the caller supplies it. The registry does not set this
+   * today, so a listener must be able to attribute the call another way.
+   */
+  sessionId?: string;
+}
+
+/**
+ * @description Structural contract for a tool-result pruner used by the post-execute hook
+ * @summary Kept structural so `pipeline.ts` never imports the pruner service and
+ * stays free of a runtime cycle. A pruner decides internally whether the owning
+ * session currently qualifies for pruning.
+ * @interface ToolResultPrunerHook
+ * @category Tools
+ */
+export interface ToolResultPrunerHook {
+  pruneOnPostExecute(
+    payload: ToolPostExecutionContext,
+    ...args: any[]
+  ): Promise<ToolPostExecutionContext>;
+}
+
+/**
+ * @description Build the `tools/post-execute` listener that prunes oversized results
+ * @summary Delegates the trigger decision and any content rewrite to the pruner.
+ * The listener is synchronous with respect to ordering: the serial channel
+ * awaits it before the registry persists the result, so the durable
+ * `tool/result` event carries the pruned text and the retained original meta.
+ * @param {ToolResultPrunerHook} pruner - the pruner service.
+ * @returns {EventHandler<ToolPostExecutionContext>} an async serial handler.
+ * @function createToolResultPrunerListener
+ * @category Tools
+ */
+export function createToolResultPrunerListener(
+  pruner: ToolResultPrunerHook
+): EventHandler<ToolPostExecutionContext> {
+  return async (payload) => pruner.pruneOnPostExecute(payload);
 }
 
 /**
@@ -253,4 +291,249 @@ export function deniedToolResult(
     error,
     durationMs: 0,
   };
+}
+
+/**
+ * @description Structured error code attached when a tool deadline expires
+ * @const TOOL_TIMEOUT_CODE
+ * @category Tools
+ */
+export const TOOL_TIMEOUT_CODE = "TOOL_TIMEOUT";
+
+/**
+ * @description Structural view of the integrations timeout primitive
+ * @summary Kept structural so the harness does not link the package at module
+ * load time and tests can inject the local source build.
+ * @interface ToolTimeoutPrimitive
+ * @category Tools
+ */
+export interface ToolTimeoutPrimitive {
+  readonly MAX_TIMER_DELAY_MS: number;
+  clampTimeout(
+    requested: number | undefined,
+    def: number,
+    max: number,
+    name?: string
+  ): number;
+  deadline(
+    upstream: AbortSignal | undefined,
+    timeoutMs: number,
+    code: string
+  ): { signal: AbortSignal; dispose(): void };
+  timeoutOf(
+    x: AbortSignal | { reason?: unknown },
+    code?: string
+  ): { code: string; timeoutMs: number } | undefined;
+}
+
+/**
+ * @description Loader for the integrations timeout primitive
+ * @typedef ToolTimeoutPrimitiveLoader
+ * @category Tools
+ */
+export type ToolTimeoutPrimitiveLoader = () => Promise<
+  ToolTimeoutPrimitive | undefined
+>;
+
+/**
+ * @description Armed deadline attached to one tool call
+ * @interface ToolDeadline
+ * @category Tools
+ */
+export interface ToolDeadline {
+  readonly timeoutMs: number;
+  readonly code: string;
+  readonly signal: AbortSignal;
+  timedOut(): boolean;
+  dispose(): void;
+}
+
+/**
+ * @description Request resolved by a {@link ToolDeadlineResolver}
+ * @interface ToolDeadlineRequest
+ * @category Tools
+ */
+export interface ToolDeadlineRequest {
+  tool: ToolDefinition;
+  call: ToolCall;
+  sessionId?: string;
+}
+
+/**
+ * @description Resolve the timeout budget for one pending tool call
+ * @summary Returning `undefined` or a non-positive number leaves the call
+ * without a deadline. Values are clamped to the policy maximum by the pipeline.
+ * @typedef ToolDeadlineResolver
+ * @category Tools
+ */
+export type ToolDeadlineResolver = (
+  request: ToolDeadlineRequest
+) => number | undefined;
+
+/**
+ * @description Configuration for the pre-execute deadline hook
+ * @interface ToolDeadlinePolicy
+ * @category Tools
+ */
+export interface ToolDeadlinePolicy {
+  resolve: ToolDeadlineResolver;
+  code?: string;
+  maxTimeoutMs?: number;
+  timeoutPrimitive?: ToolTimeoutPrimitive;
+  onTimeout?: (deadline: ToolDeadline, payload: ToolPipelineContext) => void;
+}
+
+/**
+ * @description Pre-execute and post-execute handlers that enforce tool deadlines
+ * @interface ToolDeadlineHooks
+ * @category Tools
+ */
+export interface ToolDeadlineHooks {
+  preExecute: EventHandler<ToolPipelineContext>;
+  postExecute: EventHandler<ToolPostExecutionContext>;
+}
+
+let primitiveLoader: ToolTimeoutPrimitiveLoader | undefined;
+let loadedPrimitive: Promise<ToolTimeoutPrimitive | undefined> | undefined;
+
+/**
+ * @description Replace the loader used to resolve the timeout primitive
+ * @summary Tests inject the local `@decaf-ts/integrations` source build here so
+ * the harness does not require a released package to exercise deadlines.
+ * @param {ToolTimeoutPrimitiveLoader} [loader] - the loader, or undefined to reset.
+ * @returns {void}
+ * @function setToolTimeoutPrimitiveLoader
+ * @category Tools
+ */
+export function setToolTimeoutPrimitiveLoader(
+  loader?: ToolTimeoutPrimitiveLoader
+): void {
+  primitiveLoader = loader;
+  loadedPrimitive = undefined;
+}
+
+async function defaultToolTimeoutPrimitiveLoader(): Promise<
+  ToolTimeoutPrimitive | undefined
+> {
+  const specifier: string = "@decaf-ts/integrations";
+  const module = (await import(specifier)) as Record<string, unknown>;
+  if (
+    typeof module.deadline !== "function" ||
+    typeof module.clampTimeout !== "function" ||
+    typeof module.timeoutOf !== "function"
+  ) {
+    return undefined;
+  }
+  return module as unknown as ToolTimeoutPrimitive;
+}
+
+async function loadToolTimeoutPrimitive(): Promise<
+  ToolTimeoutPrimitive | undefined
+> {
+  if (!loadedPrimitive) {
+    const loader = primitiveLoader ?? defaultToolTimeoutPrimitiveLoader;
+    loadedPrimitive = loader().catch(() => undefined);
+  }
+  return loadedPrimitive;
+}
+
+/**
+ * @description Build the pre-execute deadline and post-execute mapping handlers
+ * @summary The pre-execute handler arms the integrations deadline primitive and
+ * mutates the pipeline payload in place, returning `undefined` so the bail
+ * channel keeps processing guards. The registry fuses the deadline signal into
+ * the tool execution context, so expiry aborts the tool's process through the
+ * managed subprocess seam. The post-execute handler replaces the outcome with a
+ * structured `TOOL_TIMEOUT` error and disposes the timer.
+ * @param {ToolDeadlinePolicy} policy - the per-tool deadline policy.
+ * @returns {ToolDeadlineHooks} the pre- and post-execute handlers.
+ * @function createToolDeadlineHooks
+ * @category Tools
+ */
+export function createToolDeadlineHooks(
+  policy: ToolDeadlinePolicy
+): ToolDeadlineHooks {
+  const code = policy.code ?? TOOL_TIMEOUT_CODE;
+  const armed = new Map<string, ToolDeadline>();
+
+  const preExecute: EventHandler<ToolPipelineContext> = async (payload) => {
+    const callId = payload?.call?.id;
+    if (!callId) return;
+    const requested = policy.resolve({
+      tool: payload.tool,
+      call: payload.call,
+      sessionId: payload.sessionId,
+    });
+    if (
+      requested === undefined ||
+      !Number.isFinite(requested) ||
+      requested <= 0
+    ) {
+      return;
+    }
+    const primitive =
+      policy.timeoutPrimitive ?? (await loadToolTimeoutPrimitive());
+    if (!primitive) return;
+    const max = policy.maxTimeoutMs ?? primitive.MAX_TIMER_DELAY_MS;
+    const timeoutMs = primitive.clampTimeout(requested, requested, max);
+    const timer = primitive.deadline(undefined, timeoutMs, code);
+    const deadline: ToolDeadline = {
+      timeoutMs,
+      code,
+      signal: timer.signal,
+      timedOut: () => primitive.timeoutOf(timer.signal, code) !== undefined,
+      dispose: () => timer.dispose(),
+    };
+    armed.set(callId, deadline);
+    if (policy.onTimeout) {
+      timer.signal.addEventListener(
+        "abort",
+        () => {
+          if (primitive.timeoutOf(timer.signal, code) !== undefined) {
+            policy.onTimeout?.(deadline, payload);
+          }
+        },
+        { once: true }
+      );
+    }
+    payload.deadline = deadline;
+    return;
+  };
+
+  const postExecute: EventHandler<ToolPostExecutionContext> = async (
+    payload
+  ) => {
+    const callId = payload?.call?.id;
+    const deadline = callId ? armed.get(callId) : undefined;
+    if (!deadline) return payload;
+    if (callId) armed.delete(callId);
+    try {
+      if (!deadline.timedOut()) return payload;
+      const message = `tool call timed out after ${deadline.timeoutMs}ms`;
+      return {
+        ...payload,
+        result: {
+          callId: payload.result.callId,
+          name: payload.result.name,
+          content: `Error: ${message}`,
+          isError: true,
+          error: {
+            name: "ToolTimeoutError",
+            code: deadline.code,
+            message,
+          },
+          meta: {
+            ...(payload.result.meta ?? {}),
+            timeoutMs: deadline.timeoutMs,
+            timedOut: true,
+          },
+          durationMs: payload.result.durationMs,
+        },
+      };
+    } finally {
+      deadline.dispose();
+    }
+  };
+
+  return { preExecute, postExecute };
 }

@@ -1,0 +1,157 @@
+<section
+  class="harness-deliverables"
+  [attr.aria-label]="'harness.composer.deliverables.label' | translateFallback: 'Deliverables'"
+>
+  <header class="harness-deliverables__header">
+    <h2 class="harness-deliverables__title">
+      {{ "harness.composer.deliverables.heading" | translateFallback: "Deliverables" }}
+    </h2>
+    <button
+      type="button"
+      class="harness-deliverables__action"
+      data-action="refresh"
+      [disabled]="state().loading"
+      [attr.aria-label]="'harness.composer.deliverables.refresh' | translateFallback: 'Refresh deliverables'"
+      [attr.title]="'harness.composer.deliverables.refresh' | translateFallback: 'Refresh deliverables'"
+      (click)="refresh()"
+    >
+      <ngx-decaf-chat-icon name="refresh" [size]="14" />
+    </button>
+  </header>
+
+  @if (state().error) {
+    <p class="harness-deliverables__error" role="alert">
+      <span>{{ state().error }}</span>
+      <button
+        type="button"
+        class="harness-deliverables__action"
+        [attr.aria-label]="'harness.composer.deliverables.retryLoad' | translateFallback: 'Retry loading deliverables'"
+        (click)="refresh()"
+      >
+        {{ "harness.composer.deliverables.retry" | translateFallback: "Retry" }}
+      </button>
+    </p>
+  } @else if (state().loading) {
+    <p class="harness-deliverables__status" role="status">
+      {{ "harness.composer.deliverables.loading" | translateFallback: "Loading deliverables…" }}
+    </p>
+  } @else if (state().items.length === 0) {
+    <p class="harness-deliverables__empty">
+      {{ "harness.composer.deliverables.empty" | translateFallback: "No deliverables for this session yet." }}
+    </p>
+  } @else {
+    <ul
+      class="harness-deliverables__list"
+      role="list"
+      [attr.aria-label]="'harness.composer.deliverables.list' | translateFallback: 'Session deliverables'"
+    >
+      @for (item of state().items; track item.id) {
+        <li class="harness-deliverables__item" [attr.data-status]="item.status">
+          <button
+            type="button"
+            class="harness-deliverables__open"
+            data-action="open"
+            [attr.aria-label]="('harness.composer.deliverables.open' | translateFallback: 'Open') + ' ' + fileName(item)"
+            (click)="open(item)"
+          >
+            <span class="harness-deliverables__icon" aria-hidden="true">
+              <ngx-decaf-chat-icon name="file" [size]="18" />
+            </span>
+            <span class="harness-deliverables__body">
+              <span class="harness-deliverables__name">{{ item.title || fileName(item) }}</span>
+              <span class="harness-deliverables__path">{{ item.path }}</span>
+            </span>
+            <span class="harness-deliverables__status" [attr.data-status]="item.status">
+              {{ statusKey(item) | translateFallback: statusLabel(item) }}
+            </span>
+            @if (sizeLabel(item); as size) {
+              <span class="harness-deliverables__size">{{ size }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (state().open; as opened) {
+    <div class="harness-deliverables__preview" (keydown.escape)="close()">
+      <div
+        class="harness-deliverables__backdrop"
+        aria-hidden="true"
+        (click)="close()"
+      ></div>
+      <div
+        #previewDialog
+        class="harness-deliverables__dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="dialogTitleId"
+        tabindex="-1"
+      >
+        <h3 class="harness-deliverables__dialog-title" [id]="dialogTitleId">
+          {{ opened.item.title || fileName(opened.item) }}
+        </h3>
+        <button
+          type="button"
+          class="harness-deliverables__action harness-deliverables__dialog-close"
+          [attr.aria-label]="'harness.composer.deliverables.closePreview' | translateFallback: 'Close preview'"
+          (click)="close()"
+        >
+          <ngx-decaf-chat-icon name="x" [size]="16" />
+        </button>
+
+        <dl class="harness-deliverables__meta">
+          <div>
+            <dt>{{ "harness.composer.deliverables.path" | translateFallback: "Path" }}</dt>
+            <dd>{{ opened.item.path }}</dd>
+          </div>
+          <div>
+            <dt>{{ "harness.composer.deliverables.type" | translateFallback: "Type" }}</dt>
+            <dd>{{ opened.item.mimeType || ("harness.composer.deliverables.file" | translateFallback: "File") }}</dd>
+          </div>
+          <div>
+            <dt>{{ "harness.composer.deliverables.status.label" | translateFallback: "Status" }}</dt>
+            <dd>{{ statusKey(opened.item) | translateFallback: statusLabel(opened.item) }}</dd>
+          </div>
+          @if (sizeLabel(opened.item); as size) {
+            <div>
+              <dt>{{ "harness.composer.deliverables.size" | translateFallback: "Size" }}</dt>
+              <dd>{{ size }}</dd>
+            </div>
+          }
+          <div>
+            <dt>{{ "harness.composer.deliverables.reference" | translateFallback: "Reference" }}</dt>
+            <dd>{{ opened.item.reference }}</dd>
+          </div>
+        </dl>
+
+        @if (opened.loading) {
+          <p class="harness-deliverables__status" role="status">
+            {{ "harness.composer.deliverables.loadingPreview" | translateFallback: "Loading preview…" }}
+          </p>
+        } @else if (opened.error) {
+          <p class="harness-deliverables__error" role="alert">
+            <span>{{ opened.error }}</span>
+            <button
+              type="button"
+              class="harness-deliverables__action"
+              [attr.aria-label]="'harness.composer.deliverables.retryPreview' | translateFallback: 'Retry preview'"
+              (click)="retryOpen()"
+            >
+              {{ "harness.composer.deliverables.retry" | translateFallback: "Retry" }}
+            </button>
+          </p>
+        } @else if (opened.text) {
+          <pre
+            class="harness-deliverables__text"
+            [attr.aria-label]="'harness.composer.deliverables.preview' | translateFallback: 'Deliverable preview'"
+          >{{ opened.text }}</pre>
+        } @else {
+          <p class="harness-deliverables__hint">
+            {{ "harness.composer.deliverables.noPreview" | translateFallback: "No inline preview is available. The file is in your workspace." }}
+          </p>
+        }
+      </div>
+    </div>
+  }
+</section>

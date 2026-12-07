@@ -1,0 +1,103 @@
+@if (open()) {
+  <div class="harness-directory-picker__backdrop" (click)="cancel()"></div>
+  <section
+    class="harness-directory-picker"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="titleId"
+    (keydown)="onKeydown($event)"
+  >
+    <header class="harness-directory-picker__header">
+      <h2 class="harness-directory-picker__title" [id]="titleId">
+        {{ 'harness.directory.title' | translateFallback: 'Choose a workspace folder' }}
+      </h2>
+      <button
+        type="button"
+        class="harness-directory-picker__close"
+        [attr.aria-label]="'harness.directory.close' | translateFallback: 'Close folder picker'"
+        (click)="cancel()"
+      >×</button>
+    </header>
+
+    <div class="harness-directory-picker__path" role="status" [attr.title]="path()">
+      <button
+        type="button"
+        class="harness-directory-picker__up"
+        [disabled]="!hasParent() || loading()"
+        [attr.aria-label]="'harness.directory.up' | translateFallback: 'Parent folder'"
+        (click)="goUp()"
+      >↑</button>
+      <span class="harness-directory-picker__path-value">{{ path() || '…' }}</span>
+    </div>
+
+    @if (loading()) {
+      <p class="harness-directory-picker__status" role="status">
+        {{ 'harness.directory.loading' | translateFallback: 'Loading folders…' }}
+      </p>
+    }
+
+    @if (error(); as message) {
+      <p class="harness-directory-picker__error" role="alert">{{ message }}</p>
+    }
+
+    <ul
+      class="harness-directory-picker__list"
+      [attr.aria-label]="'harness.directory.folders' | translateFallback: 'Folders'"
+    >
+      @for (entry of entries(); track entry.name) {
+        <li class="harness-directory-picker__item">
+          <button
+            type="button"
+            class="harness-directory-picker__folder"
+            [disabled]="loading()"
+            (click)="enter(entry)"
+          >
+            <span class="harness-directory-picker__folder-icon" aria-hidden="true">▸</span>
+            <span class="harness-directory-picker__folder-name">{{ entry.name }}</span>
+          </button>
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <li class="harness-directory-picker__empty">
+            {{ 'harness.directory.empty' | translateFallback: 'No sub-folders' }}
+          </li>
+        }
+      }
+    </ul>
+
+    <div class="harness-directory-picker__create">
+      <input
+        type="text"
+        class="harness-directory-picker__create-input"
+        [value]="newFolderName()"
+        [attr.placeholder]="'harness.directory.newFolder' | translateFallback: 'New folder name'"
+        [attr.aria-label]="'harness.directory.newFolder' | translateFallback: 'New folder name'"
+        (input)="onFolderName($event)"
+        (keydown.enter)="createFolder()"
+      />
+      <button
+        type="button"
+        class="harness-directory-picker__create-button"
+        [disabled]="creating() || newFolderName().trim().length === 0"
+        (click)="createFolder()"
+      >{{ 'harness.directory.create' | translateFallback: 'Create' }}</button>
+    </div>
+
+    <footer class="harness-directory-picker__footer">
+      <span class="harness-directory-picker__current">{{ baseName }}</span>
+      <div class="harness-directory-picker__actions">
+        <button
+          type="button"
+          class="harness-directory-picker__button"
+          (click)="cancel()"
+        >{{ 'harness.directory.cancel' | translateFallback: 'Cancel' }}</button>
+        <button
+          type="button"
+          class="harness-directory-picker__button harness-directory-picker__button--primary"
+          [disabled]="busy() || loading() || path().length === 0"
+          (click)="choose()"
+        >{{ 'harness.directory.use' | translateFallback: 'Use this folder' }}</button>
+      </div>
+    </footer>
+  </section>
+}

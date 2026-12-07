@@ -10,7 +10,7 @@ audit-required capability surface of upstream `@liustack/modlens` 3.27.6
 into typed vision evidence (summary, OCR, layout regions, semantics, visual
 clues, uncertainty) through inline API providers or agent CLIs, plus the
 bundled `modlens` skill. Loaded through `PluginLoaderService` from the v2
-`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "modlens"`,
+`decaf.plugin` manifest (`apiVersion: 2`, `id: "modlens"`,
 `entry: "./lib/esm/index.js"`) and only when the package name is in the plugin
 allowlist.
 

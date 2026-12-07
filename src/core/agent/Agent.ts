@@ -107,6 +107,13 @@ export interface AgentOptions {
    * @type {AgentModelSelection}
    */
   model?: AgentModelSelection;
+  /**
+   * @description Optional default selection used when no explicit model is set
+   * @summary This is the per-agent default-model metadata. Resolution order is
+   * owned by `AgentDefaultModelRegistry`; the agent only carries the value.
+   * @type {AgentModelSelection}
+   */
+  defaultModel?: AgentModelSelection;
 }
 
 /**
@@ -153,6 +160,11 @@ export class Agent {
    */
   model?: AgentModelSelection;
   /**
+   * @description Per-agent default selection used when {@link Agent.model} is absent
+   * @type {AgentModelSelection}
+   */
+  defaultModel?: AgentModelSelection;
+  /**
    * @description Message of the last failure, set only while `status` is `error`
    * @type {string}
    */
@@ -170,6 +182,19 @@ export class Agent {
     this.id = options.id ?? `agent-${options.sessionId}`;
     this.sessionId = options.sessionId;
     this.model = options.model;
+    this.defaultModel = options.defaultModel;
+  }
+
+  /**
+   * @description The selection to use when no explicit model is bound
+   * @summary Returns the agent's explicit {@link Agent.model} when present,
+   * otherwise the per-agent {@link Agent.defaultModel}. Callers resolve global
+   * defaults and provider fallbacks through `AgentDefaultModelRegistry`.
+   * @return {AgentModelSelection | undefined} the effective agent-level selection.
+   * @method
+   */
+  get effectiveModel(): AgentModelSelection | undefined {
+    return this.model ?? this.defaultModel;
   }
 
   /**

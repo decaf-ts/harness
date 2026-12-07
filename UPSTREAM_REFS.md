@@ -63,18 +63,18 @@ the harness change that reconciles it (see
 ### `upstream/plugins/workflow`
 
 - **Origin:** https://github.com/l246804/dsh-pstack
-- **Pinned commit:** `dbf27e87bc382b448c790f09cb0a90627cc9db9f`
-- **HEAD subject:** docs(adr): 记录采用上游 domain-modeling 的取舍
-  (2026-12-02) — `dsh-pstack@0.6.0-rc.2`
+- **Pinned commit:** `a8a7311fde746b8732a55e1d3ae54bac639c4342`
+- **HEAD subject:** feat: 新增手动技能入口与上游覆盖检查 (#86)
+  (2026-12-04) — `dsh-pstack@0.6.0-rc.2`
 - **Port status:** ported → `plugins/workflow/`
   (`@decaf-ts/harness-workflow`); parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/terminal`
 
 - **Origin:** https://github.com/ccch1mneyyy/dsh-TUI
-- **Pinned commit:** `f3f7e7ce5fda70cd3c61e3f37c65885297aa518e`
-- **HEAD subject:** fix(input): enable extended keys for stable VS Code (#1980)
-  (2026-12-02) — `@deepseek-harness-tui/dsh-tui@0.20.2`
+- **Pinned commit:** `4c1ecee7ac70ec2328b476d431b45ee59e1597aa`
+- **HEAD subject:** docs(readme): render Kitty maid portraits and Apple-style studio showcase
+  (2026-12-05) — `@deepseek-harness-tui/dsh-tui@0.20.2`
 - **Port status:** ported → `plugins/terminal/`
   (`@decaf-ts/harness-terminal`); parity map in `PARITY.md` §4.1.
 
@@ -96,6 +96,27 @@ the harness change that reconciles it (see
   parity map in `PARITY.md` §4.1.
 
 ## Refresh record
+
+### 2026-12-05 — SAA-2469 (Phase 0.6 / P0-07)
+
+Every pin was re-resolved with `git -C upstream/<repo> rev-parse HEAD` at
+execution time and every tree reported clean (`git -C upstream/<repo> status
+--porcelain` empty for all eight). Six pins matched the manifest; two trees had
+drifted past their recorded pin and were re-pinned. This is a refs/manifest
+record only — no file under `upstream/**` was touched.
+
+| Repository | Manifest pin before | Actual HEAD (new pin) | Ahead | State |
+|:--|:--|:--|:--|:--|
+| `upstream/plugins/terminal` | `f3f7e7ce5fda70cd3c61e3f37c65885297aa518e` | `4c1ecee7ac70ec2328b476d431b45ee59e1597aa` | 72 commits | clean |
+| `upstream/plugins/workflow` | `dbf27e87bc382b448c790f09cb0a90627cc9db9f` | `a8a7311fde746b8732a55e1d3ae54bac639c4342` | 10 commits | clean |
+
+`upstream/deepseek` (`841f76d3`) and
+`upstream/plugins/{sidebar,memory,gen-ui,modlens,files}` were unchanged and
+clean. Dated drift evidence, the delta diffstat, and the port-relevance
+classification are archived in
+`workdocs/parity/2026-12-05-upstream-refresh-terminal-workflow.md`; the per-repo
+outcome is in `PARITY.md` §7. Both moved deltas touch only dropped/host surface
+or client/skill/docs content, so no decaf source change was needed.
 
 ### 2026-12-02 — SAA-2194 (parent SAA-2192 W1+W3)
 
@@ -126,6 +147,27 @@ the dropped attachment-id branch, host catalog re-sweep, and launcher pin);
 `gen-ui` carried five existing-capability fixes that were reconciled in
 `plugins/gen-ui/`; `sidebar` remains vendored-not-ported and only its pin
 moved.
+
+## Per-phase refresh gate
+
+This manifest is not only updated when someone happens to touch the port:
+**every delivery-phase exit re-runs it.** Before a phase can be marked done,
+the owner must, in order:
+
+1. Re-read all eight pins (`git -C upstream/<path> rev-parse HEAD`) and diff
+   them against the [Pins](#pins) section.
+2. If any pin moved, diff the delta (`git -C upstream/<path> log --oneline
+   <old>..<new>` and `git diff --stat <old>..<new>`), classify each change
+   against the ported surface in `PARITY.md` §4.1, and reconcile any
+   ported-capability change.
+3. Re-run the parity gates (`npm run parity:all`, or the scoped `parity:*`
+   gate for the affected plugin) plus the plugin build/tests.
+4. Record a dated entry under [Refresh record](#refresh-record) (old → new pin,
+   commit count, clean state, outcome), mirror it in `PARITY.md` §7, and archive
+   the raw evidence under `workdocs/parity/`.
+5. Only then re-pin this file to the actual HEADs.
+
+A phase exit with a moved pin and no dated refresh entry is incomplete.
 
 ## Refresh procedure
 

@@ -35,6 +35,13 @@ export interface FilesEnvironmentShape {
       /** Whether the `/files` controller is registered. */
       enabled: boolean;
     };
+    /** Host open-path settings. */
+    open: {
+      /** Whether `POST /files/open` is available. */
+      enabled: boolean;
+      /** When true, validates and returns a receipt without launching a process. */
+      dryRun: boolean;
+    };
   };
 }
 
@@ -69,6 +76,10 @@ export const FilesEnvironment = Environment.accumulate<FilesEnvironmentShape>({
     },
     surface: {
       enabled: true,
+    },
+    open: {
+      enabled: true,
+      dryRun: false,
     },
   },
 });

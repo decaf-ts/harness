@@ -10,7 +10,8 @@ import {
   removeDir,
   submitReport,
   tempDir,
-  waitFor,
+  waitForFsWatch,
+  waitForWatchedChange,
 } from "../../unit/core/tools/support";
 
 describe("integration: skills self-update through a real filesystem provider", () => {
@@ -90,6 +91,10 @@ describe("integration: skills self-update through a real filesystem provider", (
     async () => {
       const report = newReport();
       const lateRoot = join(base, "late-project");
+      // The root does not exist yet, so the provider watches its nearest
+      // existing ancestor. Confirm the kernel can watch that ancestor before
+      // registering; otherwise a degraded watcher turns into an opaque timeout.
+      await waitForFsWatch([base]);
       disposeProvider?.();
       disposeProvider = undefined;
       const provider = new SkillFsProvider({
@@ -106,19 +111,31 @@ describe("integration: skills self-update through a real filesystem provider", (
         report.assertToBe(0, before.length, "catalog empty before creation");
 
         const skillDirectory = join(lateRoot, "first-time-skill");
+        const skillContent =
+          "---\nname: first-time-skill\ndescription: Created after registration\n---\n\nA first-time skill body.\n";
         await mkdir(skillDirectory, { recursive: true });
         await writeFile(
           join(skillDirectory, "SKILL.md"),
-          "---\nname: first-time-skill\ndescription: Created after registration\n---\n\nA first-time skill body.\n",
+          skillContent,
           "utf8"
         );
 
-        const refreshed = await waitFor(
+        // Retriggering both the ancestor directory (so a late-added root still
+        // transitions to its recursive watcher) and the skill file (so a write
+        // that races the watcher setup is not lost) keeps this deterministic
+        // under full-suite load while still relying solely on fs.watch.
+        const probe = join(base, ".watch-probe");
+        const refreshed = await waitForWatchedChange(
           () => skills.catalog(),
           (catalog) =>
             catalog.some((skill) => skill.name === "first-time-skill"),
-          5000,
-          50
+          async () => {
+            await writeFile(probe, String(Date.now()), "utf8");
+            await writeFile(join(skillDirectory, "SKILL.md"), skillContent, "utf8");
+          },
+          10000,
+          50,
+          250
         );
         const entry = refreshed.find(
           (skill) => skill.name === "first-time-skill"

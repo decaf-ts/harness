@@ -98,7 +98,7 @@ those live in `src/core`. Current state only; no changelog.
   profile `/sse/events/stream` and `/events/stream` are not mounted (404). The
   `SseBridgeService` itself still raises `SseDisabledError` (503) when a caller
   uses it directly without the web surface enabled.
-- Plugin packages declare `package.json#decaf.harness.plugin.bundles`. The
+- Plugin packages declare `package.json#decaf.plugin.bundles`. The
   loader discovers packages under `plugins.roots` (default: configured roots,
   `process.cwd()/node_modules`, `~/.decaf-harness/plugins`), resolves bundle
   entrypoints with `ObjectLoader`, and registers them after built-ins. Failures

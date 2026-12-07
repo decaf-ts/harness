@@ -110,7 +110,7 @@ interface TurnMemory {
 /**
  * @description Harness bundle that registers the memory plugin
  * @summary Loaded through `PluginLoaderService` from the
- * `decaf.harness.plugin` manifest. When `MemoryEnvironment.memory.enabled` is
+ * `decaf.plugin` manifest. When `MemoryEnvironment.memory.enabled` is
  * true it registers the {@link MemoryEntry} model, the built-in local provider,
  * View and snapshot configuration, the guidance prompt sections, the
  * `agent/pre-step` waterfall handler that assembles memory into the prompt, the

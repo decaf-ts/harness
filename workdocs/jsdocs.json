@@ -19,7 +19,7 @@
       "./plugins/files/src"
     ],
     "exclude": [
-      "cli.(ts|js)"
+      "./src/bin/cli.ts"
     ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"
   },
@@ -35,8 +35,8 @@
       "useLongnameInNav": false
     },
     "better-docs": {
-      "name": "ts-template",
-      "title": "TypeScript workspace template",
+      "name": "harness",
+      "title": "Decaf TS — AI Harness",
       "hideGenerator": true,
       "useLongnameInNav": false,
       "navLinks": [
@@ -50,7 +50,7 @@
         },
         {
           "label": "Github Repository",
-          "href": "https://github.com/decaf-ts/ts-workspace#readme"
+          "href": "https://github.com/decaf-ts/harness#readme"
         },
         {
           "label": "Github Profile",

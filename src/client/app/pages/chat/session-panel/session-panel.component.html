@@ -1,0 +1,127 @@
+@let statsView = view();
+@let status = liveStatus();
+
+<div class="harness-session-panel__anchor">
+  <button
+    #toggleButton
+    type="button"
+    class="harness-session-panel__toggle"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    [attr.title]="'harness.sessionPanel.toggle' | translateFallback: 'Session panel'"
+    (click)="toggle()"
+  >
+    <span class="harness-session-panel__toggle-icon" aria-hidden="true">▤</span>
+    <span class="harness-session-panel__toggle-label">
+      {{ 'harness.sessionPanel.toggle' | translateFallback: 'Session panel' }}
+    </span>
+    <span class="harness-session-panel__live" [attr.data-status]="status" role="status">
+      {{ statusLabelKey(status) | translateFallback: statusLabelFallback(status) }}
+    </span>
+  </button>
+</div>
+
+@if (open()) {
+  <aside
+    class="harness-session-panel"
+    [id]="panelId"
+    role="complementary"
+    [attr.aria-label]="'harness.sessionPanel.title' | translateFallback: 'Session'"
+    (keydown)="onKeydown($event)"
+  >
+    <header class="harness-session-panel__header">
+      <div class="harness-session-panel__heading">
+        <h2 class="harness-session-panel__title">
+          {{ 'harness.sessionPanel.title' | translateFallback: 'Session' }}
+        </h2>
+        <p class="harness-session-panel__status" [attr.data-status]="status">
+          <span class="harness-session-panel__status-dot" aria-hidden="true"></span>
+          <span>
+            {{ statusLabelKey(status) | translateFallback: statusLabelFallback(status) }}
+          </span>
+          @if (connection() === 'connecting') {
+            <span class="harness-session-panel__connection">
+              · {{ 'harness.sessionPanel.reconnecting' | translateFallback: 'reconnecting' }}
+            </span>
+          }
+          @if (connection() === 'disconnected') {
+            <span class="harness-session-panel__connection">
+              · {{ 'harness.sessionPanel.offline' | translateFallback: 'offline' }}
+            </span>
+          }
+        </p>
+      </div>
+      <button
+        type="button"
+        class="harness-session-panel__close"
+        [attr.aria-label]="'harness.sessionPanel.close' | translateFallback: 'Close session panel'"
+        [attr.title]="'harness.sessionPanel.close' | translateFallback: 'Close session panel'"
+        (click)="close()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    @if (error(); as message) {
+      <p class="harness-session-panel__error" role="alert">{{ message }}</p>
+    }
+
+    <section
+      class="harness-session-panel__stats"
+      [attr.aria-label]="'harness.sessionPanel.stats' | translateFallback: 'Session statistics'"
+    >
+      <div class="harness-session-panel__stat" data-stat="turns">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.turns' | translateFallback: 'Turns' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ statsView.turns }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="steps">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.steps' | translateFallback: 'Steps' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ statsView.steps }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="messages">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.messages' | translateFallback: 'Messages' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ statsView.messages }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="tools">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.tools' | translateFallback: 'Tool calls' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ statsView.toolCalls }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="tokens">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.tokens' | translateFallback: 'Tokens in / out' }}
+        </span>
+        <span class="harness-session-panel__stat-value">
+          {{ statsView.inputTokens }} / {{ statsView.outputTokens }}
+        </span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="llm">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.llm' | translateFallback: 'Model time' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ formatMs(statsView.llmMs) }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="toolTime">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.toolTime' | translateFallback: 'Tool time' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ formatMs(statsView.toolMs) }}</span>
+      </div>
+      <div class="harness-session-panel__stat" data-stat="duration">
+        <span class="harness-session-panel__stat-label">
+          {{ 'harness.sessionPanel.stats.duration' | translateFallback: 'Duration' }}
+        </span>
+        <span class="harness-session-panel__stat-value">{{ formatMs(statsView.durationMs) }}</span>
+      </div>
+    </section>
+
+    <ngx-harness-trajectory [rows]="rows()" [loading]="loading()" />
+  </aside>
+}

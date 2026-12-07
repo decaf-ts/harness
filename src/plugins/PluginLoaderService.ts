@@ -1,8 +1,9 @@
 import "reflect-metadata";
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import {
+  copyFile,
   cp,
   mkdir,
   mkdtemp,
@@ -13,7 +14,15 @@ import {
   stat,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import {
@@ -83,6 +92,11 @@ export interface PluginLoaderConfig {
   registries?: string[];
   /** Server-plane contribution catalog shared with the catalog endpoint. */
   contributions?: ContributionRegistry;
+  /**
+   * Persists an explicit operator enable/disable so the next boot honours it.
+   * Internal unwinding during shutdown, remove, and update never calls it.
+   */
+  persistEnabled?: (name: string, enabled: boolean) => void | Promise<void>;
 }
 
 /**
@@ -128,7 +142,7 @@ interface LoadedPlugin {
   error?: string;
 }
 
-const MANIFEST_FIELD = "decaf.harness.plugin";
+const MANIFEST_FIELD = "decaf.plugin";
 const execFileAsync = promisify(execFile);
 const DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS = 120_000;
 
@@ -235,7 +249,7 @@ function packageEntryModule(manifest: Record<string, any>): string | undefined {
 /**
  * @description Discovers and mounts harness plugin packages
  * @summary A harness plugin is an npm package whose `package.json` declares
- * `decaf.harness.plugin.bundles`. The loader discovers installed packages on
+ * `decaf.plugin.bundles`. The loader discovers installed packages on
  * disk, imports each bundle entrypoint through `ObjectLoader`, and registers
  * the bundles after the built-in profile bundles. Boot activation is
  * allowlist-only: only packages listed in `enabled` activate, and `disabled`
@@ -261,6 +275,10 @@ export class PluginLoaderService extends Service {
   private config: PluginLoaderConfig = {};
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
+  private readonly moduleCacheFiles = new Map<
+    string,
+    { key: string; path: string }
+  >();
   private readonly installSources = new Map<string, string>();
   private contributions = new ContributionRegistry();
   private contextFactory?: BundleContextFactory;
@@ -289,7 +307,14 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
-    this.config = { ...this.config, ...config };
+    this.config = {
+      ...this.config,
+      ...config,
+      ...(config.enabled ? { enabled: [...config.enabled] } : {}),
+      ...(config.disabled ? { disabled: [...config.disabled] } : {}),
+      ...(config.roots ? { roots: [...config.roots] } : {}),
+      ...(config.registries ? { registries: [...config.registries] } : {}),
+    };
     if (config.contributions) this.contributions = config.contributions;
     this.contextFactory = factory;
     this.initialized = true;
@@ -565,11 +590,110 @@ export class PluginLoaderService extends Service {
   }
 
   /**
+   * @description Whether a plugin name may activate at boot
+   * @summary True when the name is in the allowlist and not in the
+   * kill-switch; `disabled` wins over `enabled`.
+   * @param {string} name - the plugin package name.
+   * @return {boolean} true when the plugin is allowlisted.
+   * @method
+   */
+  isAllowlisted(name: string): boolean {
+    const plugin = name.trim();
+    if (!plugin) return false;
+    const disabled = new Set(this.config.disabled ?? []);
+    if (disabled.has(plugin)) return false;
+    return new Set(this.config.enabled ?? []).has(plugin);
+  }
+
+  /**
+   * @description Snapshot the loader's allowlist and discovery configuration
+   * @return {Object} detached enabled/disabled/roots/registries lists.
+   * @method
+   */
+  configSnapshot(): {
+    enabled: string[];
+    disabled: string[];
+    roots: string[];
+    registries: string[];
+  } {
+    return {
+      enabled: [...(this.config.enabled ?? [])],
+      disabled: [...(this.config.disabled ?? [])],
+      roots: this.roots(),
+      registries: [...(this.config.registries ?? [])],
+    };
+  }
+
+  /**
+   * @description Set an operator-controlled enable state and persist it
+   * @summary Updates the in-memory allowlist and kill-switch, activates or
+   * unwinds the plugin, then calls the configured `persistEnabled` hook so the
+   * next boot honours the choice. Enabling removes the name from the
+   * kill-switch; disabling removes it from the allowlist. Internal shutdown,
+   * remove, and update paths keep using {@link disable} directly and therefore
+   * never persist.
+   * @param {string} name - the plugin package name.
+   * @param {boolean} enabled - the desired state.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus>} the updated status.
+   * @method
+   */
+  async setEnabled(
+    name: string,
+    enabled: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    const plugin = name.trim();
+    if (!plugin) {
+      throw new PluginLoadError("A plugin name is required");
+    }
+    const beforeEnabled = [...(this.config.enabled ?? [])];
+    const beforeDisabled = [...(this.config.disabled ?? [])];
+    if (enabled) {
+      this.config.disabled = beforeDisabled.filter((entry) => entry !== plugin);
+      this.config.enabled = [
+        ...beforeEnabled.filter((entry) => entry !== plugin),
+        plugin,
+      ];
+    } else {
+      this.config.enabled = beforeEnabled.filter((entry) => entry !== plugin);
+      this.config.disabled = [
+        ...beforeDisabled.filter((entry) => entry !== plugin),
+        plugin,
+      ];
+    }
+    let status: PluginStatus;
+    try {
+      status = enabled
+        ? await this.enable(plugin, ...args)
+        : await this.disable(plugin, ...args);
+    } catch (error) {
+      this.config.enabled = beforeEnabled;
+      this.config.disabled = beforeDisabled;
+      throw error;
+    }
+    if (this.config.persistEnabled) {
+      try {
+        await this.config.persistEnabled(plugin, enabled);
+      } catch (error) {
+        this.config.enabled = beforeEnabled;
+        this.config.disabled = beforeDisabled;
+        throw asHarnessError(
+          error,
+          `Failed to persist the enabled state for plugin "${plugin}"`,
+          "PluginManagementError"
+        );
+      }
+    }
+    return status;
+  }
+
+  /**
    * @description Install a plugin package without activating it
    * @summary Accepts an npm spec (`name`, `name@version`, scoped names) or an
    * absolute/relative directory. Remote specs are fetched with `npm install`
    * into a staging directory; local directories are copied. Both paths stage
-   * under the install root, validate `decaf.harness.plugin` after placement, and
+   * under the install root, validate `decaf.plugin` after placement, and
    * atomically rename into the final `node_modules`-shaped location. A failed
    * install removes the staging tree and restores any replaced directory.
    * Installation never activates the plugin: the allowlist and explicit
@@ -1193,7 +1317,7 @@ export class PluginLoaderService extends Service {
     } catch {
       return undefined;
     }
-    const plugin = manifest?.decaf?.harness?.plugin;
+    const plugin = manifest?.decaf?.plugin;
     if (!plugin) return undefined;
     const raw = manifest as Record<string, any>;
     const name = typeof raw.name === "string" ? raw.name : directory;
@@ -1261,6 +1385,81 @@ export class PluginLoaderService extends Service {
     return plugin.manifest.entry ? [plugin.manifest.entry] : [];
   }
 
+  // Node keys its ESM cache by the full module URL and its CJS cache by the
+  // resolved filename. An in-place update reinstalls to the same path, so
+  // importing the bare path would return the previously cached namespace.
+  // A `?v=` query cannot bust the cache here: the ts-jest CommonJS loader
+  // resolves the specifier as a filesystem path, so the query becomes part of
+  // the filename and the read fails with ENOENT. Instead, copy the entry to a
+  // uniquely named sibling file (same directory, so relative imports still
+  // resolve) and import that real path. The copy is keyed by the package
+  // version plus the entry file's identity, so changed bundle code loads on
+  // update while an unchanged plugin keeps its cached module.
+  private async cacheBustedModuleSpecifier(
+    resolved: string,
+    version: string,
+    require: ReturnType<typeof createRequire>
+  ): Promise<string> {
+    let stamp: string;
+    try {
+      const info = await stat(resolved);
+      stamp = `${info.mtimeMs}-${info.size}`;
+    } catch {
+      stamp = `${Date.now()}-${randomUUID()}`;
+    }
+    const key = `${version}:${stamp}`;
+    const cached = this.moduleCacheFiles.get(resolved);
+    if (cached && cached.key === key) {
+      // The staged copy can disappear without the key changing (for example a
+      // remove followed by a same-version reinstall deletes the plugin
+      // directory). Re-stage rather than return a path that no longer exists.
+      try {
+        await stat(cached.path);
+        return pathToFileURL(cached.path).href;
+      } catch {
+        this.moduleCacheFiles.delete(resolved);
+      }
+    }
+    let uniquePath: string;
+    try {
+      uniquePath = await this.copyEntryForCacheBust(resolved, key);
+    } catch (error) {
+      throw new PluginLoadError(
+        `Failed to stage cache-busted module for "${resolved}": ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+    this.moduleCacheFiles.set(resolved, { key, path: uniquePath });
+    delete require.cache[resolved];
+    if (cached) delete require.cache[cached.path];
+    if (cached?.path && cached.path !== uniquePath) {
+      await rm(cached.path, { force: true }).catch(() => undefined);
+    }
+    return pathToFileURL(uniquePath).href;
+  }
+
+  private async copyEntryForCacheBust(
+    resolved: string,
+    key: string
+  ): Promise<string> {
+    const directory = dirname(resolved);
+    const extension = extname(resolved);
+    const stem = extension
+      ? basename(resolved, extension)
+      : basename(resolved);
+    const digest = createHash("sha256")
+      .update(key)
+      .digest("hex")
+      .slice(0, 16);
+    const uniquePath = join(
+      directory,
+      `.${stem}.harness-${digest}${extension}`
+    );
+    await copyFile(resolved, uniquePath);
+    return uniquePath;
+  }
+
   private async resolveModules(
     plugin: InstalledPlugin,
     log: { info: (message: string) => void; debug: (message: string, meta?: any) => void }
@@ -1289,7 +1488,13 @@ export class PluginLoaderService extends Service {
       }
       let namespace: Readonly<Record<string, unknown>>;
       try {
-        namespace = await this.loader.loadModule(pathToFileURL(resolved).href);
+        namespace = await this.loader.loadModule(
+          await this.cacheBustedModuleSpecifier(
+            resolved,
+            plugin.version,
+            require
+          )
+        );
       } catch (error) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" failed to import: ${

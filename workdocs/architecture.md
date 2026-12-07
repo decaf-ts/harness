@@ -25,7 +25,7 @@ source dependency points at it.
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition. |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, the `AgentChatTransport` implementation, and the client contribution plane. |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, the six capability plugins plus the `creator`/`creator-full` skill plugins as npm workspaces, and the harness adapter over `@decaf-ts/integrations/plugins/sdk`. |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, the six parity capability plugins, the standalone backend-only `office` plugin, and the single merged `creator` skill plugin as npm workspaces, and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
@@ -175,6 +175,29 @@ Key invariants:
   `LlmServiceError`, `PluginLoadError`); no raw `Error` escapes a service
   boundary and there is no `console.*`.
 
+## Delivered capability surfaces (Phases 0–6)
+
+Beyond the four layers above, the delivered harness adds the following
+capabilities. Each is a decaf service/plugin under the module named here; the
+architecture is unchanged — they compose through the same `HarnessRegistry`,
+`EventBus`, `BundleContext`, and persistence seams.
+
+| Capability | Module | Notes |
+|:--|:--|:--|
+| Auth / remote-method guard, credentials | `src/server/auth/remote-method.guard.ts`, `src/core/credentials/` | Bearer/loopback authorization for remote methods; credential references only (values stay external) |
+| Attachments | `src/core/attachment/` (`AttachmentService`, `AttachmentStore`), `src/server/controllers/attachments.controller.ts` | Content-addressed durable attachments, upload route, image normalization, request projection |
+| Deliverables (`present`) | `src/core/deliverables/` (`DeliverableService`, `ledger.ts`) | Deliverable model plus workspace-change ledger |
+| Plan mode, goal, schedule, presets | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, per-agent presets |
+| Workspace registry | `src/core/workspace/` (`WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`), `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspaces with bounded browse/pick |
+| Session lifecycle | `src/core/session/` (`SessionQueryService`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts`, `CompactionService`) | Query/stats, titles, projection cache, semantic checkpoints, durable cwd, and compaction |
+| Execution: sandbox, subprocess, jobs | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts`, `src/server/controllers/jobs.controller.ts` | Per-call sandbox policy, managed process seam, background-job registry with HTTP observation |
+| MCP, LSP, web | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts`, `src/core/tools/builtin/web-*.ts` | MCP tool bridge, LSP navigation, and the unified web tools |
+| Subagents and teams | `src/core/subagent/`, `src/core/team/` | Spawn/fork providers with depth caps, and the agent-team task DAG |
+| Context loaders, interactions | `src/core/context/`, `src/core/interaction/` | Instructions/file-reference/time/snapshot precedence, ask-user and permission presets |
+| ACP and SDK | `src/acp/` (`protocol`/`server`/`client`), `src/sdk/` (`protocol`/`server`/`client`) | Agent-client protocol bridge and the public programmatic SDK |
+| CLI and host shell | `src/cli/` + `bin/harness.cjs` + `apps/cli`, `src/server/host/` | `harness serve/web/run/session/model/skills/plugin/config`; host shell, static serving, plugin inventory, open-in-app |
+| Plugins | `plugins/*` | Six parity capability plugins, the standalone `office` tools plugin, and the merged `creator` skill plugin |
+
 ## Server layer
 
 `src/server` is a `for-nest` application, not a second runtime. It owns HTTP,
@@ -242,7 +265,7 @@ The client has two plugin-UI paths:
 ### Manifest v2
 
 A harness plugin is an npm package whose `package.json` carries
-`decaf.harness.plugin`. Version 2 is the standard:
+`decaf.plugin`. Version 2 is the standard:
 
 ```json
 {
@@ -250,13 +273,11 @@ A harness plugin is an npm package whose `package.json` carries
   "version": "1.0.0",
   "type": "module",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "notes",
-        "capabilities": ["panels", "models", "tools", "services", "events"],
-        "entry": "./lib/esm/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "notes",
+      "capabilities": ["panels", "models", "tools", "services", "events"],
+      "entry": "./lib/esm/index.js"
     }
   }
 }
@@ -271,15 +292,19 @@ A harness plugin is an npm package whose `package.json` carries
 | `dependsOn` | Dependency ranges keyed by plugin id. **Recorded, not enforced**: the loader neither topologically sorts nor gates activation on it. |
 | `bundles` (v1) | Legacy imperative entrypoint list. Still supported as the escape hatch; each module is imported directly and decorator metadata is not scanned. |
 
-All six capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
+The six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
 `memory`, `modlens`) use `apiVersion: 2` and `entry: "./lib/esm/index.js"`. The
-`@decaf-ts/harness-creator` and private `@decaf-ts/harness-creator-full` skill
-plugins use the same manifest shape with `entry: "./dist/index.js"` and
-contribute bundled skill providers plus a theme. The lean package packs its
-five skills; creator-full's materialized `skills/decaf` subset is git-ignored,
-regenerated locally by `npm --workspace @decaf-ts/harness-creator-full run
-materialize`, and excluded from its package `files`/tarball, which ship only
-`dist`, `skills/creator`, and `theme`.
+standalone `office` plugin (`@decaf-ts/harness-office`, id `office`) uses the
+same manifest shape and entry; it is backend-only (three model-facing Office
+tools plus services), absent-safe, and built with
+`npm --prefix plugins/office run build` rather than the parity
+`build:plugins` script. The merged `@decaf-ts/harness-creator` skill plugin uses
+the same manifest shape with `entry: "./dist/index.js"` and contributes bundled
+skill providers plus a theme. It packs the five first-party `skills/creator`
+trees, `theme`, and the gated encrypted `content/decaf` payload; the dev-only
+decaf plaintext snapshot is git-ignored, regenerated locally by
+`npm --workspace @decaf-ts/harness-creator run materialize`, and excluded from
+the package tarball.
 
 ### Discovery, allowlist, lifecycle
 
@@ -446,9 +471,11 @@ parallel runtime.
   are logged through the contextual logger, never `console.*`.
 - **SDK isolation.** The generic authoring SDK is
   `@decaf-ts/integrations/plugins/sdk`; the scaffolder is
-  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.2.0` at
+  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.3.0` at
   `harness/harness-plugin-sdk` is a thin adapter that re-exports the generic SDK
-  and adds only the harness `BundleContext` mock, endpoint-shaped catalog
+  and adds the canonical `./skills` `BundledSkillProvider` /
+  `createBundledSkillProvider` (moved out of `@decaf-ts/integrations` in
+  `1.1.0`), the harness `BundleContext` mock, endpoint-shaped catalog
   re-exports, and harness assertions. Neither package depends on the harness
   runtime, so plugin packages can be type-checked and tested without booting the
   server.

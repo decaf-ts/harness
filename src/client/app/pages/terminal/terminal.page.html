@@ -68,6 +68,10 @@
       {{ "harness.terminal.loading" | translate }}
     </p>
   } @else {
+    <div class="harness-terminal-page__tabs">
+      <ngx-harness-terminal-tabs [owner]="sessionId() || 'default'" />
+    </div>
+
     <div class="harness-terminal-page__surface">
       <ngx-decaf-terminal-surface
         [interactions]="interactions()"

@@ -6,13 +6,16 @@ import { WorkflowEnvironment } from "../shared/config";
 import type {
   WorkflowBundleContext,
   WorkflowHarnessBundle,
+  WorkflowSkillProvider,
 } from "../shared/contracts";
 import { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model";
 import { WorkflowPreferences } from "../shared/models/workflow-preferences.model";
-import { BundledSkillProvider } from "./skills/BundledSkillProvider";
+import { WorkflowPotetoMode } from "../shared/models/workflow-poteto-mode.model";
+import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { WorkflowCatalogueService } from "./services/WorkflowCatalogueService";
 import { WorkflowPotetoService } from "./services/WorkflowPotetoService";
 import { WorkflowPreferencesService } from "./services/WorkflowPreferencesService";
+import { WorkflowReasoningService } from "./services/WorkflowReasoningService";
 import { WorkflowReadonlyService } from "./services/WorkflowReadonlyService";
 import { WorkflowRoleService } from "./services/WorkflowRoleService";
 import { WorkflowSubagentService } from "./services/WorkflowSubagentService";
@@ -30,6 +33,7 @@ void WorkflowCatalogueService;
 void WorkflowSubagentService;
 void WorkflowPotetoService;
 void WorkflowReadonlyService;
+void WorkflowReasoningService;
 
 const log = Logging.for("HarnessWorkflowPlugin");
 
@@ -73,9 +77,14 @@ export const workflowBundle: WorkflowHarnessBundle = {
     const poteto = Service.get<WorkflowPotetoService>(
       "harness-workflow-poteto"
     );
+    const reasoning = Service.get<WorkflowReasoningService>(
+      "harness-workflow-reasoning"
+    );
 
     ctx.effect(ctx.registerModel(WorkflowRoleConfiguration));
     ctx.effect(ctx.registerModel(WorkflowPreferences));
+    ctx.effect(ctx.registerModel(WorkflowPotetoMode));
+    ctx.effect(reasoning.install(ctx.context));
 
     const skillRoot = join(ctx.plugin.directory, "skills");
     const providers: BundledSkillProvider[] = [];
@@ -108,7 +117,12 @@ export const workflowBundle: WorkflowHarnessBundle = {
         );
       }
       for (const provider of providers) {
-        ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
+        ctx.effect(
+          ctx.skills.registerProvider(
+            provider as unknown as WorkflowSkillProvider,
+            ctx.context
+          )
+        );
       }
     }
 
@@ -169,7 +183,7 @@ export const workflowBundle: WorkflowHarnessBundle = {
 
 /**
  * @description All bundles exported by this plugin package
- * @summary The harness loader scans the package's v2 `decaf.harness.plugin`
+ * @summary The harness loader scans the package's v2 `decaf.plugin`
  * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<WorkflowHarnessBundle>}

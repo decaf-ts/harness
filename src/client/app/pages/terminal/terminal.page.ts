@@ -15,6 +15,7 @@ import {
   type HarnessSseFrame,
 } from "../../services/harness-api.client";
 import { asError } from "../../utils/errors";
+import { HarnessTerminalTabsComponent } from "./terminal-tabs.component";
 
 type TerminalPageStatus = "loading" | "ready" | "error";
 
@@ -33,7 +34,7 @@ type TerminalPageStatus = "loading" | "ready" | "error";
   selector: "ngx-harness-terminal-page",
   templateUrl: "./terminal.page.html",
   styleUrls: ["./terminal.page.scss"],
-  imports: [DecafTranslatePipe, TerminalSurfaceComponent],
+  imports: [DecafTranslatePipe, TerminalSurfaceComponent, HarnessTerminalTabsComponent],
   standalone: true,
 })
 export class TerminalPage implements OnInit, OnDestroy {

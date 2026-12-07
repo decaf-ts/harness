@@ -1,0 +1,358 @@
+import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { isPathInside } from "../tools/FileSystemService";
+import {
+  INSTRUCTION_SECTION_ORDER_BASE,
+  INSTRUCTION_SECTION_ORDER_STEP,
+  orderInstructionFiles,
+} from "./precedence";
+import type {
+  InstructionFile,
+  InstructionLoadOptions,
+  InstructionLoadResult,
+  InstructionPrecedence,
+  InstructionSection,
+} from "./types";
+
+export const DEFAULT_INSTRUCTION_MAX_BYTES = 65_536;
+export const DEFAULT_INSTRUCTION_MAX_SOURCE_BYTES = 1_048_576;
+export const DEFAULT_PROJECT_ROOT_MARKERS = [".git"];
+export const DEFAULT_INSTRUCTION_FILE_CANDIDATES = ["AGENTS.md", "CLAUDE.md"];
+export const DEFAULT_LOCAL_INSTRUCTION_FILE_CANDIDATES = [
+  "AGENTS.local.md",
+  "CLAUDE.local.md",
+];
+
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder("utf-8");
+
+export function byteLength(text: string): number {
+  return ENCODER.encode(text).length;
+}
+
+export function truncateUtf8(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return "";
+  const encoded = ENCODER.encode(text);
+  if (encoded.length <= maxBytes) return text;
+  return DECODER.decode(encoded.slice(0, maxBytes));
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function readBounded(
+  path: string,
+  maxBytes: number
+): Promise<{ content: string; bytes: number; truncated: boolean } | undefined> {
+  let buffer: Buffer;
+  try {
+    buffer = await readFile(path);
+  } catch {
+    return undefined;
+  }
+  if (buffer.length > maxBytes) {
+    const content = truncateUtf8(buffer.toString("utf8"), maxBytes);
+    return { content, bytes: byteLength(content), truncated: true };
+  }
+  const content = buffer.toString("utf8");
+  return { content, bytes: buffer.length, truncated: false };
+}
+
+function toDisplayPath(
+  absolutePath: string,
+  workspaceRoot: string,
+  homeDir: string
+): string {
+  if (isPathInside(workspaceRoot, absolutePath)) {
+    const rel = relative(workspaceRoot, absolutePath);
+    return rel.split(sep).join("/");
+  }
+  if (isPathInside(homeDir, absolutePath)) {
+    return `~/${relative(homeDir, absolutePath).split(sep).join("/")}`;
+  }
+  return absolutePath.split(sep).join("/");
+}
+
+function depthOf(projectRoot: string, directory: string): number {
+  const rel = relative(projectRoot, directory);
+  if (rel.length === 0) return 0;
+  return rel.split(sep).filter(Boolean).length;
+}
+
+function mergeCandidates(
+  base: readonly string[],
+  local: readonly string[]
+): string[] {
+  return [...base, ...local];
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function findProjectRoot(
+  cwd: string,
+  workspaceRoot: string,
+  markers: readonly string[]
+): Promise<string> {
+  let current = cwd;
+  while (isPathInside(workspaceRoot, current)) {
+    for (const marker of markers) {
+      if (await pathExists(join(current, marker))) return current;
+    }
+    if (current === workspaceRoot) break;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return workspaceRoot;
+}
+
+function ancestorChain(projectRoot: string, cwd: string): string[] {
+  const chain: string[] = [];
+  let current = cwd;
+  while (isPathInside(projectRoot, current)) {
+    chain.push(current);
+    if (current === projectRoot) break;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  if (chain.length === 0 || chain[chain.length - 1] !== projectRoot) {
+    chain.push(projectRoot);
+  }
+  return chain.reverse();
+}
+
+function projectPrecedence(
+  directory: string,
+  projectRoot: string,
+  cwd: string
+): InstructionPrecedence {
+  if (directory === projectRoot) return "project-root";
+  if (directory === cwd) return "project-cwd";
+  return "project-ancestor";
+}
+
+function slugify(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.length > 0 ? slug.slice(0, 60) : "instructions";
+}
+
+interface CandidateGroup {
+  group: string;
+  entries: InstructionFile[];
+}
+
+export class InstructionContextLoader {
+  private readonly options: Required<
+    Omit<
+      InstructionLoadOptions,
+      "cwd" | "workspaceRoot" | "homeDir" | "userGlobalDirectories"
+    >
+  > & {
+    workspaceRoot: string;
+    cwd?: string;
+    homeDir: string;
+    userGlobalDirectories: string[];
+  };
+
+  constructor(options: InstructionLoadOptions) {
+    const workspaceRoot = resolve(options.workspaceRoot);
+    const homeDir = options.homeDir ?? homedir();
+    this.options = {
+      workspaceRoot,
+      cwd: options.cwd ? resolve(options.cwd) : undefined,
+      homeDir,
+      userGlobalDirectories:
+        options.userGlobalDirectories ??
+        [join(homeDir, ".decaf-harness"), join(homeDir, ".agents")],
+      maxBytes: options.maxBytes ?? DEFAULT_INSTRUCTION_MAX_BYTES,
+      maxSourceBytes:
+        options.maxSourceBytes ?? DEFAULT_INSTRUCTION_MAX_SOURCE_BYTES,
+      projectRootMarkers:
+        options.projectRootMarkers ?? DEFAULT_PROJECT_ROOT_MARKERS,
+      instructionFileCandidates:
+        options.instructionFileCandidates ??
+        DEFAULT_INSTRUCTION_FILE_CANDIDATES,
+      localInstructionFileCandidates:
+        options.localInstructionFileCandidates ??
+        DEFAULT_LOCAL_INSTRUCTION_FILE_CANDIDATES,
+      includeUserGlobal: options.includeUserGlobal ?? true,
+    };
+  }
+
+  async discover(): Promise<{
+    cwd: string;
+    projectRoot: string;
+    files: InstructionFile[];
+  }> {
+    const workspaceRoot = this.options.workspaceRoot;
+    let cwd = this.options.cwd ?? workspaceRoot;
+    if (!isPathInside(workspaceRoot, cwd)) cwd = workspaceRoot;
+    const projectRoot = await findProjectRoot(
+      cwd,
+      workspaceRoot,
+      this.options.projectRootMarkers
+    );
+
+    const groups: CandidateGroup[] = [];
+    if (this.options.includeUserGlobal) {
+      const userGlobal: InstructionFile[] = [];
+      for (let index = 0; index < this.options.userGlobalDirectories.length; index += 1) {
+        const directory = resolve(this.options.userGlobalDirectories[index]);
+        for (const candidate of this.options.instructionFileCandidates) {
+          const absolutePath = join(directory, candidate);
+          if (!(await isFile(absolutePath))) continue;
+          const read = await readBounded(absolutePath, this.options.maxSourceBytes);
+          if (!read) continue;
+          userGlobal.push({
+            absolutePath,
+            displayPath: toDisplayPath(absolutePath, workspaceRoot, this.options.homeDir),
+            scope: "user-global",
+            precedence: "user-global",
+            depth: 0,
+            candidate: index,
+            content: read.content,
+            bytes: read.bytes,
+            truncated: read.truncated,
+          });
+        }
+      }
+      if (userGlobal.length > 0) {
+        groups.push({ group: "user-global", entries: userGlobal });
+      }
+    }
+
+    const candidates = mergeCandidates(
+      this.options.instructionFileCandidates,
+      this.options.localInstructionFileCandidates
+    );
+    for (const directory of ancestorChain(projectRoot, cwd)) {
+      const entries: InstructionFile[] = [];
+      for (let index = 0; index < candidates.length; index += 1) {
+        const absolutePath = join(directory, candidates[index]);
+        if (!(await isFile(absolutePath))) continue;
+        const read = await readBounded(absolutePath, this.options.maxSourceBytes);
+        if (!read) continue;
+        entries.push({
+          absolutePath,
+          displayPath: toDisplayPath(absolutePath, workspaceRoot, this.options.homeDir),
+          scope:
+            directory === projectRoot
+              ? "."
+              : relative(projectRoot, directory).split(sep).join("/"),
+          precedence: projectPrecedence(directory, projectRoot, cwd),
+          depth: depthOf(projectRoot, directory),
+          candidate: index,
+          content: read.content,
+          bytes: read.bytes,
+          truncated: read.truncated,
+        });
+      }
+      if (entries.length > 0) {
+        groups.push({ group: `project:${directory}`, entries });
+      }
+    }
+
+    const deduped: InstructionFile[] = [];
+    for (const group of groups) {
+      const seen = new Set<string>();
+      for (const entry of group.entries) {
+        const key = entry.content.trim();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        deduped.push(entry);
+      }
+    }
+    return { cwd, projectRoot, files: orderInstructionFiles(deduped) };
+  }
+
+  renderSections(
+    files: readonly InstructionFile[],
+    maxBytes: number
+  ): {
+    sections: InstructionSection[];
+    included: InstructionFile[];
+    omitted: string[];
+    truncated: string[];
+    bytes: number;
+  } {
+    if (maxBytes <= 0 || files.length === 0) {
+      return {
+        sections: [],
+        included: [],
+        omitted: files.map((file) => file.displayPath),
+        truncated: [],
+        bytes: 0,
+      };
+    }
+    const blockOf = (file: InstructionFile, content: string): string =>
+      `Instructions from ${file.displayPath}\n\n${content}`;
+    const included: InstructionFile[] = [];
+    const truncated: string[] = [];
+    let total = 0;
+    for (let index = files.length - 1; index >= 0; index -= 1) {
+      const file = files[index];
+      const content = file.content;
+      let block = blockOf(file, content);
+      let blockBytes = byteLength(block);
+      let entry = file;
+      if (total + blockBytes > maxBytes) {
+        const fallback = blockOf(file, "");
+        const headerBytes = byteLength(fallback);
+        const remaining = maxBytes - total - headerBytes;
+        if (remaining <= 0) break;
+        const clipped = truncateUtf8(content, remaining);
+        entry = { ...file, content: clipped, bytes: byteLength(clipped), truncated: true };
+        block = blockOf(entry, entry.content);
+        blockBytes = byteLength(block);
+        truncated.push(file.displayPath);
+      }
+      included.push(entry);
+      total += blockBytes;
+    }
+    included.reverse();
+    const includedPaths = new Set(included.map((file) => file.displayPath));
+    const omitted = files
+      .map((file) => file.displayPath)
+      .filter((path) => !includedPaths.has(path));
+    const sections: InstructionSection[] = included.map((file, index) => ({
+      name: `harness:context:instructions:${String(index).padStart(2, "0")}:${slugify(
+        file.displayPath
+      )}`,
+      order: INSTRUCTION_SECTION_ORDER_BASE + index * INSTRUCTION_SECTION_ORDER_STEP,
+      text: blockOf(file, file.content),
+      interpolate: false,
+    }));
+    return { sections, included, omitted, truncated, bytes: total };
+  }
+
+  async load(): Promise<InstructionLoadResult> {
+    const { cwd, projectRoot, files } = await this.discover();
+    const rendered = this.renderSections(files, this.options.maxBytes);
+    return {
+      cwd,
+      projectRoot,
+      files: rendered.included,
+      sections: rendered.sections,
+      omitted: rendered.omitted,
+      truncated: rendered.truncated,
+      bytes: rendered.bytes,
+    };
+  }
+}

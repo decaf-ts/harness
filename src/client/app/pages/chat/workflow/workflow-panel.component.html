@@ -1,0 +1,474 @@
+<div class="harness-workflow__anchor">
+  <button
+    #toggleButton
+    type="button"
+    class="harness-workflow__toggle"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    [attr.title]="'harness.workflow.toggle' | translateFallback: 'Workflow state'"
+    (click)="toggle()"
+  >
+    <ngx-decaf-chat-icon name="menu" [size]="15" />
+    <span class="harness-workflow__toggle-label">
+      {{ "harness.workflow.toggle" | translateFallback: "Workflow" }}
+    </span>
+    @if (actionableCount() > 0) {
+      <span class="harness-workflow__badge" [attr.aria-label]="actionableCount() + ' pending'">
+        {{ actionableCount() }}
+      </span>
+    }
+    @if (runningJobs() > 0) {
+      <span class="harness-workflow__pulse" [attr.aria-label]="runningJobs() + ' running jobs'"></span>
+    }
+  </button>
+</div>
+
+@if (open()) {
+  <aside
+    class="harness-workflow"
+    [id]="panelId"
+    role="complementary"
+    [attr.aria-label]="'harness.workflow.title' | translateFallback: 'Workflow state'"
+    (keydown)="onKeydown($event)"
+  >
+    <header class="harness-workflow__header">
+      <div class="harness-workflow__heading">
+        <h2 class="harness-workflow__title">
+          {{ "harness.workflow.title" | translateFallback: "Workflow state" }}
+        </h2>
+        @if (state().loading) {
+          <p class="harness-workflow__substatus" role="status">
+            {{ "harness.workflow.loading" | translateFallback: "Loading workflow state…" }}
+          </p>
+        }
+      </div>
+      <div class="harness-workflow__header-actions">
+        <button
+          type="button"
+          class="harness-workflow__icon-button"
+          [attr.aria-label]="'harness.workflow.refresh' | translateFallback: 'Refresh workflow state'"
+          [attr.title]="'harness.workflow.refresh' | translateFallback: 'Refresh workflow state'"
+          [disabled]="state().loading"
+          (click)="refresh()"
+        >
+          <ngx-decaf-chat-icon name="refresh" [size]="14" />
+        </button>
+        <button
+          type="button"
+          class="harness-workflow__icon-button"
+          [attr.aria-label]="'harness.workflow.close' | translateFallback: 'Close workflow panel'"
+          [attr.title]="'harness.workflow.close' | translateFallback: 'Close workflow panel'"
+          (click)="close()"
+        >
+          <ngx-decaf-chat-icon name="x" [size]="14" />
+        </button>
+      </div>
+    </header>
+
+    @if (state().error; as message) {
+      <p class="harness-workflow__error" role="alert">{{ message }}</p>
+    }
+
+    <nav
+      class="harness-workflow__tabs"
+      role="tablist"
+      [attr.aria-label]="'harness.workflow.tabs' | translateFallback: 'Workflow surfaces'"
+    >
+      @for (tab of tabs; track tab.key; let index = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="harness-workflow__tab"
+          [id]="panelId + '-' + tab.key + '-tab'"
+          [attr.aria-selected]="activeTab() === tab.key"
+          [attr.aria-controls]="panelId + '-' + tab.key"
+          [attr.tabindex]="activeTab() === tab.key ? 0 : -1"
+          [attr.data-active]="activeTab() === tab.key"
+          (click)="selectTab(tab.key)"
+          (keydown)="onTabKeydown($event, index)"
+        >
+          {{ tab.labelKey | translateFallback: tab.fallback }}
+        </button>
+      }
+    </nav>
+
+    <div class="harness-workflow__body">
+      @switch (activeTab()) {
+        @case ("plan") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-plan'"
+            [attr.aria-labelledby]="panelId + '-plan-tab'"
+          >
+            <div class="harness-workflow__status-row">
+              <span
+                class="harness-workflow__pill"
+                [attr.data-tone]="state().workflow.plan.active ? 'active' : 'muted'"
+              >
+                {{
+                  (state().workflow.plan.active
+                    ? "harness.workflow.plan.active"
+                    : "harness.workflow.plan.inactive"
+                  ) | translateFallback: (state().workflow.plan.active ? "Plan mode on" : "Plan mode off")
+                }}
+              </span>
+              @if (state().workflow.plan.pendingReview) {
+                <span class="harness-workflow__pill" data-tone="warn">
+                  {{ "harness.workflow.plan.reviewPending" | translateFallback: "Review pending" }}
+                </span>
+              }
+            </div>
+
+            @if (state().workflow.plan.plans.length === 0) {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.plan.empty" | translateFallback: "No plans submitted in this session." }}
+              </p>
+            } @else {
+              <ul class="harness-workflow__list" role="list">
+                @for (plan of state().workflow.plan.plans; track trackPlan($index, plan)) {
+                  <li class="harness-workflow__item">
+                    <details class="harness-workflow__details">
+                      <summary class="harness-workflow__summary">
+                        <ngx-decaf-chat-icon name="file" [size]="15" />
+                        <span class="harness-workflow__summary-text">{{ plan.title }}</span>
+                      </summary>
+                      <pre class="harness-workflow__plan">{{ plan.markdown }}</pre>
+                    </details>
+                  </li>
+                }
+              </ul>
+            }
+
+            @for (card of planReviewCards(); track card.id) {
+              <article class="harness-workflow__card" [attr.data-status]="card.status">
+                <header class="harness-workflow__card-head">
+                  <span class="harness-workflow__card-title">
+                    {{ "harness.workflow.plan.review" | translateFallback: "Plan review" }}
+                  </span>
+                  <span class="harness-workflow__card-status">{{ card.status }}</span>
+                </header>
+                @if (card.expired) {
+                  <p class="harness-workflow__expired">
+                    {{ "harness.workflow.card.expired" | translateFallback: "This card has expired." }}
+                  </p>
+                }
+                @for (question of card.questions; track question.id ?? $index) {
+                  <p class="harness-workflow__question">{{ question.question }}</p>
+                  @if (question.options?.length) {
+                    <div class="harness-workflow__actions">
+                      @for (option of question.options; track option.label) {
+                        <button
+                          type="button"
+                          class="harness-workflow__button"
+                          [attr.data-variant]="option.label === 'Approve' ? 'primary' : 'ghost'"
+                          [disabled]="!actionable(card) || pending(card)"
+                          (click)="answerOption(card, question, option.label)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+                @if (errorFor(card); as message) {
+                  <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                }
+              </article>
+            }
+          </section>
+        }
+
+        @case ("goal") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-goal'"
+            [attr.aria-labelledby]="panelId + '-goal-tab'"
+          >
+            @if (state().workflow.goal.goal; as goal) {
+              <div class="harness-workflow__status-row">
+                <span class="harness-workflow__pill" [attr.data-tone]="goal.phase">
+                  {{ goalPhaseKey(goal.phase) | translateFallback: goalPhaseFallback(goal.phase) }}
+                </span>
+                <span class="harness-workflow__meta">
+                  {{ "harness.workflow.goal.rounds" | translateFallback: "Rounds" }}:
+                  {{ state().workflow.goal.roundsStarted }} / {{ goal.maxGoalRounds }}
+                </span>
+              </div>
+              <p class="harness-workflow__objective">{{ goal.objective }}</p>
+              @if (goal.blockedReason; as blocked) {
+                <p class="harness-workflow__error" role="status">
+                  {{ blocked.message }}
+                </p>
+              }
+            } @else {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.goal.empty" | translateFallback: "No goal is set for this session." }}
+              </p>
+            }
+          </section>
+        }
+
+        @case ("schedule") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-schedule'"
+            [attr.aria-labelledby]="panelId + '-schedule-tab'"
+          >
+            @if (state().workflow.schedule.schedules.length === 0) {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.schedule.empty" | translateFallback: "No schedules in this session." }}
+              </p>
+            } @else {
+              <ul class="harness-workflow__list" role="list">
+                @for (schedule of state().workflow.schedule.schedules; track trackSchedule($index, schedule)) {
+                  <li class="harness-workflow__item harness-workflow__schedule">
+                    <div class="harness-workflow__item-head">
+                      <span class="harness-workflow__item-title">{{ schedule.title }}</span>
+                      <span
+                        class="harness-workflow__pill"
+                        [attr.data-tone]="schedule.status === 'active' ? 'active' : 'muted'"
+                      >
+                        {{ scheduleStatus(schedule.status) }}
+                      </span>
+                    </div>
+                    <p class="harness-workflow__meta">{{ timingLabel(schedule.timing) }}</p>
+                    <p class="harness-workflow__meta">
+                      {{ "harness.workflow.schedule.next" | translateFallback: "Next run" }}:
+                      {{ instant(schedule.nextRunAt) }}
+                      · {{ "harness.workflow.schedule.delivered" | translateFallback: "Delivered" }}:
+                      {{ schedule.deliveredCount }}
+                    </p>
+                    @if (schedule.lastError) {
+                      <p class="harness-workflow__card-error" role="alert">{{ schedule.lastError }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+            @if (state().workflow.schedule.deliveries.length > 0) {
+              <h3 class="harness-workflow__subheading">
+                {{ "harness.workflow.schedule.deliveries" | translateFallback: "Deliveries" }}
+              </h3>
+              <ul class="harness-workflow__list" role="list">
+                @for (delivery of state().workflow.schedule.deliveries; track delivery.seq) {
+                  <li class="harness-workflow__item harness-workflow__delivery">
+                    <span class="harness-workflow__meta">{{ instant(delivery.occurrenceAt) }}</span>
+                    <span class="harness-workflow__meta">{{ delivery.scheduleId }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @case ("permission") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-permission'"
+            [attr.aria-labelledby]="panelId + '-permission-tab'"
+          >
+            <div class="harness-workflow__status-row">
+              <span class="harness-workflow__pill" data-tone="active">
+                {{ state().workflow.permission.preset ?? "default" }}
+              </span>
+              @if (state().workflow.permission.sandbox) {
+                <span class="harness-workflow__meta">
+                  {{ "harness.workflow.permission.sandbox" | translateFallback: "Sandbox" }}:
+                  {{ state().workflow.permission.sandbox }}
+                </span>
+              }
+              @if (state().workflow.permission.approval) {
+                <span class="harness-workflow__meta">
+                  {{ "harness.workflow.permission.approval" | translateFallback: "Approval" }}:
+                  {{ state().workflow.permission.approval }}
+                </span>
+              }
+            </div>
+
+            <h3 class="harness-workflow__subheading">
+              {{ "harness.workflow.permission.approvals" | translateFallback: "Approvals" }}
+            </h3>
+            @if (approvalCards().length === 0) {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.permission.empty" | translateFallback: "No pending approvals." }}
+              </p>
+            } @else {
+              @for (card of approvalCards(); track card.id) {
+                <article class="harness-workflow__card" [attr.data-status]="card.status">
+                  <header class="harness-workflow__card-head">
+                    <span class="harness-workflow__card-title">
+                      @if (card.payload?.["toolName"]; as toolName) {
+                        {{ toolName }}
+                      } @else {
+                        {{ "harness.workflow.permission.approvalTitle" | translateFallback: "Tool approval" }}
+                      }
+                    </span>
+                    <span class="harness-workflow__card-status">{{ card.status }}</span>
+                  </header>
+                  @if (card.payload?.["reason"]; as reason) {
+                    <p class="harness-workflow__question">{{ reason }}</p>
+                  }
+                  @if (card.expired) {
+                    <p class="harness-workflow__expired">
+                      {{ "harness.workflow.card.expired" | translateFallback: "This card has expired." }}
+                    </p>
+                  }
+                  <div class="harness-workflow__actions">
+                    <button
+                      type="button"
+                      class="harness-workflow__button"
+                      data-variant="primary"
+                      [disabled]="!actionable(card) || pending(card)"
+                      (click)="answerApproval(card, true)"
+                    >
+                      {{ "harness.workflow.action.approve" | translateFallback: "Approve" }}
+                    </button>
+                    <button
+                      type="button"
+                      class="harness-workflow__button"
+                      [disabled]="!actionable(card) || pending(card)"
+                      (click)="answerApproval(card, false)"
+                    >
+                      {{ "harness.workflow.action.reject" | translateFallback: "Reject" }}
+                    </button>
+                  </div>
+                  @if (errorFor(card); as message) {
+                    <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                  }
+                </article>
+              }
+            }
+
+            @if (questionCards().length > 0) {
+              <h3 class="harness-workflow__subheading">
+                {{ "harness.workflow.permission.questions" | translateFallback: "Questions" }}
+              </h3>
+              @for (card of questionCards(); track card.id) {
+                <article class="harness-workflow__card" [attr.data-status]="card.status">
+                  <header class="harness-workflow__card-head">
+                    <span class="harness-workflow__card-title">
+                      @if (card.payload?.["header"]; as header) {
+                        {{ header }}
+                      } @else {
+                        {{ "harness.workflow.permission.questionTitle" | translateFallback: "Question" }}
+                      }
+                    </span>
+                    <span class="harness-workflow__card-status">{{ card.status }}</span>
+                  </header>
+                  @for (question of card.questions; track question.id ?? $index) {
+                    <p class="harness-workflow__question">{{ question.question }}</p>
+                    @if (question.options?.length) {
+                      <div class="harness-workflow__actions">
+                        @for (option of question.options; track option.label) {
+                          <button
+                            type="button"
+                            class="harness-workflow__button"
+                            [disabled]="!actionable(card) || pending(card)"
+                            (click)="answerOption(card, question, option.label)"
+                          >
+                            {{ option.label }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  }
+                  @if (errorFor(card); as message) {
+                    <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                  }
+                </article>
+              }
+            }
+          </section>
+        }
+
+        @case ("jobs") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-jobs'"
+            [attr.aria-labelledby]="panelId + '-jobs-tab'"
+          >
+            @if (state().workflow.jobs.jobs.length === 0) {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.jobs.empty" | translateFallback: "No background jobs in this session." }}
+              </p>
+            } @else {
+              <ul class="harness-workflow__list" role="list">
+                @for (job of state().workflow.jobs.jobs; track job.id) {
+                  <li class="harness-workflow__item harness-workflow__job">
+                    <div class="harness-workflow__item-head">
+                      <span class="harness-workflow__item-title">{{ job.label }}</span>
+                      <span
+                        class="harness-workflow__pill"
+                        [attr.data-tone]="job.status === 'running' || job.status === 'stopping' ? 'active' : 'muted'"
+                      >
+                        {{ jobStatus(job.status) }}
+                      </span>
+                    </div>
+                    <p class="harness-workflow__meta">
+                      {{ job.kind ?? "job" }} · {{ job.id }}
+                    </p>
+                    @if (job.progress) {
+                      <p class="harness-workflow__meta">{{ job.progress }}</p>
+                    }
+                    @if (job.detail) {
+                      <p class="harness-workflow__meta">{{ job.detail }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @case ("team") {
+          <section
+            class="harness-workflow__panel"
+            role="tabpanel"
+            [id]="panelId + '-team'"
+            [attr.aria-labelledby]="panelId + '-team-tab'"
+          >
+            @if (state().workflow.team.teams.length === 0) {
+              <p class="harness-workflow__empty">
+                {{ "harness.workflow.team.empty" | translateFallback: "No team tasks in this session." }}
+              </p>
+            } @else {
+              @for (team of state().workflow.team.teams; track team.teamId) {
+                <h3 class="harness-workflow__subheading">{{ team.teamId }}</h3>
+                <ul class="harness-workflow__list" role="list">
+                  @for (task of team.tasks; track trackTask($index, task)) {
+                    <li class="harness-workflow__item harness-workflow__task" [attr.data-ready]="task.ready">
+                      <div class="harness-workflow__item-head">
+                        <span class="harness-workflow__item-title">{{ task.subject }}</span>
+                        <span class="harness-workflow__pill" [attr.data-tone]="task.status === 'completed' ? 'done' : task.ready ? 'active' : 'muted'">
+                          {{ teamStatus(task.status) }}
+                        </span>
+                      </div>
+                      @if (task.description) {
+                        <p class="harness-workflow__meta">{{ task.description }}</p>
+                      }
+                      <p class="harness-workflow__meta">
+                        @if (task.ownerName) {
+                          {{ "harness.workflow.team.owner" | translateFallback: "Owner" }}: {{ task.ownerName }} ·
+                        }
+                        {{ "harness.workflow.team.revision" | translateFallback: "Revision" }}: {{ task.revision }}
+                        @if (task.blockedBy.length > 0) {
+                          · {{ "harness.workflow.team.blockedBy" | translateFallback: "Blocked by" }}:
+                          {{ task.blockedBy.join(", ") }}
+                        }
+                      </p>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </section>
+        }
+      }
+    </div>
+  </aside>
+}

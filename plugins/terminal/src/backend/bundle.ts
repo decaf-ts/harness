@@ -18,11 +18,13 @@ import { TerminalApprovalService } from "./services/TerminalApprovalService";
 import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
 import { AskUserQuestionTool } from "./tools/ask-user-question.tool";
 import { TerminalController } from "./http/TerminalController";
+import { TerminalPtyService } from "./pty/TerminalPtyService";
 
 void TerminalInteractionService;
 void TerminalQuestionsService;
 void TerminalApprovalService;
 void TerminalSurfaceService;
+void TerminalPtyService;
 
 const log = Logging.for("HarnessTerminalPlugin");
 
@@ -117,6 +119,10 @@ export const terminalBundle: TerminalHarnessBundle = {
     if (settings.surface.enabled && ctx.registerController) {
       ctx.effect(ctx.registerController(TerminalController));
     }
+    const pty = Service.get<TerminalPtyService>("harness-terminal-pty");
+    ctx.effect(() => {
+      void pty.dispose();
+    });
     if (ctx.enableSse) {
       ctx.effect(ctx.enableSse());
     }
@@ -132,7 +138,7 @@ export const terminalBundle: TerminalHarnessBundle = {
 
 /**
  * @description All bundles exported by this plugin package
- * @summary The harness loader resolves the package's v2 `decaf.harness.plugin`
+ * @summary The harness loader resolves the package's v2 `decaf.plugin`
  * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<TerminalHarnessBundle>}

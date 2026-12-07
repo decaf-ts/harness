@@ -1,0 +1,121 @@
+@if (!hasWorkspace()) {
+  <div class="harness-file-tree__empty">
+    <p>{{ 'harness.files.noWorkspace' | translateFallback: 'Select or add a workspace to browse its files.' }}</p>
+  </div>
+} @else {
+  @if (loading()) {
+    <p class="harness-file-tree__status" role="status">
+      {{ 'harness.files.reading' | translateFallback: 'Reading files…' }}
+    </p>
+  }
+
+  @if (error(); as message) {
+    <p class="harness-file-tree__error" role="alert">{{ message }}</p>
+  }
+
+  @if (!loading() && !error() && rows().length === 0) {
+    <p class="harness-file-tree__empty-row">
+      {{ 'harness.files.empty' | translateFallback: 'This folder is empty' }}
+    </p>
+  }
+
+  <ul
+    #tree
+    class="harness-file-tree__list"
+    role="tree"
+    [id]="treeId"
+    [attr.aria-label]="('harness.files.tree' | translateFallback: 'Workspace files') + ': ' + workspaceTitle()"
+  >
+    @for (row of rows(); track row.node.path; let index = $index) {
+      <li
+        class="harness-file-tree__row"
+        role="none"
+        [class.is-selected]="selectedPath() === row.node.path"
+      >
+        <div class="harness-file-tree__inner" [style.padding-inline-start.px]="6 + row.depth * 12">
+          <button
+            type="button"
+            role="treeitem"
+            class="harness-file-tree__main"
+            [attr.aria-level]="row.depth + 1"
+            [attr.aria-expanded]="isDirectory(row.node) ? row.node.expanded : null"
+            [attr.aria-selected]="selectedPath() === row.node.path"
+            [attr.data-row-index]="index"
+            [attr.tabindex]="index === activeIndex() ? 0 : -1"
+            [attr.draggable]="isDirectory(row.node) ? null : 'true'"
+            [attr.title]="row.node.path"
+            (click)="activate(row, index)"
+            (focus)="activeIndex.set(index)"
+            (keydown)="onKeydown($event, row, index)"
+            (dragstart)="onDragStart(row.node, $event)"
+          >
+            <span class="harness-file-tree__glyph" aria-hidden="true">
+              @if (isDirectory(row.node)) {
+                {{ row.node.expanded ? '▾' : '▸' }}
+              } @else {
+                ▫
+              }
+            </span>
+            <span class="harness-file-tree__name">{{ row.node.name }}</span>
+            @if (row.node.loading) {
+              <span class="harness-file-tree__spinner" aria-hidden="true">⋯</span>
+            }
+          </button>
+
+          @if (!isDirectory(row.node)) {
+            <button
+              type="button"
+              class="harness-file-tree__action"
+              [attr.aria-label]="('harness.files.insert' | translateFallback: 'Insert mention') + ': ' + row.node.path"
+              (click)="insert(row.node)"
+            >@</button>
+            <button
+              type="button"
+              class="harness-file-tree__action"
+              [attr.aria-label]="('harness.files.copy' | translateFallback: 'Copy file path') + ': ' + row.node.path"
+              (click)="copyPath(row.node)"
+            >{{ copiedPath() === row.node.path ? '✓' : '⧉' }}</button>
+          }
+        </div>
+
+        @if (row.node.error; as message) {
+          <p class="harness-file-tree__row-error" role="alert">{{ message }}</p>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (truncated()) {
+    <p class="harness-file-tree__status">
+      {{ 'harness.files.truncated' | translateFallback: 'Some entries were omitted; refine the folder.' }}
+    </p>
+  }
+
+  @if (previewPath(); as path) {
+    <section
+      class="harness-file-tree__preview"
+      [attr.aria-label]="('harness.files.preview' | translateFallback: 'File preview') + ': ' + path"
+    >
+      <header class="harness-file-tree__preview-header">
+        <span class="harness-file-tree__preview-path" [attr.title]="path">{{ path }}</span>
+        <button
+          type="button"
+          class="harness-file-tree__action"
+          [attr.aria-label]="'harness.files.closePreview' | translateFallback: 'Close file preview'"
+          (click)="clearPreview()"
+        >×</button>
+      </header>
+      @if (previewLoading()) {
+        <p class="harness-file-tree__status" role="status">
+          {{ 'harness.files.readingFile' | translateFallback: 'Reading file…' }}
+        </p>
+      }
+      @if (previewError(); as message) {
+        <p class="harness-file-tree__error" role="alert">{{ message }}</p>
+      }
+      @if (preview(); as text) {
+        <pre class="harness-file-tree__preview-text">{{ text }}</pre>
+      }
+    </section>
+  }
+}

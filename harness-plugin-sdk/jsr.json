@@ -1,0 +1,19 @@
+{
+  "name": "@decaf-ts/harness-plugin-sdk",
+  "version": "0.2.0",
+  "license": "MPL-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publish": {
+    "include": [
+      "src",
+      "README.md",
+      "LICENSE.md"
+    ],
+    "exclude": [
+      "**/*.test.ts",
+      "**/*.spec.ts"
+    ]
+  }
+}

@@ -1,24 +1,319 @@
 <section class="harness-settings-page">
-  @if (status() === "loading") {
-    <p class="harness-settings-page__status" role="status">
-      {{ "harness.settings.loading" | translate }}
-    </p>
-  } @else if (status() === "error") {
-    <p class="harness-settings-page__status harness-settings-page__status--error" role="alert">
-      {{ "harness.settings.error" | translate }}
-    </p>
-  }
-
   <ngx-decaf-dsw-settings-drawer
     [open]="true"
     [variant]="'panel'"
-    [models]="models()"
+    [models]="[]"
+    [emptyKey]="''"
+    [emptyFallback]="''"
     (dismiss)="close()"
   >
-    <div class="harness-settings-page__actions">
-      <button type="button" class="harness-settings-page__save" (click)="save()">
-        {{ "harness.settings.save" | translate }}
-      </button>
+    <div class="harness-settings-page__content">
+      @if (status() === "loading") {
+        <p class="harness-settings-page__status" role="status">
+          {{ "harness.settings.loading" | translate }}
+        </p>
+      } @else if (status() === "error") {
+        <div
+          class="harness-settings-page__status harness-settings-page__status--error"
+          role="alert"
+        >
+          <span>{{ "harness.settings.error" | translate }}</span>
+          <button
+            type="button"
+            class="harness-settings-page__retry"
+            (click)="retry()"
+          >
+            {{ "harness.settings.retry" | translate }}
+          </button>
+        </div>
+      }
+
+      @if (status() === "ready") {
+        <section
+          class="harness-settings-page__section"
+          aria-labelledby="harness-settings-models"
+        >
+          <header class="harness-settings-page__section-header">
+            <h2
+              id="harness-settings-models"
+              class="harness-settings-page__section-title"
+            >
+              {{ "harness.settings.sections.models" | translate }}
+            </h2>
+            <p class="harness-settings-page__section-hint">
+              {{ "harness.settings.model.help" | translate }}
+            </p>
+          </header>
+
+          <div
+            class="harness-settings-page__model"
+            data-testid="model-selection"
+          >
+            @if (modelOptions().length > 0) {
+              <ngx-decaf-chat-model-selector
+                [models]="modelOptions()"
+                [model]="selectedModel()"
+                [disabled]="saving()"
+                (modelChange)="selectModel($event)"
+              />
+            } @else {
+              <p class="harness-settings-page__section-hint" role="status">
+                {{ "harness.settings.model.none" | translate }}
+              </p>
+            }
+            <p class="harness-settings-page__current">
+              <span class="harness-settings-page__current-label">
+                {{ "harness.settings.currentModel" | translate }}
+              </span>
+              <code class="harness-settings-page__current-value">{{
+                selectedModel()
+              }}</code>
+            </p>
+          </div>
+        </section>
+
+        <section
+          class="harness-settings-page__section"
+          aria-labelledby="harness-settings-account"
+        >
+          <header class="harness-settings-page__section-header">
+            <h2
+              id="harness-settings-account"
+              class="harness-settings-page__section-title"
+            >
+              {{ "harness.settings.sections.account" | translate }}
+            </h2>
+            <p class="harness-settings-page__section-hint">
+              {{ "harness.settings.account.help" | translate }}
+            </p>
+          </header>
+
+          <div class="harness-settings-page__account">
+            <span class="harness-settings-page__avatar" aria-hidden="true">H</span>
+            <div class="harness-settings-page__account-copy">
+              <p class="harness-settings-page__account-name">
+                {{ "harness.settings.account.name" | translate }}
+              </p>
+              <p class="harness-settings-page__account-managed">
+                {{ "harness.settings.account.local" | translate }}
+              </p>
+            </div>
+          </div>
+
+          <dl class="harness-settings-page__details">
+            <div class="harness-settings-page__detail">
+              <dt>{{ "harness.settings.account.provider" | translate }}</dt>
+              <dd>{{ account().providerLabel }}</dd>
+            </div>
+            <div class="harness-settings-page__detail">
+              <dt>{{ "harness.settings.model.label" | translate }}</dt>
+              <dd>{{ selectedModel() }}</dd>
+            </div>
+            @if (account().baseUrl) {
+              <div class="harness-settings-page__detail">
+                <dt>{{ "harness.settings.account.baseUrl" | translate }}</dt>
+                <dd class="harness-settings-page__mono">{{ account().baseUrl }}</dd>
+              </div>
+            }
+            <div class="harness-settings-page__detail">
+              <dt>{{ "harness.settings.account.auth" | translate }}</dt>
+              <dd>
+                {{
+                  (hasSecrets()
+                    ? "harness.settings.account.environment"
+                    : "harness.settings.account.noAuth"
+                  ) | translate
+                }}
+              </dd>
+            </div>
+            <div class="harness-settings-page__detail">
+              <dt>{{ "harness.settings.updatedAt.label" | translate }}</dt>
+              <dd>{{ updatedAt() || "—" }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section
+          class="harness-settings-page__section"
+          aria-labelledby="harness-settings-secrets"
+        >
+          <header class="harness-settings-page__section-header">
+            <h2
+              id="harness-settings-secrets"
+              class="harness-settings-page__section-title"
+            >
+              {{ "harness.settings.sections.secrets" | translate }}
+            </h2>
+            <p class="harness-settings-page__section-hint">
+              {{ "harness.settings.secrets.note" | translate }}
+            </p>
+          </header>
+
+          @if (hasSecrets()) {
+            @if (secretFields().length > 0) {
+              <ul class="harness-settings-page__secrets">
+                @for (field of secretFields(); track field.key) {
+                  <li class="harness-settings-page__secret">
+                    <span class="harness-settings-page__secret-label">{{
+                      field.label
+                    }}</span>
+                    <span class="harness-settings-page__secret-meta">
+                      @if (field.envVar) {
+                        {{ "harness.settings.secrets.environment" | translate }}:
+                        <code>{{ field.envVar }}</code>
+                      }
+                    </span>
+                    <span class="harness-settings-page__secret-mask" data-secret>
+                      <span aria-hidden="true">{{ secretMask }}</span>
+                      <span class="harness-settings-page__sr-only">{{
+                        "harness.settings.secrets.hidden" | translate
+                      }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (storedSecretEntries().length > 0) {
+              <h3 class="harness-settings-page__subtitle">
+                {{ "harness.settings.secrets.stored" | translate }}
+              </h3>
+              <ul class="harness-settings-page__secrets">
+                @for (secret of storedSecretEntries(); track secret.path) {
+                  <li class="harness-settings-page__secret">
+                    <code class="harness-settings-page__secret-label">{{
+                      secret.path
+                    }}</code>
+                    <span class="harness-settings-page__secret-mask" data-secret>
+                      <span aria-hidden="true">{{ secretMask }}</span>
+                      <span class="harness-settings-page__sr-only">{{
+                        "harness.settings.secrets.hidden" | translate
+                      }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          } @else {
+            <p class="harness-settings-page__section-hint" role="status">
+              {{ "harness.settings.secrets.empty" | translate }}
+            </p>
+          }
+        </section>
+
+        <section
+          class="harness-settings-page__section"
+          aria-labelledby="harness-settings-general"
+        >
+          <header class="harness-settings-page__section-header">
+            <h2
+              id="harness-settings-general"
+              class="harness-settings-page__section-title"
+            >
+              {{ "harness.settings.sections.general" | translate }}
+            </h2>
+          </header>
+
+          <div class="harness-settings-page__fields">
+            <div class="harness-settings-page__field">
+              <label for="harness-settings-guard">
+                {{ "harness.settings.guard.label" | translate }}
+              </label>
+              <select
+                id="harness-settings-guard"
+                [ngModel]="guard()"
+                (ngModelChange)="setGuard($event)"
+                [disabled]="saving()"
+              >
+                @for (option of guardOptions; track option) {
+                  <option [value]="option">
+                    {{ ("harness.settings.guard." + option) | translate }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="harness-settings-page__field">
+              <label for="harness-settings-theme">
+                {{ "harness.settings.theme.label" | translate }}
+              </label>
+              <select
+                id="harness-settings-theme"
+                [ngModel]="theme()"
+                (ngModelChange)="setTheme($event)"
+                [disabled]="saving()"
+              >
+                @for (option of themeOptions; track option) {
+                  <option [value]="option">
+                    {{ ("harness.settings.theme." + option) | translate }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="harness-settings-page__field">
+              <label for="harness-settings-language">
+                {{ "harness.settings.language.label" | translate }}
+              </label>
+              <select
+                id="harness-settings-language"
+                [ngModel]="language()"
+                (ngModelChange)="setLanguage($event)"
+                [disabled]="saving()"
+              >
+                @for (option of languageOptions; track option) {
+                  <option [value]="option">
+                    {{ ("harness.settings.language." + option) | translate }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <label class="harness-settings-page__toggle" for="harness-settings-self-update">
+              <input
+                id="harness-settings-self-update"
+                type="checkbox"
+                [ngModel]="selfUpdate()"
+                (ngModelChange)="setSelfUpdate($event)"
+                [disabled]="saving()"
+              />
+              <span>{{ "harness.settings.selfUpdate.label" | translate }}</span>
+            </label>
+          </div>
+        </section>
+
+        <footer class="harness-settings-page__actions">
+          <p
+            class="harness-settings-page__save-state"
+            [attr.role]="saveState() === 'error' ? 'alert' : 'status'"
+            aria-live="polite"
+          >
+            @if (saving()) {
+              {{ "harness.settings.saving" | translate }}
+            } @else if (saveState() === "saved") {
+              {{ "harness.settings.saved" | translate }}
+            } @else if (saveState() === "error") {
+              {{ "harness.settings.saveFailed" | translate }}
+            }
+          </p>
+          <button
+            type="button"
+            class="harness-settings-page__cancel"
+            (click)="close()"
+            [disabled]="saving()"
+          >
+            {{ "harness.settings.cancel" | translate }}
+          </button>
+          <button
+            type="button"
+            class="harness-settings-page__save"
+            (click)="save()"
+            [disabled]="saving()"
+          >
+            {{ "harness.settings.save" | translate }}
+          </button>
+        </footer>
+      }
     </div>
   </ngx-decaf-dsw-settings-drawer>
 </section>

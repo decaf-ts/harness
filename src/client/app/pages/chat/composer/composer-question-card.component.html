@@ -1,0 +1,57 @@
+@if (card(); as card) {
+  <section
+    class="composer-question-card"
+    role="group"
+    aria-live="polite"
+    [attr.aria-labelledby]="titleId"
+    [attr.data-question-id]="card.id"
+  >
+    <header class="composer-question-card__header">
+      <div class="composer-question-card__heading">
+        <p class="composer-question-card__eyebrow">
+          {{
+            (card.planReview
+              ? "harness.composer.question.planReview"
+              : "harness.composer.question.eyebrow"
+            )
+              | translateFallback
+                : (card.planReview ? "Plan review" : "Agent question")
+          }}
+        </p>
+        <h3 class="composer-question-card__title" [id]="titleId">
+          {{ titleText(card) }}
+        </h3>
+      </div>
+      @if (remainingLabel(); as label) {
+        <span
+          class="composer-question-card__expiry"
+          [class.composer-question-card__expiry--expired]="expired()"
+          role="timer"
+          [attr.aria-label]="
+            'harness.composer.question.expiry'
+              | translateFallback: 'Time remaining: ' + label
+          "
+        >
+          {{ label }}
+        </span>
+      }
+    </header>
+
+    @if (!actionable()) {
+      <p class="composer-question-card__expired" role="status">
+        {{
+          "harness.composer.question.expired"
+            | translateFallback: "This question has expired."
+        }}
+      </p>
+    }
+
+    <ngx-decaf-terminal-question
+      class="composer-question-card__form"
+      [questions]="card.questions"
+      [disabled]="disabled() || !actionable()"
+      (answered)="onAnswered($event)"
+      (cancel)="onCancel()"
+    />
+  </section>
+}

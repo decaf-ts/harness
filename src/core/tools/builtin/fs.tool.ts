@@ -1,7 +1,38 @@
-import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import {
+  DEFAULT_FILE_SYSTEM_LIMITS,
+  FileSystemService,
+  isPathInside,
+  type FsEditResult,
+} from "../FileSystemService";
+import {
+  resolveConfiguredSandbox,
+  sandboxDenialMarker,
+  type SandboxExecutionPolicy,
+  type SandboxPolicyResolver,
+} from "../SandboxPolicy";
 import { HarnessError } from "../../errors";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
+
+export {
+  DEFAULT_FILE_SYSTEM_LIMITS,
+  FileSystemError,
+  FileSystemService,
+  asFileSystemError,
+  isFileSystemError,
+  isPathInside,
+  resolveWorkspacePath,
+} from "../FileSystemService";
+export type {
+  FsEditFailure,
+  FsEditResult,
+  FsEditSuccess,
+  FsListEntry,
+  FsListResult,
+  FsMeta,
+  FsReadLine,
+  FsReadResult,
+  FsWriteResult,
+} from "../FileSystemService";
 
 /**
  * @description Configuration shared by the filesystem tools
@@ -15,6 +46,11 @@ export interface FsToolConfig {
   workspaceRoot: string;
   maxReadBytes?: number;
   maxWriteBytes?: number;
+  /**
+   * @description Optional sandbox resolver; when omitted the tool uses the
+   * configured `harness-sandbox-policy` singleton from a booted bundle.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
 /**
@@ -24,70 +60,54 @@ export interface FsToolConfig {
  * @category Tools
  */
 export const DEFAULT_FS_TOOL_CONFIG = {
-  maxReadBytes: 1_048_576,
-  maxWriteBytes: 1_048_576,
+  maxReadBytes: DEFAULT_FILE_SYSTEM_LIMITS.maxReadBytes,
+  maxWriteBytes: DEFAULT_FILE_SYSTEM_LIMITS.maxWriteBytes,
 };
 
-/**
- * @description Whether a target path stays inside a root path
- * @summary Compares resolved paths using a relative calculation, so `..`
- * segments and absolute targets that escape the root are rejected. A target
- * equal to the root is considered inside.
- * @param {string} root - the containment root.
- * @param {string} target - the path to test.
- * @returns {boolean} true when the target is the root or a descendant.
- * @function isPathInside
- * @category Tools
- */
-export function isPathInside(root: string, target: string): boolean {
-  const relationship = relative(resolve(root), resolve(target));
-  return (
-    relationship.length === 0 ||
-    (!relationship.startsWith("..") && !isAbsolute(relationship))
-  );
+function serviceFor(config: FsToolConfig): FileSystemService {
+  return new FileSystemService({
+    workspaceRoot: config.workspaceRoot,
+    maxReadBytes: config.maxReadBytes ?? DEFAULT_FS_TOOL_CONFIG.maxReadBytes,
+    maxWriteBytes:
+      config.maxWriteBytes ?? DEFAULT_FS_TOOL_CONFIG.maxWriteBytes,
+  });
 }
 
-/**
- * @description Resolve a requested path against the workspace root
- * @summary Rejects empty requests, NUL bytes, and any path that resolves outside
- * the root. Resolution is lexical; symlink escapes are checked separately by the
- * tools against the real path.
- * @param {string} workspaceRoot - the containment root.
- * @param {string} requested - the model-supplied path, usually relative.
- * @returns {string} the absolute target path inside the root.
- * @throws {HarnessError} when the path is missing, contains a NUL byte, or
- * escapes the workspace root.
- * @function resolveWorkspacePath
- * @category Tools
- */
-export function resolveWorkspacePath(
+function policyFor(
+  sandbox: SandboxPolicyResolver | undefined,
   workspaceRoot: string,
-  requested: string
-): string {
-  if (!requested || typeof requested !== "string") {
-    throw new HarnessError("A workspace path is required");
-  }
-  if (requested.includes("\0")) {
-    throw new HarnessError("Workspace paths cannot contain NUL bytes");
-  }
-  const root = resolve(workspaceRoot);
-  const target = resolve(root, requested);
-  if (!isPathInside(root, target)) {
+  context: ToolExecutionContext
+): SandboxExecutionPolicy | undefined {
+  const resolver = resolveConfiguredSandbox(sandbox);
+  if (!resolver) return undefined;
+  return resolver.resolve({
+    sessionId: context.sessionId,
+    workspaceRoot,
+  });
+}
+
+function assertWriteAllowed(
+  policy: SandboxExecutionPolicy | undefined,
+  target: string,
+  subject: string
+): void {
+  if (!policy || policy.mode === "danger-full-access") return;
+  if (policy.mode === "read-only") {
     throw new HarnessError(
-      `Path "${requested}" escapes the workspace root "${root}"`
+      `${sandboxDenialMarker("read-only")} ${subject} is not writable in read-only mode`,
+      "SANDBOX_DENIED",
+      403
     );
   }
-  return target;
-}
-
-async function assertRealPathInside(
-  root: string,
-  target: string
-): Promise<void> {
-  const real = await realpath(target).catch(() => undefined);
-  if (real && !isPathInside(root, real)) {
+  const roots = [
+    policy.workspaceRoot,
+    ...(policy.additionalWritableRoots ?? []),
+  ];
+  if (!roots.some((root) => isPathInside(root, target))) {
     throw new HarnessError(
-      `Path "${target}" resolves outside the workspace root "${root}"`
+      `${sandboxDenialMarker("workspace-write")} ${subject} resolves outside the writable workspace`,
+      "SANDBOX_DENIED",
+      403
     );
   }
 }
@@ -128,6 +148,89 @@ const FS_WRITE_PARAMETERS: JsonSchema = {
   },
 };
 
+const FS_LIST_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    path: {
+      type: "string",
+      description: "Directory relative to the workspace root. Defaults to '.'.",
+    },
+    depth: {
+      type: "number",
+      description: "Recursion depth below the directory. Defaults to 1.",
+    },
+  },
+};
+
+const FS_META_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["path"],
+  properties: {
+    path: {
+      type: "string",
+      description: "Path relative to the workspace root.",
+    },
+  },
+};
+
+const FS_EDIT_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["path", "old_string"],
+  properties: {
+    path: {
+      type: "string",
+      description: "Path relative to the workspace root.",
+    },
+    old_string: {
+      type: "string",
+      description: "Exact text to replace. Must be unique unless replace_all.",
+    },
+    new_string: {
+      type: "string",
+      description: "Replacement text. Defaults to an empty string (delete).",
+    },
+    replace_all: {
+      type: "boolean",
+      description: "Replace every occurrence instead of requiring a unique match.",
+    },
+  },
+};
+
+/**
+ * @description Build the structured failure for a rejected edit
+ * @summary Returns a {@link ToolOutput} marked `isError` with a stable `code`
+ * and the replacement count, so callers see a machine-readable failure instead
+ * of a thrown exception when the match is missing or ambiguous.
+ * @function editFailureOutput
+ * @category Tools
+ */
+function editFailureOutput(
+  result: Extract<FsEditResult, { ok: false }>,
+  workspace: string
+): ToolOutput {
+  return {
+    content: result.message,
+    isError: true,
+    error: {
+      name: "FileSystemEditError",
+      code: result.code,
+      message: result.message,
+    },
+    meta: {
+      path: result.path,
+      relativePath: result.relativePath,
+      replacements: result.replacements,
+      occurrences: result.replacements,
+      lines: result.lines,
+      code: result.code,
+      workspace,
+    },
+  };
+}
+
 /**
  * @description Built-in `fs_read` tool for workspace-rooted text files
  * @summary Reads a UTF-8 file, verifies containment both lexically and through
@@ -161,7 +264,7 @@ export class FsReadTool extends Tool {
    */
   readonly parameters = FS_READ_PARAMETERS;
 
-  private readonly config: Required<FsToolConfig>;
+  private readonly service: FileSystemService;
 
   /**
    * @description Create a read tool bound to a workspace
@@ -169,62 +272,43 @@ export class FsReadTool extends Tool {
    */
   constructor(config: FsToolConfig) {
     super();
-    this.config = {
-      workspaceRoot: config.workspaceRoot,
-      maxReadBytes: config.maxReadBytes ?? DEFAULT_FS_TOOL_CONFIG.maxReadBytes,
-      maxWriteBytes:
-        config.maxWriteBytes ?? DEFAULT_FS_TOOL_CONFIG.maxWriteBytes,
-    };
+    this.service = serviceFor(config);
   }
 
   /**
    * @description Read a workspace text file and return numbered lines
-   * @summary Resolves and contains the path, rejects directories, enforces the
-   * read byte limit, and returns `meta` with the absolute path, byte size,
-   * selected line count, and workspace root.
+   * @summary Resolves and contains the path, rejects binaries and directories,
+   * enforces the read byte/line limits, and returns `meta` with the absolute
+   * path, byte size, selected line count, truncation flags, and workspace root.
    * @param {Record<string, any>} args - `path` (required), `offset`, and `limit`.
    * @param {ToolExecutionContext} context - the execution context.
    * @returns {Promise<ToolOutput>} numbered lines plus file metadata.
-   * @throws {HarnessError} when the path escapes the workspace, is not a file, or
-   * exceeds the configured read limit.
+   * @throws {HarnessError} when the path escapes the workspace, is not a file,
+   * is binary, or cannot be read.
    */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const root = resolve(this.config.workspaceRoot);
-    const target = resolveWorkspacePath(root, String(args.path ?? ""));
-    await assertRealPathInside(root, target);
-    const info = await stat(target);
-    if (!info.isFile()) {
-      throw new HarnessError(`"${args.path}" is not a file`);
-    }
-    if (info.size > this.config.maxReadBytes) {
-      throw new HarnessError(
-        `File "${args.path}" exceeds the ${this.config.maxReadBytes} byte read limit`
-      );
-    }
-    const raw = await readFile(target, "utf8");
-    const offset =
-      Number.isInteger(args.offset) && args.offset > 0 ? args.offset : 0;
-    const limit =
-      Number.isInteger(args.limit) && args.limit > 0
-        ? args.limit
-        : undefined;
-    const lines = raw.split("\n");
-    const selected = lines.slice(
-      offset,
-      limit === undefined ? undefined : offset + limit
-    );
-    const numbered = selected.map(
-      (line, index) => `${offset + index + 1}|${line}`
-    );
+    const result = await this.service.read(String(args.path ?? ""), {
+      offset: args.offset,
+      limit: args.limit,
+    });
     return {
-      content: numbered.join("\n"),
+      content: result.content,
       meta: {
-        path: target,
-        bytes: Buffer.byteLength(raw, "utf8"),
-        lines: selected.length,
+        path: result.path,
+        relativePath: result.relativePath,
+        bytes: result.bytes,
+        totalBytes: result.totalBytes,
+        lines: result.lines.length,
+        totalLines: result.totalLines,
+        offset: result.offset,
+        truncated: result.truncated,
+        truncatedByLines: result.truncatedByLines,
+        truncatedByBytes: result.truncatedByBytes,
+        truncatedByLineLength: result.truncatedByLineLength,
+        binary: false,
         workspace: context.workspaceRoot,
       },
     };
@@ -268,7 +352,8 @@ export class FsWriteTool extends Tool {
    */
   override readonly requiresApproval = true;
 
-  private readonly config: Required<FsToolConfig>;
+  private readonly service: FileSystemService;
+  private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
    * @description Create a write tool bound to a workspace
@@ -276,48 +361,187 @@ export class FsWriteTool extends Tool {
    */
   constructor(config: FsToolConfig) {
     super();
-    this.config = {
-      workspaceRoot: config.workspaceRoot,
-      maxReadBytes: config.maxReadBytes ?? DEFAULT_FS_TOOL_CONFIG.maxReadBytes,
-      maxWriteBytes:
-        config.maxWriteBytes ?? DEFAULT_FS_TOOL_CONFIG.maxWriteBytes,
-    };
+    this.service = serviceFor(config);
+    this.sandbox = config.sandbox;
   }
 
   /**
    * @description Write full content to a workspace file
    * @summary Missing or non-string `content` is treated as an empty string.
-   * Creates the parent directory, verifies real-path containment, writes the
-   * file as UTF-8, and returns the byte count and workspace-relative path.
+   * Applies the resolved sandbox policy first (read-only denies every write;
+   * workspace-write requires the target inside a writable root), then creates
+   * the parent directory, verifies real-path containment, writes the file
+   * atomically as UTF-8, and returns the byte count and workspace-relative path.
    * @param {Record<string, any>} args - `path` (required) and `content`.
    * @param {ToolExecutionContext} context - the execution context.
    * @returns {Promise<ToolOutput>} a confirmation plus path/byte metadata.
-   * @throws {HarnessError} when the path escapes the workspace or the content
-   * exceeds the configured write limit.
+   * @throws {HarnessError} when the sandbox denies the write, the path escapes
+   * the workspace, or the content exceeds the configured write limit.
    */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const root = resolve(this.config.workspaceRoot);
-    const target = resolveWorkspacePath(root, String(args.path ?? ""));
+    const requested = String(args.path ?? "");
+    const target = this.service.resolve(requested);
+    assertWriteAllowed(
+      policyFor(this.sandbox, this.service.workspaceRoot, context),
+      target,
+      `"${requested}"`
+    );
     const content = typeof args.content === "string" ? args.content : "";
-    const bytes = Buffer.byteLength(content, "utf8");
-    if (bytes > this.config.maxWriteBytes) {
-      throw new HarnessError(
-        `Content exceeds the ${this.config.maxWriteBytes} byte write limit`
-      );
-    }
-    const parent = dirname(target);
-    await mkdir(parent, { recursive: true });
-    await assertRealPathInside(root, parent);
-    await assertRealPathInside(root, target);
-    await writeFile(target, content, "utf8");
+    const result = await this.service.write(requested, content);
     return {
-      content: `Wrote ${bytes} byte(s) to ${relative(root, target)}`,
+      content: `Wrote ${result.bytes} byte(s) to ${result.relativePath}`,
       meta: {
-        path: target,
-        bytes,
+        path: result.path,
+        relativePath: result.relativePath,
+        bytes: result.bytes,
+        workspace: context.workspaceRoot,
+      },
+    };
+  }
+}
+
+export class FsListTool extends Tool {
+  readonly name = "fs_list";
+
+  readonly description =
+    "List files and directories rooted in the workspace. Bounded by a maximum entry count and rejects paths that escape the workspace root.";
+
+  readonly parameters = FS_LIST_PARAMETERS;
+
+  private readonly service: FileSystemService;
+
+  constructor(config: FsToolConfig) {
+    super();
+    this.service = serviceFor(config);
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    const result = await this.service.list(String(args.path ?? "."), {
+      depth: args.depth,
+    });
+    const content = result.entries
+      .map((entry) => {
+        const marker =
+          entry.type === "directory"
+            ? "d"
+            : entry.type === "file"
+              ? "f"
+              : entry.type === "symlink"
+                ? "l"
+                : "?";
+        return `${marker}\t${entry.relativePath}`;
+      })
+      .join("\n");
+    return {
+      content,
+      meta: {
+        path: result.path,
+        relativePath: result.relativePath,
+        depth: result.depth,
+        entries: result.entries.length,
+        truncated: result.truncated,
+        workspace: context.workspaceRoot,
+      },
+    };
+  }
+}
+
+export class FsMetaTool extends Tool {
+  readonly name = "fs_meta";
+
+  readonly description =
+    "Return metadata for a workspace path: type, size, modification time, and whether a file is binary. Rejects paths that escape the workspace root.";
+
+  readonly parameters = FS_META_PARAMETERS;
+
+  private readonly service: FileSystemService;
+
+  constructor(config: FsToolConfig) {
+    super();
+    this.service = serviceFor(config);
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    const meta = await this.service.meta(String(args.path ?? ""));
+    return {
+      content: JSON.stringify({
+        path: meta.relativePath,
+        type: meta.type,
+        size: meta.size,
+        mtimeMs: meta.mtimeMs,
+        binary: meta.binary,
+      }),
+      meta: {
+        path: meta.path,
+        relativePath: meta.relativePath,
+        type: meta.type,
+        size: meta.size,
+        mtimeMs: meta.mtimeMs,
+        binary: meta.binary,
+        workspace: context.workspaceRoot,
+      },
+    };
+  }
+}
+
+export class FsEditTool extends Tool {
+  readonly name = "fs_edit";
+
+  readonly description =
+    "Replace exact text in a workspace file. Reports the replacement count. A missing or ambiguous match fails with a structured error and leaves the file unchanged.";
+
+  readonly parameters = FS_EDIT_PARAMETERS;
+
+  override readonly requiresApproval = true;
+
+  private readonly service: FileSystemService;
+  private readonly sandbox: SandboxPolicyResolver | undefined;
+
+  constructor(config: FsToolConfig) {
+    super();
+    this.service = serviceFor(config);
+    this.sandbox = config.sandbox;
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    const requested = String(args.path ?? "");
+    const target = this.service.resolve(requested);
+    assertWriteAllowed(
+      policyFor(this.sandbox, this.service.workspaceRoot, context),
+      target,
+      `"${requested}"`
+    );
+    const result = await this.service.edit(requested, {
+      oldText:
+        typeof args.old_string === "string" ? args.old_string : "",
+      newText:
+        typeof args.new_string === "string" ? args.new_string : "",
+      replaceAll: args.replace_all === true,
+    });
+    if (!result.ok) {
+      return editFailureOutput(result, context.workspaceRoot);
+    }
+    return {
+      content: `Replaced ${result.replacements} occurrence(s) in ${result.relativePath}`,
+      meta: {
+        path: result.path,
+        relativePath: result.relativePath,
+        replacements: result.replacements,
+        occurrences: result.occurrences,
+        bytesBefore: result.bytesBefore,
+        bytesAfter: result.bytesAfter,
         workspace: context.workspaceRoot,
       },
     };

@@ -1,29 +1,43 @@
-import { Component, OnInit, inject, signal } from "@angular/core";
+import { Component, OnInit, computed, inject, signal } from "@angular/core";
+import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
-import { DswSettingsDrawerComponent } from "@decaf-ts/for-angular/agent";
+import {
+  ChatModelSelectorComponent,
+  DswSettingsDrawerComponent,
+} from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
+import type { LlmProviderDescriptor } from "../../../../core/llm/decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
-import { HarnessSettingsModel } from "../../models/harness-settings.model";
+import { ContributionRegistry } from "../../plugins/contribution-registry";
 import { ThemeService } from "../../plugins/theme.service";
 import { asError } from "../../utils/errors";
 import { formatTimestamp } from "../../utils/format-timestamp";
+import {
+  buildAccountSummary,
+  collectModelOptions,
+  findModelOption,
+  providerList,
+  providerSecretFields,
+  readBoolean,
+  readNestedString,
+  readString,
+  redactSettings,
+  SECRET_MASK,
+  type HarnessSecretEntry,
+} from "./settings.support";
 
-/**
- * @description Settings route of the harness client
- * @summary Loads the singleton settings document, maps it onto a
- * {@link HarnessSettingsModel}, and renders it through the shared settings
- * drawer in panel mode. Saving merges the edited model values back through the
- * API and reloads the document.
- * @class SettingsPage
- * @category Client
- */
 @Component({
   selector: "ngx-harness-settings-page",
   templateUrl: "./settings.page.html",
   styleUrls: ["./settings.page.scss"],
-  imports: [DswSettingsDrawerComponent, DecafTranslatePipe],
+  imports: [
+    FormsModule,
+    DswSettingsDrawerComponent,
+    ChatModelSelectorComponent,
+    DecafTranslatePipe,
+  ],
   standalone: true,
 })
 export class SettingsPage implements OnInit {
@@ -31,90 +45,177 @@ export class SettingsPage implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly themes = inject(ThemeService);
+  private readonly registry = inject(ContributionRegistry);
   private readonly log = Logging.for("HarnessSettingsPage");
 
-  /**
-   * @description Settings model rendered by the settings drawer
-   * @summary Holds zero models before the first load and exactly one model once
-   * the document is available.
-   * @type {Signal<Array<HarnessSettingsModel>>}
-   */
-  readonly models = signal<HarnessSettingsModel[]>([]);
-
-  /**
-   * @description Loading state of the page
-   * @summary One of `"loading"`, `"ready"`, or `"error"`.
-   * @type {Signal<string>}
-   */
   readonly status = signal<"loading" | "ready" | "error">("loading");
+  readonly saving = signal(false);
+  readonly saveState = signal<"idle" | "saved" | "error">("idle");
+  readonly selectedModel = signal("deepseek-chat");
+  readonly providerId = signal("deepseek");
+  readonly guard = signal("ask");
+  readonly theme = signal("system");
+  readonly language = signal("en");
+  readonly selfUpdate = signal(true);
+  readonly updatedAt = signal("");
+  readonly storedSecrets = signal<HarnessSecretEntry[]>([]);
+  readonly secretMask = SECRET_MASK;
 
-  /**
-   * @description Angular lifecycle hook that starts the initial load
-   * @returns {void}
-   * @method
-   */
+  readonly providers = computed<LlmProviderDescriptor[]>(() =>
+    providerList(this.registry.catalog().llmProviders),
+  );
+
+  readonly modelOptions = computed(() =>
+    collectModelOptions(this.providers(), this.selectedModel()),
+  );
+
+  readonly selectedOption = computed(() =>
+    findModelOption(this.providers(), this.selectedModel()),
+  );
+
+  readonly account = computed(() => {
+    const summary = buildAccountSummary(this.providers(), this.selectedModel());
+    const hinted =
+      summary.providerId === "custom"
+        ? this.providerId()
+        : summary.providerId;
+    const provider =
+      this.providers().find((entry) => entry.id === hinted) ??
+      this.providers()[0];
+    return {
+      providerId: provider?.id ?? hinted,
+      providerLabel:
+        provider?.label ?? summary.providerLabel ?? provider?.id ?? "Custom",
+      baseUrl: provider?.baseUrl ?? summary.baseUrl ?? "",
+    };
+  });
+
+  readonly secretFields = computed(() => {
+    const provider = this.providers().find(
+      (entry) => entry.id === this.account().providerId,
+    );
+    return providerSecretFields(provider);
+  });
+
+  readonly hasSecrets = computed(
+    () => this.secretFields().length > 0 || this.storedSecrets().length > 0,
+  );
+
+  readonly storedSecretEntries = computed(() => {
+    const known = new Set(this.secretFields().map((field) => field.key));
+    return this.storedSecrets().filter((secret) => {
+      const key = secret.path.split(".").pop() ?? "";
+      return !known.has(key);
+    });
+  });
+
+  readonly guardOptions = ["auto", "ask", "never"] as const;
+  readonly themeOptions = ["system", "light", "dark"] as const;
+  readonly languageOptions = ["en", "pt"] as const;
+
   ngOnInit(): void {
     void this.load();
   }
 
-  /**
-   * @description Dismiss the settings drawer
-   * @summary Navigates back to the chat route.
-   * @returns {void}
-   * @method
-   */
   close(): void {
     void this.router.navigate(["/chat"]);
   }
 
-  /**
-   * @description Persist the current settings model
-   * @summary Sends the model, guard, theme, language, and self-update values
-   * through the API, then reloads the settings document. No-op when no model has
-   * loaded; failures are logged and mark the page as errored.
-   * @returns {Promise<void>} resolves when the save and reload settle.
-   * @method
-   */
+  retry(): void {
+    void this.load();
+  }
+
+  selectModel(model: { id: string; provider?: string }): void {
+    this.selectedModel.set(model.id);
+    if (model.provider && model.provider !== "custom") {
+      this.providerId.set(model.provider);
+    }
+    this.saveState.set("idle");
+  }
+
+  setGuard(value: string): void {
+    this.guard.set(value);
+    this.saveState.set("idle");
+  }
+
+  setTheme(value: string): void {
+    this.theme.set(value);
+    this.themes.setColorScheme(value);
+    this.saveState.set("idle");
+  }
+
+  setLanguage(value: string): void {
+    this.language.set(value);
+    this.translate.use(value);
+    this.saveState.set("idle");
+  }
+
+  setSelfUpdate(value: boolean): void {
+    this.selfUpdate.set(value);
+    this.saveState.set("idle");
+  }
+
   async save(): Promise<void> {
-    const [model] = this.models();
-    if (!model) return;
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.saveState.set("idle");
     try {
       await this.api.updateSettings({
-        model: model.model,
-        guard: model.guard,
-        theme: model.theme,
-        language: model.language,
-        selfUpdate: model.selfUpdate,
+        model: this.selectedModel(),
+        provider: this.account().providerId,
+        guard: this.guard(),
+        theme: this.theme(),
+        language: this.language(),
+        selfUpdate: this.selfUpdate(),
       });
-      this.applyPreferences({
-        theme: model.theme,
-        language: model.language,
-      });
+      this.applyPreferences({ theme: this.theme(), language: this.language() });
       await this.load();
+      this.saveState.set("saved");
     } catch (error) {
       this.log.error("Failed to save harness settings", asError(error));
-      this.status.set("error");
+      this.saveState.set("error");
+    } finally {
+      this.saving.set(false);
     }
   }
 
   private async load(): Promise<void> {
+    this.status.set("loading");
     try {
       const document = await this.api.settings();
-      const values = document.values ?? {};
-      this.models.set([
-        new HarnessSettingsModel({
-          id: document.id,
-          model: typeof values["model"] === "string" ? values["model"] : "deepseek-chat",
-          guard: typeof values["guard"] === "string" ? values["guard"] : "ask",
-          theme: typeof values["theme"] === "string" ? values["theme"] : "system",
-          language: typeof values["language"] === "string" ? values["language"] : "en",
-          selfUpdate: values["selfUpdate"] !== false,
-          updatedAt: formatTimestamp(
-            document.updatedAt ?? Date.now(),
-            this.translate.getCurrentLang(),
+      const redacted = redactSettings(document.values ?? {});
+      const values = redacted.values;
+      const fallbackModel =
+        providerList(this.providers())[0]?.defaultModel ?? "deepseek-chat";
+      this.selectedModel.set(
+        readString(
+          values,
+          "model",
+          readNestedString(values, ["llm", "model"], fallbackModel),
+        ),
+      );
+      this.providerId.set(
+        readString(
+          values,
+          "provider",
+          readNestedString(
+            values,
+            ["llm", "provider"],
+            providerList(this.providers())[0]?.id ?? "deepseek",
           ),
-        }),
-      ]);
+        ),
+      );
+      this.guard.set(readString(values, "guard", "ask"));
+      this.theme.set(readString(values, "theme", "system"));
+      this.language.set(readString(values, "language", "en"));
+      this.selfUpdate.set(readBoolean(values, "selfUpdate", true));
+      this.storedSecrets.set(redacted.secrets);
+      this.updatedAt.set(
+        formatTimestamp(
+          document.updatedAt ?? Date.now(),
+          this.translate.getCurrentLang(),
+        ),
+      );
       this.applyPreferences(values);
       this.status.set("ready");
     } catch (error) {
@@ -123,12 +224,10 @@ export class SettingsPage implements OnInit {
     }
   }
 
-  private applyPreferences(values: Record<string, any>): void {
-    const theme =
-      typeof values["theme"] === "string" ? values["theme"] : "system";
+  private applyPreferences(values: Record<string, unknown>): void {
+    const theme = readString(values, "theme", "system");
     this.themes.setColorScheme(theme);
-    const language =
-      typeof values["language"] === "string" ? values["language"] : "en";
+    const language = readString(values, "language", "en");
     if (language && this.translate.getCurrentLang() !== language) {
       this.translate.use(language);
     }

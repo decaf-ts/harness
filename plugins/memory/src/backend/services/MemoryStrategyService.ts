@@ -155,7 +155,7 @@ export class MemoryStrategyService extends Service {
    * only sources that were actually available, so a strategy cannot invent a
    * source.
    * @param {MemoryViewRequest} request - scope, scenario, and budget.
-   * @param {readonly MemoryAvailableSource[]} sources - sources available this turn.
+   * @param {MemoryAvailableSource[]} sources - sources available this turn.
    * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
    * @returns {MemoryViewSpec} the validated composition spec.
    * @throws {MemoryNotFoundError} when the selected strategy is missing.

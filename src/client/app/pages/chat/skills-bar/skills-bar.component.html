@@ -1,0 +1,46 @@
+<div class="harness-skills-bar" (keydown)="onKeydown($event)">
+  <button
+    #toggle
+    type="button"
+    class="harness-skills-bar__toggle"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    [disabled]="!hasSkills()"
+    (click)="toggle()"
+  >
+    <span class="harness-skills-bar__title">
+      {{ "harness.skills.title" | translate }}
+    </span>
+    <span class="harness-skills-bar__count">{{ count() }}</span>
+  </button>
+
+  @if (open() && hasSkills()) {
+    <ul
+      class="harness-skills-bar__panel"
+      [id]="panelId"
+      role="list"
+      [attr.aria-label]="'harness.skills.title' | translate"
+    >
+      @for (skill of skills(); track skill.name) {
+        <li class="harness-skills-bar__item">
+          <button
+            type="button"
+            class="harness-skills-bar__skill"
+            [attr.data-skill]="skill.name"
+            (click)="choose(skill)"
+          >
+            <span class="harness-skills-bar__skill-name">/{{ skill.name }}</span>
+            @if (skill.description) {
+              <span class="harness-skills-bar__skill-description">
+                {{ skill.description }}
+              </span>
+            }
+            @if (skill.source) {
+              <span class="harness-skills-bar__skill-source">{{ skill.source }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>

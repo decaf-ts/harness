@@ -1,0 +1,1031 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  Adapter,
+  DefaultTaskEngineConfig,
+  ModelService,
+  Repository,
+  Service,
+  TaskBuilder,
+  TaskEventBus,
+  TaskHandlerRegistry,
+  TaskService,
+  type MaybeContextualArg,
+  type Repo,
+} from "@decaf-ts/core";
+import type { Constructor } from "@decaf-ts/decoration";
+import { Model } from "@decaf-ts/decorator-validation";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import { asHarnessError } from "../errors";
+import { ScheduleError } from "./errors";
+import { ScheduleDeliveryHandler, setScheduleDeliveryRunner } from "./handler";
+import {
+  deliveryId,
+  Schedule,
+  ScheduleDelivery,
+  targetOf,
+  timingOf,
+} from "./models";
+import {
+  latestOccurrenceAtOrBefore,
+  nextOccurrence,
+  normalizeTiming,
+} from "./recurrence";
+import {
+  DEFAULT_SCHEDULE_POLL_INTERVAL_MS,
+  DEFAULT_SCHEDULE_ROOT,
+  SCHEDULE_DELIVERY_CLASSIFICATION,
+  type CreateScheduleRequest,
+  type EditScheduleRequest,
+  type ScheduleDeliveryResult,
+  type ScheduleDeliveryFailure,
+  type ScheduleServiceConfig,
+  type ScheduleServiceDependencies,
+  type ScheduleServiceSessionLog,
+  type ScheduleStatus,
+  type ScheduleTarget,
+  type ScheduleTickOptions,
+  type ScheduleTickResult,
+  type ScheduleTiming,
+  type ScheduleView,
+} from "./types";
+
+const DEFAULT_CONFIG = {
+  adapter: "fs" as const,
+  root: DEFAULT_SCHEDULE_ROOT,
+  watch: false,
+  autoStart: false,
+  pollIntervalMs: DEFAULT_SCHEDULE_POLL_INTERVAL_MS,
+  taskPollMsIdle: 50,
+  taskPollMsBusy: 25,
+};
+
+interface ResolvedScheduleConfig {
+  adapter: "fs" | "ram";
+  root: string;
+  watch: boolean;
+  autoStart: boolean;
+  pollIntervalMs: number;
+  taskPollMsIdle: number;
+  taskPollMsBusy: number;
+}
+
+class AdapterBoundModelService<
+  M extends Model<boolean>
+> extends ModelService<M> {
+  constructor(clazz: Constructor<M>, repository: Repo<M>) {
+    super(clazz);
+    this._repository = repository;
+  }
+}
+
+function requireText(value: unknown, field: string, max: number): string {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new ScheduleError(
+      `${field} must be a non-empty string`,
+      "SCHEDULE_INVALID_ARGUMENT"
+    );
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) {
+    throw new ScheduleError(
+      `${field} must be at most ${max} characters`,
+      "SCHEDULE_INVALID_ARGUMENT"
+    );
+  }
+  return trimmed;
+}
+
+function normalizeTarget(
+  target: ScheduleTarget | undefined,
+  creatingSessionId?: string
+): ScheduleTarget {
+  if (target === undefined) {
+    return creatingSessionId
+      ? { kind: "session", sessionId: creatingSessionId }
+      : { kind: "new_once" };
+  }
+  if (!target || typeof target !== "object" || Array.isArray(target)) {
+    throw new ScheduleError(
+      "target must be an object with a kind",
+      "SCHEDULE_INVALID_TARGET"
+    );
+  }
+  switch (target.kind) {
+    case "session": {
+      if (
+        typeof target.sessionId !== "string" ||
+        target.sessionId.trim().length === 0
+      ) {
+        throw new ScheduleError(
+          "a session target requires a non-empty sessionId",
+          "SCHEDULE_INVALID_TARGET"
+        );
+      }
+      return { kind: "session", sessionId: target.sessionId.trim() };
+    }
+    case "new_once":
+      return { kind: "new_once" };
+    case "new":
+      return { kind: "new" };
+    default:
+      throw new ScheduleError(
+        `target.kind must be one of session, new_once, new; received "${String(
+          (target as { kind?: unknown }).kind
+        )}"`,
+        "SCHEDULE_INVALID_TARGET"
+      );
+  }
+}
+
+function timingColumns(
+  timing: ScheduleTiming
+): Partial<Schedule> & Record<string, unknown> {
+  const cleared: Record<string, unknown> = {
+    expression: undefined,
+    timeZone: undefined,
+    timeOfDay: undefined,
+    weekdays: [],
+    everySeconds: undefined,
+    startAt: undefined,
+    at: undefined,
+  };
+  switch (timing.kind) {
+    case "at":
+      return { ...cleared, at: timing.at };
+    case "every":
+      return {
+        ...cleared,
+        everySeconds: timing.everySeconds,
+        startAt: timing.startAt,
+      };
+    case "daily":
+      return {
+        ...cleared,
+        timeOfDay: timing.time,
+        timeZone: timing.timeZone,
+      };
+    case "weekly":
+      return {
+        ...cleared,
+        timeOfDay: timing.time,
+        timeZone: timing.timeZone,
+        weekdays: [...timing.weekdays],
+      };
+    case "cron":
+      return {
+        ...cleared,
+        expression: timing.expression,
+        timeZone: timing.timeZone,
+      };
+    default:
+      return cleared;
+  }
+}
+
+function firstRunAt(
+  timing: ScheduleTiming,
+  now: number
+): number | undefined {
+  return (
+    nextOccurrence(timing, now) ?? latestOccurrenceAtOrBefore(timing, now)
+  );
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function renderScheduledMessage(
+  title: string,
+  prompt: string,
+  occurrenceAt: number,
+  timing: ScheduleTiming
+): string {
+  const zone =
+    timing.kind === "daily" ||
+    timing.kind === "weekly" ||
+    timing.kind === "cron"
+      ? ` (${timing.timeZone})`
+      : "";
+  return [
+    "<scheduled_task>",
+    `Title: ${JSON.stringify(title)}`,
+    `Scheduled occurrence: ${new Date(occurrenceAt).toISOString()}${zone}`,
+    "",
+    prompt,
+    "</scheduled_task>",
+  ].join("\n");
+}
+
+/**
+ * Durable, host-wide schedule domain over the generic `@decaf-ts/core` task
+ * engine.
+ *
+ * CRUD and recurrence evaluation live here; each due occurrence is executed as
+ * one `schedule/deliver` core task, and {@link completeDelivery} appends the
+ * instruction to the target session exactly once per occurrence. The service
+ * keeps only in-process bookkeeping (`pending`/`attempted`) because the durable
+ * schedule row is the source of truth after a restart.
+ */
+export class ScheduleService extends Service {
+  private static active?: ScheduleService;
+
+  private config: ScheduleServiceConfig = {};
+  private deps: ScheduleServiceDependencies = {};
+  private nowRef: () => number = Date.now;
+  private defaultTimeZone?: string;
+  private pollIntervalMs = DEFAULT_SCHEDULE_POLL_INTERVAL_MS;
+  private adapter?: Adapter<any, any, any, any>;
+  private ownsAdapter = false;
+  private schedules?: ModelService<Schedule>;
+  private deliveries?: ModelService<ScheduleDelivery>;
+  private taskSvc?: TaskService<Adapter<any, any, any, any>>;
+  private initializing?: Promise<void>;
+  private timer?: ReturnType<typeof setInterval>;
+  private disposed = false;
+  private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly attempted = new Set<string>();
+
+  constructor() {
+    super();
+  }
+
+  /** Return the service instance currently bound to the delivery task. */
+  static current(): ScheduleService {
+    if (!ScheduleService.active) {
+      throw new ScheduleError(
+        "no active schedule service is bound",
+        "SCHEDULE_NOT_READY"
+      );
+    }
+    return ScheduleService.active;
+  }
+
+  initialize(
+    deps: ScheduleServiceDependencies = {},
+    config: ScheduleServiceConfig = {},
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    void args;
+    this.disposed = false;
+    this.deps = { ...this.deps, ...deps };
+    this.config = { ...this.config, ...config };
+    this.nowRef = config.now ?? this.nowRef;
+    this.defaultTimeZone = config.defaultTimeZone ?? this.defaultTimeZone;
+    if (config.pollIntervalMs !== undefined) {
+      if (
+        !Number.isSafeInteger(config.pollIntervalMs) ||
+        config.pollIntervalMs < 1
+      ) {
+        throw new ScheduleError(
+          "pollIntervalMs must be a positive safe integer",
+          "SCHEDULE_INVALID_ARGUMENT"
+        );
+      }
+      this.pollIntervalMs = config.pollIntervalMs;
+    }
+    this.stop();
+    this.releasePersistence();
+    ScheduleService.active = this;
+    setScheduleDeliveryRunner((scheduleId, occurrenceAt) =>
+      this.completeDelivery(scheduleId, occurrenceAt)
+    );
+    if (this.config.autoStart) {
+      void this.ensureReady().catch(() => undefined);
+    }
+    return () => {
+      void this.dispose();
+    };
+  }
+
+  /** Adapter alias, once persistence has been built. */
+  get adapterAlias(): string | undefined {
+    return this.adapter?.alias;
+  }
+
+  async create(
+    request: CreateScheduleRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView> {
+    await this.ensureReady();
+    const now = this.now();
+    const title = requireText(request?.title, "title", 120);
+    const prompt = requireText(request?.prompt, "prompt", 16_384);
+    const timing = normalizeTiming(request?.timing, now, this.defaultTimeZone);
+    const target = normalizeTarget(request?.target);
+    const id = request?.id === undefined ? `schedule-${randomUUID()}` : requireText(request.id, "id", 256);
+    const lastOccurrenceAt =
+      timing.kind === "at" ? undefined : latestOccurrenceAtOrBefore(timing, now);
+    const scheduledAt = firstRunAt(timing, now);
+    const row = new Schedule({
+      id,
+      revision: 1,
+      title,
+      prompt,
+      kind: timing.kind,
+      status: "active",
+      targetKind: target.kind,
+      deliveredCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      ...timingColumns(timing),
+      ...(scheduledAt === undefined ? {} : { scheduledAt }),
+      ...(lastOccurrenceAt === undefined ? {} : { lastOccurrenceAt }),
+      ...(target.kind === "session"
+        ? { targetSessionId: target.sessionId }
+        : {}),
+    });
+    try {
+      const created = await this.schedules!.create(row, ...args);
+      return this.view(created);
+    } catch (error: unknown) {
+      throw asHarnessError(error, `Failed to create schedule "${id}"`);
+    }
+  }
+
+  async get(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView> {
+    const row = await this.requireRow(id, ...args);
+    return this.view(row);
+  }
+
+  async list(
+    filters: {
+      active?: boolean;
+      status?: ScheduleStatus;
+      limit?: number;
+      offset?: number;
+    } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView[]> {
+    const rows = await this.loadAll(...args);
+    let filtered = rows;
+    if (filters.active !== undefined) {
+      filtered = filtered.filter(
+        (row) => (row.status === "active") === filters.active
+      );
+    }
+    if (filters.status !== undefined) {
+      filtered = filtered.filter((row) => row.status === filters.status);
+    }
+    filtered = filtered.sort((left, right) => left.createdAt - right.createdAt);
+    const offset = Math.max(0, Math.trunc(filters.offset ?? 0));
+    const limit =
+      filters.limit === undefined
+        ? filtered.length
+        : Math.max(0, Math.trunc(filters.limit));
+    return filtered.slice(offset, offset + limit).map((row) => this.view(row));
+  }
+
+  async edit(
+    id: string,
+    request: EditScheduleRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView> {
+    const now = this.now();
+    return this.enqueue(`edit:${id}`, async () => {
+      const row = await this.requireRow(id, ...args);
+      if (
+        request?.title === undefined &&
+        request?.prompt === undefined &&
+        request?.timing === undefined &&
+        request?.target === undefined
+      ) {
+        throw new ScheduleError(
+          "schedule edit requires title, prompt, timing, or target",
+          "SCHEDULE_INVALID_ARGUMENT"
+        );
+      }
+      if (request.title !== undefined) {
+        row.title = requireText(request.title, "title", 120);
+      }
+      if (request.prompt !== undefined) {
+        row.prompt = requireText(request.prompt, "prompt", 16_384);
+      }
+      if (request.timing !== undefined) {
+        const timing = normalizeTiming(
+          request.timing,
+          now,
+          this.defaultTimeZone
+        );
+        Object.assign(row, timingColumns(timing));
+        row.kind = timing.kind;
+        row.lastOccurrenceAt =
+          timing.kind === "at"
+            ? undefined
+            : latestOccurrenceAtOrBefore(timing, now);
+        row.scheduledAt = firstRunAt(timing, now);
+      }
+      if (request.target !== undefined) {
+        const target = normalizeTarget(request.target);
+        row.targetKind = target.kind;
+        row.targetSessionId =
+          target.kind === "session" ? target.sessionId : undefined;
+      }
+      row.revision += 1;
+      row.updatedAt = now;
+      const updated = await this.schedules!.update(row, ...args);
+      return this.view(updated);
+    });
+  }
+
+  async pause(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView> {
+    return this.enqueue(`edit:${id}`, async () => {
+      const row = await this.requireRow(id, ...args);
+      if (row.status === "ended") {
+        throw new ScheduleError(
+          `schedule "${id}" has ended and cannot be paused`,
+          "SCHEDULE_INVALID_ARGUMENT"
+        );
+      }
+      row.status = "paused";
+      row.revision += 1;
+      row.updatedAt = this.now();
+      const updated = await this.schedules!.update(row, ...args);
+      return this.view(updated);
+    });
+  }
+
+  async resume(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView> {
+    return this.enqueue(`edit:${id}`, async () => {
+      const row = await this.requireRow(id, ...args);
+      if (row.status === "ended") {
+        throw new ScheduleError(
+          `schedule "${id}" has ended and cannot be resumed`,
+          "SCHEDULE_INVALID_ARGUMENT"
+        );
+      }
+      const now = this.now();
+      const timing = timingOf(row);
+      const latest = latestOccurrenceAtOrBefore(timing, now);
+      if (
+        latest !== undefined &&
+        (row.lastOccurrenceAt === undefined ||
+          latest > row.lastOccurrenceAt)
+      ) {
+        row.lastOccurrenceAt = latest;
+      }
+      row.status = "active";
+      row.scheduledAt = firstRunAt(timing, now);
+      row.lastError = undefined;
+      row.revision += 1;
+      row.updatedAt = now;
+      const updated = await this.schedules!.update(row, ...args);
+      return this.view(updated);
+    });
+  }
+
+  async delete(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    return this.enqueue(`edit:${id}`, async () => {
+      await this.requireRow(id, ...args);
+      try {
+        await this.schedules!.delete(id, ...args);
+      } catch (error: unknown) {
+        if (error instanceof NotFoundError) return;
+        throw asHarnessError(error, `Failed to delete schedule "${id}"`);
+      }
+      this.attempted.clear();
+    });
+  }
+
+  /**
+   * Deliver every schedule whose latest occurrence has not been delivered.
+   *
+   * One pass delivers at most one occurrence per schedule; a recurring schedule
+   * that missed many occurrences during downtime delivers only its latest missed
+   * occurrence once, then advances to the next future occurrence.
+   */
+  async deliverDue(
+    now: number = this.now(),
+    options: ScheduleTickOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleTickResult> {
+    await this.ensureReady();
+    const rows = await this.loadAll(...args);
+    const result: ScheduleTickResult = {
+      due: 0,
+      delivered: 0,
+      skipped: 0,
+      failed: 0,
+      results: [],
+      failures: [],
+    };
+    for (const row of rows) {
+      if (row.status !== "active") continue;
+      let timing: ScheduleTiming;
+      try {
+        timing = timingOf(row);
+      } catch {
+        continue;
+      }
+      const latest = latestOccurrenceAtOrBefore(timing, now);
+      if (latest === undefined) continue;
+      if (
+        row.lastOccurrenceAt !== undefined &&
+        latest <= row.lastOccurrenceAt
+      ) {
+        continue;
+      }
+      const key = `${row.id}:${latest}`;
+      if (this.attempted.has(key)) continue;
+      this.attempted.add(key);
+      result.due += 1;
+      try {
+        if (options.await) {
+          const delivered = await this.runDeliveryTask(row.id, latest, ...args);
+          if (delivered === undefined) {
+            result.skipped += 1;
+          } else {
+            result.delivered += 1;
+            result.results.push(delivered);
+          }
+        } else {
+          void this.runDeliveryTask(row.id, latest, ...args).catch((error) => {
+            result.failed += 1;
+            result.failures.push({
+              scheduleId: row.id,
+              occurrenceAt: latest,
+              message: messageOf(error),
+            });
+            void this.recordDeliveryFailure(row.id, latest, error, ...args);
+          });
+        }
+      } catch (error: unknown) {
+        result.failed += 1;
+        result.failures.push({
+          scheduleId: row.id,
+          occurrenceAt: latest,
+          message: messageOf(error),
+        });
+        await this.recordDeliveryFailure(row.id, latest, error, ...args);
+      }
+    }
+    return result;
+  }
+
+  /** Start the background runtime loop when persistence is ready. */
+  start(): void {
+    if (this.disposed) return;
+    if (this.timer) return;
+    if (!this.schedules) return;
+    this.timer = setInterval(() => {
+      void this.deliverDue(this.now(), { await: false }).catch(() => undefined);
+    }, this.pollIntervalMs);
+    this.timer.unref?.();
+  }
+
+  /** Stop the background runtime loop. */
+  stop(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = undefined;
+    }
+  }
+
+  /**
+   * Deliver one occurrence through the core task engine.
+   *
+   * This is the task handler entry point. It is serialized per schedule, skips
+   * already-delivered occurrences, appends the instruction to the target
+   * session, and advances the durable schedule row.
+   */
+  async completeDelivery(
+    scheduleId: string,
+    occurrenceAt: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleDeliveryResult | undefined> {
+    await this.ensureReady();
+    return this.enqueue(`deliver:${scheduleId}`, async () => {
+      let row: Schedule;
+      try {
+        row = await this.schedules!.read(scheduleId, ...args);
+      } catch (error: unknown) {
+        if (error instanceof NotFoundError) return undefined;
+        throw asHarnessError(
+          error,
+          `Failed to read schedule "${scheduleId}"`
+        );
+      }
+      if (row.status !== "active") return undefined;
+      if (
+        row.lastOccurrenceAt !== undefined &&
+        occurrenceAt <= row.lastOccurrenceAt
+      ) {
+        return undefined;
+      }
+      const receiptId = deliveryId(scheduleId, occurrenceAt);
+      try {
+        await this.deliveries!.read(receiptId, ...args);
+        return undefined;
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) {
+          throw asHarnessError(
+            error,
+            `Failed to read delivery receipt "${receiptId}"`
+          );
+        }
+      }
+      const now = this.now();
+      const timing = timingOf(row);
+      const target = targetOf(row);
+      const sessionId = await this.resolveDeliverySession(
+        row,
+        target,
+        now,
+        ...args
+      );
+      const messageId = `schedule-message-${scheduleId}-${occurrenceAt}`;
+      await this.sessions().append(
+        sessionId,
+        "user/message",
+        {
+          id: messageId,
+          role: "user",
+          content: renderScheduledMessage(
+            row.title,
+            row.prompt,
+            occurrenceAt,
+            timing
+          ),
+          source: { kind: "schedule", scheduleId, occurrenceAt },
+        },
+        ...args
+      );
+      row.lastOccurrenceAt = occurrenceAt;
+      row.lastDeliveredAt = now;
+      row.deliveredCount = (row.deliveredCount ?? 0) + 1;
+      row.targetSessionId = sessionId;
+      row.lastError = undefined;
+      row.revision += 1;
+      row.updatedAt = now;
+      if (timing.kind === "at") {
+        row.status = "ended";
+        row.scheduledAt = undefined;
+      } else {
+        row.scheduledAt = nextOccurrence(timing, now);
+      }
+      await this.schedules!.update(row, ...args);
+      await this.recordReceipt(
+        receiptId,
+        scheduleId,
+        occurrenceAt,
+        now,
+        sessionId,
+        messageId,
+        ...args
+      );
+      return {
+        scheduleId,
+        occurrenceAt,
+        deliveredAt: now,
+        sessionId,
+        messageId,
+      };
+    });
+  }
+
+  /** Tear down task execution, the runtime loop and owned adapters. */
+  async dispose(): Promise<void> {
+    this.stop();
+    this.disposed = true;
+    this.attempted.clear();
+    this.queues.clear();
+    const inFlight = this.initializing;
+    if (inFlight) {
+      try {
+        await inFlight;
+      } catch {
+        // A failed initialization has nothing to tear down.
+      }
+    }
+    const taskSvc = this.taskSvc;
+    this.taskSvc = undefined;
+    if (taskSvc) {
+      try {
+        await taskSvc.shutdown();
+      } catch {
+        // Best-effort shutdown; the adapter is still released below.
+      }
+    }
+    if (ScheduleService.active === this) {
+      ScheduleService.active = undefined;
+      setScheduleDeliveryRunner(undefined);
+    }
+    this.releasePersistence();
+  }
+
+  private async runDeliveryTask(
+    scheduleId: string,
+    occurrenceAt: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleDeliveryResult | undefined> {
+    void args;
+    const task = new TaskBuilder()
+      .setClassification(SCHEDULE_DELIVERY_CLASSIFICATION)
+      .setName(`deliver ${scheduleId}`)
+      .setInput({ scheduleId, occurrenceAt })
+      .setLock(`schedule:${scheduleId}`)
+      .setMaxAttempts(1)
+      .build();
+    const { tracker } = await this.taskService().push(task, true);
+    return (await tracker.resolve()) as ScheduleDeliveryResult | undefined;
+  }
+
+  private async resolveDeliverySession(
+    row: Schedule,
+    target: ScheduleTarget,
+    _now: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    switch (target.kind) {
+      case "session":
+        return target.sessionId;
+      case "new_once": {
+        if (row.targetSessionId) return row.targetSessionId;
+        const session = await this.sessions().createSession(
+          { title: `Scheduled: ${row.title}` },
+          ...args
+        );
+        row.targetSessionId = session.sessionId;
+        return session.sessionId;
+      }
+      case "new": {
+        const session = await this.sessions().createSession(
+          { title: `Scheduled: ${row.title}` },
+          ...args
+        );
+        row.targetSessionId = session.sessionId;
+        return session.sessionId;
+      }
+      default:
+        throw new ScheduleError(
+          `schedule "${row.id}" has an invalid target`,
+          "SCHEDULE_INVALID_TARGET"
+        );
+    }
+  }
+
+  private async recordReceipt(
+    receiptId: string,
+    scheduleId: string,
+    occurrenceAt: number,
+    deliveredAt: number,
+    sessionId: string,
+    messageId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deliveries!.create(
+        new ScheduleDelivery({
+          id: receiptId,
+          scheduleId,
+          occurrenceAt,
+          deliveredAt,
+          sessionId,
+          messageId,
+        }),
+        ...args
+      );
+    } catch {
+      // Receipts are history only; the schedule row is the dedup authority.
+    }
+  }
+
+  private async recordDeliveryFailure(
+    scheduleId: string,
+    occurrenceAt: number,
+    error: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    void occurrenceAt;
+    try {
+      const row = await this.schedules!.read(scheduleId, ...args);
+      row.lastError = messageOf(error);
+      row.revision += 1;
+      row.updatedAt = this.now();
+      await this.schedules!.update(row, ...args);
+    } catch {
+      // The schedule may have been deleted while its task was in flight.
+    }
+  }
+
+  private view(row: Schedule): ScheduleView {
+    const current = row.scheduledAt;
+    return {
+      id: row.id,
+      revision: row.revision,
+      title: row.title,
+      prompt: row.prompt,
+      kind: row.kind,
+      status: row.status,
+      active: row.status === "active",
+      timing: timingOf(row),
+      ...(current === undefined ? {} : { nextRunAt: current }),
+      target: targetOf(row),
+      ...(row.targetSessionId === undefined
+        ? {}
+        : { targetSessionId: row.targetSessionId }),
+      ...(row.lastOccurrenceAt === undefined
+        ? {}
+        : { lastOccurrenceAt: row.lastOccurrenceAt }),
+      ...(row.lastDeliveredAt === undefined
+        ? {}
+        : { lastDeliveredAt: row.lastDeliveredAt }),
+      deliveredCount: row.deliveredCount ?? 0,
+      ...(row.lastError === undefined ? {} : { lastError: row.lastError }),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  private async requireRow(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Schedule> {
+    await this.ensureReady();
+    try {
+      return await this.schedules!.read(id, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        throw new ScheduleError(
+          `schedule "${id}" not found`,
+          "SCHEDULE_NOT_FOUND"
+        );
+      }
+      throw asHarnessError(error, `Failed to read schedule "${id}"`);
+    }
+  }
+
+  private async loadAll(
+    ...args: MaybeContextualArg<any>
+  ): Promise<Schedule[]> {
+    await this.ensureReady();
+    return (await this.schedules!.select().execute(...args)) as Schedule[];
+  }
+
+  private enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(key) ?? Promise.resolve();
+    const result = previous.then(task, task);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.queues.set(key, tail);
+    void tail.finally(() => {
+      if (this.queues.get(key) === tail) this.queues.delete(key);
+    });
+    return result;
+  }
+
+  private now(): number {
+    return this.nowRef();
+  }
+
+  private sessions(): ScheduleServiceSessionLog {
+    if (!this.deps.sessions) {
+      throw new ScheduleError(
+        "schedule service requires a session log to deliver",
+        "SCHEDULE_NOT_READY"
+      );
+    }
+    return this.deps.sessions;
+  }
+
+  private taskService(): TaskService<Adapter<any, any, any, any>> {
+    if (!this.taskSvc) {
+      throw new ScheduleError(
+        "schedule task engine is not ready",
+        "SCHEDULE_NOT_READY"
+      );
+    }
+    return this.taskSvc;
+  }
+
+  private ensureReady(): Promise<void> {
+    if (this.schedules && this.deliveries && this.taskSvc) {
+      return Promise.resolve();
+    }
+    if (!this.initializing) {
+      this.initializing = this.buildPersistence().catch((error) => {
+        this.initializing = undefined;
+        throw error;
+      });
+    }
+    return this.initializing;
+  }
+
+  private async buildPersistence(): Promise<void> {
+    const config = {
+      ...DEFAULT_CONFIG,
+      ...this.config,
+    } as ResolvedScheduleConfig;
+    if (config.adapter !== "fs" && config.adapter !== "ram") {
+      throw new ScheduleError(
+        `Unsupported schedule adapter "${config.adapter}"; expected "fs" or "ram"`,
+        "SCHEDULE_INVALID_ARGUMENT"
+      );
+    }
+    const alias = this.config.alias ?? `harness-schedule-${randomUUID()}`;
+    let adapter: Adapter<any, any, any, any> | undefined;
+    try {
+      adapter = Adapter.get(alias) as
+        | Adapter<any, any, any, any>
+        | undefined;
+    } catch {
+      adapter = undefined;
+    }
+    if (adapter && adapter.flavour !== config.adapter) {
+      throw new ScheduleError(
+        `Adapter alias "${alias}" is already bound to flavour "${adapter.flavour}", not "${config.adapter}"`,
+        "SCHEDULE_INVALID_ARGUMENT"
+      );
+    }
+    if (!adapter) {
+      adapter = await this.createAdapter(config, alias);
+      this.ownsAdapter = true;
+    }
+    await adapter.initialize();
+    this.adapter = adapter;
+
+    const scheduleRepository = Repository.forModel<Schedule, Repo<Schedule>>(
+      Schedule,
+      adapter.alias
+    );
+    const deliveryRepository = Repository.forModel<
+      ScheduleDelivery,
+      Repo<ScheduleDelivery>
+    >(ScheduleDelivery, adapter.alias);
+    this.schedules = new AdapterBoundModelService(Schedule, scheduleRepository);
+    this.deliveries = new AdapterBoundModelService(
+      ScheduleDelivery,
+      deliveryRepository
+    );
+
+    const registry = new TaskHandlerRegistry();
+    registry.register(new ScheduleDeliveryHandler());
+    const bus = new TaskEventBus();
+    const taskService = new TaskService();
+    await taskService.boot({
+      ...DefaultTaskEngineConfig,
+      adapter,
+      registry,
+      bus,
+      workerId: `${alias}:worker`,
+      concurrency: 1,
+      pollMsIdle: config.taskPollMsIdle,
+      pollMsBusy: config.taskPollMsBusy,
+      autoShutdown: { enabled: false },
+    } as any);
+    this.taskSvc = taskService;
+
+    if (config.autoStart) this.start();
+  }
+
+  private async createAdapter(
+    config: ResolvedScheduleConfig,
+    alias: string
+  ): Promise<Adapter<any, any, any, any>> {
+    if (config.adapter === "ram") {
+      const { RamAdapter } = await import("@decaf-ts/core/ram");
+      const adapter = new RamAdapter({ user: "harness" }, alias);
+      await adapter.initialize();
+      return adapter;
+    }
+    const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
+    const adapter = new FilesystemAdapter(
+      {
+        user: "harness",
+        rootDir: config.root,
+        watch: config.watch,
+      },
+      alias
+    );
+    await adapter.initialize();
+    return adapter;
+  }
+
+  private releasePersistence(): void {
+    if (this.adapter && this.ownsAdapter) {
+      Adapter.unregister(this.adapter.alias);
+    }
+    this.adapter = undefined;
+    this.ownsAdapter = false;
+    this.schedules = undefined;
+    this.deliveries = undefined;
+    this.initializing = undefined;
+  }
+}
+
+export type { ScheduleDeliveryFailure };

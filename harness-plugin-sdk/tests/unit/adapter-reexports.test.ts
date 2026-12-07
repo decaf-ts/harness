@@ -2,8 +2,9 @@
  * @module harness-plugin-sdk/tests/unit/adapter-reexports.test
  * @summary Unit coverage proving the harness adapter does not duplicate the
  * generic SDK: every re-exported authoring, contribution, catalog, testing,
- * assertion, and skill-provider reference is strictly the same object as the
- * `@decaf-ts/integrations/plugins/sdk` export.
+ * and assertion reference is strictly the same object as the
+ * `@decaf-ts/integrations/plugins/sdk` export, while the bundled skill provider
+ * is the local `../../src/skills` implementation.
  */
 
 import * as sdk from "@decaf-ts/integrations/plugins/sdk";
@@ -11,6 +12,7 @@ import * as plugins from "@decaf-ts/integrations/plugins";
 import * as backend from "../../src/backend";
 import * as root from "../../src/index";
 import * as shared from "../../src/shared/index";
+import * as skills from "../../src/skills";
 import * as testing from "../../src/testing/index";
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -82,8 +84,8 @@ describe("root adapter re-exports", () => {
     ]);
   });
 
-  it("re-exports the bundled skill provider by reference", () => {
-    expectSameReferences(asRecord(root), sdkRecord, [
+  it("re-exports the local bundled skill provider by reference", () => {
+    expectSameReferences(asRecord(root), asRecord(skills), [
       "BundledSkillProvider",
       "createBundledSkillProvider",
     ]);

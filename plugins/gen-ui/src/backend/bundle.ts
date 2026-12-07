@@ -148,7 +148,7 @@ export const genuiBundle: GenuiHarnessBundle = {
 
 /**
  * @description All bundles exported by this plugin package
- * @summary The harness loader resolves the package's v2 `decaf.harness.plugin`
+ * @summary The harness loader resolves the package's v2 `decaf.plugin`
  * entry (`./lib/esm/index.js`) and registers every exported bundle in order.
  * @const bundles
  * @type {Array<GenuiHarnessBundle>}

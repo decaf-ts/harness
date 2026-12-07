@@ -6,30 +6,68 @@
     "node_modules/better-docs/typescript",
     "node_modules/better-docs/category"
   ],
-  "typescript": { "moduleRoot": "src" },
+  "typescript": {
+    "moduleRoot": "src"
+  },
   "package": "package.json",
   "recurseDepth": 10,
   "source": {
-    "include": ["./src"],
+    "include": [
+      "./src"
+    ],
+    "exclude": [
+      "cli.(ts|js)"
+    ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"
   },
-  "tags": { "allowUnknownTags": true, "dictionaries": ["jsdoc", "closure"] },
+  "tags": {
+    "allowUnknownTags": true,
+    "dictionaries": [
+      "jsdoc",
+      "closure"
+    ]
+  },
   "templates": {
-    "default": { "useLongnameInNav": false },
-    "better-docs": {
-      "name": "@decaf-ts/harness-plugin-sdk",
-      "title": "Harness plugin SDK",
-      "hideGenerator": true,
+    "default": {
       "useLongnameInNav": false
+    },
+    "better-docs": {
+      "name": "harness-plugin-sdk",
+      "title": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
+      "hideGenerator": true,
+      "useLongnameInNav": false,
+      "navLinks": [
+        {
+          "label": "Test Results",
+          "href": "workdocs/reports/html/test-report.html"
+        },
+        {
+          "label": "Test Coverage",
+          "href": "workdocs/reports/coverage"
+        },
+        {
+          "label": "Github Repository",
+          "href": "https://github.com/decaf-ts/harness#readme"
+        },
+        {
+          "label": "Github Profile",
+          "href": "https://github.com/decaf-ts"
+        }
+      ]
     },
     "cleverLinks": true,
     "monospaceLinks": true,
-    "useLongnameInNav": false
+    "useLongnameInNav": false,
+    "search": true
   },
   "opts": {
-    "template": "node_modules/better-docs",
-    "destination": "./docs",
+    "encoding": "utf-8",
+    "useLongnameInNav": false,
+    "template": "./node_modules/better-docs",
+    "destination": "./docs/",
     "readme": "./README.md",
-    "recurse": true
+    "recurse": true,
+    "verbose": true,
+    "tutorials": "workdocs/tutorials"
   }
 }

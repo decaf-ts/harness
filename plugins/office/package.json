@@ -1,0 +1,138 @@
+{
+  "name": "@decaf-ts/harness-office",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "description": "Sandboxed Office document tools for the decaf harness: render, convert and recalculate Word, Excel and PowerPoint files without writing the workspace",
+  "type": "module",
+  "main": "./lib/cjs/index.cjs",
+  "types": "./lib/types/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/types/index.d.mts",
+        "default": "./lib/esm/index.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/cjs/index.cjs"
+      },
+      "default": "./lib/esm/index.js"
+    },
+    "./bundle": {
+      "import": {
+        "types": "./lib/types/bundle.d.mts",
+        "default": "./lib/esm/bundle.js"
+      },
+      "require": {
+        "types": "./lib/types/bundle.d.cts",
+        "default": "./lib/cjs/bundle.cjs"
+      },
+      "default": "./lib/esm/bundle.js"
+    },
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend/index.d.mts",
+        "default": "./lib/esm/backend/index.js"
+      },
+      "require": {
+        "types": "./lib/types/backend/index.d.cts",
+        "default": "./lib/cjs/backend/index.cjs"
+      },
+      "default": "./lib/esm/backend/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "office",
+      "capabilities": [
+        "tools",
+        "services"
+      ],
+      "entry": "./lib/esm/index.js"
+    }
+  },
+  "scripts": {
+    "do-install": "NPM_TOKEN=$(cat ../../.npmtoken) npm install",
+    "update-dependencies": "PREFIX=\"decaf-ts\"; npm ls | grep \"$PREFIX\" | awk -F/ '{print $NF}' | sed 's/@.*//' | xargs -I package npm update @\"$PREFIX\"/package",
+    "update-scripts": "npx update-scripts",
+    "release": "tag-release",
+    "on-first-run": "npx update-scripts --boot",
+    "clean": "rm -rf lib dist",
+    "build": "build-scripts --dev --buildMode build",
+    "build:prod": "build-scripts --prod --buildMode build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:all",
+    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
+    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
+    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
+    "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
+    "lint": "eslint .",
+    "lint-fix": "eslint --fix .",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
+    "set-git-auth": "decaf utils credentials git-helper",
+    "flash-forward": "npx npm-check-updates -u && npm run do-install",
+    "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
+    "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.0.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/integrations": "^1.1.0",
+    "@decaf-ts/logging": "^1.0.0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MPL-2.0",
+  "module": "./lib/esm/index.js",
+  "devDependencies": {
+    "@decaf-ts/for-testing": "^1.4.0",
+    "@decaf-ts/utils": "^2.3.0"
+  },
+  "author": "Tiago Venceslau",
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme",
+  "sideEffects": true,
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "office",
+    "documents",
+    "render",
+    "convert",
+    "recalculate",
+    "libreoffice",
+    "ai",
+    "agent",
+    "llm",
+    "typescript",
+    "ts"
+  ]
+}

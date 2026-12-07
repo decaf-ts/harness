@@ -1,8 +1,8 @@
 /**
  * @module harness-plugin-sdk/tests/unit/bundled-skill-provider.test
  * @summary Unit coverage for the bundled-skill provider exposed by the harness
- * SDK root: strict reference equality with the integrations SDK exports and an
- * end-to-end discover/load pass over a temporary directory containing a
+ * SDK root: the root export is the local `../../src/skills` implementation and
+ * an end-to-end discover/load pass over a temporary directory containing a
  * `SKILL.md`.
  */
 
@@ -11,7 +11,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { BundledSkillProvider as SdkBundledSkillProvider } from "@decaf-ts/integrations/plugins/sdk";
+import {
+  BundledSkillProvider as LocalBundledSkillProvider,
+  createBundledSkillProvider as createLocalBundledSkillProvider,
+} from "../../src/skills";
 import {
   BundledSkillProvider,
   createBundledSkillProvider,
@@ -28,12 +31,13 @@ Body content for the demo skill.
 `;
 
 describe("bundled skill provider exports", () => {
-  it("re-exports the provider class and factory by reference", () => {
-    expect(BundledSkillProvider).toBe(SdkBundledSkillProvider);
+  it("re-exports the local skills implementation from the SDK root", () => {
+    expect(BundledSkillProvider).toBe(LocalBundledSkillProvider);
+    expect(createBundledSkillProvider).toBe(createLocalBundledSkillProvider);
     expect(typeof createBundledSkillProvider).toBe("function");
-    expect(createBundledSkillProvider({ name: "harness-demo", root: __dirname })).toBeInstanceOf(
-      SdkBundledSkillProvider
-    );
+    expect(
+      createBundledSkillProvider({ name: "harness-demo", root: __dirname })
+    ).toBeInstanceOf(LocalBundledSkillProvider);
   });
 });
 

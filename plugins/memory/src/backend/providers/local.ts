@@ -140,7 +140,7 @@ const MUTATE_ACTION: MemorySourceAction = {
  * @summary Stops at the character budget and reports truncation when it drops
  * an item or shortens its text. Each item keeps layer/target provenance and the
  * pinned grant revision.
- * @param {readonly MemoryRecord[]} records - records to convert.
+ * @param {MemoryRecord[]} records - records to convert.
  * @param {MemoryReadGrant} grant - grant the read is pinned to.
  * @param {number} maxCharacters - character budget for all items.
  * @returns {{ items: MemoryEvidenceItem[], truncated: boolean }} the items and truncation flag.
@@ -274,7 +274,7 @@ function mutationInput(input: Record<string, unknown>): MemoryWriteInput {
  * joined by a section separator; persisted layers render as a compact bulleted
  * list with importance, name and a bounded content excerpt.
  * @param {"working" | "project" | "cross-session"} layer - layer being rendered.
- * @param {readonly MemoryRecord[]} records - records to render.
+ * @param {MemoryRecord[]} records - records to render.
  * @returns {string} projected text.
  */
 function layerText(

@@ -2,16 +2,22 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { Context } from "@decaf-ts/core";
+import { Context, Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import { EventBus } from "../../../src/core/events/EventBus";
+import type { InteractionService } from "../../../src/core/interaction/InteractionService";
+import type { PermissionPresetService } from "../../../src/core/interaction/PermissionPresetService";
+import "../../../src/core/interaction/InteractionService";
+import "../../../src/core/interaction/PermissionPresetService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
 import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import "../../../src/core/workspace/WorkspaceFiles";
+import "../../../src/core/workspace/WorkspaceRegistry";
 import { baseBundle } from "../../../src/plugins/builtin/base.bundle";
 import type { BundleContext } from "../../../src/plugins/types";
 import {
@@ -29,6 +35,7 @@ describe("integration: tool writes invalidate the skill catalog through the base
   const reporter = installReporter("integration-skills-tool-invalidation");
   const previousGuard = process.env.HARNESS__GUARD;
   const toolEnvKeys = [
+    "HARNESS__SANDBOX__MODE",
     "HARNESS__TOOLS__MAX_CONCURRENT",
     "HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS",
     "HARNESS__TOOLS__WEB_FETCH__ALLOWLIST",
@@ -44,16 +51,22 @@ describe("integration: tool writes invalidate the skill catalog through the base
   let registry: HarnessRegistry;
   let agents: AgentLoopService;
   let llm: LlmSelector;
+  let interactions: InteractionService;
+  let permissionPresets: PermissionPresetService;
   let sessionId: string;
   let adapterAlias: string;
+  let interactionAlias: string;
+  let permissionAlias: string;
   let effects: Array<() => void>;
 
   beforeEach(async () => {
     process.env.HARNESS__GUARD = "auto";
     previousToolEnv = {};
+    effects = [];
     for (const key of toolEnvKeys) {
       previousToolEnv[key] = process.env[key];
     }
+    process.env.HARNESS__SANDBOX__MODE = "workspace-write";
     process.env.HARNESS__TOOLS__MAX_CONCURRENT = "1";
     process.env.HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS = "node";
     process.env.HARNESS__TOOLS__WEB_FETCH__ALLOWLIST = "";
@@ -63,6 +76,17 @@ describe("integration: tool writes invalidate the skill catalog through the base
     sessions = new SessionLogService();
     adapterAlias = `harness-skill-tool-${randomUUID()}`;
     await sessions.initialize({ adapter: "ram", alias: adapterAlias });
+    interactionAlias = `harness-skill-tool-interactions-${randomUUID()}`;
+    permissionAlias = `harness-skill-tool-permissions-${randomUUID()}`;
+    interactions = Service.get<InteractionService>("harness-interactions");
+    await interactions.initialize({ adapter: "ram", alias: interactionAlias });
+    permissionPresets = Service.get<PermissionPresetService>(
+      "harness-permissions"
+    );
+    await permissionPresets.initialize({
+      adapter: "ram",
+      alias: permissionAlias,
+    });
     tools = new ToolRegistry();
     tools.configure({
       guardMode: "auto",
@@ -74,7 +98,6 @@ describe("integration: tool writes invalidate the skill catalog through the base
     registry = new HarnessRegistry();
     agents = new AgentLoopService();
     llm = new LlmSelector();
-    effects = [];
     await mkdir(join(workspaceRoot, ".harness", "skills"), {
       recursive: true,
     });
@@ -107,7 +130,7 @@ describe("integration: tool writes invalidate the skill catalog through the base
   });
 
   afterEach(async () => {
-    while (effects.length) {
+    while (effects?.length) {
       const dispose = effects.pop();
       try {
         dispose?.();
@@ -115,6 +138,8 @@ describe("integration: tool writes invalidate the skill catalog through the base
         // Disposal is best-effort during teardown.
       }
     }
+    await interactions?.dispose();
+    await permissionPresets?.dispose();
     bus.clear();
     await removeDir(workspaceRoot);
     const { Adapter } = await import("@decaf-ts/core");

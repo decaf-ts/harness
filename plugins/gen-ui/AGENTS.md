@@ -12,7 +12,7 @@ renderers remain a follow-up in `for-angular/gen-ui`). It teaches the model the
 the `genui` skill, exposes the `render_ui` and `validate_dsh_ui` model tools,
 relays rendered-component actions back to the model, and serves the renderer's
 lazy engine bundles. It is loaded through `PluginLoaderService` from the v2
-`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "genui"`,
+`decaf.plugin` manifest (`apiVersion: 2`, `id: "genui"`,
 `entry: "./lib/esm/index.js"`) and only when the package name is in the plugin
 allowlist.
 

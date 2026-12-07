@@ -68,7 +68,7 @@ function toRecord(entry: MemoryEntry): MemoryRecord {
 
 /**
  * @description Join records into projected text
- * @param {readonly MemoryRecord[]} entries - records to join.
+ * @param {MemoryRecord[]} entries - records to join.
  * @returns {string} contents joined by a section separator.
  */
 function projectText(entries: readonly MemoryRecord[]): string {

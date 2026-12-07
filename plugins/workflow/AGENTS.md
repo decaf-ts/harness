@@ -5,7 +5,7 @@
 Harness-internal plugin package (`harness/plugins/workflow`) porting the
 audit-required capability surface of upstream `dsh-pstack` 0.6.0-rc.2 (audited
 at `0d26fc4c`; refreshed 2026-12-02 to `dbf27e87` by SAA-2194). It is loaded
-through `PluginLoaderService` from its v2 `decaf.harness.plugin` manifest, and
+through `PluginLoaderService` from its v2 `decaf.plugin` manifest, and
 only when the package name is in the plugin allowlist.
 
 ## Layout (v2, `shared`-first)

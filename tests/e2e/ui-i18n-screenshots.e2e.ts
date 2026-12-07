@@ -132,7 +132,13 @@ const SCENARIOS: Scenario[] = [
       await page.goto("/chat/running-fixture", { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
       await sendMessage(page, "Keep working on the harness status.");
-      await page.waitForSelector(".dsw-composer-shell--running", { timeout: 30_000 });
+      // The page renders the files-aware composer when the files surface is
+      // mounted and the DSW shell otherwise; both expose the running state on
+      // the underlying chat composer, so wait on that page-composer marker
+      // instead of a wrapper-specific class.
+      await page.waitForSelector(".harness-chat-page__composer .chat-composer--running", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(250);
     },
   },

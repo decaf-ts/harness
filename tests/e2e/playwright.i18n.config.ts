@@ -19,6 +19,9 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.e2e.ts",
+  // The real-backend creator seam boots its own server via
+  // `playwright.real-backend.config.ts`; never run it against this fixture host.
+  testIgnore: "**/*.real-backend.e2e.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,

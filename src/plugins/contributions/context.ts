@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   collectPluginContributions,
   PLUGIN_API_VERSION,
+  type GeneratorContribution,
   type PluginBundle,
   type PluginContext,
   type PluginContribution,
@@ -296,6 +297,10 @@ function createContributionRegistry(
         stamp(contribution, pluginId) as never,
         { pluginId }
       ),
+    registerGenerator: (contribution) =>
+      contributions.registerGenerator(stamp(contribution, pluginId) as never, {
+        pluginId,
+      }),
   };
 }
 
@@ -361,6 +366,7 @@ function createHybridRegistry(
     registerFlowStep: contributionRegistry.registerFlowStep,
     registerTheme: contributionRegistry.registerTheme,
     registerLocaleNamespace: contributionRegistry.registerLocaleNamespace,
+    registerGenerator: contributionRegistry.registerGenerator,
   };
   return adapter as unknown as HarnessRegistry & PluginContributionRegistry;
 }
@@ -446,6 +452,13 @@ export function createPluginContext(
           stamp(contribution, pluginId) as never,
           { pluginId }
         )
+      );
+    },
+    registerGenerator(contribution: GeneratorContribution) {
+      return registerContribution(
+        contributions.registerGenerator(stamp(contribution, pluginId) as never, {
+          pluginId,
+        })
       );
     },
     registerLlmProvider(contribution) {

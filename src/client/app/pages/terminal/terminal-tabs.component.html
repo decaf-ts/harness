@@ -1,0 +1,140 @@
+<section class="harness-terminal-tabs" aria-label="Terminal sessions">
+  <div class="harness-terminal-tabs__bar">
+    <div
+      class="harness-terminal-tabs__strip"
+      role="tablist"
+      aria-label="Terminal tabs"
+      (keydown)="onTablistKey($event)"
+    >
+      @for (tab of state().tabs; track tab.id) {
+        <div class="harness-terminal-tabs__tab" [attr.data-active]="tab.id === state().activeId">
+          <button
+            type="button"
+            class="harness-terminal-tabs__tab-select"
+            role="tab"
+            [attr.id]="'harness-terminal-tab-' + tab.id"
+            [attr.aria-selected]="tab.id === state().activeId"
+            [attr.aria-controls]="'harness-terminal-panel-' + tab.id"
+            [attr.tabindex]="tab.id === state().activeId ? 0 : -1"
+            (click)="select(tab.id)"
+          >
+            <span
+              class="harness-terminal-tabs__dot"
+              [attr.data-status]="tab.status"
+              aria-hidden="true"
+            ></span>
+            <span class="harness-terminal-tabs__tab-title">{{ tab.title }}</span>
+          </button>
+          <button
+            type="button"
+            class="harness-terminal-tabs__tab-close"
+            [attr.aria-label]="('harness.terminal.tab.close' | translateFallback: 'Close terminal') + ' ' + tab.title"
+            [attr.title]="'harness.terminal.tab.close' | translateFallback: 'Close terminal'"
+            (click)="close(tab.id, $event)"
+          >
+            ×
+          </button>
+        </div>
+      } @empty {
+        <p class="harness-terminal-tabs__empty-hint" role="status">
+          {{ "harness.terminal.tab.none" | translateFallback: "No terminals open." }}
+        </p>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="harness-terminal-tabs__action harness-terminal-tabs__action--primary"
+      [disabled]="busy()"
+      (click)="create()"
+    >
+      <span aria-hidden="true">+</span>
+      {{ "harness.terminal.tab.new" | translateFallback: "New terminal" }}
+    </button>
+  </div>
+
+  @if (activeTab(); as tab) {
+    <div
+      class="harness-terminal-tabs__panel"
+      role="tabpanel"
+      [attr.id]="'harness-terminal-panel-' + tab.id"
+      [attr.aria-labelledby]="'harness-terminal-tab-' + tab.id"
+    >
+      <div class="harness-terminal-tabs__status" role="status" aria-live="polite">
+        <span class="harness-terminal-tabs__status-text">
+          {{ statusKey(tab) | translateFallback: tab.status }}
+        </span>
+        @if (tab.exitCode !== undefined && tab.exitCode !== null) {
+          <span class="harness-terminal-tabs__exit">
+            {{ "harness.terminal.tab.exitCode" | translateFallback: "Exit code" }}:
+            {{ tab.exitCode }}
+          </span>
+        }
+        @if (canReconnect()) {
+          <button
+            type="button"
+            class="harness-terminal-tabs__action"
+            [disabled]="busy()"
+            (click)="reconnect()"
+          >
+            {{ "harness.terminal.tab.reconnect" | translateFallback: "Reconnect" }}
+          </button>
+        }
+      </div>
+
+      @if (tab.error) {
+        <p class="harness-terminal-tabs__error" role="alert">{{ tab.error }}</p>
+      }
+
+      <pre
+        class="harness-terminal-tabs__screen"
+        aria-label="Terminal output"
+        tabindex="0"
+      >{{ activeScreen() }}</pre>
+
+      <form class="harness-terminal-tabs__input" (submit)="submit($event)">
+        <label class="harness-terminal-tabs__input-label" for="harness-terminal-input">
+          {{ "harness.terminal.tab.input" | translateFallback: "Input" }}
+        </label>
+        <input
+          #terminalInput
+          id="harness-terminal-input"
+          type="text"
+          class="harness-terminal-tabs__input-field"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          [disabled]="!canType()"
+          [value]="draft()"
+          [attr.placeholder]="
+            canType()
+              ? ('harness.terminal.tab.inputPlaceholder' | translateFallback: 'Type a command and press Enter')
+              : ('harness.terminal.tab.notWritable' | translateFallback: 'This terminal is not accepting input.')
+          "
+          (input)="onDraftInput($event)"
+        />
+        <button
+          type="submit"
+          class="harness-terminal-tabs__action"
+          [disabled]="!canType() || draft().length === 0"
+        >
+          {{ "harness.terminal.tab.send" | translateFallback: "Send" }}
+        </button>
+      </form>
+    </div>
+  } @else {
+    <div class="harness-terminal-tabs__placeholder">
+      <p class="harness-terminal-tabs__placeholder-title">
+        {{ "harness.terminal.tab.emptyTitle" | translateFallback: "No terminal open" }}
+      </p>
+      <p class="harness-terminal-tabs__placeholder-hint">
+        {{
+          (restoreFailed()
+            ? "harness.terminal.tab.unavailable"
+            : "harness.terminal.tab.emptyHint"
+          ) | translateFallback: "Open a terminal to start an interactive shell session."
+        }}
+      </p>
+    </div>
+  }
+</section>

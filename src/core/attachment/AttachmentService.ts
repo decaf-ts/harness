@@ -1,0 +1,366 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import {
+  Adapter,
+  ModelService,
+  Repository,
+  Service,
+  service,
+  type MaybeContextualArg,
+  type Repo,
+} from "@decaf-ts/core";
+import type { Constructor } from "@decaf-ts/decoration";
+import { Model } from "@decaf-ts/decorator-validation";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import { LocalBlobStoreService } from "@decaf-ts/integrations/blob/local";
+import { withHarnessContext } from "../context";
+import type { LlmMessage } from "../session/models";
+import { AttachmentStore } from "./AttachmentStore";
+import {
+  AttachmentForbiddenError,
+  AttachmentNotFoundError,
+  AttachmentValidationError,
+} from "./errors";
+import { Attachment } from "./models";
+import {
+  isContextLike,
+  isTextualAttachmentContentType,
+  normalizeAttachmentInput,
+  resolveAttachmentOwner,
+} from "./normalize";
+import { projectAttachment } from "./projection";
+import {
+  DEFAULT_ATTACHMENT_ADAPTER,
+  DEFAULT_ATTACHMENT_ALIAS,
+  type AttachmentAdapterKind,
+  type AttachmentContent,
+  type AttachmentLlmMessage,
+  type AttachmentServiceConfig,
+  type AttachmentServiceDependencies,
+  type AttachmentUploadInput,
+  type AttachmentView,
+  type ComposeAttachmentMessageInput,
+} from "./types";
+
+class AdapterBoundModelService<
+  M extends Model<boolean>
+> extends ModelService<M> {
+  constructor(clazz: Constructor<M>, repository: Repo<M>) {
+    super(clazz);
+    this._repository = repository;
+  }
+}
+
+@service("harness-attachments")
+export class AttachmentService extends Service {
+  private config: AttachmentServiceConfig = {};
+  private deps: AttachmentServiceDependencies = {};
+  private adapter?: Adapter<any, any, any, any>;
+  private ownsAdapter = false;
+  private records?: ModelService<Attachment>;
+  private store?: AttachmentStore;
+  private initializing?: Promise<void>;
+
+  constructor() {
+    super();
+  }
+
+  get adapterAlias(): string | undefined {
+    return this.adapter?.alias;
+  }
+
+  async initialize(
+    deps: AttachmentServiceDependencies = {},
+    config: AttachmentServiceConfig = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<() => void> {
+    const { log } = this.logCtx(withHarnessContext(args), this.initialize);
+    if (
+      isContextLike(deps) &&
+      (!config || Object.keys(config).length === 0)
+    ) {
+      log.debug(
+        "Skipping attachment service auto-boot until explicitly configured"
+      );
+      return () => undefined;
+    }
+    this.deps = {
+      ...this.deps,
+      ...(isContextLike(deps) ? {} : (deps as AttachmentServiceDependencies)),
+    };
+    this.config = { ...this.config, ...config };
+    this.releasePersistence();
+    await this.ensureReady();
+    log.debug(
+      `Attachment service ready on adapter "${this.adapterAlias ?? "none"}"`
+    );
+    return () => {
+      void this.dispose();
+    };
+  }
+
+  async upload(
+    input: AttachmentUploadInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AttachmentView> {
+    const { log } = (await this.logCtx(args, "upload", true)).for(this.upload);
+    await this.ensureReady();
+    const normalized = normalizeAttachmentInput(input, this.config.maxBytes);
+    const stored = await this.store!.put(normalized.data);
+    const owner = this.ownerOf(args);
+    const record = await this.records!.create(
+      new Attachment({
+        id: randomUUID(),
+        owner,
+        filename: normalized.filename,
+        contentType: normalized.contentType,
+        size: normalized.size,
+        sha256: stored.sha256,
+        storageKey: stored.storageKey,
+        createdAt: Date.now(),
+      }),
+      ...args
+    );
+    log.info(`Stored attachment "${record.id}" for owner "${owner}"`, {
+      contentType: record.contentType,
+      size: record.size,
+      deduped: stored.deduped,
+    });
+    return projectAttachment(record);
+  }
+
+  async list(...args: MaybeContextualArg<any>): Promise<AttachmentView[]> {
+    const { log } = (await this.logCtx(args, "list", true)).for(this.list);
+    await this.ensureReady();
+    const owner = this.ownerOf(args);
+    const records = (await this.records!.select().execute()) as Attachment[];
+    const owned = records
+      .filter((record) => record.owner === owner)
+      .sort((left, right) => (right.createdAt ?? 0) - (left.createdAt ?? 0));
+    log.debug(`Listed ${owned.length} attachment(s) for owner "${owner}"`);
+    return owned.map(projectAttachment);
+  }
+
+  async get(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AttachmentView> {
+    const { log } = (await this.logCtx(args, "get", true)).for(this.get);
+    const record = await this.findOwned(id, ...args);
+    log.debug(`Read attachment "${record.id}"`);
+    return projectAttachment(record);
+  }
+
+  async content(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AttachmentContent> {
+    const { log } = (await this.logCtx(args, "content", true)).for(this.content);
+    const record = await this.findOwned(id, ...args);
+    const data = await this.store!.get(record.storageKey);
+    log.debug(`Read attachment content "${record.id}"`, {
+      size: data.length,
+    });
+    return { attachment: projectAttachment(record), data };
+  }
+
+  async delete(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "delete", true)).for(this.delete);
+    const record = await this.findOwned(id, ...args);
+    await this.records!.delete(record.id, ...args);
+    const remaining = (await this.records!.select().execute()) as Attachment[];
+    if (!remaining.some((entry) => entry.sha256 === record.sha256)) {
+      await this.store!.delete(record.storageKey);
+    }
+    log.info(`Deleted attachment "${record.id}"`);
+  }
+
+  async composeUserMessage(
+    input: ComposeAttachmentMessageInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AttachmentLlmMessage> {
+    const { log } = (
+      await this.logCtx(args, "composeUserMessage", true)
+    ).for(this.composeUserMessage);
+    const ids = Array.isArray(input?.attachmentIds)
+      ? input.attachmentIds
+      : [];
+    const blocks: Array<Record<string, any>> = [];
+    const text = typeof input?.text === "string" ? input.text : "";
+    if (text.trim().length > 0) {
+      blocks.push({ type: "text", text });
+    }
+    const attachments: AttachmentView[] = [];
+    for (const id of ids) {
+      const { attachment, data } = await this.content(id, ...args);
+      if (attachment.contentType.startsWith("image/")) {
+        blocks.push({
+          type: "image_url",
+          image_url: {
+            url: `data:${attachment.contentType};base64,${data.toString(
+              "base64"
+            )}`,
+          },
+        });
+      } else if (isTextualAttachmentContentType(attachment.contentType)) {
+        blocks.push({
+          type: "text",
+          text: `Attachment ${attachment.filename}:\n${data.toString("utf8")}`,
+        });
+      } else {
+        blocks.push({
+          type: "text",
+          text: `Attachment ${attachment.filename} (${attachment.contentType}, ${attachment.size} bytes)`,
+        });
+      }
+      attachments.push(attachment);
+    }
+    const message: AttachmentLlmMessage = {
+      id:
+        typeof input?.id === "string" && input.id.length > 0
+          ? input.id
+          : `user-${randomUUID()}`,
+      role: "user",
+      content: blocks.length > 0 ? (blocks as LlmMessage["content"]) : "",
+      ...(attachments.length > 0 ? { attachments } : {}),
+    };
+    log.debug(
+      `Composed user message with ${attachments.length} attachment(s)`
+    );
+    return message;
+  }
+
+  async dispose(): Promise<void> {
+    this.releasePersistence();
+  }
+
+  private ownerOf(args: MaybeContextualArg<any>): string {
+    const context = [...args]
+      .reverse()
+      .find((value) => value && typeof value === "object");
+    return resolveAttachmentOwner(context);
+  }
+
+  private async findOwned(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Attachment> {
+    await this.ensureReady();
+    if (typeof id !== "string" || id.trim().length === 0) {
+      throw new AttachmentValidationError(
+        "An attachment id is required"
+      );
+    }
+    let record: Attachment;
+    try {
+      record = await this.records!.read(id, ...args);
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        throw new AttachmentNotFoundError(`Attachment "${id}" was not found`);
+      }
+      throw error;
+    }
+    const owner = this.ownerOf(args);
+    if (record.owner !== owner) {
+      throw new AttachmentForbiddenError(
+        `Attachment "${id}" is not accessible to owner "${owner}"`
+      );
+    }
+    return record;
+  }
+
+  private ensureReady(): Promise<void> {
+    if (this.records && this.store) return Promise.resolve();
+    if (!this.initializing) {
+      this.initializing = this.buildPersistence().catch((error) => {
+        this.initializing = undefined;
+        throw error;
+      });
+    }
+    return this.initializing;
+  }
+
+  private async buildPersistence(): Promise<void> {
+    const alias = this.config.alias ?? DEFAULT_ATTACHMENT_ALIAS;
+    const root = this.config.root ?? "./harness/.harness/data";
+    const watch = this.config.watch ?? false;
+    let adapter: Adapter<any, any, any, any> | undefined;
+    try {
+      adapter = Adapter.get(alias) as
+        | Adapter<any, any, any, any>
+        | undefined;
+    } catch {
+      adapter = undefined;
+    }
+    const kind: AttachmentAdapterKind =
+      this.config.adapter ??
+      ((adapter?.flavour as AttachmentAdapterKind | undefined) ??
+        DEFAULT_ATTACHMENT_ADAPTER);
+    if (adapter && adapter.flavour !== kind && this.config.adapter) {
+      throw new AttachmentValidationError(
+        `Adapter alias "${alias}" is already bound to flavour "${adapter.flavour}", not "${kind}"`
+      );
+    }
+    if (!adapter) {
+      adapter = await this.createAdapter(kind, alias, root, watch);
+      this.ownsAdapter = true;
+    }
+    await adapter.initialize();
+    this.adapter = adapter;
+
+    const repository = Repository.forModel<Attachment, Repo<Attachment>>(
+      Attachment,
+      adapter.alias
+    );
+    this.records = new AdapterBoundModelService(Attachment, repository);
+
+    const injected = this.config.store ?? this.deps.store;
+    if (injected) {
+      this.store = new AttachmentStore(injected, this.config.prefix);
+    } else {
+      const blob = new LocalBlobStoreService();
+      await blob.initialize({
+        provider: "local",
+        sourceId: "harness-attachments",
+        rootPath: this.config.blobRoot ?? join(root, "blobs"),
+      });
+      this.store = new AttachmentStore(blob, this.config.prefix);
+    }
+  }
+
+  private async createAdapter(
+    kind: AttachmentAdapterKind,
+    alias: string,
+    root: string,
+    watch: boolean
+  ): Promise<Adapter<any, any, any, any>> {
+    if (kind === "ram") {
+      const { RamAdapter } = await import("@decaf-ts/core/ram");
+      const adapter = new RamAdapter({ user: "harness" }, alias);
+      await adapter.initialize();
+      return adapter;
+    }
+    const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
+    const adapter = new FilesystemAdapter(
+      { user: "harness", rootDir: root, watch },
+      alias
+    );
+    await adapter.initialize();
+    return adapter;
+  }
+
+  private releasePersistence(): void {
+    if (this.adapter && this.ownsAdapter) {
+      Adapter.unregister(this.adapter.alias);
+    }
+    this.adapter = undefined;
+    this.ownsAdapter = false;
+    this.records = undefined;
+    this.store = undefined;
+    this.initializing = undefined;
+  }
+}

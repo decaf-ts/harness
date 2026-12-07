@@ -12,6 +12,7 @@ import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolApprovalHandler,
+  type ToolDeadline,
   type ToolGuardMode,
   type ToolPipelineContext,
   type ToolPostExecutionContext,
@@ -478,7 +479,14 @@ export class ToolRegistry extends Service {
         result =
           decision && decision.kind === "deny"
             ? deniedToolResult(call, decision)
-            : await this.invoke(tool, call, sessionId, timeoutMs, ...args);
+            : await this.invoke(
+                tool,
+                call,
+                sessionId,
+                timeoutMs,
+                pre?.deadline,
+                ...args
+              );
       } catch (error: unknown) {
         result = this.errorResult(call, error, started);
       }
@@ -487,7 +495,7 @@ export class ToolRegistry extends Service {
     try {
       const post = await this.bus.dispatch<ToolPostExecutionContext>(
         TOOL_POST_EXECUTE_EVENT,
-        { call, tool: definition, result },
+        { call, tool: definition, result, sessionId },
         ...args
       );
       if (post?.result) result = post.result;
@@ -504,24 +512,33 @@ export class ToolRegistry extends Service {
     call: ToolCall,
     sessionId: string,
     timeoutMs: number | undefined,
+    deadline: ToolDeadline | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
     const controller = new AbortController();
+    const signal = deadline
+      ? AbortSignal.any([controller.signal, deadline.signal])
+      : controller.signal;
     const context = {
       sessionId,
       workspaceRoot: this.config.workspaceRoot,
       workingDirectory: this.sessionWorkingDirectory(sessionId),
-      signal: controller.signal,
+      signal,
     };
-    const execution = Promise.resolve(
-      tool.execute(call.args ?? {}, context, ...args)
-    );
-    const output =
-      timeoutMs && timeoutMs > 0
-        ? await withTimeout(execution, timeoutMs, controller)
-        : await execution;
-    return this.normalizeOutput(call, output, started);
+    const effectiveTimeout = deadline?.timeoutMs ?? timeoutMs;
+    try {
+      const execution = Promise.resolve(
+        tool.execute(call.args ?? {}, context, ...args)
+      );
+      const output =
+        effectiveTimeout && effectiveTimeout > 0
+          ? await withTimeout(execution, effectiveTimeout, controller)
+          : await execution;
+      return this.normalizeOutput(call, output, started);
+    } finally {
+      deadline?.dispose();
+    }
   }
 
   private normalizeOutput(

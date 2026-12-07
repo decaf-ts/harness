@@ -1,0 +1,71 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: block;
+  pointer-events: none;
+}
+
+.composer-context-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 12rem;
+  padding: 0.3rem;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-strong, var(--dsw-elevation-soft));
+  pointer-events: auto;
+}
+
+.composer-context-menu:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.composer-context-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.9rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 7px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.composer-context-menu__item:hover,
+.composer-context-menu__item:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover);
+  outline: none;
+}
+
+.composer-context-menu__item[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.composer-context-menu__item--danger {
+  color: var(--dsw-alias-state-error-primary, #c14a4a);
+}
+
+.composer-context-menu__shortcut {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-context-menu__separator {
+  height: 1px;
+  margin: 0.2rem 0.35rem;
+  background: var(--dsw-alias-border-l3);
+}

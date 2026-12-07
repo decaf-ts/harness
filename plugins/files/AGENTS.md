@@ -7,7 +7,7 @@ audit-required capability surface of upstream `dsh-at-file` 0.7.0 (SAA-2008
 verdict: CLEAN). It lets the web composer reference workspace paths with
 `@path` tokens while sending only the path and kind to the model — never file
 content. It loads through `PluginLoaderService` from the v2
-`decaf.harness.plugin` manifest (`apiVersion: 2`, `id: "files"`,
+`decaf.plugin` manifest (`apiVersion: 2`, `id: "files"`,
 `entry: "./lib/esm/index.js"`) and only when the package name is in the plugin
 allowlist.
 

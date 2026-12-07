@@ -24,6 +24,7 @@ import {
 
 delete process.env.HARNESS__GUARD__MODE;
 process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__SANDBOX__MODE = "danger-full-access";
 
 const SECRET = `sk-saa-1830-sentinel-${randomUUID()}`;
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-env-scrub-workspace-"));

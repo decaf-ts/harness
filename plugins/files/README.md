@@ -1,4 +1,35 @@
-# `@decaf-ts/harness-files`
+[![Banner](./workdocs/assets/decaf-logo.svg)](https://github.com/decaf-ts/harness)
+
+# @decaf-ts/harness-files
+
+Codex-style @path workspace references for the decaf harness: bounded workspace path search without injecting file content
+
+![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
+![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
+![GitHub top language](https://img.shields.io/github/languages/top/decaf-ts/harness?style=plastic)
+
+[![Build & Test](https://github.com/decaf-ts/harness/actions/workflows/jest-coverage.yaml/badge.svg?event=pull_request)](https://github.com/decaf-ts/harness/actions/workflows/jest-coverage.yaml)
+[![CodeQL](https://github.com/decaf-ts/harness/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/decaf-ts/harness/actions/workflows/codeql-analysis.yml)[![Snyk Analysis](https://github.com/decaf-ts/harness/actions/workflows/snyk-analysis.yaml/badge.svg)](https://github.com/decaf-ts/harness/actions/workflows/snyk-analysis.yaml)
+[![Release](https://github.com/decaf-ts/harness/actions/workflows/release-on-merge-pr.yml/badge.svg?event=pull_request)](https://github.com/decaf-ts/harness/actions/workflows/release-on-merge-pr.yml)
+
+![Open Issues](https://img.shields.io/github/issues/decaf-ts/harness.svg)
+![Closed Issues](https://img.shields.io/github/issues-closed/decaf-ts/harness.svg)
+![Pull Requests](https://img.shields.io/github/issues-pr-closed/decaf-ts/harness.svg)
+![Maintained](https://img.shields.io/badge/Maintained%3F-yes-green.svg)
+
+![Forks](https://img.shields.io/github/forks/decaf-ts/harness.svg)
+![Stars](https://img.shields.io/github/stars/decaf-ts/harness.svg)
+![Watchers](https://img.shields.io/github/watchers/decaf-ts/harness.svg)
+
+![Node Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdecaf-ts%2Fharness%2Fmaster%2Fpackage.json&label=Node&query=$.engines.node&colorB=blue)
+![NPM Version](https://img.shields.io/npm/v/%40decaf-ts%2Fharness-files.svg)
+
+Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](https://decaf-ts.github.io/harness/workdocs/reports/html/test-report.html) and Coverage [here](https://decaf-ts.github.io/harness/workdocs/reports/coverage/lcov-report/index.html)
+
+
+### Description
+
+Codex-style @path workspace references for the decaf harness: bounded workspace path search without injecting file content
 
 Codex-style `@path` workspace references for the decaf harness composer. The
 plugin searches the configured workspace without sending file content to the
@@ -12,7 +43,7 @@ harness-internal plugin package.
 ## Activation
 
 The package is a `plugins/*` npm workspace and ships a
-`decaf.harness.plugin.bundles` manifest (`./dist/bundle.js`). Activation is
+`decaf.plugin.bundles` manifest (`./dist/bundle.js`). Activation is
 allowlist-only:
 
 ```bash
@@ -52,6 +83,8 @@ npm --workspace @decaf-ts/harness-files run build
 | `files.mentions.enabled` | `true` | Install the `agent/request` reference rewrite. |
 | `files.mentions.ignorePastedMentions` | `true` | Boundary half of the pasted-token policy. |
 | `files.surface.enabled` | `true` | Mount `/files`. |
+| `files.open.enabled` | `true` | Enable `POST /files/open`. |
+| `files.open.dryRun` | `false` | Validate and return a receipt without launching a process. |
 
 ## Angular surface
 
@@ -63,6 +96,68 @@ pure ranking/token utilities.
 
 ## Deliberate gaps
 
-Directory segment navigation with ArrowRight is not ported; the dock's
-"open path" is an output only (no host open endpoint). See
+Directory segment navigation with ArrowRight is not ported. The host open
+path is exposed as `POST /files/open`; it accepts a workspace-relative path
+plus `open` or `reveal`, confines the target to the configured workspace
+root (lexical and realpath), and launches the platform opener detached. See
 `harness/PARITY.md` for the full mapping.
+
+
+### How to Use
+
+`@decaf-ts/harness-files` is an npm workspace inside `@decaf-ts/harness`. Build it with the
+harness build pipeline, then allowlist it when booting the server:
+
+```bash
+# from harness/
+npm run build:plugins
+
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-files \
+node server.mjs
+```
+
+See the [harness usage guide](../../workdocs/5-HowToUse.md) for configuration,
+HTTP surface, and the full plugin lifecycle.
+
+
+### Related
+
+[![Readme Card](https://github-readme-stats.vercel.app/api/pin/?username=decaf-ts&repo=harness)](https://github.com/decaf-ts/harness)
+
+
+### Social
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/TiagoVenceslau/)
+
+
+
+#### Languages
+
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![NodeJS](https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white)
+![ShellScript](https://img.shields.io/badge/Shell_Script-121011?style=for-the-badge&logo=gnu-bash&logoColor=white)
+
+## Getting help
+
+If you have bug reports, questions or suggestions, please [create a new issue](https://github.com/decaf-ts/harness/issues/new/choose).
+
+## Contributing
+
+I am grateful for any contributions made to this project. Please read [this](./workdocs/tutorials/Contributing.md) to get started.
+
+## Supporting
+
+The first and easiest way you can support it is by [Contributing](./workdocs/tutorials/Contributing.md). Even just finding a typo in the documentation is important.
+
+Financial support is always welcome and helps keep both me and the project alive and healthy.
+
+So if you can, if this project in any way. either by learning something or simply by helping you save precious time, please consider donating.
+
+## License
+
+This project is released under the license detailed in [LICENSE.md](./LICENSE.md).
+
+By developers, for developers...
+

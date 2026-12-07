@@ -121,7 +121,7 @@ export function int(value: unknown, min: number, max: number): number | undefine
 /**
  * @description Accept a value only when it is one of the allowed strings
  * @param {unknown} value Candidate value.
- * @param {readonly T[]} values Allowed values.
+ * @param {T[]} values Allowed values.
  * @returns {T|undefined} The value, or `undefined` when not allowed.
  * @template T The allowed string union.
  * @function

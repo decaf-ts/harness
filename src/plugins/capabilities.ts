@@ -19,6 +19,7 @@ export const PLUGIN_CAPABILITIES = [
   "events",
   "skills",
   "llm",
+  "generator",
 ] as const;
 
 /**
@@ -53,6 +54,8 @@ const CAPABILITY_ALIASES: Readonly<Record<string, PluginCapability>> = {
   skills: "skills",
   llm: "llm",
   "llm-provider": "llm",
+  generator: "generator",
+  generators: "generator",
 };
 
 const KEY_CAPABILITIES: Readonly<
@@ -75,6 +78,7 @@ const KEY_CAPABILITIES: Readonly<
   registerFlowStep: ["panels"],
   registerTheme: ["panels"],
   registerLocaleNamespace: ["panels"],
+  registerGenerator: ["generator"],
   registerLlmProvider: ["llm"],
   enableSse: ["controllers"],
   registerController: ["controllers"],

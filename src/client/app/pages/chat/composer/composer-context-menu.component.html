@@ -1,0 +1,45 @@
+@if (open()) {
+  <div
+    #menuRoot
+    class="composer-context-menu"
+    role="menu"
+    tabindex="-1"
+    aria-orientation="vertical"
+    [attr.aria-label]="
+      'harness.composer.context.label' | translateFallback: 'Composer actions'
+    "
+    [style.left.px]="menu()?.x ?? 0"
+    [style.top.px]="menu()?.y ?? 0"
+    (keydown)="onKeydown($event)"
+    (contextmenu)="$event.preventDefault()"
+  >
+    @for (item of items(); track item.id; let index = $index) {
+      @if (item.separator) {
+        <div class="composer-context-menu__separator" role="separator"></div>
+      } @else {
+        <button
+          type="button"
+          role="menuitem"
+          class="composer-context-menu__item"
+          [class.composer-context-menu__item--danger]="item.danger"
+          [id]="itemId(index)"
+          [attr.tabindex]="activeIndex() === index ? 0 : -1"
+          [disabled]="item.disabled === true"
+          [attr.aria-disabled]="item.disabled === true ? 'true' : null"
+          [attr.data-action]="item.id"
+          (mouseenter)="onItemHover(index)"
+          (click)="onItemActivate(item)"
+        >
+          <span class="composer-context-menu__label">
+            {{ item.labelKey | translateFallback: item.label }}
+          </span>
+          @if (item.shortcut) {
+            <span class="composer-context-menu__shortcut" aria-hidden="true">{{
+              item.shortcut
+            }}</span>
+          }
+        </button>
+      }
+    }
+  </div>
+}

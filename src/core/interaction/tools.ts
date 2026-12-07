@@ -1,0 +1,209 @@
+import type { MaybeContextualArg } from "@decaf-ts/core";
+import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../tools/Tool";
+import { InteractionService } from "./InteractionService";
+import { PermissionPresetService } from "./PermissionPresetService";
+import {
+  InteractionCancelledError,
+  InteractionValidationError,
+} from "./errors";
+import type { InteractionQuestion } from "./types";
+
+export interface AskUserQuestionToolOptions {
+  name?: string;
+}
+
+export class AskUserQuestionTool extends Tool {
+  readonly name: string;
+  readonly description =
+    "Ask the user one or more structured questions and wait for the answer. Use for preferences, clarifications, or decisions that need a human.";
+  readonly parameters: JsonSchema = {
+    type: "object",
+    properties: {
+      questions: {
+        type: "array",
+        minItems: 1,
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            question: { type: "string" },
+            header: { type: "string" },
+            multiSelect: { type: "boolean" },
+            multi_select: { type: "boolean" },
+            secret: { type: "boolean" },
+            options: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  label: { type: "string" },
+                  description: { type: "string" },
+                },
+                required: ["label"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["question"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["questions"],
+    additionalProperties: false,
+  };
+  override readonly requiresApproval = false;
+
+  constructor(
+    private readonly interactions: InteractionService,
+    options: AskUserQuestionToolOptions = {}
+  ) {
+    super();
+    this.name = options.name ?? "ask_user_question";
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput | string> {
+    try {
+      const result = await this.interactions.askQuestions(
+        context.sessionId,
+        (args?.questions ?? []) as InteractionQuestion[],
+        context.signal ? { signal: context.signal } : {},
+        ...ctxArgs
+      );
+      return {
+        content: JSON.stringify(result, null, 2),
+        meta: { answers: result.answers },
+      };
+    } catch (error: unknown) {
+      if (error instanceof InteractionCancelledError) {
+        return {
+          content: "The user cancelled the question.",
+          isError: true,
+          error: {
+            name: "UserQuestionError",
+            code: "ASK_CANCELLED",
+            message: error.message,
+          },
+        };
+      }
+      if (error instanceof InteractionValidationError) {
+        return {
+          content: error.message,
+          isError: true,
+          error: {
+            name: "QuestionValidationError",
+            code: "INVALID_QUESTION",
+            message: error.message,
+          },
+        };
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        content: message,
+        isError: true,
+        error: {
+          name: "UserQuestionError",
+          code: "QUESTION_ERROR",
+          message,
+        },
+      };
+    }
+  }
+}
+
+export class PermissionPresetTool extends Tool {
+  readonly name = "permission_preset";
+  readonly description =
+    "Inspect or switch the session permission preset. Presets bundle a sandbox mode and approval policy: read-only, workspace-write, or danger-full-access.";
+  readonly parameters: JsonSchema = {
+    type: "object",
+    properties: {
+      action: {
+        type: "string",
+        enum: ["list", "get", "set"],
+      },
+      preset: { type: "string" },
+    },
+    required: ["action"],
+    additionalProperties: false,
+  };
+  override readonly requiresApproval = false;
+
+  constructor(private readonly presets: PermissionPresetService) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput | string> {
+    const action = args?.action;
+    try {
+      if (action === "list") {
+        const catalog = this.presets.catalog();
+        return {
+          content: JSON.stringify(catalog, null, 2),
+          meta: { catalog },
+        };
+      }
+      if (action === "get") {
+        const current = await this.presets.current(
+          context.sessionId,
+          ...ctxArgs
+        );
+        return {
+          content: `Current permission preset: ${current}`,
+          meta: { preset: current },
+        };
+      }
+      if (action === "set") {
+        if (typeof args.preset !== "string" || args.preset.length === 0) {
+          return {
+            content: "permission_preset set requires a preset name",
+            isError: true,
+            error: {
+              name: "PermissionPresetError",
+              code: "INVALID_PRESET",
+              message: "permission_preset set requires a preset name",
+            },
+          };
+        }
+        const selection = await this.presets.select(
+          context.sessionId,
+          args.preset,
+          ...ctxArgs
+        );
+        return {
+          content: `Permission preset set to ${selection.preset}`,
+          meta: selection,
+        };
+      }
+      return {
+        content:
+          'permission_preset requires an action of "list", "get", or "set"',
+        isError: true,
+        error: {
+          name: "PermissionPresetError",
+          code: "INVALID_ACTION",
+          message: "Unknown permission_preset action",
+        },
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        content: message,
+        isError: true,
+        error: {
+          name: "PermissionPresetError",
+          code: "PERMISSION_PRESET_ERROR",
+          message,
+        },
+      };
+    }
+  }
+}

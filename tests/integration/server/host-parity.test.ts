@@ -1,0 +1,301 @@
+import "reflect-metadata";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { bootHarness, request, serverUrl } from "./server-support";
+
+const HOST_ENV_KEYS = [
+  "HARNESS__HOST__MODE",
+  "HARNESS__HOST__TOKEN",
+  "HARNESS__AUTH__TOKEN",
+  "HARNESS__HOST__DESKTOP_SECRET",
+  "HARNESS__HOST__DESKTOP__SECRET",
+  "HARNESS__HOST__STATIC_ROOT",
+  "HARNESS__HOST__STATIC_INDEX",
+  "HARNESS__HOST__OPEN__DRY_RUN",
+  "HARNESS__HOST__OPEN_DRY_RUN",
+] as const;
+
+type HostServer = Awaited<ReturnType<typeof bootHarness>>;
+
+interface OpenInAppSeam {
+  configure(options: Record<string, unknown>): unknown;
+}
+
+async function jsonRequest<T = any>(
+  url: string,
+  method = "GET",
+  body?: unknown,
+  headers: Record<string, string> = {}
+): Promise<{ status: number; body: T; text: string }> {
+  return request<T>(url, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+describe("harness host parity: static shell, auth, directory picker, open-in-app and inventory", () => {
+  const previous = new Map<string, string | undefined>();
+  let server: HostServer;
+  let baseUrl = "";
+  let shellRoot = "";
+  let workspace = "";
+  let workspaceFile = "";
+
+  beforeAll(async () => {
+    for (const key of HOST_ENV_KEYS) {
+      previous.set(key, process.env[key]);
+      delete process.env[key];
+    }
+
+    shellRoot = await mkdtemp(join(tmpdir(), "harness-host-shell-"));
+    await writeFile(
+      join(shellRoot, "index.html"),
+      "<!doctype html><title>host shell</title>",
+      "utf8"
+    );
+    await mkdir(join(shellRoot, "assets"), { recursive: true });
+    await writeFile(
+      join(shellRoot, "assets", "app.js"),
+      "console.log('host shell');",
+      "utf8"
+    );
+
+    workspace = await mkdtemp(join(tmpdir(), "harness-host-workspace-"));
+    workspaceFile = join(workspace, "notes.txt");
+    await writeFile(workspaceFile, "notes", "utf8");
+    await mkdir(join(workspace, "sub"), { recursive: true });
+
+    process.env.HARNESS__HOST__STATIC_ROOT = shellRoot;
+    process.env.HARNESS__HOST__MODE = "web";
+
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: "saa-2659-host-parity" },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "base",
+      patchPath: false,
+      pluginRoots: [],
+    });
+    baseUrl = serverUrl(server);
+
+    const openInApp = Service.get(
+      "harness-host-open-in-app"
+    ) as unknown as OpenInAppSeam;
+    openInApp.configure({
+      platform: "linux",
+      dryRun: true,
+      isFile: async (path: string) => path === "xdg-open",
+      isDirectory: async () => false,
+      resolveExecutable: async (name: string) =>
+        name === "code" ? "/usr/bin/code" : null,
+    });
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    await rm(shellRoot, { recursive: true, force: true });
+    await rm(workspace, { recursive: true, force: true });
+    for (const key of HOST_ENV_KEYS) {
+      const value = previous.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("serves the static shell index, nested assets, SPA fallback and 404s under /host/shell", async () => {
+    const root = await request(`${baseUrl}/host/shell`);
+    expect(root.status).toBe(200);
+    expect(root.text).toContain("<title>host shell</title>");
+
+    const script = await request(`${baseUrl}/host/shell/assets/app.js`);
+    expect(script.status).toBe(200);
+    expect(script.text).toContain("console.log");
+
+    const fallback = await request(`${baseUrl}/host/shell/dashboard/settings`);
+    expect(fallback.status).toBe(200);
+    expect(fallback.text).toContain("<title>host shell</title>");
+
+    const missing = await request(`${baseUrl}/host/shell/assets/missing.js`);
+    expect(missing.status).toBe(404);
+  });
+
+  it("lists absolute directories and rejects relative, missing or non-directory picker targets", async () => {
+    const listing = await request<Record<string, any>>(
+      `${baseUrl}/host/directory/list?path=${encodeURIComponent(workspace)}`
+    );
+    expect(listing.status).toBe(200);
+    expect(listing.body.path).toBe(workspace);
+    expect(listing.body.entries.map((entry: any) => entry.name)).toEqual([
+      "notes.txt",
+      "sub",
+    ]);
+    expect(
+      listing.body.entries.find((entry: any) => entry.name === "sub")?.type
+    ).toBe("directory");
+
+    const relative = await request(
+      `${baseUrl}/host/directory/list?path=${encodeURIComponent("relative/path")}`
+    );
+    expect(relative.status).toBe(400);
+
+    const traversal = await request(
+      `${baseUrl}/host/directory/list?path=${encodeURIComponent("../../etc")}`
+    );
+    expect(traversal.status).toBe(400);
+
+    const missing = await request(
+      `${baseUrl}/host/directory/list?path=${encodeURIComponent(join(workspace, "missing"))}`
+    );
+    expect(missing.status).toBe(403);
+
+    const file = await request(
+      `${baseUrl}/host/directory/list?path=${encodeURIComponent(workspaceFile)}`
+    );
+    expect(file.status).toBe(400);
+  });
+
+  it("creates a directory child and validates its name and parent", async () => {
+    const created = await jsonRequest<string>(
+      `${baseUrl}/host/directory/create`,
+      "POST",
+      { path: workspace, name: "created" }
+    );
+    expect(created.status).toBe(201);
+    expect(created.body).toBe(join(workspace, "created"));
+
+    const duplicate = await jsonRequest(`${baseUrl}/host/directory/create`, "POST", {
+      path: workspace,
+      name: "created",
+    });
+    expect(duplicate.status).toBe(409);
+
+    const invalidName = await jsonRequest(
+      `${baseUrl}/host/directory/create`,
+      "POST",
+      { path: workspace, name: "../escape" }
+    );
+    expect(invalidName.status).toBe(400);
+
+    const missingName = await jsonRequest(
+      `${baseUrl}/host/directory/create`,
+      "POST",
+      { path: workspace }
+    );
+    expect(missingName.status).toBe(400);
+  });
+
+  it("resolves the injected open-in-app catalog and opens a path in dry-run mode", async () => {
+    const apps = await request<Array<Record<string, any>>>(`${baseUrl}/host/apps`);
+    expect(apps.status).toBe(200);
+    expect(apps.body).toEqual([
+      { id: "vscode", name: "Visual Studio Code" },
+      { id: "file-manager", name: "File Manager" },
+    ]);
+
+    const opened = await jsonRequest<Record<string, any>>(
+      `${baseUrl}/host/open`,
+      "POST",
+      { path: workspaceFile }
+    );
+    expect(opened.status).toBe(201);
+    expect(opened.body).toMatchObject({
+      opened: true,
+      app: "file-manager",
+      path: workspaceFile,
+      action: "open",
+      dryRun: true,
+    });
+
+    const revealed = await jsonRequest<Record<string, any>>(
+      `${baseUrl}/host/open`,
+      "POST",
+      { app: "vscode", path: workspaceFile, action: "reveal" }
+    );
+    expect(revealed.status).toBe(201);
+    expect(revealed.body).toMatchObject({ app: "vscode", dryRun: true });
+
+    const relative = await jsonRequest(`${baseUrl}/host/open`, "POST", {
+      path: "notes.txt",
+    });
+    expect(relative.status).toBe(400);
+
+    const missing = await jsonRequest(`${baseUrl}/host/open`, "POST", {
+      path: join(workspace, "missing.txt"),
+    });
+    expect(missing.status).toBe(404);
+
+    const unknownApp = await jsonRequest(`${baseUrl}/host/open`, "POST", {
+      app: "bogus",
+      path: workspaceFile,
+    });
+    expect(unknownApp.status).toBe(400);
+  });
+
+  it("serves the plugin inventory snapshot matching the live loader statuses", async () => {
+    const route = await request<Record<string, any>>(`${baseUrl}/host/plugins`);
+    expect(route.status).toBe(200);
+    expect(route.body.trustModel).toBe("process");
+
+    const statuses = await server.loader.status();
+    expect(route.body.plugins.map((plugin: any) => plugin.name)).toEqual(
+      statuses.map((status) => status.name)
+    );
+    expect(route.body.total).toBe(statuses.length);
+    expect(route.body.enabled).toBe(
+      statuses.filter((status) => status.enabled).length
+    );
+    expect(route.body.disabled).toBe(
+      statuses.filter((status) => !status.enabled).length
+    );
+
+    const alias = await request<Record<string, any>>(
+      `${baseUrl}/host/plugins/inventory`
+    );
+    expect(alias.status).toBe(200);
+    expect(alias.body).toEqual(route.body);
+  });
+
+  it("enforces bearer-token auth on the host surface", async () => {
+    process.env.HARNESS__HOST__TOKEN = "host-token";
+
+    const missing = await request(`${baseUrl}/host/plugins`);
+    expect(missing.status).toBe(401);
+
+    const invalid = await request(`${baseUrl}/host/plugins`, {
+      headers: { authorization: "Bearer wrong-token" },
+    });
+    expect(invalid.status).toBe(401);
+
+    const valid = await request(`${baseUrl}/host/plugins`, {
+      headers: { authorization: "Bearer host-token" },
+    });
+    expect(valid.status).toBe(200);
+
+    delete process.env.HARNESS__HOST__TOKEN;
+  });
+
+  it("enforces the desktop secret header and rejects a wrong secret", async () => {
+    process.env.HARNESS__HOST__DESKTOP_SECRET = "desktop-secret";
+
+    const missing = await request(`${baseUrl}/host/plugins`);
+    expect(missing.status).toBe(401);
+
+    const wrong = await request(`${baseUrl}/host/plugins`, {
+      headers: { "x-harness-desktop-secret": "not-the-secret" },
+    });
+    expect(wrong.status).toBe(401);
+
+    const valid = await request(`${baseUrl}/host/plugins`, {
+      headers: { "x-harness-desktop-secret": "desktop-secret" },
+    });
+    expect(valid.status).toBe(200);
+
+    delete process.env.HARNESS__HOST__DESKTOP_SECRET;
+  });
+});

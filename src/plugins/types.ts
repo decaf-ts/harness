@@ -121,7 +121,7 @@ export interface HarnessProfile {
 }
 
 /**
- * @description `package.json#decaf.harness.plugin` manifest
+ * @description `package.json#decaf.plugin` manifest
  * @summary Declares the bundle entrypoints a plugin package ships. Entrypoints
  * are package-relative specifiers or absolute paths; the loader resolves them
  * from the plugin directory with `ObjectLoader`.
@@ -149,9 +149,7 @@ export interface HarnessPluginManifest {
  */
 export interface HarnessPluginPackageManifest {
   readonly decaf?: {
-    readonly harness?: {
-      readonly plugin?: HarnessPluginManifest;
-    };
+    readonly plugin?: HarnessPluginManifest;
   };
 }
 

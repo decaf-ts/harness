@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "decaf": {
-    "harness": {
-      "plugin": {
-        "bundles": ["./missing-bundle.mjs"]
-      }
+    "plugin": {
+      "bundles": [
+        "./missing-bundle.mjs"
+      ]
     }
   }
 }

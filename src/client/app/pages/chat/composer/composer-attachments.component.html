@@ -1,0 +1,137 @@
+<section
+  class="harness-composer-attachments"
+  [attr.aria-label]="'harness.composer.attachments.label' | translateFallback: 'Attachments'"
+>
+  <ngx-decaf-chat-attachment-input
+    [accept]="acceptPatterns"
+    [maxSize]="maxBytes()"
+    [disabled]="disabled()"
+    (filesSelected)="onFilesSelected($event)"
+  />
+
+  @if (state().items.length > 0) {
+    <ul
+      class="harness-composer-attachments__rail"
+      role="list"
+      [attr.aria-label]="'harness.composer.attachments.pending' | translateFallback: 'Pending attachments'"
+    >
+      @for (item of state().items; track item.id) {
+        <li
+          class="harness-composer-attachments__card"
+          [attr.data-status]="item.status"
+          [attr.data-kind]="previewKind(item)"
+        >
+          @if (isImage(item)) {
+            <button
+              type="button"
+              class="harness-composer-attachments__thumb"
+              [disabled]="item.status === 'error'"
+              [attr.aria-label]="('harness.composer.attachments.openPreview' | translateFallback: 'Open preview of') + ' ' + item.name"
+              (click)="openPreview(item)"
+            >
+              @if (imageUrl(item); as url) {
+                <img [src]="url" [alt]="item.name" loading="lazy" />
+              } @else {
+                <ngx-decaf-chat-icon name="image" [size]="18" />
+              }
+            </button>
+          } @else {
+            <span class="harness-composer-attachments__icon" aria-hidden="true">
+              <ngx-decaf-chat-icon name="file" [size]="18" />
+            </span>
+          }
+
+          <span class="harness-composer-attachments__body">
+            <span class="harness-composer-attachments__name" [attr.title]="item.name">{{ item.name }}</span>
+            <span class="harness-composer-attachments__meta">
+              @switch (item.status) {
+                @case ("uploading") {
+                  {{ "harness.composer.attachments.uploading" | translateFallback: "Uploading" }}
+                }
+                @case ("queued") {
+                  {{ "harness.composer.attachments.queued" | translateFallback: "Waiting" }}
+                }
+                @case ("error") {
+                  <span class="harness-composer-attachments__error" role="alert">
+                    {{ item.error || ("harness.composer.attachments.uploadFailed" | translateFallback: "Upload failed") }}
+                  </span>
+                }
+                @default {
+                  {{ formatSize(item.size) }}
+                }
+              }
+            </span>
+          </span>
+
+          @if (item.status === "uploading" || item.status === "queued") {
+            <span
+              class="harness-composer-attachments__progress"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="progressPercent(item)"
+              [attr.aria-label]="('harness.composer.attachments.uploadingNamed' | translateFallback: 'Uploading') + ' ' + item.name"
+            >
+              <span class="harness-composer-attachments__bar" [style.width.%]="progressPercent(item)"></span>
+            </span>
+          }
+
+          @if (item.status === "error") {
+            <button
+              type="button"
+              class="harness-composer-attachments__action"
+              data-action="retry"
+              [attr.aria-label]="('harness.composer.attachments.retry' | translateFallback: 'Retry upload of') + ' ' + item.name"
+              [attr.title]="'harness.composer.attachments.retry' | translateFallback: 'Retry upload'"
+              (click)="retry(item.id)"
+            >
+              <ngx-decaf-chat-icon name="refresh" [size]="14" />
+            </button>
+          }
+
+          <button
+            type="button"
+            class="harness-composer-attachments__action harness-composer-attachments__action--remove"
+            data-action="remove"
+            [attr.aria-label]="('harness.composer.attachments.remove' | translateFallback: 'Remove') + ' ' + item.name"
+            [attr.title]="'harness.composer.attachments.remove' | translateFallback: 'Remove attachment'"
+            (click)="remove(item.id)"
+          >
+            <ngx-decaf-chat-icon name="x" [size]="14" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (activePreview(); as item) {
+    <div class="harness-composer-attachments__preview" (keydown.escape)="closePreview()">
+      <div
+        class="harness-composer-attachments__backdrop"
+        aria-hidden="true"
+        (click)="closePreview()"
+      ></div>
+      <div
+        #previewDialog
+        class="harness-composer-attachments__dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="previewTitleId"
+        tabindex="-1"
+      >
+        <h3 class="harness-composer-attachments__dialog-title" [id]="previewTitleId">{{ item.name }}</h3>
+        @if (imageUrl(item); as url) {
+          <img class="harness-composer-attachments__dialog-image" [src]="url" [alt]="item.name" />
+        }
+        <button
+          type="button"
+          class="harness-composer-attachments__action harness-composer-attachments__dialog-close"
+          [attr.aria-label]="'harness.composer.attachments.closePreview' | translateFallback: 'Close preview'"
+          (click)="closePreview()"
+        >
+          <ngx-decaf-chat-icon name="x" [size]="16" />
+        </button>
+      </div>
+    </div>
+  }
+</section>

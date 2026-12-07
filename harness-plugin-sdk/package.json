@@ -1,6 +1,10 @@
 {
   "name": "@decaf-ts/harness-plugin-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
   "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
   "type": "module",
   "exports": {
@@ -48,6 +52,17 @@
       },
       "default": "./lib/esm/backend.js"
     },
+    "./skills": {
+      "import": {
+        "types": "./lib/types/skills/index.d.mts",
+        "default": "./lib/esm/skills/index.js"
+      },
+      "require": {
+        "types": "./lib/types/skills/index.d.cts",
+        "default": "./lib/cjs/skills/index.cjs"
+      },
+      "default": "./lib/esm/skills/index.js"
+    },
     "./package.json": "./package.json"
   },
   "main": "./lib/cjs/index.cjs",
@@ -80,7 +95,12 @@
     "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
     "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
     "drawings": "for FILE in workdocs/drawings/*.drawio; do echo \"converting $FILE to image...\" && docker run --rm -v $(pwd):/data rlespinasse/drawio-export --format png $FILE; done && cp -rf workdocs/drawings/export/* workdocs/resources/",
-    "uml": "cd workdocs/uml && for FILE in ./*.puml; do docker run --rm -v $(pwd):/work -w /work miy4/plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng $FILE; done && cd ../.. && cp -fr workdocs/uml/*.png workdocs/resources/"
+    "uml": "cd workdocs/uml && for FILE in ./*.puml; do docker run --rm -v $(pwd):/work -w /work miy4/plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng $FILE; done && cd ../.. && cp -fr workdocs/uml/*.png workdocs/resources/",
+    "set-git-auth": "decaf utils credentials git-helper",
+    "flash-forward": "npx npm-check-updates -u && npm run do-install",
+    "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
+    "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",
+    "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest"
   },
   "keywords": [
     "decaf",
@@ -91,25 +111,20 @@
     "typescript"
   ],
   "author": "Tiago Venceslau and Contributors",
-  "license": "MPL-2.0 OR AGPL-3.0",
+  "license": "MPL-2.0",
   "engines": {
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^0.18.0",
-    "@decaf-ts/ui-decorators": "^0.25.0"
+    "@decaf-ts/integrations": "^1.1.0",
+    "@decaf-ts/ui-decorators": "^1.0.0"
   },
   "devDependencies": {
-    "@decaf-ts/utils": "^2.3.0",
-    "@eslint/js": "^10.0.0",
-    "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.0",
-    "eslint": "^10.0.0",
-    "eslint-config-prettier": "^10.0.0",
-    "globals": "^17.0.0",
-    "jest": "^30.0.0",
-    "ts-jest": "^29.0.0",
-    "typescript": "^6.0.0",
-    "typescript-eslint": "^8.0.0"
-  }
+    "@decaf-ts/for-testing": "^1.4.0",
+    "@decaf-ts/utils": "^2.3.0"
+  },
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme"
 }

@@ -1,8 +1,27 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Query,
+  Sse,
+  UseGuards,
+} from "@nestjs/common";
+import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../core/session/models";
 import { HarnessError } from "../../core/errors";
+import { SseBridgeService } from "../events/sse";
+import {
+  buildHistoryPage,
+  resolveCursor,
+  type SessionHistoryPage,
+} from "../events/frames";
+import { RemoteMethodGuard } from "../auth/remote-method.guard";
 import {
   SessionsApiService,
   type CreateSessionBody,
@@ -18,10 +37,12 @@ import {
  * @category Server
  */
 @Controller("sessions")
+@UseGuards(RemoteMethodGuard)
 export class SessionsController {
   constructor(
     private readonly context: DecafRequestContext,
-    private readonly sessions: SessionsApiService
+    private readonly sessions: SessionsApiService,
+    private readonly bridge: SseBridgeService
   ) {}
 
   /**
@@ -69,6 +90,53 @@ export class SessionsController {
   @Get(":id/events")
   events(@Param("id") id: string): Promise<SessionEvent[]> {
     return this.sessions.events(id, this.context);
+  }
+
+  /**
+   * @description Read one cold-read page of a session's durable history
+   * @summary A restart-safe read from the persisted log: `after` is an
+   * exclusive lower-bound sequence, `limit` bounds the page, and the response
+   * carries the inclusive `cursor` plus `hasMore` so a client can page forward
+   * or resume a live stream from `cursor`.
+   * @param {string} id - the session id.
+   * @param {string} [after] - the exclusive lower-bound sequence.
+   * @param {string} [limit] - the page size.
+   * @return {Promise<SessionHistoryPage>} the typed history page.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/history")
+  async history(
+    @Param("id") id: string,
+    @Query("after") after?: string,
+    @Query("limit") limit?: string
+  ): Promise<SessionHistoryPage> {
+    const events = await this.sessions.events(id, this.context);
+    return buildHistoryPage(id, events, after, limit);
+  }
+
+  /**
+   * @description Reconnect-capable typed SSE stream for one session
+   * @summary Replays the session's durable events after a cursor, then follows
+   * live traffic. The cursor comes from `?after=` or the SSE `Last-Event-ID`
+   * header (an `id` of `${sessionId}:${seq}`), so a client that dropped resumes
+   * without duplication or loss; omitting both performs a full cold read
+   * followed by live frames.
+   * @param {string} id - the session id.
+   * @param {string} [after] - explicit exclusive lower-bound sequence.
+   * @param {string} [lastEventId] - the SSE `Last-Event-ID` header.
+   * @return {Observable<MessageEvent>} the typed frame stream.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Sse(":id/stream")
+  stream(
+    @Param("id") id: string,
+    @Query("after") after?: string,
+    @Headers("last-event-id") lastEventId?: string
+  ): Observable<MessageEvent> {
+    const cursor = resolveCursor(after, lastEventId);
+    return this.bridge.sessionStream(id, cursor, this.context);
   }
 
   /**

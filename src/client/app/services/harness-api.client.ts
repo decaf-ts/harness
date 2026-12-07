@@ -28,6 +28,31 @@ export interface HarnessSession {
   status: string;
 }
 
+/** A durable attachment projected for the client (no storage internals). */
+export interface HarnessAttachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  createdAt: number;
+  url: string;
+}
+
+/** The file-like shape accepted by the attachment upload transport. */
+export interface HarnessFileLike {
+  name: string;
+  type?: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+/** A programmatic attachment upload payload. */
+export interface HarnessAttachmentUpload {
+  filename: string;
+  contentType?: string;
+  data: ArrayBuffer | Uint8Array | string;
+}
+
 /** One durable session event as returned by `GET /sessions/:id/events`. */
 export interface HarnessSessionEvent {
   id: string;
@@ -36,6 +61,14 @@ export interface HarnessSessionEvent {
   type: string;
   payload: Record<string, any>;
   ts: number;
+}
+
+/** One restart-safe page of a session's durable history. */
+export interface HarnessSessionHistoryPage {
+  sessionId: string;
+  records: HarnessSessionEvent[];
+  hasMore: boolean;
+  cursor: number;
 }
 
 /** One installed plugin as returned by `GET /plugins`. */
@@ -88,6 +121,31 @@ export interface HarnessWorkflowPreferences {
   potetoDefault: boolean;
   budget?: string;
   updatedAt: number;
+}
+
+/** with-ai unlock state as returned by `GET /creator/status`. */
+export interface HarnessCreatorStatus {
+  unlocked: boolean;
+  provider?: string | null;
+  skills?: number;
+  revision?: number;
+  source?: "env" | "ui" | null;
+}
+
+/**
+ * Raised when the creator unlock endpoint rejects a key with `WRONG_KEY`.
+ *
+ * Carries no key material and a fixed message so a rejected password cannot
+ * leak through logs or error surfaces.
+ */
+export class HarnessCreatorWrongKeyError extends HarnessError {
+  constructor() {
+    super(
+      "The with-ai decryption key was rejected",
+      "HarnessCreatorWrongKeyError",
+      400,
+    );
+  }
 }
 
 /** A parsed live harness SSE frame. */
@@ -206,6 +264,22 @@ export class HarnessApiClient {
     );
   }
 
+  /** Read one restart-safe page of durable session history. */
+  async historyPage(
+    sessionId: string,
+    after?: number,
+    limit?: number,
+  ): Promise<HarnessSessionHistoryPage> {
+    const params = new URLSearchParams();
+    if (after !== undefined) params.set("after", String(after));
+    if (limit !== undefined) params.set("limit", String(limit));
+    const query = params.toString();
+    return this.request<HarnessSessionHistoryPage>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/history${query ? `?${query}` : ""}`,
+    );
+  }
+
   /** Read the singleton settings document. */
   async settings(): Promise<HarnessSettingsDocument> {
     return this.request<HarnessSettingsDocument>("GET", "/settings");
@@ -281,9 +355,97 @@ export class HarnessApiClient {
     return this.request<HarnessFilesSettings>("GET", "/files/settings");
   }
 
+  /** Upload one attachment and return its owner-scoped projection. */
+  async uploadAttachment(
+    input: HarnessFileLike | HarnessAttachmentUpload
+  ): Promise<HarnessAttachment> {
+    let filename: string;
+    let contentType: string | undefined;
+    let data: ArrayBuffer | Uint8Array | string;
+    if (isHarnessFileLike(input)) {
+      filename = input.name;
+      contentType =
+        typeof input.type === "string" && input.type.length > 0
+          ? input.type
+          : undefined;
+      data = await input.arrayBuffer();
+    } else {
+      filename = input.filename;
+      contentType = input.contentType;
+      data = input.data;
+    }
+    const encoded = typeof data === "string" ? data : bytesToBase64(data);
+    return this.request<HarnessAttachment>("POST", "/attachments", {
+      filename,
+      ...(contentType ? { contentType } : {}),
+      data: encoded,
+    });
+  }
+
+  /** List the attachments owned by the current request owner. */
+  async listAttachments(): Promise<HarnessAttachment[]> {
+    return this.request<HarnessAttachment[]>("GET", "/attachments");
+  }
+
+  /** Read one attachment projection. */
+  async getAttachment(id: string): Promise<HarnessAttachment> {
+    return this.request<HarnessAttachment>(
+      "GET",
+      `/attachments/${encodeURIComponent(id)}`
+    );
+  }
+
+  /** Delete one attachment owned by the current request owner. */
+  async deleteAttachment(id: string): Promise<void> {
+    await this.request<void>(
+      "DELETE",
+      `/attachments/${encodeURIComponent(id)}`
+    );
+  }
+
+  /** Absolute content URL for one attachment. */
+  attachmentContentUrl(id: string): string {
+    return `${this.baseUrl}/attachments/${encodeURIComponent(id)}/content`;
+  }
+
   /** Read the persisted workflow preferences. */
   async workflowPreferences(): Promise<HarnessWorkflowPreferences> {
     return this.request<HarnessWorkflowPreferences>("GET", "/workflow/settings");
+  }
+
+  /** Read the with-ai unlock state. Never contains key material. */
+  async creatorStatus(): Promise<HarnessCreatorStatus> {
+    return this.request<HarnessCreatorStatus>("GET", "/creator/status");
+  }
+
+  /**
+   * Submit a with-ai decryption key to the runtime unlock endpoint.
+   *
+   * The key is sent only in the request body and is never logged. A `400`
+   * with `code: "WRONG_KEY"` is surfaced as {@link HarnessCreatorWrongKeyError}.
+   */
+  async unlockCreator(key: string): Promise<HarnessCreatorStatus> {
+    const url = `${this.baseUrl}/creator/unlock`;
+    try {
+      return await firstValueFrom(
+        this.http.post<HarnessCreatorStatus>(url, { key }),
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 400) {
+        const body = error.error as Record<string, unknown> | null;
+        if (body && body["code"] === "WRONG_KEY") {
+          this.log.warn("Harness creator unlock rejected the supplied key");
+          throw new HarnessCreatorWrongKeyError();
+        }
+      }
+      this.log.error("Harness REST POST /creator/unlock failed", asError(error));
+      throw this.mapError(error, "Harness REST POST /creator/unlock failed");
+    }
+  }
+
+  /** Lock the with-ai catalogue and wipe the in-memory key. */
+  async lockCreator(): Promise<HarnessCreatorStatus> {
+    return this.request<HarnessCreatorStatus>("POST", "/creator/lock");
   }
 
   /** List the pending terminal interactions, optionally for one session. */
@@ -360,6 +522,38 @@ export class HarnessApiClient {
     return { controller, ready };
   }
 
+  /**
+   * Open the reconnect-capable session SSE stream at an optional cursor.
+   *
+   * The server replays durable events after `after` and then follows live
+   * traffic, so a reconnecting client resumes without duplication or loss.
+   */
+  async openSessionStream(
+    sessionId: string,
+    cursor: number | undefined,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const params = new URLSearchParams();
+    if (cursor !== undefined) params.set("after", String(cursor));
+    const query = params.toString();
+    const url = `${this.baseUrl}/sessions/${encodeURIComponent(sessionId)}/stream${query ? `?${query}` : ""}`;
+    const headers: Record<string, string> = {
+      Accept: "text/event-stream",
+    };
+    const token = resolveHarnessApiToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (cursor !== undefined) headers["Last-Event-ID"] = `${sessionId}:${cursor}`;
+    try {
+      return await fetch(url, {
+        headers,
+        signal,
+        cache: "no-store",
+      });
+    } catch (error) {
+      throw this.mapError(error, "Failed to open the harness session stream");
+    }
+  }
+
   private async consumeStream(
     url: string,
     controller: AbortController,
@@ -430,7 +624,7 @@ export class HarnessApiClient {
   }
 
   private async request<T>(
-    method: "GET" | "POST" | "PUT",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
   ): Promise<T> {
@@ -441,6 +635,11 @@ export class HarnessApiClient {
       }
       if (method === "PUT") {
         return await firstValueFrom(this.http.put<T>(url, body ?? {}));
+      }
+      if (method === "DELETE") {
+        return (await firstValueFrom(
+          this.http.delete<void>(url)
+        )) as unknown as T;
       }
       return await firstValueFrom(this.http.post<T>(url, body ?? {}));
     } catch (error) {
@@ -505,4 +704,31 @@ function extractHttpDetail(error: HttpErrorResponse): string {
     if (Array.isArray(message)) return message.join(", ");
   }
   return error.message;
+}
+
+function isHarnessFileLike(
+  input: HarnessFileLike | HarnessAttachmentUpload
+): input is HarnessFileLike {
+  const candidate = input as HarnessFileLike;
+  return (
+    !!candidate &&
+    typeof candidate === "object" &&
+    typeof candidate.name === "string" &&
+    typeof candidate.arrayBuffer === "function"
+  );
+}
+
+function bytesToBase64(data: ArrayBuffer | Uint8Array): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const bufferCtor = (globalThis as { Buffer?: any }).Buffer;
+  if (bufferCtor && typeof bufferCtor.from === "function") {
+    return bufferCtor.from(bytes).toString("base64");
+  }
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, offset + chunkSize);
+    binary += String.fromCharCode.apply(null, Array.from(chunk));
+  }
+  return btoa(binary);
 }

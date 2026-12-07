@@ -1,0 +1,308 @@
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { Logging } from "@decaf-ts/logging";
+import { AgentTranslateFallbackPipe } from "@decaf-ts/for-angular/agent";
+import type { DswSessionStatus } from "@decaf-ts/for-angular/agent";
+import { SessionStatsFold } from "../../../../../core/session/projections";
+import type { SessionStatsProjection } from "../../../../../core/session/projections";
+import {
+  ReconnectingSseStream,
+  type ConnectionState,
+  type SseFrame,
+} from "../../../core/connection";
+import {
+  HarnessApiClient,
+  type HarnessSessionEvent,
+} from "../../../services/harness-api.client";
+import { asError } from "../../../utils/errors";
+import {
+  deriveLiveStatus,
+  formatDuration,
+  projectTrajectoryRows,
+  toSessionEvent,
+  type HarnessTrajectoryEvent,
+} from "./session-trajectory";
+import { HarnessTrajectoryComponent } from "./trajectory.component";
+
+let sessionPanelSequence = 0;
+
+/**
+ * @description Trajectory and session panel for the active conversation
+ * @summary A live, whole-log read model beside the transcript. It follows the
+ * session's durable SSE stream (cold read then live, with reconnect), folds the
+ * complete log through the shared core `SessionStatsFold` so figures match the
+ * server's `sessionStats` projection, derives the live turn/step status, and
+ * renders the activity ledger through {@link HarnessTrajectoryComponent}, whose
+ * virtualization window keeps long sessions bounded in the DOM.
+ *
+ * The toggle is a native button with truthful `aria-expanded`/`aria-controls`;
+ * Escape closes the panel and returns focus to the toggle. The panel never
+ * edits the log — it is a read-only projection of durable events.
+ * @class HarnessSessionPanelComponent
+ * @example
+ * ```html
+ * <ngx-harness-session-panel
+ *   [sessionId]="sessionId()"
+ *   [running]="chat()?.running() ?? false"
+ * />
+ * ```
+ * @category Client
+ */
+@Component({
+  selector: "ngx-harness-session-panel",
+  templateUrl: "./session-panel.component.html",
+  styleUrls: ["./session-panel.component.scss"],
+  imports: [AgentTranslateFallbackPipe, HarnessTrajectoryComponent],
+  standalone: true,
+})
+export class HarnessSessionPanelComponent {
+  private readonly api = inject(HarnessApiClient);
+  private readonly log = Logging.for("HarnessSessionPanel");
+
+  /** Session whose log is projected; no stream is opened while null. */
+  readonly sessionId = input<string | null>(null);
+  /** Whether the chat transport reports an in-flight turn. */
+  readonly running = input<boolean>(false);
+
+  /** Panel instance id for the toggle's `aria-controls`. */
+  readonly panelId = `harness-session-panel-${++sessionPanelSequence}`;
+
+  /** Whether the panel is expanded. */
+  readonly open = signal(false);
+  /** Durable events received so far, in sequence order. */
+  readonly events = signal<HarnessTrajectoryEvent[]>([]);
+  /** Folded whole-log statistics, or null before the first frame. */
+  readonly stats = signal<SessionStatsProjection | null>(null);
+  /** Stream connection state. */
+  readonly connection = signal<ConnectionState | undefined>(undefined);
+  /** Whether the initial cold read is still in flight. */
+  readonly loading = signal(false);
+  /** Last stream error message, when the stream failed. */
+  readonly error = signal<string | null>(null);
+
+  private fold: SessionStatsFold | null = null;
+  private seen = new Set<number>();
+  private eventList: HarnessTrajectoryEvent[] = [];
+  private flushPending = false;
+  private reloadToken: string | null = null;
+
+  /** Toggle button, used to restore focus when the panel closes. */
+  readonly toggleButton =
+    viewChild<ElementRef<HTMLButtonElement>>("toggleButton");
+
+  /** Ordered trajectory rows projected from the durable log. */
+  readonly rows = computed(() => projectTrajectoryRows(this.events()));
+
+  /** Normalized statistics with zeroed defaults for an empty log. */
+  readonly view = computed(() => {
+    const stats = this.stats();
+    return {
+      turns: stats?.turns ?? 0,
+      steps: stats?.stepsCompleted ?? 0,
+      messages: stats?.messages ?? 0,
+      toolCalls: stats?.toolCalls ?? 0,
+      inputTokens: stats?.inputTokens ?? 0,
+      outputTokens: stats?.outputTokens ?? 0,
+      llmMs: stats?.llmMs ?? 0,
+      toolMs: stats?.toolMs ?? 0,
+      durationMs: stats?.durationMs ?? 0,
+    };
+  });
+
+  /** Current live status of the session. */
+  readonly liveStatus = computed<DswSessionStatus>(() => {
+    const stats = this.stats();
+    return deriveLiveStatus(
+      {
+        turns: stats?.turns ?? 0,
+        turnsCompleted: stats?.turnsCompleted ?? 0,
+        steps: stats?.steps ?? 0,
+        stepsCompleted: stats?.stepsCompleted ?? 0,
+      },
+      this.running(),
+    );
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      const sessionId = this.sessionId();
+      if (!sessionId) {
+        this.resetData(null);
+        this.connection.set(undefined);
+        return;
+      }
+      this.resetData(sessionId);
+      const stream = new ReconnectingSseStream({
+        open: ({ cursor, signal }) =>
+          this.api.openSessionStream(sessionId, cursor, signal),
+        onFrame: (frame) => this.ingest(frame, sessionId),
+        onError: (error) => {
+          const mapped = asError(error);
+          this.log.error("Session panel stream failed", mapped);
+          this.error.set(mapped.message);
+        },
+        onStateChange: (state) => {
+          this.connection.set(state);
+          if (state === "connected") this.loading.set(false);
+        },
+      });
+      stream.start();
+      onCleanup(() => stream.stop());
+    });
+  }
+
+  /** Opens or closes the panel. */
+  toggle(): void {
+    this.open.update((value) => !value);
+  }
+
+  /** Closes the panel and returns focus to the toggle. */
+  close(): void {
+    this.open.set(false);
+    this.toggleButton()?.nativeElement.focus();
+  }
+
+  /** Handles Escape while the panel is open. */
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape" && this.open()) {
+      event.preventDefault();
+      this.close();
+    }
+  }
+
+  /** Translation key for a live status. */
+  statusLabelKey(status: DswSessionStatus): string {
+    return `harness.sessionPanel.status.${status}`;
+  }
+
+  /** Fallback label for a live status. */
+  statusLabelFallback(status: DswSessionStatus): string {
+    switch (status) {
+      case "running":
+        return "Running";
+      case "done":
+        return "Idle";
+      case "error":
+        return "Error";
+      default:
+        return "Idle";
+    }
+  }
+
+  /** Formats a millisecond duration for the template. */
+  formatMs(ms: number): string {
+    return formatDuration(ms);
+  }
+
+  private ingest(frame: SseFrame, sessionId: string): void {
+    if (frame.channel !== "session/event") return;
+    const event = this.normalizeEvent(frame.data);
+    if (!event) return;
+    if (event.sessionId && event.sessionId !== sessionId) return;
+    if (this.seen.has(event.seq)) return;
+    if (!this.fold) this.fold = new SessionStatsFold(sessionId);
+    const revision = this.fold.logRevision;
+    if (event.seq < revision) return;
+    if (event.seq !== revision) {
+      void this.reload(sessionId);
+      return;
+    }
+    this.fold.apply(toSessionEvent(event, sessionId));
+    this.seen.add(event.seq);
+    this.eventList.push(event);
+    this.scheduleFlush();
+  }
+
+  private normalizeEvent(
+    data: Record<string, any> | undefined,
+  ): HarnessTrajectoryEvent | null {
+    const record =
+      data && typeof data === "object"
+        ? typeof data.seq === "number" && typeof data.type === "string"
+          ? data
+          : (data.event as Record<string, any> | undefined)
+        : undefined;
+    if (!record || typeof record !== "object") return null;
+    if (typeof record.seq !== "number" || typeof record.type !== "string") {
+      return null;
+    }
+    return {
+      id: typeof record.id === "string" ? record.id : undefined,
+      sessionId:
+        typeof record.sessionId === "string" ? record.sessionId : undefined,
+      seq: record.seq,
+      type: record.type,
+      payload:
+        record.payload && typeof record.payload === "object"
+          ? (record.payload as Record<string, any>)
+          : {},
+      ts: typeof record.ts === "number" ? record.ts : 0,
+    };
+  }
+
+  private async reload(sessionId: string): Promise<void> {
+    if (this.reloadToken === sessionId) return;
+    this.reloadToken = sessionId;
+    try {
+      const records = await this.api.history(sessionId);
+      if (this.sessionId() !== sessionId) return;
+      this.applyFullHistory(sessionId, records);
+    } catch (error) {
+      const mapped = asError(error);
+      this.log.error(`Failed to load history for session "${sessionId}"`, mapped);
+      this.error.set(mapped.message);
+    } finally {
+      if (this.reloadToken === sessionId) this.reloadToken = null;
+    }
+  }
+
+  private applyFullHistory(
+    sessionId: string,
+    records: readonly HarnessSessionEvent[],
+  ): void {
+    const ordered = records
+      .map((record) =>
+        this.normalizeEvent(record as unknown as Record<string, any>),
+      )
+      .filter((record): record is HarnessTrajectoryEvent => record !== null)
+      .sort((left, right) => left.seq - right.seq);
+    this.eventList = ordered;
+    this.seen = new Set(ordered.map((record) => record.seq));
+    this.fold = new SessionStatsFold(sessionId);
+    for (const record of ordered) {
+      if (record.seq !== this.fold.logRevision) break;
+      this.fold.apply(toSessionEvent(record, sessionId));
+    }
+    this.scheduleFlush();
+  }
+
+  private resetData(sessionId: string | null): void {
+    this.eventList = [];
+    this.seen = new Set();
+    this.fold = sessionId ? new SessionStatsFold(sessionId) : null;
+    this.reloadToken = null;
+    this.events.set([]);
+    this.stats.set(null);
+    this.error.set(null);
+    this.loading.set(Boolean(sessionId));
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushPending) return;
+    this.flushPending = true;
+    queueMicrotask(() => {
+      this.flushPending = false;
+      this.events.set(this.eventList.slice());
+      this.stats.set(this.fold?.snapshot() ?? null);
+      this.loading.set(false);
+    });
+  }
+}

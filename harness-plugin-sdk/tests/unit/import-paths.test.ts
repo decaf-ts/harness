@@ -2,7 +2,8 @@
  * @module harness-plugin-sdk/tests/unit/import-paths.test
  * @summary Unit coverage for the package entrypoints: the `package.json`
  * export map, package self-reference resolution, and the adapter surface each
- * source entrypoint (`root`, `/shared`, `/testing`, `/backend`) exposes.
+ * source entrypoint (`root`, `/shared`, `/testing`, `/backend`, `/skills`)
+ * exposes.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import * as backendSource from "../../src/backend";
 import * as rootSource from "../../src/index";
 import * as sharedSource from "../../src/shared/index";
+import * as skillsSource from "../../src/skills/index";
 import * as testingSource from "../../src/testing/index";
 
 interface PackageManifest {
@@ -117,16 +119,17 @@ function expectSurface(
 
 describe("package export map", () => {
   it("declares the thin-adapter version and dependency ranges", () => {
-    expect(packageJson.version).toBe("0.2.0");
-    expect(packageJson.dependencies["@decaf-ts/integrations"]).toBe("^0.18.0");
-    expect(packageJson.dependencies["@decaf-ts/ui-decorators"]).toBe("^0.25.0");
+    expect(packageJson.version).toBe("0.3.0");
+    expect(packageJson.dependencies["@decaf-ts/integrations"]).toBe("^1.1.0");
+    expect(packageJson.dependencies["@decaf-ts/ui-decorators"]).toBe("^1.0.0");
   });
 
-  it("maps root, /shared, /testing, and /backend subpaths", () => {
+  it("maps root, /shared, /testing, /backend, and /skills subpaths", () => {
     expect(packageJson.exports["."]).toBeDefined();
     expect(packageJson.exports["./shared"]).toBeDefined();
     expect(packageJson.exports["./testing"]).toBeDefined();
     expect(packageJson.exports["./backend"]).toBeDefined();
+    expect(packageJson.exports["./skills"]).toBeDefined();
     expect(packageJson.exports["./package.json"]).toBeDefined();
   });
 
@@ -135,14 +138,26 @@ describe("package export map", () => {
     const shared = require.resolve("@decaf-ts/harness-plugin-sdk/shared");
     const testing = require.resolve("@decaf-ts/harness-plugin-sdk/testing");
     const backend = require.resolve("@decaf-ts/harness-plugin-sdk/backend");
+    const skills = require.resolve("@decaf-ts/harness-plugin-sdk/skills");
 
-    for (const resolved of [root, shared, testing, backend]) {
+    for (const resolved of [root, shared, testing, backend, skills]) {
       expect(existsSync(resolved)).toBe(true);
       expect(resolved).toContain(`${join("harness-plugin-sdk", "lib")}`);
     }
     expect(shared).not.toBe(root);
     expect(testing).not.toBe(root);
     expect(backend).not.toBe(root);
+    expect(skills).not.toBe(root);
+  });
+});
+
+describe("skills subpath entrypoint", () => {
+  it("exposes the bundled skill provider and its helpers from /skills", () => {
+    expectSurface(asRecord(skillsSource), [
+      "BUNDLED_SKILL_NAME_PATTERN",
+      "BundledSkillProvider",
+      "createBundledSkillProvider",
+    ]);
   });
 });
 

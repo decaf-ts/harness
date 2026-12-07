@@ -4,6 +4,13 @@ import { basename, resolve } from "node:path";
 import { HarnessError } from "../../errors";
 import { isPathInside } from "./fs.tool";
 import { normalizeStringArray } from "../string-array";
+import {
+  resolveConfiguredSandbox,
+  sandboxDenialMarker,
+  type SandboxConfinedArgvLike,
+  type SandboxExecutionPolicy,
+  type SandboxPolicyResolver,
+} from "../SandboxPolicy";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
@@ -22,6 +29,11 @@ export interface ShellToolConfig {
   timeoutMs?: number;
   maxOutputBytes?: number;
   envAllowlist?: string[];
+  /**
+   * @description Optional sandbox resolver; when omitted the tool uses the
+   * configured `harness-sandbox-policy` singleton from a booted bundle.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
 /**
@@ -136,6 +148,64 @@ interface ShellRunResult {
   truncated: boolean;
 }
 
+interface SandboxRunVerdict {
+  runnerFailure?: string;
+  denied: boolean;
+}
+
+const SANDBOX_SPAWN_CODES = new Set(["EACCES", "ENOENT"]);
+
+function classifySandboxRun(
+  exitCode: number | null,
+  stderr: string,
+  confined: SandboxConfinedArgvLike | undefined
+): SandboxRunVerdict {
+  if (!confined || exitCode === null || exitCode === 0) {
+    return { denied: false };
+  }
+  const lines = stderr.split(/\r?\n/);
+  for (const rule of confined.runnerFailureRules) {
+    if (
+      rule.allowedExitCodes !== undefined &&
+      !rule.allowedExitCodes.includes(exitCode)
+    ) {
+      continue;
+    }
+    const informational = new Set(
+      (rule.informationalLines ?? []).map((line) => line.toLowerCase())
+    );
+    const fatal = rule.fatalSignatures
+      .map((signature) => signature.trim().toLowerCase())
+      .filter((signature) => signature.length > 0);
+    for (const line of lines) {
+      const lowered = line.toLowerCase();
+      if (informational.has(lowered)) continue;
+      if (fatal.some((signature) => lowered.includes(signature))) {
+        return { denied: false, runnerFailure: line };
+      }
+    }
+  }
+  const lowered = stderr.toLowerCase();
+  const denied = confined.denialSignatures.some((signature) =>
+    lowered.includes(signature.toLowerCase())
+  );
+  return { denied };
+}
+
+function sandboxSpawnFailure(
+  error: NodeJS.ErrnoException,
+  runner: string | undefined,
+  original: string | undefined
+): boolean {
+  return (
+    runner !== undefined &&
+    original !== undefined &&
+    runner !== original &&
+    typeof error.code === "string" &&
+    SANDBOX_SPAWN_CODES.has(error.code)
+  );
+}
+
 function assertArgv(
   argv: unknown,
   allowedCommands: ReadonlySet<string>
@@ -208,7 +278,8 @@ function runProcess(
   timeoutMs: number,
   maxOutputBytes: number,
   environment: NodeJS.ProcessEnv,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  original?: string
 ): Promise<ShellRunResult> {
   return new Promise<ShellRunResult>((resolvePromise, rejectPromise) => {
     const [command, ...args] = argv;
@@ -284,6 +355,16 @@ function runProcess(
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
+      if (sandboxSpawnFailure(error as NodeJS.ErrnoException, command, original)) {
+        rejectPromise(
+          new HarnessError(
+            `sandbox runner "${command}" could not start, refusing to run the command unconfined: ${error.message}`,
+            "SANDBOX_UNAVAILABLE",
+            503
+          )
+        );
+        return;
+      }
       rejectPromise(
         new HarnessError(
           `Failed to start shell command "${argv[0]}": ${error.message}`,
@@ -346,7 +427,8 @@ export class ShellTool extends Tool {
    */
   override readonly requiresApproval = true;
 
-  private readonly config: Required<ShellToolConfig>;
+  private readonly config: Required<Omit<ShellToolConfig, "sandbox">>;
+  private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
    * @description Create a shell tool bound to a workspace
@@ -365,6 +447,7 @@ export class ShellTool extends Tool {
         config.maxOutputBytes ?? DEFAULT_SHELL_CONFIG.maxOutputBytes,
       envAllowlist: config.envAllowlist ?? DEFAULT_SHELL_ENV_ALLOWLIST,
     };
+    this.sandbox = config.sandbox;
   }
 
   /**
@@ -398,21 +481,60 @@ export class ShellTool extends Tool {
       Number.isInteger(args.timeoutMs) && args.timeoutMs > 0
         ? Math.min(args.timeoutMs, this.config.timeoutMs)
         : this.config.timeoutMs;
+    const sandbox = resolveConfiguredSandbox(this.sandbox);
+    let policy: SandboxExecutionPolicy | undefined;
+    let confined: SandboxConfinedArgvLike | undefined;
+    let spawnArgv = argv;
+    if (sandbox) {
+      policy = sandbox.resolve({
+        sessionId: context.sessionId,
+        workspaceRoot: this.config.workspaceRoot,
+      });
+      if (!sandbox.confine) {
+        throw new HarnessError(
+          "sandbox confinement is not wired for the shell tool; refusing to run unconfined",
+          "SANDBOX_UNAVAILABLE",
+          503
+        );
+      }
+      confined = await sandbox.confine(
+        argv,
+        {
+          sessionId: context.sessionId,
+          workspaceRoot: this.config.workspaceRoot,
+        },
+        { toolName: this.name, signal: context.signal, record: false }
+      );
+      spawnArgv = confined.argv;
+    }
     const run = await runProcess(
-      argv,
+      spawnArgv,
       cwd,
       timeoutMs,
       this.config.maxOutputBytes,
       scrubbedEnvironment(this.config.envAllowlist),
-      context.signal
+      context.signal,
+      confined ? argv[0] : undefined
     );
+    const verdict = classifySandboxRun(run.code, run.stderr, confined);
+    if (verdict.runnerFailure !== undefined) {
+      throw new HarnessError(
+        `sandbox runner failed before executing "${argv[0]}": ${verdict.runnerFailure}`,
+        "SANDBOX_RUNNER_FAILED",
+        502
+      );
+    }
     const sections = [
       `$ ${argv.join(" ")}`,
       `exit code: ${run.code === null ? "none" : run.code}`,
     ];
+    if (policy) sections.push(`sandbox: ${policy.mode}`);
     if (run.signal) sections.push(`signal: ${run.signal}`);
     if (run.stdout) sections.push(`stdout:\n${run.stdout}`);
     if (run.stderr) sections.push(`stderr:\n${run.stderr}`);
+    if (verdict.denied && policy) {
+      sections.push(sandboxDenialMarker(policy.mode));
+    }
     if (run.truncated) {
       sections.push(
         `output truncated at ${this.config.maxOutputBytes} byte(s)`
@@ -426,6 +548,11 @@ export class ShellTool extends Tool {
         code: run.code,
         signal: run.signal,
         truncated: run.truncated,
+        ...(policy === undefined ? {} : { sandbox: policy.mode }),
+        ...(confined === undefined
+          ? {}
+          : { sandboxEnforcement: confined.enforcement }),
+        sandboxDenied: verdict.denied,
       },
     };
   }

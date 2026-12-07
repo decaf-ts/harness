@@ -190,10 +190,7 @@ export function readConfig({ file, text }: { file: string; text: string }): Conf
   };
   const constant = (t: Token, loc: number) => {
     name(t, "a constant name");
-    for (t = next(); t.image === "!"; t = next()) {
-      t = next();
-      name(t, "a constant name");
-    }
+    for (t = next(); t.image === "!"; t = next()) name((t = next()), "a constant name");
     if (t.image === "<-") {
       t = next();
       if (t.image === "[") {

@@ -1,0 +1,136 @@
+:host {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 100%;
+  display: block;
+  width: min(34rem, 100%);
+  z-index: 41;
+}
+
+.composer-command-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 20rem;
+  padding: 0.5rem;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-soft);
+}
+
+.composer-command-palette__label {
+  padding: 0 0.25rem;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.composer-command-palette__input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm, 7px);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.composer-command-palette__input:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.composer-command-palette__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.composer-command-palette__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.composer-command-palette__group-title {
+  margin: 0.2rem 0.4rem 0.05rem;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.composer-command-palette__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.composer-command-palette__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 7px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.composer-command-palette__option:hover,
+.composer-command-palette__option--active {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.composer-command-palette__option:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -2px;
+}
+
+.composer-command-palette__option[disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.composer-command-palette__name {
+  flex: 0 0 auto;
+  font-weight: 500;
+}
+
+.composer-command-palette__char {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.composer-command-palette__description {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.75rem;
+  text-align: end;
+}
+
+.composer-command-palette__empty p {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.78rem;
+}

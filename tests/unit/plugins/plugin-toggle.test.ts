@@ -1,0 +1,324 @@
+import "reflect-metadata";
+import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { BundleContext } from "../../../src/plugins/types";
+import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+import {
+  installReporter,
+  newReport,
+  removeDir,
+  submitReport,
+  tempDir,
+} from "../core/tools/support";
+
+interface Failure {
+  code?: number;
+  message?: string;
+}
+
+async function captureAsync(
+  action: () => Promise<unknown>
+): Promise<Failure | undefined> {
+  try {
+    await action();
+  } catch (error) {
+    return error as Failure;
+  }
+  return undefined;
+}
+
+async function writePlugin(
+  directory: string,
+  name: string,
+  options: { throws?: boolean } = {}
+): Promise<string> {
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    join(directory, "package.json"),
+    JSON.stringify(
+      {
+        name,
+        version: "1.0.0",
+        private: true,
+        type: "module",
+        decaf: { plugin: { bundles: ["./bundle.mjs"] } },
+      },
+      null,
+      2
+    ),
+    "utf8"
+  );
+  await writeFile(
+    join(directory, "bundle.mjs"),
+    `export const bundles = [{
+  name: "${name}-bundle",
+  register(ctx) {
+    ${
+      options.throws
+        ? 'throw new Error("fixture activation boom");'
+        : "void ctx;"
+    }
+  },
+}];
+`,
+    "utf8"
+  );
+  return directory;
+}
+
+const factory = (plugin: {
+  name: string;
+}): BundleContext =>
+  ({ plugin, effect: () => undefined }) as unknown as BundleContext;
+
+describe("harness plugin loader: allowlist snapshots and persisted enable/disable", () => {
+  const reporter = installReporter("unit-plugin-toggle");
+  let base: string;
+  let installRoot: string;
+
+  beforeEach(async () => {
+    base = await tempDir("harness-plugin-toggle-unit-");
+    installRoot = join(base, "plugins");
+    await mkdir(installRoot, { recursive: true });
+  });
+
+  afterEach(async () => {
+    await removeDir(base);
+  });
+
+  void itReportsOnFailure(
+    "STEP 1 - isAllowlisted and configSnapshot report the effective allowlist and disabled wins",
+    async () => {
+      const report = newReport();
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: ["plugin-a", "plugin-b"],
+          disabled: ["plugin-b"],
+          registries: ["https://registry.example"],
+        },
+        factory
+      );
+
+      report.assertToBe(true, loader.isAllowlisted("plugin-a"), "plugin-a allowlisted");
+      report.assertToBe(
+        false,
+        loader.isAllowlisted("plugin-b"),
+        "disabled wins over enabled"
+      );
+      report.assertToBe(false, loader.isAllowlisted("plugin-c"), "plugin-c absent");
+      report.assertToBe(false, loader.isAllowlisted("   "), "blank name");
+
+      const snapshot = loader.configSnapshot();
+      report.assertToContain(snapshot.enabled, "plugin-a", "snapshot enabled");
+      report.assertToContain(
+        snapshot.disabled,
+        "plugin-b",
+        "snapshot disabled"
+      );
+      report.assertToContain(snapshot.roots, installRoot, "snapshot roots");
+      report.assertToContain(
+        snapshot.registries,
+        "https://registry.example",
+        "snapshot registries"
+      );
+
+      await submitReport(reporter, report, { status: 200, data: { snapshot } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - setEnabled updates the in-memory lists and persists each operator toggle",
+    async () => {
+      const report = newReport();
+      const persisted: Array<{ name: string; enabled: boolean }> = [];
+      await writePlugin(join(installRoot, "toggle-plugin"), "toggle-plugin");
+
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: [],
+          disabled: [],
+          persistEnabled: async (name, enabled) => {
+            persisted.push({ name, enabled });
+          },
+        },
+        factory
+      );
+
+      await loader.status();
+      const enabled = await loader.setEnabled("toggle-plugin", true);
+      report.assertToBe(true, enabled.enabled, "plugin activated");
+      report.assertToBe(true, loader.isAllowlisted("toggle-plugin"), "now allowlisted");
+      report.assertToEqual(
+        ["toggle-plugin"],
+        loader.configSnapshot().enabled,
+        "enabled list contains the plugin"
+      );
+      report.assertToBe(
+        false,
+        loader.configSnapshot().disabled.includes("toggle-plugin"),
+        "disabled list does not contain the plugin"
+      );
+
+      const disabled = await loader.setEnabled("toggle-plugin", false);
+      report.assertToBe(false, disabled.enabled, "plugin unwound");
+      report.assertToBe(
+        false,
+        loader.isAllowlisted("toggle-plugin"),
+        "no longer allowlisted"
+      );
+      report.assertToEqual(
+        ["toggle-plugin"],
+        loader.configSnapshot().disabled,
+        "disabled list contains the plugin"
+      );
+      report.assertToBe(
+        false,
+        loader.configSnapshot().enabled.includes("toggle-plugin"),
+        "enabled list no longer contains the plugin"
+      );
+
+      report.assertToEqual(
+        [
+          { name: "toggle-plugin", enabled: true },
+          { name: "toggle-plugin", enabled: false },
+        ],
+        persisted,
+        "each operator toggle persisted once"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { persisted },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 3 - a throwing activation rolls the in-memory lists back and does not persist",
+    async () => {
+      const report = newReport();
+      const persisted: Array<{ name: string; enabled: boolean }> = [];
+      await writePlugin(join(installRoot, "boom-plugin"), "boom-plugin", {
+        throws: true,
+      });
+
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: [],
+          disabled: [],
+          persistEnabled: async (name, enabled) => {
+            persisted.push({ name, enabled });
+          },
+        },
+        factory
+      );
+
+      await loader.status();
+      const failure = await captureAsync(() =>
+        loader.setEnabled("boom-plugin", true)
+      );
+
+      report.assertToBeDefined(failure, "activation throws");
+      report.assertToContain(
+        String(failure?.message ?? ""),
+        "PluginLoadError",
+        "activation error name"
+      );
+      report.assertToContain(
+        String(failure?.message ?? ""),
+        "fixture activation boom",
+        "activation reached the fixture bundle"
+      );
+      report.assertToEqual(
+        [],
+        loader.configSnapshot().enabled,
+        "enabled list rolled back"
+      );
+      report.assertToEqual(
+        [],
+        loader.configSnapshot().disabled,
+        "disabled list rolled back"
+      );
+      report.assertToBe(
+        false,
+        loader.isAllowlisted("boom-plugin"),
+        "failed plugin is not allowlisted"
+      );
+      report.assertToEqual([], persisted, "no persisted toggle on failure");
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { failure, persisted },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 4 - internal disable/remove paths never persist an operator toggle",
+    async () => {
+      const report = newReport();
+      const persisted: Array<{ name: string; enabled: boolean }> = [];
+      await writePlugin(join(installRoot, "lifecycle-plugin"), "lifecycle-plugin");
+
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: ["lifecycle-plugin"],
+          disabled: [],
+          persistEnabled: async (name, enabled) => {
+            persisted.push({ name, enabled });
+          },
+        },
+        factory
+      );
+
+      await loader.activateAll();
+      report.assertToBe(
+        true,
+        loader.isAllowlisted("lifecycle-plugin"),
+        "boot allowlist activates the plugin"
+      );
+      report.assertToEqual([], persisted, "boot activation does not persist");
+
+      const disabled = await loader.disable("lifecycle-plugin");
+      report.assertToBe(false, disabled.enabled, "internal disable unwinds");
+      report.assertToEqual(
+        [],
+        persisted,
+        "internal disable does not persist"
+      );
+
+      await loader.setEnabled("lifecycle-plugin", true);
+      report.assertToEqual(
+        [{ name: "lifecycle-plugin", enabled: true }],
+        persisted,
+        "explicit setEnabled persists exactly once"
+      );
+
+      const removed = await loader.remove("lifecycle-plugin");
+      report.assertToBe(false, removed.enabled, "remove disables first");
+      report.assertToEqual(
+        [{ name: "lifecycle-plugin", enabled: true }],
+        persisted,
+        "remove's internal disable does not persist"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { persisted },
+      });
+    }
+  );
+});

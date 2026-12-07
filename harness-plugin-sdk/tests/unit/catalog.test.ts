@@ -72,6 +72,7 @@ describe("emptyCatalog", () => {
       flow: [],
       theme: [],
       locales: [],
+      generators: [],
     });
     expect(emptyCatalog(9).catalogRevision).toBe(9);
   });

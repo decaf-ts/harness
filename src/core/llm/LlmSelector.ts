@@ -20,7 +20,7 @@ import {
 } from "./LlmService";
 import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
-import { LlmServiceError } from "../errors";
+import { HarnessError, LlmServiceError } from "../errors";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
@@ -99,6 +99,7 @@ export class LlmSelector extends ClientBasedService<
   LlmServiceConfig
 > {
   private readonly providersById = new Map<string, RegisteredProvider>();
+  private defaultSelection?: { provider: string; model: string };
 
   /**
    * @description Create the selector; no provider is bound until `boot`/`initialize`
@@ -207,6 +208,144 @@ export class LlmSelector extends ClientBasedService<
         [...this.providersById.values()].flatMap((entry) => entry.models)
       ),
     ];
+  }
+
+  /**
+   * @description Configure the default model selection used by new agents
+   * @summary An explicit selection is validated against the registered
+   * providers and their declared model lists. Passing an empty selection clears
+   * the default, restoring the provider's own default model. This is metadata
+   * only; switching the active provider still goes through
+   * {@link LlmSelector.selectProvider}.
+   * @param {Object} [selection] - optional provider and/or model.
+   * @return {void}
+   * @throws {HarnessError} named `ConfigurationError` when the selection is invalid.
+   * @method
+   */
+  setDefaultSelection(selection?: {
+    provider?: string;
+    model?: string;
+  }): void {
+    const provider = (selection?.provider ?? "").trim();
+    const model = (selection?.model ?? "").trim();
+    if (!provider && !model) {
+      this.defaultSelection = undefined;
+      return;
+    }
+    const providerId =
+      provider || (this.ready ? this.config.provider : resolveConfiguredLlmProvider());
+    const registered = this.providersById.get(providerId);
+    if (!registered) {
+      throw new HarnessError(
+        `Unknown LLM provider "${providerId}" for the default model; available providers: ${this.providers()
+          .map((entry) => entry.id)
+          .join(", ")}`,
+        "ConfigurationError",
+        400
+      );
+    }
+    const modelId =
+      model || registered.defaultModel || registered.models[0] || "";
+    if (!modelId) {
+      throw new HarnessError(
+        `The default model for provider "${providerId}" is empty`,
+        "ConfigurationError",
+        400
+      );
+    }
+    const problem = this.defaultSelectionProblem(providerId, modelId);
+    if (problem) {
+      throw new HarnessError(
+        `Invalid default model selection: ${problem}`,
+        "ConfigurationError",
+        400
+      );
+    }
+    this.defaultSelection = { provider: providerId, model: modelId };
+  }
+
+  /**
+   * @description The configured default selection
+   * @return {Object | undefined} a detached provider/model pair, if configured.
+   * @method
+   */
+  get defaultSelectionSnapshot():
+    | { provider: string; model: string }
+    | undefined {
+    return this.defaultSelection ? { ...this.defaultSelection } : undefined;
+  }
+
+  /**
+   * @description Resolve a selection against the registered provider catalog
+   * @summary Tries the requested selection, then the configured default, then
+   * the active provider's default. An unknown provider or an undeclared model is
+   * skipped instead of silently booting an unusable provider.
+   * @param {Object} [requested] - an explicit provider/model request.
+   * @return {Object} the resolved provider, model, and the winning layer.
+   * @method
+   */
+  resolveSelection(requested?: {
+    provider?: string;
+    model?: string;
+  }): { provider: string; model: string; source: "explicit" | "default" | "provider-default" } {
+    const configuredProvider = this.ready
+      ? this.config.provider
+      : resolveConfiguredLlmProvider();
+    const attempts: Array<{
+      provider?: string;
+      model?: string;
+      source: "explicit" | "default";
+    }> = [
+      { ...requested, source: "explicit" },
+      { ...this.defaultSelection, source: "default" },
+    ];
+    for (const attempt of attempts) {
+      const provider = (
+        attempt.provider ??
+        this.defaultSelection?.provider ??
+        configuredProvider
+      ).trim();
+      if (!provider) continue;
+      const registered = this.providersById.get(provider);
+      if (!registered) continue;
+      const model = (
+        attempt.model ??
+        registered.defaultModel ??
+        registered.models[0] ??
+        ""
+      ).trim();
+      if (!model) continue;
+      if (this.defaultSelectionProblem(provider, model)) continue;
+      return { provider, model, source: attempt.source };
+    }
+    const registered = this.providersById.get(configuredProvider);
+    return {
+      provider: configuredProvider,
+      model: registered?.defaultModel ?? registered?.models[0] ?? "",
+      source: "provider-default",
+    };
+  }
+
+  /**
+   * @description Validate a provider/model pair against the provider catalog
+   * @param {string} provider - the provider id.
+   * @param {string} model - the model id.
+   * @return {string | undefined} the rejection reason, or undefined when valid.
+   * @method
+   */
+  defaultSelectionProblem(provider: string, model: string): string | undefined {
+    const registered = this.providersById.get(provider);
+    if (!registered) {
+      return `unknown LLM provider "${provider}"`;
+    }
+    if (
+      Array.isArray(registered.models) &&
+      registered.models.length > 0 &&
+      !registered.models.includes(model)
+    ) {
+      return `model "${model}" is not offered by provider "${provider}"`;
+    }
+    return undefined;
   }
 
   /**
@@ -357,6 +496,13 @@ export class LlmSelector extends ClientBasedService<
    * @throws {InternalError} when the selector has not been booted.
    */
   get modelName(): string {
+    if (
+      this.defaultSelection &&
+      this.ready &&
+      this.defaultSelection.provider === this.config.provider
+    ) {
+      return this.defaultSelection.model;
+    }
     return this.client.modelName;
   }
 

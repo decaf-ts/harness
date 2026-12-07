@@ -33,7 +33,7 @@ const HARNESS_INSPECT_PARAMETERS: JsonSchema = {
 };
 
 const SENSITIVE_KEY =
-  /(api[-_]?key|token|secret|password|credential|authorization|bearer)/i;
+  /(api[-_]?key|token|secret|password|credential|authorization|bearer|withai|(?:^|[_-])key$)/i;
 
 const REDACTED = "***redacted***";
 
@@ -70,8 +70,10 @@ function redactHarnessValue(value: string): string {
 /**
  * @description Redact secret-looking values from a configuration tree
  * @summary Recursively copies arrays and plain objects, replacing the value of
- * any key matching the sensitive-name pattern with `"***redacted***"`. String
- * values are additionally scrubbed for secret-shaped content even under an
+ * any key matching the sensitive-name pattern with `"***redacted***"`; the
+ * pattern includes the creator/with-ai key group so an inspect snapshot can
+ * never surface the decryption key. String values are additionally scrubbed
+ * for secret-shaped content even under an
  * innocuous key: `Bearer` tokens, credentials embedded in URLs
  * (`scheme://user:pass@host`), token/api-key/secret/password query parameters,
  * `_auth`/`_authToken` assignments, common provider key prefixes

@@ -15,6 +15,7 @@ import {
   WorkflowValidationError,
 } from "../../shared/errors";
 import { WorkflowReadonlyService } from "./WorkflowReadonlyService";
+import { WorkflowReasoningService } from "./WorkflowReasoningService";
 
 /**
  * @description Child kinds the subagent tool can brief
@@ -32,7 +33,7 @@ export const WORKFLOW_AGENT_KINDS = [
 
 /**
  * @description A child preset available to the subagent tool
- * @typedef {typeof WORKFLOW_AGENT_KINDS[number]} WorkflowAgentKind
+ * @typedef {string} WorkflowAgentKind
  * @category Plugins
  * @memberOf module:harness-workflow
  */
@@ -162,6 +163,9 @@ export class WorkflowSubagentService extends Service {
   @service("harness-workflow-readonly")
   protected readonly!: WorkflowReadonlyService;
 
+  @service("harness-workflow-reasoning")
+  protected reasoning!: WorkflowReasoningService;
+
   private readonly controllers = new Map<string, AbortController>();
   private readonly links = new Map<string, { parent: string; depth: number }>();
 
@@ -240,6 +244,7 @@ export class WorkflowSubagentService extends Service {
       );
     }
     this.links.set(childSessionId, { parent: parentSessionId, depth });
+    this.reasoning.set(childSessionId, parsed.reasoningEffort);
     if (
       WORKFLOW_AGENT_PRESETS.find((preset) => preset.id === parsed.agent)
         ?.readOnly
@@ -335,6 +340,7 @@ export class WorkflowSubagentService extends Service {
       throw failure;
     } finally {
       this.controllers.delete(childSessionId);
+      this.reasoning.clear(childSessionId);
     }
   }
 

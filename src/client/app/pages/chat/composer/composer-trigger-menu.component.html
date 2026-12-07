@@ -1,0 +1,105 @@
+@if (state().open) {
+  <div
+    class="composer-trigger-menu"
+    role="listbox"
+    tabindex="0"
+    aria-orientation="vertical"
+    [attr.aria-label]="
+      'harness.composer.trigger.label' | translateFallback: 'Completions'
+    "
+    [attr.aria-activedescendant]="activeDescendant()"
+    [attr.aria-busy]="pending() ? 'true' : null"
+    (keydown)="onKeydown($event)"
+  >
+    @if (!hasCandidates() && !pending()) {
+      <p class="composer-trigger-menu__empty" role="status">
+        {{ "harness.composer.trigger.empty" | translateFallback: "No matches" }}
+      </p>
+    }
+
+    @for (group of state().groups; track group.source) {
+      <div
+        class="composer-trigger-menu__group"
+        role="group"
+        [attr.aria-labelledby]="groupTitleId(group.source)"
+      >
+        <p
+          class="composer-trigger-menu__group-title"
+          [id]="groupTitleId(group.source)"
+        >
+          {{ groupTitle(group.source, group.title) }}
+        </p>
+
+        @if (group.status === "pending") {
+          <p class="composer-trigger-menu__pending" role="status">
+            {{
+              "harness.composer.trigger.loading" | translateFallback: "Loading…"
+            }}
+          </p>
+        } @else {
+          @for (
+            candidate of group.items;
+            track candidate.name;
+            let index = $index
+          ) {
+            <div class="composer-trigger-menu__row" role="presentation">
+              <button
+                type="button"
+                role="option"
+                class="composer-trigger-menu__option"
+                [class.composer-trigger-menu__option--active]="
+                  isActive(group.source, index)
+                "
+                [id]="optionId(group.source, index)"
+                tabindex="-1"
+                [disabled]="disabled()"
+                [attr.aria-selected]="isActive(group.source, index)"
+                [attr.data-source]="group.source"
+                [attr.data-index]="index"
+                (mousemove)="onRowHover(group.source, index)"
+                (click)="pickCandidate(group.source, index)"
+              >
+                <span class="composer-trigger-menu__name">
+                  <span
+                    aria-hidden="true"
+                    class="composer-trigger-menu__char"
+                    >{{ triggerChar() }}</span
+                  >{{ candidate.label || candidate.name }}
+                </span>
+                @if (candidate.hint) {
+                  <span class="composer-trigger-menu__hint">{{
+                    candidate.hint
+                  }}</span>
+                }
+                @if (candidate.description) {
+                  <span class="composer-trigger-menu__description">{{
+                    candidate.description
+                  }}</span>
+                }
+              </button>
+              @if (candidate.drill) {
+                <button
+                  type="button"
+                  class="composer-trigger-menu__drill"
+                  tabindex="-1"
+                  [disabled]="disabled()"
+                  [attr.aria-label]="
+                    'harness.composer.trigger.drill'
+                      | translateFallback
+                        : 'Open ' + (candidate.label || candidate.name)
+                  "
+                  (click)="
+                    drillCandidate(group.source, index);
+                    $event.stopPropagation()
+                  "
+                >
+                  <span aria-hidden="true">›</span>
+                </button>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+}

@@ -1,5 +1,6 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { HarnessToolsEnvironment, type ToolRegistry } from "../ToolRegistry";
+import type { Tool } from "../Tool";
 import { FsReadTool, FsWriteTool } from "./fs.tool";
 import { ShellTool } from "./shell.tool";
 import { TodoReadTool, TodoStore, TodoWriteTool } from "./todo.tool";
@@ -7,10 +8,20 @@ import { WebFetchTool } from "./web-fetch.tool";
 import { normalizeStringArray } from "../string-array";
 
 export * from "./fs.tool";
+export * from "./glob.tool";
+export * from "./grep.tool";
 export * from "./shell.tool";
 export * from "./todo.tool";
 export * from "./skill.tool";
 export * from "./web-fetch.tool";
+export * from "./web-search.tool";
+export * from "./subagent.tools";
+export * from "./team.tools";
+export * from "./lsp.tool";
+export * from "./present.tool";
+export * from "../../plan/tools";
+export * from "../../goal/tools";
+export * from "../../schedule/tools";
 
 /**
  * @description Overrides for {@link registerBuiltinTools}
@@ -31,6 +42,7 @@ export interface BuiltinToolsConfig {
   webFetchAllowlist?: string[];
   webFetchTimeoutMs?: number;
   webFetchMaxBytes?: number;
+  webFetch?: boolean;
 }
 
 /**
@@ -59,7 +71,7 @@ export function registerBuiltinTools(
   const workspaceRoot =
     config.workspaceRoot ?? registry.settings().workspaceRoot;
   const todoStore = new TodoStore();
-  const tools = [
+  const tools: Tool[] = [
     new FsReadTool({
       workspaceRoot,
       maxReadBytes: config.fsMaxReadBytes ?? env.fs.maxReadBytes,
@@ -76,19 +88,22 @@ export function registerBuiltinTools(
         config.allowedCommands ?? env.shell.allowedCommands
       ),
       timeoutMs: config.shellTimeoutMs ?? env.shell.timeoutMs,
-      maxOutputBytes:
-        config.shellMaxOutputBytes ?? env.shell.maxOutputBytes,
+      maxOutputBytes: config.shellMaxOutputBytes ?? env.shell.maxOutputBytes,
     }),
     new TodoWriteTool(todoStore),
     new TodoReadTool(todoStore),
-    new WebFetchTool({
-      allowlist: normalizeStringArray(
-        config.webFetchAllowlist ?? env.webFetch.allowlist
-      ),
-      timeoutMs: config.webFetchTimeoutMs ?? env.webFetch.timeoutMs,
-      maxBytes: config.webFetchMaxBytes ?? env.webFetch.maxBytes,
-    }),
   ];
+  if (config.webFetch !== false) {
+    tools.push(
+      new WebFetchTool({
+        allowlist: normalizeStringArray(
+          config.webFetchAllowlist ?? env.webFetch.allowlist
+        ),
+        timeoutMs: config.webFetchTimeoutMs ?? env.webFetch.timeoutMs,
+        maxBytes: config.webFetchMaxBytes ?? env.webFetch.maxBytes,
+      })
+    );
+  }
 
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

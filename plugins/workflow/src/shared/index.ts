@@ -5,5 +5,6 @@ export * from "./errors";
 export * from "./roles/role-manifest";
 export * from "./roles/route";
 export * from "./models/workflow-preferences.model";
+export * from "./models/workflow-poteto-mode.model";
 export * from "./models/workflow-role.model";
 export * from "./models/workflow-settings.model";

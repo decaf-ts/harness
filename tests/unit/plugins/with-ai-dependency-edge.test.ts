@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 
 const HARNESS_ROOT = resolve(__dirname, "../../..");
 const WITH_AI = "@decaf-ts/with-ai";
+const WITH_AI_VERSION = "2.11.0";
 const DEPENDENCY_FIELDS = [
   "dependencies",
   "devDependencies",
@@ -83,23 +84,38 @@ describe("with-ai dependency edge containment", () => {
     }
   });
 
-  it("keeps the lean creator plugin free of @decaf-ts/with-ai", () => {
+  it("keeps with-ai as a devDependency plus an optional peer on the merged creator only", () => {
     const path = harnessPath("plugins", "creator", "package.json");
-
-    expect(existsSync(path)).toBe(true);
-    expect(declaredEdges(readManifest(path))).toEqual([]);
-  });
-
-  it("confines @decaf-ts/with-ai to the creator-full dev dependency", () => {
-    const path = harnessPath("plugins", "creator-full", "package.json");
     const manifest = readManifest(path);
 
-    expect(manifest.private).toBe(true);
-    expect(declaredEdges(manifest)).toEqual([`devDependencies:${WITH_AI}`]);
     expect(manifest.dependencies?.[WITH_AI]).toBeUndefined();
+    expect(manifest.optionalDependencies?.[WITH_AI]).toBeUndefined();
+    expect(manifest.devDependencies?.[WITH_AI]).toBe(WITH_AI_VERSION);
+    expect(manifest.peerDependencies?.[WITH_AI]).toBe(WITH_AI_VERSION);
+    expect(manifest.peerDependenciesMeta?.[WITH_AI]?.optional).toBe(true);
+
+    expect(declaredEdges(manifest)).toEqual([
+      `devDependencies:${WITH_AI}`,
+      `peerDependencies:${WITH_AI}`,
+    ]);
   });
 
-  it("finds creator-full as the only package in the harness tree that declares the edge", () => {
+  it("has no creator-full manifest or directory left behind", () => {
+    const creatorFullDir = harnessPath("plugins", "creator-full");
+    const creatorFullManifest = join(creatorFullDir, "package.json");
+
+    expect(existsSync(creatorFullDir)).toBe(false);
+    expect(existsSync(creatorFullManifest)).toBe(false);
+    expect(
+      packageJsonFiles(HARNESS_ROOT).map((path) =>
+        relative(HARNESS_ROOT, path)
+      )
+    ).not.toContain(
+      join("plugins", "creator-full", "package.json")
+    );
+  });
+
+  it("finds the merged creator as the only package in the harness tree that declares the edge", () => {
     const withEdges = packageJsonFiles(HARNESS_ROOT)
       .map((path) => ({
         path: relative(HARNESS_ROOT, path),
@@ -109,8 +125,11 @@ describe("with-ai dependency edge containment", () => {
 
     expect(withEdges).toEqual([
       {
-        path: join("plugins", "creator-full", "package.json"),
-        edges: [`devDependencies:${WITH_AI}`],
+        path: join("plugins", "creator", "package.json"),
+        edges: [
+          `devDependencies:${WITH_AI}`,
+          `peerDependencies:${WITH_AI}`,
+        ],
       },
     ]);
   });
@@ -118,7 +137,7 @@ describe("with-ai dependency edge containment", () => {
   it("ignores the vendored with-ai package itself when scanning", () => {
     const vendored = harnessPath(
       "plugins",
-      "creator-full",
+      "creator",
       "tools",
       ".vendor",
       "with-ai",
@@ -132,7 +151,7 @@ describe("with-ai dependency edge containment", () => {
     expect(scanned).not.toContain(
       join(
         "plugins",
-        "creator-full",
+        "creator",
         "tools",
         ".vendor",
         "with-ai",

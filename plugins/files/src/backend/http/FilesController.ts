@@ -1,13 +1,16 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Put, Query } from "@nestjs/common";
+import { Body, Controller, Get, Post, Put, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type {
   AtFileSettings,
   AtFileSettingsUpdate,
+  FileOpenRequest,
+  FileOpenResult,
   WorkspaceIndex,
 } from "../../shared/contracts";
 import { FilesValidationError } from "../../shared/errors";
+import { FileOpenService } from "../services/FileOpenService";
 import { FileSearchService } from "../services/FileSearchService";
 import { FilesSettingsService } from "../services/FilesSettingsService";
 
@@ -17,6 +20,10 @@ function searchService(): FileSearchService {
 
 function settingsService(): FilesSettingsService {
   return Service.get<FilesSettingsService>("harness-files-settings");
+}
+
+function openService(): FileOpenService {
+  return Service.get<FileOpenService>("harness-files-open");
 }
 
 /**
@@ -95,5 +102,10 @@ export class FilesController {
       );
     }
     return settingsService().update(body, this.context);
+  }
+
+  @Post("open")
+  open(@Body() body: FileOpenRequest): Promise<FileOpenResult> {
+    return openService().open(body, this.context);
   }
 }

@@ -1,0 +1,606 @@
+// Phase 6.9 (UI-09) settings + plugin-manager verification (SAA-2785).
+//
+// Drives the real built Angular client through a hermetic `page.route` fixture
+// mounted under the `/harness-api` path prefix. Covers:
+//  - the settings round-trip (GET -> model/select changes -> PUT body -> reload)
+//  - secrets never echoing to the DOM (sentinel values + rendered mask)
+//  - the plugin-manager ready/error/retry/empty states and enable/disable
+//    toggles with `aria-busy`
+//  - no horizontal overflow at a 390x844 viewport for both routes
+//
+// The static client is served by `harness-fixture-server.mjs` through
+// `playwright.settings-plugins.config.ts`; every API request is intercepted.
+
+import { test, expect, type Page, type Route } from "@playwright/test";
+
+const PORT =
+  process.env["HARNESS_FIXTURE_PORT"] ??
+  process.env["HARNESS_SETTINGS_PLUGINS_PORT"] ??
+  "4299";
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const API_PREFIX = "/harness-api";
+const API_BASE = `${ORIGIN}${API_PREFIX}`;
+
+interface PluginRow {
+  name: string;
+  version: string;
+  directory: string;
+  bundles: string[];
+  enabled: boolean;
+  error?: string;
+}
+
+interface SkillRow {
+  name: string;
+  description: string;
+  source: string;
+  path?: string;
+}
+
+interface MockOptions {
+  settingsValues?: Record<string, unknown>;
+  plugins?: PluginRow[];
+  skills?: SkillRow[];
+  filesSettings?: Record<string, unknown> | null;
+  workflowSettings?: Record<string, unknown> | null;
+  toggleDelayMs?: number;
+  pluginsFailing?: boolean;
+  llmProviders?: Array<Record<string, unknown>>;
+}
+
+interface RecordedCall {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+interface HarnessMock {
+  calls: RecordedCall[];
+  currentSettings(): { id: string; values: Record<string, unknown>; updatedAt: string };
+  setPluginsFailing(failing: boolean): void;
+}
+
+const DEFAULT_SETTINGS: Record<string, unknown> = {
+  model: "deepseek-chat",
+  guard: "ask",
+  theme: "system",
+  language: "en",
+  selfUpdate: true,
+};
+
+const DEFAULT_PLUGINS: PluginRow[] = [
+  {
+    name: "files",
+    version: "0.1.0",
+    directory: "/plugins/files",
+    bundles: ["base", "web-app"],
+    enabled: true,
+  },
+  {
+    name: "workflow",
+    version: "0.2.0",
+    directory: "/plugins/workflow",
+    bundles: ["base"],
+    enabled: false,
+  },
+  {
+    name: "broken-plugin",
+    version: "0.3.0",
+    directory: "/plugins/broken",
+    bundles: ["base"],
+    enabled: true,
+    error: "Failed to load bundle",
+  },
+];
+
+const DEFAULT_SKILLS: SkillRow[] = [
+  {
+    name: "changelog",
+    description: "Keep release notes and changelog entries aligned with merged work.",
+    source: "project",
+    path: ".harness/skills/changelog/SKILL.md",
+  },
+  {
+    name: "harness-release",
+    description: "Walk the harness release checklist end to end.",
+    source: "builtin",
+  },
+];
+
+const DEFAULT_FILES_SETTINGS = {
+  enabled: true,
+  ignoreFiles: [],
+  ignoreFilesConfigured: false,
+  workspaceIgnoreFiles: ["node_modules", ".git"],
+  ignorePastedMentions: true,
+};
+
+const DEFAULT_WORKFLOW_SETTINGS = {
+  potetoDefault: true,
+  budget: "500k",
+  updatedAt: 1_730_000_000_000,
+};
+
+function json(route: Route, status: number, body: unknown): Promise<void> {
+  return route.fulfill({
+    status,
+    contentType: "application/json",
+    body: JSON.stringify(body),
+  });
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Install the deterministic harness API fixture for one page.
+ *
+ * Call before `page.goto`. It injects `HARNESS_API_BASE_URL` for the path
+ * prefix so both the REST client and the contribution-registry fetches resolve
+ * to the intercepted origin.
+ */
+async function installHarnessMock(
+  page: Page,
+  options: MockOptions = {},
+): Promise<HarnessMock> {
+  const calls: RecordedCall[] = [];
+  let settings = {
+    id: "harness-settings",
+    values: { ...(options.settingsValues ?? DEFAULT_SETTINGS) },
+    updatedAt: new Date().toISOString(),
+  };
+  const plugins: PluginRow[] = (options.plugins ?? DEFAULT_PLUGINS).map(
+    (plugin) => ({ ...plugin, bundles: [...plugin.bundles] }),
+  );
+  const skills = options.skills ?? DEFAULT_SKILLS;
+  let pluginsFailing = options.pluginsFailing === true;
+
+  await page.addInitScript((base) => {
+    (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] = base;
+  }, API_BASE);
+
+  // Keep the run hermetic and quiet: the built index preloads a Google font.
+  await page.route("https://fonts.googleapis.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/css", body: "" }),
+  );
+  await page.route("https://fonts.gstatic.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "font/woff2", body: "" }),
+  );
+
+  await page.route(`**${API_PREFIX}/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.slice(API_PREFIX.length);
+    const method = request.method();
+
+    let body: unknown;
+    if (method !== "GET" && method !== "HEAD") {
+      try {
+        body = request.postDataJSON();
+      } catch {
+        body = request.postData();
+      }
+    }
+    calls.push({ method, path, body });
+
+    if (path === "/settings") {
+      if (method === "PUT") {
+        const incoming =
+          body && typeof body === "object"
+            ? ((body as Record<string, unknown>)["values"] as Record<string, unknown> | undefined)
+            : undefined;
+        settings = {
+          ...settings,
+          values: { ...settings.values, ...(incoming ?? {}) },
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return json(route, 200, settings);
+    }
+
+    if (path === "/plugins" && method === "GET") {
+      if (pluginsFailing) {
+        return json(route, 500, { message: "plugin catalog unavailable" });
+      }
+      return json(route, 200, plugins);
+    }
+
+    const toggle = /^\/plugins\/([^/]+)\/(enable|disable)$/.exec(path);
+    if (toggle && method === "POST") {
+      if (options.toggleDelayMs) await delay(options.toggleDelayMs);
+      const name = decodeURIComponent(toggle[1]);
+      const enabled = toggle[2] === "enable";
+      const plugin = plugins.find((entry) => entry.name === name);
+      if (plugin) plugin.enabled = enabled;
+      return json(route, 200, plugin ?? {});
+    }
+
+    if (path === "/plugins/ui-contributions") {
+      return json(route, 200, {
+        catalogRevision: 0,
+        panels: [],
+        pages: [],
+        flow: [],
+        theme: [],
+        locales: [],
+        llmProviders: options.llmProviders ?? [],
+      });
+    }
+
+    if (path === "/skills" && method === "GET") {
+      return json(route, 200, skills);
+    }
+
+    if (path === "/files/settings" && method === "GET") {
+      return options.filesSettings === null
+        ? json(route, 404, { message: "Files plugin is not mounted" })
+        : json(route, 200, options.filesSettings ?? DEFAULT_FILES_SETTINGS);
+    }
+
+    if (path === "/workflow/settings" && method === "GET") {
+      return options.workflowSettings === null
+        ? json(route, 404, { message: "Workflow plugin is not mounted" })
+        : json(route, 200, options.workflowSettings ?? DEFAULT_WORKFLOW_SETTINGS);
+    }
+
+    if (path === "/creator/status" && method === "GET") {
+      return json(route, 404, { message: "Creator unlock service is not mounted" });
+    }
+
+    if (path === "/sessions" && method === "GET") return json(route, 200, []);
+    if (path === "/sessions" && method === "POST") {
+      return json(route, 201, {
+        sessionId: "settings-plugins-fixture",
+        title: "Fixture conversation",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        model: "deepseek-chat",
+        status: "idle",
+      });
+    }
+    if (path.startsWith("/sessions/")) return json(route, 200, {});
+
+    if (path === "/sse/catalog/stream" || path === "/events/stream") {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: "",
+      });
+    }
+
+    return json(route, 200, {});
+  });
+
+  return {
+    calls,
+    currentSettings: () => settings,
+    setPluginsFailing: (failing: boolean) => {
+      pluginsFailing = failing;
+    },
+  };
+}
+
+function collectConsoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  return errors;
+}
+
+test.describe("settings round-trip", () => {
+  test("saves the selected model, guard, theme, language and self-update and re-renders them", async ({
+    page,
+  }) => {
+    const mock = await installHarnessMock(page, { settingsValues: DEFAULT_SETTINGS });
+    const consoleErrors = collectConsoleErrors(page);
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    await expect(page.locator(".harness-settings-page__current-value")).toHaveText(
+      "deepseek-chat",
+    );
+
+    // Choose a different model through the model selector.
+    await page.locator(".chat-model-selector__trigger").first().click();
+    const reasoner = page.locator(
+      '.chat-model-selector__option[data-model-id="deepseek-reasoner"]',
+    );
+    await expect(reasoner).toBeVisible();
+    await reasoner.click();
+    await expect(page.locator(".harness-settings-page__current-value")).toHaveText(
+      "deepseek-reasoner",
+    );
+
+    await page.selectOption("#harness-settings-guard", "never");
+    await page.selectOption("#harness-settings-theme", "dark");
+    await page.selectOption("#harness-settings-language", "pt");
+    const selfUpdate = page.locator("#harness-settings-self-update");
+    if (await selfUpdate.isChecked()) await selfUpdate.uncheck();
+
+    await page.locator(".harness-settings-page__save").click();
+
+    // save() settles only after the POST-save reload, so waiting for the saved
+    // state guarantees the follow-up GET has been recorded.
+    await expect(page.locator(".harness-settings-page__save-state")).toContainText(
+      /guardadas|saved/i,
+      { timeout: 15_000 },
+    );
+
+    const putIndex = mock.calls.findIndex(
+      (call) => call.method === "PUT" && call.path === "/settings",
+    );
+    expect(putIndex).toBeGreaterThanOrEqual(0);
+    expect(mock.calls[putIndex].body).toEqual({
+      values: {
+        model: "deepseek-reasoner",
+        provider: "deepseek",
+        guard: "never",
+        theme: "dark",
+        language: "pt",
+        selfUpdate: false,
+      },
+    });
+
+    // The save() path must re-read the document, not just trust the PUT echo.
+    expect(
+      mock.calls
+        .slice(putIndex + 1)
+        .some((call) => call.method === "GET" && call.path === "/settings"),
+    ).toBe(true);
+
+    // The selected model and saved state re-render from the reloaded document.
+    await expect(page.locator(".harness-settings-page__current-value")).toHaveText(
+      "deepseek-reasoner",
+    );
+    await expect(page.locator("#harness-settings-guard")).toHaveValue("never");
+    await expect(page.locator("#harness-settings-theme")).toHaveValue("dark");
+    await expect(page.locator("#harness-settings-language")).toHaveValue("pt");
+    await expect(selfUpdate).not.toBeChecked();
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("includes providers contributed by the plugin catalog and saves their models", async ({
+    page,
+  }) => {
+    const mock = await installHarnessMock(page, {
+      settingsValues: DEFAULT_SETTINGS,
+      llmProviders: [
+        {
+          id: "openai",
+          label: "OpenAI",
+          models: ["gpt-4o", "gpt-4o-mini"],
+          defaultModel: "gpt-4o",
+          order: 10,
+          baseUrl: "https://api.openai.com/v1",
+        },
+      ],
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    // The catalog arrives asynchronously after bootstrap; once applied the
+    // selector must offer the contributed model alongside the DeepSeek fallback.
+    await page.locator(".chat-model-selector__trigger").first().click();
+    const contributed = page.locator(
+      '.chat-model-selector__option[data-model-id="gpt-4o"]',
+    );
+    await expect(contributed).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.chat-model-selector__option[data-model-id="deepseek-chat"]'))
+      .toBeVisible();
+    await contributed.click();
+
+    await expect(page.locator(".harness-settings-page__current-value")).toHaveText(
+      "gpt-4o",
+    );
+
+    await page.locator(".harness-settings-page__save").click();
+    await expect(page.locator(".harness-settings-page__save-state")).toContainText(
+      /guardadas|saved/i,
+      { timeout: 15_000 },
+    );
+
+    const put = mock.calls.find(
+      (call) => call.method === "PUT" && call.path === "/settings",
+    );
+    expect(put).toBeTruthy();
+    expect((put?.body as { values: Record<string, unknown> }).values).toMatchObject({
+      model: "gpt-4o",
+      provider: "openai",
+    });
+  });
+});
+
+test.describe("settings secrets", () => {
+  test("never echoes sentinel secret values and renders the hidden mask", async ({
+    page,
+  }) => {
+    const sentinels = [
+      "sk-test-secret-123",
+      "tok-test-secret-456",
+      "pw-test-secret-789",
+    ];
+    await installHarnessMock(page, {
+      settingsValues: {
+        model: "deepseek-chat",
+        guard: "ask",
+        theme: "system",
+        language: "en",
+        selfUpdate: true,
+        apiKey: sentinels[0],
+        llm: { provider: "openai", apiKey: sentinels[0] },
+        token: sentinels[1],
+        nested: { password: sentinels[2] },
+      },
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    await expect(page.locator("#harness-settings-secrets")).toBeVisible();
+
+    const innerText = await page.evaluate(() => document.body.innerText);
+    const textContent = await page.evaluate(() => document.body.textContent ?? "");
+    for (const sentinel of sentinels) {
+      expect(innerText).not.toContain(sentinel);
+      expect(textContent).not.toContain(sentinel);
+    }
+
+    const masks = page.locator(".harness-settings-page__secret-mask[data-secret]");
+    expect(await masks.count()).toBeGreaterThan(0);
+    await expect(masks.first()).toContainText("••••••••");
+    await expect(masks.first()).toContainText("Hidden");
+
+    // The Secrets section shows the dotted key paths, never the values.
+    // `#harness-settings-secrets` is the heading id used by aria-labelledby;
+    // the containing section is the actual secrets surface.
+    const secretsSection = page.locator(
+      'section[aria-labelledby="harness-settings-secrets"]',
+    );
+    await expect(secretsSection).toContainText("apiKey");
+    await expect(secretsSection).toContainText("token");
+    await expect(secretsSection).toContainText("nested.password");
+  });
+});
+
+test.describe("plugin-manager states", () => {
+  test("renders summary counts and per-plugin state, then toggles enable/disable", async ({
+    page,
+  }) => {
+    const mock = await installHarnessMock(page, {
+      toggleDelayMs: 1_500,
+    });
+    const consoleErrors = collectConsoleErrors(page);
+
+    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__summary", { timeout: 30_000 });
+
+    await expect(page.locator(".harness-plugins-page__count--active")).toContainText("1");
+    await expect(page.locator(".harness-plugins-page__count--inactive")).toContainText("1");
+    await expect(page.locator(".harness-plugins-page__count--error")).toContainText("1");
+
+    const cards = page.locator("article.harness-card[data-plugin-state]");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0)).toHaveAttribute("data-plugin-state", "active");
+    await expect(cards.nth(1)).toHaveAttribute("data-plugin-state", "inactive");
+    await expect(cards.nth(2)).toHaveAttribute("data-plugin-state", "error");
+
+    await expect(cards.nth(0).locator(".harness-card__state--active")).toBeVisible();
+    await expect(cards.nth(1).locator(".harness-card__state--inactive")).toBeVisible();
+    await expect(cards.nth(2).locator(".harness-card__state--error")).toBeVisible();
+    await expect(cards.nth(2).locator(".harness-card__error")).toContainText(
+      "Failed to load bundle",
+    );
+
+    // Enable the inactive workflow plugin; observe aria-busy while in flight.
+    const inactiveCard = page.locator(
+      'article.harness-card[data-plugin-state="inactive"]',
+    );
+    await inactiveCard.locator("button.harness-card__button").click();
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector(
+            'article.harness-card[data-plugin-state="inactive"] button.harness-card__button',
+          )
+          ?.getAttribute("aria-busy") === "true",
+      undefined,
+      { timeout: 5_000 },
+    );
+
+    await expect(page.locator(".harness-plugins-page__count--active")).toContainText(
+      "2",
+      { timeout: 20_000 },
+    );
+    await expect(
+      page.locator('article.harness-card[data-plugin-state="inactive"]'),
+    ).toHaveCount(0);
+    await expect(page.locator(".harness-plugins-page__live")).toContainText(/updated/i);
+
+    const enableCall = mock.calls.find(
+      (call) => call.method === "POST" && call.path === "/plugins/workflow/enable",
+    );
+    expect(enableCall).toBeTruthy();
+
+    // Disable the now-active files plugin. The card name lives in an input
+    // value, so target the accessible toggle label instead of `hasText`.
+    const filesToggle = page.getByRole("button", { name: "Disable files" });
+    await expect(filesToggle).toBeVisible();
+    await filesToggle.click();
+    await expect(page.locator(".harness-plugins-page__count--inactive")).toContainText(
+      "1",
+      { timeout: 20_000 },
+    );
+
+    const disableCall = mock.calls.find(
+      (call) => call.method === "POST" && call.path === "/plugins/files/disable",
+    );
+    expect(disableCall).toBeTruthy();
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("shows the catalog error, retries, and recovers", async ({ page }) => {
+    const mock = await installHarnessMock(page, { pluginsFailing: true });
+
+    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__error", { timeout: 30_000 });
+    await expect(page.locator(".harness-plugins-page__error")).toBeVisible();
+    await expect(
+      page.locator(".harness-plugins-page__retry"),
+    ).toBeVisible();
+
+    mock.setPluginsFailing(false);
+    await page.locator(".harness-plugins-page__retry").click();
+
+    await expect(page.locator(".harness-plugins-page__summary")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.locator(".harness-plugins-page__error")).toHaveCount(0);
+    await expect(
+      page.locator("article.harness-card[data-plugin-state]"),
+    ).toHaveCount(3);
+  });
+
+  test("shows the empty state when there are no plugins or skills", async ({ page }) => {
+    await installHarnessMock(page, { plugins: [], skills: [] });
+
+    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__empty", { timeout: 30_000 });
+
+    await expect(page.locator(".harness-plugins-page__summary")).toHaveCount(0);
+    await expect(page.locator(".harness-plugins-page__empty").first()).toBeVisible();
+    await expect(page.locator("article.harness-card[data-plugin-state]")).toHaveCount(0);
+  });
+});
+
+test.describe("responsive layout", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("settings and plugins do not overflow horizontally at 390x844", async ({
+    page,
+  }) => {
+    await installHarnessMock(page, {});
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+    const settingsOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(settingsOverflow).toBeLessThanOrEqual(1);
+
+    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__summary", { timeout: 30_000 });
+    const pluginsOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(pluginsOverflow).toBeLessThanOrEqual(1);
+  });
+});

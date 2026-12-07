@@ -1,11 +1,21 @@
 import "reflect-metadata";
-import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import {
+  ModelService,
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { withWorkflowContext } from "../../shared/context";
 import type {
   WorkflowPromptService,
   WorkflowSessionLog,
 } from "../../shared/contracts";
-import { WorkflowValidationError } from "../../shared/errors";
+import {
+  asWorkflowError,
+  WorkflowValidationError,
+} from "../../shared/errors";
+import { WorkflowPotetoMode } from "../../shared/models/workflow-poteto-mode.model";
 import { WorkflowPreferencesService } from "./WorkflowPreferencesService";
 
 /**
@@ -63,6 +73,7 @@ export class WorkflowPotetoService extends Service {
   private defaultEnabled = false;
   private readonly overrides = new Map<string, boolean>();
   private sectionText = "";
+  private persistence?: ModelService<WorkflowPotetoMode>;
 
   constructor() {
     super();
@@ -91,6 +102,7 @@ export class WorkflowPotetoService extends Service {
       ...args
     );
     this.defaultEnabled = preferences.potetoDefault === true;
+    await this.hydrate(...args);
     const dispose = this.prompts.section(
       {
         name: POTETO_PROMPT_SECTION,
@@ -167,6 +179,7 @@ export class WorkflowPotetoService extends Service {
       throw new WorkflowValidationError("A poteto switch requires a boolean");
     }
     this.overrides.set(sessionId, enabled);
+    await this.persist(sessionId, enabled, ...args);
     await this.sessions.append(
       sessionId,
       POTETO_MODE_EVENT,
@@ -224,5 +237,69 @@ export class WorkflowPotetoService extends Service {
     this.defaultEnabled = enabled;
     log.info("Updated the poteto workflow default", { enabled });
     return { enabled, source: "default" };
+  }
+
+  private repo(): ModelService<WorkflowPotetoMode> {
+    if (!this.persistence) {
+      this.persistence = ModelService.forModel<
+        WorkflowPotetoMode,
+        ModelService<WorkflowPotetoMode>
+      >(WorkflowPotetoMode);
+    }
+    return this.persistence;
+  }
+
+  private async hydrate(...args: MaybeContextualArg<any>): Promise<void> {
+    const { log } = (await this.logCtx(args, "hydrate", true)).for(
+      this.hydrate
+    );
+    try {
+      const rows = (await this.repo()
+        .select()
+        .execute(...args)) as WorkflowPotetoMode[];
+      this.overrides.clear();
+      for (const row of rows) {
+        if (typeof row?.id === "string" && row.id.length > 0) {
+          this.overrides.set(row.id, row.enabled === true);
+        }
+      }
+      log.debug("Hydrated the poteto per-session cache", {
+        sessions: this.overrides.size,
+      });
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return;
+      log.warn("Failed to hydrate the poteto per-session cache", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async persist(
+    sessionId: string,
+    enabled: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    let existing: WorkflowPotetoMode | undefined;
+    try {
+      existing = await this.repo().read(sessionId, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) {
+        throw asWorkflowError(
+          error,
+          `Failed to read the poteto selection for "${sessionId}"`,
+          "WorkflowPotetoReadError"
+        );
+      }
+    }
+    const row = new WorkflowPotetoMode({
+      id: sessionId,
+      enabled,
+      updatedAt: Date.now(),
+    });
+    if (existing) {
+      await this.repo().update(row, ...args);
+    } else {
+      await this.repo().create(row, ...args);
+    }
   }
 }

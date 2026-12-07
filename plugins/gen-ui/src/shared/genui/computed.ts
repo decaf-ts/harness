@@ -184,7 +184,7 @@ export function getDuplicateComputedInputIds(spec: GenuiSpec): string[] {
  * @summary Rejects invalid or duplicate ids, expressions that fail to compile,
  * references to duplicate inputs, and cycles; returns only definitions that can
  * run, in an order where every dependency precedes the fields that use it.
- * @param {readonly GenuiComputed[]} definitions Declared computed fields.
+ * @param {GenuiComputed[]} definitions Declared computed fields.
  * @param {ReadonlySet<string>} inputIds Readable input field ids.
  * @param {ReadonlySet<string>} [duplicateInputIds] Duplicate input ids.
  * @param {boolean} [allowExternalReferences=false] Allow unknown identifiers

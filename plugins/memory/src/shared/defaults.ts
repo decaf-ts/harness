@@ -140,7 +140,7 @@ export const MEMORY_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * @description All memory layer names in declaration order
  * @const MEMORY_LAYERS
- * @type {readonly MemoryLayer[]}
+ * @type {MemoryLayer[]}
  * @category Plugins
  * @memberOf module:harness-memory
  */

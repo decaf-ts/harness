@@ -34,8 +34,9 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
  * `harness.auth.token` (empty by default) is the bearer token required by the
- * live-event-stream guard; when it is empty the guard only permits streams
- * while the server is bound to loopback.
+ * REST and live-event-stream guards; when it is empty those guards only permit
+ * requests while the server is bound to loopback, so a non-loopback bind fails
+ * closed.
  * @interface HarnessServerEnvironmentShape
  * @category Server
  */
@@ -54,9 +55,10 @@ export interface HarnessServerEnvironmentShape {
     };
     guard: typeof DefaultHarnessToolsEnvironment.harness.guard;
     /**
-     * Live-event-stream authentication settings.
+     * REST and live-event-stream authentication settings.
      * `token` is the expected `Authorization: Bearer` value; an empty token
-     * means streams are trusted only on a loopback bind.
+     * means REST and streams are trusted only on a loopback bind, and a
+     * non-loopback bind without a token rejects every request (fail closed).
      */
     auth: {
       token: string;

@@ -10,42 +10,17 @@ import {
 } from "../../core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import { HarnessError } from "../../core/errors";
+import type { SessionLogService } from "../../core/session/SessionLogService";
+import {
+  HARNESS_AGENT_EVENT_CHANNELS,
+  liveFrame,
+  sessionEventFrame,
+  toMessageEvent,
+  type HarnessSseFrame,
+} from "./frames";
 
-/**
- * @description Live agent-side event channels republished over SSE
- * @summary Mirrors the channels the agent loop and tool pipeline dispatch. The
- * SSE bridge merges them with {@link SESSION_EVENT_CHANNEL} so a browser can
- * follow a turn without polling the durable log.
- * @const HARNESS_AGENT_EVENT_CHANNELS
- * @category Server
- */
-export const HARNESS_AGENT_EVENT_CHANNELS = [
-  "agent/created",
-  "agent/pre-step",
-  "agent/request",
-  "agent/turn-stopping",
-  "turn/start",
-  "turn/end",
-  "step/start",
-  "step/end",
-  "user/message",
-  "system/message",
-  "assistant/message",
-  "tool/call",
-  "tool/result",
-  "llm/stream",
-] as const;
-
-/**
- * @description One live harness frame before it becomes an SSE message
- * @interface SseFrame
- * @category Server
- */
-export interface SseFrame {
-  channel: string;
-  data: Record<string, any>;
-  sessionId?: string;
-}
+export { HARNESS_AGENT_EVENT_CHANNELS, sessionIdOf } from "./frames";
+export type { HarnessSseFrame, SseFrame } from "./frames";
 
 /**
  * @description SSE bridge between the decaf EventBus and HTTP clients
@@ -53,6 +28,12 @@ export interface SseFrame {
  * them as an RxJS stream consumable by Nest's `@Sse` decorator. The bridge is
  * disabled until a profile bundle enables it, which keeps the server usable
  * without the web surface.
+ *
+ * The bridge also owns the reconnect contract: {@link sessionStream} replays a
+ * session's durable events after a cursor (a `Last-Event-ID` or `?after=`)
+ * before following live traffic, so a dropped client resumes without
+ * duplication or loss. Durable `${sessionId}:${seq}` frames are deduplicated
+ * against replayed history; non-durable agent frames are live-only.
  * @class SseBridgeService
  * @category Server
  * @example
@@ -60,6 +41,7 @@ export interface SseFrame {
  * const bridge = new SseBridgeService();
  * const disable = bridge.enable();
  * const frames = bridge.stream("session-1");
+ * const resumed = bridge.sessionStream("session-1", 12);
  * disable();
  * ```
  */
@@ -68,8 +50,11 @@ export class SseBridgeService extends Service {
   @service("harness-event-bus")
   protected bus!: EventBus;
 
+  @service("harness-sessions")
+  protected sessions!: SessionLogService;
+
   private enabled = false;
-  private frames$?: Observable<SseFrame>;
+  private frames$?: Observable<HarnessSseFrame>;
 
   constructor() {
     super();
@@ -135,13 +120,7 @@ export class SseBridgeService extends Service {
     ...args: MaybeContextualArg<any>
   ): Observable<MessageEvent> {
     const { log } = this.logCtx(withHarnessContext(args), this.stream);
-    if (!this.enabled) {
-      throw new HarnessError(
-        "The SSE bridge is disabled; enable a profile that mounts the web surface",
-        "SseDisabledError",
-        503
-      );
-    }
+    this.assertEnabled();
     log.debug(
       sessionId
         ? `Opening SSE stream for session "${sessionId}"`
@@ -149,12 +128,110 @@ export class SseBridgeService extends Service {
     );
     return this.frames(args).pipe(
       filter((frame) => !sessionId || frame.sessionId === sessionId),
-      map((frame) => ({
-        id: `${frame.channel}:${frame.data?.id ?? frame.data?.turnId ?? Date.now()}`,
-        type: frame.channel,
-        data: frame.data,
-      }))
+      map((frame) => toMessageEvent(frame))
     );
+  }
+
+  /**
+   * @description A reconnect-capable session stream
+   * @summary Subscribes to live frames first, replays durable events with a
+   * sequence greater than `cursor`, then flushes frames buffered during the
+   * replay. Durable `session/event` frames are emitted exactly once per
+   * sequence, so a client that returns with `Last-Event-ID` (or `?after=`)
+   * resumes from its cursor without duplication or loss. An absent cursor
+   * starts from the beginning, which makes the first open a complete cold read
+   * followed by live traffic.
+   * @param {string} sessionId - the session to follow.
+   * @param {number} [cursor] - exclusive lower bound; omitted/`-1` replays all.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Observable<MessageEvent>} the resumed frame stream.
+   * @throws {HarnessError} 503 when the bridge is disabled.
+   * @method
+   * @memberOf SseBridgeService
+   */
+  sessionStream(
+    sessionId: string,
+    cursor?: number,
+    ...args: MaybeContextualArg<any>
+  ): Observable<MessageEvent> {
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.sessionStream
+    );
+    this.assertEnabled();
+    if (!sessionId) {
+      throw new HarnessError(
+        "A session id is required to open a session stream",
+        "ValidationError",
+        400
+      );
+    }
+    const after =
+      typeof cursor === "number" && Number.isFinite(cursor) ? cursor : -1;
+    log.debug(
+      after < 0
+        ? `Opening cold session stream for "${sessionId}"`
+        : `Resuming session stream for "${sessionId}" after seq ${after}`
+    );
+
+    return new Observable<MessageEvent>((subscriber) => {
+      const seen = new Set<number>();
+      const buffered: HarnessSseFrame[] = [];
+      let replaying = true;
+      let failed = false;
+
+      const send = (frame: HarnessSseFrame): void => {
+        if (subscriber.closed) return;
+        if (frame.kind === "session") {
+          if (frame.seq <= after || seen.has(frame.seq)) return;
+          seen.add(frame.seq);
+        }
+        subscriber.next(toMessageEvent(frame));
+      };
+
+      const live = this.frames(args).subscribe({
+        next: (frame) => {
+          if (frame.kind === "catalog") return;
+          if (frame.sessionId && frame.sessionId !== sessionId) return;
+          if (replaying) {
+            buffered.push(frame);
+            return;
+          }
+          send(frame);
+        },
+        error: (error) => {
+          failed = true;
+          subscriber.error(error);
+        },
+      });
+
+      void this.sessions
+        .history(sessionId, ...args)
+        .then((events) => {
+          if (failed || subscriber.closed) return;
+          for (const event of events) {
+            if (event.seq <= after) continue;
+            send(sessionEventFrame(event));
+          }
+        })
+        .catch((error) => {
+          failed = true;
+          subscriber.error(error);
+        })
+        .finally(() => {
+          replaying = false;
+          if (failed || subscriber.closed) {
+            buffered.length = 0;
+            return;
+          }
+          for (const frame of buffered) send(frame);
+          buffered.length = 0;
+        });
+
+      return () => {
+        live.unsubscribe();
+      };
+    });
   }
 
   /**
@@ -171,20 +248,14 @@ export class SseBridgeService extends Service {
     ...args: MaybeContextualArg<any>
   ): Observable<MessageEvent> {
     const { log } = this.logCtx(withHarnessContext(args), this.catalogStream);
-    if (!this.enabled) {
-      throw new HarnessError(
-        "The SSE bridge is disabled; enable a profile that mounts the web surface",
-        "SseDisabledError",
-        503
-      );
-    }
+    this.assertEnabled();
     log.debug("Opening plugin catalog SSE stream");
     return this.bus.observable<Record<string, any>>(PLUGIN_CATALOG_CHANNEL).pipe(
-      map((data) => ({
-        id: `${PLUGIN_CATALOG_CHANNEL}:${data?.id ?? data?.rev ?? Date.now()}`,
-        type: PLUGIN_CATALOG_CHANNEL,
-        data,
-      }))
+      map((data) =>
+        toMessageEvent(
+          liveFrame(PLUGIN_CATALOG_CHANNEL, data) as HarnessSseFrame
+        )
+      )
     );
   }
 
@@ -194,11 +265,11 @@ export class SseBridgeService extends Service {
    * subscriptions; the EventBus subjects are hot, so late subscribers only see
    * subsequent frames.
    * @param {MaybeContextualArg[]} args - optional decaf context arguments.
-   * @return {Observable<SseFrame>} the merged stream.
+   * @return {Observable<HarnessSseFrame>} the merged stream.
    * @method
    * @memberOf SseBridgeService
    */
-  frames(args: MaybeContextualArg<any>[] = []): Observable<SseFrame> {
+  frames(args: MaybeContextualArg<any>[] = []): Observable<HarnessSseFrame> {
     if (!this.frames$) {
       const channels = [
         SESSION_EVENT_CHANNEL,
@@ -208,11 +279,7 @@ export class SseBridgeService extends Service {
       this.frames$ = merge(
         ...channels.map((channel) =>
           this.bus.observable<Record<string, any>>(channel).pipe(
-            map((data) => ({
-              channel,
-              data,
-              sessionId: sessionIdOf(data),
-            }))
+            map((data) => liveFrame(channel, data))
           )
         )
       );
@@ -220,23 +287,14 @@ export class SseBridgeService extends Service {
     void args;
     return this.frames$;
   }
-}
 
-/**
- * @description Extract the session id carried by a live frame
- * @param {Record<string, any>} data - the frame payload.
- * @return {string | undefined} the session id if present.
- * @function sessionIdOf
- * @category Server
- */
-export function sessionIdOf(
-  data: Record<string, any> | undefined
-): string | undefined {
-  if (!data || typeof data !== "object") return undefined;
-  if (typeof data.sessionId === "string") return data.sessionId;
-  if (typeof data.event?.sessionId === "string") return data.event.sessionId;
-  if (typeof data.message?.sessionId === "string") {
-    return data.message.sessionId;
+  private assertEnabled(): void {
+    if (!this.enabled) {
+      throw new HarnessError(
+        "The SSE bridge is disabled; enable a profile that mounts the web surface",
+        "SseDisabledError",
+        503
+      );
+    }
   }
-  return undefined;
 }

@@ -1,0 +1,110 @@
+:host {
+  display: block;
+}
+
+.harness-skills-bar {
+  position: relative;
+}
+
+.harness-skills-bar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--gx-border-soft, rgba(0, 0, 0, 0.14));
+  border-radius: 999px;
+  background: var(--gx-surface-soft, rgba(0, 0, 0, 0.03));
+  color: var(--gx-text-secondary, #444);
+  font: inherit;
+  font-size: 0.76rem;
+  padding: 0.2rem 0.65rem;
+  cursor: pointer;
+}
+
+.harness-skills-bar__toggle:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.harness-skills-bar__toggle:focus-visible {
+  outline: 2px solid var(--gx-teal-focus-strong, #2f9e9e);
+  outline-offset: 2px;
+}
+
+.harness-skills-bar__count {
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--gx-teal-focus-strong, #2f9e9e);
+  color: #fff;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.harness-skills-bar__panel {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  min-width: 18rem;
+  max-width: min(32rem, 90vw);
+  max-height: 18rem;
+  overflow: auto;
+  border: 1px solid var(--gx-border-soft, rgba(0, 0, 0, 0.14));
+  border-radius: 10px;
+  background: var(--gx-surface, #fff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.harness-skills-bar__item + .harness-skills-bar__item {
+  margin-top: 0.15rem;
+}
+
+.harness-skills-bar__skill {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "name source" "description description";
+  gap: 0.1rem 0.5rem;
+  width: 100%;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  cursor: pointer;
+}
+
+.harness-skills-bar__skill:hover,
+.harness-skills-bar__skill:focus-visible {
+  background: var(--gx-surface-soft, rgba(0, 0, 0, 0.05));
+}
+
+.harness-skills-bar__skill:focus-visible {
+  outline: 2px solid var(--gx-teal-focus-strong, #2f9e9e);
+  outline-offset: -2px;
+}
+
+.harness-skills-bar__skill-name {
+  grid-area: name;
+  font-family: var(--gx-font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  color: var(--gx-text-strong, #111);
+}
+
+.harness-skills-bar__skill-description {
+  grid-area: description;
+  font-size: 0.74rem;
+  color: var(--gx-text-secondary, #555);
+}
+
+.harness-skills-bar__skill-source {
+  grid-area: source;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}

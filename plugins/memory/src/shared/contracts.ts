@@ -812,7 +812,7 @@ export interface MemoryStrategyDefinition {
   /**
    * @description Compose a deterministic View spec from available sources
    * @param {MemoryViewRequest} request - scope, scenario, and budget.
-   * @param {readonly MemoryAvailableSource[]} sources - sources available this turn.
+   * @param {MemoryAvailableSource[]} sources - sources available this turn.
    * @returns {MemoryViewSpec} the composition plan.
    */
   compose(

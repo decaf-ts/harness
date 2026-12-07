@@ -1,8 +1,11 @@
 {
   "name": "@decaf-ts/harness-memory",
   "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
   "description": "Composable, layered memory for the decaf harness: working, project and cross-session layers, a provider registry, View/Route/Action receipts, prompt assembly and memory-backed skills",
-  "private": true,
   "type": "module",
   "main": "./lib/cjs/index.cjs",
   "types": "./lib/types/index.d.mts",
@@ -68,20 +71,18 @@
     "lib"
   ],
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "memory",
-        "capabilities": [
-          "panels",
-          "models",
-          "tools",
-          "services",
-          "skills",
-          "events"
-        ],
-        "entry": "./lib/esm/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "memory",
+      "capabilities": [
+        "panels",
+        "models",
+        "tools",
+        "services",
+        "skills",
+        "events"
+      ],
+      "entry": "./lib/esm/index.js"
     }
   },
   "scripts": {
@@ -105,33 +106,48 @@
     "lint-fix": "eslint --fix .",
     "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
     "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
-    "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs"
+    "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
+    "set-git-auth": "decaf utils credentials git-helper",
+    "flash-forward": "npx npm-check-updates -u && npm run do-install",
+    "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
+    "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",
+    "drawings": "for FILE in workdocs/drawings/*.drawio; do echo \"converting $FILE to image...\" && docker run --rm -v $(pwd):/data rlespinasse/drawio-export --format png $FILE; done && cp -rf workdocs/drawings/export/* workdocs/resources/",
+    "uml": "cd workdocs/uml && for FILE in ./*.puml; do docker run --rm -v $(pwd):/work -w /work miy4/plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng $FILE; done && cd ../.. && cp -fr workdocs/uml/*.png workdocs/resources/",
+    "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest"
   },
   "dependencies": {
     "@decaf-ts/core": "^1.0.0",
-    "@decaf-ts/db-decorators": "0.21.0",
-    "@decaf-ts/decoration": "0.20.2",
-    "@decaf-ts/decorator-validation": "1.26.0",
-    "@decaf-ts/logging": "0.30.3",
-    "@decaf-ts/ui-decorators": "0.25.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/ui-decorators": "^1.0.0",
     "reflect-metadata": "^0.2.2"
   },
   "engines": {
     "node": ">=20.0.0"
   },
-  "license": "AGPL",
+  "license": "MPL-2.0",
   "module": "./lib/esm/index.js",
   "devDependencies": {
-    "@decaf-ts/utils": "^2.3.0",
-    "@eslint/js": "^10.0.0",
-    "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.0",
-    "eslint": "^10.0.0",
-    "eslint-config-prettier": "^10.0.0",
-    "globals": "^17.0.0",
-    "jest": "^30.0.0",
-    "ts-jest": "^29.0.0",
-    "typescript": "^6.0.0",
-    "typescript-eslint": "^8.0.0"
-  }
+    "@decaf-ts/for-testing": "^1.4.0",
+    "@decaf-ts/utils": "^2.3.0"
+  },
+  "author": "Tiago Venceslau",
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme",
+  "sideEffects": true,
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "memory",
+    "ai",
+    "agent",
+    "llm",
+    "typescript",
+    "ts"
+  ]
 }

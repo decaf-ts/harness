@@ -1,0 +1,349 @@
+import "reflect-metadata";
+import type { MessageEvent } from "@nestjs/common";
+import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
+import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
+import type { SessionEvent } from "../../core/session/models";
+import { HarnessError } from "../../core/errors";
+
+/**
+ * @description Live agent-side event channels republished over SSE
+ * @summary Mirrors the channels the agent loop and tool pipeline dispatch. The
+ * SSE bridge merges them with `session/event` so a browser can follow a turn
+ * without polling the durable log. This is the single typed source of the
+ * channel vocabulary; the bridge and the typed frame classifier both read it.
+ * @const HARNESS_AGENT_EVENT_CHANNELS
+ * @category Server
+ */
+export const HARNESS_AGENT_EVENT_CHANNELS = [
+  "agent/created",
+  "agent/pre-step",
+  "agent/request",
+  "agent/turn-stopping",
+  "turn/start",
+  "turn/end",
+  "step/start",
+  "step/end",
+  "user/message",
+  "system/message",
+  "assistant/message",
+  "tool/call",
+  "tool/result",
+  "llm/stream",
+] as const;
+
+/**
+ * @description One agent-side live channel name
+ * @typedef HarnessAgentEventChannel
+ * @category Server
+ */
+export type HarnessAgentEventChannel =
+  (typeof HARNESS_AGENT_EVENT_CHANNELS)[number];
+
+/**
+ * @description Durable `session/event` frame
+ * @summary Carries the persisted event verbatim. Its `seq` is the reconnect
+ * cursor: an SSE `id` of `${sessionId}:${seq}` lets a reconnecting client send
+ * `Last-Event-ID` and resume without duplication or loss.
+ * @interface SessionEventSseFrame
+ * @category Server
+ */
+export interface SessionEventSseFrame {
+  readonly kind: "session";
+  readonly channel: typeof SESSION_EVENT_CHANNEL;
+  readonly sessionId: string;
+  readonly seq: number;
+  readonly data: SessionEvent;
+}
+
+/**
+ * @description One live agent-channel frame
+ * @summary Not durable, so it carries no cursor; a reconnect recovers the
+ * corresponding durable `session/event` frames instead.
+ * @interface AgentEventSseFrame
+ * @category Server
+ */
+export interface AgentEventSseFrame {
+  readonly kind: "agent";
+  readonly channel: HarnessAgentEventChannel;
+  readonly sessionId?: string;
+  readonly seq?: number;
+  readonly data: Record<string, any>;
+}
+
+/**
+ * @description One plugin catalog frame
+ * @interface CatalogSseFrame
+ * @category Server
+ */
+export interface CatalogSseFrame {
+  readonly kind: "catalog";
+  readonly channel: typeof PLUGIN_CATALOG_CHANNEL;
+  readonly sessionId?: string;
+  readonly data: Record<string, any>;
+}
+
+/**
+ * @description A typed harness SSE frame before it is serialized
+ * @summary Discriminated by `kind`, so a consumer (and the server itself) can
+ * tell a durable session event from a live agent frame or a catalog frame
+ * without inspecting the payload shape.
+ * @typedef HarnessSseFrame
+ * @category Server
+ */
+export type HarnessSseFrame =
+  | SessionEventSseFrame
+  | AgentEventSseFrame
+  | CatalogSseFrame;
+
+/**
+ * @description Backwards-compatible alias for the typed harness frame
+ * @typedef SseFrame
+ * @category Server
+ */
+export type SseFrame = HarnessSseFrame;
+
+/**
+ * @description Extract the session id carried by a live frame payload
+ * @param {Record<string, any>} data - the frame payload.
+ * @return {string | undefined} the session id if present.
+ * @function sessionIdOf
+ * @category Server
+ */
+export function sessionIdOf(
+  data: Record<string, any> | undefined
+): string | undefined {
+  if (!data || typeof data !== "object") return undefined;
+  if (typeof data.sessionId === "string") return data.sessionId;
+  if (typeof data.event?.sessionId === "string") return data.event.sessionId;
+  if (typeof data.message?.sessionId === "string") {
+    return data.message.sessionId;
+  }
+  return undefined;
+}
+
+/**
+ * @description Extract the durable sequence carried by a live frame payload
+ * @summary Only durable session events carry a `seq`; agent frames generally do
+ * not. A reconnecting stream uses this to deduplicate live frames against the
+ * replayed durable history.
+ * @param {Record<string, any>} data - the frame payload.
+ * @return {number | undefined} the sequence if present and finite.
+ * @function seqOf
+ * @category Server
+ */
+export function seqOf(
+  data: Record<string, any> | undefined
+): number | undefined {
+  if (!data || typeof data !== "object") return undefined;
+  const candidates = [data.seq, data.event?.seq];
+  for (const candidate of candidates) {
+    if (typeof candidate === "number" && Number.isFinite(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * @description Build a typed frame for one durable session event
+ * @param {SessionEvent} event - the persisted event.
+ * @return {SessionEventSseFrame} the typed frame.
+ * @function sessionEventFrame
+ * @category Server
+ */
+export function sessionEventFrame(event: SessionEvent): SessionEventSseFrame {
+  return {
+    kind: "session",
+    channel: SESSION_EVENT_CHANNEL,
+    sessionId: event.sessionId,
+    seq: event.seq,
+    data: event,
+  };
+}
+
+/**
+ * @description Classify a live channel payload into a typed frame
+ * @summary The bridge merges several hot channels; this is the one place that
+ * decides the frame's discriminant. Unknown plugin channels are treated as
+ * agent-style frames so an extension can stream without a core change.
+ * @param {string} channel - the event channel name.
+ * @param {Record<string, any>} data - the dispatched payload.
+ * @return {HarnessSseFrame} the typed frame.
+ * @function liveFrame
+ * @category Server
+ */
+export function liveFrame(
+  channel: string,
+  data: Record<string, any>
+): HarnessSseFrame {
+  const sessionId = sessionIdOf(data);
+  const seq = seqOf(data);
+  if (channel === SESSION_EVENT_CHANNEL) {
+    return {
+      kind: "session",
+      channel: SESSION_EVENT_CHANNEL,
+      sessionId: sessionId ?? (data?.sessionId as string) ?? "",
+      seq: seq ?? 0,
+      data: data as SessionEvent,
+    };
+  }
+  if (channel === PLUGIN_CATALOG_CHANNEL) {
+    return { kind: "catalog", channel: PLUGIN_CATALOG_CHANNEL, data };
+  }
+  return {
+    kind: "agent",
+    channel: channel as HarnessAgentEventChannel,
+    sessionId,
+    seq,
+    data,
+  };
+}
+
+/**
+ * @description The stable SSE `id` for a frame
+ * @summary Durable session frames use `${sessionId}:${seq}` so a client can
+ * resume with `Last-Event-ID`; non-durable frames use a channel-scoped id.
+ * @param {HarnessSseFrame} frame - the frame.
+ * @return {string} the SSE id.
+ * @function frameId
+ * @category Server
+ */
+export function frameId(frame: HarnessSseFrame): string {
+  if (frame.kind === "session") return `${frame.sessionId}:${frame.seq}`;
+  const data = frame.data ?? {};
+  const local = data.id ?? data.turnId ?? data.rev ?? Date.now();
+  return `${frame.channel}:${local}`;
+}
+
+/**
+ * @description Serialize a typed frame into a Nest SSE message
+ * @param {HarnessSseFrame} frame - the typed frame.
+ * @return {MessageEvent} the `{ id, type, data }` message.
+ * @function toMessageEvent
+ * @category Server
+ */
+export function toMessageEvent(frame: HarnessSseFrame): MessageEvent {
+  return { id: frameId(frame), type: frame.channel, data: frame.data };
+}
+
+/**
+ * @description One chronological page of a session's durable history
+ * @summary The cold-read/reconnect contract: `records` is ordered by ascending
+ * `seq`, `cursor` is the inclusive last delivered sequence (or the request's
+ * lower bound when the page is empty), and `hasMore` reports whether further
+ * records remain after this page.
+ * @interface SessionHistoryPage
+ * @category Server
+ */
+export interface SessionHistoryPage {
+  readonly sessionId: string;
+  readonly records: SessionEvent[];
+  readonly hasMore: boolean;
+  readonly cursor: number;
+}
+
+/**
+ * @description Parse a history lower-bound cursor
+ * @summary Accepts `-1` (from the beginning) or a non-negative integer. An
+ * absent value means "from the beginning".
+ * @param {string | number} [value] - the raw `after` value.
+ * @return {number} the validated lower bound.
+ * @throws {HarnessError} 400 when the value is malformed.
+ * @function parseAfter
+ * @category Server
+ */
+export function parseAfter(value?: string | number): number {
+  if (value === undefined || value === null || value === "") return -1;
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed < -1) {
+    throw new HarnessError(
+      `Invalid history cursor "${String(value)}"; expected an integer >= -1`,
+      "ValidationError",
+      400
+    );
+  }
+  return parsed;
+}
+
+/**
+ * @description Parse and bound a page size
+ * @param {string | number} [value] - the raw `limit` value.
+ * @return {number} the validated page size (1..1000, default 100).
+ * @throws {HarnessError} 400 when the value is malformed.
+ * @function parseLimit
+ * @category Server
+ */
+export function parseLimit(value?: string | number): number {
+  if (value === undefined || value === null || value === "") return 100;
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new HarnessError(
+      `Invalid history limit "${String(value)}"; expected a positive integer`,
+      "ValidationError",
+      400
+    );
+  }
+  return Math.min(parsed, 1000);
+}
+
+/**
+ * @description Resolve a reconnect cursor from a query value or `Last-Event-ID`
+ * @summary The explicit `after` query wins. A `Last-Event-ID` of the form
+ * `${sessionId}:${seq}` (or a bare integer) is accepted as the fallback. An
+ * absent cursor means "from the beginning", so a cold client can replay the
+ * durable log and then follow live.
+ * @param {string | number} [after] - the explicit query cursor.
+ * @param {string} [lastEventId] - the SSE `Last-Event-ID` header.
+ * @return {number} the resolved lower bound, or `-1` for the beginning.
+ * @function resolveCursor
+ * @category Server
+ */
+export function resolveCursor(
+  after?: string | number,
+  lastEventId?: string
+): number {
+  if (after !== undefined && after !== null && after !== "") {
+    return parseAfter(after);
+  }
+  if (typeof lastEventId === "string" && lastEventId.trim().length > 0) {
+    const match = /(-?\d+)\s*$/.exec(lastEventId.trim());
+    if (match) return parseAfter(match[1]);
+  }
+  return -1;
+}
+
+/**
+ * @description Build a cold-read page from a session's full durable history
+ * @summary Filters to sequences strictly greater than `after`, orders
+ * ascending, and cuts the first `limit` records. Kept pure so the controller
+ * and a unit test share one implementation.
+ * @param {string} sessionId - the owning session.
+ * @param {SessionEvent[]} events - the full (or pre-filtered) history.
+ * @param {string | number} [after] - the exclusive lower bound.
+ * @param {string | number} [limit] - the page size.
+ * @return {SessionHistoryPage} the page.
+ * @function buildHistoryPage
+ * @category Server
+ */
+export function buildHistoryPage(
+  sessionId: string,
+  events: readonly SessionEvent[],
+  after?: string | number,
+  limit?: string | number
+): SessionHistoryPage {
+  const afterSeq = parseAfter(after);
+  const pageSize = parseLimit(limit);
+  const ordered = events
+    .filter((event) => event.seq > afterSeq)
+    .sort((left, right) => left.seq - right.seq);
+  const records = ordered.slice(0, pageSize);
+  const cursor = records.length
+    ? records[records.length - 1].seq
+    : afterSeq;
+  return {
+    sessionId,
+    records,
+    hasMore: ordered.length > records.length,
+    cursor,
+  };
+}

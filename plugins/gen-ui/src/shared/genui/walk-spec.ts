@@ -16,7 +16,7 @@ interface AncestorCondition {
  * nodes the renderer cannot display. Used by the guard, computed graph,
  * submission registry, and condition collection.
  * @param {GenuiSpec} spec The spec to walk.
- * @param {function(GenuiNode, string, readonly AncestorCondition[]): void} visitor
+ * @param {function} visitor
  * Called for each node with its path and ancestor conditions.
  * @returns {void}
  * @function

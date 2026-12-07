@@ -1,19 +1,26 @@
 import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import type {
   BackendPluginContext,
   BackendPluginContribution,
 } from "@decaf-ts/integrations/plugins";
-import type { BundledSkillProvider } from "@decaf-ts/integrations/plugins/sdk";
+import type { BundledSkillProviderContract } from "@decaf-ts/harness-plugin-sdk";
 import {
   createCreatorSkillProvider,
   hasSkillDirectories,
 } from "./skill/index.js";
+import { CreatorController } from "./http/CreatorController.js";
+import {
+  CREATOR_UNLOCK_SERVICE_KEY,
+  CreatorUnlockService,
+} from "./unlock/CreatorUnlockService.js";
+import type { DecryptedTree } from "./unlock/crypto.js";
 
 const log = Logging.for("HarnessCreatorPlugin");
 
 /**
- * @description Plugin id declared by the lean creator package.
+ * @description Plugin id declared by the merged creator package.
  * @type {string}
  * @const CREATOR_PLUGIN_ID
  * @memberOf module:harness-creator
@@ -39,25 +46,34 @@ export interface CreatorBundleContext extends BackendPluginContext {
   /** Harness skill registry, used when `registerSkillProvider` is absent. */
   readonly skills?: {
     registerProvider(
-      provider: BundledSkillProvider,
+      provider: BundledSkillProviderContract,
       context?: unknown
     ): () => void;
+    revisionNumber?(context?: unknown): number;
   };
 }
 
 /**
- * @description Options used by tests and custom hosts to pin the skill directory.
+ * @description Options used by tests and custom hosts to pin the skill roots.
  * @interface CreatorBundleOptions
  * @memberOf module:harness-creator
  * @category Plugins
  */
 export interface CreatorBundleOptions {
-  /** Absolute path to the bundled `skills/` directory. */
-  skillsRoot?: string;
+  /** Absolute path to the five first-party creator skills directory. */
+  creatorSkillsRoot?: string;
+  /** Absolute path to the encrypted decaf payload directory. */
+  contentRoot?: string;
+  /** Environment source for the boot-time unlock; defaults to `process.env`. */
+  environment?: NodeJS.ProcessEnv;
+  /** Override for the payload decryptor, used by tests. */
+  decryptTree?: (contentRoot: string, key: string) => Promise<DecryptedTree>;
+  /** Override for the clock, used by rate-limit tests. */
+  now?: () => number;
 }
 
 /**
- * @description Data contribution for the creator theme.
+ * @description Data contribution for the merged creator theme.
  * @summary Registers `theme/creator.css` as a theme contribution with the
  * plugin id as its identity; treating the theme as data keeps it inside the
  * normal contribution catalog and its reversible unload path.
@@ -74,7 +90,7 @@ export const CREATOR_THEME: BackendPluginContribution = {
 };
 
 interface RegisterSkillProviderSurface {
-  registerSkillProvider?: (provider: BundledSkillProvider) => () => void;
+  registerSkillProvider?: (provider: BundledSkillProviderContract) => () => void;
 }
 
 interface RegisterThemeSurface {
@@ -83,22 +99,20 @@ interface RegisterThemeSurface {
   ) => () => void;
 }
 
-function resolveSkillsRoot(
-  context: CreatorBundleContext,
-  override?: string
-): string {
-  if (override) return override;
+function resolvePackageRoot(context: CreatorBundleContext): string {
   const directory = context.plugin?.directory;
-  const base =
-    typeof directory === "string" && directory.length > 0
-      ? directory
-      : process.cwd();
-  return join(base, "skills");
+  return typeof directory === "string" && directory.length > 0
+    ? directory
+    : process.cwd();
+}
+
+function resolvePackageSkillsRoot(context: CreatorBundleContext): string {
+  return join(resolvePackageRoot(context), "skills");
 }
 
 function registerSkillProvider(
   context: CreatorBundleContext,
-  provider: BundledSkillProvider
+  provider: BundledSkillProviderContract
 ): () => void {
   const surface = context as RegisterSkillProviderSurface;
   if (typeof surface.registerSkillProvider === "function") {
@@ -131,7 +145,7 @@ function registerTheme(
 }
 
 /**
- * @description Creator bundle shape shared by the lean and full profiles.
+ * @description Creator bundle shape.
  * @summary The harness loader only needs a stable `name` and a `register` call
  * that installs every contribution through the supplied context.
  * @interface CreatorBundle
@@ -141,17 +155,22 @@ function registerTheme(
 export interface CreatorBundle {
   /** Bundle name recorded by the harness loader. */
   readonly name: string;
-  /** Registers the bundle's skills and theme on a host context. */
-  register(context: CreatorBundleContext): void;
+  /** Registers the bundle's skills, unlock surface, controller, and theme. */
+  register(context: CreatorBundleContext): void | Promise<void>;
 }
 
 /**
- * @description Builds the lean creator bundle.
- * @summary The bundle registers the bundled creator skill provider at rank `50`
- * and the creator theme as data. Every registration is routed through
- * `context.effect`, so disabling the plugin unwinds it. A missing `skills/`
- * directory only logs a warning; it never fails boot.
- * @param {CreatorBundleOptions} [options] Optional skill-root override.
+ * @description Builds the merged creator bundle.
+ * @summary The five first-party creator skills always register at rank `50`.
+ * The gated decaf subset registers at rank `60` only after a successful unlock:
+ * at boot from `CREATOR__WITH_AI__KEY` (or its documented fallbacks), or at
+ * runtime through `POST /creator/unlock`. A missing key logs one informational
+ * line and leaves the five first-party skills in place; a wrong key logs a
+ * sanitized warning and never fails boot. Registering a provider increments the
+ * skill-registry revision and publishes `skills/change`, so an unlock is picked
+ * up live without a restart. The controller is mounted at boot through
+ * `registerController`, so the creator plugin must be boot-allowlisted.
+ * @param {CreatorBundleOptions} [options] Optional skill/content-root overrides.
  * @return {CreatorBundle} A bundle with a stable id and a reversible `register`.
  * @function createCreatorBundle
  * @memberOf module:harness-creator
@@ -162,26 +181,51 @@ export function createCreatorBundle(
 ): CreatorBundle {
   return {
     name: CREATOR_PLUGIN_ID,
-    register(context: CreatorBundleContext): void {
-      const skillsRoot = resolveSkillsRoot(context, options.skillsRoot);
-      if (!hasSkillDirectories(skillsRoot)) {
+    async register(context: CreatorBundleContext): Promise<void> {
+      const packageRoot = resolvePackageRoot(context);
+      const creatorSkillsRoot =
+        options.creatorSkillsRoot ?? join(resolvePackageSkillsRoot(context), "creator");
+      const contentRoot =
+        options.contentRoot ?? join(packageRoot, "content", "decaf");
+
+      if (!hasSkillDirectories(creatorSkillsRoot)) {
         log.warn("The creator skills directory is missing or empty", {
-          skillsRoot,
+          creatorSkillsRoot,
         });
       }
       context.effect(
         registerSkillProvider(
           context,
-          createCreatorSkillProvider(skillsRoot)
+          createCreatorSkillProvider(creatorSkillsRoot)
         )
       );
+
+      const unlock = Service.get<CreatorUnlockService>(
+        CREATOR_UNLOCK_SERVICE_KEY
+      );
+      unlock.configure({
+        contentRoot,
+        registerProvider: (provider) => registerSkillProvider(context, provider),
+        registryRevision: () =>
+          context.skills?.revisionNumber?.(context.context) ?? 0,
+        decryptTree: options.decryptTree,
+        now: options.now,
+        environment: options.environment,
+      });
+      context.effect(() => unlock.lock());
+      await unlock.tryUnlockFromEnvironment(options.environment);
+
+      if (typeof context.registerController === "function") {
+        context.effect(context.registerController(CreatorController));
+      }
+
       registerTheme(context, CREATOR_THEME);
     },
   };
 }
 
 /**
- * @description Lean creator bundle.
+ * @description Merged creator bundle.
  * @type {CreatorBundle}
  * @const creatorBundle
  * @memberOf module:harness-creator
@@ -191,7 +235,7 @@ export const creatorBundle = createCreatorBundle();
 
 /**
  * @description Bundles exported by this package.
- * @summary The harness loader reads the v2 `decaf.harness.plugin` entry and
+ * @summary The harness loader reads the v2 `decaf.plugin` entry and
  * registers each listed bundle exactly once.
  * @type {CreatorBundle[]}
  * @const bundles
@@ -203,7 +247,7 @@ export const bundles = [creatorBundle];
 /**
  * @description Default bundle export of the package.
  * @summary Lets `import creatorBundle from "@decaf-ts/harness-creator"` resolve
- * to the lean bundle without reaching through the named export.
+ * to the merged bundle without reaching through the named export.
  * @memberOf module:harness-creator
  * @category Plugins
  */

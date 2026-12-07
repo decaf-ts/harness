@@ -1,0 +1,242 @@
+/**
+ * Domain types for durable, host-wide schedules.
+ *
+ * A schedule is an instruction delivered into a harness session at a computed
+ * instant. Timing is either a single absolute instant or a recurrence rule
+ * evaluated in an explicit IANA time zone. Durable state lives in the
+ * {@link Schedule} decorated model; delivery execution runs through the
+ * generic `@decaf-ts/core` task engine.
+ */
+
+/** One-shot instant, epoch milliseconds. */
+export interface AtTiming {
+  kind: "at";
+  /** Absolute delivery instant in epoch milliseconds. */
+  at: number;
+}
+
+/** Fixed interval recurrence, aligned to an anchor instant. */
+export interface EveryTiming {
+  kind: "every";
+  /** Interval size in seconds. */
+  everySeconds: number;
+  /** Anchor instant in epoch milliseconds; defaults to now + interval. */
+  startAt: number;
+}
+
+/** Daily recurrence at a wall-clock time in a named zone. */
+export interface DailyTiming {
+  kind: "daily";
+  /** Canonical `HH:mm:ss` wall-clock time. */
+  time: string;
+  /** IANA time zone name. */
+  timeZone: string;
+}
+
+/** Weekly recurrence at a wall-clock time on selected ISO weekdays. */
+export interface WeeklyTiming {
+  kind: "weekly";
+  /** Canonical `HH:mm:ss` wall-clock time. */
+  time: string;
+  /** IANA time zone name. */
+  timeZone: string;
+  /** ISO weekday numbers, Monday `1` through Sunday `7`, ascending unique. */
+  weekdays: number[];
+}
+
+/** Five-field Cron recurrence evaluated in a named zone. */
+export interface CronTiming {
+  kind: "cron";
+  /** Canonical five-field Cron expression (`minute hour dom month dow`). */
+  expression: string;
+  /** IANA time zone name. */
+  timeZone: string;
+}
+
+/** Every supported timing shape. */
+export type ScheduleTiming =
+  | AtTiming
+  | EveryTiming
+  | DailyTiming
+  | WeeklyTiming
+  | CronTiming;
+
+/** Timing discriminators persisted on a schedule row. */
+export type ScheduleKind = ScheduleTiming["kind"];
+
+/** Persisted schedule lifecycle state. */
+export type ScheduleStatus = "active" | "paused" | "ended";
+
+/** Where a delivered instruction lands. */
+export type ScheduleTargetKind = "session" | "new_once" | "new";
+
+/** Deliver into one existing session. */
+export interface SessionTarget {
+  kind: "session";
+  sessionId: string;
+}
+
+/** Reserve one session on first delivery and reuse it afterwards. */
+export interface NewOnceTarget {
+  kind: "new_once";
+}
+
+/** Create a fresh session for every delivery. */
+export interface NewTarget {
+  kind: "new";
+}
+
+/** Every supported delivery destination. */
+export type ScheduleTarget = SessionTarget | NewOnceTarget | NewTarget;
+
+/** Input accepted by {@link ScheduleService.create}. */
+export interface CreateScheduleRequest {
+  /** Stable identifier; generated when omitted. */
+  id?: string;
+  title: string;
+  prompt: string;
+  timing: ScheduleTiming;
+  /** Defaults to the creating session when supplied by the caller. */
+  target?: ScheduleTarget;
+}
+
+/** Input accepted by {@link ScheduleService.edit}. */
+export interface EditScheduleRequest {
+  title?: string;
+  prompt?: string;
+  timing?: ScheduleTiming;
+  target?: ScheduleTarget;
+}
+
+/** Public, detached view of one schedule. */
+export interface ScheduleView {
+  id: string;
+  revision: number;
+  title: string;
+  prompt: string;
+  kind: ScheduleKind;
+  status: ScheduleStatus;
+  active: boolean;
+  timing: ScheduleTiming;
+  /** Next computed occurrence, epoch milliseconds, when one remains. */
+  nextRunAt?: number;
+  target: ScheduleTarget;
+  /** Session actually used by the latest delivery, when known. */
+  targetSessionId?: string;
+  lastOccurrenceAt?: number;
+  lastDeliveredAt?: number;
+  deliveredCount: number;
+  lastError?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Durable receipt proving one occurrence was delivered. */
+export interface ScheduleDeliveryReceipt {
+  id: string;
+  scheduleId: string;
+  occurrenceAt: number;
+  deliveredAt: number;
+  sessionId: string;
+  messageId: string;
+}
+
+/** Result of one successful delivery. */
+export interface ScheduleDeliveryResult {
+  scheduleId: string;
+  occurrenceAt: number;
+  deliveredAt: number;
+  sessionId: string;
+  messageId: string;
+}
+
+/** One failed delivery attempt. */
+export interface ScheduleDeliveryFailure {
+  scheduleId: string;
+  occurrenceAt: number;
+  message: string;
+}
+
+/** Aggregate result of one runtime pass. */
+export interface ScheduleTickResult {
+  due: number;
+  delivered: number;
+  skipped: number;
+  failed: number;
+  results: ScheduleDeliveryResult[];
+  failures: ScheduleDeliveryFailure[];
+}
+
+/** Options for a runtime pass over due schedules. */
+export interface ScheduleTickOptions {
+  /** Wait for each enqueued delivery task before returning. */
+  await?: boolean;
+}
+
+/** Deployment configuration for {@link ScheduleService}. */
+export interface ScheduleServiceConfig {
+  /** Durable adapter kind. */
+  adapter?: "fs" | "ram";
+  /** Filesystem adapter root. */
+  root?: string;
+  /** Domain adapter alias. */
+  alias?: string;
+  /** Filesystem watch flag. */
+  watch?: boolean;
+  /** Default IANA zone for timing that omits one. */
+  defaultTimeZone?: string;
+  /** Start the background runtime when persistence is ready. */
+  autoStart?: boolean;
+  /** Background runtime poll interval in milliseconds. */
+  pollIntervalMs?: number;
+  /** Task engine idle poll interval in milliseconds. */
+  taskPollMsIdle?: number;
+  /** Task engine busy poll interval in milliseconds. */
+  taskPollMsBusy?: number;
+  /** Clock seam for deterministic tests. */
+  now?: () => number;
+}
+
+/** Dependencies accepted by {@link ScheduleService.initialize}. */
+export interface ScheduleServiceDependencies {
+  /** Durable session log used to deliver instructions. */
+  sessions?: ScheduleServiceSessionLog;
+}
+
+/** Minimal session-log shape the schedule runtime needs. */
+export interface ScheduleServiceSessionLog {
+  append(
+    sessionId: string,
+    type: string,
+    payload?: Record<string, any>,
+    ...args: any[]
+  ): Promise<{ id: string } & Record<string, any>>;
+  createSession(
+    input?: { sessionId?: string; title?: string; model?: string },
+    ...args: any[]
+  ): Promise<{ sessionId: string } & Record<string, any>>;
+  getSession?(
+    sessionId: string,
+    ...args: any[]
+  ): Promise<{ sessionId: string } & Record<string, any>>;
+}
+
+/** Stable machine-routable schedule failure classes. */
+export type ScheduleErrorCode =
+  | "SCHEDULE_INVALID_ARGUMENT"
+  | "SCHEDULE_INVALID_TIMING"
+  | "SCHEDULE_INVALID_TIME_ZONE"
+  | "SCHEDULE_INVALID_TARGET"
+  | "SCHEDULE_NOT_FOUND"
+  | "SCHEDULE_STALE_REVISION"
+  | "SCHEDULE_DELIVERY_FAILED"
+  | "SCHEDULE_NOT_READY";
+
+/** Task classification used by the core task engine for deliveries. */
+export const SCHEDULE_DELIVERY_CLASSIFICATION = "schedule/deliver";
+
+/** Default adapter root mirroring the team task store. */
+export const DEFAULT_SCHEDULE_ROOT = "./harness/.harness/data";
+
+/** Default background runtime poll interval. */
+export const DEFAULT_SCHEDULE_POLL_INTERVAL_MS = 1_000;

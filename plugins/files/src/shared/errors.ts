@@ -147,3 +147,29 @@ export function asFilesError(
   const detail = error instanceof Error ? error.message : String(error);
   return new FilesError(`${message}: ${detail}`, name);
 }
+
+export type FilesOpenErrorReason =
+  | "FILES_OPEN_INVALID_PATH"
+  | "FILES_OPEN_FORBIDDEN"
+  | "FILES_OPEN_DISABLED"
+  | "FILES_OPEN_NOT_FOUND"
+  | "FILES_OPEN_UNSUPPORTED"
+  | "FILES_OPEN_FAILED";
+
+const OPEN_STATUS: Record<FilesOpenErrorReason, number> = {
+  FILES_OPEN_INVALID_PATH: 400,
+  FILES_OPEN_FORBIDDEN: 403,
+  FILES_OPEN_DISABLED: 403,
+  FILES_OPEN_NOT_FOUND: 404,
+  FILES_OPEN_UNSUPPORTED: 400,
+  FILES_OPEN_FAILED: 502,
+};
+
+export class FilesOpenError extends FilesError {
+  readonly reason: FilesOpenErrorReason;
+
+  constructor(reason: FilesOpenErrorReason, message: string) {
+    super(message, "FilesOpenError", OPEN_STATUS[reason]);
+    this.reason = reason;
+  }
+}

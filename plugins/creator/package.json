@@ -1,7 +1,11 @@
 {
   "name": "@decaf-ts/harness-creator",
-  "version": "0.1.0",
-  "description": "Lean creator-mode plugin for the decaf harness: the five creator skills and the creator theme, with no private dependency.",
+  "version": "0.2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "description": "Creator-mode plugin for the decaf harness: the five first-party creator skills, the creator theme, and an optional gated decaf-ts skill subset. @decaf-ts/with-ai is a build-time devDependency only.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,55 +22,96 @@
   },
   "files": [
     "dist",
-    "skills",
-    "theme"
+    "skills/creator",
+    "theme",
+    "content"
   ],
   "decaf": {
-    "harness": {
-      "plugin": {
-        "apiVersion": 2,
-        "id": "creator",
-        "capabilities": [
-          "skills",
-          "theme"
-        ],
-        "entry": "./dist/index.js"
-      }
+    "plugin": {
+      "apiVersion": 2,
+      "id": "creator",
+      "capabilities": [
+        "skills",
+        "theme",
+        "controllers"
+      ],
+      "entry": "./dist/index.js"
     }
   },
   "scripts": {
     "clean": "rm -rf dist",
+    "materialize": "node scripts/materialize-decaf-skills.mjs",
+    "materialize:verify": "node scripts/materialize-decaf-skills.mjs --verify",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "jest --runInBand --config jest.config.cjs",
+    "test": "npm run test:all",
     "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "do-install": "NPM_TOKEN=$(cat ../../.npmtoken) npm install",
+    "update-dependencies": "PREFIX=\"decaf-ts\"; npm ls | grep \"$PREFIX\" | awk -F/ '{print $NF}' | sed 's/@.*//' | xargs -I package npm update @\"$PREFIX\"/package",
+    "update-scripts": "npx update-scripts",
+    "release": "tag-release",
+    "on-first-run": "npx update-scripts --boot",
+    "set-git-auth": "decaf utils credentials git-helper",
+    "flash-forward": "npx npm-check-updates -u && npm run do-install",
+    "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
+    "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",
+    "drawings": "for FILE in workdocs/drawings/*.drawio; do echo \"converting $FILE to image...\" && docker run --rm -v $(pwd):/data rlespinasse/drawio-export --format png $FILE; done && cp -rf workdocs/drawings/export/* workdocs/resources/",
+    "uml": "cd workdocs/uml && for FILE in ./*.puml; do docker run --rm -v $(pwd):/work -w /work miy4/plantuml -DPLANTUML_LIMIT_SIZE=8192 -tpng $FILE; done && cd ../.. && cp -fr workdocs/uml/*.png workdocs/resources/",
+    "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest",
+    "build:prod": "tsc -p tsconfig.json",
+    "test:all": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests\" --passWithNoTests",
+    "test:integration": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/(integration)\" --passWithNoTests",
+    "test:dist": "npm run test:all",
+    "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
+    "lint-fix": "eslint --fix .",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs"
   },
   "keywords": [
     "decaf",
     "harness",
     "plugin",
-    "creator"
+    "creator",
+    "decaf-ts"
   ],
-  "license": "MPL-2.0 OR AGPL-3.0",
+  "license": "MPL-2.0",
   "engines": {
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^0.18.0",
-    "@decaf-ts/logging": "^0.30.3",
-    "@decaf-ts/ui-decorators": "^0.25.0"
+    "@decaf-ts/core": "^1.0.0",
+    "@decaf-ts/crypto": "^1.0.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/harness-plugin-sdk": "^0.3.0",
+    "@decaf-ts/integrations": "^1.1.0",
+    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/ui-decorators": "^1.0.0",
+    "@nestjs/common": "^12.5.1",
+    "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.0",
-    "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.0",
-    "eslint": "^10.0.0",
-    "eslint-config-prettier": "^10.0.0",
-    "globals": "^17.0.0",
-    "jest": "^30.0.0",
-    "ts-jest": "^29.0.0",
-    "typescript": "^6.0.0",
-    "typescript-eslint": "^8.0.0"
-  }
+    "@decaf-ts/for-testing": "^1.4.0",
+    "@decaf-ts/utils": "^2.3.0",
+    "@decaf-ts/with-ai": "2.11.0"
+  },
+  "peerDependencies": {
+    "@decaf-ts/with-ai": "2.11.0"
+  },
+  "peerDependenciesMeta": {
+    "@decaf-ts/with-ai": {
+      "optional": true
+    }
+  },
+  "author": "Tiago Venceslau",
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme",
+  "sideEffects": true,
+  "module": "./dist/index.js"
 }

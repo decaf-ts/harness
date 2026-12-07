@@ -223,7 +223,7 @@ export function isSubmissionMemberAnswered(member: SubmissionMember, state: Subm
  * without a model round trip).
  * @param {Object} input The registry, scoped groups, and interaction state.
  * @param {SubmissionRegistry} input.registry The compiled registry.
- * @param {readonly string[]} [input.groups] Declared submit groups.
+ * @param {string[]} [input.groups] Declared submit groups.
  * @param {SubmitInteractionState} input.state Current interaction state.
  * @returns {ResolvedSubmitState} The resolved progress/grading state.
  * @function

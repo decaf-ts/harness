@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { watch, type FSWatcher } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,4 +127,88 @@ export async function waitFor<T>(
 /** Resolves after a real timer delay (used to expose concurrent scheduling). */
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function canCreateWatcher(directory: string): Promise<boolean> {
+  let watcher: FSWatcher | undefined;
+  try {
+    watcher = watch(directory);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    watcher?.close();
+  }
+}
+
+/**
+ * Waits until the kernel accepts a real `fs.watch` on every directory.
+ *
+ * The skill provider silently degrades when `fs.watch` cannot be created (for
+ * example a shared host has exhausted the per-user inotify instance limit), so
+ * a registration that hits that condition produces a watcher that never fires
+ * and an opaque `waitFor` timeout. This probe guarantees the same kernel
+ * resource the provider needs is available first, and fails with an explicit
+ * environment message instead of a misleading catalog timeout.
+ */
+export async function waitForFsWatch(
+  directories: readonly string[],
+  timeoutMs = 15000,
+  intervalMs = 50
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const unavailable: string[] = [];
+    for (const directory of directories) {
+      if (!(await canCreateWatcher(directory))) unavailable.push(directory);
+    }
+    if (unavailable.length === 0) return;
+    if (Date.now() > deadline) {
+      throw new Error(
+        `fs.watch is unavailable for ${unavailable.join(", ")} after ${timeoutMs}ms. ` +
+          "The OS refused an inotify instance (EMFILE/ENOSPC); this is an " +
+          "exhausted per-user watch limit, not a slow catalog refresh."
+      );
+    }
+    await sleep(intervalMs);
+  }
+}
+
+/**
+ * Awaits `probe()` until `predicate` passes, re-running `retrigger` on a fixed
+ * cadence while waiting. `fs.watch` registration is asynchronous, so a write
+ * issued right after provider registration can race the watcher's setup and be
+ * lost for good (the test then waits out its whole budget). Retriggering mutates
+ * the watched path again so the real watch callback must fire within the bounded
+ * budget; the assertion still proves a genuine watch reload because nothing but
+ * `fs.watch` invalidates the catalog here.
+ */
+export async function waitForWatchedChange<T>(
+  probe: () => Promise<T>,
+  predicate: (value: T) => boolean,
+  retrigger: () => Promise<void>,
+  timeoutMs = 10000,
+  intervalMs = 25,
+  retriggerMs = 250
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let nextRetrigger = Date.now() + retriggerMs;
+  let attempts = 0;
+  for (;;) {
+    const value = await probe();
+    if (predicate(value)) return value;
+    const now = Date.now();
+    if (now > deadline) {
+      throw new Error(
+        `waitForWatchedChange timed out after ${timeoutMs}ms despite ${attempts} ` +
+          "retriggered filesystem mutations; fs.watch never reported the change"
+      );
+    }
+    if (now >= nextRetrigger) {
+      await retrigger();
+      attempts += 1;
+      nextRetrigger = Date.now() + retriggerMs;
+    }
+    await sleep(intervalMs);
+  }
 }

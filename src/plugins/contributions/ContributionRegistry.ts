@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import type {
   FlowStepContribution,
+  GeneratorContribution,
   LocaleNamespaceContribution,
   PageContribution,
   PanelContribution,
@@ -37,6 +38,7 @@ export interface ContributionCatalog {
   flow: FlowStepContribution[];
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
+  generators: GeneratorContribution[];
   llmProviders: LlmProviderDescriptor[];
 }
 
@@ -86,6 +88,7 @@ const CATALOG_KEYS: Record<PluginContributionKind, keyof ContributionCatalog> = 
   flow: "flow",
   theme: "theme",
   locale: "locales",
+  generator: "generators",
 };
 
 function contributionKey(
@@ -256,6 +259,21 @@ export class ContributionRegistry {
   }
 
   /**
+   * @description Register a build-time generator contribution
+   * @param {GeneratorContribution} contribution - the generator.
+   * @param {ContributionRegistrationOptions} [options] - owning plugin id.
+   * @return {function(): void} the entry disposer.
+   * @method
+   * @memberOf ContributionRegistry
+   */
+  registerGenerator(
+    contribution: GeneratorContribution,
+    options: ContributionRegistrationOptions = {}
+  ): () => void {
+    return this.store(contribution, options.pluginId);
+  }
+
+  /**
    * @description Register an LLM provider contribution
    * @summary Provider ids are unique across plugins; re-registering the same
    * provider with an identical public descriptor is a no-op. A contribution
@@ -397,6 +415,9 @@ export class ContributionRegistry {
       ),
       locales: list.filter(
         (entry): entry is LocaleNamespaceContribution => entry.kind === "locale"
+      ),
+      generators: list.filter(
+        (entry): entry is GeneratorContribution => entry.kind === "generator"
       ),
       llmProviders: this.llmProviders(),
     };

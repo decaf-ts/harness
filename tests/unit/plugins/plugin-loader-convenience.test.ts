@@ -102,7 +102,7 @@ describe("PluginLoaderService convenience behaviours (F7)", () => {
     ["missing", null],
     ["malformed", {}],
   ])(
-    "rejects a local install with a %s decaf.harness.plugin manifest before placing any files",
+    "rejects a local install with a %s decaf.plugin manifest before placing any files",
     async (_label, plugin) => {
       const name = `invalid-manifest-${_label}`;
       const source = join(base, "source", name);

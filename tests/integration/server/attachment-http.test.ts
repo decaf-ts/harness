@@ -1,0 +1,143 @@
+import "reflect-metadata";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import type { HarnessServer } from "../../../../src/server/bootstrap";
+import {
+  bootHarness,
+  request,
+  serverUrl,
+} from "./server-support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-attachment-http-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-attachment-http-home-"));
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+
+jest.setTimeout(90000);
+
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const PNG_BYTES = Buffer.from(PNG_BASE64, "base64");
+
+interface AttachmentBody {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  createdAt: number;
+  url: string;
+}
+
+function ownedHeaders(owner: string): Record<string, string> {
+  return {
+    "content-type": "application/json",
+    "x-harness-owner": owner,
+  };
+}
+
+describe("attachment HTTP surface (server controller + request-context owner BOLA)", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: "saa-2645-attachment-http" },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "base",
+      patchPath: false,
+      pluginRoots: [],
+    });
+    baseUrl = serverUrl(server);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(harnessHome, { recursive: true, force: true });
+  });
+
+  it("uploads, reads, enforces owner BOLA, and serves content bytes over HTTP", async () => {
+    const attachments = Service.get("harness-attachments") as any;
+    expect(attachments).toBeDefined();
+
+    const created = await request<AttachmentBody>(`${baseUrl}/attachments`, {
+      method: "POST",
+      headers: ownedHeaders("alice"),
+      body: JSON.stringify({
+        filename: "pixel.png",
+        contentType: "image/png",
+        data: PNG_BASE64,
+      }),
+    });
+    expect(created.status).toBe(201);
+    const uploaded = created.body;
+    expect(uploaded.id).toHaveLength(36);
+    expect(uploaded.filename).toBe("pixel.png");
+    expect(uploaded.contentType).toBe("image/png");
+    expect(uploaded.size).toBe(PNG_BYTES.length);
+    expect(uploaded.url).toBe(`/attachments/${uploaded.id}/content`);
+    expect("storageKey" in uploaded).toBe(false);
+    expect("owner" in uploaded).toBe(false);
+
+    const read = await request<AttachmentBody>(
+      `${baseUrl}/attachments/${uploaded.id}`,
+      { headers: { "x-harness-owner": "alice" } }
+    );
+    expect(read.status).toBe(200);
+    expect(read.body).toEqual(uploaded);
+
+    const otherOwner = await request(`${baseUrl}/attachments/${uploaded.id}`, {
+      headers: { "x-harness-owner": "bob" },
+    });
+    expect(otherOwner.status).toBe(403);
+
+    const content = await fetch(`${baseUrl}/attachments/${uploaded.id}/content`, {
+      headers: { "x-harness-owner": "alice" },
+    });
+    expect(content.status).toBe(200);
+    expect(content.headers.get("content-type")).toContain("image/png");
+    expect(Buffer.from(await content.arrayBuffer()).equals(PNG_BYTES)).toBe(true);
+
+    const foreignContent = await fetch(
+      `${baseUrl}/attachments/${uploaded.id}/content`,
+      { headers: { "x-harness-owner": "bob" } }
+    );
+    expect(foreignContent.status).toBe(403);
+
+    const foreignDelete = await request(
+      `${baseUrl}/attachments/${uploaded.id}`,
+      { method: "DELETE", headers: { "x-harness-owner": "bob" } }
+    );
+    expect(foreignDelete.status).toBe(403);
+
+    const aliceList = await request<AttachmentBody[]>(`${baseUrl}/attachments`, {
+      headers: { "x-harness-owner": "alice" },
+    });
+    expect(aliceList.status).toBe(200);
+    expect(aliceList.body.map((entry) => entry.id)).toEqual([uploaded.id]);
+
+    const bobList = await request<AttachmentBody[]>(`${baseUrl}/attachments`, {
+      headers: { "x-harness-owner": "bob" },
+    });
+    expect(bobList.status).toBe(200);
+    expect(bobList.body).toEqual([]);
+
+    const removed = await request(`${baseUrl}/attachments/${uploaded.id}`, {
+      method: "DELETE",
+      headers: { "x-harness-owner": "alice" },
+    });
+    expect(removed.status).toBe(204);
+
+    const gone = await request(`${baseUrl}/attachments/${uploaded.id}`, {
+      headers: { "x-harness-owner": "alice" },
+    });
+    expect(gone.status).toBe(404);
+  });
+});

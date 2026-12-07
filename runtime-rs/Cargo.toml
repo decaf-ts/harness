@@ -3,7 +3,7 @@ name = "harness-runtime-rs"
 version = "0.1.0"
 edition = "2021"
 description = "Scoped Rust hot-path core and benchmark reference for the decaf-ts harness"
-license = "AGPL-3.0-or-later"
+license = "MPL-2.0"
 publish = false
 
 [[bin]]

@@ -1,0 +1,56 @@
+<form class="harness-creator" (submit)="onSubmit($event)" novalidate>
+  <p
+    class="harness-creator__status"
+    [class.harness-creator__status--unlocked]="state === 'unlocked'"
+    [class.harness-creator__status--error]="state === 'error' || state === 'unavailable'"
+    role="status"
+  >
+    {{ model.status | translate }}
+  </p>
+
+  <p class="harness-creator__meta">
+    <span>{{ "harness.creator.source.label" | translate }}: {{ model.source | translate }}</span>
+    <span>{{ "harness.creator.skills.label" | translate }}: {{ model.skills }}</span>
+    <span>{{ "harness.creator.revision.label" | translate }}: {{ model.revision }}</span>
+  </p>
+
+  <label class="harness-creator__label" for="harness-creator-key">
+    {{ "harness.creator.key.label" | translate }}
+  </label>
+  <input
+    id="harness-creator-key"
+    class="harness-creator__input"
+    type="password"
+    autocomplete="off"
+    autocapitalize="off"
+    autocorrect="off"
+    spellcheck="false"
+    [formControl]="key"
+    [attr.placeholder]="'harness.creator.key.placeholder' | translate"
+    [attr.aria-invalid]="error === 'wrongKey' ? 'true' : null"
+    [attr.aria-describedby]="error ? 'harness-creator-error' : null"
+    [disabled]="disabled"
+  />
+
+  @if (error) {
+    <p id="harness-creator-error" class="harness-creator__error" role="alert">
+      {{ (error === "wrongKey" ? "harness.creator.wrongKey" : "harness.creator.error") | translate }}
+    </p>
+  }
+
+  <div class="harness-creator__actions">
+    <button type="submit" class="harness-card__button" [disabled]="!canSubmit">
+      {{ "harness.creator.unlock" | translate }}
+    </button>
+    @if (state === "unlocked") {
+      <button
+        type="button"
+        class="harness-card__button harness-creator__lock"
+        [disabled]="busy"
+        (click)="lock()"
+      >
+        {{ "harness.creator.lock" | translate }}
+      </button>
+    }
+  </div>
+</form>

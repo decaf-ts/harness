@@ -416,6 +416,17 @@ async function handleApi(request, response, url) {
     return true;
   }
 
+  if (request.method === "GET" && path === "/files/settings") {
+    writeJson(response, 200, {
+      enabled: true,
+      ignoreFiles: [],
+      ignoreFilesConfigured: false,
+      workspaceIgnoreFiles: ["node_modules", ".git"],
+      ignorePastedMentions: true,
+    });
+    return true;
+  }
+
   if (request.method === "GET" && path === "/plugins") {
     writeJson(response, 200, PLUGINS);
     return true;

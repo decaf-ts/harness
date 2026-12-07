@@ -33,26 +33,65 @@
       },
       "model": {
         "label": "Default model",
-        "placeholder": "deepseek-chat"
+        "placeholder": "deepseek-chat",
+        "help": "Choose the default model used when a conversation starts.",
+        "none": "No models are available."
       },
       "guard": {
         "label": "Tool guard",
-        "placeholder": "ask"
+        "placeholder": "ask",
+        "auto": "Auto",
+        "ask": "Ask",
+        "never": "Never"
       },
       "theme": {
         "label": "Theme",
-        "placeholder": "system"
+        "placeholder": "system",
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark"
       },
       "language": {
         "label": "Language",
-        "placeholder": "en"
+        "placeholder": "en",
+        "en": "English",
+        "pt": "Português"
       },
       "selfUpdate": {
         "label": "Skills self-update"
       },
       "updatedAt": {
         "label": "Updated at"
-      }
+      },
+      "sections": {
+        "models": "Model selection",
+        "account": "Account",
+        "secrets": "Secrets",
+        "general": "General"
+      },
+      "currentModel": "Current model",
+      "account": {
+        "name": "Local harness account",
+        "help": "Provider and credential status for this harness workspace.",
+        "provider": "Provider",
+        "baseUrl": "Base URL",
+        "auth": "Authentication",
+        "environment": "Credentials are read from the server environment.",
+        "local": "Sign-in is managed by the server environment.",
+        "noAuth": "No credentials are required."
+      },
+      "secrets": {
+        "note": "Secret values are never displayed or written to logs.",
+        "hidden": "Hidden",
+        "empty": "No credentials are stored in settings.",
+        "stored": "Stored secrets",
+        "environment": "Environment variable"
+      },
+      "saving": "Saving…",
+      "saved": "Settings saved.",
+      "cancel": "Cancel",
+      "saveFailed": "Settings could not be saved.",
+      "retry": "Retry"
     },
     "plugins": {
       "title": "Plugins",
@@ -71,7 +110,10 @@
         "label": "Version"
       },
       "state": {
-        "label": "State"
+        "label": "State",
+        "active": "Active",
+        "inactive": "Inactive",
+        "error": "Error"
       },
       "bundles": {
         "label": "Bundles"
@@ -120,7 +162,16 @@
         "chatRegion": "Chat region",
         "pages": "Pages",
         "theme": "Theme and locale"
-      }
+      },
+      "loading": "Loading plugins…",
+      "retry": "Retry",
+      "summary": {
+        "active": "active",
+        "inactive": "inactive",
+        "error": "failed"
+      },
+      "updated": "Plugin state updated.",
+      "failed": "The plugin state could not be updated."
     },
     "skills": {
       "title": "Skills",
@@ -272,6 +323,42 @@
           "label": "Updated at"
         }
       }
+    },
+    "creator": {
+      "title": "With-AI skills",
+      "subtitle": "Unlock the with-ai skill catalogue at runtime with the decryption key. The key is kept in memory only and is never stored.",
+      "id": {
+        "label": "Creator settings id"
+      },
+      "status": {
+        "label": "Unlock state",
+        "loading": "Checking unlock state…",
+        "locked": "Locked. Enter the decryption key to load the with-ai skills.",
+        "env": "Unlocked from the environment at boot.",
+        "ui": "Unlocked at runtime.",
+        "unavailable": "The unlock service is not available.",
+        "error": "The unlock state could not be read."
+      },
+      "source": {
+        "label": "Unlock source",
+        "env": "Environment",
+        "ui": "Runtime",
+        "none": "None"
+      },
+      "skills": {
+        "label": "Unlocked skills"
+      },
+      "revision": {
+        "label": "Skill catalog revision"
+      },
+      "key": {
+        "label": "Decryption key",
+        "placeholder": "Enter the with-ai decryption key"
+      },
+      "unlock": "Unlock",
+      "lock": "Lock",
+      "wrongKey": "The decryption key was rejected. Try again.",
+      "error": "The with-ai skills could not be unlocked."
     }
   },
   "at": {
@@ -394,6 +481,14 @@
         "allowOnce": "Allow once",
         "reject": "Reject",
         "cancel": "Cancel"
+      }
+    },
+    "chat": {
+      "modelSelector": {
+        "label": "Model",
+        "trigger": "Select model",
+        "search": "Search models…",
+        "empty": "No models match your search."
       }
     }
   }

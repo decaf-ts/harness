@@ -2,6 +2,8 @@ import "reflect-metadata";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
 import "../core/session/SessionLogService";
+import "../core/interaction/InteractionService";
+import "../core/interaction/PermissionPresetService";
 import "../core/prompt/SystemPromptService";
 import "../core/skills/SkillRegistryService";
 import "../core/skills/SkillFsProvider";
@@ -50,6 +52,7 @@ import {
 } from "../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
 import {
+  BUILTIN_PROFILES,
   includesWebSurface,
   resolveBundle,
   resolveProfile,
@@ -63,8 +66,15 @@ import type {
 import {
   applyHarnessPatch,
   applyPatchPromptSections,
+  patchSetPluginEnabled,
   readHarnessPatch,
+  updateHarnessPatch,
+  type HarnessPatch,
 } from "./patch";
+import {
+  AgentDefaultModelRegistry,
+  type AgentDefaultModelConfig,
+} from "../core/agent/agent-default-model";
 import { SseBridgeService } from "./events/sse";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
@@ -86,6 +96,7 @@ import {
  * embedding and tests that need different ports, adapters, or plugin roots
  * without mutating the process environment.
  * @interface HarnessBootstrapOptions
+ * @property {Array} [commandLine] - application arguments handed to the harness.
  * @category Server
  */
 export interface HarnessBootstrapOptions {
@@ -105,6 +116,289 @@ export interface HarnessBootstrapOptions {
   disabledPlugins?: string[];
   patchPath?: string | false;
   controllerExposure?: Record<string, boolean | string[]>;
+  // Application arguments handed to the harness. The launcher parses only its
+  // own harness flags and every unrecognized argument is left untouched in the
+  // result so the app owns its own flag family.
+  commandLine?: readonly string[];
+  /**
+   * Explicit agent default model. Wins over the command line, environment, and
+   * the patch overlay; an invalid provider/model fails boot.
+   */
+  agentDefaultModel?: AgentDefaultModelConfig;
+}
+
+/**
+ * @description Normalized boot configuration after precedence resolution
+ * @summary Precedence is explicit `HarnessBootstrapOptions` > command line >
+ * environment > built-in defaults. The patch overlay applies later for
+ * settings and plugin toggles, and supplies an agent default model only when no
+ * explicit or command-line selection exists.
+ * @interface ResolvedHarnessBootConfig
+ * @category Server
+ */
+export interface ResolvedHarnessBootConfig {
+  profile: string;
+  port: number;
+  host: string;
+  persistence: {
+    adapter: HarnessPersistenceAdapter;
+    root: string;
+    alias: string;
+    watch: boolean;
+  };
+  pluginRoots?: string[];
+  enabledPlugins: string[];
+  disabledPlugins: string[];
+  patchPath?: string | false;
+  agentDefaultModel?: AgentDefaultModelConfig;
+  /** Arguments the harness did not recognize, handed to the application. */
+  rest: string[];
+}
+
+/**
+ * @description Harness-owned command-line options
+ * @summary Only these flags are consumed by the harness. Everything else is
+ * passed through in `rest` so a future CLI or application can parse its own
+ * arguments without colliding with harness boot.
+ * @interface HarnessCommandLineOptions
+ * @category Server
+ */
+export interface HarnessCommandLineOptions {
+  profile?: string;
+  port?: number;
+  host?: string;
+  patchPath?: string | false;
+  pluginRoots?: string[];
+  enabledPlugins?: string[];
+  disabledPlugins?: string[];
+  persistence?: {
+    adapter?: HarnessPersistenceAdapter;
+    root?: string;
+  };
+  workspaceRoot?: string;
+  agentDefaultModel?: {
+    provider?: string;
+    model?: string;
+  };
+}
+
+/**
+ * @description Result of parsing one harness command line
+ * @interface HarnessCommandLineResult
+ * @category Server
+ */
+export interface HarnessCommandLineResult {
+  options: HarnessCommandLineOptions;
+  rest: string[];
+  help: boolean;
+}
+
+const HARNESS_FLAG_PREFIXES = ["--harness-", "--decaf-harness-"];
+
+function commandLineError(message: string): HarnessError {
+  return new HarnessError(message, "ConfigurationError", 400);
+}
+
+function takeValue(
+  args: readonly string[],
+  index: number,
+  flag: string
+): { value: string; next: number } {
+  const arg = args[index];
+  const equals = arg.indexOf("=");
+  if (equals >= 0) {
+    const value = arg.slice(equals + 1).trim();
+    if (!value) {
+      throw commandLineError(`The ${flag} flag requires a value`);
+    }
+    return { value, next: index + 1 };
+  }
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith("-")) {
+    throw commandLineError(`The ${flag} flag requires a value`);
+  }
+  return { value: value.trim(), next: index + 2 };
+}
+
+function assignList(target: string[], value: string): void {
+  for (const entry of value.split(",")) {
+    const name = entry.trim();
+    if (name && !target.includes(name)) target.push(name);
+  }
+}
+
+/**
+ * @description Parse the harness-owned portion of a command line
+ * @summary Recognizes the explicit harness flag family and returns every other
+ * argument in `rest` unchanged. A malformed value or an unknown
+ * `--harness-*` / `--decaf-harness-*` flag is a `ConfigurationError` rather
+ * than being silently ignored.
+ * @param {string[]} argv - the arguments to parse.
+ * @return {HarnessCommandLineResult} parsed options, pass-through args, and help.
+ * @function parseHarnessCommandLine
+ * @category Server
+ */
+export function parseHarnessCommandLine(
+  argv: readonly string[]
+): HarnessCommandLineResult {
+  const options: HarnessCommandLineOptions = {};
+  const rest: string[] = [];
+  let help = false;
+  let index = 0;
+  while (index < argv.length) {
+    const arg = argv[index];
+    if (arg === "--help" || arg === "-h") {
+      help = true;
+      index += 1;
+      continue;
+    }
+    const flag = arg.split("=", 1)[0];
+    switch (flag) {
+      case "--profile": {
+        const taken = takeValue(argv, index, flag);
+        options.profile = taken.value;
+        index = taken.next;
+        break;
+      }
+      case "--port": {
+        const taken = takeValue(argv, index, flag);
+        const port = Number(taken.value);
+        if (!Number.isInteger(port)) {
+          throw commandLineError(
+            `The --port flag expects an integer, received "${taken.value}"`
+          );
+        }
+        options.port = port;
+        index = taken.next;
+        break;
+      }
+      case "--host": {
+        const taken = takeValue(argv, index, flag);
+        options.host = taken.value;
+        index = taken.next;
+        break;
+      }
+      case "--patch": {
+        const taken = takeValue(argv, index, flag);
+        options.patchPath = taken.value;
+        index = taken.next;
+        break;
+      }
+      case "--no-patch":
+        options.patchPath = false;
+        index += 1;
+        break;
+      case "--plugin-root": {
+        const taken = takeValue(argv, index, flag);
+        (options.pluginRoots ??= []).push(...taken.value.split(",").map((entry) => entry.trim()).filter(Boolean));
+        index = taken.next;
+        break;
+      }
+      case "--enable-plugin":
+      case "--enable": {
+        const taken = takeValue(argv, index, flag);
+        assignList((options.enabledPlugins ??= []), taken.value);
+        index = taken.next;
+        break;
+      }
+      case "--disable-plugin":
+      case "--disable": {
+        const taken = takeValue(argv, index, flag);
+        assignList((options.disabledPlugins ??= []), taken.value);
+        index = taken.next;
+        break;
+      }
+      case "--persistence-adapter": {
+        const taken = takeValue(argv, index, flag);
+        if (taken.value !== "fs" && taken.value !== "ram") {
+          throw commandLineError(
+            `The --persistence-adapter flag expects fs or ram, received "${taken.value}"`
+          );
+        }
+        options.persistence = {
+          ...options.persistence,
+          adapter: taken.value,
+        };
+        index = taken.next;
+        break;
+      }
+      case "--persistence-root": {
+        const taken = takeValue(argv, index, flag);
+        options.persistence = {
+          ...options.persistence,
+          root: taken.value,
+        };
+        index = taken.next;
+        break;
+      }
+      case "--workspace-root": {
+        const taken = takeValue(argv, index, flag);
+        options.workspaceRoot = taken.value;
+        index = taken.next;
+        break;
+      }
+      case "--agent-default-provider":
+      case "--default-provider": {
+        const taken = takeValue(argv, index, flag);
+        options.agentDefaultModel = {
+          ...options.agentDefaultModel,
+          provider: taken.value,
+        };
+        index = taken.next;
+        break;
+      }
+      case "--agent-default-model":
+      case "--default-model": {
+        const taken = takeValue(argv, index, flag);
+        options.agentDefaultModel = {
+          ...options.agentDefaultModel,
+          model: taken.value,
+        };
+        index = taken.next;
+        break;
+      }
+      default: {
+        if (
+          HARNESS_FLAG_PREFIXES.some((prefix) => arg.startsWith(prefix))
+        ) {
+          throw commandLineError(`Unknown harness flag "${arg}"`);
+        }
+        rest.push(arg);
+        index += 1;
+      }
+    }
+  }
+  return { options, rest, help };
+}
+
+/**
+ * @description The harness command-line help text
+ * @return {string} usage text naming every recognized flag.
+ * @function formatHarnessCommandLineHelp
+ * @category Server
+ */
+export function formatHarnessCommandLineHelp(): string {
+  return [
+    "Usage: harness [options] [arguments...]",
+    "",
+    "Harness boot options:",
+    "  --profile <name>               base | web",
+    "  --port <number>                listening port",
+    "  --host <host>                  listening host",
+    "  --patch <path>                 patch overlay path",
+    "  --no-patch                     disable the patch overlay",
+    "  --plugin-root <dir>            add a plugin discovery root",
+    "  --enable-plugin <name>         allowlist a plugin at boot",
+    "  --disable-plugin <name>        disable a plugin at boot",
+    "  --persistence-adapter <fs|ram> persistence adapter",
+    "  --persistence-root <dir>       persistence root",
+    "  --workspace-root <dir>         workspace root",
+    "  --agent-default-provider <id>  default model provider",
+    "  --agent-default-model <id>     default model id",
+    "  -h, --help                     show this help",
+    "",
+    "Unrecognized arguments are handed to the application unchanged.",
+  ].join("\n");
 }
 
 /**
@@ -123,6 +417,10 @@ export interface HarnessServer {
   profile: HarnessProfile;
   port: number;
   host: string;
+  /** The normalized boot configuration used to start the server. */
+  config: ResolvedHarnessBootConfig;
+  /** Agent default-model registry, including patch-supplied overrides. */
+  defaultModel: AgentDefaultModelRegistry;
   listen(): Promise<HarnessServer>;
   close(): Promise<void>;
 }
@@ -384,11 +682,23 @@ function unauthorized(res: ServerResponse, message: string): void {
  * @function canonicalStreamPath
  * @category Server
  */
+function stripDotSegments(path: string): string {
+  const stack: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      stack.pop();
+      continue;
+    }
+    stack.push(segment);
+  }
+  return `/${stack.join("/")}`;
+}
+
 function canonicalStreamPath(rawUrl: string | undefined): string {
-  return (rawUrl ?? "")
-    .split("?", 1)[0]
-    .toLowerCase()
-    .replace(/\/+$/, "");
+  return stripDotSegments(
+    (rawUrl ?? "").split("?", 1)[0].toLowerCase()
+  ).replace(/\/+$/, "");
 }
 
 /**
@@ -406,6 +716,11 @@ function canonicalStreamPath(rawUrl: string | undefined): string {
 function isStreamPath(rawUrl: string | undefined): boolean {
   const path = canonicalStreamPath(rawUrl);
   return path === "/events/stream" || path === "/sse" || path.startsWith("/sse/");
+}
+
+function isHostSurfacePath(rawUrl: string | undefined): boolean {
+  const path = canonicalStreamPath(rawUrl);
+  return path === "/host" || path.startsWith("/host/");
 }
 
 /**
@@ -518,6 +833,271 @@ export function createStreamAuthGuard(
 }
 
 /**
+ * @description Auth guard for harness REST routes
+ * @summary Complements {@link createStreamAuthGuard}. When an auth token is
+ * configured it is required on every REST request; when no token is configured
+ * the guard only allows REST while the server is bound to loopback, so a
+ * non-loopback bind fails closed instead of exposing REST routes. Requests
+ * that belong to the other surfaces are delegated untouched: live event
+ * streams (see {@link isStreamPath}) are handled by the stream guard, the
+ * `/host` surface keeps its own host auth, and CORS preflight `OPTIONS`
+ * requests pass through so the browser can negotiate them.
+ * @param {string} configuredHost - the bound host.
+ * @param {string} configuredToken - the configured bearer token.
+ * @return {function} the connect-style middleware.
+ * @function createRestAuthGuard
+ * @category Server
+ */
+export function createRestAuthGuard(
+  configuredHost: string,
+  configuredToken: string
+): (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void {
+  const host = configuredHost.trim().toLowerCase();
+  const token = configuredToken.trim();
+  const required = token.length > 0 || !isLoopbackHostname(host);
+  return (req, res, next) => {
+    if (isStreamPath(req.url) || isHostSurfacePath(req.url)) {
+      next();
+      return;
+    }
+    if ((req.method ?? "").toUpperCase() === "OPTIONS") {
+      next();
+      return;
+    }
+    if (!required) {
+      next();
+      return;
+    }
+    if (!token || !tokensMatch(bearerToken(req) ?? "", token)) {
+      unauthorized(
+        res,
+        token
+          ? "A valid bearer token is required for harness REST routes"
+          : "Harness REST routes require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
+      );
+      return;
+    }
+    next();
+  };
+}
+
+function firstDefined<T>(...values: Array<T | undefined>): T | undefined {
+  for (const value of values) {
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
+function uniqueNames(values: Array<string | undefined>): string[] {
+  const out: string[] = [];
+  for (const value of values) {
+    const name = typeof value === "string" ? value.trim() : "";
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
+function mergePluginNames(
+  explicit: string[] | undefined,
+  fromEnv: string[],
+  fromCli: string[] | undefined
+): string[] {
+  if (explicit) return uniqueNames(explicit);
+  return uniqueNames([...fromEnv, ...(fromCli ?? [])]);
+}
+
+function normalizeDefaultModelConfig(
+  config?: AgentDefaultModelConfig
+): AgentDefaultModelConfig | undefined {
+  if (!config) return undefined;
+  const provider = config.provider?.trim();
+  const model = config.model?.trim();
+  const agents: AgentDefaultModelConfig["agents"] = {};
+  for (const [agentId, selection] of Object.entries(config.agents ?? {})) {
+    const id = agentId.trim();
+    const value = selection?.model?.trim();
+    if (!id || !value) continue;
+    agents[id] = {
+      ...(selection.provider?.trim() ? { provider: selection.provider.trim() } : {}),
+      model: value,
+    };
+  }
+  if (!provider && !model && Object.keys(agents).length === 0) return undefined;
+  return {
+    ...(provider ? { provider } : {}),
+    ...(model ? { model } : {}),
+    ...(Object.keys(agents).length ? { agents } : {}),
+  };
+}
+
+/**
+ * @description Resolve and validate the boot configuration
+ * @summary Applies the explicit > command line > environment > default
+ * precedence, validates the profile name, port, host, persistence adapter, and
+ * agent default model shape, and returns the pass-through command-line
+ * arguments. An invalid value raises `ConfigurationError` instead of falling
+ * back silently.
+ * @param {HarnessBootstrapOptions} [options] - bootstrap overrides and command line.
+ * @return {ResolvedHarnessBootConfig} the normalized boot configuration.
+ * @throws {HarnessError} named `ConfigurationError` for an invalid boot value.
+ * @function resolveHarnessBootConfig
+ * @category Server
+ */
+export function resolveHarnessBootConfig(
+  options: HarnessBootstrapOptions = {}
+): ResolvedHarnessBootConfig {
+  const parsed = options.commandLine
+    ? parseHarnessCommandLine(options.commandLine)
+    : { options: {} as HarnessCommandLineOptions, rest: [], help: false };
+  if (parsed.help) {
+    throw commandLineError("Harness help was requested");
+  }
+  const cli = parsed.options;
+
+  const profile = String(
+    firstDefined(options.profile, cli.profile, env.harness.profile, "web")
+  ).trim();
+  if (!BUILTIN_PROFILES[profile]) {
+    throw commandLineError(
+      `Unknown harness profile "${profile}"; expected one of: ${Object.keys(
+        BUILTIN_PROFILES
+      ).join(", ")}`
+    );
+  }
+
+  const port = Number(
+    firstDefined(options.port, cli.port, env.harness.port, 3080)
+  );
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw commandLineError(
+      `Invalid harness port "${String(port)}"; expected an integer between 0 and 65535`
+    );
+  }
+
+  const host = String(
+    firstDefined(options.host, cli.host, env.harness.host, "127.0.0.1")
+  ).trim();
+  if (!host) {
+    throw commandLineError("The harness host must not be empty");
+  }
+
+  const adapter = firstDefined(
+    options.persistence?.adapter,
+    cli.persistence?.adapter,
+    env.persistence.adapter,
+    "fs"
+  ) as HarnessPersistenceAdapter;
+  if (adapter !== "fs" && adapter !== "ram") {
+    throw commandLineError(
+      `Unknown persistence adapter "${String(
+        adapter
+      )}"; expected fs or ram`
+    );
+  }
+
+  const root = firstDefined(
+    options.persistence?.root,
+    cli.persistence?.root,
+    undefined
+  );
+  const alias = firstDefined(options.persistence?.alias, env.persistence.alias, "harness");
+  const watch = firstDefined(options.persistence?.watch, env.persistence.watch, false);
+
+  const patchPath = firstDefined(
+    options.patchPath,
+    cli.patchPath,
+    harnessHomePath("harness.patch.json")
+  );
+
+  return {
+    profile,
+    port,
+    host,
+    persistence: {
+      adapter,
+      root: root ?? resolvePersistenceRoot(),
+      alias: alias as string,
+      watch: Boolean(watch),
+    },
+    pluginRoots: firstDefined(options.pluginRoots, cli.pluginRoots),
+    enabledPlugins: mergePluginNames(
+      options.enabledPlugins,
+      envStringArray(env.plugins.enabled),
+      cli.enabledPlugins
+    ),
+    disabledPlugins: mergePluginNames(
+      options.disabledPlugins,
+      envStringArray(env.plugins.disabled),
+      cli.disabledPlugins
+    ),
+    patchPath,
+    agentDefaultModel: normalizeDefaultModelConfig(
+      firstDefined(options.agentDefaultModel, cli.agentDefaultModel)
+    ),
+    rest: parsed.rest,
+  };
+}
+
+async function applyAgentDefaultModelConfig(
+  registry: AgentDefaultModelRegistry,
+  llm: LlmSelector,
+  config: AgentDefaultModelConfig
+): Promise<void> {
+  const provider = config.provider?.trim();
+  const model = config.model?.trim();
+  const agents = config.agents ?? {};
+  if (!provider && !model && Object.keys(agents).length === 0) return;
+  if (provider || model) {
+    const resolved = llm.resolveSelection({ provider, model });
+    if (provider && resolved.provider !== provider) {
+      throw commandLineError(
+        `Invalid agent default model provider "${provider}"; available providers: ${llm
+          .providers()
+          .map((entry) => entry.id)
+          .join(", ")}`
+      );
+    }
+    if (model && resolved.model !== model) {
+      throw commandLineError(
+        `Invalid agent default model "${model}" for provider "${resolved.provider}"`
+      );
+    }
+    const alreadyActive =
+      llm.ready &&
+      llm.provider === resolved.provider &&
+      llm.modelName === resolved.model;
+    if (!alreadyActive) {
+      await llm.selectProvider(resolved.provider, { model: resolved.model });
+    }
+    llm.setDefaultSelection({
+      provider: resolved.provider,
+      model: resolved.model,
+    });
+    registry.setDefault({ provider: resolved.provider, model: resolved.model });
+  }
+  for (const [agentId, selection] of Object.entries(agents)) {
+    const resolved = llm.resolveSelection({
+      provider: selection.provider,
+      model: selection.model,
+    });
+    if (selection.provider && resolved.provider !== selection.provider) {
+      throw commandLineError(
+        `Invalid default model provider "${selection.provider}" for agent "${agentId}"`
+      );
+    }
+    if (resolved.model !== selection.model) {
+      throw commandLineError(
+        `Invalid default model "${selection.model}" for agent "${agentId}"`
+      );
+    }
+    registry.setAgentDefault(agentId, {
+      provider: resolved.provider,
+      model: resolved.model,
+    });
+  }
+}
+
+/**
  * @description Boot the harness server
  * @summary Orders boot exactly as the plan requires: the configured
  * persistence adapter is constructed and initialized first, then registered
@@ -527,9 +1107,11 @@ export function createStreamAuthGuard(
  * applies, and only then is the Nest application created so generated model
  * routes include plugin models. Middleware is installed in this order: the
  * Host-header guard (with write-request Origin/JSON content-type mediation),
- * then the live-event-stream auth guard, then CORS. When the server is bound to
- * a non-loopback host without `HARNESS__AUTH__TOKEN`, boot logs a warning
- * because {@link createStreamAuthGuard} will then reject every stream request.
+ * then the REST auth guard, then the live-event-stream auth guard, then CORS.
+ * When the server is bound to a non-loopback host without
+ * `HARNESS__AUTH__TOKEN`, boot logs a warning because
+ * {@link createRestAuthGuard} and {@link createStreamAuthGuard} will then
+ * reject every REST request and live event stream.
  * @param {HarnessBootstrapOptions} [options] - bootstrap overrides.
  * @return {Promise<HarnessServer>} the booted server (not yet listening).
  * @function bootstrapHarnessServer
@@ -544,11 +1126,17 @@ export async function bootstrapHarnessServer(
   // the `operation` flag. Seed it so an operation-less context cannot throw
   // `Key operation does not exist in accumulator` from a plugin handler.
   const context = new Context().accumulate({ operation: "plugin" });
-  const adapterKind: HarnessPersistenceAdapter =
-    options.persistence?.adapter ?? env.persistence.adapter;
-  const root = options.persistence?.root ?? resolvePersistenceRoot();
-  const alias = options.persistence?.alias ?? env.persistence.alias;
-  const watch = options.persistence?.watch ?? env.persistence.watch;
+  const config = resolveHarnessBootConfig(options);
+  if (config.rest.length) {
+    log.debug("Harness command line handed arguments to the application", {
+      rest: config.rest,
+    });
+  }
+  const adapterKind: HarnessPersistenceAdapter = config.persistence.adapter;
+  const root = config.persistence.root;
+  const alias = config.persistence.alias;
+  const watch = config.persistence.watch;
+  const defaultModels = new AgentDefaultModelRegistry();
 
   const conf =
     adapterKind === "ram"
@@ -617,7 +1205,7 @@ export async function bootstrapHarnessServer(
   const settings = Service.get<SettingsService>("harness-settings");
   const loader = Service.get<PluginLoaderService>("harness-plugins");
 
-  const profile = resolveProfile(options.profile ?? env.harness.profile);
+  const profile = resolveProfile(config.profile);
   const builtinPlugin: InstalledPlugin = {
     name: "@decaf-ts/harness",
     version: "builtin",
@@ -672,34 +1260,42 @@ export async function bootstrapHarnessServer(
   }
 
   const roots =
-    options.pluginRoots ??
+    config.pluginRoots ??
     unique([
       ...envStringArray(env.plugins.roots),
       join(process.cwd(), "node_modules"),
       harnessHomePath("plugins"),
     ]);
+  const patchPath =
+    config.patchPath === false ? undefined : config.patchPath;
   loader.initialize(
     {
       roots,
       pluginDirs: options.pluginDirs,
-      enabled: options.enabledPlugins ?? envStringArray(env.plugins.enabled),
-      disabled:
-        options.disabledPlugins ?? envStringArray(env.plugins.disabled),
+      enabled: config.enabledPlugins,
+      disabled: config.disabledPlugins,
       adapterAlias: adapter.alias,
       installRoot: harnessHomePath("plugins"),
       registries: envStringArray(env.plugins.registries),
       contributions,
+      persistEnabled: async (name: string, enabled: boolean) => {
+        if (!patchPath) return;
+        await updateHarnessPatch(
+          patchPath,
+          (current: HarnessPatch) =>
+            patchSetPluginEnabled(current, name, enabled),
+          log
+        );
+        log.info(`Persisted plugin "${name}" ${enabled ? "enable" : "disable"}`);
+      },
     },
     contextFor
   );
   await loader.activateAll();
 
-  const patchPath =
-    options.patchPath === false
-      ? undefined
-      : options.patchPath ?? harnessHomePath("harness.patch.json");
+  let patch: HarnessPatch | undefined;
   if (patchPath) {
-    const patch = await readHarnessPatch(patchPath, log);
+    patch = await readHarnessPatch(patchPath, log);
     if (patch) {
       unwinders.push(...applyPatchPromptSections(patch, prompts));
       await applyHarnessPatch(
@@ -707,6 +1303,21 @@ export async function bootstrapHarnessServer(
         { settings, loader }
       );
     }
+  }
+
+  // Explicit options and the command line win over the patch overlay. The
+  // default-model registry is populated after plugin activation so a
+  // contributed provider is already registered when it is selected.
+  const defaultConfig = normalizeDefaultModelConfig(
+    firstDefined(config.agentDefaultModel, patch?.agentDefaultModel)
+  );
+  if (defaultConfig) {
+    await applyAgentDefaultModelConfig(defaultModels, llm, defaultConfig);
+    log.info("Configured agent default model", {
+      provider: defaultModels.defaultSelection?.provider,
+      model: defaultModels.defaultSelection?.model,
+      perAgent: Object.keys(defaultConfig.agents ?? {}).length,
+    });
   }
 
   const module = createHarnessServerModule({
@@ -717,8 +1328,8 @@ export async function bootstrapHarnessServer(
     extraControllers,
     contributions,
   });
-  const port = options.port ?? env.harness.port;
-  const host = options.host ?? env.harness.host;
+  const port = config.port;
+  const host = config.host;
 
   const app = await NestFactory.create(module, { logger: false });
   app.useGlobalFilters(
@@ -728,10 +1339,11 @@ export async function bootstrapHarnessServer(
   const authToken = (env.harness.auth?.token ?? "").trim();
   if (!isLoopbackHostname(host.trim().toLowerCase()) && !authToken) {
     log.warn(
-      "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; live event streams will reject every request"
+      "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; REST and live event streams will reject every request"
     );
   }
   app.use(createHostGuard(host, corsOrigins));
+  app.use(createRestAuthGuard(host, authToken));
   app.use(createStreamAuthGuard(host, authToken));
   app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   app.enableShutdownHooks();
@@ -747,6 +1359,8 @@ export async function bootstrapHarnessServer(
     profile,
     port,
     host,
+    config,
+    defaultModel: defaultModels,
     async listen(): Promise<HarnessServer> {
       await app.listen(port, host);
       log.info(`Harness server listening on http://${host}:${port}`, {

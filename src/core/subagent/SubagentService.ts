@@ -1,0 +1,528 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { withHarnessContext } from "../context";
+import { SessionLogService } from "../session/SessionLogService";
+import type { AgentModelSelection } from "../agent/Agent";
+import type {
+  AgentLoopService,
+  AgentTurnOptions,
+  LlmServiceLike,
+} from "../agent/AgentLoopService";
+import type { LlmResponse } from "../llm/LlmService";
+import { SubagentError } from "./errors";
+import {
+  registerSubagentEventTypes,
+  SUBAGENT_CANCELLED_EVENT_TYPE,
+  SUBAGENT_CHILD_EVENT_TYPE,
+  SUBAGENT_DESCRIPTOR_EVENT_TYPE,
+  SUBAGENT_END_EVENT_TYPE,
+} from "./events";
+import {
+  ForkSubagentProvider,
+  SpawnSubagentProvider,
+} from "./providers";
+import {
+  assertDepth,
+  FORK_PROVIDER_NAME,
+  isSubagentDescriptor,
+  SPAWN_PROVIDER_NAME,
+  SUBAGENT_DESCRIPTOR_VERSION,
+  type SubagentChildRecord,
+  type SubagentDescriptor,
+  type SubagentProvider,
+  type SubagentRunResult,
+  type SubagentStartRequest,
+} from "./types";
+
+export interface SubagentDependencies {
+  sessions?: SessionLogService;
+  agents?: AgentLoopService;
+  llm?: LlmServiceLike;
+  maxDepth?: number;
+  defaultProvider?: string;
+  maxSteps?: number;
+}
+
+interface ActiveChild {
+  readonly controller: AbortController;
+  readonly parentSessionId: string;
+  readonly detach?: () => void;
+}
+
+const DEFAULT_MAX_DEPTH = 1;
+
+function modelIdOf(model: string | AgentModelSelection | undefined): string | undefined {
+  if (typeof model === "string") return model.length > 0 ? model : undefined;
+  if (model && typeof model.model === "string" && model.model.length > 0) {
+    return model.model;
+  }
+  return undefined;
+}
+
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+function asDescriptor(value: unknown): SubagentDescriptor | undefined {
+  if (!isSubagentDescriptor(value)) return undefined;
+  return {
+    version: value.version,
+    provider: value.provider,
+    parentSessionId: value.parentSessionId,
+    depth: value.depth,
+    label: value.label,
+    context: value.context,
+    createdAt: value.createdAt,
+  };
+}
+
+function asChildRecord(value: unknown): SubagentChildRecord | undefined {
+  const descriptor = asDescriptor(value);
+  if (!descriptor) return undefined;
+  const childSessionId = nonEmpty((value as Record<string, unknown>).childSessionId);
+  if (!childSessionId) return undefined;
+  return { ...descriptor, childSessionId };
+}
+
+function responseText(response?: LlmResponse): string {
+  const content = response?.message?.content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (block): block is { type?: string; text?: string } =>
+        Boolean(block) && typeof block === "object"
+    )
+    .filter((block) => block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text as string)
+    .join("");
+}
+
+@service("harness-subagents")
+export class SubagentService extends Service {
+  @service("harness-sessions")
+  protected injectedSessions!: SessionLogService;
+
+  @service("harness-agents")
+  protected injectedAgents!: AgentLoopService;
+
+  private sessionsRef?: SessionLogService;
+  private agentsRef?: AgentLoopService;
+  private llmRef?: LlmServiceLike;
+  private maxDepthRef = DEFAULT_MAX_DEPTH;
+  private defaultProviderRef: string = SPAWN_PROVIDER_NAME;
+  private maxStepsRef?: number;
+  private readonly providers = new Map<string, SubagentProvider>();
+  private readonly active = new Map<string, ActiveChild>();
+
+  constructor() {
+    super();
+    this.providers.set(SPAWN_PROVIDER_NAME, new SpawnSubagentProvider());
+    this.providers.set(FORK_PROVIDER_NAME, new ForkSubagentProvider());
+  }
+
+  private get sessionLog(): SessionLogService {
+    return this.sessionsRef ?? this.injectedSessions;
+  }
+
+  private get agentLoop(): AgentLoopService {
+    return this.agentsRef ?? this.injectedAgents;
+  }
+
+  initialize(
+    deps: SubagentDependencies = {},
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    const { log } = this.logCtx(withHarnessContext(args), this.initialize);
+    if (deps.sessions) this.sessionsRef = deps.sessions;
+    if (deps.agents) this.agentsRef = deps.agents;
+    if (deps.llm) this.llmRef = deps.llm;
+    if (deps.maxDepth !== undefined) {
+      this.maxDepthRef = assertDepth(deps.maxDepth, "subagent maxDepth");
+    }
+    if (deps.defaultProvider) {
+      this.defaultProviderRef = this.expectProviderName(
+        deps.defaultProvider
+      ).name;
+    }
+    if (deps.maxSteps !== undefined) {
+      if (!Number.isInteger(deps.maxSteps) || deps.maxSteps < 1) {
+        throw new SubagentError(
+          "subagent maxSteps must be a positive integer",
+          "INVALID_REQUEST"
+        );
+      }
+      this.maxStepsRef = deps.maxSteps;
+    }
+    const disposeTypes = registerSubagentEventTypes();
+    log.info("Initialized subagent seam", {
+      providers: [...this.providers.keys()],
+      maxDepth: this.maxDepthRef,
+      defaultProvider: this.defaultProviderRef,
+    });
+    return () => disposeTypes();
+  }
+
+  get maxDepth(): number {
+    return this.maxDepthRef;
+  }
+
+  get defaultProvider(): string {
+    return this.defaultProviderRef;
+  }
+
+  registerProvider(provider: SubagentProvider): () => void {
+    if (!provider || !nonEmpty(provider.name)) {
+      throw new SubagentError(
+        "A subagent provider requires a non-empty name",
+        "INVALID_REQUEST"
+      );
+    }
+    if (typeof provider.prepare !== "function") {
+      throw new SubagentError(
+        `Subagent provider "${provider.name}" must implement prepare()`,
+        "UNSUPPORTED_CAPABILITY"
+      );
+    }
+    if (this.providers.has(provider.name)) {
+      throw new SubagentError(
+        `A subagent provider named "${provider.name}" is already registered`,
+        "DUPLICATE_PROVIDER"
+      );
+    }
+    this.providers.set(provider.name, provider);
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.providers.get(provider.name) === provider) {
+        this.providers.delete(provider.name);
+      }
+    };
+  }
+
+  listProviders(): SubagentProvider[] {
+    return [...this.providers.values()];
+  }
+
+  providerNames(): string[] {
+    return [...this.providers.keys()];
+  }
+
+  getProvider(name: string): SubagentProvider | undefined {
+    return this.providers.get(name);
+  }
+
+  spawn(
+    request: Omit<SubagentStartRequest, "provider">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentRunResult> {
+    return this.start(
+      { ...request, provider: SPAWN_PROVIDER_NAME },
+      ...args
+    );
+  }
+
+  fork(
+    request: Omit<SubagentStartRequest, "provider">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentRunResult> {
+    return this.start({ ...request, provider: FORK_PROVIDER_NAME }, ...args);
+  }
+
+  async start(
+    request: SubagentStartRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentRunResult> {
+    const { log } = (await this.logCtx(args, "start", true)).for(this.start);
+    const parentSessionId = nonEmpty(request?.parentSessionId);
+    if (!parentSessionId) {
+      throw new SubagentError(
+        "A subagent start requires a parent session id",
+        "INVALID_REQUEST"
+      );
+    }
+    const prompt = nonEmpty(request.prompt);
+    if (!prompt) {
+      throw new SubagentError(
+        "A subagent start requires a non-empty prompt",
+        "INVALID_REQUEST"
+      );
+    }
+    const provider = this.expectProviderName(
+      request.provider ?? this.defaultProviderRef
+    );
+    const maxDepth =
+      request.maxDepth === undefined
+        ? this.maxDepthRef
+        : assertDepth(request.maxDepth, "subagent maxDepth");
+    assertDepth(maxDepth, "subagent maxDepth");
+
+    const parent = await this.sessionLog.getSession(parentSessionId, ...args);
+    const parentDescriptor = await this.descriptorOf(
+      parentSessionId,
+      ...args
+    );
+    const depth = (parentDescriptor?.depth ?? 0) + 1;
+    if (depth > maxDepth) {
+      throw new SubagentError(
+        `delegation depth ${depth} exceeds maxDepth ${maxDepth}`,
+        "INVALID_DEPTH"
+      );
+    }
+
+    const label = nonEmpty(request.label) ?? `subagent ${provider.name}`;
+    const requestedModel = modelIdOf(request.model);
+    const childModel = requestedModel ?? nonEmpty(parent.model);
+    const childSessionId =
+      nonEmpty(request.childSessionId) ??
+      `subagent-${provider.name}-${randomUUID()}`;
+    const createdAt = Date.now();
+    const descriptor: SubagentDescriptor = {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      provider: provider.name,
+      parentSessionId,
+      depth,
+      label,
+      context: provider.context,
+      createdAt,
+    };
+
+    try {
+      await this.sessionLog.createSession(
+        {
+          sessionId: childSessionId,
+          title: label,
+          model: childModel ?? "",
+          status: "active",
+        },
+        ...args
+      );
+      await this.sessionLog.append(
+        childSessionId,
+        SUBAGENT_DESCRIPTOR_EVENT_TYPE,
+        { ...descriptor },
+        ...args
+      );
+      await this.sessionLog.append(
+        parentSessionId,
+        SUBAGENT_CHILD_EVENT_TYPE,
+        { ...descriptor, childSessionId },
+        ...args
+      );
+
+      const parentHistory = provider.inheritsParentContext
+        ? await this.sessionLog.history(parentSessionId, ...args)
+        : [];
+      const prepared = await provider.prepare({
+        parentSessionId,
+        childSessionId,
+        prompt,
+        parentHistory,
+      });
+      for (const seed of prepared.seed ?? []) {
+        await this.sessionLog.append(
+          childSessionId,
+          seed.type,
+          seed.payload,
+          ...args
+        );
+      }
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      throw new SubagentError(
+        `Failed to establish subagent child "${childSessionId}": ${message}`,
+        "CHILD_FAILED"
+      );
+    }
+
+    const controller = new AbortController();
+    const detach = this.linkSignal(request.signal, controller);
+    this.active.set(childSessionId, {
+      controller,
+      parentSessionId,
+      detach,
+    });
+
+    log.info(`Started ${provider.name} subagent child`, {
+      childSessionId,
+      parentSessionId,
+      depth,
+    });
+
+    try {
+      const options: AgentTurnOptions = { signal: controller.signal };
+      if (request.model !== undefined) options.model = request.model;
+      else if (childModel) options.model = childModel;
+      if (this.llmRef) options.llm = this.llmRef;
+      const maxSteps = request.maxSteps ?? this.maxStepsRef;
+      if (maxSteps !== undefined) options.maxSteps = maxSteps;
+      if (request.systemPrompt !== undefined) {
+        options.systemPrompt = request.systemPrompt;
+      }
+      if (request.toolNames !== undefined) options.toolNames = request.toolNames;
+
+      const turn = await this.agentLoop.runTurn(
+        childSessionId,
+        prompt,
+        options,
+        ...args
+      );
+      const content = responseText(turn.response);
+      await this.sessionLog
+        .append(
+          childSessionId,
+          SUBAGENT_END_EVENT_TYPE,
+          {
+            finishReason: turn.finishReason,
+            steps: turn.steps,
+            cancelled: turn.cancelled,
+          },
+          ...args
+        )
+        .catch(() => undefined);
+      log.info(`Settled subagent child "${childSessionId}"`, {
+        finishReason: turn.finishReason,
+        cancelled: turn.cancelled,
+      });
+      return {
+        childSessionId,
+        parentSessionId,
+        provider: provider.name,
+        depth,
+        label,
+        finishReason: turn.finishReason,
+        steps: turn.steps,
+        cancelled: turn.cancelled,
+        content,
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.sessionLog
+        .append(
+          childSessionId,
+          SUBAGENT_END_EVENT_TYPE,
+          {
+            finishReason: "error",
+            steps: 0,
+            cancelled: controller.signal.aborted,
+            error: message,
+          },
+          ...args
+        )
+        .catch(() => undefined);
+      throw new SubagentError(
+        `Subagent child "${childSessionId}" failed: ${message}`,
+        "CHILD_FAILED"
+      );
+    } finally {
+      this.active.delete(childSessionId);
+      detach?.();
+    }
+  }
+
+  async cancel(
+    childSessionId: string,
+    reason?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
+    const id = nonEmpty(childSessionId);
+    if (!id) {
+      throw new SubagentError(
+        "cancel requires a child session id",
+        "INVALID_REQUEST"
+      );
+    }
+    const active = this.active.get(id);
+    if (!active) return false;
+    const detail = nonEmpty(reason) ?? "cancelled through the subagent control surface";
+    active.controller.abort(detail);
+    await this.sessionLog
+      .append(id, SUBAGENT_CANCELLED_EVENT_TYPE, { reason: detail }, ...args)
+      .catch(() => undefined);
+    log.info(`Cancelled subagent child "${id}"`, { reason: detail });
+    return true;
+  }
+
+  isActive(childSessionId: string): boolean {
+    return this.active.has(childSessionId);
+  }
+
+  activeChildIds(): string[] {
+    return [...this.active.keys()];
+  }
+
+  async childrenOf(
+    parentSessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentChildRecord[]> {
+    const id = nonEmpty(parentSessionId);
+    if (!id) {
+      throw new SubagentError(
+        "childrenOf requires a parent session id",
+        "INVALID_REQUEST"
+      );
+    }
+    const events = await this.sessionLog.history(id, ...args);
+    return events
+      .filter((event) => event.type === SUBAGENT_CHILD_EVENT_TYPE)
+      .map((event) => asChildRecord(event.payload))
+      .filter((record): record is SubagentChildRecord => record !== undefined);
+  }
+
+  async descriptorOf(
+    childSessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentDescriptor | undefined> {
+    const id = nonEmpty(childSessionId);
+    if (!id) {
+      throw new SubagentError(
+        "descriptorOf requires a child session id",
+        "INVALID_REQUEST"
+      );
+    }
+    const events = await this.sessionLog.history(id, ...args);
+    const event = events.find(
+      (candidate) => candidate.type === SUBAGENT_DESCRIPTOR_EVENT_TYPE
+    );
+    return event ? asDescriptor(event.payload) : undefined;
+  }
+
+  async depthOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number> {
+    const descriptor = await this.descriptorOf(sessionId, ...args);
+    return descriptor?.depth ?? 0;
+  }
+
+  private expectProviderName(name: string): SubagentProvider {
+    const provider = this.providers.get(name);
+    if (!provider) {
+      throw new SubagentError(
+        `No subagent provider registered for "${name}"`,
+        "NO_PROVIDER"
+      );
+    }
+    return provider;
+  }
+
+  private linkSignal(
+    signal: AbortSignal | undefined,
+    controller: AbortController
+  ): (() => void) | undefined {
+    if (!signal) return undefined;
+    const forward = () => controller.abort(signal.reason);
+    if (signal.aborted) {
+      forward();
+      return undefined;
+    }
+    signal.addEventListener("abort", forward, { once: true });
+    return () => signal.removeEventListener("abort", forward);
+  }
+}

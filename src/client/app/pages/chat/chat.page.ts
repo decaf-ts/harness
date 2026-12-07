@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
+import { AgentTranslateFallbackPipe } from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
 import {
   AgentChatComponent,
@@ -15,6 +16,20 @@ import { AtFileComposerComponent } from "@decaf-ts/for-angular/files";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
+import {
+  ChatSkillsBarComponent,
+  type HarnessSkillOption,
+} from "./skills-bar/skills-bar.component";
+import { HarnessSessionPanelComponent } from "./session-panel/session-panel.component";
+import { HarnessChatSidebarComponent } from "./sidebar/sidebar.component";
+import { HarnessWorkflowPanelComponent } from "./workflow/workflow-panel.component";
+import { HarnessComposerAttachmentsComponent } from "./composer/composer-attachments.component";
+import { HarnessDeliverableListComponent } from "./composer/deliverable-list.component";
+import type { HarnessComposerAttachment } from "./composer/composer-attachments";
+import {
+  WORKSPACE_FILE_DRAG_MIME,
+  parseFileDragPayload,
+} from "./sidebar/workspace-path";
 
 /**
  * @description Conversation route of the harness client
@@ -35,7 +50,14 @@ import { asError } from "../../utils/errors";
     AtFileComposerComponent,
     ChatAttachmentInputComponent,
     DecafTranslatePipe,
+    AgentTranslateFallbackPipe,
     DecafSlotComponent,
+    ChatSkillsBarComponent,
+    HarnessSessionPanelComponent,
+    HarnessChatSidebarComponent,
+    HarnessWorkflowPanelComponent,
+    HarnessComposerAttachmentsComponent,
+    HarnessDeliverableListComponent,
   ],
   standalone: true,
 })
@@ -119,6 +141,19 @@ export class ChatPage implements OnInit {
   readonly filesSurface = signal<boolean | null>(null);
 
   /**
+   * @description Skills offered by the chat skills bar
+   * @summary Loaded from `GET /skills`; empty until the catalog resolves or
+   * when no provider contributed skills. The bar inserts `/name ` into the
+   * composer draft so a user can invoke the same skill the model can.
+   * @type {Signal<HarnessSkillOption[]>}
+   */
+  readonly skills = signal<HarnessSkillOption[]>([]);
+
+  readonly sidebarOpen = signal(false);
+
+  readonly fileDropActive = signal(false);
+
+  /**
    * @description Angular lifecycle hook that binds the page to the route
    * @summary Subscribes to the route parameter map; loads the named session when
    * a `sessionId` is present, otherwise creates a new session and replaces the
@@ -138,17 +173,44 @@ export class ChatPage implements OnInit {
       }
     });
     void this.detectFilesSurface();
+    void this.loadSkills();
   }
 
   /**
    * @description Send a composer message through the agent chat
-   * @summary No-op when the child chat is not available yet.
+   * @summary Forwards the composed message to the child chat; the child reads the
+   * attachment rail's ready items (mirrored by {@link onAttachmentsReady}) and
+   * attaches them to the outgoing user message.
    * @param {string} message - the user message to send.
    * @returns {void}
    * @method
    */
   send(message: string): void {
     void this.chat()?.send(message);
+  }
+
+  /**
+   * @description Mirror the attachment rail's ready items into the agent chat
+   * @summary The mounted `ngx-harness-composer-attachments` rail owns upload and
+   * validation; once an item is ready it is staged on the child chat so the next
+   * send carries the attachment metadata into the transcript. An empty ready set
+   * clears the staged attachments (for example after removing the last card).
+   * @param {HarnessComposerAttachment[]} items - the rail's ready attachments.
+   * @returns {void}
+   * @method
+   */
+  onAttachmentsReady(items: HarnessComposerAttachment[]): void {
+    const chat = this.chat();
+    if (!chat) return;
+    chat.attachments.set(
+      items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        mime: item.mime,
+        size: item.size,
+        ...(item.url ? { url: item.url } : {}),
+      })),
+    );
   }
 
   /**
@@ -172,6 +234,79 @@ export class ChatPage implements OnInit {
    */
   onFilesSelected(files: File[]): void {
     this.chat()?.onFilesSelected(files);
+  }
+
+  /**
+   * @description Insert a `/skill` reference into the composer draft
+   * @summary Appends the skill token to the current draft, separated from any
+   * existing text, then focuses the composer through the chat service so the
+   * user can keep typing. No-op when the chat is not available yet.
+   * @param {string} name - the skill name without the leading slash.
+   * @returns {void}
+   * @method
+   */
+  insertSkill(name: string): void {
+    const chat = this.chat();
+    if (!chat) return;
+    const draft = chat.draft() ?? "";
+    const separator = draft.length > 0 && !draft.endsWith(" ") ? " " : "";
+    chat.onDraftInput(`${draft}${separator}/${name} `);
+  }
+
+  toggleSidebar(): void {
+    this.sidebarOpen.update((value) => !value);
+  }
+
+  closeSidebar(): void {
+    this.sidebarOpen.set(false);
+  }
+
+  insertFileMention(token: string): void {
+    const chat = this.chat();
+    if (!chat) return;
+    const draft = chat.draft() ?? "";
+    const separator = draft.length > 0 && !draft.endsWith(" ") ? " " : "";
+    chat.onDraftInput(`${draft}${separator}${token}`);
+  }
+
+  onComposerDragOver(event: DragEvent): void {
+    const types = event.dataTransfer?.types ?? [];
+    if (!Array.from(types).includes(WORKSPACE_FILE_DRAG_MIME)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    this.fileDropActive.set(true);
+  }
+
+  onComposerDragLeave(event: DragEvent): void {
+    const related = (event as DragEvent & { relatedTarget?: EventTarget | null }).relatedTarget;
+    const current = event.currentTarget as Node | null;
+    if (related && current && current.contains(related as Node)) return;
+    this.fileDropActive.set(false);
+  }
+
+  onComposerDrop(event: DragEvent): void {
+    const raw = event.dataTransfer?.getData(WORKSPACE_FILE_DRAG_MIME) ?? "";
+    if (raw.length === 0) return;
+    const payload = parseFileDragPayload(raw, undefined);
+    this.fileDropActive.set(false);
+    if (!payload) return;
+    event.preventDefault();
+    this.insertFileMention(`@${payload.path} `);
+  }
+
+  private async loadSkills(): Promise<void> {
+    try {
+      const skills = await this.api.skills();
+      this.skills.set(
+        skills.map((skill) => ({
+          name: skill.name,
+          description: skill.description,
+          source: skill.source,
+        })),
+      );
+    } catch (error) {
+      this.log.error("Failed to load the harness skill catalog", asError(error));
+    }
   }
 
   private async detectFilesSurface(): Promise<void> {

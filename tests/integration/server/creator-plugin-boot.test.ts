@@ -26,14 +26,16 @@ process.env.HARNESS__HOME = harnessHome;
 jest.setTimeout(60000);
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
-const CREATOR_FULL_PLUGIN = "@decaf-ts/harness-creator-full";
 const CREATOR_PLUGIN_DIRECTORY = join(
   process.cwd(),
   "node_modules",
   "@decaf-ts",
   "harness-creator"
 );
-const CREATOR_FULL_DIRECTORY = join(process.cwd(), "plugins", "creator-full");
+const CREATOR_PACKAGE_ROOT = join(process.cwd(), "plugins", "creator");
+const CREATOR_SKILLS_DIRECTORY = join(CREATOR_PACKAGE_ROOT, "skills", "creator");
+const DECAF_SKILL_COUNT = 118;
+const CREATOR_WITH_AI_ENABLED_ENV = "CREATOR__WITH_AI__ENABLED";
 
 const CREATOR_SKILLS = [
   "creator-mode",
@@ -43,22 +45,105 @@ const CREATOR_SKILLS = [
   "harness-ui-contrib",
 ].sort();
 
+const REMOVED_SKILLS = ["make-bot-ui", "agent-browser", "harness-plugin-creator"];
+
 interface LibSkillService {
   catalog(): Promise<Array<{ name: string; source?: string }>>;
   load(name: string): Promise<{ name: string; content: string } | undefined>;
+}
+
+interface RecordedProvider {
+  name: string;
+  discover(): Promise<Array<{ name: string; rank?: number }>>;
+}
+
+type DecryptedTree = Map<string, string>;
+
+interface CreatorBundleModule {
+  createCreatorBundle(options?: {
+    creatorSkillsRoot?: string;
+    contentRoot?: string;
+    environment?: NodeJS.ProcessEnv;
+    decryptTree?: (
+      contentRoot: string,
+      key: string
+    ) => Promise<DecryptedTree>;
+  }): {
+    name: string;
+    register(context: Record<string, any>): void | Promise<void>;
+  };
+}
+
+function makeDecafTree(count = DECAF_SKILL_COUNT): DecryptedTree {
+  const tree: DecryptedTree = new Map();
+  for (let index = 0; index < count; index += 1) {
+    const name = `decaf-skill-${index}`;
+    tree.set(
+      `${name}/SKILL.md`,
+      [
+        "---",
+        `name: ${name}`,
+        `description: synthetic ${name}`,
+        "---",
+        "",
+        `Body ${name}`,
+        "",
+      ].join("\n")
+    );
+  }
+  return tree;
+}
+
+async function resetCreatorUnlock(): Promise<void> {
+  const [{ Service }, unlockModule] = await Promise.all([
+    import("../../../node_modules/@decaf-ts/core/lib/esm/index"),
+    import(
+      "../../../plugins/creator/dist/backend/unlock/CreatorUnlockService.js"
+    ),
+  ]);
+  Service.get<{ lock(): unknown }>(
+    unlockModule.CREATOR_UNLOCK_SERVICE_KEY
+  ).lock();
 }
 
 async function libSkills(): Promise<LibSkillService> {
   return libService<LibSkillService>("harness-skills");
 }
 
-describe("harness server integration: creator plugin boot and lean fallback", () => {
+async function loadCreatorBundleModule(): Promise<CreatorBundleModule> {
+  return (await import(
+    "../../../plugins/creator/dist/backend/bundle.js"
+  )) as unknown as CreatorBundleModule;
+}
+
+function createMockContext(providers: RecordedProvider[]) {
+  return {
+    plugin: { directory: CREATOR_PACKAGE_ROOT },
+    effect<T extends () => void>(disposer: T): T {
+      return disposer;
+    },
+    registerSkillProvider(provider: RecordedProvider): () => void {
+      providers.push(provider);
+      return () => {
+        const index = providers.indexOf(provider);
+        if (index >= 0) providers.splice(index, 1);
+      };
+    },
+    registerTheme(): () => void {
+      return () => undefined;
+    },
+  };
+}
+
+describe("harness server integration: creator plugin boot and gated decaf subset", () => {
   const reporter = installReporter("integration-server-creator-plugin-boot");
+  const previousWithAiEnabled = process.env[CREATOR_WITH_AI_ENABLED_ENV];
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
 
   beforeAll(async () => {
+    process.env[CREATOR_WITH_AI_ENABLED_ENV] = "true";
     server = await bootHarnessFromLib({
-      persistence: { adapter: "ram", alias: "saa-2320-creator-boot" },
+      persistence: { adapter: "ram", alias: "saa-2461-creator-boot" },
       port: 0,
       host: "127.0.0.1",
       patchPath: false,
@@ -71,6 +156,11 @@ describe("harness server integration: creator plugin boot and lean fallback", ()
     await server?.close();
     await removeDir(workspaceRoot);
     await removeDir(harnessHome);
+    if (previousWithAiEnabled === undefined) {
+      delete process.env[CREATOR_WITH_AI_ENABLED_ENV];
+    } else {
+      process.env[CREATOR_WITH_AI_ENABLED_ENV] = previousWithAiEnabled;
+    }
   });
 
   void itReportsOnFailure(
@@ -109,7 +199,7 @@ describe("harness server integration: creator plugin boot and lean fallback", ()
   );
 
   void itReportsOnFailure(
-    "STEP 2 - creator enabled: exactly the five creator skills register and creator-full stays absent",
+    "STEP 2 - creator enabled: exactly the five first-party creator skills register and the decaf subset stays locked",
     async () => {
       const report = newReport();
 
@@ -153,76 +243,109 @@ describe("harness server integration: creator plugin boot and lean fallback", ()
         );
       }
 
-      const fullStatus = (await server.loader.status()).find(
-        (entry) => entry.name === CREATOR_FULL_PLUGIN
-      );
-      report.assertToBe(false, fullStatus?.enabled, "creator-full absent");
       report.assertToBe(
         false,
-        names.some((name) =>
-          ["make-bot-ui", "agent-browser"].includes(name)
-        ),
+        names.some((name) => REMOVED_SKILLS.includes(name)),
         "removed skills stay gone"
       );
 
       await submitReport(reporter, report, {
         status: 200,
-        data: { activated, fullStatus, catalog: names },
+        data: { activated, catalog: names },
       });
     }
   );
 
   void itReportsOnFailure(
-    "STEP 3 - creator-full with a missing skills/decaf root falls back to the lean five skills without throwing (bundle-level mock context)",
+    "STEP 3 - bundle-level mock context: an explicit decaf content root registers five creator plus 118 decaf providers without throwing",
     async () => {
       const report = newReport();
+      const module = await loadCreatorBundleModule();
+      await resetCreatorUnlock();
+      const providers: RecordedProvider[] = [];
+      const context = createMockContext(providers);
 
-      const module = (await import(
-        "../../../plugins/creator-full/dist/backend/bundle.js"
-      )) as unknown as {
-        createCreatorFullBundle(options?: {
-          creatorSkillsRoot?: string;
-          decafSkillsRoot?: string;
-        }): {
-          register(context: Record<string, any>): void;
-        };
-      };
+      const testKey = `SENTINEL_STEP3_${Date.now()}`;
+      let thrown: unknown;
+      try {
+        await module
+          .createCreatorBundle({
+            creatorSkillsRoot: CREATOR_SKILLS_DIRECTORY,
+            contentRoot: join(CREATOR_PACKAGE_ROOT, "content", "decaf"),
+            environment: { CREATOR__WITH_AI__KEY: testKey },
+            decryptTree: async (_contentRoot, key) => {
+              if (key !== testKey) throw new Error("cannot decrypt");
+              return makeDecafTree();
+            },
+          })
+          .register(context);
+      } catch (error: unknown) {
+        thrown = error;
+      }
 
-      const providers: Array<{
-        name: string;
-        discover(): Promise<Array<{ name: string }>>;
-      }> = [];
-      const context = {
-        plugin: { directory: CREATOR_FULL_DIRECTORY },
-        effect<T extends () => void>(disposer: T): T {
-          return disposer;
+      report.assertToBe(undefined, thrown, "register does not throw");
+      report.assertToBe(2, providers.length, "two providers register");
+      report.assertToEqual(
+        ["harness-creator", "harness-creator-decaf"],
+        providers.map((provider) => provider.name).sort(),
+        "creator and decaf provider names"
+      );
+
+      const creator = providers.find(
+        (provider) => provider.name === "harness-creator"
+      );
+      const decaf = providers.find(
+        (provider) => provider.name === "harness-creator-decaf"
+      );
+      report.assertToBeDefined(creator, "creator provider present");
+      report.assertToBeDefined(decaf, "decaf provider present");
+
+      const creatorCandidates = (await creator!.discover()) ?? [];
+      const decafCandidates = (await decaf!.discover()) ?? [];
+
+      report.assertToBe(5, creatorCandidates.length, "creator catalog count");
+      report.assertToEqual(
+        CREATOR_SKILLS,
+        creatorCandidates.map((candidate) => candidate.name).sort(),
+        "creator skill names"
+      );
+      report.assertToBe(
+        DECAF_SKILL_COUNT,
+        decafCandidates.length,
+        "decaf catalog count"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: {
+          providers: providers.map((provider) => provider.name),
+          creator: creatorCandidates.length,
+          decaf: decafCandidates.length,
         },
-        registerSkillProvider(provider: (typeof providers)[number]): () => void {
-          providers.push(provider);
-          return () => {
-            const index = providers.indexOf(provider);
-            if (index >= 0) providers.splice(index, 1);
-          };
-        },
-        registerTheme(): () => void {
-          return () => undefined;
-        },
-      };
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 4 - bundle-level mock context: a missing decaf root keeps only the five creator skills without throwing",
+    async () => {
+      const report = newReport();
+      const module = await loadCreatorBundleModule();
+      await resetCreatorUnlock();
+      const providers: RecordedProvider[] = [];
+      const context = createMockContext(providers);
 
       let thrown: unknown;
       try {
-        module
-          .createCreatorFullBundle({
-            creatorSkillsRoot: join(
-              CREATOR_FULL_DIRECTORY,
-              "skills",
-              "creator"
-            ),
-            decafSkillsRoot: join(
-              CREATOR_FULL_DIRECTORY,
+        await module
+          .createCreatorBundle({
+            creatorSkillsRoot: CREATOR_SKILLS_DIRECTORY,
+            contentRoot: join(
+              CREATOR_PACKAGE_ROOT,
               "skills",
               "decaf-does-not-exist"
             ),
+            environment: {},
           })
           .register(context);
       } catch (error: unknown) {
@@ -231,26 +354,30 @@ describe("harness server integration: creator plugin boot and lean fallback", ()
 
       report.assertToBe(undefined, thrown, "register does not throw");
       report.assertToBe(1, providers.length, "only one provider registers");
-      report.assertToBe("harness-creator", providers[0]?.name, "lean provider name");
+      report.assertToBe(
+        "harness-creator",
+        providers[0]?.name,
+        "creator provider name"
+      );
       report.assertToBe(
         false,
         providers.some((provider) => provider.name === "harness-creator-decaf"),
         "decaf provider absent"
       );
 
-      const candidates = await providers[0]?.discover();
-      report.assertToBe(5, candidates?.length, "lean five-skill catalog");
+      const candidates = (await providers[0]?.discover()) ?? [];
+      report.assertToBe(5, candidates.length, "creator five-skill catalog");
       report.assertToEqual(
         CREATOR_SKILLS,
-        (candidates ?? []).map((candidate) => candidate.name).sort(),
-        "lean skill names"
+        candidates.map((candidate) => candidate.name).sort(),
+        "creator skill names"
       );
 
       await submitReport(reporter, report, {
         status: 200,
         data: {
           providers: providers.map((provider) => provider.name),
-          candidates: (candidates ?? []).map((candidate) => candidate.name),
+          candidates: candidates.map((candidate) => candidate.name),
         },
       });
     }

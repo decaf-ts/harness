@@ -82,6 +82,7 @@ export const DEFAULT_IGNORE_DIRS = [
   ".vs",
   ".vscode",
   ".fleet",
+  ".harness",
   ".history",
   ".metadata",
   ".settings",

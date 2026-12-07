@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { it, itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   SkillError,
   SkillRegistryService,
@@ -17,8 +17,20 @@ import {
   sleep,
   submitReport,
   tempDir,
-  waitFor,
+  waitForFsWatch,
+  waitForWatchedChange,
 } from "./support";
+
+/**
+ * Worst-case wall clock for STEP 5's real `fs.watch` assertions:
+ * `waitForFsWatch` allows 15 s to acquire the kernel watcher, then each of the
+ * added/edited reloads allows 10 s inside `waitForWatchedChange`, plus the
+ * registration settle. Jest's 5 s default fires before those bounded helper
+ * budgets can surface their descriptive failures under load, so the step
+ * timeout is sized to them (with slack) rather than masking a hang: the helpers
+ * still fail the step at their own budget with an explicit message.
+ */
+const FS_WATCH_STEP_TIMEOUT_MS = 45_000;
 
 interface SkillFileOptions {
   name?: string;
@@ -280,10 +292,11 @@ describe("SkillRegistryService and SkillFsProvider over real skill roots", () =>
     }
   );
 
-  void itReportsOnFailure(
+  void it.report(
     "STEP 5 - a real fs.watch reload reflects an added and edited SKILL.md without re-registering the provider",
     async () => {
       const report = newReport();
+      await waitForFsWatch([projectRoot, customRoot, userRoot]);
       const provider = new SkillFsProvider({
         projectRoots: [projectRoot],
         customRoots: [customRoot],
@@ -302,12 +315,14 @@ describe("SkillRegistryService and SkillFsProvider over real skill roots", () =>
         body: "WATCH BODY ONE",
       });
 
-      const added = await waitFor(
+      const added = await waitForWatchedChange(
         () => service.catalog(),
-        (catalog) =>
-          catalog.some((skill) => skill.name === "watched-skill"),
-        4000,
-        30
+        (catalog) => catalog.some((skill) => skill.name === "watched-skill"),
+        () =>
+          writeSkill(projectRoot, "watched-skill", {
+            description: "first version",
+            body: "WATCH BODY ONE",
+          })
       );
       const addedSkill = findSkill(added, "watched-skill");
       report.assertToBe("first version", addedSkill?.description, "added version");
@@ -318,12 +333,15 @@ describe("SkillRegistryService and SkillFsProvider over real skill roots", () =>
         body: "WATCH BODY TWO",
       });
 
-      const edited = await waitFor(
+      const edited = await waitForWatchedChange(
         () => service.catalog(),
         (catalog) =>
           findSkill(catalog, "watched-skill")?.description === "second version",
-        4000,
-        30
+        () =>
+          writeSkill(projectRoot, "watched-skill", {
+            description: "second version",
+            body: "WATCH BODY TWO",
+          })
       );
       const editedSkill = findSkill(edited, "watched-skill");
       report.assertToBe(
@@ -339,6 +357,7 @@ describe("SkillRegistryService and SkillFsProvider over real skill roots", () =>
         status: 200,
         data: { edited },
       });
-    }
+    },
+    { timeout: FS_WATCH_STEP_TIMEOUT_MS }
   );
 });

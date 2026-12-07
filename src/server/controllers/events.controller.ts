@@ -1,9 +1,31 @@
 import "reflect-metadata";
 import { Controller, Query, Sse } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
-import { DecafRequestContext } from "@decaf-ts/for-nest";
-import type { Observable } from "rxjs";
+import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
+import { Observable } from "rxjs";
+import { filter, map } from "rxjs/operators";
 import { SseBridgeService } from "../events/sse";
+import { HarnessJobService } from "../../core/tools/builtin/job.service";
+import { EventBus } from "../../core/events/EventBus";
+import {
+  jobEventOwner,
+  toJobSseFrame,
+} from "../../core/events/job-events";
+import {
+  INTERACTION_LIVE_CHANNEL,
+  toInteractionSseFrame,
+  type InteractionLiveFrame,
+} from "../../core/events/interaction-events";
+
+function interactionStream(
+  bus: EventBus,
+  sessionId?: string
+): Observable<MessageEvent> {
+  return bus.observable<InteractionLiveFrame>(INTERACTION_LIVE_CHANNEL).pipe(
+    filter((frame) => !sessionId || frame.sessionId === sessionId),
+    map((frame) => toInteractionSseFrame(frame))
+  );
+}
 
 /**
  * @description SSE surface mounted under `/sse`
@@ -18,7 +40,9 @@ import { SseBridgeService } from "../events/sse";
 export class SseController {
   constructor(
     private readonly context: DecafRequestContext,
-    private readonly bridge: SseBridgeService
+    private readonly bridge: SseBridgeService,
+    @Service("harness-event-bus")
+    private readonly bus: EventBus
   ) {}
 
   /**
@@ -47,6 +71,13 @@ export class SseController {
   catalog(): Observable<MessageEvent> {
     return this.bridge.catalogStream(this.context);
   }
+
+  @Sse("interactions/stream")
+  interactions(
+    @Query("sessionId") sessionId?: string
+  ): Observable<MessageEvent> {
+    return interactionStream(this.bus, sessionId);
+  }
 }
 
 /**
@@ -60,7 +91,9 @@ export class SseController {
 export class RootSseController {
   constructor(
     private readonly context: DecafRequestContext,
-    private readonly bridge: SseBridgeService
+    private readonly bridge: SseBridgeService,
+    @Service("harness-event-bus")
+    private readonly bus: EventBus
   ) {}
 
   /**
@@ -77,5 +110,49 @@ export class RootSseController {
     @Query("sessionId") sessionId?: string
   ): Observable<MessageEvent> {
     return this.bridge.stream(sessionId, this.context);
+  }
+
+  @Sse("interactions/stream")
+  interactions(
+    @Query("sessionId") sessionId?: string
+  ): Observable<MessageEvent> {
+    return interactionStream(this.bus, sessionId);
+  }
+}
+
+@Controller("sse")
+export class JobSseController {
+  constructor(
+    @Service("harness-jobs") protected readonly jobs: HarnessJobService
+  ) {}
+
+  @Sse("jobs/stream")
+  stream(@Query("sessionId") sessionId?: string): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) => {
+      let dispose: (() => void) | undefined;
+      let closed = false;
+      this.jobs
+        .subscribe({ owners: "all" }, (event) => {
+          const owner = jobEventOwner(event);
+          if (
+            sessionId !== undefined &&
+            owner !== undefined &&
+            owner !== sessionId
+          ) {
+            return;
+          }
+          const frame = toJobSseFrame(event);
+          subscriber.next({ type: frame.type, data: frame.data });
+        })
+        .then((disposeFn) => {
+          if (closed) disposeFn();
+          else dispose = disposeFn;
+        })
+        .catch((error: unknown) => subscriber.error(error));
+      return () => {
+        closed = true;
+        dispose?.();
+      };
+    });
   }
 }

@@ -1,9 +1,0 @@
-node_modules/
-dist/
-coverage/
-*.tsbuildinfo
-
-# Materialized from the encrypted with-ai tarball; never commit plaintext.
-skills/decaf/
-tools/.vendor/
-tools/.decrypted/

@@ -1,0 +1,62 @@
+@let win = trajectoryWindow();
+
+<div class="harness-trajectory">
+  <div class="harness-trajectory__head">
+    <h3 class="harness-trajectory__title">
+      {{ 'harness.sessionPanel.trajectory' | translateFallback: 'Trajectory' }}
+    </h3>
+    <span class="harness-trajectory__count">{{ rows().length }}</span>
+    @if (!atBottom()) {
+      <button type="button" class="harness-trajectory__follow" (click)="scrollToBottom()">
+        {{ 'harness.sessionPanel.follow' | translateFallback: 'Latest' }}
+      </button>
+    }
+  </div>
+
+  @if (loading() && rows().length === 0) {
+    <p class="harness-trajectory__placeholder" role="status">
+      {{ 'harness.sessionPanel.loading' | translateFallback: 'Loading activity…' }}
+    </p>
+  } @else if (rows().length === 0) {
+    <p class="harness-trajectory__placeholder">
+      {{ 'harness.sessionPanel.empty' | translateFallback: 'No activity yet' }}
+    </p>
+  } @else {
+    <div
+      #ledger
+      class="harness-trajectory__ledger"
+      tabindex="0"
+      (scroll)="onScroll($event)"
+      [attr.aria-label]="'harness.sessionPanel.trajectory' | translateFallback: 'Trajectory'"
+    >
+      <div class="harness-trajectory__spacer" [style.height.px]="win.offsetTop" aria-hidden="true"></div>
+      @for (row of win.rows; track row.key) {
+        <div
+          class="harness-trajectory__row"
+          [attr.data-kind]="row.kind"
+          [attr.data-status]="row.status ?? ''"
+          [style.height.px]="rowHeight"
+        >
+          <span class="harness-trajectory__row-kind">
+            {{ kindLabelKey(row.kind) | translateFallback: kindLabelFallback(row.kind) }}
+          </span>
+          <span class="harness-trajectory__row-main">
+            <span class="harness-trajectory__row-title">{{ row.title }}</span>
+            @if (row.detail) {
+              <span class="harness-trajectory__row-detail">{{ row.detail }}</span>
+            }
+          </span>
+          @if (row.durationMs !== undefined) {
+            <span class="harness-trajectory__row-duration">{{ formatMs(row.durationMs) }}</span>
+          }
+          <span
+            class="harness-trajectory__row-state"
+            [attr.data-status]="row.status ?? ''"
+            aria-hidden="true"
+          ></span>
+        </div>
+      }
+      <div class="harness-trajectory__spacer" [style.height.px]="win.offsetBottom" aria-hidden="true"></div>
+    </div>
+  }
+</div>

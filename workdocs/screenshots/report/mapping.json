@@ -23,7 +23,15 @@
       },
       {
         "number": 5,
+        "key": "harness.theme.system"
+      },
+      {
+        "number": 6,
         "key": "harness.language.toggle"
+      },
+      {
+        "number": 7,
+        "key": "harness.skills.title"
       }
     ],
     "captures": [
@@ -50,7 +58,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       },
@@ -77,7 +93,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       }
@@ -107,7 +131,15 @@
       },
       {
         "number": 5,
+        "key": "harness.theme.system"
+      },
+      {
+        "number": 6,
         "key": "harness.language.toggle"
+      },
+      {
+        "number": 7,
+        "key": "harness.skills.title"
       }
     ],
     "captures": [
@@ -134,7 +166,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       },
@@ -161,7 +201,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       }
@@ -191,7 +239,15 @@
       },
       {
         "number": 5,
+        "key": "harness.theme.system"
+      },
+      {
+        "number": 6,
         "key": "harness.language.toggle"
+      },
+      {
+        "number": 7,
+        "key": "harness.skills.title"
       }
     ],
     "captures": [
@@ -218,7 +274,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       },
@@ -245,7 +309,15 @@
           },
           {
             "number": 5,
+            "key": "harness.theme.system"
+          },
+          {
+            "number": 6,
             "key": "harness.language.toggle"
+          },
+          {
+            "number": 7,
+            "key": "harness.skills.title"
           }
         ]
       }
@@ -275,58 +347,98 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.settings.model.label"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.settings.model.label"
+        "key": "harness.settings.sections.models"
       },
       {
         "number": 8,
-        "key": "harness.settings.guard.label"
+        "key": "harness.settings.model.help"
       },
       {
         "number": 9,
-        "key": "harness.settings.guard.label"
+        "key": "harness.settings.currentModel"
       },
       {
         "number": 10,
-        "key": "harness.settings.theme.label"
+        "key": "harness.settings.sections.account"
       },
       {
         "number": 11,
-        "key": "harness.settings.theme.label"
+        "key": "harness.settings.account.help"
       },
       {
         "number": 12,
-        "key": "harness.settings.language.label"
+        "key": "harness.settings.account.name"
       },
       {
         "number": 13,
-        "key": "harness.settings.language.label"
+        "key": "harness.settings.account.local"
       },
       {
         "number": 14,
-        "key": "harness.settings.selfUpdate.label"
+        "key": "harness.settings.account.provider"
       },
       {
         "number": 15,
-        "key": "harness.settings.selfUpdate.label"
+        "key": "harness.settings.model.label"
       },
       {
         "number": 16,
-        "key": "harness.settings.updatedAt.label"
+        "key": "harness.settings.account.auth"
       },
       {
         "number": 17,
-        "key": "harness.settings.updatedAt.label"
+        "key": "harness.settings.account.noAuth"
       },
       {
         "number": 18,
+        "key": "harness.settings.updatedAt.label"
+      },
+      {
+        "number": 19,
+        "key": "harness.settings.sections.secrets"
+      },
+      {
+        "number": 20,
+        "key": "harness.settings.secrets.note"
+      },
+      {
+        "number": 21,
+        "key": "harness.settings.secrets.empty"
+      },
+      {
+        "number": 22,
+        "key": "harness.settings.sections.general"
+      },
+      {
+        "number": 23,
+        "key": "harness.settings.guard.label"
+      },
+      {
+        "number": 24,
+        "key": "harness.settings.theme.label"
+      },
+      {
+        "number": 25,
+        "key": "harness.settings.language.label"
+      },
+      {
+        "number": 26,
+        "key": "harness.settings.selfUpdate.label"
+      },
+      {
+        "number": 27,
+        "key": "harness.settings.cancel"
+      },
+      {
+        "number": 28,
         "key": "harness.settings.save"
       }
     ],
@@ -354,58 +466,98 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.model.label"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.model.label"
+            "key": "harness.settings.sections.models"
           },
           {
             "number": 8,
-            "key": "harness.settings.guard.label"
+            "key": "harness.settings.model.help"
           },
           {
             "number": 9,
-            "key": "harness.settings.guard.label"
+            "key": "harness.settings.currentModel"
           },
           {
             "number": 10,
-            "key": "harness.settings.theme.label"
+            "key": "harness.settings.sections.account"
           },
           {
             "number": 11,
-            "key": "harness.settings.theme.label"
+            "key": "harness.settings.account.help"
           },
           {
             "number": 12,
-            "key": "harness.settings.language.label"
+            "key": "harness.settings.account.name"
           },
           {
             "number": 13,
-            "key": "harness.settings.language.label"
+            "key": "harness.settings.account.local"
           },
           {
             "number": 14,
-            "key": "harness.settings.selfUpdate.label"
+            "key": "harness.settings.account.provider"
           },
           {
             "number": 15,
-            "key": "harness.settings.selfUpdate.label"
+            "key": "harness.settings.model.label"
           },
           {
             "number": 16,
-            "key": "harness.settings.updatedAt.label"
+            "key": "harness.settings.account.auth"
           },
           {
             "number": 17,
-            "key": "harness.settings.updatedAt.label"
+            "key": "harness.settings.account.noAuth"
           },
           {
             "number": 18,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 19,
+            "key": "harness.settings.sections.secrets"
+          },
+          {
+            "number": 20,
+            "key": "harness.settings.secrets.note"
+          },
+          {
+            "number": 21,
+            "key": "harness.settings.secrets.empty"
+          },
+          {
+            "number": 22,
+            "key": "harness.settings.sections.general"
+          },
+          {
+            "number": 23,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 24,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 25,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 26,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 27,
+            "key": "harness.settings.cancel"
+          },
+          {
+            "number": 28,
             "key": "harness.settings.save"
           }
         ]
@@ -433,58 +585,98 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.model.label"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.model.label"
+            "key": "harness.settings.sections.models"
           },
           {
             "number": 8,
-            "key": "harness.settings.guard.label"
+            "key": "harness.settings.model.help"
           },
           {
             "number": 9,
-            "key": "harness.settings.guard.label"
+            "key": "harness.settings.currentModel"
           },
           {
             "number": 10,
-            "key": "harness.settings.theme.label"
+            "key": "harness.settings.sections.account"
           },
           {
             "number": 11,
-            "key": "harness.settings.theme.label"
+            "key": "harness.settings.account.help"
           },
           {
             "number": 12,
-            "key": "harness.settings.language.label"
+            "key": "harness.settings.account.name"
           },
           {
             "number": 13,
-            "key": "harness.settings.language.label"
+            "key": "harness.settings.account.local"
           },
           {
             "number": 14,
-            "key": "harness.settings.selfUpdate.label"
+            "key": "harness.settings.account.provider"
           },
           {
             "number": 15,
-            "key": "harness.settings.selfUpdate.label"
+            "key": "harness.settings.model.label"
           },
           {
             "number": 16,
-            "key": "harness.settings.updatedAt.label"
+            "key": "harness.settings.account.auth"
           },
           {
             "number": 17,
-            "key": "harness.settings.updatedAt.label"
+            "key": "harness.settings.account.noAuth"
           },
           {
             "number": 18,
+            "key": "harness.settings.updatedAt.label"
+          },
+          {
+            "number": 19,
+            "key": "harness.settings.sections.secrets"
+          },
+          {
+            "number": 20,
+            "key": "harness.settings.secrets.note"
+          },
+          {
+            "number": 21,
+            "key": "harness.settings.secrets.empty"
+          },
+          {
+            "number": 22,
+            "key": "harness.settings.sections.general"
+          },
+          {
+            "number": 23,
+            "key": "harness.settings.guard.label"
+          },
+          {
+            "number": 24,
+            "key": "harness.settings.theme.label"
+          },
+          {
+            "number": 25,
+            "key": "harness.settings.language.label"
+          },
+          {
+            "number": 26,
+            "key": "harness.settings.selfUpdate.label"
+          },
+          {
+            "number": 27,
+            "key": "harness.settings.cancel"
+          },
+          {
+            "number": 28,
             "key": "harness.settings.save"
           }
         ]
@@ -515,15 +707,15 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.settings.loading"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.settings.save"
+        "key": "harness.settings.loading"
       }
     ],
     "captures": [
@@ -550,15 +742,15 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.loading"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.save"
+            "key": "harness.settings.loading"
           }
         ]
       },
@@ -585,15 +777,15 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.loading"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.save"
+            "key": "harness.settings.loading"
           }
         ]
       }
@@ -623,15 +815,19 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.settings.error"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.settings.save"
+        "key": "harness.settings.error"
+      },
+      {
+        "number": 8,
+        "key": "harness.settings.retry"
       }
     ],
     "captures": [
@@ -658,15 +854,19 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.error"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.save"
+            "key": "harness.settings.error"
+          },
+          {
+            "number": 8,
+            "key": "harness.settings.retry"
           }
         ]
       },
@@ -693,15 +893,19 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.settings.error"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.settings.save"
+            "key": "harness.settings.error"
+          },
+          {
+            "number": 8,
+            "key": "harness.settings.retry"
           }
         ]
       }
@@ -731,39 +935,39 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.plugins.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.plugins.subtitle"
+        "key": "harness.plugins.title"
       },
       {
         "number": 8,
-        "key": "harness.plugins.name.label"
+        "key": "harness.plugins.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.plugins.name.label"
+        "key": "harness.plugins.state.active"
       },
       {
         "number": 10,
-        "key": "harness.plugins.version.label"
+        "key": "harness.plugins.name.label"
       },
       {
         "number": 11,
-        "key": "harness.plugins.version.label"
+        "key": "harness.plugins.name.label"
       },
       {
         "number": 12,
-        "key": "harness.plugins.state.label"
+        "key": "harness.plugins.version.label"
       },
       {
         "number": 13,
-        "key": "harness.plugins.state.label"
+        "key": "harness.plugins.version.label"
       },
       {
         "number": 14,
@@ -775,15 +979,15 @@
       },
       {
         "number": 16,
-        "key": "harness.plugins.error.label"
+        "key": "harness.plugins.disable"
       },
       {
         "number": 17,
-        "key": "harness.plugins.error.label"
+        "key": "harness.plugins.state.inactive"
       },
       {
         "number": 18,
-        "key": "harness.plugins.disable"
+        "key": "harness.plugins.name.label"
       },
       {
         "number": 19,
@@ -791,7 +995,7 @@
       },
       {
         "number": 20,
-        "key": "harness.plugins.name.label"
+        "key": "harness.plugins.version.label"
       },
       {
         "number": 21,
@@ -799,90 +1003,82 @@
       },
       {
         "number": 22,
-        "key": "harness.plugins.version.label"
+        "key": "harness.plugins.bundles.label"
       },
       {
         "number": 23,
-        "key": "harness.plugins.state.label"
+        "key": "harness.plugins.bundles.label"
       },
       {
         "number": 24,
-        "key": "harness.plugins.state.label"
-      },
-      {
-        "number": 25,
-        "key": "harness.plugins.bundles.label"
-      },
-      {
-        "number": 26,
-        "key": "harness.plugins.bundles.label"
-      },
-      {
-        "number": 27,
-        "key": "harness.plugins.error.label"
-      },
-      {
-        "number": 28,
-        "key": "harness.plugins.error.label"
-      },
-      {
-        "number": 29,
         "key": "harness.plugins.enable"
       },
       {
-        "number": 30,
+        "number": 25,
+        "key": "harness.plugins.config.title"
+      },
+      {
+        "number": 26,
+        "key": "harness.plugins.config.subtitle"
+      },
+      {
+        "number": 27,
+        "key": "harness.plugins.config.empty"
+      },
+      {
+        "number": 28,
         "key": "harness.skills.title"
       },
       {
-        "number": 31,
+        "number": 29,
         "key": "harness.skills.subtitle"
       },
       {
-        "number": 32,
+        "number": 30,
         "key": "harness.skills.name.label"
+      },
+      {
+        "number": 31,
+        "key": "harness.skills.name.label"
+      },
+      {
+        "number": 32,
+        "key": "harness.skills.description.label"
       },
       {
         "number": 33,
-        "key": "harness.skills.name.label"
+        "key": "harness.skills.description.label"
       },
       {
         "number": 34,
-        "key": "harness.skills.description.label"
+        "key": "harness.skills.source.label"
       },
       {
         "number": 35,
-        "key": "harness.skills.description.label"
+        "key": "harness.skills.source.label"
       },
       {
         "number": 36,
-        "key": "harness.skills.source.label"
+        "key": "harness.skills.name.label"
       },
       {
         "number": 37,
-        "key": "harness.skills.source.label"
+        "key": "harness.skills.name.label"
       },
       {
         "number": 38,
-        "key": "harness.skills.name.label"
+        "key": "harness.skills.description.label"
       },
       {
         "number": 39,
-        "key": "harness.skills.name.label"
+        "key": "harness.skills.description.label"
       },
       {
         "number": 40,
-        "key": "harness.skills.description.label"
-      },
-      {
-        "number": 41,
-        "key": "harness.skills.description.label"
-      },
-      {
-        "number": 42,
         "key": "harness.skills.source.label"
       },
       {
-        "number": 43,
+        "number": 41,
         "key": "harness.skills.source.label"
       }
     ],
@@ -910,39 +1106,39 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.state.active"
           },
           {
             "number": 10,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 11,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 12,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 13,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 14,
@@ -954,15 +1150,15 @@
           },
           {
             "number": 16,
-            "key": "harness.plugins.error.label"
+            "key": "harness.plugins.disable"
           },
           {
             "number": 17,
-            "key": "harness.plugins.error.label"
+            "key": "harness.plugins.state.inactive"
           },
           {
             "number": 18,
-            "key": "harness.plugins.disable"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 19,
@@ -970,7 +1166,7 @@
           },
           {
             "number": 20,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 21,
@@ -978,90 +1174,82 @@
           },
           {
             "number": 22,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.bundles.label"
           },
           {
             "number": 23,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.bundles.label"
           },
           {
             "number": 24,
-            "key": "harness.plugins.state.label"
-          },
-          {
-            "number": 25,
-            "key": "harness.plugins.bundles.label"
-          },
-          {
-            "number": 26,
-            "key": "harness.plugins.bundles.label"
-          },
-          {
-            "number": 27,
-            "key": "harness.plugins.error.label"
-          },
-          {
-            "number": 28,
-            "key": "harness.plugins.error.label"
-          },
-          {
-            "number": 29,
             "key": "harness.plugins.enable"
           },
           {
-            "number": 30,
+            "number": 25,
+            "key": "harness.plugins.config.title"
+          },
+          {
+            "number": 26,
+            "key": "harness.plugins.config.subtitle"
+          },
+          {
+            "number": 27,
+            "key": "harness.plugins.config.empty"
+          },
+          {
+            "number": 28,
             "key": "harness.skills.title"
           },
           {
-            "number": 31,
+            "number": 29,
             "key": "harness.skills.subtitle"
           },
           {
-            "number": 32,
+            "number": 30,
             "key": "harness.skills.name.label"
+          },
+          {
+            "number": 31,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 32,
+            "key": "harness.skills.description.label"
           },
           {
             "number": 33,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 34,
-            "key": "harness.skills.description.label"
+            "key": "harness.skills.source.label"
           },
           {
             "number": 35,
-            "key": "harness.skills.description.label"
+            "key": "harness.skills.source.label"
           },
           {
             "number": 36,
-            "key": "harness.skills.source.label"
+            "key": "harness.skills.name.label"
           },
           {
             "number": 37,
-            "key": "harness.skills.source.label"
+            "key": "harness.skills.name.label"
           },
           {
             "number": 38,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 39,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 40,
-            "key": "harness.skills.description.label"
-          },
-          {
-            "number": 41,
-            "key": "harness.skills.description.label"
-          },
-          {
-            "number": 42,
             "key": "harness.skills.source.label"
           },
           {
-            "number": 43,
+            "number": 41,
             "key": "harness.skills.source.label"
           }
         ]
@@ -1089,39 +1277,39 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.state.active"
           },
           {
             "number": 10,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 11,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 12,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 13,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 14,
@@ -1133,15 +1321,15 @@
           },
           {
             "number": 16,
-            "key": "harness.plugins.error.label"
+            "key": "harness.plugins.disable"
           },
           {
             "number": 17,
-            "key": "harness.plugins.error.label"
+            "key": "harness.plugins.state.inactive"
           },
           {
             "number": 18,
-            "key": "harness.plugins.disable"
+            "key": "harness.plugins.name.label"
           },
           {
             "number": 19,
@@ -1149,7 +1337,7 @@
           },
           {
             "number": 20,
-            "key": "harness.plugins.name.label"
+            "key": "harness.plugins.version.label"
           },
           {
             "number": 21,
@@ -1157,90 +1345,82 @@
           },
           {
             "number": 22,
-            "key": "harness.plugins.version.label"
+            "key": "harness.plugins.bundles.label"
           },
           {
             "number": 23,
-            "key": "harness.plugins.state.label"
+            "key": "harness.plugins.bundles.label"
           },
           {
             "number": 24,
-            "key": "harness.plugins.state.label"
-          },
-          {
-            "number": 25,
-            "key": "harness.plugins.bundles.label"
-          },
-          {
-            "number": 26,
-            "key": "harness.plugins.bundles.label"
-          },
-          {
-            "number": 27,
-            "key": "harness.plugins.error.label"
-          },
-          {
-            "number": 28,
-            "key": "harness.plugins.error.label"
-          },
-          {
-            "number": 29,
             "key": "harness.plugins.enable"
           },
           {
-            "number": 30,
+            "number": 25,
+            "key": "harness.plugins.config.title"
+          },
+          {
+            "number": 26,
+            "key": "harness.plugins.config.subtitle"
+          },
+          {
+            "number": 27,
+            "key": "harness.plugins.config.empty"
+          },
+          {
+            "number": 28,
             "key": "harness.skills.title"
           },
           {
-            "number": 31,
+            "number": 29,
             "key": "harness.skills.subtitle"
           },
           {
-            "number": 32,
+            "number": 30,
             "key": "harness.skills.name.label"
+          },
+          {
+            "number": 31,
+            "key": "harness.skills.name.label"
+          },
+          {
+            "number": 32,
+            "key": "harness.skills.description.label"
           },
           {
             "number": 33,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 34,
-            "key": "harness.skills.description.label"
+            "key": "harness.skills.source.label"
           },
           {
             "number": 35,
-            "key": "harness.skills.description.label"
+            "key": "harness.skills.source.label"
           },
           {
             "number": 36,
-            "key": "harness.skills.source.label"
+            "key": "harness.skills.name.label"
           },
           {
             "number": 37,
-            "key": "harness.skills.source.label"
+            "key": "harness.skills.name.label"
           },
           {
             "number": 38,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 39,
-            "key": "harness.skills.name.label"
+            "key": "harness.skills.description.label"
           },
           {
             "number": 40,
-            "key": "harness.skills.description.label"
-          },
-          {
-            "number": 41,
-            "key": "harness.skills.description.label"
-          },
-          {
-            "number": 42,
             "key": "harness.skills.source.label"
           },
           {
-            "number": 43,
+            "number": 41,
             "key": "harness.skills.source.label"
           }
         ]
@@ -1271,30 +1451,46 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.plugins.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.plugins.subtitle"
+        "key": "harness.plugins.title"
       },
       {
         "number": 8,
-        "key": "harness.plugins.empty"
+        "key": "harness.plugins.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.skills.title"
+        "key": "harness.plugins.empty"
       },
       {
         "number": 10,
-        "key": "harness.skills.subtitle"
+        "key": "harness.plugins.config.title"
       },
       {
         "number": 11,
+        "key": "harness.plugins.config.subtitle"
+      },
+      {
+        "number": 12,
+        "key": "harness.plugins.config.empty"
+      },
+      {
+        "number": 13,
+        "key": "harness.skills.title"
+      },
+      {
+        "number": 14,
+        "key": "harness.skills.subtitle"
+      },
+      {
+        "number": 15,
         "key": "harness.skills.empty"
       }
     ],
@@ -1322,30 +1518,46 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.empty"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.skills.title"
+            "key": "harness.plugins.empty"
           },
           {
             "number": 10,
-            "key": "harness.skills.subtitle"
+            "key": "harness.plugins.config.title"
           },
           {
             "number": 11,
+            "key": "harness.plugins.config.subtitle"
+          },
+          {
+            "number": 12,
+            "key": "harness.plugins.config.empty"
+          },
+          {
+            "number": 13,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 14,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 15,
             "key": "harness.skills.empty"
           }
         ]
@@ -1373,30 +1585,46 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.empty"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.skills.title"
+            "key": "harness.plugins.empty"
           },
           {
             "number": 10,
-            "key": "harness.skills.subtitle"
+            "key": "harness.plugins.config.title"
           },
           {
             "number": 11,
+            "key": "harness.plugins.config.subtitle"
+          },
+          {
+            "number": 12,
+            "key": "harness.plugins.config.empty"
+          },
+          {
+            "number": 13,
+            "key": "harness.skills.title"
+          },
+          {
+            "number": 14,
+            "key": "harness.skills.subtitle"
+          },
+          {
+            "number": 15,
             "key": "harness.skills.empty"
           }
         ]
@@ -1427,26 +1655,30 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.terminal.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.terminal.subtitle"
+        "key": "harness.terminal.title"
       },
       {
         "number": 8,
-        "key": "harness.terminal.session"
+        "key": "harness.terminal.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.terminal.refresh"
+        "key": "harness.terminal.session"
       },
       {
         "number": 10,
+        "key": "harness.terminal.refresh"
+      },
+      {
+        "number": 11,
         "key": "harness.terminal.live"
       }
     ],
@@ -1474,26 +1706,30 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
+            "key": "harness.terminal.refresh"
+          },
+          {
+            "number": 11,
             "key": "harness.terminal.live"
           }
         ]
@@ -1521,26 +1757,30 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
+            "key": "harness.terminal.refresh"
+          },
+          {
+            "number": 11,
             "key": "harness.terminal.live"
           }
         ]
@@ -1571,30 +1811,34 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.terminal.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.terminal.subtitle"
+        "key": "harness.terminal.title"
       },
       {
         "number": 8,
-        "key": "harness.terminal.session"
+        "key": "harness.terminal.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.terminal.refresh"
+        "key": "harness.terminal.session"
       },
       {
         "number": 10,
-        "key": "harness.terminal.live"
+        "key": "harness.terminal.refresh"
       },
       {
         "number": 11,
+        "key": "harness.terminal.live"
+      },
+      {
+        "number": 12,
         "key": "harness.skills.description.label"
       }
     ],
@@ -1622,30 +1866,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.skills.description.label"
           }
         ]
@@ -1673,30 +1921,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.skills.description.label"
           }
         ]
@@ -1727,26 +1979,30 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.terminal.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.terminal.subtitle"
+        "key": "harness.terminal.title"
       },
       {
         "number": 8,
-        "key": "harness.terminal.session"
+        "key": "harness.terminal.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.terminal.refresh"
+        "key": "harness.terminal.session"
       },
       {
         "number": 10,
+        "key": "harness.terminal.refresh"
+      },
+      {
+        "number": 11,
         "key": "harness.terminal.live"
       }
     ],
@@ -1774,26 +2030,30 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
+            "key": "harness.terminal.refresh"
+          },
+          {
+            "number": 11,
             "key": "harness.terminal.live"
           }
         ]
@@ -1821,26 +2081,30 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
+            "key": "harness.terminal.refresh"
+          },
+          {
+            "number": 11,
             "key": "harness.terminal.live"
           }
         ]
@@ -1871,30 +2135,34 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.terminal.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.terminal.subtitle"
+        "key": "harness.terminal.title"
       },
       {
         "number": 8,
-        "key": "harness.terminal.session"
+        "key": "harness.terminal.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.terminal.refresh"
+        "key": "harness.terminal.session"
       },
       {
         "number": 10,
-        "key": "harness.terminal.live"
+        "key": "harness.terminal.refresh"
       },
       {
         "number": 11,
+        "key": "harness.terminal.live"
+      },
+      {
+        "number": 12,
         "key": "harness.terminal.loading"
       }
     ],
@@ -1922,30 +2190,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.terminal.loading"
           }
         ]
@@ -1973,30 +2245,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.terminal.loading"
           }
         ]
@@ -2027,30 +2303,34 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.terminal.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.terminal.subtitle"
+        "key": "harness.terminal.title"
       },
       {
         "number": 8,
-        "key": "harness.terminal.session"
+        "key": "harness.terminal.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.terminal.refresh"
+        "key": "harness.terminal.session"
       },
       {
         "number": 10,
-        "key": "harness.terminal.live"
+        "key": "harness.terminal.refresh"
       },
       {
         "number": 11,
+        "key": "harness.terminal.live"
+      },
+      {
+        "number": 12,
         "key": "harness.terminal.errorMessage"
       }
     ],
@@ -2078,30 +2358,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.terminal.errorMessage"
           }
         ]
@@ -2129,30 +2413,34 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.terminal.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.terminal.subtitle"
+            "key": "harness.terminal.title"
           },
           {
             "number": 8,
-            "key": "harness.terminal.session"
+            "key": "harness.terminal.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.terminal.refresh"
+            "key": "harness.terminal.session"
           },
           {
             "number": 10,
-            "key": "harness.terminal.live"
+            "key": "harness.terminal.refresh"
           },
           {
             "number": 11,
+            "key": "harness.terminal.live"
+          },
+          {
+            "number": 12,
             "key": "harness.terminal.errorMessage"
           }
         ]
@@ -2183,35 +2471,27 @@
       },
       {
         "number": 5,
-        "key": "harness.language.toggle"
+        "key": "harness.theme.system"
       },
       {
         "number": 6,
-        "key": "harness.plugins.title"
+        "key": "harness.language.toggle"
       },
       {
         "number": 7,
-        "key": "harness.plugins.subtitle"
+        "key": "harness.plugins.title"
       },
       {
         "number": 8,
-        "key": "harness.plugins.errorMessage"
+        "key": "harness.plugins.subtitle"
       },
       {
         "number": 9,
-        "key": "harness.plugins.empty"
+        "key": "harness.plugins.errorMessage"
       },
       {
         "number": 10,
-        "key": "harness.skills.title"
-      },
-      {
-        "number": 11,
-        "key": "harness.skills.subtitle"
-      },
-      {
-        "number": 12,
-        "key": "harness.skills.empty"
+        "key": "harness.plugins.retry"
       }
     ],
     "captures": [
@@ -2238,35 +2518,27 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.errorMessage"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.plugins.empty"
+            "key": "harness.plugins.errorMessage"
           },
           {
             "number": 10,
-            "key": "harness.skills.title"
-          },
-          {
-            "number": 11,
-            "key": "harness.skills.subtitle"
-          },
-          {
-            "number": 12,
-            "key": "harness.skills.empty"
+            "key": "harness.plugins.retry"
           }
         ]
       },
@@ -2293,35 +2565,27 @@
           },
           {
             "number": 5,
-            "key": "harness.language.toggle"
+            "key": "harness.theme.system"
           },
           {
             "number": 6,
-            "key": "harness.plugins.title"
+            "key": "harness.language.toggle"
           },
           {
             "number": 7,
-            "key": "harness.plugins.subtitle"
+            "key": "harness.plugins.title"
           },
           {
             "number": 8,
-            "key": "harness.plugins.errorMessage"
+            "key": "harness.plugins.subtitle"
           },
           {
             "number": 9,
-            "key": "harness.plugins.empty"
+            "key": "harness.plugins.errorMessage"
           },
           {
             "number": 10,
-            "key": "harness.skills.title"
-          },
-          {
-            "number": 11,
-            "key": "harness.skills.subtitle"
-          },
-          {
-            "number": 12,
-            "key": "harness.skills.empty"
+            "key": "harness.plugins.retry"
           }
         ]
       }

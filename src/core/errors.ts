@@ -88,7 +88,7 @@ export class LlmServiceError extends ConnectionError {
  * @category Errors
  * @example
  * ```typescript
- * throw new PluginLoadError(`plugin "${name}" has no decaf.harness.plugin manifest`);
+ * throw new PluginLoadError(`plugin "${name}" has no decaf.plugin manifest`);
  * ```
  */
 export class PluginLoadError extends InternalError {

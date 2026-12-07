@@ -2,13 +2,13 @@ import { readdirSync } from "node:fs";
 import {
   createBundledSkillProvider,
   type BundledSkillProvider,
-} from "@decaf-ts/integrations/plugins/sdk";
+} from "@decaf-ts/harness-plugin-sdk";
 
 /**
- * @description Bundled rank for the creator skills.
+ * @description Bundled rank for the five first-party creator skills.
  * @summary Lower wins in the harness catalog, so `50` keeps the shipped creator
- * skills ahead of project (`100`), custom (`200`), and user (`300`) skills with
- * the same name.
+ * skills ahead of the optional decaf subset (`60`), project (`100`), custom
+ * (`200`), and user (`300`) skills with the same name.
  * @type {number}
  * @const CREATOR_SKILL_RANK
  * @memberOf module:harness-creator
@@ -17,7 +17,16 @@ import {
 export const CREATOR_SKILL_RANK = 50;
 
 /**
- * @description Provider name recorded in the harness skill catalog.
+ * @description Bundled rank for the optional decaf-ts subset.
+ * @type {number}
+ * @const DECAF_SKILL_RANK
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export const DECAF_SKILL_RANK = 60;
+
+/**
+ * @description Provider name recorded for the first-party creator skills.
  * @type {string}
  * @const CREATOR_SKILL_PROVIDER_NAME
  * @memberOf module:harness-creator
@@ -26,13 +35,21 @@ export const CREATOR_SKILL_RANK = 50;
 export const CREATOR_SKILL_PROVIDER_NAME = "harness-creator";
 
 /**
+ * @description Provider name recorded for the optional decaf-ts subset.
+ * @type {string}
+ * @const DECAF_SKILL_PROVIDER_NAME
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export const DECAF_SKILL_PROVIDER_NAME = "harness-creator-decaf";
+
+/**
  * @description Tests whether a directory contains at least one skill directory.
  * @summary A skill directory is a child directory (conventionally holding a
- * `SKILL.md`). Used to decide whether the optional `decaf` subset is present
- * without letting a missing directory fail boot.
+ * `SKILL.md`). A missing or unreadable directory returns `false` instead of
+ * throwing, so the optional decaf subset can be absent without failing boot.
  * @param {string} root - the directory to inspect.
- * @return {boolean} `true` when at least one child directory exists; `false`
- * when the directory is empty, missing, or unreadable.
+ * @return {boolean} `true` when at least one child directory exists.
  * @function hasSkillDirectories
  * @memberOf module:harness-creator
  * @category Plugins
@@ -48,11 +65,8 @@ export function hasSkillDirectories(root: string): boolean {
 }
 
 /**
- * @description Creates the read-only bundled provider for the creator skills.
- * @summary The returned provider has the generic plugin-SDK contract
- * (`discover`/`load`), which is also the shape the harness skill registry
- * accepts.
- * @param {string} root - absolute path to the creator `skills/` directory.
+ * @description Creates the bundled provider for the first-party creator skills.
+ * @param {string} root - absolute path to the creator skill directory.
  * @param {number} [rank=CREATOR_SKILL_RANK] - precedence rank; lower wins.
  * @return {BundledSkillProvider} A provider bound to the creator skill root.
  * @function createCreatorSkillProvider
@@ -65,6 +79,26 @@ export function createCreatorSkillProvider(
 ): BundledSkillProvider {
   return createBundledSkillProvider({
     name: CREATOR_SKILL_PROVIDER_NAME,
+    root,
+    rank,
+  });
+}
+
+/**
+ * @description Creates the bundled provider for the optional decaf-ts subset.
+ * @param {string} root - absolute path to the decaf skill directory.
+ * @param {number} [rank=DECAF_SKILL_RANK] - precedence rank; lower wins.
+ * @return {BundledSkillProvider} A provider bound to the decaf skill root.
+ * @function createDecafSkillProvider
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export function createDecafSkillProvider(
+  root: string,
+  rank: number = DECAF_SKILL_RANK
+): BundledSkillProvider {
+  return createBundledSkillProvider({
+    name: DECAF_SKILL_PROVIDER_NAME,
     root,
     rank,
   });
