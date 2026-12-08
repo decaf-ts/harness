@@ -1,4 +1,14 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import { AgentTranslateFallbackPipe } from "@decaf-ts/for-angular/agent";
@@ -16,6 +26,7 @@ import { AtFileComposerComponent } from "@decaf-ts/for-angular/files";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
+import { restoreSessionHistory } from "../../transport/harness-session-transcript";
 import {
   ChatSkillsBarComponent,
   type HarnessSkillOption,
@@ -152,6 +163,17 @@ export class ChatPage implements OnInit {
   readonly sidebarOpen = signal(false);
 
   readonly fileDropActive = signal(false);
+
+  private destroyed = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    // Every session gets a new, empty chat component: load its durable history.
+    effect(() => {
+      const chat = this.chat();
+      if (chat) untracked(() => void this.restoreHistory(chat));
+    });
+  }
 
   /**
    * @description Angular lifecycle hook that binds the page to the route
@@ -324,6 +346,21 @@ export class ChatPage implements OnInit {
       await this.router.navigate(["/chat", session.sessionId], { replaceUrl: true });
     } catch (error) {
       this.log.error("Failed to create a harness session", asError(error));
+    }
+  }
+
+  private async restoreHistory(chat: AgentChatComponent): Promise<void> {
+    const sessionId = this.sessionId();
+    if (!sessionId) return;
+    const current = () => !this.destroyed && this.sessionId() === sessionId;
+    try {
+      await restoreSessionHistory(
+        chat,
+        () => this.api.history(sessionId),
+        current,
+      );
+    } catch (error) {
+      this.log.error(`Failed to restore harness session "${sessionId}"`, asError(error));
     }
   }
 

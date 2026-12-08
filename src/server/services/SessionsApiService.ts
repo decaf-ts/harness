@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import {
-  OrderDirection,
   Repository,
   Service,
   service,
@@ -106,10 +105,11 @@ export class SessionsApiService extends Service {
   async list(...args: MaybeContextualArg<any>): Promise<Session[]> {
     const { log } = (await this.logCtx(args, "list", true)).for(this.list);
     const repo = Repository.forModel<Session, Repo<Session>>(Session);
-    const sessions = await repo
-      .select()
-      .orderBy("createdAt", OrderDirection.DSC)
-      .execute(...args);
+    // Sorted here: the fs adapter returns createdAt as a string, which
+    // `orderBy` rejects with "sorting not supported for type date".
+    const sessions = ((await repo.select().execute(...args)) as Session[]).sort(
+      (a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)
+    );
     log.debug(`Listed ${sessions.length} harness session(s)`);
     return sessions as Session[];
   }
