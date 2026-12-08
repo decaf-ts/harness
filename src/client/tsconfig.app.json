@@ -17,7 +17,8 @@
   },
   "angularCompilerOptions": {
     "strictTemplates": false,
-    "strictInjectionParameters": true
+    "strictInjectionParameters": true,
+    "disableTypeScriptVersionCheck": true
   },
   "files": ["main.ts", "app/env.d.ts"],
   "include": ["app/**/*.ts"]

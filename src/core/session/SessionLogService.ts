@@ -230,9 +230,11 @@ export class SessionLogService extends Service {
       this.listSessions
     );
     await this.ensureReady();
-    const sessions = (await this.sessions!.select()
-      .orderBy("createdAt", OrderDirection.DSC)
-      .execute(...args)) as Session[];
+    // Sorted here: the fs adapter returns createdAt as a string, which
+    // `orderBy` rejects with "sorting not supported for type date".
+    const sessions = (
+      (await this.sessions!.select().execute(...args)) as Session[]
+    ).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
     log.debug(`Listed ${sessions.length} harness session(s)`);
     return sessions;
   }

@@ -640,8 +640,6 @@ function applyTeamResult(
   if (taskId === undefined || teamId === undefined) return;
   const existing = teams.get(teamId)?.get(taskId);
   const merged: Record<string, any> = {
-    id: taskId,
-    teamId,
     ...(existing === undefined
       ? {
           revision: number(meta["revision"]) ?? 1,
@@ -652,6 +650,8 @@ function applyTeamResult(
           status: text(meta["status"]) ?? "pending",
         }
       : existing),
+    id: taskId,
+    teamId,
     ...(number(meta["revision"]) === undefined
       ? {}
       : { revision: Number(meta["revision"]) }),
