@@ -32,3 +32,6 @@
 .with-ai
 /.harness
 /graphify-out
+/.ua
+# temporary bundles written by plugin loader tests
+.*.harness-*.mjs
