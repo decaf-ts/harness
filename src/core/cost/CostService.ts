@@ -241,6 +241,7 @@ export class CostService extends Service {
       runId: input.runId,
       sessionId: input.sessionId,
       stepId: input.stepId,
+      blockId: input.blockId,
       provider: input.provider,
       model: input.model,
       inputTokens: input.usage.inputTokens ?? 0,

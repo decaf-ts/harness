@@ -1,0 +1,338 @@
+import "reflect-metadata";
+import {
+  BLOCK_CLASSES,
+  BLOCK_KINDS,
+  BLOCK_PALETTE,
+  blockClass,
+  isBlockKind,
+  isLlmBlock,
+} from "../../../../src/core/workflow/types";
+import type {
+  WorkflowBlock,
+  WorkflowDocument,
+  WorkflowEdge,
+} from "../../../../src/core/workflow/types";
+import {
+  blockKindList,
+  contentSignature,
+  deriveBlockMix,
+  validateWorkflowDocument,
+} from "../../../../src/core/workflow/validation";
+
+const block = (
+  id: string,
+  kind: WorkflowBlock["kind"],
+  extra: Partial<WorkflowBlock> = {}
+): WorkflowBlock => ({ id, kind, ...extra });
+
+const edge = (
+  from: string,
+  to: string,
+  extra: Partial<WorkflowEdge> = {}
+): WorkflowEdge => ({ from, to, ...extra });
+
+function codes(document: WorkflowDocument): string[] {
+  return validateWorkflowDocument(document).issues.map((issue) => issue.code);
+}
+
+describe("workflow validation (unit)", () => {
+  describe("document shape", () => {
+    it("rejects a non-object document", () => {
+      const result = validateWorkflowDocument(
+        undefined as unknown as WorkflowDocument
+      );
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((issue) => issue.code)).toEqual(["document"]);
+    });
+
+    it("requires at least one block", () => {
+      const result = validateWorkflowDocument({ nodes: [], edges: [] });
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((issue) => issue.code)).toContain("nodes.empty");
+    });
+
+    it("rejects duplicate and empty block ids", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("", "command"),
+          block("t", "command"),
+        ],
+        edges: [edge("t", "t")],
+      };
+      expect(codes(document)).toEqual(
+        expect.arrayContaining(["node.id", "node.duplicate"])
+      );
+    });
+
+    it("rejects an unknown block kind", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          { id: "x", kind: "magic" as WorkflowBlock["kind"] },
+        ],
+        edges: [edge("t", "x")],
+      };
+      expect(codes(document)).toContain("node.kind");
+    });
+  });
+
+  describe("cycles and edges", () => {
+    it("rejects a directed cycle", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("a", "command"), block("b", "command")],
+        edges: [edge("t", "a"), edge("a", "b"), edge("b", "t")],
+      };
+      const result = validateWorkflowDocument(document);
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((issue) => issue.code)).toContain("graph.cycle");
+    });
+
+    it("rejects an edge whose source or target does not exist", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("n", "notify")],
+        edges: [edge("ghost", "t"), edge("t", "missing")],
+      };
+      const result = codes(document);
+      expect(result).toEqual(
+        expect.arrayContaining(["edge.from", "edge.to"])
+      );
+    });
+
+    it("rejects an edge with no from/to", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger")],
+        edges: [{ from: undefined as unknown as string, to: undefined as unknown as string }],
+      };
+      expect(codes(document)).toContain("edge.shape");
+    });
+
+    it("rejects duplicate edges", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("n", "notify")],
+        edges: [edge("t", "n"), edge("t", "n")],
+      };
+      expect(codes(document)).toContain("edge.duplicate");
+    });
+  });
+
+  describe("trigger rules", () => {
+    it("requires exactly one trigger block (missing)", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("c", "command"), block("n", "notify")],
+        edges: [edge("c", "n")],
+      };
+      expect(codes(document)).toContain("trigger.missing");
+    });
+
+    it("requires exactly one trigger block (duplicate)", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t1", "trigger"), block("t2", "trigger"), block("n", "notify")],
+        edges: [edge("t1", "t2"), edge("t2", "n")],
+      };
+      expect(codes(document)).toContain("trigger.multiple");
+    });
+
+    it("rejects an unknown entry id and a non-trigger entry", () => {
+      const unknownEntry: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("n", "notify")],
+        edges: [edge("t", "n")],
+        entry: "nope",
+      };
+      expect(codes(unknownEntry)).toContain("entry.unknown");
+
+      const badKind: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("n", "notify")],
+        edges: [edge("t", "n")],
+        entry: "n",
+      };
+      expect(codes(badKind)).toContain("entry.kind");
+    });
+
+    it("accepts a document whose entry is the single trigger", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("n", "notify")],
+        edges: [edge("t", "n")],
+        entry: "t",
+      };
+      const result = validateWorkflowDocument(document);
+      expect(result.valid).toBe(true);
+      expect(result.entry).toBe("t");
+      expect(result.order).toEqual(["t", "n"]);
+    });
+  });
+
+  describe("control blocks", () => {
+    it("rejects a branch without true and false edges", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("b", "branch"), block("n", "notify")],
+        edges: [edge("t", "b"), edge("b", "n")],
+      };
+      expect(codes(document)).toContain("branch.edges");
+    });
+
+    it("accepts a branch with true and false edges", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("b", "branch", { condition: "input" }),
+          block("yes", "notify"),
+          block("no", "notify"),
+        ],
+        edges: [
+          edge("t", "b"),
+          edge("b", "yes", { branch: "true" }),
+          edge("b", "no", { branch: "false" }),
+        ],
+      };
+      expect(validateWorkflowDocument(document).valid).toBe(true);
+    });
+
+    it("rejects a merge with fewer than two incoming edges", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("m", "merge"), block("n", "notify")],
+        edges: [edge("t", "m"), edge("m", "n")],
+      };
+      expect(codes(document)).toContain("merge.incoming");
+    });
+
+    it("rejects an unreachable block and a non-notify terminal block", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("n", "notify"),
+          block("orphan", "command"),
+        ],
+        edges: [edge("t", "n")],
+      };
+      const result = codes(document);
+      expect(result).toEqual(
+        expect.arrayContaining(["node.unreachable", "node.terminal"])
+      );
+    });
+  });
+
+  describe("llm and agent blocks", () => {
+    it("rejects an llm block with neither prompt nor canned response", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("t", "trigger"), block("l", "llm"), block("n", "notify")],
+        edges: [edge("t", "l"), edge("l", "n")],
+      };
+      expect(codes(document)).toContain("llm.prompt");
+    });
+
+    it("rejects an agent block without an agent profile id", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("a", "agent", { prompt: "hi" }),
+          block("n", "notify"),
+        ],
+        edges: [edge("t", "a"), edge("a", "n")],
+      };
+      expect(codes(document)).toContain("agent.profile");
+    });
+
+    it("accepts canned responses without a prompt", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("l", "llm", { response: "static" }),
+          block("n", "notify"),
+        ],
+        edges: [edge("t", "l"), edge("l", "n")],
+      };
+      expect(validateWorkflowDocument(document).valid).toBe(true);
+    });
+  });
+
+  describe("mix derivation and palette classification", () => {
+    it("derives a deterministic badge when only deterministic/control blocks exist", () => {
+      const mix = deriveBlockMix({
+        nodes: [
+          block("t", "trigger"),
+          block("c", "command"),
+          block("n", "notify"),
+        ],
+        edges: [],
+      });
+      expect(mix.badge).toBe("deterministic");
+      expect(mix.deterministic).toBe(3);
+      expect(mix.llm).toBe(0);
+      expect(mix.control).toBe(1);
+      expect(mix.total).toBe(3);
+    });
+
+    it("derives an llm badge when no deterministic/control blocks exist", () => {
+      const mix = deriveBlockMix({
+        nodes: [block("l", "llm"), block("a", "agent")],
+        edges: [],
+      });
+      expect(mix.badge).toBe("llm");
+      expect(mix.llm).toBe(2);
+      expect(mix.deterministic).toBe(0);
+    });
+
+    it("derives a mixed badge when llm and deterministic blocks coexist", () => {
+      const mix = deriveBlockMix({
+        nodes: [
+          block("t", "trigger"),
+          block("l", "llm"),
+          block("c", "command"),
+        ],
+        edges: [],
+      });
+      expect(mix.badge).toBe("mixed");
+      expect(mix.llm).toBe(1);
+      expect(mix.deterministic).toBe(2);
+      expect(mix.counts).toMatchObject({ trigger: 1, llm: 1, command: 1 });
+    });
+
+    it("counts every block kind into its palette class", () => {
+      const nodes = BLOCK_KINDS.map((kind, index) => block(`b${index}`, kind));
+      const result = validateWorkflowDocument({ nodes, edges: [] });
+      for (const kind of BLOCK_KINDS) {
+        expect(result.mix.counts[kind]).toBe(1);
+      }
+      const expectedLlm = 2;
+      const expectedControl = 4;
+      expect(result.mix.llm).toBe(expectedLlm);
+      expect(result.mix.control).toBe(expectedControl);
+      expect(result.badge).toBe("mixed");
+    });
+
+    it("exposes the palette classes and stable ordering", () => {
+      const orders = BLOCK_PALETTE.map((entry) => entry.order);
+      expect(orders).toEqual([...orders].sort((a, b) => a - b));
+      expect(BLOCK_PALETTE).toHaveLength(BLOCK_KINDS.length);
+      for (const entry of BLOCK_PALETTE) {
+        expect(isBlockKind(entry.kind)).toBe(true);
+        expect(entry.class).toBe(BLOCK_CLASSES[entry.kind]);
+        expect(entry.class).toBe(blockClass(entry.kind));
+        expect(entry.label).toBe(`workflow.palette.${entry.kind}.label`);
+        expect(entry.description).toBe(
+          `workflow.palette.${entry.kind}.description`
+        );
+      }
+      expect(
+        BLOCK_PALETTE.filter((entry) => entry.class === "llm").map((e) => e.kind)
+      ).toEqual(["llm", "agent"]);
+      expect(isLlmBlock("agent")).toBe(true);
+      expect(isLlmBlock("human")).toBe(false);
+      expect([...blockKindList()]).toEqual([...BLOCK_KINDS]);
+    });
+
+    it("ignores junk nodes in the mix and mismatch between node and signature", () => {
+      const mix = deriveBlockMix({
+        nodes: [
+          block("t", "trigger"),
+          { id: "junk", kind: "nope" as WorkflowBlock["kind"] },
+        ],
+        edges: [],
+      });
+      expect(mix.total).toBe(2);
+      expect(mix.counts.trigger).toBe(1);
+      expect(contentSignature(block("x", "command"))).toBe("x:command");
+    });
+  });
+});

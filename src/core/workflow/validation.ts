@@ -1,0 +1,301 @@
+import { findCycle, topologicalOrder } from "../task/graph";
+import {
+  BLOCK_KINDS,
+  type BlockKind,
+  type BlockMix,
+  type BlockMixBadge,
+  emptyMixCounts,
+  isBlockKind,
+  type WorkflowBlock,
+  type WorkflowDocument,
+  type WorkflowValidationIssue,
+  type WorkflowValidationResult,
+} from "./types";
+
+/**
+ * @description Compute the block composition of a workflow document.
+ * @summary Counts each block by kind, rolls kinds up into the
+ * deterministic/llm/control groups, and selects a {@link BlockMixBadge}.
+ * @param {WorkflowDocument} document - the workflow document to summarise.
+ * @returns {BlockMix} the derived composition and badge.
+ * @function deriveBlockMix
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function deriveBlockMix(document: WorkflowDocument): BlockMix {
+  const counts = emptyMixCounts();
+  const nodes = Array.isArray(document?.nodes) ? document.nodes : [];
+  for (const node of nodes) {
+    if (node && isBlockKind(node.kind)) counts[node.kind] += 1;
+  }
+  const llm = counts.llm + counts.agent;
+  const control = counts.trigger + counts.human + counts.parallel + counts.merge;
+  const deterministic =
+    counts.command + counts.branch + counts.notify + control;
+  const total = nodes.length;
+  let badge: BlockMixBadge = "deterministic";
+  if (llm > 0 && deterministic > 0) badge = "mixed";
+  else if (llm > 0) badge = "llm";
+  return { badge, deterministic, llm, control, total, counts };
+}
+
+function issue(
+  code: string,
+  message: string,
+  extra: Pick<WorkflowValidationIssue, "nodeId" | "edgeId"> = {}
+): WorkflowValidationIssue {
+  return { code, message, ...extra };
+}
+
+function nodeSignature(node: WorkflowBlock): string {
+  return `${node.id}:${node.kind}`;
+}
+
+/**
+ * @description Validate a workflow document and compute its execution order.
+ * @summary Checks required structure (one trigger, valid ids/kinds, edge
+ * targets, branch/merge arity, reachability, LLM prompts) and detects cycles.
+ * `valid` is `true` only when no issues are found; `order` is the topological
+ * order used by the executor.
+ * @param {WorkflowDocument} document - the workflow document to validate.
+ * @returns {WorkflowValidationResult} validity, issues, order, mix, and entry.
+ * @function validateWorkflowDocument
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function validateWorkflowDocument(
+  document: WorkflowDocument
+): WorkflowValidationResult {
+  const issues: WorkflowValidationIssue[] = [];
+  const mix = deriveBlockMix(document);
+  const order: string[] = [];
+
+  if (!document || typeof document !== "object") {
+    return {
+      valid: false,
+      issues: [issue("document", "A workflow document is required")],
+      order,
+      mix,
+      badge: mix.badge,
+    };
+  }
+
+  const nodes = Array.isArray(document.nodes) ? document.nodes : [];
+  const edges = Array.isArray(document.edges) ? document.edges : [];
+
+  if (!nodes.length) {
+    issues.push(issue("nodes.empty", "A workflow needs at least one block"));
+  }
+
+  const byId = new Map<string, WorkflowBlock>();
+  for (const node of nodes) {
+    if (!node || typeof node.id !== "string" || !node.id.trim().length) {
+      issues.push(issue("node.id", "Every block requires a non-empty id"));
+      continue;
+    }
+    if (byId.has(node.id)) {
+      issues.push(
+        issue("node.duplicate", `Duplicate block id "${node.id}"`, {
+          nodeId: node.id,
+        })
+      );
+      continue;
+    }
+    if (!isBlockKind(node.kind)) {
+      issues.push(
+        issue(
+          "node.kind",
+          `Block "${node.id}" has an unknown kind "${String(node.kind)}"`,
+          { nodeId: node.id }
+        )
+      );
+      continue;
+    }
+    byId.set(node.id, node);
+  }
+
+  const triggers = nodes.filter((node) => node?.kind === "trigger");
+  if (triggers.length === 0) {
+    issues.push(
+      issue("trigger.missing", "A workflow requires exactly one trigger block")
+    );
+  } else if (triggers.length > 1) {
+    issues.push(
+      issue(
+        "trigger.multiple",
+        "A workflow may only declare one trigger block"
+      )
+    );
+  }
+
+  const entry =
+    document.entry && byId.has(document.entry)
+      ? document.entry
+      : triggers.length === 1
+        ? triggers[0].id
+        : undefined;
+
+  if (document.entry && !byId.has(document.entry)) {
+    issues.push(
+      issue("entry.unknown", `Entry block "${document.entry}" does not exist`, {
+        nodeId: document.entry,
+      })
+    );
+  }
+
+  if (entry && byId.get(entry)?.kind !== "trigger") {
+    issues.push(
+      issue("entry.kind", "The entry block must be the trigger block", {
+        nodeId: entry,
+      })
+    );
+  }
+
+  const edgeKeys = new Set<string>();
+  const incoming = new Map<string, number>();
+  const outgoing = new Map<string, number>();
+  for (const node of byId.keys()) {
+    incoming.set(node, 0);
+    outgoing.set(node, 0);
+  }
+  for (const edge of edges) {
+    if (!edge || typeof edge.from !== "string" || typeof edge.to !== "string") {
+      issues.push(issue("edge.shape", "Every edge needs a from and to block"));
+      continue;
+    }
+    if (!byId.has(edge.from)) {
+      issues.push(
+        issue("edge.from", `Edge source "${edge.from}" does not exist`, {
+          edgeId: edge.id,
+        })
+      );
+    }
+    if (!byId.has(edge.to)) {
+      issues.push(
+        issue("edge.to", `Edge target "${edge.to}" does not exist`, {
+          edgeId: edge.id,
+        })
+      );
+    }
+    const key = `${edge.from}->${edge.to}:${edge.branch ?? ""}`;
+    if (edgeKeys.has(key)) {
+      issues.push(
+        issue(
+          "edge.duplicate",
+          `Duplicate edge ${edge.from} -> ${edge.to}`,
+          { edgeId: edge.id }
+        )
+      );
+    }
+    edgeKeys.add(key);
+    incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+    outgoing.set(edge.from, (outgoing.get(edge.from) ?? 0) + 1);
+  }
+
+  for (const node of byId.values()) {
+    const kind = node.kind as BlockKind;
+    if (kind === "merge" && (incoming.get(node.id) ?? 0) < 2) {
+      issues.push(
+        issue(
+          "merge.incoming",
+          `Merge block "${node.id}" needs at least two incoming edges`,
+          { nodeId: node.id }
+        )
+      );
+    }
+    if (kind !== "trigger" && (incoming.get(node.id) ?? 0) === 0) {
+      issues.push(
+        issue(
+          "node.unreachable",
+          `Block "${node.id}" has no incoming edge and is never reached`,
+          { nodeId: node.id }
+        )
+      );
+    }
+    if (kind !== "trigger" && kind !== "notify" && (outgoing.get(node.id) ?? 0) === 0) {
+      issues.push(
+        issue(
+          "node.terminal",
+          `Block "${node.id}" (${kind}) has no outgoing edge`,
+          { nodeId: node.id }
+        )
+      );
+    }
+    if ((kind === "llm" || kind === "agent") && !node.prompt && !node.response) {
+      issues.push(
+        issue(
+          "llm.prompt",
+          `Block "${node.id}" needs a prompt or a canned response`,
+          { nodeId: node.id }
+        )
+      );
+    }
+    if (kind === "agent" && !node.agentId) {
+      issues.push(
+        issue(
+          "agent.profile",
+          `Agent block "${node.id}" needs an agent profile id`,
+          { nodeId: node.id }
+        )
+      );
+    }
+    if (kind === "branch") {
+      const labelled = edges.filter((edge) => edge.from === node.id && edge.branch);
+      if (labelled.length < 2) {
+        issues.push(
+          issue(
+            "branch.edges",
+            `Branch block "${node.id}" needs true and false outgoing edges`,
+            { nodeId: node.id }
+          )
+        );
+      }
+    }
+  }
+
+  const graphNodes = [...byId.keys()];
+  const graphEdges = edges
+    .filter((edge) => byId.has(edge.from) && byId.has(edge.to))
+    .map((edge) => ({ from: edge.from, to: edge.to }));
+  const cycle = findCycle(graphNodes, graphEdges);
+  if (cycle.hasCycle) {
+    issues.push(
+      issue("graph.cycle", `Workflow contains a cycle: ${cycle.cycle.join(" -> ")}`)
+    );
+  }
+  order.push(...topologicalOrder(graphNodes, graphEdges));
+
+  return {
+    valid: issues.length === 0,
+    issues,
+    order,
+    mix,
+    badge: mix.badge,
+    ...(entry ? { entry } : {}),
+  };
+}
+
+/**
+ * @description Expose the canonical list of block kinds.
+ * @returns {BlockKind[]} {@link BLOCK_KINDS} as a readonly list.
+ * @function blockKindList
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function blockKindList(): readonly BlockKind[] {
+  return BLOCK_KINDS;
+}
+
+/**
+ * @description Compute a stable content signature for a block.
+ * @summary Currently the `${id}:${kind}` pair, used to detect block-level
+ * changes between revisions.
+ * @param {WorkflowBlock} node - the block to sign.
+ * @returns {string} the block signature.
+ * @function contentSignature
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function contentSignature(node: WorkflowBlock): string {
+  return nodeSignature(node);
+}

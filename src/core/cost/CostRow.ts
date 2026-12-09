@@ -12,7 +12,8 @@ import {
  * @summary One row in `harness_cost_rows` capturing the provider/model, the
  * reported token usage, the per-category and total costs, and the currency. The
  * optional identity columns (`projectId`, `taskId`, `agentId`, `runId`,
- * `sessionId`, `stepId`) attribute the call to its originating entities.
+ * `sessionId`, `stepId`, `blockId`) attribute the call to its originating
+ * entities; `blockId` identifies the workflow block that made the call.
  * @class CostRow
  * @extends Model
  * @category Cost
@@ -44,6 +45,9 @@ export class CostRow extends Model {
 
   @column("step_id")
   stepId?: string;
+
+  @column("block_id")
+  blockId?: string;
 
   @required()
   @column("provider")

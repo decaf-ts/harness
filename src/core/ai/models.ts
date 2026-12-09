@@ -248,7 +248,9 @@ export interface CostComputation {
  * @description Input accepted by the cost service when recording a call
  * @summary `usage` is priced with `pricing` when supplied, otherwise with the
  * registered price for `provider`/`model`. The identity fields (`id`,
- * `sessionId`, `createdAt`, ...) are optional and defaulted by the service.
+ * `sessionId`, `createdAt`, ...) are optional and defaulted by the service;
+ * `blockId` attributes the call to a workflow block when it originates from a
+ * workflow run.
  * @interface LlmCostRowInput
  * @category AI
  */
@@ -260,6 +262,7 @@ export interface LlmCostRowInput {
   runId?: string;
   sessionId?: string;
   stepId?: string;
+  blockId?: string;
   provider: string;
   model: string;
   usage: LlmUsage;

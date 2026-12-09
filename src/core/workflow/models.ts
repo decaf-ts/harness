@@ -1,0 +1,243 @@
+import "reflect-metadata";
+import { column, pk, table } from "@decaf-ts/core";
+import {
+  list,
+  Model,
+  type ModelArg,
+  model,
+  required,
+} from "@decaf-ts/decorator-validation";
+import type {
+  WorkflowBlockResult,
+  WorkflowBlockStatus,
+  WorkflowBlockCost,
+  WorkflowDocument,
+  WorkflowEdge,
+  WorkflowRunStatus,
+  WorkflowRunState,
+} from "./types";
+
+/**
+ * @description Persisted workflow definition.
+ * @summary Stores the editable document, its current revision, and the last
+ * published revision/hash. Editing bumps `revision`; publishing copies the
+ * document into a {@link WorkflowVersion} and records `publishedRevision`.
+ * @class Workflow
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflows")
+@model()
+export class Workflow extends Model {
+  constructor(data?: ModelArg<Workflow>) {
+    super(data);
+  }
+
+  @pk()
+  id!: string;
+
+  @required()
+  @column()
+  name!: string;
+
+  @column()
+  description?: string;
+
+  @column("project_id")
+  projectId?: string;
+
+  @required()
+  @column("document")
+  document!: WorkflowDocument;
+
+  @required()
+  @column("revision")
+  revision!: number;
+
+  @column("published_revision")
+  publishedRevision?: number;
+
+  @column("content_hash")
+  contentHash?: string;
+
+  @column("created_at")
+  createdAt!: number;
+
+  @column("updated_at")
+  updatedAt!: number;
+
+  @column("published_at")
+  publishedAt?: number;
+}
+
+/**
+ * @description Immutable published snapshot of a workflow.
+ * @summary Created by {@link WorkflowService.publish}; `id` is
+ * `${workflowId}:v${revision}` and `edgesSnapshot` preserves the edge list for
+ * historical comparison.
+ * @class WorkflowVersion
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflow_versions")
+@model()
+export class WorkflowVersion extends Model {
+  constructor(data?: ModelArg<WorkflowVersion>) {
+    super(data);
+  }
+
+  @pk()
+  id!: string;
+
+  @required()
+  @column("workflow_id")
+  workflowId!: string;
+
+  @required()
+  @column("revision")
+  revision!: number;
+
+  @required()
+  @column("content_hash")
+  contentHash!: string;
+
+  @required()
+  @column("document")
+  document!: WorkflowDocument;
+
+  @required()
+  @list(() => Object)
+  @column("edges_snapshot")
+  edgesSnapshot!: WorkflowEdge[];
+
+  @column("created_at")
+  createdAt!: number;
+}
+
+/**
+ * @description Persisted workflow run, including its resume state and costs.
+ * @summary Keeps the document revision that was executed, the current
+ * {@link WorkflowRunStatus}, the per-block results, and aggregated cost/token
+ * totals. A run paused at a human gate stores `pendingNodeId`/`pendingOptions`
+ * and is resumed via {@link WorkflowService.resume}.
+ * @class WorkflowRun
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflow_runs")
+@model()
+export class WorkflowRun extends Model {
+  constructor(data?: ModelArg<WorkflowRun>) {
+    super(data);
+  }
+
+  @pk()
+  id!: string;
+
+  @required()
+  @column("workflow_id")
+  workflowId!: string;
+
+  @required()
+  @column("workflow_revision")
+  workflowRevision!: number;
+
+  @required()
+  @column()
+  status!: WorkflowRunStatus;
+
+  @column("input")
+  input!: string;
+
+  @column("output")
+  output?: string;
+
+  @column("pending_node_id")
+  pendingNodeId?: string;
+
+  @list(() => String)
+  @column("pending_options")
+  pendingOptions?: string[];
+
+  @column("error")
+  error?: string;
+
+  @column("document")
+  document!: WorkflowDocument;
+
+  @column("state")
+  state!: {
+    variables: Record<string, any>;
+    lastOutput?: string;
+    results: Record<string, WorkflowBlockResult>;
+    takenEdges: string[];
+  };
+
+  @list(() => Object)
+  @column("block_results")
+  blockResults?: Array<{
+    nodeId: string;
+    kind: string;
+    status: WorkflowBlockStatus;
+    output?: string;
+    branch?: string;
+    error?: string;
+  }>;
+
+  @column("cost_by_block")
+  costByBlock?: Record<string, WorkflowBlockCost>;
+
+  @column("total_cost")
+  totalCost!: number;
+
+  @column("total_tokens")
+  totalTokens!: number;
+
+  @column("currency")
+  currency!: string;
+
+  @column("project_id")
+  projectId?: string;
+
+  @column("agent_profile_id")
+  agentProfileId?: string;
+
+  @column("provider")
+  provider?: string;
+
+  @column("model")
+  model?: string;
+
+  @column("started_at")
+  startedAt!: number;
+
+  @column("updated_at")
+  updatedAt!: number;
+
+  @column("finished_at")
+  finishedAt?: number;
+}
+
+/**
+ * @description Normalise a run's persisted state into a complete
+ * {@link WorkflowRunState}.
+ * @summary Fills missing collections with empty defaults so callers can read
+ * `variables`, `results`, and `takenEdges` without null checks.
+ * @param {WorkflowRun} run - the run row.
+ * @returns {WorkflowRunState} the normalised run state.
+ * @function runStateOf
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function runStateOf(run: WorkflowRun): WorkflowRunState {
+  const state = run.state ?? ({} as WorkflowRunState);
+  return {
+    variables: state.variables ?? {},
+    lastOutput: state.lastOutput,
+    results: state.results ?? {},
+    takenEdges: Array.isArray(state.takenEdges) ? state.takenEdges : [],
+  };
+}

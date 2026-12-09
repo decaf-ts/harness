@@ -28,6 +28,17 @@ import { TaskController } from "./controllers/tasks.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
 import { CostController } from "./controllers/cost.controller";
+import { AgentController } from "./controllers/agents.controller";
+import { WorkflowController } from "./controllers/workflows.controller";
+import {
+  Workflow,
+  WorkflowRun,
+  WorkflowVersion,
+} from "../core/workflow/models";
+import {
+  AgentProfile,
+  AgentProfileVersion,
+} from "../core/studio/models";
 import { HostController } from "./host/HostController";
 import { HostShellController } from "./host/HostShellController";
 import { HostAccessGuard } from "./host/access";
@@ -59,6 +70,11 @@ export const HARNESS_SERVER_MODELS = [
   Task,
   TaskDependency,
   Project,
+  AgentProfile,
+  AgentProfileVersion,
+  Workflow,
+  WorkflowVersion,
+  WorkflowRun,
 ] as const;
 
 /**
@@ -107,6 +123,8 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     ProjectController,
     BoardController,
     CostController,
+    AgentController,
+    WorkflowController,
     HostController,
     HostShellController,
   ];

@@ -1,0 +1,665 @@
+import type { LlmServiceLike } from "../agent/AgentLoopService";
+import type {
+  LlmChunkHandler,
+  LlmRequest,
+  LlmUsage,
+} from "../llm/LlmService";
+import {
+  type BlockKind,
+  type BranchLabel,
+  type WorkflowBlock,
+  type WorkflowBlockCost,
+  type WorkflowBlockResult,
+  type WorkflowDocument,
+  type WorkflowEdge,
+  type WorkflowRunState,
+  type WorkflowRunStatus,
+  edgeKey,
+  isLlmBlock,
+} from "./types";
+import { validateWorkflowDocument } from "./validation";
+import { WorkflowRunError, WorkflowValidationError } from "./errors";
+
+/**
+ * @description Shape of a recorded cost row consumed by the executor.
+ * @summary A structural subset of the cost service row so the executor can
+ * aggregate per-block cost without depending on the concrete model.
+ * @interface WorkflowCostRowLike
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowCostRowLike {
+  totalCost: number;
+  inputCost: number;
+  outputCost: number;
+  currency: string;
+  inputTokens: number;
+  outputTokens: number;
+  priceKnown: boolean;
+}
+
+/**
+ * @description Sink that records LLM usage and returns the priced row.
+ * @summary The cost service satisfies this interface; tests may supply an
+ * in-memory implementation.
+ * @interface WorkflowCostSink
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowCostSink {
+  record(input: {
+    projectId?: string;
+    runId?: string;
+    agentId?: string;
+    blockId?: string;
+    provider: string;
+    model: string;
+    usage: LlmUsage;
+  }): WorkflowCostRowLike;
+}
+
+/**
+ * @description Resolved agent selection used by `agent` blocks.
+ * @summary Supplies the persona and model preferences for an agent profile so
+ * the executor can pick provider/model per block.
+ * @interface WorkflowAgentSelection
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowAgentSelection {
+  id?: string;
+  persona?: string;
+  provider?: string;
+  model?: string;
+  cheapModel?: string;
+  fallbackModel?: string;
+}
+
+/**
+ * @description Context passed to a command handler.
+ * @summary Exposes the current input, interpolatable variables, and the block
+ * being executed.
+ * @interface WorkflowCommandContext
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowCommandContext {
+  input: string;
+  variables: Record<string, any>;
+  block: WorkflowBlock;
+}
+
+/**
+ * @description Handler invoked for a `command` block, keyed by command name.
+ * @typedef {Function} WorkflowCommandHandler
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type WorkflowCommandHandler = (
+  context: WorkflowCommandContext
+) => unknown | Promise<unknown>;
+
+/**
+ * @description Options controlling a single {@link executeWorkflow} call.
+ * @summary Provides the run input/variables, optional LLM and cost wiring, the
+ * named command handlers, agent resolution, an event emitter, any prior state
+ * to resume from, and human-gate approval decisions.
+ * @interface WorkflowExecutorOptions
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowExecutorOptions {
+  input?: string;
+  variables?: Record<string, any>;
+  provider?: string;
+  model?: string;
+  projectId?: string;
+  runId?: string;
+  agentProfileId?: string;
+  llm?: LlmServiceLike;
+  cost?: WorkflowCostSink;
+  commands?: Map<string, WorkflowCommandHandler>;
+  resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
+  emit?: (type: string, payload: Record<string, any>) => void;
+  approvals?: Record<string, string>;
+  prior?: WorkflowRunState;
+}
+
+/**
+ * @description Outcome of an {@link executeWorkflow} call.
+ * @summary Reports the terminal or paused `status`, the updated state, the
+ * pending human-gate node when paused, per-block and aggregate cost, and the
+ * final output.
+ * @interface WorkflowExecutionResult
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowExecutionResult {
+  status: WorkflowRunStatus;
+  state: WorkflowRunState;
+  pendingNodeId?: string;
+  pendingOptions?: string[];
+  error?: string;
+  costByBlock: Record<string, WorkflowBlockCost>;
+  totalCost: number;
+  totalTokens: number;
+  currency: string;
+  output?: string;
+}
+
+const REJECT = new Set([
+  "reject",
+  "rejected",
+  "no",
+  "deny",
+  "denied",
+  "block",
+  "blocked",
+  "false",
+]);
+
+function nowOf(): number {
+  return Date.now();
+}
+
+function incomingEdges(document: WorkflowDocument): Map<string, WorkflowEdge[]> {
+  const map = new Map<string, WorkflowEdge[]>();
+  for (const edge of document.edges ?? []) {
+    const list = map.get(edge.to) ?? [];
+    list.push(edge);
+    map.set(edge.to, list);
+  }
+  return map;
+}
+
+function outgoingEdges(document: WorkflowDocument): Map<string, WorkflowEdge[]> {
+  const map = new Map<string, WorkflowEdge[]>();
+  for (const edge of document.edges ?? []) {
+    const list = map.get(edge.from) ?? [];
+    list.push(edge);
+    map.set(edge.from, list);
+  }
+  return map;
+}
+
+function interpolate(
+  text: string | undefined,
+  variables: Record<string, any>,
+  input: string,
+  lastOutput?: string
+): string {
+  if (!text) return "";
+  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, path: string) => {
+    if (path === "input") return input;
+    if (path === "last" || path === "lastOutput") return lastOutput ?? "";
+    const value = readPath(variables, path);
+    if (value === undefined || value === null) return "";
+    return typeof value === "string" ? value : JSON.stringify(value);
+  });
+}
+
+function readPath(source: Record<string, any>, path: string): unknown {
+  if (!path) return undefined;
+  const parts = path.split(".");
+  let current: any = source;
+  for (const part of parts) {
+    if (current === undefined || current === null) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+/**
+ * @description Evaluate a branch block's condition expression.
+ * @summary Supports `||`/`&&` composition, `!` negation, and
+ * `==`/`!=`/`>`/`<`/`>=`/`<=` comparisons over variables, `input`, and `last`;
+ * an empty condition is treated as `true`. Bare operands fall back to
+ * truthiness.
+ * @param {string|undefined} condition - the condition expression.
+ * @param {Record<string, any>} variables - the current variables.
+ * @param {string} input - the run input.
+ * @param {string} [lastOutput] - the previous block output.
+ * @returns {boolean} the evaluated result.
+ * @function evaluateCondition
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function evaluateCondition(
+  condition: string | undefined,
+  variables: Record<string, any>,
+  input: string,
+  lastOutput?: string
+): boolean {
+  const scoped = { ...variables, input, last: lastOutput };
+  const expr = (condition ?? "").trim();
+  if (!expr) return true;
+  return expr
+    .split("||")
+    .some((clause) => clause.split("&&").every((part) => evalClause(part.trim(), scoped)));
+}
+
+function operandValue(token: string, scoped: Record<string, any>): unknown {
+  const trimmed = token.trim();
+  if (!trimmed) return undefined;
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  if (trimmed === "true") return true;
+  if (trimmed === "false") return false;
+  if (trimmed === "null") return null;
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  return readPath(scoped, trimmed);
+}
+
+function truthy(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "string") return value.trim().length > 0 && value !== "false";
+  return Boolean(value);
+}
+
+function evalClause(clause: string, scoped: Record<string, any>): boolean {
+  if (!clause) return true;
+  if (clause.startsWith("!")) return !truthy(operandValue(clause.slice(1), scoped));
+  const match = clause.match(/^(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
+  if (!match) return truthy(operandValue(clause, scoped));
+  const left = operandValue(match[1], scoped);
+  const right = operandValue(match[3], scoped);
+  const op = match[2];
+  switch (op) {
+    case "==":
+      return String(left) === String(right);
+    case "!=":
+      return String(left) !== String(right);
+    case ">":
+      return Number(left) > Number(right);
+    case "<":
+      return Number(left) < Number(right);
+    case ">=":
+      return Number(left) >= Number(right);
+    case "<=":
+      return Number(left) <= Number(right);
+    default:
+      return false;
+  }
+}
+
+function emptyCost(): WorkflowBlockCost {
+  return {
+    totalCost: 0,
+    inputCost: 0,
+    outputCost: 0,
+    currency: "USD",
+    inputTokens: 0,
+    outputTokens: 0,
+    calls: 0,
+    priceKnown: false,
+  };
+}
+
+function addCost(target: WorkflowBlockCost, row: WorkflowCostRowLike): void {
+  target.totalCost += row.totalCost;
+  target.inputCost += row.inputCost;
+  target.outputCost += row.outputCost;
+  target.currency = row.currency;
+  target.inputTokens += row.inputTokens;
+  target.outputTokens += row.outputTokens;
+  target.calls += 1;
+  target.priceKnown = target.priceKnown || row.priceKnown;
+}
+
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((block): block is { text?: string } => !!block && typeof block === "object")
+    .map((block) => block.text ?? "")
+    .join("");
+}
+
+/**
+ * @description Execute a validated workflow document.
+ * @summary Walks the topological order, running each reachable block by kind,
+ * interpolating `{{...}}` templates, recording per-block cost through the
+ * {@link WorkflowCostSink}, emitting `workflow/*` events, and pausing at human
+ * gates. Supply `prior` state (and `approvals`) to resume a paused run. Throws
+ * {@link WorkflowValidationError} when the document is invalid.
+ * @param {WorkflowDocument} document - the document to execute.
+ * @param {WorkflowExecutorOptions} [options] - execution options.
+ * @returns {Promise<WorkflowExecutionResult>} the run outcome and state.
+ * @function executeWorkflow
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export async function executeWorkflow(
+  document: WorkflowDocument,
+  options: WorkflowExecutorOptions = {}
+): Promise<WorkflowExecutionResult> {
+  const validation = validateWorkflowDocument(document);
+  if (!validation.valid) {
+    throw new WorkflowValidationError(
+      `Workflow is invalid: ${validation.issues
+        .map((entry) => entry.message)
+        .join("; ")}`,
+      validation.issues
+    );
+  }
+  const input = typeof options.input === "string" ? options.input : "";
+  const byId = new Map<string, WorkflowBlock>();
+  for (const node of document.nodes) byId.set(node.id, node);
+  const incoming = incomingEdges(document);
+  const outgoing = outgoingEdges(document);
+  const prior = options.prior;
+  const results: Record<string, WorkflowBlockResult> = prior
+    ? { ...prior.results }
+    : {};
+  const taken = new Set<string>(prior?.takenEdges ?? []);
+  const variables: Record<string, any> = {
+    ...(document.variables ?? {}),
+    ...(prior?.variables ?? {}),
+    ...(options.variables ?? {}),
+  };
+  let lastOutput = prior?.lastOutput;
+  const approvals = options.approvals ?? {};
+  const costByBlock: Record<string, WorkflowBlockCost> = {};
+  for (const result of Object.values(results)) {
+    if (result.cost) costByBlock[result.nodeId] = { ...result.cost };
+  }
+
+  const emit = (type: string, payload: Record<string, any>): void => {
+    if (!options.emit) return;
+    try {
+      options.emit(type, payload);
+    } catch {
+      void 0;
+    }
+  };
+
+  let pendingNodeId: string | undefined;
+  let pendingOptions: string[] | undefined;
+  let runError: string | undefined;
+
+  const entry = validation.entry;
+
+  for (const nodeId of validation.order) {
+    const node = byId.get(nodeId);
+    if (!node) continue;
+    const previous = results[nodeId];
+    const edgesIn = incoming.get(nodeId) ?? [];
+    const reachable =
+      nodeId === entry ||
+      (edgesIn.length > 0 && edgesIn.some((edge) => taken.has(edgeKey(edge))));
+
+    if (previous && previous.status !== "pending" && previous.status !== "running") {
+      if (previous.status === "awaiting_human" && !approvals[nodeId]) {
+        pendingNodeId = nodeId;
+        pendingOptions = node.options ?? ["approve", "reject"];
+        emit("workflow/gate", {
+          nodeId,
+          options: node.options ?? [],
+        });
+        break;
+      }
+      if (previous.status === "awaiting_human" && approvals[nodeId]) {
+        delete results[nodeId];
+      } else {
+        if (previous.cost) costByBlock[nodeId] = { ...previous.cost };
+        if (previous.output !== undefined) lastOutput = previous.output;
+        if (previous.status === "blocked") {
+          runError = previous.error ?? "Workflow blocked";
+          break;
+        }
+        if (previous.status === "failed") {
+          runError = previous.error ?? "Workflow failed";
+          break;
+        }
+        continue;
+      }
+    }
+
+    if (!reachable) {
+      results[nodeId] = {
+        nodeId,
+        kind: node.kind as BlockKind,
+        status: "skipped",
+      };
+      continue;
+    }
+
+    const startedAt = nowOf();
+    emit("workflow/block-start", { nodeId, kind: node.kind });
+    const cost = emptyCost();
+    let output = lastOutput;
+    let branchLabel: BranchLabel | undefined;
+    let usage: LlmUsage | undefined;
+
+    try {
+      const kind = node.kind as BlockKind;
+      if (kind === "trigger") {
+        output = input;
+        for (const [key, value] of Object.entries(node.config ?? {})) {
+          if (variables[key] === undefined) variables[key] = value;
+        }
+      } else if (kind === "command") {
+        const handler = node.command
+          ? options.commands?.get(node.command)
+          : undefined;
+        if (handler) {
+          const resolved = await handler({
+            input: lastOutput ?? input,
+            variables,
+            block: node,
+          });
+          output =
+            typeof resolved === "string" ? resolved : JSON.stringify(resolved);
+        } else {
+          output = interpolate(
+            node.message ?? node.command ?? "{{last}}",
+            variables,
+            input,
+            lastOutput
+          );
+        }
+      } else if (kind === "branch") {
+        const decision = evaluateCondition(
+          node.condition,
+          variables,
+          input,
+          lastOutput
+        );
+        branchLabel = decision ? "true" : "false";
+        output = String(decision);
+      } else if (kind === "parallel" || kind === "merge") {
+        output = lastOutput ?? input;
+      } else if (kind === "notify") {
+        output = interpolate(node.message ?? "{{last}}", variables, input, lastOutput);
+        emit("workflow/notify", { nodeId, message: output });
+      } else if (kind === "human") {
+        const decision = approvals[nodeId];
+        if (!decision) {
+          results[nodeId] = {
+            nodeId,
+            kind,
+            status: "awaiting_human",
+            startedAt,
+          };
+          pendingNodeId = nodeId;
+          pendingOptions = node.options ?? ["approve", "reject"];
+          emit("workflow/gate", {
+            nodeId,
+            options: pendingOptions,
+          });
+          break;
+        }
+        const normalized = decision.trim().toLowerCase();
+        if (REJECT.has(normalized)) {
+          results[nodeId] = {
+            nodeId,
+            kind,
+            status: "blocked",
+            output: decision,
+            error: `Human gate "${nodeId}" was rejected`,
+            startedAt,
+            endedAt: nowOf(),
+          };
+          emit("workflow/block-end", {
+            nodeId,
+            status: "blocked",
+          });
+          runError = `Human gate "${nodeId}" was rejected`;
+          break;
+        }
+        output = decision;
+      } else if (isLlmBlock(kind)) {
+        const agent =
+          kind === "agent" && node.agentId
+            ? options.resolveAgent?.(node.agentId)
+            : undefined;
+        const provider =
+          node.provider ??
+          agent?.provider ??
+          options.provider ??
+          (options.llm as { provider?: string } | undefined)?.provider ??
+          "unknown";
+        const model =
+          node.model ??
+          agent?.model ??
+          options.model ??
+          (options.llm as { modelName?: string } | undefined)?.modelName ??
+          "unknown";
+        const systemPrompt =
+          kind === "agent" && agent?.persona
+            ? agent.persona
+            : interpolate(node.prompt, variables, input, lastOutput);
+        if (options.llm) {
+          let streamed = "";
+          const onChunk: LlmChunkHandler = (chunk) => {
+            if (chunk.type === "text-delta") streamed += chunk.text;
+          };
+          const request: LlmRequest = {
+            model,
+            messages: [
+              ...(systemPrompt
+                ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
+                : []),
+              {
+                id: `user-${node.id}`,
+                role: "user" as const,
+                content: lastOutput ?? input,
+              },
+            ],
+          };
+          const response = await options.llm.stream(request, onChunk);
+          usage = response.usage;
+          output = streamed || messageText(response.message.content) || lastOutput;
+          if (options.cost) {
+            const row = options.cost.record({
+              provider,
+              model,
+              usage: response.usage,
+              runId: options.runId,
+              projectId: options.projectId,
+              agentId: kind === "agent" ? node.agentId : undefined,
+              blockId: node.id,
+            });
+            addCost(cost, row);
+            costByBlock[node.id] = { ...cost };
+          }
+        } else if (node.response !== undefined) {
+          output = interpolate(node.response, variables, input, lastOutput);
+        } else {
+          throw new WorkflowRunError(
+            `Block "${node.id}" needs an LLM or a canned response`
+          );
+        }
+      } else {
+        throw new WorkflowRunError(`Unsupported block kind "${kind}"`);
+      }
+
+      const endedAt = nowOf();
+      results[nodeId] = {
+        nodeId,
+        kind: node.kind as BlockKind,
+        status: "succeeded",
+        output,
+        ...(usage ? { usage } : {}),
+        ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        ...(branchLabel ? { branch: branchLabel } : {}),
+        startedAt,
+        endedAt,
+      };
+      if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+      lastOutput = output;
+      const outgoingForNode = outgoing.get(nodeId) ?? [];
+      if (branchLabel) {
+        const labelled = outgoingForNode.filter(
+          (edge) => edge.branch === branchLabel
+        );
+        const chosen = labelled.length ? labelled : outgoingForNode;
+        for (const edge of chosen) taken.add(edgeKey(edge));
+      } else {
+        for (const edge of outgoingForNode) taken.add(edgeKey(edge));
+      }
+      emit("workflow/block-end", {
+        nodeId,
+        status: "succeeded",
+        kind: node.kind,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      results[nodeId] = {
+        nodeId,
+        kind: node.kind as BlockKind,
+        status: "failed",
+        error: message,
+        startedAt,
+        endedAt: nowOf(),
+        ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+      };
+      if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+      runError = message;
+      emit("workflow/block-end", {
+        nodeId,
+        status: "failed",
+        error: message,
+      });
+      break;
+    }
+  }
+
+  const resultList = Object.values(results);
+  let status: WorkflowRunStatus = "succeeded";
+  if (pendingNodeId) status = "awaiting_human";
+  else if (resultList.some((entry) => entry.status === "blocked")) status = "blocked";
+  else if (resultList.some((entry) => entry.status === "failed")) status = "failed";
+  else if (runError) status = "failed";
+
+  let totalCost = 0;
+  let totalTokens = 0;
+  let currency = "USD";
+  for (const entry of Object.values(costByBlock)) {
+    totalCost += entry.totalCost;
+    totalTokens += entry.inputTokens + entry.outputTokens;
+    currency = entry.currency || currency;
+  }
+
+  return {
+    status,
+    state: {
+      variables,
+      lastOutput,
+      results,
+      takenEdges: [...taken],
+    },
+    ...(pendingNodeId ? { pendingNodeId } : {}),
+    ...(pendingOptions ? { pendingOptions } : {}),
+    ...(runError ? { error: runError } : {}),
+    costByBlock,
+    totalCost,
+    totalTokens,
+    currency,
+    ...(lastOutput !== undefined ? { output: lastOutput } : {}),
+  };
+}

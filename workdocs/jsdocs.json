@@ -17,6 +17,8 @@
       "./src",
       "./plugins/terminal/src",
       "./plugins/workflow/src",
+      "./plugins/studio-agents/src",
+      "./plugins/studio-workflows/src",
       "./plugins/files/src",
       "./plugins/providers/src",
       "./plugins/runners/src",

@@ -28,3 +28,5 @@ export * from "./core/board/index";
 export * from "./core/devops/index";
 export * from "./core/ai/index";
 export * from "./core/cost/index";
+export * from "./core/workflow/index";
+export * from "./core/studio/index";

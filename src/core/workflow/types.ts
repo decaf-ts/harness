@@ -1,0 +1,593 @@
+import type { LlmUsage } from "../llm/LlmService";
+
+/**
+ * @description Ordered list of every valid workflow block kind.
+ * @summary The single source of truth for block kinds used by validation,
+ * the palette, and the executor. Order is the canonical palette order; the
+ * value is reused as the `kind` discriminator across the workflow document.
+ * @const BLOCK_KINDS
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const BLOCK_KINDS = [
+  "trigger",
+  "llm",
+  "agent",
+  "human",
+  "command",
+  "branch",
+  "parallel",
+  "merge",
+  "notify",
+] as const;
+
+/**
+ * @description Union of the block kinds defined by {@link BLOCK_KINDS}.
+ * @typedef {('trigger'|'llm'|'agent'|'human'|'command'|'branch'|'parallel'|'merge'|'notify')} BlockKind
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
+/**
+ * @description How a block is executed and counted in the block mix.
+ * @summary `deterministic` blocks are pure control/data steps, `llm` blocks
+ * call a model, and `control` blocks route or gate execution.
+ * @typedef {('deterministic'|'llm'|'control')} BlockClass
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type BlockClass = "deterministic" | "llm" | "control";
+
+/**
+ * @description Summary badge describing a document's dominant block mix.
+ * @summary `deterministic` means no LLM blocks, `llm` means only LLM blocks,
+ * and `mixed` means the document combines LLM and deterministic work.
+ * @typedef {('deterministic'|'llm'|'mixed')} BlockMixBadge
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type BlockMixBadge = "deterministic" | "llm" | "mixed";
+
+/**
+ * @description The two labelled outcomes a branch block can take.
+ * @typedef {('true'|'false')} BranchLabel
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type BranchLabel = "true" | "false";
+
+/**
+ * @description Canvas coordinates for a block in the visual editor.
+ * @interface WorkflowPosition
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowPosition {
+  x: number;
+  y: number;
+}
+
+/**
+ * @description A single node in a workflow document.
+ * @summary The block's fields are shared across kinds; only the relevant
+ * subset is read for each `kind` (for example `prompt` for `llm`, `agentId`
+ * for `agent`, `condition` for `branch`, and `command` for `command`).
+ * @interface WorkflowBlock
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowBlock {
+  id: string;
+  kind: BlockKind;
+  label?: string;
+  prompt?: string;
+  agentId?: string;
+  provider?: string;
+  model?: string;
+  cheapModel?: string;
+  fallbackModel?: string;
+  response?: string;
+  command?: string;
+  condition?: string;
+  message?: string;
+  options?: string[];
+  config?: Record<string, any>;
+  position?: WorkflowPosition;
+}
+
+/**
+ * @description A directed connection between two blocks.
+ * @summary `branch` labels the edge as the `true` or `false` output of a
+ * branch block; a stable `id` is optional because {@link edgeKey} derives one.
+ * @interface WorkflowEdge
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowEdge {
+  id?: string;
+  from: string;
+  to: string;
+  branch?: BranchLabel;
+  label?: string;
+}
+
+/**
+ * @description The persisted, versioned definition of a workflow.
+ * @summary Holds the node and edge graph plus the optional entry block and
+ * default variables. Validation, the block mix, and execution all operate on
+ * this shape.
+ * @interface WorkflowDocument
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowDocument {
+  nodes: WorkflowBlock[];
+  edges: WorkflowEdge[];
+  entry?: string;
+  variables?: Record<string, any>;
+}
+
+/**
+ * @description Per-kind block counts for every {@link BlockKind}.
+ * @interface BlockMixCounts
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface BlockMixCounts extends Record<BlockKind, number> {}
+
+/**
+ * @description Aggregate block composition of a workflow document.
+ * @summary `deterministic`, `llm`, and `control` are rolled-up totals used to
+ * pick the {@link BlockMixBadge}; `counts` keeps the per-kind breakdown.
+ * @interface BlockMix
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface BlockMix {
+  badge: BlockMixBadge;
+  deterministic: number;
+  llm: number;
+  control: number;
+  total: number;
+  counts: BlockMixCounts;
+}
+
+/**
+ * @description Static map from each block kind to its execution class.
+ * @summary Used by {@link blockClass} and {@link isLlmBlock}; control-flow
+ * kinds (`trigger`, `human`, `parallel`, `merge`) are classified as `control`.
+ * @const BLOCK_CLASSES
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const BLOCK_CLASSES: Record<BlockKind, BlockClass> = {
+  trigger: "control",
+  llm: "llm",
+  agent: "llm",
+  human: "control",
+  command: "deterministic",
+  branch: "deterministic",
+  parallel: "control",
+  merge: "control",
+  notify: "deterministic",
+};
+
+/**
+ * @description Type guard for a valid {@link BlockKind}.
+ * @param {unknown} value - candidate value to test.
+ * @returns {boolean} `true` when the value is a known block kind.
+ * @function isBlockKind
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function isBlockKind(value: unknown): value is BlockKind {
+  return (
+    typeof value === "string" &&
+    (BLOCK_KINDS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * @description Resolve the {@link BlockClass} for a block kind.
+ * @param {BlockKind} kind - the block kind.
+ * @returns {BlockClass} its execution class, defaulting to `deterministic`.
+ * @function blockClass
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function blockClass(kind: BlockKind): BlockClass {
+  return BLOCK_CLASSES[kind] ?? "deterministic";
+}
+
+/**
+ * @description Whether a block kind performs an LLM call.
+ * @param {BlockKind} kind - the block kind.
+ * @returns {boolean} `true` for `llm` and `agent` blocks.
+ * @function isLlmBlock
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function isLlmBlock(kind: BlockKind): boolean {
+  return blockClass(kind) === "llm";
+}
+
+/**
+ * @description Palette metadata describing one selectable block kind.
+ * @summary `label` and `description` are i18n keys resolved by the UI; `order`
+ * controls palette position.
+ * @interface BlockMixDescriptor
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface BlockMixDescriptor {
+  kind: BlockKind;
+  class: BlockClass;
+  label: string;
+  description: string;
+  order: number;
+}
+
+/**
+ * @description Ordered palette of every available block kind.
+ * @summary The backend mirror of the UI block palette; order follows
+ * `order` and the label/description values are translation keys.
+ * @const BLOCK_PALETTE
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const BLOCK_PALETTE: readonly BlockMixDescriptor[] = [
+  {
+    kind: "trigger",
+    class: "control",
+    label: "workflow.palette.trigger.label",
+    description: "workflow.palette.trigger.description",
+    order: 10,
+  },
+  {
+    kind: "llm",
+    class: "llm",
+    label: "workflow.palette.llm.label",
+    description: "workflow.palette.llm.description",
+    order: 20,
+  },
+  {
+    kind: "agent",
+    class: "llm",
+    label: "workflow.palette.agent.label",
+    description: "workflow.palette.agent.description",
+    order: 30,
+  },
+  {
+    kind: "human",
+    class: "control",
+    label: "workflow.palette.human.label",
+    description: "workflow.palette.human.description",
+    order: 40,
+  },
+  {
+    kind: "command",
+    class: "deterministic",
+    label: "workflow.palette.command.label",
+    description: "workflow.palette.command.description",
+    order: 50,
+  },
+  {
+    kind: "branch",
+    class: "deterministic",
+    label: "workflow.palette.branch.label",
+    description: "workflow.palette.branch.description",
+    order: 60,
+  },
+  {
+    kind: "parallel",
+    class: "control",
+    label: "workflow.palette.parallel.label",
+    description: "workflow.palette.parallel.description",
+    order: 70,
+  },
+  {
+    kind: "merge",
+    class: "control",
+    label: "workflow.palette.merge.label",
+    description: "workflow.palette.merge.description",
+    order: 80,
+  },
+  {
+    kind: "notify",
+    class: "deterministic",
+    label: "workflow.palette.notify.label",
+    description: "workflow.palette.notify.description",
+    order: 90,
+  },
+];
+
+/**
+ * @description A single structural problem found by document validation.
+ * @summary `code` is a stable machine key, `message` is human readable, and
+ * `nodeId`/`edgeId` locate the offending element when applicable.
+ * @interface WorkflowValidationIssue
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowValidationIssue {
+  code: string;
+  message: string;
+  nodeId?: string;
+  edgeId?: string;
+}
+
+/**
+ * @description Result of validating a workflow document.
+ * @summary `valid` is `true` only when `issues` is empty; `order` is the
+ * topological execution order, `mix`/`badge` summarise composition, and
+ * `entry` is the resolved trigger id.
+ * @interface WorkflowValidationResult
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowValidationResult {
+  valid: boolean;
+  issues: WorkflowValidationIssue[];
+  order: string[];
+  mix: BlockMix;
+  entry?: string;
+  badge: BlockMixBadge;
+}
+
+/**
+ * @description Ordered list of every workflow run status.
+ * @const WORKFLOW_RUN_STATUSES
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const WORKFLOW_RUN_STATUSES = [
+  "pending",
+  "running",
+  "awaiting_human",
+  "succeeded",
+  "failed",
+  "blocked",
+  "cancelled",
+] as const;
+
+/**
+ * @description Union of the run statuses defined by {@link WORKFLOW_RUN_STATUSES}.
+ * @typedef {('pending'|'running'|'awaiting_human'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type WorkflowRunStatus = (typeof WORKFLOW_RUN_STATUSES)[number];
+
+/**
+ * @description Per-block lifecycle status during a run.
+ * @typedef {('pending'|'running'|'succeeded'|'skipped'|'failed'|'awaiting_human'|'blocked')} WorkflowBlockStatus
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type WorkflowBlockStatus =
+  | "pending"
+  | "running"
+  | "succeeded"
+  | "skipped"
+  | "failed"
+  | "awaiting_human"
+  | "blocked";
+
+/**
+ * @description Cost and token totals accumulated by one block.
+ * @summary `priceKnown` is `false` when any underlying call had no known
+ * pricing, signalling that `totalCost` is an incomplete estimate.
+ * @interface WorkflowBlockCost
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowBlockCost {
+  totalCost: number;
+  inputCost: number;
+  outputCost: number;
+  currency: string;
+  inputTokens: number;
+  outputTokens: number;
+  calls: number;
+  priceKnown: boolean;
+}
+
+/**
+ * @description Outcome recorded for a block after it executes.
+ * @summary Captures the produced `output`, any `usage`/`cost`, the branch taken,
+ * and an `error` when the block failed.
+ * @interface WorkflowBlockResult
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowBlockResult {
+  nodeId: string;
+  kind: BlockKind;
+  status: WorkflowBlockStatus;
+  output?: string;
+  usage?: LlmUsage;
+  cost?: WorkflowBlockCost;
+  branch?: BranchLabel;
+  error?: string;
+  startedAt?: number;
+  endedAt?: number;
+}
+
+/**
+ * @description Mutable state carried across a workflow run.
+ * @summary `variables` hold the interpolatable context, `lastOutput` is the
+ * previous block's output, `results` maps node id to outcome, and `takenEdges`
+ * records the edges already traversed (so a run can resume).
+ * @interface WorkflowRunState
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunState {
+  variables: Record<string, any>;
+  lastOutput?: string;
+  results: Record<string, WorkflowBlockResult>;
+  takenEdges: string[];
+}
+
+/**
+ * @description Serialised run returned by the service and API.
+ * @summary The public projection of a {@link WorkflowRun} model, including the
+ * resolved block results and aggregated cost.
+ * @interface WorkflowRunView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunView {
+  id: string;
+  workflowId: string;
+  workflowRevision: number;
+  status: WorkflowRunStatus;
+  input: string;
+  output?: string;
+  pendingNodeId?: string;
+  pendingOptions?: string[];
+  error?: string;
+  results: WorkflowBlockResult[];
+  costByBlock: Record<string, WorkflowBlockCost>;
+  totalCost: number;
+  totalTokens: number;
+  currency: string;
+  startedAt: number;
+  updatedAt: number;
+  finishedAt?: number;
+}
+
+/**
+ * @description Request body for creating a workflow.
+ * @interface CreateWorkflowRequest
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface CreateWorkflowRequest {
+  name: string;
+  description?: string;
+  projectId?: string;
+  document: WorkflowDocument;
+}
+
+/**
+ * @description Request body for patching a workflow; every field is optional.
+ * @interface UpdateWorkflowRequest
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface UpdateWorkflowRequest {
+  name?: string;
+  description?: string;
+  projectId?: string;
+  document?: WorkflowDocument;
+}
+
+/**
+ * @description Serialised workflow returned by the service and API.
+ * @summary Includes the current revision, the derived block mix/badge, and the
+ * validation result so callers can render state without a second call.
+ * @interface WorkflowView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowView {
+  id: string;
+  name: string;
+  description?: string;
+  projectId?: string;
+  revision: number;
+  publishedRevision?: number;
+  contentHash?: string;
+  document: WorkflowDocument;
+  mix: BlockMix;
+  badge: BlockMixBadge;
+  valid: boolean;
+  issues: WorkflowValidationIssue[];
+  createdAt: number;
+  updatedAt: number;
+  publishedAt?: number;
+}
+
+/**
+ * @description Serialised published workflow version.
+ * @summary Immutable snapshot identified by `revision` and `contentHash`.
+ * @interface WorkflowVersionView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowVersionView {
+  id: string;
+  workflowId: string;
+  revision: number;
+  contentHash: string;
+  document: WorkflowDocument;
+  mix: BlockMix;
+  badge: BlockMixBadge;
+  createdAt: number;
+}
+
+/**
+ * @description Request body for starting a workflow run.
+ * @summary `provider`/`model` override the defaults for LLM blocks, and
+ * `agentProfileId` selects a stored agent profile.
+ * @interface RunWorkflowRequest
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface RunWorkflowRequest {
+  input?: string;
+  variables?: Record<string, any>;
+  provider?: string;
+  model?: string;
+  agentProfileId?: string;
+}
+
+/**
+ * @description Request body for resuming a run paused at a human gate.
+ * @summary `decision` is the gate answer (for example `approve`/`reject`) and
+ * `note` is an optional annotation.
+ * @interface ResumeWorkflowRunRequest
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface ResumeWorkflowRunRequest {
+  decision: string;
+  note?: string;
+}
+
+/**
+ * @description Stable key for an edge, used to track traversed edges.
+ * @summary Prefers the explicit `id` and otherwise derives
+ * `from->to[:branch]`.
+ * @param {WorkflowEdge} edge - the edge to key.
+ * @returns {string} the stable edge key.
+ * @function edgeKey
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function edgeKey(edge: WorkflowEdge): string {
+  return edge.id ?? `${edge.from}->${edge.to}${edge.branch ? `:${edge.branch}` : ""}`;
+}
+
+/**
+ * @description Create a per-kind count map initialised to zero.
+ * @returns {BlockMixCounts} a fresh zeroed count map.
+ * @function emptyMixCounts
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function emptyMixCounts(): BlockMixCounts {
+  return {
+    trigger: 0,
+    llm: 0,
+    agent: 0,
+    human: 0,
+    command: 0,
+    branch: 0,
+    parallel: 0,
+    merge: 0,
+    notify: 0,
+  };
+}

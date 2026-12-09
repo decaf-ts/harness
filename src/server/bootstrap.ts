@@ -16,6 +16,8 @@ import "../core/tools/ToolRegistry";
 import "../core/tools/builtin/index";
 import "../core/ai/routing/LlmRoutingService";
 import "../core/cost/CostService";
+import "../core/studio/AgentProfileService";
+import "../core/workflow/WorkflowService";
 import { join } from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
