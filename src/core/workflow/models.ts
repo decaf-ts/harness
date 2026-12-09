@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
+import { version } from "@decaf-ts/db-decorators";
 import {
   list,
   Model,
@@ -121,7 +122,10 @@ export class WorkflowVersion extends Model {
  * @summary Keeps the document revision that was executed, the current
  * {@link WorkflowRunStatus}, the per-block results, and aggregated cost/token
  * totals. A run paused at a human gate stores `pendingNodeId`/`pendingOptions`
- * and is resumed via {@link WorkflowService.resume}.
+ * and is resumed via {@link WorkflowService.resume}. `version` is the
+ * optimistic-concurrency token the resume claim compares, and `claimedAt` is the
+ * lease timestamp that lets a later resume reclaim a run orphaned by a crashed
+ * claim.
  * @class WorkflowRun
  * @extends Model
  * @category Workflow
@@ -136,6 +140,31 @@ export class WorkflowRun extends Model {
 
   @pk()
   id!: string;
+
+  /**
+   * @description Optimistic-concurrency token for the run row.
+   * @summary Normal run updates bump this through the `@version()` decorator.
+   * {@link WorkflowService.resume} instead reads the current value before
+   * claiming and supplies `observedVersion + 1` explicitly to the harness
+   * `updateIfVersion` helper, which compares the passed-in expected version
+   * against authoritative state under the adapter lock. A resume that observed a
+   * stale version is therefore rejected rather than letting two callers execute
+   * the same gate.
+   */
+  @column("version")
+  @version()
+  version!: number;
+
+  /**
+   * @description Lease timestamp recorded when a resume wins the human-gate claim.
+   * @summary Set to `Date.now()` when {@link WorkflowService.resume} transitions
+   * the run from `awaiting_human` to `running`. If the process crashes between
+   * the claim write and the terminal update, a later resume can reclaim the
+   * orphaned `running` run once the lease (`RESUME_LEASE_MS`, 30 minutes) has
+   * elapsed, using the same version compare-and-swap guard.
+   */
+  @column("claimed_at")
+  claimedAt?: number;
 
   @required()
   @column("workflow_id")

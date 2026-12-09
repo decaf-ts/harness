@@ -6,7 +6,8 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import { NotFoundError } from "@decaf-ts/db-decorators";
+import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
+import { normalizeVersion, updateIfVersion } from "./resume-cas";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { EventBus } from "../events/EventBus";
 import { HarnessError } from "../errors";
@@ -65,6 +66,59 @@ const TERMINAL_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
   "blocked",
   "cancelled",
 ]);
+
+/**
+ * Per-run resume serialisation shared by every {@link WorkflowService}
+ * instance in the process, so two service objects over one adapter cannot both
+ * enter the claim critical section. Cross-process atomicity is provided
+ * separately by the persisted `version` compare-and-swap.
+ */
+const RESUME_LOCKS = new Map<string, Promise<void>>();
+
+/**
+ * How long a resume claim may sit in `running` before another resume may reap it
+ * (30 minutes). A crash between the claim write and the terminal update leaves a
+ * `running` run with no recovery path otherwise; after this lease elapses a
+ * later resume can reclaim the run using the same version compare-and-swap guard.
+ */
+const RESUME_LEASE_MS = 30 * 60 * 1000;
+
+/**
+ * @description Whether a `running` run's resume lease has expired.
+ * @summary Only a run that was claimed by a resume (has a finite `claimedAt`)
+ * and has been running for at least {@link RESUME_LEASE_MS} is considered
+ * orphaned and reclaimable. A run without a lease timestamp (e.g. an initial
+ * run) is not auto-reclaimed.
+ * @param {WorkflowRun} run - the run to inspect.
+ * @returns {boolean} `true` when the running lease has expired.
+ * @function resumeLeaseExpired
+ * @category Workflow
+ */
+function resumeLeaseExpired(run: WorkflowRun): boolean {
+  if (run.status !== "running") return false;
+  const claimedAt = run.claimedAt;
+  if (typeof claimedAt !== "number" || !Number.isFinite(claimedAt))
+    return false;
+  return Date.now() - claimedAt >= RESUME_LEASE_MS;
+}
+
+/**
+ * @description Detect a persisted version conflict raised by a run update.
+ * @summary Treats any {@link ConflictError} as a conflict and also matches the
+ * adapter's "version mismatch" message, so a stale resume write can be
+ * translated into a single-winner {@link WorkflowRunError} regardless of how
+ * the adapter surfaces the rejection.
+ * @param {unknown} error - the error thrown by the run claim update.
+ * @returns {boolean} `true` when the error represents a version conflict.
+ * @function isVersionConflict
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+function isVersionConflict(error: unknown): boolean {
+  if (error instanceof ConflictError) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /version mismatch/i.test(message);
+}
 
 function optionalText(value: unknown, field: string, max: number): string | undefined {
   if (value === undefined || value === null) return undefined;
@@ -287,6 +341,24 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Validate the persisted document of a workflow without executing it.
+   * @summary Reads the workflow and returns its current validation state, so the
+   * editor can render issues for a saved document without a second round trip.
+   * @param {string} id - the workflow id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowValidationResult>} the validation result.
+   * @throws {WorkflowNotFoundError} when no workflow has that id.
+   * @category Workflow
+   */
+  async validateById(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowValidationResult> {
+    const workflow = await this.row(id, ...args);
+    return validateWorkflowDocument(workflow.document);
+  }
+
+  /**
    * @description Publish the current document as a new immutable version.
    * @summary Validates the document, creates a {@link WorkflowVersion}, and
    * stamps `publishedRevision`/`contentHash` on the workflow.
@@ -379,6 +451,10 @@ export class WorkflowService extends Service {
 
   /**
    * @description Validate and execute a workflow, persisting the run.
+   * @summary Creates the {@link WorkflowRun} row, then passes the persisted row
+   * (not the pre-create object) into {@link WorkflowService.execute}, so the
+   * adapter-assigned `version` and `id` flow into execution and every later
+   * update — including the resume claim — observes the same token.
    * @param {string} id - the workflow id.
    * @param {RunWorkflowRequest} [request] - run input, variables, and overrides.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
@@ -423,17 +499,39 @@ export class WorkflowService extends Service {
       startedAt: now,
       updatedAt: now,
     });
-    await this.runs().create(row, ...args);
-    return this.execute(row, request, overrides, {}, ...args);
+    const created = await this.runs().create(row, ...args);
+    return this.execute(created, request, overrides, {}, ...args);
   }
 
   /**
    * @description Resume a run paused at a human gate with a decision.
+   * @summary Enforces single-winner resume semantics. The run is first observed
+   * to still be waiting on a specific pending node and `version` — either
+   * `awaiting_human` or a `running` run whose lease has expired; a per-run lock
+   * ({@link RESUME_LOCKS}) shared across service instances then serialises
+   * callers in this process. Inside the lock the run is re-read and the claim is
+   * persisted via the harness {@link updateIfVersion} helper, an adapter-level
+   * compare-and-swap against authoritative state: the filesystem adapter
+   * compares the on-disk record under its cross-process lock, the RAM adapter
+   * under its in-process table lock. A claim whose observed `version`
+   * moved is rejected there with a {@link ConflictError}, which is mapped to a
+   * {@link WorkflowRunError} (409) instead of executing the gate twice. A
+   * `running` run whose `claimedAt` lease is older than `RESUME_LEASE_MS` (30
+   * minutes) is reclaimable through the same CAS guard, so a crash between the
+   * claim write and the terminal update does not strand the run. The per-run
+   * lock is an in-process optimisation only; the persisted version
+   * compare-and-swap is the cross-process guarantee. The decision is fail-closed
+   * in the executor: only an explicit approve token from the gate's own options
+   * advances the run; any other decision leaves it `blocked`.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} request - the gate decision.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowRunView>} the updated run.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @throws {WorkflowRunError} when the run is not waiting on a human decision,
+   * its lease has not expired, or the claim lost the version compare-and-swap to
+   * another resume.
    * @category Workflow
    */
   async resume(
@@ -442,15 +540,97 @@ export class WorkflowService extends Service {
     overrides: WorkflowRunOverrides = {},
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
-    const run = await this.runRow(runId, ...args);
-    if (run.status !== "awaiting_human" || !run.pendingNodeId) {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    const observed = await this.runRow(key, ...args);
+    const waiting =
+      observed.status === "awaiting_human" || resumeLeaseExpired(observed);
+    if (!waiting || !observed.pendingNodeId) {
       throw new WorkflowRunError(
-        `Run "${runId}" is not waiting on a human decision`
+        `Run "${key}" is not waiting on a human decision`
       );
     }
-    const decision = requiredText(request?.decision, "decision", 200);
-    const approvals = { [run.pendingNodeId]: decision };
-    return this.execute(run, {}, overrides, approvals, ...args);
+    const observedNodeId = observed.pendingNodeId;
+    const observedVersion = normalizeVersion(observed.version);
+    return this.withRunLock(key, async () => {
+      const run = await this.runRow(key, ...args);
+      const nodeId = run.pendingNodeId;
+      const reclaimable = resumeLeaseExpired(run);
+      if (
+        !nodeId ||
+        nodeId !== observedNodeId ||
+        normalizeVersion(run.version) !== observedVersion ||
+        !(run.status === "awaiting_human" || reclaimable)
+      ) {
+        throw new WorkflowRunError(
+          `Run "${key}" was already resumed by another caller`
+        );
+      }
+      const decision = requiredText(request?.decision, "decision", 200);
+      const claimedAt = Date.now();
+      const claimed = new WorkflowRun({
+        ...run,
+        status: "running",
+        version: observedVersion + 1,
+        claimedAt,
+        updatedAt: claimedAt,
+      });
+      let running: WorkflowRun;
+      try {
+        // The adapter performs the compare-and-swap against authoritative state
+        // under its per-table (cross-process, for `fs`) lock: it re-reads the
+        // persisted version and rejects the write when it moved, so exactly one
+        // caller wins. A rejected claim means another caller already resumed.
+        running = await updateIfVersion(
+          this.runs(),
+          claimed,
+          observedVersion,
+          ...args
+        );
+      } catch (error) {
+        if (isVersionConflict(error)) {
+          throw new WorkflowRunError(
+            `Run "${key}" was already resumed by another caller`
+          );
+        }
+        throw error;
+      }
+      const approvals = { [nodeId]: decision };
+      return this.execute(running, {}, overrides, approvals, ...args);
+    });
+  }
+
+  /**
+   * @description Serialise resume claims for one run within this process.
+   * @summary Chains callers through a per-run promise stored in
+   * {@link RESUME_LOCKS} so only one claim critical section per run id runs at a
+   * time, then releases the next waiter in `finally`. This is an in-process
+   * optimisation only; the cross-process single-winner guarantee comes from the
+   * persisted `version` compare-and-swap performed inside the lock.
+   * @param {string} runId - the run id to lock.
+   * @param {function(): Promise<T>} work - the critical section to run under the lock.
+   * @returns {Promise<T>} the result of `work`.
+   * @template T
+   * @category Workflow
+   */
+  private async withRunLock<T>(
+    runId: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    const previous = RESUME_LOCKS.get(runId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.catch(() => undefined).then(() => gate);
+    RESUME_LOCKS.set(runId, tail);
+    await previous.catch(() => undefined);
+    try {
+      return await work();
+    } finally {
+      release();
+      if (RESUME_LOCKS.get(runId) === tail) RESUME_LOCKS.delete(runId);
+    }
   }
 
   /**
