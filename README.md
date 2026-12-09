@@ -38,14 +38,14 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/core/ai` and `src/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/core/studio` and `src/core/workflow` |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, the two Studio surface plugins (`studio.agents`, `studio.workflows`), and the single merged `creator` skill plugin are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, the two Studio surface plugins (`studio.agents`, `studio.workflows`), and the single merged `creator` plugin — its five first-party skills, theme, and optional creator console (request → plan → sandbox preview → approve → apply/rollback) — are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService`, `OpenAiLlmService`, and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
-- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`.
+- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only), resume is single-flight (a concurrent loser gets `409`), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
@@ -114,7 +114,7 @@ cd src/client
 | Script | Purpose |
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build the plugin npm-workspace packages: the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) into their `lib/` builds (ESM entry `lib/esm/index.js`), then the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), then the merged `@decaf-ts/harness-creator` package into its `dist/` build; required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
+| `build:plugins` | Build every first-party plugin npm-workspace package into its `lib/` build (ESM entry `lib/esm/index.js`): the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`), the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), `@decaf-ts/harness-creator`, `@decaf-ts/harness-dummy`, the board/projects/workspaces plugins (`@decaf-ts/harness-board`, `@decaf-ts/harness-board-jira`, `@decaf-ts/harness-board-github`, `@decaf-ts/harness-projects`, `@decaf-ts/harness-workspaces`), the AI screens (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`, `@decaf-ts/harness-cost`), and the attention/extension plugins (`@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, `@decaf-ts/harness-audit`); required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
@@ -247,19 +247,35 @@ With the default `web` profile the server exposes:
 | `/plugins` | `GET` | Installed plugins and their status |
 | `/plugins/:id/enable` | `POST` | Enable a plugin (mounts its bundles) |
 | `/plugins/:id/disable` | `POST` | Disable a plugin (unwinds its effects in reverse) |
+| `/plugins/:id/detail` | `GET` | Installed plugin README/CHANGELOG, capabilities, and owned contributions by package name (`:id`) |
+| `/marketplace/catalog` | `GET` | Curated first-party plugin catalog merged with installed/enabled state, optional `?category=` (extensions.marketplace plugin) |
+| `/marketplace/catalog/:id` | `GET` | One catalog entry by plugin id or package name (extensions.marketplace plugin) |
+| `/inbox` | `GET` | Projected inbox items newest-first (`?status`, `?category`, `?kind`, `?sessionId`, `?limit`; `limit` caps at 1000; unknown `status`/`category` → `400`) (inbox plugin) |
+| `/inbox/badge` | `GET` | Unread count and per-category split for the rail badge (inbox plugin) |
+| `/inbox/:id`, `/inbox/:id/read`, `/inbox/:id/unread` | `GET` / `POST` | Read, mark read, or mark unread one inbox item (inbox plugin) |
+| `/inbox/read-all` | `POST` | Mark every unread inbox item read (inbox plugin) |
+| `/audit` | `GET` | Append-only audit entries newest-first (`?category`, `?action`, `?sessionId`, `?since`, `?until`, `?limit`; `limit` caps at 1000; unknown `category` → `400`) (audit plugin) |
+| `/audit/count` | `GET` | Audit entry count and per-category split for the rail badge; unknown `?category` → `400` (audit plugin) |
+| `/audit/:id` | `GET` | Read one audit entry (audit plugin) |
+| `/creator/requests` | `GET` / `POST` | List / create creator requests (creator plugin console) |
+| `/creator/requests/:id` | `GET` / `DELETE` | Read / delete a non-applied creator request (creator plugin console) |
+| `/creator/requests/:id/plan`, `/creator/requests/:id/build`, `/creator/requests/:id/cancel` | `POST` | Plan, sandbox-build the preview/diff, or cancel a creator request (creator plugin console) |
+| `/creator/requests/:id/approve`, `/creator/requests/:id/apply`, `/creator/requests/:id/rollback` | `POST` | Record the explicit approval, apply the approved build, or roll back (creator plugin console) |
+| `/creator/requests/:id/preview`, `/creator/requests/:id/diff`, `/creator/requests/:id/audit` | `GET` | Redacted preview+diff, diff-only, and audit trail (creator plugin console) |
 | `/agents` | `GET` / `POST` | List / create Studio agent profiles |
 | `/agents/:id` | `GET` / `PATCH` / `DELETE` | Read / update / remove one agent profile |
 | `/agents/:id/publish` | `POST` | Validate and publish an immutable agent-profile revision |
 | `/agents/:id/versions`, `/agents/:id/versions/:revision` | `GET` | Published agent versions / one version |
-| `/agents/:id/test` | `POST` | Run the agent test bench, body `{ input, model?, provider? }` |
+| `/agents/:id/test` | `POST` | Run the agent test bench, body `{ input, model?, provider? }`; overrides are length-validated and a per-agent rate/spend ceiling returns `429` before any provider spend |
 | `/workflows` | `GET` / `POST` | List (optional `?projectId=`) / create workflows |
-| `/workflows/validate` | `POST` | Validate a supplied `{ document }` and return `{ valid, issues, order, badge }` |
+| `/workflows/validate` | `POST` | Validate a supplied `{ document }` and return `{ valid, issues, order, mix, entry, badge }` |
 | `/workflows/:id` | `GET` / `PATCH` / `DELETE` | Read / update / remove one workflow |
+| `/workflows/:id/validate` | `POST` | Validate the workflow's stored document and return a validation result (not the workflow view) |
 | `/workflows/:id/publish` | `POST` | Validate and publish an immutable workflow revision |
 | `/workflows/:id/versions`, `/workflows/:id/versions/:revision` | `GET` | Published workflow versions / one version |
 | `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs |
 | `/workflows/runs/:runId` | `GET` | Read one run |
-| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }` |
+| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`) and a concurrent second resume gets `409` |
 | `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
 | `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin) |
@@ -284,7 +300,12 @@ enabled (see [Shipped plugin](#shipped-plugin-decaf-ts-harness-terminal)); the
 the `/files/*` routes exist only while the files plugin is enabled (see
 [Shipped plugin: `@decaf-ts/harness-files`](#shipped-plugin-decaf-ts-harness-files));
 the `/genui/*` routes exist only while the gen-ui plugin is enabled (see
-[Shipped plugin: `@decaf-ts/harness-genui`](#shipped-plugin-decaf-ts-harness-genui)).
+[Shipped plugin: `@decaf-ts/harness-genui`](#shipped-plugin-decaf-ts-harness-genui));
+the `/marketplace/*`, `/inbox/*`, and `/audit/*` routes exist only while the
+corresponding `extensions.marketplace`, `inbox`, and `audit` plugins are enabled
+(see [the marketplace/inbox/audit plugins](#shipped-plugins-decaf-ts-harness-extensions-marketplace-decaf-ts-harness-inbox-and-decaf-ts-harness-audit));
+the `/creator/*` routes exist only while the creator plugin is enabled and its
+console mounts (see [the creator plugin](#shipped-plugin-decaf-ts-harness-creator-creator-console)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
@@ -550,7 +571,7 @@ The base bundle registers two model-facing tools for the agent itself (and for o
 - **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, and `update`, backed by `PluginLoaderService`. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, stages the package under the managed install root (`~/.decaf-harness/plugins`), re-validates the `decaf.plugin` manifest after placement, and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; `update` reinstalls the original spec (or `name@latest`) while preserving the enable state. **Every call requires tool approval**: enabling or installing a plugin is a trust-boundary change (process-level trust; see [Trust model](#trust-model)), not an ordinary file edit.
 - **`harness_inspect`** — read-only runtime snapshot of the running harness: registered services/capabilities, event channels, session event types, tools, skills, prompt sections, plugin status, and the effective configuration with secret-shaped keys (`apiKey`, `token`, `secret`, …) redacted. It takes no arguments and has no mutation path.
 
-There is deliberately **no market/registry discovery** (upstream `plugin-market` has no decaf counterpart yet — a user decision is required before any browsing surface ships), and plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security.
+There is deliberately **no upstream `plugin-market` registry discovery**: the optional `extensions.marketplace` plugin serves a curated, first-party catalog over `/marketplace/catalog` (see [the marketplace/inbox/audit plugins](#shipped-plugins-decaf-ts-harness-extensions-marketplace-decaf-ts-harness-inbox-and-decaf-ts-harness-audit)), and install still routes through the approval-gated `harness_plugins` tool rather than a browsing-and-install registry. Plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security.
 
 ### Plugin configuration in the web UI
 
@@ -1055,6 +1076,178 @@ and workflow persistence, `/agents`, and `/workflows` keep working. See
 [Architecture Handbook §13.11](https://github.com/decaf-ts/decaf-ts/blob/master/workdocs/ai/project/technical-docs/architecture-handbook/13-harness.md)
 for the block taxonomy, executor, human-gate, publish, and per-block-cost
 design.
+
+Write surface and safety. The five Studio/workflow models
+(`AgentProfile`, `AgentProfileVersion`, `Workflow`, `WorkflowVersion`,
+`WorkflowRun`) are persisted but their generated for-nest CRUD routes are
+disabled, so `/agents` and `/workflows` are the only validated write surface and
+clients cannot mass-assign server-owned fields (`revision`, `contentHash`,
+`status`, `costByBlock`, `totalCost`). Human gates are **fail-closed**: a resume
+continues the run only for a configured affirmative decision (for example
+`approve`, default options `approve`/`reject`); a configured non-affirmative
+option such as `cancel`, an unlisted token, or an unknown decision leaves the
+run `blocked` with no downstream work or charge, and a concurrent second resume
+gets `409`. `AgentProfile.settings` is non-secret authoring metadata: keys such
+as `apiKey`, `token`, `secret`, `password`, or `credential` (nested included)
+are stored, read, and published as `[redacted]`; keep credentials in Decaf
+secrets instead.
+
+The agent test bench is bounded per agent: by default 30 calls and `$5` of
+recorded spend per 60-second window, returning `429` before any provider spend.
+Override the process-environment ceilings `HARNESS__STUDIO__TESTBENCH__MAX_CALLS`
+and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND` (the 60-second window is fixed).
+
+### Shipped plugins: `@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, and `@decaf-ts/harness-audit`
+
+Three additional v2 plugins (`apiVersion: 2`) ship under `plugins/*` and are
+built by `npm run build:plugins`. They are additive: each contributes only its
+own model, controller, page, rail badge, and (for inbox/audit) event
+subscriptions through reversible `ctx.effect` effects, so enabling any subset is
+supported and disabling one removes exactly its contributions.
+
+| Plugin (id) | Package | Contributes | Routes while enabled |
+|:--|:--|:--|:--|
+| `inbox` | `@decaf-ts/harness-inbox` | `InboxItem` model; `/inbox` page; `inbox.badge` rail `statusItem`; event projection over `session/event`, `workflow/run`, `team/task/change`. | `GET /inbox`, `GET /inbox/badge`, `GET /inbox/:id`, `POST /inbox/read-all`, `POST /inbox/:id/read`, `POST /inbox/:id/unread` |
+| `audit` | `@decaf-ts/harness-audit` | Append-only `AuditEntry` model; `/audit` page; `audit.badge` rail `statusItem`; event projection over session/workflow/team-task plus plugin-catalog, workspace-registry, AI-fallback, permission-preset, skills, system-prompt, and goal channels. | `GET /audit`, `GET /audit/count`, `GET /audit/:id` |
+| `extensions.marketplace` | `@decaf-ts/harness-extensions-marketplace` | `/extensions` page; `MarketplaceController`; curated first-party catalog merged with live installed/enabled state. | `GET /marketplace/catalog` (optional `?category=`), `GET /marketplace/catalog/:id` |
+
+The **inbox** projects core session/workflow/task events into a persisted
+read/unread attention list. Approvals and questions arrive unread and are
+auto-marked read when the matching interaction is decided, answered, or
+cancelled; workflow run ends, turn cancellations and token-limit stops, and
+team-task changes also become items. `GET /inbox/badge` returns
+`{ unread, byCategory }` for the rail item, and the mark-read / mark-unread
+routes are reversible.
+
+The **audit** plugin is append-only: one `AuditEntry` per relevant core event,
+with only list/count/get routes and no update or delete path. `GET /audit/count`
+returns `{ total, byCategory }` for the rail item. It is a derived activity
+trail, not the durable session event log itself: disabling it stops projection
+but leaves sessions, workflows, tasks, and their own events untouched.
+
+**Retention and exposure.** `AuditEntry` and `InboxItem` are registered for
+persistence but kept off the generated for-nest CRUD surface
+(`src/server/module.ts` `controllerExposure`), so there is no generated
+create/update/delete route for `harness_audit_entries` or `harness_inbox_items`;
+the audit trail stays append-only over HTTP and both models are read (and, for
+inbox, advanced) only through the plugin controllers above. Each projection
+caps its table and prunes the oldest rows every 64 appends beyond the cap:
+`HARNESS_AUDIT_MAX_ROWS` (default `10000` for audit) and
+`HARNESS_INBOX_MAX_ROWS` (default `5000` for inbox); a missing, non-numeric, or
+non-positive value falls back to the default. Workflow-failure errors are stored
+as a bounded, classified value — the error name, its `code` when present, and
+the character count — never the raw error text.
+
+The `/audit` and `/inbox` list routes push equality/range filters, ordering, and
+`limit` into the repository query. Both reject a `limit` above `1000` with a
+`400` (`AuditValidationError` / `InboxValidationError`) and reject an unknown
+`category` (as does `/audit/count`) — and, on `/inbox`, an unknown `status` —
+with the same `400`; `action`, `kind`, and `sessionId` remain exact-match
+filters.
+
+The **marketplace** serves a curated catalog of first-party packages. Each entry
+carries `installed`/`enabled` flags from the core loader and reuses the core
+`GET /plugins/:id/detail` route for status/readme; there is **no REST install
+route**. Adding a plugin from the catalog uses the entry's `install` descriptor
+(`tool: "harness_plugins"`, `action: "install"`), so install stays
+approval-gated exactly like the tool itself. The installed-plugin listing stays
+core at `GET /plugins`.
+
+Build and enable all three through the normal allowlist:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-extensions-marketplace \
+PLUGINS__ENABLED__1=@decaf-ts/harness-inbox \
+PLUGINS__ENABLED__2=@decaf-ts/harness-audit \
+HARNESS__LLM__PROVIDER=mock \
+node server.mjs
+```
+
+Drop any `PLUGINS__ENABLED__*` entry (or use `POST /plugins/:id/disable`) to
+leave that plugin inactive; disabling unwinds its page, rail item, controller,
+model registration, and event subscriptions.
+
+### Shipped plugin: `@decaf-ts/harness-creator` (creator console)
+
+`@decaf-ts/harness-creator` bundles the five first-party creator skills and the
+creator theme (rank 50) plus, when unlocked, the gated decaf-ts skill subset
+(rank 60). It is built by `npm run build:plugins` and enabled through the normal
+allowlist:
+
+```bash
+npm run build:plugins
+PLUGINS__ROOTS__0="$PWD/node_modules" \
+PLUGINS__ENABLED__0=@decaf-ts/harness-creator \
+node server.mjs
+```
+
+When enabled, the plugin also mounts the optional **creator console** under
+`/creator`: a request → plan → isolated sandbox build/preview → diff → explicit
+approval → apply/rollback pipeline for installing, updating, or removing
+plugins. Mounting requires the host bundle to expose `registerModel` and the
+live plugin loader (`context.plugins`); without them the creator skills and theme
+still register and the console is simply absent. Set
+`CREATOR__CONSOLE__ENABLED=false` to keep the skills but disable the console.
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | *(empty → OS temp dir)* | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
+| `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree. |
+| `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files hash as `unhashed:<size>`. |
+| `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
+
+The state machine is `draft → planned → preview → approved → applied →
+rolled_back` (plus `failed`/`cancelled`). Drive it over HTTP:
+
+```bash
+BASE=http://127.0.0.1:3080
+# 1. draft a request (action is inferred from the prompt when omitted)
+id=$(curl -s -X POST "$BASE/creator/requests" -H 'content-type: application/json' \
+  -d '{"prompt":"install a plugin called harness-sample"}' | jq -r .id)
+# 2. plan, then build the isolated sandbox preview + diff
+curl -s -X POST "$BASE/creator/requests/$id/plan" >/dev/null
+curl -s -X POST "$BASE/creator/requests/$id/build" >/dev/null
+curl -s "$BASE/creator/requests/$id/preview"; curl -s "$BASE/creator/requests/$id/diff"
+# 3. approve explicitly, then apply
+curl -s -X POST "$BASE/creator/requests/$id/approve" -H 'content-type: application/json' \
+  -d '{"approved":true,"actor":"operator"}' >/dev/null
+curl -s -X POST "$BASE/creator/requests/$id/apply"
+# 4. roll back when needed, and read the audit trail
+curl -s -X POST "$BASE/creator/requests/$id/rollback"
+curl -s "$BASE/creator/requests/$id/audit"
+```
+
+`plan` accepts optional `{ action, target, registry, source }` overrides. `build`
+scaffolds a package from the prompt when no local `source` is given, or copies
+and validates the confined local source; `install` refuses an already-installed
+plugin and `update`/`remove` refuse a missing one. `approve` requires an explicit
+boolean (`{}` is rejected, not treated as approval), and `apply` requires
+`approved` **and** a persisted preview, so a request can never jump from preview
+to apply. Apply installs without enabling; update/remove preserve the prior
+enabled state and take a backup, and rollback restores it, refusing if the
+installed version changed out of band. Apply and rollback are idempotent
+(idempotency keys derive from the request, plan hash, and approval/apply time)
+and every stage appends an audit event.
+
+Secrets never leave the server: prompts, plans, previews, diffs, approvals,
+apply/rollback results, errors, and audit rows are redacted, `env:`/`secret:`
+references are preserved only as references, and well-known token shapes and
+environment secret values become `[REDACTED]`. Local `source` is `realpath`-
+confined to the process cwd, the sandbox root, or
+`CREATOR__CONSOLE__SOURCE_ROOTS`; symlinks that escape the root and
+`node_modules`/`.git` are skipped. A `registry` must be an `http(s)` URL without
+embedded credentials and must not target a literal loopback, private,
+link-local, or metadata host.
+
+The two console models (`CreatorRequest`, `CreatorAuditEvent`) are persisted but
+kept off the generated CRUD routes, so `/creator/requests` and its stages are the
+only write path and the audit trail stays append-only. Removing the plugin (or
+`POST /plugins/:id/disable`) unwinds the controller, models, and pipeline wiring;
+installed plugins stay installed.
 
 ### Patch overlay
 

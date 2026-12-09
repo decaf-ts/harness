@@ -1,0 +1,87 @@
+{
+  "name": "@decaf-ts/harness-inbox",
+  "version": "0.1.0",
+  "description": "Harness inbox plugin: core-event attention items, read/mark-read controllers, page and rail badge",
+  "type": "module",
+  "main": "./lib/cjs/index.cjs",
+  "types": "./lib/types/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/types/index.d.mts",
+        "default": "./lib/esm/index.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/cjs/index.cjs"
+      },
+      "default": "./lib/esm/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "inbox",
+      "capabilities": [
+        "panels",
+        "models",
+        "controllers",
+        "events"
+      ],
+      "entry": "./lib/esm/index.js"
+    }
+  },
+  "scripts": {
+    "do-install": "NPM_TOKEN=$(cat ../../.npmtoken) npm install",
+    "update-scripts": "npx update-scripts",
+    "on-first-run": "npx update-scripts --boot",
+    "clean": "rm -rf lib dist",
+    "build": "build-scripts --dev --buildMode build",
+    "build:prod": "build-scripts --prod --buildMode build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:all",
+    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
+    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
+    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "lint": "eslint .",
+    "lint-fix": "eslint --fix .",
+    "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/logging": "^1.0.0",
+    "@nestjs/common": "^12.5.1",
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "@decaf-ts/for-testing": "^1.4.0",
+    "@decaf-ts/utils": "^2.3.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MPL-2.0",
+  "module": "./lib/esm/index.js",
+  "sideEffects": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "author": "Tiago Venceslau",
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "inbox",
+    "notifications",
+    "typescript"
+  ]
+}

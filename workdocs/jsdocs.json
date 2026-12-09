@@ -22,7 +22,10 @@
       "./plugins/files/src",
       "./plugins/providers/src",
       "./plugins/runners/src",
-      "./plugins/cost/src"
+      "./plugins/cost/src",
+      "./plugins/audit/src",
+      "./plugins/inbox/src",
+      "./plugins/extensions-marketplace/src"
     ],
     "exclude": [
       "./src/bin/cli.ts",

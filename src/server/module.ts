@@ -148,6 +148,8 @@ export function createHarnessServerModule(
   const includeWeb = options.includeWeb !== false;
   const core = DecafCoreModule.forRoot(options.decaf);
   const controllerExposure = {
+    AuditEntry: false as const,
+    InboxItem: false as const,
     ...(options.controllerExposure ?? {}),
     Attachment: false as const,
   };

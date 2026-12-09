@@ -1,0 +1,49 @@
+/**
+ * @module harness-audit/tests/unit/audit-bundle-side-effect.test
+ * @summary Regression coverage for the bundle's side-effect service
+ * registration. Importing the bundle alone -- without importing the
+ * projection service module directly -- must run the `@service(...)`
+ * decorator so `Service.get("harness-audit-projection")` resolves. If the
+ * `import "./services/AuditProjectionService"` side effect in `bundle.ts` is
+ * dropped, plugin enablement hard-fails in `bundle.register()`.
+ */
+
+jest.mock("@nestjs/common", () => {
+  const methodDecorator = () => (
+    _target: unknown,
+    _property: string,
+    descriptor: PropertyDescriptor
+  ) => descriptor;
+  return {
+    Controller: () => (target: unknown) => target,
+    Get: () => methodDecorator(),
+    Post: () => methodDecorator(),
+    Query: () => () => undefined,
+    Param: () => () => undefined,
+  };
+});
+
+jest.mock("@decaf-ts/for-nest", () => ({
+  DecafRequestContext: class DecafRequestContext {},
+}));
+
+import "reflect-metadata";
+
+const SERVICE_KEY = "harness-audit-projection";
+
+describe("audit bundle side-effect registration", () => {
+  it("registers the projection service when only the bundle is imported", async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { Service } = await import("@decaf-ts/core");
+
+      expect(() => Service.get(SERVICE_KEY)).toThrow(
+        /No Service found for harness-audit-projection/
+      );
+
+      const { auditBundle } = await import("../../src/bundle.js");
+
+      expect(auditBundle.name).toBe("audit");
+      expect(Service.get(SERVICE_KEY)).toBeDefined();
+    });
+  });
+});
