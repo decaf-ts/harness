@@ -4,7 +4,19 @@ const config = {
   transform: {
     "^.+\\.ts$": ["ts-jest", { tsconfig: { module: "commonjs", moduleResolution: "node10", ignoreDeprecations: "6.0" } }],
   },
-  moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
+  moduleNameMapper: {
+    "^(\\.{1,2}/.*)\\.js$": "$1",
+    // Linked-workspace guard: `node_modules/@decaf-ts/for-nest/lib` is a
+    // symlink into the sibling repo, so under default resolution it picks up
+    // that repo's own nested `@nestjs/*` (12.4.2) while the harness uses
+    // 12.6.3. Two physical copies mean two `ModuleRef` classes and Nest DI
+    // aborts at boot. Pin the Nest runtime to the harness copy so a plain
+    // `npx jest` run boots in-process without `--preserve-symlinks` (the
+    // `test:integration` script still passes the flag so spawned launcher
+    // subprocesses dedupe the same way).
+    "^@nestjs/(core|common|platform-express)$":
+      "<rootDir>/node_modules/@nestjs/$1",
+  },
   testEnvironment: "node",
   testRegex: "/tests/.*\\.(test|spec)\\.(ts|tsx)$",
   testPathIgnorePatterns: ["/node_modules/", "/upstream/"],

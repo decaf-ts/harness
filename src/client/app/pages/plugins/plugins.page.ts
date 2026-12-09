@@ -19,7 +19,15 @@ import {
   type CreatorUnlockError,
   type CreatorUnlockState,
 } from "./creator-unlock/creator-unlock.component";
+import { PluginDetailPanelComponent } from "./plugin-detail-panel.component";
+import { MarketplacePanelComponent } from "./marketplace-panel.component";
+import { CreatorConsoleComponent } from "./creator-console.component";
+import { InboxPanelComponent } from "./inbox-panel.component";
+import { AuditPanelComponent } from "./audit-panel.component";
+import { OnboardingPanelComponent } from "./onboarding-panel.component";
 import { asError } from "../../utils/errors";
+
+type ExtensionsTab = "installed" | "marketplace" | "creator" | "inbox" | "audit";
 
 /**
  * @description Plugins route of the harness client
@@ -35,7 +43,17 @@ import { asError } from "../../utils/errors";
   selector: "ngx-harness-plugins-page",
   templateUrl: "./plugins.page.html",
   styleUrls: ["./plugins.page.scss"],
-  imports: [ModelRendererComponent, DecafTranslatePipe, CreatorUnlockComponent],
+  imports: [
+    ModelRendererComponent,
+    DecafTranslatePipe,
+    CreatorUnlockComponent,
+    PluginDetailPanelComponent,
+    MarketplacePanelComponent,
+    CreatorConsoleComponent,
+    InboxPanelComponent,
+    AuditPanelComponent,
+    OnboardingPanelComponent,
+  ],
   standalone: true,
 })
 export class PluginsPage implements OnInit {
@@ -95,6 +113,47 @@ export class PluginsPage implements OnInit {
    */
   readonly busy = signal<string | null>(null);
 
+  /**
+   * @description Installed plugin whose detail panel is open
+   * @summary `null` when no detail is shown; otherwise the plugin package name
+   * the panel loads through `GET /plugins/:id/detail`.
+   * @type {Signal<string | null>}
+   */
+  readonly selectedPlugin = signal<string | null>(null);
+
+  /**
+   * @description Active extensions tab
+   * @summary `installed` is always available; `marketplace`, `creator`,
+   * `inbox`, and `audit` appear only while their backing plugin is enabled, so
+   * disabling a plugin removes exactly its tab (and nothing else).
+   * @type {Signal<ExtensionsTab>}
+   */
+  readonly activeTab = signal<ExtensionsTab>("installed");
+
+  /**
+   * @description Tabs currently available, in display order
+   * @type {Signal<Array<{id: ExtensionsTab, label: string}>>}
+   */
+  readonly tabs = computed(() => {
+    const tabs: Array<{ id: ExtensionsTab; label: string }> = [
+      { id: "installed", label: "harness.plugins.tabs.installed" },
+    ];
+    const plugins = this.plugins();
+    if (this.hasPlugin(plugins, "extensions-marketplace")) {
+      tabs.push({ id: "marketplace", label: "harness.plugins.tabs.marketplace" });
+    }
+    if (this.hasPlugin(plugins, "harness-creator")) {
+      tabs.push({ id: "creator", label: "harness.plugins.tabs.creator" });
+    }
+    if (this.hasPlugin(plugins, "harness-inbox")) {
+      tabs.push({ id: "inbox", label: "harness.plugins.tabs.inbox" });
+    }
+    if (this.hasPlugin(plugins, "harness-audit")) {
+      tabs.push({ id: "audit", label: "harness.plugins.tabs.audit" });
+    }
+    return tabs;
+  });
+
   readonly lastMessage = signal<"" | "harness.plugins.updated" | "harness.plugins.failed">("");
 
   readonly activeCount = computed(
@@ -120,9 +179,33 @@ export class PluginsPage implements OnInit {
     void this.load();
   }
 
+  /**
+   * @description Clear the last message and reload the plugin/skill catalogs
+   * @returns {void}
+   * @method
+   */
   refresh(): void {
     this.lastMessage.set("");
     void this.load();
+  }
+
+  /**
+   * @description Open the README/contribution-map panel for a plugin
+   * @param {HarnessPluginModel} plugin - the plugin card whose detail to show.
+   * @returns {void}
+   * @method
+   */
+  openDetail(plugin: HarnessPluginModel): void {
+    this.selectedPlugin.set(plugin.name);
+  }
+
+  /**
+   * @description Close the plugin detail panel
+   * @returns {void}
+   * @method
+   */
+  closeDetail(): void {
+    this.selectedPlugin.set(null);
   }
 
   /**
@@ -154,6 +237,15 @@ export class PluginsPage implements OnInit {
     }
   }
 
+  /**
+   * @description Unlock the gated with-ai creator skill subset
+   * @summary Sends the unlock key, applies the returned creator status, and
+   * reloads the skill catalog. A wrong key is surfaced as `wrongKey`; any other
+   * failure is logged and re-reads the current status so the UI stays truthful.
+   * @param {string} key - the provided unlock key.
+   * @returns {Promise<void>} resolves when the unlock attempt settles.
+   * @method
+   */
   async unlockCreator(key: string): Promise<void> {
     if (!key || this.creatorBusy()) return;
     this.creatorBusy.set(true);
@@ -177,6 +269,13 @@ export class PluginsPage implements OnInit {
     }
   }
 
+  /**
+   * @description Lock the gated with-ai creator skill subset again
+   * @summary Locks the subset, applies the returned creator status, and reloads
+   * the skill catalog; failures are logged and surfaced as `unlock`.
+   * @returns {Promise<void>} resolves when the lock attempt settles.
+   * @method
+   */
   async lockCreator(): Promise<void> {
     if (this.creatorBusy()) return;
     this.creatorBusy.set(true);
@@ -228,6 +327,7 @@ export class PluginsPage implements OnInit {
             }),
         ),
       );
+      this.reconcileActiveTab();
       this.applySkills(skills);
       this.filesSettings.set(
         files
@@ -337,6 +437,27 @@ export class PluginsPage implements OnInit {
     this.creatorState.set("locked");
     this.creatorError.set(null);
     this.creatorUnlock?.clear();
+  }
+
+  /**
+   * @description Select an extensions tab
+   * @param {ExtensionsTab} tab - the tab to activate.
+   * @returns {void}
+   * @method
+   */
+  selectTab(tab: ExtensionsTab): void {
+    this.activeTab.set(tab);
+  }
+
+  private hasPlugin(plugins: HarnessPluginModel[], needle: string): boolean {
+    return plugins.some(
+      (plugin) => plugin.name.includes(needle) && plugin.enabled,
+    );
+  }
+
+  private reconcileActiveTab(): void {
+    const available = this.tabs().map((tab) => tab.id);
+    if (!available.includes(this.activeTab())) this.activeTab.set("installed");
   }
 
   private isCreatorPlugin(plugin: HarnessPluginModel): boolean {

@@ -24,7 +24,7 @@ source dependency points at it.
 |:--|:--|:--|
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition. |
-| Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, the `AgentChatTransport` implementation, and the client contribution plane. |
+| Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, the plugin-backed extensions surfaces (marketplace, creator console, inbox, audit), the `AgentChatTransport` implementation, and the client contribution plane. |
 | Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, the six parity capability plugins, the standalone backend-only `office` plugin, and the single merged `creator` skill plugin as npm workspaces, and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
@@ -197,6 +197,7 @@ architecture is unchanged — they compose through the same `HarnessRegistry`,
 | ACP and SDK | `src/acp/` (`protocol`/`server`/`client`), `src/sdk/` (`protocol`/`server`/`client`) | Agent-client protocol bridge and the public programmatic SDK |
 | CLI and host shell | `src/cli/` + `bin/harness.cjs` + `apps/cli`, `src/server/host/` | `harness serve/web/run/session/model/skills/plugin/config`; host shell, static serving, plugin inventory, open-in-app |
 | Plugins | `plugins/*` | Six parity capability plugins, the standalone `office` tools plugin, and the merged `creator` skill plugin |
+| Extension surfaces (marketplace, creator console, inbox, audit) | `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit`, `plugins/creator/src/backend/console/`, `src/client/app/pages/plugins/surfaces.page.ts` | Curated catalog with installed fallback, approval-gated creator request → plan → sandbox → diff → approve → apply/rollback pipeline with secret-reference redaction, attention inbox, append-only audit trail, and the deep-link UI routes |
 
 ## Server layer
 
@@ -213,8 +214,12 @@ request context, persistence composition, and the SSE bridge.
 - `events/sse.ts` merges session events and live agent channels into one hot
   stream; it is disabled until the `web-app` profile enables it.
 - `controllers/*` exposes `/sessions`, `/settings`, `/skills`, `/plugins`,
-  `/plugins/ui-contributions`, and the SSE stream. Models decorated by plugins
-  get generated routes through `for-nest`'s `FromModelController`.
+  `/plugins/:id/detail`, `/plugins/ui-contributions`, and the SSE stream. Models
+  decorated by plugins get generated routes through `for-nest`'s
+  `FromModelController`. The `PluginsController` `:id/detail` route reads the
+  installed package's own `README.md`/`CHANGELOG.md` (bounded and truncated) and
+  lists the contributions it owns in the live catalog; a `:id/ui/index.js` probe
+  answers an empty ES module for plugins that ship no client bundle.
 - Transport security: CORS is disabled by default; a Host-header guard rejects
   DNS-rebinding attempts; write requests require an allowed Origin and JSON
   content type. Binding to a non-loopback host is an explicit opt-in.
@@ -226,8 +231,8 @@ request context, persistence composition, and the SSE bridge.
 - `app/app.config.ts` wires Ionic, the rendering engine, HTTP, router, decaf
   i18n, `AGENT_CHAT_TRANSPORT`, and a pinned list of dynamic components.
 - `app/shell/` is the app shell (sessions, plugin status, settings/plugins/
-  language actions); `app/pages/` holds chat, settings, plugins, terminal, and
-  the plugin demo.
+  language actions); `app/pages/` holds chat, settings, plugins, terminal, the
+  plugin demo, and the plugin-backed extension surfaces (see below).
 - `app/transport/` implements `AgentChatTransport`; the raw harness SSE frames
   stay internal and are folded into the for-angular chat vocabulary.
 - `app/plugins/` is the client contribution plane: the revisioned
@@ -259,6 +264,50 @@ The client has two plugin-UI paths:
    pinned in `app/dynamic-components.ts` through
    `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, or production tree-shaking drops the
    self-registering `@Dynamic()` constructors.
+
+### Extension surfaces (web)
+
+Four plugin-backed surfaces are also first-class client pages, so a link,
+bookmark, or browser back/forward works without routing through `/plugins`
+first. `app/pages/plugins/surfaces.page.ts` hosts each panel full-page, and
+`app.routes.ts` maps the deep links:
+
+| Route | Panel | Backing plugin | Enabled-only API |
+|:--|:--|:--|:--|
+| `/extensions` | Marketplace | `extensions.marketplace` | `GET /marketplace/catalog` |
+| `/creator` | Creator console | `@decaf-ts/harness-creator` (console mounted) | `/creator/requests…` |
+| `/inbox` | Inbox | `@decaf-ts/harness-inbox` | `GET /inbox…` |
+| `/audit` | Audit | `@decaf-ts/harness-audit` | `GET /audit…` |
+
+On `/plugins` the same panels render as in-page tabs: **Installed** always, plus
+**Marketplace**, **Creator**, **Inbox**, and **Audit**, each only while its
+plugin is enabled. `PluginsPage.tabs` derives the tab set from the live plugin
+list and reconciles the active tab after every reload, so enabling a plugin adds
+its tab and disabling one removes exactly that tab and nothing else. The shell's
+sidebar links and command-palette entries for these routes are gated the same
+way (`hasMarketplace`/`hasCreator`/`hasInbox`/`hasAudit`). The Installed tab
+always renders the first-run **onboarding** panel, which links to all four
+surfaces even when a plugin is disabled.
+
+Every panel degrades instead of failing when its plugin is off. The marketplace
+panel falls back to the core installed-plugin list (`GET /plugins`) after a
+`404`; the creator console shows a disabled banner. Both detect the disabled
+state through `isNotFound()` (a mapped `HarnessError` with `code === 404`),
+because `HarnessApiClient` re-wraps every HTTP failure rather than surfacing a
+raw `HttpErrorResponse`.
+
+**Per-plugin detail.** An installed-plugin card has an **Open** action that
+loads `GET /plugins/:id/detail` (`src/server/controllers/plugin-detail.ts`) and
+renders the plugin's own README through a safe markdown subset (no raw HTML),
+its **contribution map** grouped by kind, and an info tab with declared
+capabilities, bundles, versions, trust model, and any load error. The payload
+carries only manifest metadata and package-shipped documentation, bounded to
+256 KiB with `readmeTruncated`/`changelogTruncated` flags.
+
+The marketplace's Install action has no REST install route: it navigates to
+`/creator?action=install&target=<package>&prompt=…`, prefilling the creator
+console so the install stays on the same approval-gated
+request → plan → sandbox → diff → approve → apply/rollback pipeline.
 
 ## Plugin mechanism
 
@@ -423,10 +472,12 @@ There is no `@slot` decorator or slot registry, no imperative reorder, no
 cross-plugin panel override, no nested slot/tab model, and no panel outlet on
 `pages`. `movable` is unused and `collapsible` is attribute-only. `z`,
 `position`, and `pointerEvents` are honored only by the desktop overlay. Models
-and controllers must register before the Nest module is built. There is no
-plugin-market browsing surface and the vm-based dynamic runner remains
-dropped; plugins run in-process. All of this is recorded with code references in
-`PARITY.md` §4.3 and `src/plugins/AGENTS.md`.
+and controllers must register before the Nest module is built. The
+`extensions.marketplace` plugin serves a **curated first-party catalog**, not a
+public registry browser, and has no REST install route; installs still go
+through the approval-gated `harness_plugins` tool or the creator console. The
+vm-based dynamic runner remains dropped; plugins run in-process. All of this is
+recorded with code references in `PARITY.md` §4.3 and `src/plugins/AGENTS.md`.
 
 ### Trust model
 
@@ -498,4 +549,5 @@ parallel runtime.
 | Client and contribution plane | `harness/src/client/AGENTS.md`, `harness/src/client/app/plugins/**` |
 | Manifest, loader, lifecycle, trust | `harness/src/plugins/types.ts`, `harness/src/plugins/PluginLoaderService.ts`, `harness/src/plugins/AGENTS.md` |
 | Catalog, keys, slots, precedence | `harness/src/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |
+| Extension surfaces + per-plugin detail | `harness/src/client/app/pages/plugins/**`, `harness/src/client/app/app.routes.ts`, `harness/src/server/controllers/plugin-detail.ts` |
 | Developer plugin API | `harness/workdocs/plugin-development.md`, `integrations/src/plugins/sdk/**`, `integrations/src/plugins/cli/**`, `harness/harness-plugin-sdk/src/**` |

@@ -76,6 +76,24 @@ export class AppShellComponent implements OnInit, OnDestroy {
    */
   readonly plugins = signal<DswSidebarPluginStatus[]>([]);
 
+  private activePlugin(needle: string): boolean {
+    return this.plugins().some(
+      (plugin) => plugin.id.includes(needle) && plugin.state === "active",
+    );
+  }
+
+  /** Whether the extensions marketplace plugin is enabled. */
+  readonly hasMarketplace = computed(() => this.activePlugin("extensions-marketplace"));
+
+  /** Whether the creator plugin (and its console) is enabled. */
+  readonly hasCreator = computed(() => this.activePlugin("harness-creator"));
+
+  /** Whether the inbox plugin is enabled. */
+  readonly hasInbox = computed(() => this.activePlugin("harness-inbox"));
+
+  /** Whether the audit plugin is enabled. */
+  readonly hasAudit = computed(() => this.activePlugin("harness-audit"));
+
   /**
    * @description Active interface language
    * @summary `"en"` or `"pt"`; applied through `TranslateService`.
@@ -126,6 +144,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
       settings: "harness.breadcrumb.settings",
       plugins: "harness.breadcrumb.plugins",
       terminal: "harness.breadcrumb.terminal",
+      extensions: "harness.breadcrumb.extensions",
+      creator: "harness.breadcrumb.creator",
+      inbox: "harness.breadcrumb.inbox",
+      audit: "harness.breadcrumb.audit",
     };
     const key = known[destination];
     const label = key
@@ -177,6 +199,38 @@ export class AppShellComponent implements OnInit, OnDestroy {
         keywords: ["approvals", "questions"],
         shortcut: "G T",
       },
+      ...(this.hasMarketplace()
+        ? [{
+            id: "nav.extensions",
+            label: this.translate.instant("harness.command.extensions"),
+            category: navigation,
+            keywords: ["marketplace", "plugins", "install"],
+          }]
+        : []),
+      ...(this.hasCreator()
+        ? [{
+            id: "nav.creator",
+            label: this.translate.instant("harness.command.creator"),
+            category: navigation,
+            keywords: ["creator", "console", "plugin"],
+          }]
+        : []),
+      ...(this.hasInbox()
+        ? [{
+            id: "nav.inbox",
+            label: this.translate.instant("harness.command.inbox"),
+            category: navigation,
+            keywords: ["notifications", "attention"],
+          }]
+        : []),
+      ...(this.hasAudit()
+        ? [{
+            id: "nav.audit",
+            label: this.translate.instant("harness.command.audit"),
+            category: navigation,
+            keywords: ["audit", "trail", "log"],
+          }]
+        : []),
       {
         id: "action.toggle-theme",
         label: this.translate.instant("harness.command.toggleTheme"),
@@ -310,6 +364,18 @@ export class AppShellComponent implements OnInit, OnDestroy {
         return;
       case "nav.plugins":
         void this.router.navigate(["/plugins"]);
+        return;
+      case "nav.extensions":
+        void this.router.navigate(["/extensions"]);
+        return;
+      case "nav.creator":
+        void this.router.navigate(["/creator"]);
+        return;
+      case "nav.inbox":
+        void this.router.navigate(["/inbox"]);
+        return;
+      case "nav.audit":
+        void this.router.navigate(["/audit"]);
         return;
       case "nav.terminal":
         void this.router.navigate(["/terminal"]);

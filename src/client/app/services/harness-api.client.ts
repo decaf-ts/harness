@@ -81,6 +81,35 @@ export interface HarnessPluginStatus {
   error?: string;
 }
 
+/** One contribution owned by a plugin, as shown in its contribution map. */
+export interface HarnessPluginContributionView {
+  kind: string;
+  id: string;
+  label?: string;
+  path?: string;
+  slot?: string;
+  order?: number;
+}
+
+/** Per-plugin README, metadata, and contribution map from `GET /plugins/:id/detail`. */
+export interface HarnessPluginDetail {
+  name: string;
+  id: string;
+  version: string;
+  enabled: boolean;
+  trustModel: string;
+  bundles: string[];
+  capabilities: string[];
+  description?: string;
+  readme?: string;
+  readmeTruncated: boolean;
+  changelog?: string;
+  changelogTruncated: boolean;
+  contributions: HarnessPluginContributionView[];
+  versions: Array<{ version: string; current: boolean }>;
+  error?: string;
+}
+
 /** The revisioned client-plane contribution catalog. */
 export interface HarnessContributionCatalog {
   catalogRevision: number;
@@ -130,6 +159,254 @@ export interface HarnessCreatorStatus {
   skills?: number;
   revision?: number;
   source?: "env" | "ui" | null;
+}
+
+/** One curated marketplace entry merged with live installed state. */
+export interface HarnessMarketplaceEntry {
+  id: string;
+  packageName: string;
+  name: string;
+  description: string;
+  category: string;
+  npm: string;
+  source: string;
+  homepage?: string;
+  bundled: boolean;
+  tags?: readonly string[];
+  installed: boolean;
+  enabled: boolean;
+  detailPath: string;
+  install: {
+    approvalGated: true;
+    tool: "harness_plugins";
+    action: "install";
+    npm: string;
+  };
+}
+
+/** The curated marketplace catalog view from `GET /marketplace/catalog`. */
+export interface HarnessMarketplaceCatalog {
+  catalogRevision: number;
+  entries: HarnessMarketplaceEntry[];
+}
+
+/** Read state of one inbox item. */
+export type HarnessInboxStatus = "unread" | "read";
+
+/** Severity of one inbox item. */
+export type HarnessInboxSeverity = "info" | "success" | "warning" | "error";
+
+/** Public projection of one inbox item. */
+export interface HarnessInboxItem {
+  id: string;
+  kind: string;
+  title: string;
+  body?: string;
+  severity: HarnessInboxSeverity;
+  status: HarnessInboxStatus;
+  category: string;
+  sessionId?: string;
+  refId?: string;
+  occurredAt: number;
+  readAt?: number;
+}
+
+/** Unread badge totals from `GET /inbox/badge`. */
+export interface HarnessInboxBadge {
+  unread: number;
+  total?: number;
+  byCategory?: Record<string, number>;
+}
+
+/** One audit entry from `GET /audit`. */
+export interface HarnessAuditEntry {
+  id: string;
+  at: number;
+  category: string;
+  action: string;
+  summary: string;
+  actor?: string;
+  sessionId?: string;
+  refId?: string;
+  severity?: HarnessInboxSeverity;
+  details?: Record<string, unknown>;
+}
+
+/** Audit totals from `GET /audit/count`. */
+export interface HarnessAuditCount {
+  total: number;
+  byCategory?: Record<string, number>;
+}
+
+/** Lifecycle state of a creator console request. */
+export type HarnessCreatorRequestStatus =
+  | "draft"
+  | "planned"
+  | "preview"
+  | "approved"
+  | "applied"
+  | "rolled_back"
+  | "failed"
+  | "cancelled";
+
+/** A single step in a creator plan. */
+export interface HarnessCreatorPlanStep {
+  id: string;
+  title: string;
+  detail?: string;
+}
+
+/** Immutable redacted plan produced for a creator request. */
+export interface HarnessCreatorPlan {
+  version: 1;
+  action: "install" | "update" | "remove";
+  pluginName: string;
+  registry?: string;
+  source?: string;
+  sourceKind: "scaffold" | "local";
+  summary: string;
+  steps: HarnessCreatorPlanStep[];
+  risks: string[];
+  secretReferences: string[];
+  createdAt: number;
+  planHash: string;
+}
+
+/** One hashed file in a creator preview. */
+export interface HarnessCreatorPreviewFile {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+/** Result of scanning a creator request/package for secrets. */
+export interface HarnessCreatorSecretScan {
+  found: boolean;
+  kinds: string[];
+  secretReferences: string[];
+}
+
+/** Sandbox preview of the files an apply would produce. */
+export interface HarnessCreatorPreview {
+  pluginName: string;
+  version: string;
+  sourceKind: "scaffold" | "local" | "installed";
+  baseState: "not-installed" | "installed";
+  manifest?: {
+    name: string;
+    version: string;
+    id?: string;
+    apiVersion?: number;
+    entry?: string;
+    bundles: string[];
+    capabilities: string[];
+  };
+  files: HarnessCreatorPreviewFile[];
+  fileCount: number;
+  truncated: boolean;
+  secretScan: HarnessCreatorSecretScan;
+  summary: string;
+  generatedAt: number;
+}
+
+/** One file-level change in a creator diff. */
+export interface HarnessCreatorDiffEntry {
+  path: string;
+  kind: "added" | "removed" | "changed";
+  beforeSha256?: string;
+  afterSha256?: string;
+  beforeSize?: number;
+  afterSize?: number;
+}
+
+/** File-level diff between installed and previewed state. */
+export interface HarnessCreatorDiff {
+  base: "not-installed" | "installed";
+  action: "install" | "update" | "remove";
+  entries: HarnessCreatorDiffEntry[];
+  added: number;
+  removed: number;
+  changed: number;
+  truncated: boolean;
+  summary: string;
+  generatedAt: number;
+}
+
+/** Recorded operator approval for a creator request. */
+export interface HarnessCreatorApproval {
+  approved: boolean;
+  actor: string;
+  note?: string;
+  at: number;
+}
+
+/** Recorded apply result for a creator request. */
+export interface HarnessCreatorApply {
+  status: "applied";
+  action: "install" | "update" | "remove";
+  pluginName: string;
+  plugin?: {
+    name: string;
+    version: string;
+    enabled: boolean;
+    bundles: string[];
+    trustModel?: string;
+  };
+  appliedVersion?: string;
+  previousVersion?: string;
+  previousEnabled?: boolean;
+  noop: boolean;
+  idempotencyKey: string;
+  at: number;
+}
+
+/** Recorded rollback result for a creator request. */
+export interface HarnessCreatorRollback {
+  status: "rolled_back";
+  action: "install" | "update" | "remove";
+  pluginName: string;
+  idempotencyKey: string;
+  at: number;
+}
+
+/** Redacted client-facing projection of a creator request. */
+export interface HarnessCreatorRequest {
+  id: string;
+  prompt: string;
+  action: "install" | "update" | "remove";
+  target?: string;
+  registry?: string;
+  status: HarnessCreatorRequestStatus;
+  plan?: HarnessCreatorPlan;
+  preview?: HarnessCreatorPreview;
+  diff?: HarnessCreatorDiff;
+  approval?: HarnessCreatorApproval;
+  apply?: HarnessCreatorApply;
+  rollback?: HarnessCreatorRollback;
+  error?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One redacted creator audit event. */
+export interface HarnessCreatorAuditEvent {
+  id: string;
+  requestId: string;
+  stage: string;
+  action: string;
+  outcome: "ok" | "denied" | "failed" | "noop";
+  message?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: number;
+}
+
+/** Body accepted when creating a creator request. */
+export interface HarnessCreateCreatorRequestInput {
+  prompt: string;
+  action?: "install" | "update" | "remove";
+  target?: string;
+  registry?: string;
+  source?: string;
 }
 
 /**
@@ -295,6 +572,14 @@ export class HarnessApiClient {
     return this.request<HarnessPluginStatus[]>("GET", "/plugins");
   }
 
+  /** Read one plugin's README, contribution map, and metadata. */
+  async pluginDetail(name: string): Promise<HarnessPluginDetail> {
+    return this.request<HarnessPluginDetail>(
+      "GET",
+      `/plugins/${encodeURIComponent(name)}/detail`,
+    );
+  }
+
   /** Enable or disable one plugin. */
   async setPluginEnabled(id: string, enabled: boolean): Promise<HarnessPluginStatus> {
     return this.request<HarnessPluginStatus>(
@@ -446,6 +731,186 @@ export class HarnessApiClient {
   /** Lock the with-ai catalogue and wipe the in-memory key. */
   async lockCreator(): Promise<HarnessCreatorStatus> {
     return this.request<HarnessCreatorStatus>("POST", "/creator/lock");
+  }
+
+  /**
+   * Read the curated extensions marketplace catalog merged with live state.
+   * Rejects with an `HarnessHttpError` (typically `404`) when the
+   * `extensions.marketplace` plugin is not enabled.
+   */
+  async marketplaceCatalog(category?: string): Promise<HarnessMarketplaceCatalog> {
+    const query = category ? `?category=${encodeURIComponent(category)}` : "";
+    return this.request<HarnessMarketplaceCatalog>("GET", `/marketplace/catalog${query}`);
+  }
+
+  /** Read one curated marketplace entry by id or package name. */
+  async marketplaceEntry(id: string): Promise<HarnessMarketplaceEntry> {
+    return this.request<HarnessMarketplaceEntry>(
+      "GET",
+      `/marketplace/catalog/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** List inbox items, optionally filtered by status, category, and limit. */
+  async inboxItems(filter?: {
+    status?: HarnessInboxStatus;
+    category?: string;
+    kind?: string;
+    sessionId?: string;
+    limit?: number;
+  }): Promise<HarnessInboxItem[]> {
+    const params = new URLSearchParams();
+    if (filter?.status) params.set("status", filter.status);
+    if (filter?.category) params.set("category", filter.category);
+    if (filter?.kind) params.set("kind", filter.kind);
+    if (filter?.sessionId) params.set("sessionId", filter.sessionId);
+    if (filter?.limit !== undefined) params.set("limit", String(filter.limit));
+    const query = params.toString();
+    return this.request<HarnessInboxItem[]>("GET", `/inbox${query ? `?${query}` : ""}`);
+  }
+
+  /** Read the unread inbox badge totals. */
+  async inboxBadge(): Promise<HarnessInboxBadge> {
+    return this.request<HarnessInboxBadge>("GET", "/inbox/badge");
+  }
+
+  /** Mark one inbox item read. */
+  async markInboxRead(id: string): Promise<HarnessInboxItem> {
+    return this.request<HarnessInboxItem>(
+      "POST",
+      `/inbox/${encodeURIComponent(id)}/read`,
+    );
+  }
+
+  /** Mark one inbox item unread. */
+  async markInboxUnread(id: string): Promise<HarnessInboxItem> {
+    return this.request<HarnessInboxItem>(
+      "POST",
+      `/inbox/${encodeURIComponent(id)}/unread`,
+    );
+  }
+
+  /** Mark every unread inbox item read. */
+  async markAllInboxRead(): Promise<{ updated: number }> {
+    return this.request<{ updated: number }>("POST", "/inbox/read-all");
+  }
+
+  /** List audit entries, newest first, optionally filtered. */
+  async auditEntries(filter?: {
+    category?: string;
+    action?: string;
+    sessionId?: string;
+    since?: number;
+    until?: number;
+    limit?: number;
+  }): Promise<HarnessAuditEntry[]> {
+    const params = new URLSearchParams();
+    if (filter?.category) params.set("category", filter.category);
+    if (filter?.action) params.set("action", filter.action);
+    if (filter?.sessionId) params.set("sessionId", filter.sessionId);
+    if (filter?.since !== undefined) params.set("since", String(filter.since));
+    if (filter?.until !== undefined) params.set("until", String(filter.until));
+    if (filter?.limit !== undefined) params.set("limit", String(filter.limit));
+    const query = params.toString();
+    return this.request<HarnessAuditEntry[]>("GET", `/audit${query ? `?${query}` : ""}`);
+  }
+
+  /** Read audit totals, optionally scoped to one category. */
+  async auditCount(category?: string): Promise<HarnessAuditCount> {
+    const query = category ? `?category=${encodeURIComponent(category)}` : "";
+    return this.request<HarnessAuditCount>("GET", `/audit/count${query}`);
+  }
+
+  /** List creator console requests, newest first. */
+  async creatorRequests(): Promise<HarnessCreatorRequest[]> {
+    return this.request<HarnessCreatorRequest[]>("GET", "/creator/requests");
+  }
+
+  /** Create a draft creator console request. */
+  async createCreatorRequest(
+    input: HarnessCreateCreatorRequestInput,
+  ): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>("POST", "/creator/requests", input);
+  }
+
+  /** Read one creator console request. */
+  async creatorRequest(id: string): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "GET",
+      `/creator/requests/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** Delete a creator request that has not been applied. */
+  async removeCreatorRequest(id: string): Promise<{ id: string; removed: boolean }> {
+    return this.request<{ id: string; removed: boolean }>(
+      "DELETE",
+      `/creator/requests/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** Plan a creator request and record its redacted plan. */
+  async planCreatorRequest(
+    id: string,
+    body?: { action?: string; target?: string; registry?: string; source?: string },
+  ): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/plan`,
+      body ?? {},
+    );
+  }
+
+  /** Build the sandbox preview and diff for a planned creator request. */
+  async buildCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/build`,
+    );
+  }
+
+  /** Record an approval decision for a previewed creator request. */
+  async approveCreatorRequest(
+    id: string,
+    body: { approved: boolean; actor?: string; note?: string },
+  ): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/approve`,
+      body,
+    );
+  }
+
+  /** Apply an approved creator request through the plugin loader. */
+  async applyCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/apply`,
+    );
+  }
+
+  /** Roll back an applied creator request. */
+  async rollbackCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/rollback`,
+    );
+  }
+
+  /** Cancel a creator request that has not been applied. */
+  async cancelCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+    return this.request<HarnessCreatorRequest>(
+      "POST",
+      `/creator/requests/${encodeURIComponent(id)}/cancel`,
+    );
+  }
+
+  /** Read the redacted audit trail for a creator request, oldest first. */
+  async creatorRequestAudit(id: string): Promise<HarnessCreatorAuditEvent[]> {
+    return this.request<HarnessCreatorAuditEvent[]>(
+      "GET",
+      `/creator/requests/${encodeURIComponent(id)}/audit`,
+    );
   }
 
   /** List the pending terminal interactions, optionally for one session. */

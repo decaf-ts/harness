@@ -7,9 +7,14 @@
       "empty": "No conversations yet",
       "primary": "Primary",
       "chat": "Chat",
+      "sessions": "Sessions",
       "settings": "Settings",
       "plugins": "Plugins",
-      "terminal": "Terminal"
+      "terminal": "Terminal",
+      "extensions": "Extensions",
+      "creator": "Creator",
+      "inbox": "Inbox",
+      "audit": "Audit"
     },
     "breadcrumb": {
       "label": "Breadcrumb",
@@ -17,7 +22,11 @@
       "newConversation": "New conversation",
       "settings": "Settings",
       "plugins": "Plugins",
-      "terminal": "Terminal"
+      "terminal": "Terminal",
+      "extensions": "Extensions",
+      "creator": "Creator",
+      "inbox": "Inbox",
+      "audit": "Audit"
     },
     "command": {
       "label": "Command palette",
@@ -35,7 +44,11 @@
       "plugins": "Open plugins",
       "terminal": "Open terminal",
       "toggleTheme": "Toggle color scheme",
-      "toggleLanguage": "Toggle language"
+      "toggleLanguage": "Toggle language",
+      "extensions": "Extensions marketplace",
+      "creator": "Creator console",
+      "inbox": "Inbox",
+      "audit": "Audit trail"
     },
     "language": {
       "toggle": "Português"
@@ -205,7 +218,35 @@
         "error": "failed"
       },
       "updated": "Plugin state updated.",
-      "failed": "The plugin state could not be updated."
+      "failed": "The plugin state could not be updated.",
+      "detail": {
+        "open": "Details",
+        "close": "Close details",
+        "loading": "Loading plugin details…",
+        "error": "Plugin details could not be loaded.",
+        "noReadme": "This plugin ships no README.",
+        "noContributions": "This plugin contributes no catalog entries.",
+        "truncated": "Truncated for length.",
+        "capabilities": "Capabilities",
+        "bundles": "Bundles",
+        "versions": "Versions",
+        "current": "current",
+        "changelog": "Changelog",
+        "errorLabel": "Load error",
+        "tabs": {
+          "readme": "README",
+          "contributions": "Contributions",
+          "info": "Info"
+        }
+      },
+      "tabs": {
+        "label": "Extensions sections",
+        "installed": "Installed",
+        "marketplace": "Marketplace",
+        "creator": "Creator",
+        "inbox": "Inbox",
+        "audit": "Audit"
+      }
     },
     "skills": {
       "title": "Skills",
@@ -397,6 +438,162 @@
       "lock": "Lock",
       "wrongKey": "The decryption key was rejected. Try again.",
       "error": "The with-ai skills could not be unlocked."
+    },
+    "marketplace": {
+      "title": "Extensions marketplace",
+      "subtitle": "Install curated first-party plugins. Installs are approval-gated through the creator console.",
+      "loading": "Loading the marketplace…",
+      "error": "The marketplace catalogue could not be loaded.",
+      "disabled": "The extensions marketplace plugin is disabled. Showing your installed plugins instead.",
+      "manageInstalled": "Manage installed",
+      "manage": "Manage",
+      "searchLabel": "Search the marketplace",
+      "searchPlaceholder": "Search plugins",
+      "categoryLabel": "Filter by category",
+      "allCategories": "All categories",
+      "results": "results",
+      "available": "Available",
+      "install": "Install",
+      "homepage": "Homepage",
+      "empty": "No marketplace entries match your filters."
+    },
+    "creatorConsole": {
+      "title": "Creator console",
+      "subtitle": "Request, plan, preview, approve, apply, and roll back plugin changes. Secrets are never shown.",
+      "loading": "Loading creator requests…",
+      "disabled": "The creator console is not available. Enable the creator plugin with its console to add plugins.",
+      "error": "Creator requests could not be loaded.",
+      "create": "Create request",
+      "requests": "Requests",
+      "refresh": "Refresh",
+      "open": "Open",
+      "empty": "No creator requests yet. Create one above.",
+      "back": "Back to requests",
+      "form": {
+        "prompt": "Request",
+        "promptPlaceholder": "Describe the plugin change, for example: install harness-sample",
+        "action": "Action",
+        "auto": "Auto-detect",
+        "target": "Target package"
+      },
+      "action": {
+        "install": "Install",
+        "update": "Update",
+        "remove": "Remove"
+      },
+      "status": {
+        "draft": "Draft",
+        "planned": "Planned",
+        "preview": "Preview",
+        "approved": "Approved",
+        "applied": "Applied",
+        "rolled_back": "Rolled back",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "stage": {
+        "plan": "Plan",
+        "build": "Build preview",
+        "approve": "Approve",
+        "reject": "Reject",
+        "apply": "Apply",
+        "rollback": "Roll back",
+        "cancel": "Cancel"
+      },
+      "plan": {
+        "title": "Plan",
+        "plugin": "Plugin",
+        "sourceKind": "Source",
+        "hash": "Plan hash",
+        "risks": "Risks",
+        "secrets": "Secret references"
+      },
+      "preview": {
+        "title": "Preview",
+        "version": "Version",
+        "files": "Files",
+        "secrets": "Secrets",
+        "none": "None detected"
+      },
+      "diff": {
+        "title": "Diff",
+        "added": "Added",
+        "changed": "Changed",
+        "removed": "Removed"
+      },
+      "result": {
+        "title": "Result",
+        "plugin": "Plugin version",
+        "enabled": "Enabled",
+        "noop": "No change",
+        "rolledBack": "The request was rolled back."
+      },
+      "audit": {
+        "title": "Audit trail",
+        "empty": "No audit events yet."
+      }
+    },
+    "inbox": {
+      "title": "Inbox",
+      "subtitle": "Attention items projected from harness events. Marking read is reversible.",
+      "loading": "Loading inbox…",
+      "disabled": "The inbox plugin is disabled.",
+      "error": "The inbox could not be loaded.",
+      "unread": "unread",
+      "markAllRead": "Mark all read",
+      "refresh": "Refresh",
+      "markRead": "Mark read",
+      "markUnread": "Mark unread",
+      "empty": "No inbox items match your filters.",
+      "filter": {
+        "status": "State",
+        "category": "Category",
+        "all": "All"
+      },
+      "status": {
+        "unread": "Unread",
+        "read": "Read"
+      }
+    },
+    "audit": {
+      "title": "Audit trail",
+      "subtitle": "Append-only record of harness events, newest first.",
+      "loading": "Loading audit entries…",
+      "disabled": "The audit plugin is disabled.",
+      "error": "The audit trail could not be loaded.",
+      "entries": "entries",
+      "refresh": "Refresh",
+      "empty": "No audit entries match your filters.",
+      "filter": {
+        "category": "Category",
+        "all": "All"
+      }
+    },
+    "onboarding": {
+      "title": "Getting started with extensions",
+      "subtitle": "Four plugin-backed surfaces you can turn on or off independently.",
+      "steps": {
+        "market": {
+          "title": "Browse the marketplace",
+          "detail": "Discover curated first-party plugins and install the ones you need.",
+          "action": "Open marketplace"
+        },
+        "creator": {
+          "title": "Add a plugin with the creator",
+          "detail": "Request a change, preview the diff, approve it, and apply or roll back.",
+          "action": "Open creator console"
+        },
+        "inbox": {
+          "title": "Track what needs attention",
+          "detail": "Unread interactions, approvals, and events surface in the inbox.",
+          "action": "Open inbox"
+        },
+        "audit": {
+          "title": "Review the audit trail",
+          "detail": "Every harness event is recorded append-only for review.",
+          "action": "Open audit trail"
+        }
+      }
     }
   },
   "at": {

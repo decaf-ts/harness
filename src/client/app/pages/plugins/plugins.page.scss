@@ -383,3 +383,91 @@
     padding: 16px;
   }
 }
+
+.harness-card__actions {
+  gap: 8px;
+}
+
+.harness-plugins-page__detail-button {
+  padding: 6px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.harness-plugins-page__detail-button:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.harness-plugins-page__detail-button:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.harness-plugins-page__detail {
+  margin: 0 0 28px;
+  min-height: 320px;
+  max-height: 70vh;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-surface);
+}
+
+@media (max-width: 768px) {
+  .harness-plugins-page {
+    padding: 24px 16px 32px;
+  }
+
+  .harness-plugins-page__detail {
+    max-height: none;
+  }
+}
+
+.harness-plugins-page__tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 20px;
+  overflow-x: auto;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+  scrollbar-width: thin;
+}
+
+.harness-plugins-page__tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.harness-plugins-page__tab:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.harness-plugins-page__tab.is-active {
+  color: var(--dsw-alias-label-primary);
+  border-bottom-color: var(--dsw-alias-brand-primary, #4668f5);
+}
+
+.harness-plugins-page__tab:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, #4668f5);
+  outline-offset: -2px;
+  border-radius: 6px 6px 0 0;
+}
+
+.harness-plugins-page__onboarding {
+  display: block;
+  margin-bottom: 20px;
+}

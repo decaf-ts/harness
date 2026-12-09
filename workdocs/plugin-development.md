@@ -350,6 +350,18 @@ different plugins partition by `pluginId`, so two plugins can ship the same
 `kind:id` without either disappearing. See `PARITY.md` §4.3 for the exact
 precedence and known gaps.
 
+## Plugin detail and contribution map
+
+The Installed tab's per-plugin detail panel is driven entirely by the plugin
+package, with no extra wiring. `GET /plugins/:id/detail` (keyed by package name)
+reads the package's own `README.md` and `CHANGELOG.md` as bounded text (256 KiB,
+truncated with a flag), reads the manifest's declared `capabilities`, and lists
+every contribution the plugin owns in the live catalog as a flattened
+`{ kind, id, label?, path?, slot?, order? }` view. The client renders the README
+through a safe markdown subset (never raw HTML) and groups the contributions by
+kind, so ship documentation in the package and declare capabilities in the
+manifest rather than building a bespoke detail view.
+
 ## Lifecycle
 
 1. **Discover.** The loader scans configured roots and reads manifests.
@@ -390,8 +402,10 @@ process with the service graph, environment (including LLM credentials), the
 persistence root, and network access. `effect()` disposers are containment for
 reversible registrations, not a sandbox. Only run plugins you trust as much as
 the harness itself. `harness_plugins` requires approval on every action because
-enable and install are trust-boundary changes. There is no plugin-market browsing
-surface and no vm-based runner.
+enable and install are trust-boundary changes. The optional
+`extensions.marketplace` plugin serves a curated first-party catalog; it is not
+a public registry browser and has no REST install route, and there is no
+vm-based runner — plugins run in-process.
 
 ## Reference
 
@@ -405,3 +419,5 @@ surface and no vm-based runner.
   packages.
 - `plugins/office` — standalone backend-only Office document tools plugin.
 - `plugins/creator` — merged creator skill plugin.
+- `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit` — the
+  extension surfaces (curated catalog, attention inbox, append-only audit).

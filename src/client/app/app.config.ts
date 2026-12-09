@@ -7,6 +7,9 @@ import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
 import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
 import { ContributionRegistry } from "./plugins/contribution-registry";
 import { DummyPluginPanelComponent } from "./plugins/dummy-plugin-panel.component";
+import { MarketplacePanelComponent } from "./pages/plugins/marketplace-panel.component";
+import { InboxPanelComponent } from "./pages/plugins/inbox-panel.component";
+import { AuditPanelComponent } from "./pages/plugins/audit-panel.component";
 import { PluginI18nService } from "./plugins/plugin-i18n.service";
 import { PluginUiModuleLoader } from "./plugins/plugin-module-loader";
 import { ThemeService } from "./plugins/theme.service";
@@ -52,8 +55,16 @@ export const appConfig: ApplicationConfig = {
     { provide: AGENT_CHAT_TRANSPORT, useClass: HarnessAgentChatTransport },
     provideAppInitializer(() => {
       const registry = inject(ContributionRegistry);
-      inject(PluginUiModuleLoader).registerStatic("dummy", {
-        DummyPluginPanelComponent,
+      const loader = inject(PluginUiModuleLoader);
+      loader.registerStatic("dummy", { DummyPluginPanelComponent });
+      loader.registerStatic("extensions.marketplace", {
+        HarnessExtensionsMarketplace: MarketplacePanelComponent,
+      });
+      loader.registerStatic("inbox", {
+        HarnessInboxPage: InboxPanelComponent,
+      });
+      loader.registerStatic("audit", {
+        HarnessAuditPage: AuditPanelComponent,
       });
       void registry.start();
       inject(ThemeService).start();

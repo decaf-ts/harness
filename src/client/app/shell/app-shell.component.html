@@ -12,7 +12,13 @@
   >
     <span dswSidebarBrand class="harness-brand-mark" aria-hidden="true">◈</span>
 
-    <div dswSidebarSessions class="harness-sessions">
+    <div
+      dswSidebarSessions
+      class="harness-sessions"
+      role="group"
+      tabindex="0"
+      [attr.aria-label]="'harness.nav.sessions' | translate"
+    >
       @for (session of sessions(); track session.sessionId) {
         <a
           class="harness-session"
@@ -39,6 +45,30 @@
         <span class="harness-sidebar-link__glyph" aria-hidden="true">⬡</span>
         <span class="harness-sidebar-link__label">{{ "harness.nav.plugins" | translate }}</span>
       </a>
+      @if (hasMarketplace()) {
+        <a class="harness-sidebar-link" routerLink="/extensions" routerLinkActive="harness-sidebar-link--active">
+          <span class="harness-sidebar-link__glyph" aria-hidden="true">▦</span>
+          <span class="harness-sidebar-link__label">{{ "harness.nav.extensions" | translate }}</span>
+        </a>
+      }
+      @if (hasCreator()) {
+        <a class="harness-sidebar-link" routerLink="/creator" routerLinkActive="harness-sidebar-link--active">
+          <span class="harness-sidebar-link__glyph" aria-hidden="true">✎</span>
+          <span class="harness-sidebar-link__label">{{ "harness.nav.creator" | translate }}</span>
+        </a>
+      }
+      @if (hasInbox()) {
+        <a class="harness-sidebar-link" routerLink="/inbox" routerLinkActive="harness-sidebar-link--active">
+          <span class="harness-sidebar-link__glyph" aria-hidden="true">◍</span>
+          <span class="harness-sidebar-link__label">{{ "harness.nav.inbox" | translate }}</span>
+        </a>
+      }
+      @if (hasAudit()) {
+        <a class="harness-sidebar-link" routerLink="/audit" routerLinkActive="harness-sidebar-link--active">
+          <span class="harness-sidebar-link__glyph" aria-hidden="true">☰</span>
+          <span class="harness-sidebar-link__label">{{ "harness.nav.audit" | translate }}</span>
+        </a>
+      }
       <a class="harness-sidebar-link" routerLink="/terminal" routerLinkActive="harness-sidebar-link--active">
         <span class="harness-sidebar-link__glyph harness-terminal-glyph" aria-hidden="true">&gt;_</span>
         <span class="harness-sidebar-link__label">{{ "harness.nav.terminal" | translate }}</span>

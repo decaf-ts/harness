@@ -21,6 +21,23 @@
     }
   </header>
 
+  @if (tabs().length > 1) {
+    <div class="harness-plugins-page__tabs" role="tablist" [attr.aria-label]="'harness.plugins.tabs.label' | translate">
+      @for (tab of tabs(); track tab.id) {
+        <button
+          type="button"
+          role="tab"
+          class="harness-plugins-page__tab"
+          [class.is-active]="activeTab() === tab.id"
+          [attr.aria-selected]="activeTab() === tab.id"
+          (click)="selectTab(tab.id)"
+        >
+          {{ tab.label | translate }}
+        </button>
+      }
+    </div>
+  }
+
   @if (status() === "loading") {
     <p class="harness-plugins-page__status" role="status">
       {{ "harness.plugins.loading" | translate }}
@@ -45,6 +62,21 @@
   }
 
   @if (status() === "ready") {
+    @switch (activeTab()) {
+      @case ("marketplace") {
+        <ngx-harness-marketplace-panel />
+      }
+      @case ("creator") {
+        <ngx-harness-creator-console />
+      }
+      @case ("inbox") {
+        <ngx-harness-inbox-panel />
+      }
+      @case ("audit") {
+        <ngx-harness-audit-panel />
+      }
+      @default {
+    <ngx-harness-onboarding-panel class="harness-plugins-page__onboarding" />
     <div class="harness-plugins-page__grid">
       @for (plugin of plugins(); track plugin.id) {
         <article
@@ -91,6 +123,14 @@
           <footer class="harness-card__actions">
             <button
               type="button"
+              class="harness-card__detail harness-plugins-page__detail-button"
+              (click)="openDetail(plugin)"
+              [attr.aria-expanded]="selectedPlugin() === plugin.name"
+            >
+              {{ "harness.plugins.detail.open" | translate }}
+            </button>
+            <button
+              type="button"
               role="switch"
               class="harness-card__switch"
               [class.is-on]="plugin.enabled"
@@ -119,6 +159,15 @@
         <p class="harness-plugins-page__empty">{{ "harness.plugins.empty" | translate }}</p>
       }
     </div>
+
+    @if (selectedPlugin(); as selected) {
+      <div class="harness-plugins-page__detail">
+        <ngx-harness-plugin-detail
+          [pluginName]="selected"
+          (closed)="closeDetail()"
+        />
+      </div>
+    }
 
     <header class="harness-plugins-page__header harness-plugins-page__header--secondary">
       <h2 class="harness-plugins-page__title">{{ "harness.plugins.config.title" | translate }}</h2>
@@ -191,5 +240,7 @@
         <p class="harness-plugins-page__empty">{{ "harness.skills.empty" | translate }}</p>
       }
     </div>
+      }
+    }
   }
 </section>

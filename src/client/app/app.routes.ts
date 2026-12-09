@@ -38,6 +38,26 @@ export const routes: Routes = [
       import("./pages/plugins/plugins.page").then((module) => module.PluginsPage),
   },
   {
+    path: "extensions",
+    loadComponent: () =>
+      import("./pages/plugins/surfaces.page").then((module) => module.ExtensionsPage),
+  },
+  {
+    path: "creator",
+    loadComponent: () =>
+      import("./pages/plugins/surfaces.page").then((module) => module.CreatorPage),
+  },
+  {
+    path: "inbox",
+    loadComponent: () =>
+      import("./pages/plugins/surfaces.page").then((module) => module.InboxPage),
+  },
+  {
+    path: "audit",
+    loadComponent: () =>
+      import("./pages/plugins/surfaces.page").then((module) => module.AuditPage),
+  },
+  {
     path: "terminal",
     loadComponent: () =>
       import("./pages/terminal/terminal.page").then((module) => module.TerminalPage),

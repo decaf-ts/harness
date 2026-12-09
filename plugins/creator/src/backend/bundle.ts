@@ -16,6 +16,16 @@ import {
   CreatorUnlockService,
 } from "./unlock/CreatorUnlockService.js";
 import type { DecryptedTree } from "./unlock/crypto.js";
+import {
+  resolveCreatorConsoleEnabled,
+  type CreatorConsoleSettings,
+} from "./console/config.js";
+import {
+  CREATOR_PIPELINE_SERVICE_KEY,
+  CreatorPipelineService,
+} from "./console/CreatorPipelineService.js";
+import { CreatorAuditEvent, CreatorRequest } from "./console/models.js";
+import type { CreatorPluginOperations } from "./console/types.js";
 
 const log = Logging.for("HarnessCreatorPlugin");
 
@@ -43,6 +53,8 @@ export interface CreatorBundleContext extends BackendPluginContext {
   readonly plugin?: { readonly directory?: string };
   /** Harness decaf context forwarded to skill providers. */
   readonly context?: unknown;
+  /** Harness plugin loader, used by the creator console apply/rollback stages. */
+  readonly plugins?: CreatorPluginOperations;
   /** Harness skill registry, used when `registerSkillProvider` is absent. */
   readonly skills?: {
     registerProvider(
@@ -70,6 +82,8 @@ export interface CreatorBundleOptions {
   decryptTree?: (contentRoot: string, key: string) => Promise<DecryptedTree>;
   /** Override for the clock, used by rate-limit tests. */
   now?: () => number;
+  /** Override for the creator console sandbox/limits wiring. */
+  console?: Partial<CreatorConsoleSettings>;
 }
 
 /**
@@ -89,16 +103,40 @@ export const CREATOR_THEME: BackendPluginContribution = {
   stylesheets: ["./theme/creator.css"],
 };
 
+/**
+ * @description Host surface that may expose `registerSkillProvider` directly.
+ * @interface RegisterSkillProviderSurface
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 interface RegisterSkillProviderSurface {
+  /** Registers a bundled skill provider and returns its removal effect. */
   registerSkillProvider?: (provider: BundledSkillProviderContract) => () => void;
 }
 
+/**
+ * @description Host surface that may expose `registerTheme` directly.
+ * @interface RegisterThemeSurface
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 interface RegisterThemeSurface {
+  /** Registers a backend theme contribution and returns its removal effect. */
   registerTheme?: (
     contribution: BackendPluginContribution
   ) => () => void;
 }
 
+/**
+ * @description Resolves the installed plugin package directory.
+ * @summary Uses `context.plugin.directory` when present, otherwise falls back
+ * to `process.cwd()` for non-loader hosts.
+ * @param {CreatorBundleContext} context The bundle host context.
+ * @return {string} the package root directory.
+ * @function resolvePackageRoot
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 function resolvePackageRoot(context: CreatorBundleContext): string {
   const directory = context.plugin?.directory;
   return typeof directory === "string" && directory.length > 0
@@ -106,10 +144,30 @@ function resolvePackageRoot(context: CreatorBundleContext): string {
     : process.cwd();
 }
 
+/**
+ * @description Resolves the packaged `skills` directory.
+ * @param {CreatorBundleContext} context The bundle host context.
+ * @return {string} the absolute skills root.
+ * @function resolvePackageSkillsRoot
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 function resolvePackageSkillsRoot(context: CreatorBundleContext): string {
   return join(resolvePackageRoot(context), "skills");
 }
 
+/**
+ * @description Registers a skill provider through whichever host surface exists.
+ * @summary Prefers a direct `registerSkillProvider`, then falls back to
+ * `context.skills.registerProvider`.
+ * @param {CreatorBundleContext} context The bundle host context.
+ * @param {BundledSkillProviderContract} provider The provider to register.
+ * @return {function(): void} an effect that unregisters the provider.
+ * @throws {Error} when the host exposes neither registration surface.
+ * @function registerSkillProvider
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 function registerSkillProvider(
   context: CreatorBundleContext,
   provider: BundledSkillProviderContract
@@ -126,6 +184,75 @@ function registerSkillProvider(
   );
 }
 
+/**
+ * @description Mounts the creator console when the host supports it.
+ * @summary No-ops when the console is disabled, when the host lacks
+ * `registerModel`, or when the loader is absent (logging a warning). Otherwise
+ * it configures the pipeline, registers the request and audit models, and
+ * dynamically imports and registers {@link CreatorRequestsController} so the
+ * existing controller/bundle tests stay isolated. Failures log a warning rather
+ * than failing boot.
+ * @param {CreatorBundleContext} context The bundle host context.
+ * @param {CreatorBundleOptions} options The bundle options carrying console overrides.
+ * @return {Promise<void>} resolves after the mount attempt.
+ * @function registerConsole
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+async function registerConsole(
+  context: CreatorBundleContext,
+  options: CreatorBundleOptions
+): Promise<void> {
+  const environment = options.environment ?? process.env;
+  if (!resolveCreatorConsoleEnabled(environment)) return;
+  const surface = context as CreatorBundleContext & {
+    registerModel?: (model: unknown, options?: Record<string, unknown>) => () => void;
+  };
+  if (typeof surface.registerModel !== "function") return;
+  const loader = context.plugins as CreatorPluginOperations | undefined;
+  if (!loader || typeof loader.status !== "function") {
+    log.warn(
+      "The creator console requires the harness plugin loader; request/plan/apply is unavailable"
+    );
+    return;
+  }
+  try {
+    const pipeline = Service.get<CreatorPipelineService>(
+      CREATOR_PIPELINE_SERVICE_KEY
+    );
+    pipeline.configure({
+      loader,
+      decafContext: context.context,
+      environment,
+      settings: options.console,
+    });
+    context.effect(() => pipeline.reset());
+    for (const model of [CreatorRequest, CreatorAuditEvent]) {
+      context.effect(surface.registerModel.call(context, model));
+    }
+    const { CreatorRequestsController } = await import(
+      "./console/http/CreatorRequestsController.js"
+    );
+    context.effect(context.registerController(CreatorRequestsController));
+    log.info("Registered creator request pipeline surface");
+  } catch (error: unknown) {
+    log.warn("The creator console could not be mounted; continuing without it", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * @description Registers the merged creator theme when the host supports it.
+ * @summary No-ops when `registerTheme` is absent; registration failures are
+ * logged and never fail boot.
+ * @param {CreatorBundleContext} context The bundle host context.
+ * @param {BackendPluginContribution} theme The theme contribution to register.
+ * @return {void}
+ * @function registerTheme
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 function registerTheme(
   context: CreatorBundleContext,
   theme: BackendPluginContribution
@@ -218,6 +345,8 @@ export function createCreatorBundle(
       if (typeof context.registerController === "function") {
         context.effect(context.registerController(CreatorController));
       }
+
+      await registerConsole(context, options);
 
       registerTheme(context, CREATOR_THEME);
     },

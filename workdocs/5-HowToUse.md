@@ -514,6 +514,52 @@ There is deliberately **no upstream `plugin-market` registry discovery**: the op
 
 The plugins page (`/plugins`) renders a **Plugin configuration** section with the decorated config models of the mounted plugins — currently the files plugin's `FilesSettings` (`GET/PUT /files/settings`) and the workflow plugin's `WorkflowPreferences` (`GET/PUT /workflow/settings`) — through the shared model renderer. The models carry additive `@uimodel`/`@uielement` decoration (labels, field types, hidden primary keys) so the cards are schema-projected from the same classes the plugins persist. Interaction-log models (`TerminalInteraction`, `MemoryEntry`) carry the same metadata for future surfaces but are not rendered. The cards are read-only today: the `PUT` routes exist, but the UI does not wire write-back or revision-conflict handling yet.
 
+### Extension surfaces in the web UI
+
+The marketplace, creator console, inbox, and audit surfaces render both as tabs on
+the Plugins page and as their own deep-link routes, so a link, bookmark, or the
+back button works without going through `/plugins` first:
+
+| Route | Surface | Backing plugin | Enabled-only API |
+|:--|:--|:--|:--|
+| `/extensions` | Marketplace | `extensions.marketplace` | `GET /marketplace/catalog` |
+| `/creator` | Creator console | `@decaf-ts/harness-creator` (console mounted) | `/creator/requests…` |
+| `/inbox` | Inbox | `@decaf-ts/harness-inbox` | `GET /inbox…` |
+| `/audit` | Audit | `@decaf-ts/harness-audit` | `GET /audit…` |
+
+The Plugins page shows **Installed** always, plus one tab per enabled plugin
+(**Marketplace**, **Creator**, **Inbox**, **Audit**). The tab set is derived from
+the live plugin list, so enabling a plugin adds its tab and disabling it removes
+exactly that tab and nothing else. The sidebar links and command-palette entries
+for the four routes appear only while their plugin is active, and the Installed
+tab always renders the first-run **onboarding** panel, which links to all four
+surfaces even when a plugin is disabled.
+
+**Installed fallback.** Each surface degrades instead of failing when its plugin
+is off: the marketplace panel falls back to the core installed-plugin list
+(`GET /plugins`) after a `404`, and the creator console shows a disabled banner.
+Both detect the disabled state from the mapped `HarnessError` code (`404`) — the
+API client re-wraps every HTTP failure, so a raw `HttpErrorResponse` check would
+never match.
+
+**Per-plugin detail.** Each installed-plugin card has an **Open** action that
+loads `GET /plugins/:id/detail` and shows the plugin's own README, rendered
+through a safe markdown subset (never raw HTML), a **contribution map** grouped
+by kind (pages, panels, themes, locale namespaces, LLM providers, …), and an
+**info** tab with the declared capabilities, bundles, versions, trust model, and
+any load error. The payload carries only manifest metadata and package-shipped
+`README.md`/`CHANGELOG.md` text, bounded and truncated at 256 KiB (with a
+truncation flag) so a hostile or oversized document cannot exhaust the server. A
+plugin that owns contributions but ships no client bundle still gets a
+successful `/plugins/:id/ui/index.js` probe — the server answers an empty ES
+module rather than a `404`.
+
+**Install from the marketplace** never calls a REST install route: the card's
+Install action navigates to `/creator?action=install&target=<package>&prompt=…`,
+prefilling the creator console, where install stays approval-gated by the same
+request → plan → sandbox → diff → approve → apply/rollback pipeline (see
+[the creator plugin](#shipped-plugin-decaf-ts-harness-creator-creator-console)).
+
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
 The harness ships six plugin packages under `plugins/*` (npm workspaces built

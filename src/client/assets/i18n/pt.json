@@ -7,9 +7,14 @@
       "empty": "Ainda sem conversas",
       "primary": "Principal",
       "chat": "Conversa",
+      "sessions": "Sessões",
       "settings": "Configurações",
       "plugins": "Extensões",
-      "terminal": "Terminal"
+      "terminal": "Terminal",
+      "extensions": "Extensões",
+      "creator": "Criador",
+      "inbox": "Caixa de entrada",
+      "audit": "Auditoria"
     },
     "breadcrumb": {
       "label": "Navegação estrutural",
@@ -17,7 +22,11 @@
       "newConversation": "Nova conversa",
       "settings": "Configurações",
       "plugins": "Extensões",
-      "terminal": "Terminal"
+      "terminal": "Terminal",
+      "extensions": "Extensões",
+      "creator": "Criador",
+      "inbox": "Caixa de entrada",
+      "audit": "Auditoria"
     },
     "command": {
       "label": "Paleta de comandos",
@@ -35,7 +44,11 @@
       "plugins": "Abrir extensões",
       "terminal": "Abrir terminal",
       "toggleTheme": "Alternar esquema de cores",
-      "toggleLanguage": "Alternar idioma"
+      "toggleLanguage": "Alternar idioma",
+      "extensions": "Mercado de extensões",
+      "creator": "Consola do criador",
+      "inbox": "Caixa de entrada",
+      "audit": "Registo de auditoria"
     },
     "language": {
       "toggle": "English"
@@ -205,7 +218,35 @@
         "error": "com erro"
       },
       "updated": "Estado da extensão atualizado.",
-      "failed": "Não foi possível atualizar o estado da extensão."
+      "failed": "Não foi possível atualizar o estado da extensão.",
+      "detail": {
+        "open": "Detalhes",
+        "close": "Fechar detalhes",
+        "loading": "A carregar detalhes do plugin…",
+        "error": "Não foi possível carregar os detalhes do plugin.",
+        "noReadme": "Este plugin não inclui um README.",
+        "noContributions": "Este plugin não contribui com entradas de catálogo.",
+        "truncated": "Truncado por tamanho.",
+        "capabilities": "Capacidades",
+        "bundles": "Bundles",
+        "versions": "Versões",
+        "current": "atual",
+        "changelog": "Registo de alterações",
+        "errorLabel": "Erro de carregamento",
+        "tabs": {
+          "readme": "README",
+          "contributions": "Contribuições",
+          "info": "Info"
+        }
+      },
+      "tabs": {
+        "label": "Secções de extensões",
+        "installed": "Instalados",
+        "marketplace": "Mercado",
+        "creator": "Criador",
+        "inbox": "Caixa de entrada",
+        "audit": "Auditoria"
+      }
     },
     "skills": {
       "title": "Skills",
@@ -397,6 +438,162 @@
       "lock": "Bloquear",
       "wrongKey": "A chave de desencriptação foi rejeitada. Tente novamente.",
       "error": "Não foi possível desbloquear as skills with-ai."
+    },
+    "marketplace": {
+      "title": "Mercado de extensões",
+      "subtitle": "Instale plugins de primeira parte curados. As instalações passam pela aprovação da consola do criador.",
+      "loading": "A carregar o mercado…",
+      "error": "Não foi possível carregar o catálogo do mercado.",
+      "disabled": "O plugin do mercado de extensões está desativado. A mostrar os plugins instalados.",
+      "manageInstalled": "Gerir instalados",
+      "manage": "Gerir",
+      "searchLabel": "Pesquisar no mercado",
+      "searchPlaceholder": "Pesquisar plugins",
+      "categoryLabel": "Filtrar por categoria",
+      "allCategories": "Todas as categorias",
+      "results": "resultados",
+      "available": "Disponível",
+      "install": "Instalar",
+      "homepage": "Página inicial",
+      "empty": "Nenhuma entrada do mercado corresponde aos filtros."
+    },
+    "creatorConsole": {
+      "title": "Consola do criador",
+      "subtitle": "Peça, planeie, pré-visualize, aprove, aplique e reverta alterações de plugins. Os segredos nunca são mostrados.",
+      "loading": "A carregar pedidos do criador…",
+      "disabled": "A consola do criador não está disponível. Ative o plugin do criador com a consola para adicionar plugins.",
+      "error": "Não foi possível carregar os pedidos do criador.",
+      "create": "Criar pedido",
+      "requests": "Pedidos",
+      "refresh": "Atualizar",
+      "open": "Abrir",
+      "empty": "Ainda não há pedidos do criador. Crie um acima.",
+      "back": "Voltar aos pedidos",
+      "form": {
+        "prompt": "Pedido",
+        "promptPlaceholder": "Descreva a alteração, por exemplo: instalar harness-sample",
+        "action": "Ação",
+        "auto": "Detetar automaticamente",
+        "target": "Pacote alvo"
+      },
+      "action": {
+        "install": "Instalar",
+        "update": "Atualizar",
+        "remove": "Remover"
+      },
+      "status": {
+        "draft": "Rascunho",
+        "planned": "Planeado",
+        "preview": "Pré-visualização",
+        "approved": "Aprovado",
+        "applied": "Aplicado",
+        "rolled_back": "Revertido",
+        "failed": "Falhou",
+        "cancelled": "Cancelado"
+      },
+      "stage": {
+        "plan": "Planear",
+        "build": "Construir pré-visualização",
+        "approve": "Aprovar",
+        "reject": "Rejeitar",
+        "apply": "Aplicar",
+        "rollback": "Reverter",
+        "cancel": "Cancelar"
+      },
+      "plan": {
+        "title": "Plano",
+        "plugin": "Plugin",
+        "sourceKind": "Origem",
+        "hash": "Hash do plano",
+        "risks": "Riscos",
+        "secrets": "Referências a segredos"
+      },
+      "preview": {
+        "title": "Pré-visualização",
+        "version": "Versão",
+        "files": "Ficheiros",
+        "secrets": "Segredos",
+        "none": "Nenhum detetado"
+      },
+      "diff": {
+        "title": "Diferenças",
+        "added": "Adicionados",
+        "changed": "Alterados",
+        "removed": "Removidos"
+      },
+      "result": {
+        "title": "Resultado",
+        "plugin": "Versão do plugin",
+        "enabled": "Ativado",
+        "noop": "Sem alterações",
+        "rolledBack": "O pedido foi revertido."
+      },
+      "audit": {
+        "title": "Registo de auditoria",
+        "empty": "Ainda não há eventos de auditoria."
+      }
+    },
+    "inbox": {
+      "title": "Caixa de entrada",
+      "subtitle": "Itens de atenção projetados a partir de eventos do harness. Marcar como lido é reversível.",
+      "loading": "A carregar a caixa de entrada…",
+      "disabled": "O plugin da caixa de entrada está desativado.",
+      "error": "Não foi possível carregar a caixa de entrada.",
+      "unread": "por ler",
+      "markAllRead": "Marcar tudo como lido",
+      "refresh": "Atualizar",
+      "markRead": "Marcar como lido",
+      "markUnread": "Marcar como por ler",
+      "empty": "Nenhum item corresponde aos filtros.",
+      "filter": {
+        "status": "Estado",
+        "category": "Categoria",
+        "all": "Todos"
+      },
+      "status": {
+        "unread": "Por ler",
+        "read": "Lido"
+      }
+    },
+    "audit": {
+      "title": "Registo de auditoria",
+      "subtitle": "Registo apenas de acrescento dos eventos do harness, mais recentes primeiro.",
+      "loading": "A carregar entradas de auditoria…",
+      "disabled": "O plugin de auditoria está desativado.",
+      "error": "Não foi possível carregar o registo de auditoria.",
+      "entries": "entradas",
+      "refresh": "Atualizar",
+      "empty": "Nenhuma entrada corresponde aos filtros.",
+      "filter": {
+        "category": "Categoria",
+        "all": "Todos"
+      }
+    },
+    "onboarding": {
+      "title": "Começar com extensões",
+      "subtitle": "Quatro superfícies baseadas em plugins que pode ativar ou desativar de forma independente.",
+      "steps": {
+        "market": {
+          "title": "Explorar o mercado",
+          "detail": "Descubra plugins curados de primeira parte e instale os que precisar.",
+          "action": "Abrir mercado"
+        },
+        "creator": {
+          "title": "Adicionar um plugin com o criador",
+          "detail": "Peça uma alteração, pré-visualize as diferenças, aprove e aplique ou reverta.",
+          "action": "Abrir consola do criador"
+        },
+        "inbox": {
+          "title": "Acompanhar o que requer atenção",
+          "detail": "Interações, aprovações e eventos por ler aparecem na caixa de entrada.",
+          "action": "Abrir caixa de entrada"
+        },
+        "audit": {
+          "title": "Rever o registo de auditoria",
+          "detail": "Cada evento do harness é registado apenas por acrescento para revisão.",
+          "action": "Abrir registo de auditoria"
+        }
+      }
     }
   },
   "at": {
