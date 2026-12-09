@@ -1,5 +1,6 @@
-<div class="harness-shell">
+<div class="harness-shell" data-harness-ui>
   <ngx-decaf-dsw-sidebar
+    class="harness-shell__nav"
     [collapsed]="collapsed()"
     [collapsible]="true"
     [title]="'harness.app.title' | translate"
@@ -47,7 +48,7 @@
         id="harness-theme-toggle"
         class="harness-sidebar-link harness-theme-toggle"
         (click)="cycleColorScheme()"
-        [attr.aria-label]="'harness.theme.toggle' | translate"
+        [attr.aria-label]="(('harness.theme.' + colorScheme()) | translate) + ' — ' + ('harness.theme.toggle' | translate)"
       >
         <span class="harness-sidebar-link__glyph" aria-hidden="true">◐</span>
         <span class="harness-sidebar-link__label">
@@ -66,10 +67,100 @@
     </div>
   </ngx-decaf-dsw-sidebar>
 
-  <main class="harness-shell__main">
-    <router-outlet />
-    <decaf-slot slot="dock" class="harness-shell__dock" />
-  </main>
+  <div class="harness-shell__content">
+    <header class="harness-topbar" role="banner">
+      <ngx-decaf-harness-breadcrumb
+        class="harness-topbar__breadcrumb"
+        [items]="breadcrumbs()"
+        [label]="'harness.breadcrumb.label' | translate"
+        (navigate)="onBreadcrumbNavigate($event)"
+      />
+      <button
+        type="button"
+        class="harness-topbar__command"
+        (click)="openPalette()"
+        [attr.aria-label]="('harness.command.triggerLabel' | translate) + ' ' + commandKeyHint() + ' — ' + ('harness.command.trigger' | translate)"
+      >
+        <span class="harness-topbar__command-label">
+          {{ "harness.command.triggerLabel" | translate }}
+        </span>
+        <kbd class="harness-topbar__command-key">{{ commandKeyHint() }}</kbd>
+      </button>
+    </header>
+
+    <main class="harness-shell__main">
+      <router-outlet />
+      <decaf-slot slot="dock" class="harness-shell__dock" />
+    </main>
+  </div>
+
+  <nav class="harness-bottom-nav" [attr.aria-label]="'harness.nav.primary' | translate">
+    <a
+      class="harness-bottom-nav__item"
+      routerLink="/chat"
+      routerLinkActive="harness-bottom-nav__item--active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">☰</span>
+      <span class="harness-bottom-nav__label">{{ "harness.nav.chat" | translate }}</span>
+    </a>
+    <a
+      class="harness-bottom-nav__item"
+      routerLink="/settings"
+      routerLinkActive="harness-bottom-nav__item--active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">⚙</span>
+      <span class="harness-bottom-nav__label">{{ "harness.nav.settings" | translate }}</span>
+    </a>
+    <a
+      class="harness-bottom-nav__item"
+      routerLink="/plugins"
+      routerLinkActive="harness-bottom-nav__item--active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">⬡</span>
+      <span class="harness-bottom-nav__label">{{ "harness.nav.plugins" | translate }}</span>
+    </a>
+    <a
+      class="harness-bottom-nav__item"
+      routerLink="/terminal"
+      routerLinkActive="harness-bottom-nav__item--active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">&gt;_</span>
+      <span class="harness-bottom-nav__label">{{ "harness.nav.terminal" | translate }}</span>
+    </a>
+    <button
+      type="button"
+      class="harness-bottom-nav__item"
+      id="harness-bottom-theme-toggle"
+      (click)="cycleColorScheme()"
+      [attr.aria-label]="(('harness.theme.' + colorScheme()) | translate) + ' — ' + ('harness.theme.toggle' | translate)"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">◐</span>
+      <span class="harness-bottom-nav__label">{{ ("harness.theme." + colorScheme()) | translate }}</span>
+    </button>
+    <button
+      type="button"
+      class="harness-bottom-nav__item"
+      id="harness-bottom-language-toggle"
+      (click)="toggleLanguage()"
+    >
+      <span class="harness-bottom-nav__glyph" aria-hidden="true">文</span>
+      <span class="harness-bottom-nav__label">{{ "harness.language.toggle" | translate }}</span>
+    </button>
+  </nav>
 
   <decaf-desktop-overlay />
+
+  <ngx-decaf-harness-command-palette
+    [commands]="commands()"
+    [label]="'harness.command.label' | translate"
+    [placeholder]="'harness.command.placeholder' | translate"
+    [emptyLabel]="'harness.command.empty' | translate"
+    [open]="paletteOpen()"
+    (openChange)="paletteOpen.set($event)"
+    (commandSelected)="runCommand($event)"
+  />
 </div>

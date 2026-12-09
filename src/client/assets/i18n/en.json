@@ -5,9 +5,37 @@
     },
     "nav": {
       "empty": "No conversations yet",
+      "primary": "Primary",
+      "chat": "Chat",
       "settings": "Settings",
       "plugins": "Plugins",
       "terminal": "Terminal"
+    },
+    "breadcrumb": {
+      "label": "Breadcrumb",
+      "sessions": "Sessions",
+      "newConversation": "New conversation",
+      "settings": "Settings",
+      "plugins": "Plugins",
+      "terminal": "Terminal"
+    },
+    "command": {
+      "label": "Command palette",
+      "placeholder": "Search commands",
+      "empty": "No matching commands",
+      "trigger": "Open command palette",
+      "triggerLabel": "Commands",
+      "categories": {
+        "navigation": "Navigation",
+        "action": "Action"
+      },
+      "newSession": "New conversation",
+      "sessions": "Go to sessions",
+      "settings": "Open settings",
+      "plugins": "Open plugins",
+      "terminal": "Open terminal",
+      "toggleTheme": "Toggle color scheme",
+      "toggleLanguage": "Toggle language"
     },
     "language": {
       "toggle": "Português"

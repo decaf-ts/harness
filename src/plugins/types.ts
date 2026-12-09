@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Context, type MaybeContextualArg } from "@decaf-ts/core";
 import type { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import type {
+  AnyPluginContribution,
   FlowStepContribution,
   LocaleNamespaceContribution,
   PageContribution,
@@ -73,6 +74,11 @@ export interface BundleContext extends HarnessServerSurface {
    * the server can expose its generated REST routes.
    */
   registerModel<M extends Model<boolean>>(model: ModelConstructor<M>): () => void;
+  /**
+   * Registers any contribution, including open generic kinds, and collects its
+   * disposer as an effect. The loader stamps the owning `pluginId`.
+   */
+  registerContribution?(contribution: AnyPluginContribution): () => void;
   /** Registers a panel contribution and collects its disposer as an effect. */
   registerPanel?(contribution: PanelContribution): () => void;
   /** Registers a page contribution and collects its disposer as an effect. */

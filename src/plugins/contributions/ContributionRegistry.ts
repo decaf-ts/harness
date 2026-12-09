@@ -1,8 +1,10 @@
 import "reflect-metadata";
 import type {
+  AnyPluginContribution,
   FlowStepContribution,
   GeneratorContribution,
   LocaleNamespaceContribution,
+  OpenContribution,
   PageContribution,
   PanelContribution,
   PluginContribution,
@@ -10,6 +12,7 @@ import type {
   PluginContributionOfKind,
   ThemeContribution,
 } from "@decaf-ts/ui-decorators/plugin";
+import type { ContributionCatalog as SharedContributionCatalog } from "@decaf-ts/integrations/plugins/sdk";
 import type {
   LlmProviderContribution,
   LlmProviderDescriptor,
@@ -31,14 +34,7 @@ export const PLUGIN_CATALOG_CHANNEL = "plugin.catalog";
  * @interface ContributionCatalog
  * @category Plugins
  */
-export interface ContributionCatalog {
-  catalogRevision: number;
-  panels: PanelContribution[];
-  pages: PageContribution[];
-  flow: FlowStepContribution[];
-  theme: ThemeContribution[];
-  locales: LocaleNamespaceContribution[];
-  generators: GeneratorContribution[];
+export interface ContributionCatalog extends SharedContributionCatalog {
   llmProviders: LlmProviderDescriptor[];
 }
 
@@ -78,7 +74,7 @@ export interface ContributionRegistrationOptions {
 }
 
 interface ContributionEntry {
-  contribution: PluginContribution;
+  contribution: AnyPluginContribution;
   pluginId?: string;
 }
 
@@ -92,13 +88,21 @@ const CATALOG_KEYS: Record<PluginContributionKind, keyof ContributionCatalog> = 
 };
 
 function contributionKey(
-  contribution: PluginContribution,
+  contribution: AnyPluginContribution,
   pluginId?: string
 ): string {
   return `${pluginId ?? contribution.pluginId ?? ""}:${contribution.kind}:${contribution.id}`;
 }
 
-function ordered(contributions: PluginContribution[]): PluginContribution[] {
+function isBaseContribution(
+  contribution: AnyPluginContribution
+): contribution is PluginContribution {
+  return contribution.kind in CATALOG_KEYS;
+}
+
+function ordered(
+  contributions: AnyPluginContribution[]
+): AnyPluginContribution[] {
   return [...contributions].sort((left, right) => {
     const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
     const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
@@ -168,7 +172,7 @@ export class ContributionRegistry {
 
   /**
    * @description Register any plugin contribution kind
-   * @param {PluginContribution} contribution - the contribution to store.
+   * @param {AnyPluginContribution} contribution - the contribution to store.
    * @param {ContributionRegistrationOptions} [options] - owning plugin id.
    * @return {function(): void} disposer that removes this exact entry.
    * @throws {HarnessError} `ContributionOwnershipError` when the declared
@@ -177,7 +181,7 @@ export class ContributionRegistry {
    * @memberOf ContributionRegistry
    */
   register(
-    contribution: PluginContribution,
+    contribution: AnyPluginContribution,
     options: ContributionRegistrationOptions = {}
   ): () => void {
     return this.store(contribution, options.pluginId);
@@ -371,9 +375,9 @@ export class ContributionRegistry {
   /**
    * @description Every contribution, optionally scoped to one plugin
    * @param {string} [pluginId] - only return contributions owned by this plugin.
-   * @return {PluginContribution[]} contributions sorted by order then id.
+   * @return {AnyPluginContribution[]} contributions sorted by order then id.
    */
-  contributions(pluginId?: string): PluginContribution[] {
+  contributions(pluginId?: string): AnyPluginContribution[] {
     const list = [...this.entries.values()]
       .filter((entry) => !pluginId || entry.pluginId === pluginId)
       .map((entry) => entry.contribution);
@@ -382,15 +386,17 @@ export class ContributionRegistry {
 
   /**
    * @description Every contribution of one kind across all plugins
-   * @param {K} kind - the contribution kind to select.
-   * @return {PluginContribution[]} matching contributions.
+   * @summary Base kinds resolve to their typed array; any other string is an
+   * open kind and resolves through {@link ContributionCatalog.byKind}.
+   * @param {string} kind - the contribution kind to select.
+   * @return {AnyPluginContribution[]} matching contributions.
    */
   contributionsOfKind<K extends PluginContributionKind>(
     kind: K
-  ): PluginContributionOfKind<K>[] {
-    return this.contributions().filter(
-      (entry): entry is PluginContributionOfKind<K> => entry.kind === kind
-    );
+  ): PluginContributionOfKind<K>[];
+  contributionsOfKind(kind: string): OpenContribution[];
+  contributionsOfKind(kind: string): AnyPluginContribution[] {
+    return this.contributions().filter((entry) => entry.kind === kind);
   }
 
   /**
@@ -399,41 +405,64 @@ export class ContributionRegistry {
    */
   catalog(): ContributionCatalog {
     const list = this.contributions();
+    const base = list.filter(isBaseContribution);
+    const byKind: Record<string, OpenContribution[]> = {};
+    for (const entry of list) {
+      if (isBaseContribution(entry)) continue;
+      const bucket = (byKind[entry.kind] ??= []);
+      bucket.push(entry as OpenContribution);
+    }
     return {
       catalogRevision: this.revision,
-      panels: list.filter(
+      panels: base.filter(
         (entry): entry is PanelContribution => entry.kind === "panel"
       ),
-      pages: list.filter(
+      pages: base.filter(
         (entry): entry is PageContribution => entry.kind === "page"
       ),
-      flow: list.filter(
+      flow: base.filter(
         (entry): entry is FlowStepContribution => entry.kind === "flow"
       ),
-      theme: list.filter(
+      theme: base.filter(
         (entry): entry is ThemeContribution => entry.kind === "theme"
       ),
-      locales: list.filter(
+      locales: base.filter(
         (entry): entry is LocaleNamespaceContribution => entry.kind === "locale"
       ),
-      generators: list.filter(
+      generators: base.filter(
         (entry): entry is GeneratorContribution => entry.kind === "generator"
       ),
+      byKind,
       llmProviders: this.llmProviders(),
     };
   }
 
   /**
    * @description Select one contribution kind from a catalog snapshot
+   * @summary Base kinds read their typed array; any other string reads the
+   * open {@link ContributionCatalog.byKind} map.
    * @param {ContributionCatalog} catalog - the snapshot to read.
-   * @param {K} kind - the contribution kind to select.
-   * @return {PluginContribution[]} the matching entries.
+   * @param {string} kind - the contribution kind to select.
+   * @return {AnyPluginContribution[]} the matching entries.
    */
   catalogOfKind<K extends PluginContributionKind>(
     catalog: ContributionCatalog,
     kind: K
-  ): PluginContributionOfKind<K>[] {
-    return catalog[CATALOG_KEYS[kind]] as PluginContributionOfKind<K>[];
+  ): PluginContributionOfKind<K>[];
+  catalogOfKind(
+    catalog: ContributionCatalog,
+    kind: string
+  ): OpenContribution[];
+  catalogOfKind(
+    catalog: ContributionCatalog,
+    kind: string
+  ): AnyPluginContribution[] {
+    if (kind in CATALOG_KEYS) {
+      return catalog[CATALOG_KEYS[kind as PluginContributionKind]] as
+        | PluginContributionOfKind<PluginContributionKind>[]
+        | AnyPluginContribution[];
+    }
+    return catalog.byKind[kind] ?? [];
   }
 
   /**
@@ -463,13 +492,13 @@ export class ContributionRegistry {
    * @summary Validates the contribution, enforces `pluginId` ownership,
    * partitions the catalog key by owner, and publishes the delta. Re-registering
    * an identical entry is a no-op.
-   * @param {PluginContribution} contribution - the contribution to store.
+   * @param {AnyPluginContribution} contribution - the contribution to store.
    * @param {string} [pluginId] - the registering plugin id.
    * @return {function(): void} the entry disposer.
    * @throws {HarnessError} `ContributionOwnershipError` on an ownership conflict.
    */
   private store(
-    contribution: PluginContribution,
+    contribution: AnyPluginContribution,
     pluginId?: string
   ): () => void {
     if (!contribution || typeof contribution !== "object") {
@@ -478,10 +507,11 @@ export class ContributionRegistry {
     if (typeof contribution.id !== "string" || !contribution.id.length) {
       throw new Error("A plugin contribution requires a non-empty id");
     }
-    if (!(contribution.kind in CATALOG_KEYS)) {
-      throw new Error(
-        `Unknown plugin contribution kind "${String(contribution.kind)}"`
-      );
+    if (
+      typeof contribution.kind !== "string" ||
+      !contribution.kind.length
+    ) {
+      throw new Error("A plugin contribution requires a non-empty kind");
     }
     const declaredPluginId =
       typeof contribution.pluginId === "string" && contribution.pluginId.length
@@ -495,7 +525,7 @@ export class ContributionRegistry {
       );
     }
     const owner = pluginId ?? declaredPluginId;
-    const normalized: PluginContribution = {
+    const normalized: AnyPluginContribution = {
       ...contribution,
       ...(owner ? { pluginId: owner } : {}),
     };

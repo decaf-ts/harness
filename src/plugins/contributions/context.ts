@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   collectPluginContributions,
   PLUGIN_API_VERSION,
+  type AnyPluginContribution,
   type GeneratorContribution,
   type PluginBundle,
   type PluginContext,
@@ -11,6 +12,7 @@ import {
   type PluginDisposable,
   type PluginEventBus,
 } from "@decaf-ts/ui-decorators/plugin";
+import { createGenericKindRegistry } from "@decaf-ts/integrations/plugins/sdk";
 import type { EventBus } from "../../core/events/EventBus";
 import {
   collectLlmProviderContributions,
@@ -158,16 +160,16 @@ export function collectPluginBundles(
  * carried on the contribution object, so a plugin cannot attribute a
  * contribution to another plugin. {@link ContributionRegistry} then rejects a
  * mismatched declared identity with `ContributionOwnershipError`.
- * @param {PluginContribution} contribution - the contribution to stamp.
+ * @param {AnyPluginContribution} contribution - the contribution to stamp.
  * @param {string} pluginId - the plugin being activated.
- * @return {PluginContribution} a copy carrying the loader plugin id.
+ * @return {AnyPluginContribution} a copy carrying the loader plugin id.
  * @function stamp
  * @category Plugins
  */
 function stamp(
-  contribution: PluginContribution,
+  contribution: AnyPluginContribution,
   pluginId: string
-): PluginContribution {
+): AnyPluginContribution {
   return { ...contribution, pluginId };
 }
 
@@ -399,7 +401,7 @@ export function createPluginContext(
   const registry = createHybridRegistry(base.registry, contributionRegistry);
   const bus = createPluginEventBus(base.bus, pluginId);
   const services = new Map<string, unknown>();
-  const registerContribution = <T>(disposer: T): T => {
+  const collectEffect = <T>(disposer: T): T => {
     base.effect(disposer as unknown as () => void);
     return disposer;
   };
@@ -407,47 +409,53 @@ export function createPluginContext(
     ...base,
     pluginId,
     apiVersion: PLUGIN_API_VERSION,
+    kinds: createGenericKindRegistry(),
     bus,
     registry,
     plugins: restrictPluginLoader(base.plugins),
     contributions: contributionRegistry as unknown as ContributionRegistry,
+    registerContribution(contribution) {
+      return collectEffect(
+        contributions.register(stamp(contribution, pluginId), { pluginId })
+      );
+    },
     registerService<T = unknown>(key: string, service: T): PluginDisposable {
       services.set(key, service);
       const dispose = () => {
         if (services.get(key) === service) services.delete(key);
       };
-      return registerContribution(dispose);
+      return collectEffect(dispose);
     },
     registerPanel(contribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerPanel(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
     registerPage(contribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerPage(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
     registerFlowStep(contribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerFlowStep(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
     registerTheme(contribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerTheme(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
     registerLocaleNamespace(contribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerLocaleNamespace(
           stamp(contribution, pluginId) as never,
           { pluginId }
@@ -455,7 +463,7 @@ export function createPluginContext(
       );
     },
     registerGenerator(contribution: GeneratorContribution) {
-      return registerContribution(
+      return collectEffect(
         contributions.registerGenerator(stamp(contribution, pluginId) as never, {
           pluginId,
         })
@@ -470,7 +478,7 @@ export function createPluginContext(
       const disposeCatalog = contributions.registerLlmProvider(stamped, {
         pluginId,
       });
-      return registerContribution(() => {
+      return collectEffect(() => {
         disposeCatalog();
         disposeProvider();
       });

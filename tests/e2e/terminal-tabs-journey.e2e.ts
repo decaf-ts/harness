@@ -393,6 +393,55 @@ test("tab strip exposes roles, accessible names, and arrow-key navigation", asyn
   expect(consoleErrors, `console errors:\n${consoleErrors.join("\n")}`).toEqual([]);
 });
 
+test("tablist holds only tab roles and exposes a single empty state", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { consoleErrors, pageErrors } = collectErrors(page);
+  const pty = createPtyHarness();
+  await initClient(page);
+  await pty.install(page);
+  await openTerminal(page, request);
+
+  const section = page.locator(".harness-terminal-tabs");
+  const strip = section.locator(".harness-terminal-tabs__strip");
+  await expect(strip).toHaveAttribute("role", "tablist");
+
+  // The empty state is the pane placeholder's hint, not a status inside the
+  // tablist. It still resolves through the preserved empty-hint class.
+  const empty = section.locator(".harness-terminal-tabs__empty-hint");
+  await expect(empty).toHaveCount(1);
+  await expect(empty).toBeVisible();
+  await expect(empty).toHaveAttribute("role", "status");
+  await expect(empty).toHaveClass(/harness-terminal-tabs__placeholder-hint/);
+  await expect(
+    section.locator(".harness-terminal-tabs__placeholder .harness-terminal-tabs__empty-hint"),
+  ).toHaveCount(1);
+  await expect(strip.locator(".harness-terminal-tabs__empty-hint")).toHaveCount(0);
+  await expect(strip.locator('[role="status"]')).toHaveCount(0);
+  await expect(section.locator('[role="status"]')).toHaveCount(1);
+
+  // With tabs open, the only ARIA roles inside the tablist are the tabs; the
+  // empty state is gone and no status element returns to the strip.
+  const newTerminal = page.getByRole("button", { name: /New terminal/i });
+  await newTerminal.click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await newTerminal.click();
+  await expect(page.getByRole("tab")).toHaveCount(2);
+
+  const roles = await strip
+    .locator("[role]")
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("role")));
+  expect(roles.length).toBeGreaterThan(0);
+  expect(roles.every((role) => role === "tab")).toBe(true);
+  await expect(empty).toHaveCount(0);
+  await expect(strip.locator('[role="status"]')).toHaveCount(0);
+
+  expect(pageErrors, `page errors:\n${pageErrors.join("\n")}`).toEqual([]);
+  expect(consoleErrors, `console errors:\n${consoleErrors.join("\n")}`).toEqual([]);
+});
+
 test("at 480px the tab strip wraps and the session stays usable", async ({
   page,
   request,

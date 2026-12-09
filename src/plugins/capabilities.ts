@@ -72,6 +72,7 @@ const KEY_CAPABILITIES: Readonly<
   plugins: ["services"],
   registry: ["panels", "services"],
   contributions: ["panels"],
+  registerContribution: ["panels"],
   registerModel: ["models"],
   registerPanel: ["panels"],
   registerPage: ["panels"],

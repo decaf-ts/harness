@@ -5,9 +5,37 @@
     },
     "nav": {
       "empty": "Ainda sem conversas",
+      "primary": "Principal",
+      "chat": "Conversa",
       "settings": "Configurações",
       "plugins": "Extensões",
       "terminal": "Terminal"
+    },
+    "breadcrumb": {
+      "label": "Navegação estrutural",
+      "sessions": "Sessões",
+      "newConversation": "Nova conversa",
+      "settings": "Configurações",
+      "plugins": "Extensões",
+      "terminal": "Terminal"
+    },
+    "command": {
+      "label": "Paleta de comandos",
+      "placeholder": "Pesquisar comandos",
+      "empty": "Nenhum comando correspondente",
+      "trigger": "Abrir a paleta de comandos",
+      "triggerLabel": "Comandos",
+      "categories": {
+        "navigation": "Navegação",
+        "action": "Ação"
+      },
+      "newSession": "Nova conversa",
+      "sessions": "Ir para as sessões",
+      "settings": "Abrir configurações",
+      "plugins": "Abrir extensões",
+      "terminal": "Abrir terminal",
+      "toggleTheme": "Alternar esquema de cores",
+      "toggleLanguage": "Alternar idioma"
     },
     "language": {
       "toggle": "English"

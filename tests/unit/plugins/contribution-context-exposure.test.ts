@@ -123,7 +123,15 @@ describe("createPluginContext: contribution catalog exposure (F3)", () => {
         id: "shared-llm",
         models: ["m2"],
       })
-    ).toThrow(/Unknown plugin contribution kind/);
+    ).not.toThrow();
+
+    const inertProviders = catalog.catalog().byKind["llm-provider"];
+    expect(inertProviders).toHaveLength(1);
+    expect(inertProviders[0]).toMatchObject({
+      kind: "llm-provider",
+      id: "shared-llm",
+      pluginId: "plugin-b",
+    });
 
     const providers = catalog.llmProviders();
     expect(providers).toHaveLength(1);

@@ -35,10 +35,6 @@
             ×
           </button>
         </div>
-      } @empty {
-        <p class="harness-terminal-tabs__empty-hint" role="status">
-          {{ "harness.terminal.tab.none" | translateFallback: "No terminals open." }}
-        </p>
       }
     </div>
 
@@ -127,7 +123,7 @@
       <p class="harness-terminal-tabs__placeholder-title">
         {{ "harness.terminal.tab.emptyTitle" | translateFallback: "No terminal open" }}
       </p>
-      <p class="harness-terminal-tabs__placeholder-hint">
+      <p class="harness-terminal-tabs__placeholder-hint harness-terminal-tabs__empty-hint" role="status">
         {{
           (restoreFailed()
             ? "harness.terminal.tab.unavailable"

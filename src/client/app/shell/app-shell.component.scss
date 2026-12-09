@@ -13,6 +13,68 @@
   background: var(--dsw-alias-bg-base);
 }
 
+.harness-shell__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.harness-topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--dcf-alias-space-2, 8px);
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 0.5px solid var(--dcf-alias-border-default, var(--dsw-alias-border-l3));
+  background: var(--dcf-alias-surface-chrome, var(--dsw-alias-bg-base));
+  color: var(--dcf-alias-text-primary, var(--dsw-alias-label-primary));
+}
+
+.harness-topbar__breadcrumb {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.harness-topbar__command {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0.25rem 0.5rem 0.25rem 0.65rem;
+  border: 1px solid var(--dcf-alias-border-default, var(--dsw-alias-border-l3));
+  border-radius: var(--dcf-alias-radius-md, var(--dsw-radius-md));
+  background: var(--dcf-alias-surface-elevated, var(--dsw-alias-bg-layer-1));
+  color: var(--dcf-alias-text-secondary, var(--dsw-alias-label-secondary));
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.harness-topbar__command:hover {
+  background: var(--dcf-alias-surface-interactive-hover, var(--dsw-alias-interactive-bg-hover));
+  color: var(--dcf-alias-text-primary, var(--dsw-alias-label-primary));
+}
+
+.harness-topbar__command:focus-visible {
+  outline: 2px solid var(--dcf-alias-border-focus, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.harness-topbar__command-key {
+  padding: 0 0.35rem;
+  border: 1px solid var(--dcf-alias-border-default, var(--dsw-alias-border-l3));
+  border-radius: var(--dcf-alias-radius-sm, var(--dsw-radius-sm));
+  color: var(--dcf-alias-text-tertiary, var(--dsw-alias-label-tertiary));
+  font-family: var(--dcf-alias-font-mono, var(--ds-font-family-code));
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
 .harness-shell__main {
   display: flex;
   flex: 1 1 auto;
@@ -148,4 +210,83 @@
 .harness-session:focus-visible {
   outline: var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;
+}
+
+.harness-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .harness-topbar {
+    padding: 0 10px;
+  }
+
+  .harness-topbar__command-label {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .harness-shell {
+    flex-direction: column;
+  }
+
+  .harness-shell .harness-shell__nav {
+    display: none;
+  }
+
+  .harness-bottom-nav {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 0;
+    min-height: 56px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 0.5px solid var(--dcf-alias-border-default, var(--dsw-alias-border-l3));
+    background: var(--dcf-alias-surface-chrome, var(--dsw-alias-bg-base));
+  }
+
+  .harness-bottom-nav__item {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: var(--dcf-alias-radius-md, var(--dsw-radius-md));
+    background: transparent;
+    color: var(--dcf-alias-text-secondary, var(--dsw-alias-label-secondary));
+    font: inherit;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .harness-bottom-nav__item--active,
+  .harness-bottom-nav__item:hover {
+    background: var(--dcf-alias-surface-interactive-hover, var(--dsw-alias-interactive-bg-hover));
+    color: var(--dcf-alias-text-primary, var(--dsw-alias-label-primary));
+  }
+
+  .harness-bottom-nav__glyph {
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .harness-bottom-nav__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .harness-bottom-nav__item:focus-visible {
+    outline: 2px solid var(--dcf-alias-border-focus, var(--dsw-alias-state-business-primary));
+    outline-offset: -2px;
+  }
 }

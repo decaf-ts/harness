@@ -158,6 +158,17 @@ test.describe("at-file composer", () => {
     expect(bareFileRequests).toEqual([]);
   });
 
+  test("renders a readable error message when the index request fails", async ({ page }) => {
+    await mockHarnessApi(page, { filesSearch: null });
+    await openChat(page);
+
+    const error = page.locator(".at-file-composer__error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText("Workspace paths are unavailable.");
+    await expect(error).not.toContainText("[object Object]");
+    await expect(error.locator("span")).not.toHaveText(/^\s*$/);
+  });
+
   test("falls back to the DSW shell composer when the files plugin is not mounted", async ({
     page,
   }) => {
