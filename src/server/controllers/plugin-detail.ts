@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
 import { HarnessError } from "../../core/errors";
 import type { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginLoaderService } from "../../plugins/PluginLoaderService";
@@ -163,14 +164,17 @@ async function readPackageMeta(directory: string): Promise<PluginPackageMeta> {
  * @summary Resolves the plugin by package name (the identifier the enable and
  * disable routes use), reads its manifest metadata from the installed package
  * directory, loads the README/CHANGELOG as bounded text, and lists every
- * contribution the plugin owns in the live catalog. Throws a 404
- * `HarnessError` when the plugin is not installed.
+ * contribution the plugin owns in the live catalog. The `description`,
+ * `readme`, `changelog`, and `status.error` strings are passed through
+ * `redactSecrets` before being returned, so secret-shaped text never leaves the
+ * endpoint. Throws a 404 `HarnessError` when the plugin is not installed.
  * @param {PluginLoaderService} loader - the live plugin loader.
  * @param {ContributionRegistry} contributions - the live contribution catalog.
  * @param {string} name - the plugin package name.
  * @param {unknown} context - the decaf request context forwarded to the loader.
- * @return {Promise<PluginDetailView>} the detail payload.
+ * @return {Promise<PluginDetailView>} the detail payload with redacted text fields.
  * @function buildPluginDetail
+ * @memberOf module:harness
  * @category Server
  */
 export async function buildPluginDetail(
@@ -203,13 +207,17 @@ export async function buildPluginDetail(
     trustModel: status.trustModel,
     bundles: [...status.bundles],
     capabilities: [...meta.capabilities],
-    ...(meta.description ? { description: meta.description } : {}),
-    ...(readme.text ? { readme: readme.text } : {}),
+    ...(meta.description
+      ? { description: redactSecrets(meta.description) }
+      : {}),
+    ...(readme.text ? { readme: redactSecrets(readme.text) } : {}),
     readmeTruncated: readme.truncated,
-    ...(changelog.text ? { changelog: changelog.text } : {}),
+    ...(changelog.text
+      ? { changelog: redactSecrets(changelog.text) }
+      : {}),
     changelogTruncated: changelog.truncated,
     contributions: owned,
     versions: [{ version: status.version, current: true }],
-    ...(status.error ? { error: status.error } : {}),
+    ...(status.error ? { error: redactSecrets(status.error) } : {}),
   };
 }

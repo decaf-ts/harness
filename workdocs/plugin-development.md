@@ -75,11 +75,23 @@ surface; the canonical `BundledSkillProvider` now lives in the harness SDK at
 
 @decaf-ts/harness-plugin-sdk
 ├── .                 re-exports the generic SDK (incl. the ./skills provider)
-├── ./shared          endpoint-shaped catalog re-exports
+├── ./shared          endpoint-shaped catalog re-exports + redaction helpers
 ├── ./testing         harness BundleContext mock + harness assertions
 ├── ./backend         re-exports @decaf-ts/integrations/plugins (and its SDK)
 └── ./skills          canonical BundledSkillProvider / createBundledSkillProvider
 ```
+
+Both the SDK root and `./shared` also export the shared secret-redaction
+helpers the harness and the creator console use: `redactSecrets`, `redactDeep`,
+`secretReferences`, `scanSecretKinds`, `collectSecretEnvironmentValues`, and the
+`REDACTED` placeholder. They replace well-known token shapes, secret-named
+environment values, assigned secrets (`name: value` / `name=value`), and
+URL-userinfo credentials with `[REDACTED]` while preserving `${env:NAME}` /
+`secret://path` references. Environment names match only as whole or
+`_`-delimited segments (`KEY`, `SECRET`, `TOKEN`, `PASSWORD`/`PASSWD`,
+`CREDENTIAL`, `PRIVATE`, `AUTH`, `DSN`, `CONNECTION`), so benign names such as
+`AUTHOR`, `DATABASE_URL`, `HARNESS_URL`, `OAUTH_ISSUER`, `TOKENIZER`, and
+`MONKEY` are not treated as secrets.
 
 ### Scaffolding a plugin
 
@@ -355,8 +367,10 @@ precedence and known gaps.
 The Installed tab's per-plugin detail panel is driven entirely by the plugin
 package, with no extra wiring. `GET /plugins/:id/detail` (keyed by package name)
 reads the package's own `README.md` and `CHANGELOG.md` as bounded text (256 KiB,
-truncated with a flag), reads the manifest's declared `capabilities`, and lists
-every contribution the plugin owns in the live catalog as a flattened
+truncated with a flag), reads the manifest's declared `capabilities`, redacts
+the manifest description, README, CHANGELOG, and any load error through the
+shared redaction helper, and lists every contribution the plugin owns in the
+live catalog as a flattened
 `{ kind, id, label?, path?, slot?, order? }` view. The client renders the README
 through a safe markdown subset (never raw HTML) and groups the contributions by
 kind, so ship documentation in the package and declare capabilities in the

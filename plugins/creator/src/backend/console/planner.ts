@@ -534,9 +534,11 @@ function risksFor(action: CreatorAction): string[] {
 /**
  * @description Builds a redacted creator plan and its binding hash.
  * @summary Redacts the prompt, registry, source, and summary before returning
- * them; derives `step`/`risks` per action; and computes `planHash` over the
- * action, identity, provenance, and redacted prompt so an approval binds to
- * exactly what was shown.
+ * them; derives `secretReferences` from the raw `input.prompt` so kept
+ * `${env:NAME}` / `secret://path` references survive even when another part of
+ * the prompt is redacted; derives `step`/`risks` per action; and computes
+ * `planHash` over the action, identity, provenance, and redacted prompt so an
+ * approval binds to exactly what was shown.
  * @param {PlanInput} input The plan input.
  * @param {NodeJS.ProcessEnv} [environment] Environment used to redact plan text, defaults to `process.env`.
  * @return {CreatorPlan} the planned request, including `planHash`.
@@ -588,7 +590,7 @@ export function buildPlan(
     ),
     steps: stepsFor(input.action, input.sourceKind),
     risks: risksFor(input.action),
-    secretReferences: secretReferences(prompt),
+    secretReferences: secretReferences(input.prompt),
     createdAt,
   };
   const planHash = createHash("sha256")

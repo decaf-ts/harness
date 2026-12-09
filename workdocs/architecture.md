@@ -217,8 +217,9 @@ request context, persistence composition, and the SSE bridge.
   `/plugins/:id/detail`, `/plugins/ui-contributions`, and the SSE stream. Models
   decorated by plugins get generated routes through `for-nest`'s
   `FromModelController`. The `PluginsController` `:id/detail` route reads the
-  installed package's own `README.md`/`CHANGELOG.md` (bounded and truncated) and
-  lists the contributions it owns in the live catalog; a `:id/ui/index.js` probe
+  installed package's own `README.md`/`CHANGELOG.md` (bounded and truncated),
+  redacts the description, README, CHANGELOG, and load error, and lists the
+  contributions it owns in the live catalog; a `:id/ui/index.js` probe
   answers an empty ES module for plugins that ship no client bundle.
 - Transport security: CORS is disabled by default; a Host-header guard rejects
   DNS-rebinding attempts; write requests require an allowed Origin and JSON
@@ -301,8 +302,8 @@ loads `GET /plugins/:id/detail` (`src/server/controllers/plugin-detail.ts`) and
 renders the plugin's own README through a safe markdown subset (no raw HTML),
 its **contribution map** grouped by kind, and an info tab with declared
 capabilities, bundles, versions, trust model, and any load error. The payload
-carries only manifest metadata and package-shipped documentation, bounded to
-256 KiB with `readmeTruncated`/`changelogTruncated` flags.
+carries only manifest metadata and package-shipped documentation, redacted for
+secrets, bounded to 256 KiB with `readmeTruncated`/`changelogTruncated` flags.
 
 The marketplace's Install action has no REST install route: it navigates to
 `/creator?action=install&target=<package>&prompt=…`, prefilling the creator
@@ -526,8 +527,9 @@ parallel runtime.
   `harness/harness-plugin-sdk` is a thin adapter that re-exports the generic SDK
   and adds the canonical `./skills` `BundledSkillProvider` /
   `createBundledSkillProvider` (moved out of `@decaf-ts/integrations` in
-  `1.1.0`), the harness `BundleContext` mock, endpoint-shaped catalog
-  re-exports, and harness assertions. Neither package depends on the harness
+  `1.1.0`), the shared secret-redaction helpers, the harness `BundleContext`
+  mock, endpoint-shaped catalog re-exports, and harness assertions. Neither
+  package depends on the harness
   runtime, so plugin packages can be type-checked and tested without booting the
   server.
 - **Plugin scaffolder.** `@decaf-ts/integrations/plugins/cli` renders a pinned

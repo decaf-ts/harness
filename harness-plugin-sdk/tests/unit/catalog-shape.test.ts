@@ -8,6 +8,7 @@
 import type {
   FlowStepContribution,
   LocaleNamespaceContribution,
+  OpenContribution,
   PageContribution,
   PanelContribution,
   PluginContribution,
@@ -74,6 +75,12 @@ const localeEarly: LocaleNamespaceContribution = {
   namespace: "aa",
   files: ["./aa.json"],
 };
+const commandRun: OpenContribution = {
+  kind: "command",
+  id: "run",
+  order: 5,
+  data: { label: "Run" },
+};
 
 const unordered: PluginContribution[] = [
   panelLate,
@@ -89,6 +96,7 @@ const unordered: PluginContribution[] = [
 ];
 
 const ENDPOINT_KEYS = [
+  "byKind",
   "catalogRevision",
   "flow",
   "generators",
@@ -113,6 +121,7 @@ describe("ContributionCatalog endpoint shape", () => {
     expect(Array.isArray(catalog.theme)).toBe(true);
     expect(Array.isArray(catalog.locales)).toBe(true);
     expect(Array.isArray(catalog.generators)).toBe(true);
+    expect(catalog.byKind).toEqual({});
   });
 
   it("round-trips through JSON without changing the wire shape", () => {
@@ -121,6 +130,16 @@ describe("ContributionCatalog endpoint shape", () => {
 
     expect(decoded).toEqual(catalog);
     expect(Object.keys(decoded).sort()).toEqual(ENDPOINT_KEYS);
+  });
+
+  it("carries open contributions in byKind without changing the wire keys", () => {
+    const catalog = catalogFromContributions([...unordered, commandRun], 4);
+    const decoded = JSON.parse(JSON.stringify(catalog)) as ContributionCatalog;
+
+    expect(Object.keys(catalog).sort()).toEqual(ENDPOINT_KEYS);
+    expect(Object.keys(catalog.byKind)).toEqual(["command"]);
+    expect(catalog.byKind.command.map((entry) => entry.id)).toEqual(["run"]);
+    expect(decoded).toEqual(catalog);
   });
 
   it("groups every contribution into its kind bucket", () => {

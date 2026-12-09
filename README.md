@@ -455,7 +455,9 @@ API and examples see
 **Authoring SDK and scaffolder.** The generic plugin SDK now lives in
 `@decaf-ts/integrations/plugins/sdk`; `@decaf-ts/harness-plugin-sdk@0.3.0` is a
 thin harness adapter that re-exports it and adds the harness `BundleContext`
-test mock, endpoint-shaped catalog re-exports, harness assertions, and the
+test mock, endpoint-shaped catalog re-exports, harness assertions, shared
+secret-redaction helpers (`redactSecrets`, `redactDeep`, `secretReferences`,
+`scanSecretKinds`, `collectSecretEnvironmentValues`, `REDACTED`), and the
 canonical `./skills` `BundledSkillProvider` (moved out of
 `@decaf-ts/integrations` in `1.1.0`). Scaffold a package with the CLI from
 `@decaf-ts/integrations/plugins/cli`:
@@ -611,8 +613,9 @@ through a safe markdown subset (never raw HTML), a **contribution map** grouped
 by kind (pages, panels, themes, locale namespaces, LLM providers, …), and an
 **info** tab with the declared capabilities, bundles, versions, trust model, and
 any load error. The payload carries only manifest metadata and package-shipped
-`README.md`/`CHANGELOG.md` text, bounded and truncated at 256 KiB (with a
-truncation flag) so a hostile or oversized document cannot exhaust the server. A
+`README.md`/`CHANGELOG.md` text, redacted for secrets, bounded and truncated at
+256 KiB (with a truncation flag) so a hostile or oversized document cannot
+exhaust the server. A
 plugin that owns contributions but ships no client bundle still gets a
 successful `/plugins/:id/ui/index.js` probe — the server answers an empty ES
 module rather than a `404`.
@@ -1289,8 +1292,14 @@ and every stage appends an audit event.
 
 Secrets never leave the server: prompts, plans, previews, diffs, approvals,
 apply/rollback results, errors, and audit rows are redacted, `env:`/`secret:`
-references are preserved only as references, and well-known token shapes and
-environment secret values become `[REDACTED]`. Local `source` is `realpath`-
+references are preserved only as references (the plan's `secretReferences` is
+derived from the raw prompt, so references survive redaction), and well-known
+token shapes and environment secret values become `[REDACTED]`. Secret-named
+environment variables match on whole or `_`-delimited segments (`KEY`,
+`SECRET`, `TOKEN`, `PASSWORD`/`PASSWD`, `CREDENTIAL`, `PRIVATE`, `AUTH`, `DSN`,
+`CONNECTION`), so benign names such as `AUTHOR`, `DATABASE_URL`,
+`OAUTH_ISSUER`, `TOKENIZER`, and `MONKEY` are not treated as secrets. Local
+`source` is `realpath`-
 confined to the process cwd, the sandbox root, or
 `CREATOR__CONSOLE__SOURCE_ROOTS`; symlinks that escape the root and
 `node_modules`/`.git` are skipped. A `registry` must be an `http(s)` URL without

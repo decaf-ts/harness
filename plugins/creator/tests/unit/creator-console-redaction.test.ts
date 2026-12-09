@@ -105,6 +105,114 @@ describe("creator console redaction", () => {
   });
 });
 
+describe("creator assignment-form secret references (SAA-3423)", () => {
+  it("keeps a standalone ${env:NAME} reference", () => {
+    const redacted = redactSecrets("use ${env:MY_KEY} here", {});
+    expect(redacted).toContain("${env:MY_KEY}");
+    expect(redacted).not.toContain(REDACTED);
+  });
+
+  it("keeps a standalone secret://path reference", () => {
+    const redacted = redactSecrets("use secret://vault/db here", {});
+    expect(redacted).toContain("secret://vault/db");
+    expect(redacted).not.toContain(REDACTED);
+  });
+
+  it("keeps env and secret references in assignment form", () => {
+    const assignment = redactSecrets(
+      "api_key: ${env:MY_KEY}\npassword=secret://vault/db",
+      {}
+    );
+    expect(assignment).toContain("${env:MY_KEY}");
+    expect(assignment).toContain("secret://vault/db");
+    expect(assignment).not.toContain(REDACTED);
+  });
+
+  it("still redacts a real assigned secret while keeping a reference", () => {
+    const redacted = redactSecrets(
+      "api_key: ${env:MY_KEY}\npassword=secret://vault/db\ntoken=abcd1234efgh",
+      {}
+    );
+    expect(redacted).toContain("${env:MY_KEY}");
+    expect(redacted).toContain("secret://vault/db");
+    expect(redacted).toContain(`token=${REDACTED}`);
+    expect(redacted).not.toContain("abcd1234efgh");
+  });
+
+  it("reports the references from assignment-form text", () => {
+    expect(
+      secretReferences("api_key: ${env:MY_KEY} and password=secret://vault/db")
+    ).toEqual(["env:MY_KEY", "secret:vault/db"]);
+  });
+
+  it("populates plan.secretReferences for an assignment-form env reference", () => {
+    const plan = buildPlan(
+      {
+        prompt:
+          "add the assign-demo plugin and configure api_key: ${env:MY_KEY}",
+        action: "install",
+        pluginName: "assign-demo",
+        sourceKind: "scaffold",
+        createdAt: 1_700_000_000_000,
+      },
+      {}
+    );
+
+    expect(plan.secretReferences).toEqual(["env:MY_KEY"]);
+    expect(JSON.stringify(plan)).not.toContain("${env:MY_KEY}");
+    expect(JSON.stringify(plan)).not.toContain(REDACTED);
+  });
+});
+
+describe("creator anchored secret env-name matching (SAA-3423)", () => {
+  const benign = {
+    AUTHOR: "Georgia OKeefe named author",
+    HARNESS_URL: "http://harness.example.local:8080",
+    DATABASE_URL: "postgres://db.internal:5432/app",
+    OAUTH_ISSUER: "https://issuer.example.com/realms/main",
+    TOKENIZER: "bert-base-uncased-tokenizer-model",
+    MONKEY: "curious-george-the-monkey",
+  };
+
+  it("does not collect or redact benign names that only look secret-ish", () => {
+    expect(collectSecretEnvironmentValues(benign)).toEqual([]);
+
+    for (const value of Object.values(benign)) {
+      const redacted = redactSecrets(
+        `the configured value is ${value} and must stay`,
+        benign
+      );
+      expect(redacted).toContain(value);
+      expect(redacted).not.toContain(REDACTED);
+    }
+  });
+
+  const genuine = {
+    API_KEY: "supersecretapikeyvalue",
+    DB_PASSWORD: "dbpasswordvalue01",
+    CLIENT_SECRET: "clientsecretvalue01",
+    AUTH_TOKEN: "authtokenvalue0123",
+  };
+
+  it("collects genuine secret names and redacts their values", () => {
+    expect(collectSecretEnvironmentValues(genuine)).toEqual([
+      "supersecretapikeyvalue",
+      "clientsecretvalue01",
+      "authtokenvalue0123",
+      "dbpasswordvalue01",
+    ]);
+
+    for (const value of Object.values(genuine)) {
+      const redacted = redactSecrets(
+        `the configured value is ${value} and must go`,
+        genuine
+      );
+      expect(redacted).not.toContain(value);
+      expect(redacted).toContain(REDACTED);
+    }
+  });
+});
+
 describe("creator console planner", () => {
   it("validates required prompts and optional strings", () => {
     expect(requiredPrompt("  add a plugin  ")).toBe("add a plugin");

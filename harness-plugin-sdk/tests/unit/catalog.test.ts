@@ -6,6 +6,7 @@
  */
 
 import type {
+  OpenContribution,
   PluginContribution,
   ThemeContribution,
   LocaleNamespaceContribution,
@@ -53,6 +54,18 @@ const localeNotes: LocaleNamespaceContribution = {
   namespace: "notes",
   files: ["./en.json"],
 };
+const commandRun: OpenContribution = {
+  kind: "command",
+  id: "run",
+  order: 5,
+  data: { label: "Run" },
+};
+const commandStop: OpenContribution = {
+  kind: "command",
+  id: "stop",
+  order: 1,
+  data: { label: "Stop" },
+};
 
 const all: PluginContribution[] = [
   panelB,
@@ -73,6 +86,7 @@ describe("emptyCatalog", () => {
       theme: [],
       locales: [],
       generators: [],
+      byKind: {},
     });
     expect(emptyCatalog(9).catalogRevision).toBe(9);
   });
@@ -99,6 +113,29 @@ describe("catalogFromContributions", () => {
   it("sorts panels deterministically by order", () => {
     const catalog = catalogFromContributions([panelB, panelA]);
     expect(catalog.panels.map((entry) => entry.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("catalog open kinds", () => {
+  const catalog = catalogFromContributions([panelA, commandRun, commandStop]);
+
+  it("groups non-base contributions into the byKind buckets", () => {
+    expect(catalog.panels.map((entry) => entry.id)).toEqual(["a"]);
+    expect(catalog.byKind.command.map((entry) => entry.id)).toEqual([
+      "stop",
+      "run",
+    ]);
+  });
+
+  it("sizes and flattens the open buckets alongside the base kinds", () => {
+    expect(catalogSize(catalog)).toBe(3);
+    expect(catalogContributions(catalog)).toHaveLength(3);
+  });
+
+  it("finds and reports open contributions by kind and id", () => {
+    expect(hasContribution(catalog, "command", "run")).toBe(true);
+    expect(hasContribution(catalog, "command", "missing")).toBe(false);
+    expect(hasContribution(catalog, "unknown", "run")).toBe(false);
   });
 });
 

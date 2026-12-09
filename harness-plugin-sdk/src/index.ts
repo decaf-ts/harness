@@ -10,6 +10,7 @@
  */
 export * from "@decaf-ts/integrations/plugins/sdk";
 export * from "./skills";
+export * from "./shared/redaction";
 export {
   BUNDLED_SKILL_NAME_PATTERN,
   BundledSkillProvider,
