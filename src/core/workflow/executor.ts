@@ -103,7 +103,11 @@ export type WorkflowCommandHandler = (
  * @description Options controlling a single {@link executeWorkflow} call.
  * @summary Provides the run input/variables, optional LLM and cost wiring, the
  * named command handlers, agent resolution, an event emitter, any prior state
- * to resume from, and human-gate approval decisions.
+ * to resume from, and human-gate approval decisions. Gate decisions are
+ * fail-closed: an `approvals` value only advances a gate when it matches one of
+ * the gate's configured `options` (or the default `approve`/`reject`) *and* is
+ * an explicit approve token (`approve`, `approved`, `yes`, `y`, `true`, `ok`,
+ * `okay`); anything else blocks the run.
  * @interface WorkflowExecutorOptions
  * @category Workflow
  * @memberOf module:harness/core/workflow
@@ -121,6 +125,12 @@ export interface WorkflowExecutorOptions {
   commands?: Map<string, WorkflowCommandHandler>;
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
   emit?: (type: string, payload: Record<string, any>) => void;
+  /**
+   * @description Decisions keyed by gate node id from a prior run.
+   * @summary A decision must be one of the gate's configured options and an
+   * explicit approve token; any other value leaves the gate unapproved so it
+   * blocks instead of advancing.
+   */
   approvals?: Record<string, string>;
   prior?: WorkflowRunState;
 }
@@ -147,19 +157,41 @@ export interface WorkflowExecutionResult {
   output?: string;
 }
 
-const REJECT = new Set([
-  "reject",
-  "rejected",
-  "no",
-  "deny",
-  "denied",
-  "block",
-  "blocked",
-  "false",
+const APPROVE = new Set([
+  "approve",
+  "approved",
+  "yes",
+  "y",
+  "true",
+  "ok",
+  "okay",
 ]);
+
+const FORBIDDEN_PATH_SEGMENTS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+const DEFAULT_GATE_OPTIONS = ["approve", "reject"] as const;
 
 function nowOf(): number {
   return Date.now();
+}
+
+function gateOptions(node: WorkflowBlock): string[] {
+  return Array.isArray(node.options) && node.options.length
+    ? node.options
+    : [...DEFAULT_GATE_OPTIONS];
+}
+
+function isApprovedGateDecision(node: WorkflowBlock, decision: string): boolean {
+  const normalized = decision.trim().toLowerCase();
+  const options = gateOptions(node).map((entry) =>
+    String(entry).trim().toLowerCase()
+  );
+  if (!options.includes(normalized)) return false;
+  return APPROVE.has(normalized);
 }
 
 function incomingEdges(document: WorkflowDocument): Map<string, WorkflowEdge[]> {
@@ -203,7 +235,12 @@ function readPath(source: Record<string, any>, path: string): unknown {
   const parts = path.split(".");
   let current: any = source;
   for (const part of parts) {
+    if (!part || FORBIDDEN_PATH_SEGMENTS.has(part)) return undefined;
     if (current === undefined || current === null) return undefined;
+    if (typeof current !== "object" && typeof current !== "function") {
+      return undefined;
+    }
+    if (!Object.prototype.hasOwnProperty.call(current, part)) return undefined;
     current = current[part];
   }
   return current;
@@ -214,7 +251,9 @@ function readPath(source: Record<string, any>, path: string): unknown {
  * @summary Supports `||`/`&&` composition, `!` negation, and
  * `==`/`!=`/`>`/`<`/`>=`/`<=` comparisons over variables, `input`, and `last`;
  * an empty condition is treated as `true`. Bare operands fall back to
- * truthiness.
+ * truthiness. Variable paths are resolved prototype-safely: `__proto__`,
+ * `constructor`, and `prototype` segments resolve to `undefined`, so a crafted
+ * condition cannot reach the object prototype.
  * @param {string|undefined} condition - the condition expression.
  * @param {Record<string, any>} variables - the current variables.
  * @param {string} input - the run input.
@@ -326,6 +365,12 @@ function messageText(content: unknown): string {
  * {@link WorkflowCostSink}, emitting `workflow/*` events, and pausing at human
  * gates. Supply `prior` state (and `approvals`) to resume a paused run. Throws
  * {@link WorkflowValidationError} when the document is invalid.
+ *
+ * Human gates are fail-closed: a decision must be one of the gate's configured
+ * `options` (or the default `approve`/`reject`) and must be an explicit approve
+ * token; any other decision marks the run `blocked` rather than advancing it.
+ * Template interpolation and condition resolution are prototype-safe, so
+ * `__proto__`, `constructor`, and `prototype` path segments never resolve.
  * @param {WorkflowDocument} document - the document to execute.
  * @param {WorkflowExecutorOptions} [options] - execution options.
  * @returns {Promise<WorkflowExecutionResult>} the run outcome and state.
@@ -352,9 +397,10 @@ export async function executeWorkflow(
   const incoming = incomingEdges(document);
   const outgoing = outgoingEdges(document);
   const prior = options.prior;
-  const results: Record<string, WorkflowBlockResult> = prior
-    ? { ...prior.results }
-    : {};
+  const results: Record<string, WorkflowBlockResult> = Object.assign(
+    Object.create(null),
+    prior?.results ?? {}
+  );
   const taken = new Set<string>(prior?.takenEdges ?? []);
   const variables: Record<string, any> = {
     ...(document.variables ?? {}),
@@ -362,8 +408,11 @@ export async function executeWorkflow(
     ...(options.variables ?? {}),
   };
   let lastOutput = prior?.lastOutput;
-  const approvals = options.approvals ?? {};
-  const costByBlock: Record<string, WorkflowBlockCost> = {};
+  const approvals = Object.assign(
+    Object.create(null),
+    options.approvals ?? {}
+  );
+  const costByBlock: Record<string, WorkflowBlockCost> = Object.create(null);
   for (const result of Object.values(results)) {
     if (result.cost) costByBlock[result.nodeId] = { ...result.cost };
   }
@@ -395,10 +444,10 @@ export async function executeWorkflow(
     if (previous && previous.status !== "pending" && previous.status !== "running") {
       if (previous.status === "awaiting_human" && !approvals[nodeId]) {
         pendingNodeId = nodeId;
-        pendingOptions = node.options ?? ["approve", "reject"];
+        pendingOptions = gateOptions(node);
         emit("workflow/gate", {
           nodeId,
-          options: node.options ?? [],
+          options: gateOptions(node),
         });
         break;
       }
@@ -431,7 +480,7 @@ export async function executeWorkflow(
     const startedAt = nowOf();
     emit("workflow/block-start", { nodeId, kind: node.kind });
     const cost = emptyCost();
-    let output = lastOutput;
+    let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
 
@@ -440,7 +489,9 @@ export async function executeWorkflow(
       if (kind === "trigger") {
         output = input;
         for (const [key, value] of Object.entries(node.config ?? {})) {
-          if (variables[key] === undefined) variables[key] = value;
+          if (FORBIDDEN_PATH_SEGMENTS.has(key)) continue;
+          if (Object.prototype.hasOwnProperty.call(variables, key)) continue;
+          variables[key] = value;
         }
       } else if (kind === "command") {
         const handler = node.command
@@ -486,21 +537,20 @@ export async function executeWorkflow(
             startedAt,
           };
           pendingNodeId = nodeId;
-          pendingOptions = node.options ?? ["approve", "reject"];
+          pendingOptions = gateOptions(node);
           emit("workflow/gate", {
             nodeId,
             options: pendingOptions,
           });
           break;
         }
-        const normalized = decision.trim().toLowerCase();
-        if (REJECT.has(normalized)) {
+        if (!isApprovedGateDecision(node, decision)) {
           results[nodeId] = {
             nodeId,
             kind,
             status: "blocked",
             output: decision,
-            error: `Human gate "${nodeId}" was rejected`,
+            error: `Human gate "${nodeId}" was not approved`,
             startedAt,
             endedAt: nowOf(),
           };
@@ -508,7 +558,7 @@ export async function executeWorkflow(
             nodeId,
             status: "blocked",
           });
-          runError = `Human gate "${nodeId}" was rejected`;
+          runError = `Human gate "${nodeId}" was not approved`;
           break;
         }
         output = decision;

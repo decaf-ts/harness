@@ -47,6 +47,11 @@ function issue(
   return { code, message, ...extra };
 }
 
+const RESERVED_BLOCK_IDS = new Set<string>([
+  ...Object.getOwnPropertyNames(Object.prototype),
+  "prototype",
+]);
+
 function nodeSignature(node: WorkflowBlock): string {
   return `${node.id}:${node.kind}`;
 }
@@ -55,8 +60,10 @@ function nodeSignature(node: WorkflowBlock): string {
  * @description Validate a workflow document and compute its execution order.
  * @summary Checks required structure (one trigger, valid ids/kinds, edge
  * targets, branch/merge arity, reachability, LLM prompts) and detects cycles.
- * `valid` is `true` only when no issues are found; `order` is the topological
- * order used by the executor.
+ * Block ids that collide with `Object.prototype` members or `prototype` are
+ * rejected as reserved (`node.id.reserved`) so a document cannot target the
+ * prototype chain. `valid` is `true` only when no issues are found; `order` is
+ * the topological order used by the executor.
  * @param {WorkflowDocument} document - the workflow document to validate.
  * @returns {WorkflowValidationResult} validity, issues, order, mix, and entry.
  * @function validateWorkflowDocument
@@ -91,6 +98,16 @@ export function validateWorkflowDocument(
   for (const node of nodes) {
     if (!node || typeof node.id !== "string" || !node.id.trim().length) {
       issues.push(issue("node.id", "Every block requires a non-empty id"));
+      continue;
+    }
+    if (RESERVED_BLOCK_IDS.has(node.id)) {
+      issues.push(
+        issue(
+          "node.id.reserved",
+          `Block id "${node.id}" is reserved and cannot be used`,
+          { nodeId: node.id }
+        )
+      );
       continue;
     }
     if (byId.has(node.id)) {

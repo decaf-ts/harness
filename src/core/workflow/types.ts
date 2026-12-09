@@ -130,11 +130,13 @@ export interface WorkflowDocument {
 
 /**
  * @description Per-kind block counts for every {@link BlockKind}.
- * @interface BlockMixCounts
+ * @summary A zero-initialised `Record` keyed by {@link BlockKind}; use
+ * {@link emptyMixCounts} to build one.
+ * @typedef {Record<BlockKind, number>} BlockMixCounts
  * @category Workflow
  * @memberOf module:harness/core/workflow
  */
-export interface BlockMixCounts extends Record<BlockKind, number> {}
+export type BlockMixCounts = Record<BlockKind, number>;
 
 /**
  * @description Aggregate block composition of a workflow document.

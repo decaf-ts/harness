@@ -184,7 +184,7 @@ describe("executeWorkflow (unit)", () => {
     });
 
     expect(resumed.status).toBe("blocked");
-    expect(resumed.error).toContain("rejected");
+    expect(resumed.error).toContain("was not approved");
     expect(resumed.state.results.human.status).toBe("blocked");
     expect(resumed.state.results.command).toBeUndefined();
     expect(resumed.state.results.notify).toBeUndefined();

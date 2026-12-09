@@ -353,8 +353,8 @@ describe("harness server integration: workflow delegation regression coverage", 
       );
       const failure = direct as Record<string, any>;
       report.assertToBe(
-        true,
-        direct instanceof workflow.WorkflowReadonlyError,
+        workflow.WorkflowReadonlyError.name,
+        failure?.constructor?.name,
         "service rejects with WorkflowReadonlyError"
       );
       report.assertToBe(403, failure?.code, "read-only delegation code 403");
@@ -468,13 +468,18 @@ describe("harness server integration: workflow delegation regression coverage", 
       const interruptTool = registry.get(
         "pstack_interrupt"
       ) as unknown as ToolExecutionLike;
-      const missingContext = await captureRejection(
+      const missingContext = (await captureRejection(
         interruptTool.execute({ sessionId: childSessionId }, {})
+      )) as Record<string, any>;
+      report.assertToBe(
+        workflow.WorkflowValidationError.name,
+        missingContext?.constructor?.name,
+        "pstack_interrupt requires the caller session"
       );
       report.assertToBe(
-        true,
-        missingContext instanceof workflow.WorkflowValidationError,
-        "pstack_interrupt requires the caller session"
+        400,
+        missingContext?.code,
+        "missing caller session code 400"
       );
 
       await submitReport(reporter, report, {

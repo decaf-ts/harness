@@ -139,15 +139,17 @@ export class WorkflowController {
   }
 
   /**
-   * @description Return a workflow with its current validation state.
+   * @description Validate a persisted workflow's current document.
+   * @summary Returns the stored document's validation result (issues, mix, and
+   * badge) without re-saving or executing it.
    * @param {string} id - the workflow id.
-   * @return {Promise<WorkflowView>} the workflow view (including `issues`).
+   * @return {Promise<WorkflowValidationResult>} the validation result.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/validate")
   validateOne(@Param("id") id: string) {
-    return workflows().get(id, this.context);
+    return workflows().validateById(id, this.context);
   }
 
   /**

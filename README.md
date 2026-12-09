@@ -45,7 +45,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService`, `OpenAiLlmService`, and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
-- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only), resume is single-flight (a concurrent loser gets `409`), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
+- **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
@@ -1089,13 +1089,21 @@ option such as `cancel`, an unlisted token, or an unknown decision leaves the
 run `blocked` with no downstream work or charge, and a concurrent second resume
 gets `409`. `AgentProfile.settings` is non-secret authoring metadata: keys such
 as `apiKey`, `token`, `secret`, `password`, or `credential` (nested included)
-are stored, read, and published as `[redacted]`; keep credentials in Decaf
-secrets instead.
+are stored, read, and published as `[redacted]` (deep subtrees past depth 20 and
+cyclic references collapse to `[redacted]` too); keep credentials in Decaf
+secrets instead. Workflow validation also rejects reserved/prototype block ids
+(`constructor`, `__proto__`, `toString`, ...), and branch conditions plus `{{…}}`
+interpolation resolve variable paths prototype-safely, so a crafted
+`__proto__`/`constructor`/`prototype` segment never reaches the object prototype
+(a crafted trigger key is likewise ignored).
 
 The agent test bench is bounded per agent: by default 30 calls and `$5` of
 recorded spend per 60-second window, returning `429` before any provider spend.
 Override the process-environment ceilings `HARNESS__STUDIO__TESTBENCH__MAX_CALLS`
-and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND` (the 60-second window is fixed).
+and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`, or adjust the window/call/spend
+ceilings programmatically through `AgentProfileService.configureTestBenchLimits`
+(the 60-second default window is otherwise fixed). `provider` and `model`
+overrides are length-validated before the provider is called.
 
 ### Shipped plugins: `@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, and `@decaf-ts/harness-audit`
 

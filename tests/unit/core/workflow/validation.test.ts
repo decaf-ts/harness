@@ -335,4 +335,73 @@ describe("workflow validation (unit)", () => {
       expect(contentSignature(block("x", "command"))).toBe("x:command");
     });
   });
+
+  // F-1 (SAA-3329): ids that collide with Object.prototype members must be
+  // rejected outright. `results`/`costByBlock` are indexed by node id, so an id
+  // like "constructor" otherwise resolves to an inherited function and the
+  // executor treats the block as already processed (silent skip).
+  describe("reserved block ids (F-1)", () => {
+    const reservedHumanIds = [
+      "constructor",
+      "__proto__",
+      "toString",
+      "hasOwnProperty",
+      "valueOf",
+      "propertyIsEnumerable",
+    ];
+
+    it.each(reservedHumanIds)(
+      "rejects a human block whose id is the reserved name %s",
+      (id) => {
+        const document: WorkflowDocument = {
+          nodes: [
+            block("trigger", "trigger"),
+            block(id, "human", { options: ["approve", "reject"] }),
+            block("notify", "notify", { message: "done" }),
+          ],
+          edges: [edge("trigger", id), edge(id, "notify")],
+          entry: "trigger",
+        };
+
+        const result = validateWorkflowDocument(document);
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ code: "node.id.reserved", nodeId: id }),
+          ])
+        );
+      }
+    );
+
+    it("rejects a reserved id used as an edge target instead of resolving it", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("trigger", "trigger"), block("notify", "notify")],
+        edges: [edge("trigger", "constructor")],
+        entry: "trigger",
+      };
+
+      const result = validateWorkflowDocument(document);
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((entry) => entry.code)).toEqual(
+        expect.arrayContaining(["edge.to"])
+      );
+      // The reserved name must never be promoted into the execution order.
+      expect(result.order).not.toContain("constructor");
+    });
+
+    it("rejects a reserved id used as an edge source instead of resolving it", () => {
+      const document: WorkflowDocument = {
+        nodes: [block("trigger", "trigger"), block("notify", "notify")],
+        edges: [edge("__proto__", "notify")],
+        entry: "trigger",
+      };
+
+      const result = validateWorkflowDocument(document);
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((entry) => entry.code)).toEqual(
+        expect.arrayContaining(["edge.from"])
+      );
+      expect(result.order).not.toContain("__proto__");
+    });
+  });
 });

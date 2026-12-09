@@ -79,6 +79,15 @@ export const HARNESS_SERVER_MODELS = [
 
 /**
  * @description Options for the harness Nest module factory
+ * @summary Wires persistence, the controller surface, and optional plugin
+ * contributions into {@link createHarnessServerModule}.
+ * @param {DecafModuleOptions} decaf - persistence/decaf module options.
+ * @param {string} flavour - persistence flavour the models are flavoured for.
+ * @param {boolean} [includeWeb] - mount the web SSE surface (default true).
+ * @param {Record<string, boolean|string[]>} [controllerExposure] - per-model
+ * override of generated REST route exposure; merged over the secure defaults.
+ * @param {Array<Type>} [extraControllers] - additional controllers to mount.
+ * @param {ContributionRegistry} [contributions] - plugin contribution registry.
  * @interface HarnessServerModuleOptions
  * @category Server
  */
@@ -136,7 +145,22 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * @description Build the dynamic Nest module for the harness server
  * @summary Persistence must already be booted and every model (core, server,
  * and plugin) must already be flavoured for `options.flavour`; the generated
- * model module snapshots `Adapter.models(flavour)` at build time.
+ * model module snapshots `Adapter.models(flavour)` at build time. Generated
+ * model routes are off by default for the models that must go through service
+ * validation (`AgentProfile`, `AgentProfileVersion`, `Workflow`,
+ * `WorkflowVersion`, `WorkflowRun`) and for `Attachment`, so clients cannot
+ * mass-assign server-owned fields such as `revision`, `contentHash`, `status`,
+ * `costByBlock`, or `totalCost`; `options.controllerExposure` can override the
+ * defaults, and the `AgentController`/`WorkflowController` REST surfaces carry
+ * the validated CRUD. The creator console models (`CreatorRequest`,
+ * `CreatorAuditEvent`) are registered for persistence but kept off the
+ * generated CRUD surface so requests can only advance through the
+ * approval-gated creator pipeline and the audit trail stays append-only. The
+ * projection models `AuditEntry` and `InboxItem` are likewise registered for
+ * persistence but kept off (exposed as `false`) so their generated CRUD and
+ * statement routes are suppressed: rows are written only by
+ * {@link AuditProjectionService}/{@link InboxProjectionService} and read only
+ * through the `/audit` and `/inbox` controllers.
  * @param {HarnessServerModuleOptions} options - persistence and surface options.
  * @return {DynamicModule} the harness module.
  * @function createHarnessServerModule
@@ -148,6 +172,13 @@ export function createHarnessServerModule(
   const includeWeb = options.includeWeb !== false;
   const core = DecafCoreModule.forRoot(options.decaf);
   const controllerExposure = {
+    AgentProfile: false as const,
+    AgentProfileVersion: false as const,
+    Workflow: false as const,
+    WorkflowVersion: false as const,
+    WorkflowRun: false as const,
+    CreatorRequest: false as const,
+    CreatorAuditEvent: false as const,
     AuditEntry: false as const,
     InboxItem: false as const,
     ...(options.controllerExposure ?? {}),

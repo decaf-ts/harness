@@ -1026,13 +1026,21 @@ option such as `cancel`, an unlisted token, or an unknown decision leaves the
 run `blocked` with no downstream work or charge, and a concurrent second resume
 gets `409`. `AgentProfile.settings` is non-secret authoring metadata: keys such
 as `apiKey`, `token`, `secret`, `password`, or `credential` (nested included)
-are stored, read, and published as `[redacted]`; keep credentials in Decaf
-secrets instead.
+are stored, read, and published as `[redacted]` (deep subtrees past depth 20 and
+cyclic references collapse to `[redacted]` too); keep credentials in Decaf
+secrets instead. Workflow validation also rejects reserved/prototype block ids
+(`constructor`, `__proto__`, `toString`, ...), and branch conditions plus `{{…}}`
+interpolation resolve variable paths prototype-safely, so a crafted
+`__proto__`/`constructor`/`prototype` segment never reaches the object prototype
+(a crafted trigger key is likewise ignored).
 
 The agent test bench is bounded per agent: by default 30 calls and `$5` of
 recorded spend per 60-second window, returning `429` before any provider spend.
 Override the process-environment ceilings `HARNESS__STUDIO__TESTBENCH__MAX_CALLS`
-and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND` (the 60-second window is fixed).
+and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`, or adjust the window/call/spend
+ceilings programmatically through `AgentProfileService.configureTestBenchLimits`
+(the 60-second default window is otherwise fixed). `provider` and `model`
+overrides are length-validated before the provider is called.
 
 ### Shipped plugins: `@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, and `@decaf-ts/harness-audit`
 

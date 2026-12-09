@@ -214,7 +214,7 @@ describe("WorkflowService contract over a RAM adapter", () => {
       decision: "reject",
     });
     expect(blocked.status).toBe("blocked");
-    expect(blocked.error).toContain("rejected");
+    expect(blocked.error).toContain("was not approved");
 
     await expect(
       unit.workflows.resume(paused.id, { decision: "approve" })
