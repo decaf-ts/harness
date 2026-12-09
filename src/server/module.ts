@@ -27,6 +27,7 @@ import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
+import { CostController } from "./controllers/cost.controller";
 import { HostController } from "./host/HostController";
 import { HostShellController } from "./host/HostShellController";
 import { HostAccessGuard } from "./host/access";
@@ -105,6 +106,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     TaskController,
     ProjectController,
     BoardController,
+    CostController,
     HostController,
     HostShellController,
   ];

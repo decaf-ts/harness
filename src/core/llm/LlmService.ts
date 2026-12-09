@@ -15,6 +15,7 @@ import {
   LlmCredentialError,
   type LlmCredentialResolver,
 } from "../credentials";
+import { redactUrl } from "./redaction";
 
 /**
  * @description Supported LLM provider identifiers
@@ -225,8 +226,10 @@ export type LlmChunkHandler = (
  * @description Resolved configuration for an LLM provider client
  * @summary Produced by {@link resolveLlmConfig}. `timeoutMs` is in
  * milliseconds and bounds the whole HTTP request (default
- * {@link DEFAULT_LLM_TIMEOUT_MS}); `baseUrl` is the provider origin, `model`
- * the default model id. `fetch` optionally replaces the global fetch
+ * {@link DEFAULT_LLM_TIMEOUT_MS}); `baseUrl` is the provider origin (any
+ * credentials, query, or fragment in it are stripped by {@link redactUrl}
+ * before it is logged), `model` the default model id. `fetch` optionally
+ * replaces the global fetch
  * implementation, and `chatPath`/`fimPath` override the endpoint suffixes.
  * `responses` supplies scripted answers for the offline mock provider.
  * @interface LlmServiceConfig
@@ -1525,7 +1528,7 @@ export abstract class BaseLlmService extends ClientBasedService<
     this.credentialResolver = config.credentialResolver;
     log.info(`Initializing ${resolvedConfig.provider} LLM service`, {
       model: resolvedConfig.model,
-      baseUrl: resolvedConfig.baseUrl,
+      baseUrl: redactUrl(resolvedConfig.baseUrl),
       hasApiKey: !!resolvedConfig.apiKey,
     });
     return {

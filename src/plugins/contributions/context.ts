@@ -18,6 +18,7 @@ import {
   collectLlmProviderContributions,
   type LlmProviderContribution,
 } from "../../core/llm/decorators";
+import { AI_CONTRIBUTION_KINDS } from "../../core/ai/models";
 import type {
   HarnessCapability,
   HarnessRegistry,
@@ -400,6 +401,24 @@ export function createPluginContext(
   const contributionRegistry = createContributionRegistry(contributions, pluginId);
   const registry = createHybridRegistry(base.registry, contributionRegistry);
   const bus = createPluginEventBus(base.bus, pluginId);
+  const kinds = createGenericKindRegistry();
+  kinds.registerMany([
+    {
+      kind: AI_CONTRIBUTION_KINDS.modelProvider,
+      base: false,
+      description: "An AI model provider contribution",
+    },
+    {
+      kind: AI_CONTRIBUTION_KINDS.agentRunner,
+      base: false,
+      description: "An AI agent runner contribution",
+    },
+    {
+      kind: AI_CONTRIBUTION_KINDS.usageWidget,
+      base: false,
+      description: "An AI usage/cost widget contribution",
+    },
+  ]);
   const services = new Map<string, unknown>();
   const collectEffect = <T>(disposer: T): T => {
     base.effect(disposer as unknown as () => void);
@@ -409,7 +428,7 @@ export function createPluginContext(
     ...base,
     pluginId,
     apiVersion: PLUGIN_API_VERSION,
-    kinds: createGenericKindRegistry(),
+    kinds,
     bus,
     registry,
     plugins: restrictPluginLoader(base.plugins),

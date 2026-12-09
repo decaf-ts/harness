@@ -16,6 +16,8 @@ import {
   type PromptAssembly,
 } from "../prompt/SystemPromptService";
 import { LlmSelector } from "../llm/LlmSelector";
+import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
+import type { LlmSelection } from "../ai/models";
 import type {
   LlmChunkHandler,
   LlmFinishReason,
@@ -82,6 +84,9 @@ export interface AgentTurnOptions {
    * @type {string}
    */
   agentId?: string;
+  projectId?: string;
+  taskId?: string;
+  runId?: string;
   /**
    * @description Model override as a bare id or a provider/model selection
    * @type {string | AgentModelSelection}
@@ -315,6 +320,9 @@ export class AgentLoopService extends Service {
   @service("harness-llm")
   protected llm!: LlmSelector;
 
+  @service("harness-ai-routing")
+  protected routing!: LlmRoutingService;
+
   private readonly agents = new Map<string, Agent>();
   private maxSteps = DEFAULT_MAX_STEPS;
 
@@ -507,6 +515,16 @@ export class AgentLoopService extends Service {
     }
     agent.model = model;
     const turnId = randomUUID();
+    const selector = llm instanceof LlmSelector ? llm : undefined;
+    const primary: LlmSelection = {
+      provider:
+        model.provider ??
+        (selector && selector.ready ? selector.provider : "custom"),
+      model: model.model,
+      role: "primary",
+    };
+    const runId = options.runId ?? turnId;
+    let usedSelection: LlmSelection | undefined;
     const maxSteps = options.maxSteps ?? this.maxSteps;
     const events: SessionEvent[] = [];
     const usage = zeroUsage();
@@ -646,7 +664,7 @@ export class AgentLoopService extends Service {
         };
 
         try {
-          response = await llm.stream(
+          const streamed = await this.streamWithFallback(
             request,
             async (chunk) => {
               await emit("llm/stream", {
@@ -658,8 +676,14 @@ export class AgentLoopService extends Service {
               });
               await options.onChunk?.(chunk);
             },
+            llm,
+            primary,
+            sessionId,
+            agent.id,
             ...args
           );
+          response = streamed.response;
+          usedSelection = streamed.selection;
         } catch (error) {
           if (options.signal?.aborted) {
             cancelled = true;
@@ -686,18 +710,27 @@ export class AgentLoopService extends Service {
         addUsage(usage, response.usage);
         finishReason = response.finishReason;
         const durableAssistant = toDurableAssistantMessage(response);
-        await append("assistant/message", {
+        const attributedProvider =
+          usedSelection && usedSelection.provider !== "custom"
+            ? usedSelection.provider
+            : model.provider ??
+              (selector && selector.ready ? selector.provider : undefined);
+        const attributedModel = usedSelection?.model ?? model.model;
+        const assistantPayload = {
           message: durableAssistant,
           usage: response.usage,
           finishReason: response.finishReason,
           stepId,
-        });
-        await emit("assistant/message", {
-          message: durableAssistant,
-          usage: response.usage,
-          finishReason: response.finishReason,
-          stepId,
-        });
+          ...(attributedProvider ? { provider: attributedProvider } : {}),
+          model: attributedModel,
+          agentId: agent.id,
+          runId,
+          sessionId,
+          ...(options.projectId ? { projectId: options.projectId } : {}),
+          ...(options.taskId ? { taskId: options.taskId } : {}),
+        };
+        await append("assistant/message", assistantPayload);
+        await emit("assistant/message", assistantPayload);
 
         const toolCalls = (response.message.toolCalls ?? []) as LlmToolCall[];
         const toolResults: ToolResult[] = [];
@@ -839,6 +872,80 @@ export class AgentLoopService extends Service {
     if (options.llm) return options.llm;
     await this.llm.ensureReady(...args);
     return this.llm;
+  }
+
+  private async streamWithFallback(
+    request: LlmRequest,
+    onChunk: LlmChunkHandler,
+    llm: LlmServiceLike,
+    primary: LlmSelection,
+    sessionId: string,
+    agentId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
+    const routing = this.routing;
+    if (!routing) {
+      return {
+        response: await llm.stream(request, onChunk, ...args),
+        selection: primary,
+      };
+    }
+    let chain: LlmSelection[];
+    try {
+      chain = routing.chain("primary", { agentId }, primary);
+    } catch {
+      return {
+        response: await llm.stream(request, onChunk, ...args),
+        selection: primary,
+      };
+    }
+    if (chain.length <= 1) {
+      return {
+        response: await llm.stream(
+          { ...request, model: primary.model },
+          onChunk,
+          ...args
+        ),
+        selection: primary,
+      };
+    }
+    const outcome = await routing.executeWithFallback<LlmResponse>(
+      {
+        requestedRole: "primary",
+        scopes: { agentId },
+        sessionId,
+        agentId,
+        selection: primary,
+        execute: (selection) =>
+          this.executeSelection(request, onChunk, llm, selection, ...args),
+      },
+      ...args
+    );
+    return { response: outcome.result, selection: outcome.selection };
+  }
+
+  private async executeSelection(
+    request: LlmRequest,
+    onChunk: LlmChunkHandler,
+    llm: LlmServiceLike,
+    selection: LlmSelection,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LlmResponse> {
+    const scoped: LlmRequest = { ...request, model: selection.model };
+    if (llm instanceof LlmSelector) {
+      const active =
+        llm.ready &&
+        llm.provider === selection.provider &&
+        llm.modelName === selection.model;
+      if (!active) {
+        await llm.selectProvider(
+          selection.provider,
+          { model: selection.model },
+          ...args
+        );
+      }
+    }
+    return llm.stream(scoped, onChunk, ...args);
   }
 
   private async ensureSession(

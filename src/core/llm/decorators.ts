@@ -134,6 +134,12 @@ function normalizeSettings(value: unknown): LlmProviderSettings | undefined {
           `@llmProvider settings field "${key}" has unknown type "${String(type)}"`
         );
       }
+      const isSecret = type === "secret";
+      if (isSecret && typeof field.default !== "undefined") {
+        throw new LlmServiceError(
+          `@llmProvider settings field "${key}" is type "secret" and must not declare a default`
+        );
+      }
       return {
         key,
         label: requiredString(
@@ -144,7 +150,7 @@ function normalizeSettings(value: unknown): LlmProviderSettings | undefined {
         ...(typeof field.required === "boolean"
           ? { required: field.required }
           : {}),
-        ...(typeof field.default !== "undefined"
+        ...(!isSecret && typeof field.default !== "undefined"
           ? { default: field.default }
           : {}),
         ...(Array.isArray(field.options)
@@ -163,7 +169,8 @@ function normalizeSettings(value: unknown): LlmProviderSettings | undefined {
         ...(optionalString(field.envVar, `settings.fields[${index}].envVar`)
           ? { envVar: field.envVar }
           : {}),
-        ...(optionalString(
+        ...(!isSecret &&
+        optionalString(
           field.placeholder,
           `settings.fields[${index}].placeholder`
         )

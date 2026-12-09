@@ -946,6 +946,98 @@ defaults to `<workspaceRoot>/.harness/office/outputs`. See
 
 At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
 
+## AI plane: providers, routing, and cost
+
+The AI-specific layer is harness-owned (`src/core/ai` and `src/core/cost`); it is
+never part of `integrations`. It adds provider/model/pricing metadata, a
+routing-and-fallback resolver, and a per-call cost ledger on top of the existing
+`BaseLlmService`/`LlmClient.stream` seam.
+
+### Providers
+
+Providers are described with `@llmProvider(...)` and published to `GET
+/plugins/ui-contributions` as `llmProviders`. The harness ships `deepseek`,
+`openai`, and `mock`; a plugin adds one through `ctx.registerLlmProvider`. A
+provider declares `id`, `models`, optional `defaultModel`, `baseUrl`, `order`,
+and a `settings` field list. Secret-typed settings never carry a default or
+placeholder; store a secret as a `credential:` reference (resolved by the
+credentials layer), never as a plain setting value.
+
+### Routing and fallback
+
+`LlmRoutingService` (`harness-ai-routing`) resolves a model role
+(`primary` | `cheap` | `fallback`) by merging policies in `global → agent →
+block` order and then falling back to defaults. Configure it in-process:
+
+```ts
+const routing = Service.get<LlmRoutingService>("harness-ai-routing");
+routing.registerProvider({ id: "openai", models: [{ provider: "openai", model: "gpt-5-mini" }] });
+routing.setGlobalPolicy({ primary: { provider: "openai", model: "gpt-5-mini" } });
+const release = routing.registerAgentPolicy("agent-1", { cheap: { model: "gpt-5-mini" } });
+
+const { result, selection, triggers } = await routing.executeWithFallback({
+  requestedRole: "primary",
+  sessionId,
+  execute: (sel) => llm.stream(/* ... */),
+});
+```
+
+`executeWithFallback` walks `primary → cheap → fallback`, and on each handoff
+records an `LlmFallbackTrigger` (reason `rate-limit` | `unavailable` | `error` |
+`manual`, provider detail redacted) on the `ai/fallback` bus channel and as a
+durable `ai/routing-fallback` session event. The built-in `ai` bundle mounts the
+service; it does not hard-code a policy.
+
+### Cost
+
+`CostService` (`harness-cost`) folds `assistant/message` session events into one
+`CostRow` per model call, attributing project/task/agent/run/session/step and
+provider/model, and computing costs from the registered price catalog. Read it
+over HTTP:
+
+```bash
+curl 'http://127.0.0.1:PORT/ai/cost'                 # CostRow[]
+curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'     # one session
+curl 'http://127.0.0.1:PORT/ai/cost/totals'          # aggregate totals
+```
+
+or in-process via `CostService.rows()` / `totals()`. Cost is an observer: it
+never throws into a run, recording its own failures for `errorsSeen()`.
+
+```text
+HARNESS__AI__COST=false     # disable cost collection; runs keep working
+```
+
+### Screens and plugins
+
+Providers, Runners, and Usage are composable plugins
+(`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
+`@decaf-ts/harness-cost`), each contributing one `page`
+(`/providers`, `/runners`, `/usage`) rendered by `HarnessProvidersPage`,
+`HarnessRunnersPage`, and `HarnessUsagePage` in
+`@decaf-ts/for-angular/harness-ui`. Enable them through the allowlist or patch
+overlay:
+
+```text
+PLUGINS__ENABLED__0=providers
+PLUGINS__ENABLED__1=runners
+PLUGINS__ENABLED__2=cost
+```
+
+**Disable semantics.** Removing the `cost` plugin removes the Usage page;
+`HARNESS__AI__COST=false` also stops cost collection. Neither disables model
+runs or routing/fallback. The `usageWidget` contribution kind lets a plugin add
+widgets to the Usage screen, and `modelProvider`/`agentRunner` let it extend the
+Providers/Runners listings.
+
+### Migration notes
+
+The AI plane is additive: the `BaseLlmService`/`LlmClient.stream` seam and the
+`@llmProvider` contract are unchanged, and `@llmProvider` now rejects/purges
+secret-typed defaults. `core/ai` and `core/cost` are exported from the package
+root. No `integrations` or `as-graph` change is required, and `@ai-sdk` packages
+remain optional peers of `harness`.
+
 ## Profiles and bundles
 
 Built-in bundles:
@@ -953,14 +1045,18 @@ Built-in bundles:
 | Bundle | Registers |
 |:--|:--|
 | `base` | Built-in tools, the skills filesystem provider and `skill` tool, the skill-catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt tool-schema provider, workspace/guard/source prompt sections, and the agent-loop step limit. No creator skills: those are contributed by the creator plugin packages |
+| `llm-provider` | The built-in `@llmProvider` contribution (OpenAI) into the LLM catalog |
+| `ai` | The AI plane: `LlmRoutingService` (`harness-ai-routing`) and, unless disabled, the `CostService` (`harness-cost`) observer |
 | `web-app` | The SSE bridge and the web prompt section |
+| `host-app` | The host shell, directory-picker, open-in-app, and plugin-inventory routes |
 
 Built-in profiles:
 
 | Profile | Bundles | Notes |
 |:--|:--|:--|
-| `base` | `base` | Headless server: no SSE routes |
-| `web` (default) | `base`, `web-app` | Full web surface |
+| `base` | `base`, `llm-provider`, `ai` | Headless server: no SSE routes; AI plane mounted |
+| `web` (default) | `base`, `llm-provider`, `ai`, `web-app`, `host-app` | Full web surface |
+| `headless`, `desktop`, `sdk`, `acp`, `acp-app` | `base`, `llm-provider`, `ai` plus the profile-specific app bundle | Transport-specific carriers; all mount the AI plane |
 
 Select with `HARNESS__PROFILE=base|web` or `startHarnessServer({ profile: "base" })`.
 

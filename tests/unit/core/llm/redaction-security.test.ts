@@ -1,0 +1,191 @@
+import "reflect-metadata";
+import {
+  collectLlmProviderContributions,
+  llmProvider,
+  type LlmProviderContribution,
+} from "../../../../src/core/llm/decorators";
+import { LlmServiceError } from "../../../../src/core/errors";
+import {
+  redactSensitiveText,
+  redactUrl,
+} from "../../../../src/core/llm/redaction";
+import { ContributionRegistry } from "../../../../src/plugins/contributions/ContributionRegistry";
+
+describe("AI-plane security fixes (SAA-3264)", () => {
+  describe("F1: secret settings are never republished", () => {
+    it("rejects a secret field that declares a default at decoration time", () => {
+      expect(() =>
+        llmProvider({
+          id: "bad-secret",
+          models: ["m"],
+          settings: {
+            fields: [
+              {
+                key: "apiKey",
+                label: "API key",
+                type: "secret",
+                default: "sk-must-not-survive",
+              },
+            ],
+          },
+        })
+      ).toThrow(LlmServiceError);
+      expect(() =>
+        llmProvider({
+          id: "bad-secret-2",
+          models: ["m"],
+          settings: {
+            fields: [
+              {
+                key: "apiKey",
+                label: "API key",
+                type: "secret",
+                default: "sk-must-not-survive",
+              },
+            ],
+          },
+        })
+      ).toThrow(/must not declare a default/);
+    });
+
+    it("strips default and placeholder from secret fields but keeps them for non-secrets", () => {
+      class SafeProvider {}
+      llmProvider({
+        id: "safe-provider",
+        models: ["safe-model"],
+        settings: {
+          fields: [
+            {
+              key: "apiKey",
+              label: "API key",
+              type: "secret",
+              envVar: "SAFE_API_KEY",
+              placeholder: "sk-placeholder-should-not-leak",
+              description: "Provider credential",
+            },
+            {
+              key: "region",
+              label: "Region",
+              type: "string",
+              default: "us-east-1",
+              placeholder: "region hint",
+            },
+          ],
+        },
+      })(SafeProvider);
+
+      const [contribution] = collectLlmProviderContributions(SafeProvider);
+      const secret = contribution.settings!.fields.find(
+        (field) => field.key === "apiKey"
+      )!;
+      const plain = contribution.settings!.fields.find(
+        (field) => field.key === "region"
+      )!;
+
+      expect(secret).not.toHaveProperty("default");
+      expect(secret).not.toHaveProperty("placeholder");
+      expect(secret).toMatchObject({
+        key: "apiKey",
+        type: "secret",
+        envVar: "SAFE_API_KEY",
+      });
+      expect(plain.default).toBe("us-east-1");
+      expect(plain.placeholder).toBe("region hint");
+    });
+
+    it("does not republish secret default/placeholder through the UI catalog", () => {
+      class CatalogProvider {}
+      llmProvider({
+        id: "catalog-provider",
+        models: ["catalog-model"],
+        settings: {
+          fields: [
+            {
+              key: "apiKey",
+              label: "API key",
+              type: "secret",
+              placeholder: "sk-placeholder-should-not-leak",
+            },
+          ],
+        },
+      })(CatalogProvider);
+
+      const [contribution] = collectLlmProviderContributions(CatalogProvider);
+      const registry = new ContributionRegistry();
+      registry.registerLlmProvider(contribution as LlmProviderContribution, {
+        pluginId: "catalog-plugin",
+      });
+
+      const [published] = registry.catalog().llmProviders;
+      const secret = published.settings!.fields.find(
+        (field) => field.key === "apiKey"
+      )!;
+
+      expect(secret).not.toHaveProperty("default");
+      expect(secret).not.toHaveProperty("placeholder");
+      expect(JSON.stringify(registry.catalog())).not.toContain(
+        "sk-placeholder-should-not-leak"
+      );
+    });
+  });
+
+  describe("F2: baseUrl redaction", () => {
+    it("removes userinfo, query, and fragment from a URL", () => {
+      expect(
+        redactUrl("https://user:pass@api.example.com/v1?api_key=secret#frag")
+      ).toBe("https://api.example.com/v1");
+      expect(redactUrl("https://token@api.example.com/v1/chat?x=1")).toBe(
+        "https://api.example.com/v1/chat"
+      );
+    });
+
+    it("leaves a credential-free URL intact", () => {
+      expect(redactUrl("https://api.example.com/v1")).toBe(
+        "https://api.example.com/v1"
+      );
+    });
+
+    it("returns non-URL and empty input unchanged", () => {
+      expect(redactUrl("not a url")).toBe("not a url");
+      expect(redactUrl("")).toBe("");
+      expect(redactUrl(undefined as never)).toBeUndefined();
+    });
+  });
+
+  describe("F3: raw error text scrubbing", () => {
+    it("scrubs bearer tokens, provider keys, and api-key assignments", () => {
+      const scrubbed = redactSensitiveText(
+        "Authorization: Bearer abc.def.ghi api_key=super-secret sk-proj-abcdef123456"
+      )!;
+
+      expect(scrubbed).not.toContain("abc.def.ghi");
+      expect(scrubbed).not.toContain("super-secret");
+      expect(scrubbed).not.toContain("sk-proj-abcdef123456");
+      expect(scrubbed).toContain("Bearer [redacted]");
+    });
+
+    it("scrubs URL userinfo and query data", () => {
+      const scrubbed = redactSensitiveText(
+        "failed calling https://user:pass@api.example.com/v1?token=secret#frag"
+      )!;
+
+      expect(scrubbed).not.toContain("user:pass");
+      expect(scrubbed).not.toContain("token=secret");
+      expect(scrubbed).not.toContain("#frag");
+      expect(scrubbed).toContain("https://api.example.com/v1");
+    });
+
+    it("caps the persisted detail length", () => {
+      const scrubbed = redactSensitiveText("x".repeat(400))!;
+
+      expect(scrubbed).toHaveLength(300);
+      expect(scrubbed.endsWith("...")).toBe(true);
+    });
+
+    it("returns undefined for non-string or empty input", () => {
+      expect(redactSensitiveText(undefined)).toBeUndefined();
+      expect(redactSensitiveText(42 as never)).toBeUndefined();
+      expect(redactSensitiveText("   ")).toBeUndefined();
+    });
+  });
+});

@@ -17,10 +17,14 @@
       "./src",
       "./plugins/terminal/src",
       "./plugins/workflow/src",
-      "./plugins/files/src"
+      "./plugins/files/src",
+      "./plugins/providers/src",
+      "./plugins/runners/src",
+      "./plugins/cost/src"
     ],
     "exclude": [
-      "./src/bin/cli.ts"
+      "./src/bin/cli.ts",
+      "./src/server/bootstrap.ts"
     ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"
   },

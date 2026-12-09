@@ -28,7 +28,6 @@ const fixtureContribution: LlmProviderContribution = {
         type: "secret",
         required: true,
         envVar: "FIXTURE_API_KEY",
-        placeholder: "fixture-key",
         description: "Fixture API credential",
       },
       {
@@ -66,7 +65,6 @@ describe("@llmProvider decorator metadata", () => {
       type: "secret",
       required: true,
       envVar: "FIXTURE_API_KEY",
-      placeholder: "fixture-key",
       description: "Fixture API credential",
     });
     expect(contribution.settings?.fields[1]).toMatchObject({

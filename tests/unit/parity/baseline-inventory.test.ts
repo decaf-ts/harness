@@ -447,14 +447,20 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
       "sdk",
       "web",
     ]);
-    expect(resolveProfile("base").bundles).toEqual(["base", "llm-provider"]);
+    expect(resolveProfile("base").bundles).toEqual([
+      "base",
+      "llm-provider",
+      "ai",
+    ]);
     expect(resolveProfile("headless").bundles).toEqual([
       "base",
       "llm-provider",
+      "ai",
     ]);
     expect(resolveProfile("web").bundles).toEqual([
       "base",
       "llm-provider",
+      "ai",
       "web-app",
       "host-app",
     ]);
@@ -462,12 +468,14 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(resolveProfile("desktop").bundles).toEqual([
       "base",
       "llm-provider",
+      "ai",
       "web-app",
       "host-app",
     ]);
     expect(resolveProfile("sdk").bundles).toEqual([
       "base",
       "llm-provider",
+      "ai",
       "sdk-app",
     ]);
   });

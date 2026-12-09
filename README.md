@@ -35,7 +35,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 | Layer | Location | Responsibility |
 |:--|:--|:--|
-| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry |
+| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/core/ai` and `src/core/cost` |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
 | Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, and the single merged `creator` skill plugin are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
@@ -43,7 +43,8 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
-- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with two product providers — `DeepSeekLlmService` and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
+- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService`, `OpenAiLlmService`, and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
+- **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
@@ -1007,6 +1008,98 @@ defaults to `<workspaceRoot>/.harness/office/outputs`. See
 
 At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
 
+## AI plane: providers, routing, and cost
+
+The AI-specific layer is harness-owned (`src/core/ai` and `src/core/cost`); it is
+never part of `integrations`. It adds provider/model/pricing metadata, a
+routing-and-fallback resolver, and a per-call cost ledger on top of the existing
+`BaseLlmService`/`LlmClient.stream` seam.
+
+### Providers
+
+Providers are described with `@llmProvider(...)` and published to `GET
+/plugins/ui-contributions` as `llmProviders`. The harness ships `deepseek`,
+`openai`, and `mock`; a plugin adds one through `ctx.registerLlmProvider`. A
+provider declares `id`, `models`, optional `defaultModel`, `baseUrl`, `order`,
+and a `settings` field list. Secret-typed settings never carry a default or
+placeholder; store a secret as a `credential:` reference (resolved by the
+credentials layer), never as a plain setting value.
+
+### Routing and fallback
+
+`LlmRoutingService` (`harness-ai-routing`) resolves a model role
+(`primary` | `cheap` | `fallback`) by merging policies in `global → agent →
+block` order and then falling back to defaults. Configure it in-process:
+
+```ts
+const routing = Service.get<LlmRoutingService>("harness-ai-routing");
+routing.registerProvider({ id: "openai", models: [{ provider: "openai", model: "gpt-5-mini" }] });
+routing.setGlobalPolicy({ primary: { provider: "openai", model: "gpt-5-mini" } });
+const release = routing.registerAgentPolicy("agent-1", { cheap: { model: "gpt-5-mini" } });
+
+const { result, selection, triggers } = await routing.executeWithFallback({
+  requestedRole: "primary",
+  sessionId,
+  execute: (sel) => llm.stream(/* ... */),
+});
+```
+
+`executeWithFallback` walks `primary → cheap → fallback`, and on each handoff
+records an `LlmFallbackTrigger` (reason `rate-limit` | `unavailable` | `error` |
+`manual`, provider detail redacted) on the `ai/fallback` bus channel and as a
+durable `ai/routing-fallback` session event. The built-in `ai` bundle mounts the
+service; it does not hard-code a policy.
+
+### Cost
+
+`CostService` (`harness-cost`) folds `assistant/message` session events into one
+`CostRow` per model call, attributing project/task/agent/run/session/step and
+provider/model, and computing costs from the registered price catalog. Read it
+over HTTP:
+
+```bash
+curl 'http://127.0.0.1:PORT/ai/cost'                 # CostRow[]
+curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'     # one session
+curl 'http://127.0.0.1:PORT/ai/cost/totals'          # aggregate totals
+```
+
+or in-process via `CostService.rows()` / `totals()`. Cost is an observer: it
+never throws into a run, recording its own failures for `errorsSeen()`.
+
+```text
+HARNESS__AI__COST=false     # disable cost collection; runs keep working
+```
+
+### Screens and plugins
+
+Providers, Runners, and Usage are composable plugins
+(`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
+`@decaf-ts/harness-cost`), each contributing one `page`
+(`/providers`, `/runners`, `/usage`) rendered by `HarnessProvidersPage`,
+`HarnessRunnersPage`, and `HarnessUsagePage` in
+`@decaf-ts/for-angular/harness-ui`. Enable them through the allowlist or patch
+overlay:
+
+```text
+PLUGINS__ENABLED__0=providers
+PLUGINS__ENABLED__1=runners
+PLUGINS__ENABLED__2=cost
+```
+
+**Disable semantics.** Removing the `cost` plugin removes the Usage page;
+`HARNESS__AI__COST=false` also stops cost collection. Neither disables model
+runs or routing/fallback. The `usageWidget` contribution kind lets a plugin add
+widgets to the Usage screen, and `modelProvider`/`agentRunner` let it extend the
+Providers/Runners listings.
+
+### Migration notes
+
+The AI plane is additive: the `BaseLlmService`/`LlmClient.stream` seam and the
+`@llmProvider` contract are unchanged, and `@llmProvider` now rejects/purges
+secret-typed defaults. `core/ai` and `core/cost` are exported from the package
+root. No `integrations` or `as-graph` change is required, and `@ai-sdk` packages
+remain optional peers of `harness`.
+
 ## Profiles and bundles
 
 Built-in bundles:
@@ -1014,14 +1107,18 @@ Built-in bundles:
 | Bundle | Registers |
 |:--|:--|
 | `base` | Built-in tools, the skills filesystem provider and `skill` tool, the skill-catalog publisher, the `harness_plugins` and `harness_inspect` tools, prompt tool-schema provider, workspace/guard/source prompt sections, and the agent-loop step limit. No creator skills: those are contributed by the creator plugin packages |
+| `llm-provider` | The built-in `@llmProvider` contribution (OpenAI) into the LLM catalog |
+| `ai` | The AI plane: `LlmRoutingService` (`harness-ai-routing`) and, unless disabled, the `CostService` (`harness-cost`) observer |
 | `web-app` | The SSE bridge and the web prompt section |
+| `host-app` | The host shell, directory-picker, open-in-app, and plugin-inventory routes |
 
 Built-in profiles:
 
 | Profile | Bundles | Notes |
 |:--|:--|:--|
-| `base` | `base` | Headless server: no SSE routes |
-| `web` (default) | `base`, `web-app` | Full web surface |
+| `base` | `base`, `llm-provider`, `ai` | Headless server: no SSE routes; AI plane mounted |
+| `web` (default) | `base`, `llm-provider`, `ai`, `web-app`, `host-app` | Full web surface |
+| `headless`, `desktop`, `sdk`, `acp`, `acp-app` | `base`, `llm-provider`, `ai` plus the profile-specific app bundle | Transport-specific carriers; all mount the AI plane |
 
 Select with `HARNESS__PROFILE=base|web` or `startHarnessServer({ profile: "base" })`.
 

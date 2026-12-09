@@ -3,6 +3,7 @@ import { PluginLoadError } from "../../core/errors";
 import type { HarnessBundle, HarnessProfile } from "../types";
 import { baseBundle } from "./base.bundle";
 import { providerBundle } from "./provider.bundle";
+import { aiBundle } from "./ai.bundle";
 import { webAppBundle } from "./web-app.bundle";
 
 /**
@@ -61,6 +62,7 @@ const hostAppBundle: HarnessBundle = {
 export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
   [baseBundle.name]: baseBundle,
   [providerBundle.name]: providerBundle,
+  [aiBundle.name]: aiBundle,
   [webAppBundle.name]: webAppBundle,
   [sdkAppBundle.name]: sdkAppBundle,
   [acpAppBundle.name]: acpAppBundle,
@@ -75,6 +77,7 @@ export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
 export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
   baseBundle.name,
   providerBundle.name,
+  aiBundle.name,
   webAppBundle.name,
   sdkAppBundle.name,
   acpAppBundle.name,
@@ -89,17 +92,18 @@ export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
 export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
   base: {
     name: "base",
-    bundles: [baseBundle.name, providerBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, aiBundle.name],
   },
   headless: {
     name: "headless",
-    bundles: [baseBundle.name, providerBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, aiBundle.name],
   },
   web: {
     name: "web",
     bundles: [
       baseBundle.name,
       providerBundle.name,
+      aiBundle.name,
       webAppBundle.name,
       hostAppBundle.name,
     ],
@@ -109,21 +113,22 @@ export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
     bundles: [
       baseBundle.name,
       providerBundle.name,
+      aiBundle.name,
       webAppBundle.name,
       hostAppBundle.name,
     ],
   },
   sdk: {
     name: "sdk",
-    bundles: [baseBundle.name, providerBundle.name, sdkAppBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, aiBundle.name, sdkAppBundle.name],
   },
   acp: {
     name: "acp",
-    bundles: [baseBundle.name, providerBundle.name, acpAppBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, aiBundle.name, acpAppBundle.name],
   },
   "acp-app": {
     name: "acp-app",
-    bundles: [baseBundle.name, providerBundle.name, acpAppBundle.name],
+    bundles: [baseBundle.name, providerBundle.name, aiBundle.name, acpAppBundle.name],
   },
 };
 
@@ -173,6 +178,8 @@ export function includesWebSurface(profile: HarnessProfile): boolean {
 
 export {
   baseBundle,
+  providerBundle,
+  aiBundle,
   webAppBundle,
   sdkAppBundle,
   acpAppBundle,
