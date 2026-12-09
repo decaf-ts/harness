@@ -60,7 +60,7 @@ describe("harness server integration: workflow plugin activation, skills, tools 
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === WORKFLOW_PLUGIN);
       report.assertToBeDefined(plugin, "workflow plugin discovered");
-      report.assertToBe("0.1.0", plugin?.version, "workflow plugin version");
+      report.assertToBe("0.2.0", plugin?.version, "workflow plugin version");
       report.assertToBe(
         workflowPluginDirectory(),
         plugin?.directory,

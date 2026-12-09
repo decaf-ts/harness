@@ -8,7 +8,7 @@ export default [
   {
     ignores: ["dist", "coverage", "node_modules", "docs"],
   },
-  { languageOptions: { globals: globals.node } },
+  { languageOptions: { globals: globals.node, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   eslintConfigPrettier,

@@ -405,11 +405,11 @@ describe("creator manifest", () => {
     readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")
   );
 
-  it("declares the merged 0.2.0 creator package with controller capability", () => {
+  it("declares the merged 0.3.0 creator package with controller capability", () => {
     const plugin = manifest.decaf.plugin;
 
     expect(manifest.name).toBe("@decaf-ts/harness-creator");
-    expect(manifest.version).toBe("0.2.0");
+    expect(manifest.version).toBe("0.3.0");
     expect(manifest.private).not.toBe(true);
     expect(plugin.apiVersion).toBe(2);
     expect(plugin.id).toBe("creator");
