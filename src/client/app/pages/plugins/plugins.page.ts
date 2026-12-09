@@ -25,8 +25,9 @@ import { asError } from "../../utils/errors";
  * @description Plugins route of the harness client
  * @summary Loads installed plugins and the merged skill catalog, projects them
  * onto {@link HarnessPluginModel} and {@link HarnessSkillModel}, and renders
- * them through the shared model renderer. Plugin cards can toggle the plugin's
- * enabled state; the page reloads the catalog after each successful toggle.
+ * explicit read-only cards (name, version, enabled/disabled switch, error).
+ * Plugin cards can toggle the plugin's enabled state; the page reloads the
+ * catalog after each successful toggle.
  * @class PluginsPage
  * @category Client
  */
@@ -71,6 +72,8 @@ export class PluginsPage implements OnInit {
    * @type {Signal<WorkflowPreferences | null>}
    */
   readonly workflowPreferences = signal<WorkflowPreferences | null>(null);
+
+  readonly configRenderGlobals = { operation: "update" };
 
   readonly creatorModel = signal<CreatorSettingsModel | null>(null);
   readonly creatorState = signal<CreatorUnlockState>("loading");
@@ -132,7 +135,7 @@ export class PluginsPage implements OnInit {
    * @method
    */
   async toggle(plugin: HarnessPluginModel): Promise<void> {
-    const next = plugin.state !== "active";
+    const next = !plugin.enabled;
     this.busy.set(plugin.id);
     this.lastMessage.set("");
     if (!next && this.isCreatorPlugin(plugin)) this.clearCreator();
@@ -218,6 +221,7 @@ export class PluginsPage implements OnInit {
               id: plugin.name,
               name: plugin.name,
               version: plugin.version,
+              enabled: plugin.enabled,
               state: plugin.error ? "error" : plugin.enabled ? "active" : "inactive",
               bundles: [...plugin.bundles].join(", "),
               error: plugin.error ?? "",
@@ -274,15 +278,17 @@ export class PluginsPage implements OnInit {
 
   private applySkills(skills: Awaited<ReturnType<HarnessApiClient["skills"]>>): void {
     this.skills.set(
-      skills.map(
-        (skill) =>
-          new HarnessSkillModel({
-            id: `${skill.source}:${skill.name}`,
-            name: skill.name,
-            description: skill.description ?? "",
-            source: skill.source,
-          }),
-      ),
+      skills.map((skill) => {
+        const path = skill.path ?? "";
+        return new HarnessSkillModel({
+          id: `${skill.source}:${skill.name}`,
+          name: skill.name,
+          description: skill.description ?? "",
+          source: skill.source,
+          path,
+          withAi: path.startsWith("with-ai://"),
+        });
+      }),
     );
   }
 

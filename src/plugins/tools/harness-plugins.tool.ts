@@ -141,15 +141,17 @@ export class HarnessPluginsTool extends Tool {
         return this.output(context, { action, plugins });
       }
       case "enable": {
-        const status = await this.loader.enable(
+        const status = await this.loader.setEnabled(
           this.requireTarget(action, target),
+          true,
           ...ctxArgs
         );
         return this.output(context, { action, plugin: status });
       }
       case "disable": {
-        const status = await this.loader.disable(
+        const status = await this.loader.setEnabled(
           this.requireTarget(action, target),
+          false,
           ...ctxArgs
         );
         return this.output(context, { action, plugin: status });

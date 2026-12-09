@@ -29,11 +29,27 @@ process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
 process.env.PERSISTENCE__ADAPTER = "ram";
 process.env.LOGGING__LEVEL = process.env.LOGGING__LEVEL ?? "warn";
 
-const { startHarnessServer } = await import(
+const { bootstrapHarnessServer } = await import(
   pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
 );
 
-const server = await startHarnessServer();
+const server = await bootstrapHarnessServer();
+
+// The workflow controller's initial `load()` fetches pending terminal
+// interactions even when the panel is closed. The terminal plugin is not part
+// of this deterministic mock profile, so the real server answers 404 and the
+// browser logs a console error that fails the zero-console-error guards. Mirror
+// the fixture-server contract for this one read: an empty pending list.
+server.app.use((request, response, next) => {
+  const path = String(request.originalUrl ?? request.url ?? "").split("?")[0];
+  if (request.method === "GET" && path === "/terminal/interactions") {
+    response.status(200).json([]);
+    return;
+  }
+  next();
+});
+
+await server.listen();
 console.log(`HARNESS_MOCK_READY http://127.0.0.1:${PORT}`);
 
 const shutdown = async () => {

@@ -100,6 +100,7 @@
       "errorMessage": "Plugins could not be loaded.",
       "enable": "Enable",
       "disable": "Disable",
+      "toggleLabel": "Plugin enabled",
       "id": {
         "label": "Package"
       },
@@ -109,11 +110,16 @@
       "version": {
         "label": "Version"
       },
+      "enabled": {
+        "label": "Enabled"
+      },
       "state": {
         "label": "State",
         "active": "Active",
         "inactive": "Inactive",
-        "error": "Error"
+        "error": "Error",
+        "enabled": "Enabled",
+        "disabled": "Disabled"
       },
       "bundles": {
         "label": "Bundles"
@@ -177,6 +183,7 @@
       "title": "Skills",
       "subtitle": "Knowledge and self-update skills available to the agent.",
       "empty": "No skills catalogued.",
+      "withAi": "with-ai",
       "id": {
         "label": "Skill id"
       },
@@ -188,6 +195,9 @@
       },
       "source": {
         "label": "Source"
+      },
+      "path": {
+        "label": "Path"
       }
     },
     "terminal": {

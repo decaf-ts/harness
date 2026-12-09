@@ -116,13 +116,13 @@
     "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest"
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.0.0",
+    "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/for-nest": "^1.0.0",
+    "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/logging": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.0.0",
+    "@decaf-ts/ui-decorators": "^1.4.0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
   },

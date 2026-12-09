@@ -116,8 +116,8 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^1.1.0",
-    "@decaf-ts/ui-decorators": "^1.0.0"
+    "@decaf-ts/integrations": "^1.5.1",
+    "@decaf-ts/ui-decorators": "^1.4.0"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",

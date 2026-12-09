@@ -373,6 +373,16 @@ export class PluginLoaderService extends Service {
       entry.definitions = [];
       entry.llmProviders = [];
     }
+    for (const [name, entry] of [...this.installed]) {
+      if (found.has(name)) continue;
+      if (await this.pathExists(entry.plugin.directory)) continue;
+      if (entry.enabled) this.unwind(entry, log);
+      this.installed.delete(name);
+      this.moduleCacheFiles.delete(entry.plugin.directory);
+      log.info(`Pruned stale plugin "${name}"`, {
+        directory: entry.plugin.directory,
+      });
+    }
     log.info(`Discovered ${found.size} harness plugin(s)`);
     return [...found.values()];
   }
@@ -1300,6 +1310,15 @@ export class PluginLoaderService extends Service {
     if (!entry.isSymbolicLink()) return false;
     try {
       return (await stat(path)).isDirectory();
+    } catch {
+      return false;
+    }
+  }
+
+  private async pathExists(path: string): Promise<boolean> {
+    try {
+      await stat(path);
+      return true;
     } catch {
       return false;
     }

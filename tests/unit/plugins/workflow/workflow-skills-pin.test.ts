@@ -16,7 +16,7 @@ const UPSTREAM_WORKFLOW = join(
   "plugins",
   "workflow"
 );
-const UPSTREAM_PIN = "a8a7311fde746b8732a55e1d3ae54bac639c4342";
+const UPSTREAM_PIN = "0eb27b04fa46efb9bd6503f56ce14743c2d0d736";
 
 // The two mandated drops from the pinned pstack tree.
 const DROPPED_PREFIXES = ["make-bot-ui", "statechart/scripts/test"];

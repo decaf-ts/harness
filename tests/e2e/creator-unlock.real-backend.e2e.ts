@@ -124,15 +124,18 @@ async function openPlugins(page: Page): Promise<void> {
   });
 }
 
+// The SAA-3207 rewrite renders skill names as read-only headings
+// (`h3.harness-card__title`) and exposes a stable `data-skill-name` attribute;
+// there is no `<input>` on a skill card anymore.
 async function skillNames(page: Page): Promise<string[]> {
-  const cards = skillsGrid(page).locator("article.harness-card");
+  const cards = skillsGrid(page).locator(
+    "article.harness-card--skill[data-skill-name]",
+  );
   const count = await cards.count();
   const names: string[] = [];
   for (let index = 0; index < count; index += 1) {
-    const input = cards.nth(index).locator("input").first();
-    if ((await input.count()) === 0) continue;
-    const value = (await input.inputValue()).trim();
-    if (value.length > 0) names.push(value);
+    const value = (await cards.nth(index).getAttribute("data-skill-name"))?.trim();
+    if (value && value.length > 0) names.push(value);
   }
   return names;
 }

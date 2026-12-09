@@ -98,9 +98,9 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.0.0",
+    "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/integrations": "^1.1.0",
+    "@decaf-ts/integrations": "^1.5.1",
     "@decaf-ts/logging": "^1.0.0",
     "reflect-metadata": "^0.2.2"
   },

@@ -35,3 +35,5 @@
 /.ua
 # temporary bundles written by plugin loader tests
 .*.harness-*.mjs
+.apiKey
+.provider

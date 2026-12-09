@@ -6,7 +6,9 @@ import { provideIonicAngular } from "@ionic/angular/standalone";
 import { AGENT_CHAT_TRANSPORT } from "@decaf-ts/for-angular/agent";
 import { HarnessAgentChatTransport } from "./transport/harness-agent-chat.transport";
 import { ContributionRegistry } from "./plugins/contribution-registry";
+import { DummyPluginPanelComponent } from "./plugins/dummy-plugin-panel.component";
 import { PluginI18nService } from "./plugins/plugin-i18n.service";
+import { PluginUiModuleLoader } from "./plugins/plugin-module-loader";
 import { ThemeService } from "./plugins/theme.service";
 import { harnessApiBaseInterceptor } from "./services/harness-api-base.interceptor";
 import { routes } from "./app.routes";
@@ -50,6 +52,9 @@ export const appConfig: ApplicationConfig = {
     { provide: AGENT_CHAT_TRANSPORT, useClass: HarnessAgentChatTransport },
     provideAppInitializer(() => {
       const registry = inject(ContributionRegistry);
+      inject(PluginUiModuleLoader).registerStatic("dummy", {
+        DummyPluginPanelComponent,
+      });
       void registry.start();
       inject(ThemeService).start();
       inject(PluginI18nService).start();

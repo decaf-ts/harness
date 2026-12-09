@@ -1,3 +1,4 @@
+@if (state().items.length > 0 || state().error) {
 <section
   class="harness-deliverables"
   [attr.aria-label]="'harness.composer.deliverables.label' | translateFallback: 'Deliverables'"
@@ -155,3 +156,4 @@
     </div>
   }
 </section>
+}

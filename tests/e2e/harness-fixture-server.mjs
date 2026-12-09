@@ -60,6 +60,12 @@ const SKILLS = [
     description: "Walk the harness release checklist end to end.",
     source: "builtin",
   },
+  {
+    name: "creator-ui-contrib",
+    description: "Author @panel and @page contributions the decaf way.",
+    source: "creator",
+    path: "with-ai://skills/harness-ui-contrib/SKILL.md",
+  },
 ];
 
 const TERMINAL_INTERACTIONS = new Map([

@@ -1,0 +1,18 @@
+{
+  "schema": "decaf.scaffold.v1",
+  "template": {
+    "source": "github:decaf-ts/decaf-plugin-templates/plugin/v2",
+    "repo": "decaf-ts/decaf-plugin-templates",
+    "path": "plugin/v2",
+    "ref": "v2.0.0",
+    "integrity": {
+      "algorithm": "sha256",
+      "digest": "8383cb23610a832cb191bae197a9d03521ed49c0734673d2b7ab48f6e58a56bf",
+      "verified": true
+    }
+  },
+  "pluginApiVersion": 2,
+  "sdkRange": "^0.18.0",
+  "fallback": true,
+  "fallbackReason": "offline and not cached"
+}

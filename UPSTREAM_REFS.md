@@ -63,9 +63,9 @@ the harness change that reconciles it (see
 ### `upstream/plugins/workflow`
 
 - **Origin:** https://github.com/l246804/dsh-pstack
-- **Pinned commit:** `a8a7311fde746b8732a55e1d3ae54bac639c4342`
-- **HEAD subject:** feat: 新增手动技能入口与上游覆盖检查 (#86)
-  (2026-12-04) — `dsh-pstack@0.6.0-rc.2`
+- **Pinned commit:** `0eb27b04fa46efb9bd6503f56ce14743c2d0d736`
+- **HEAD subject:** refactor!: simplify repository maintenance scripts (#106)
+  (2026-12-08) — `dsh-pstack@v0.6.0-rc.3-4-g0eb27b0`
 - **Port status:** ported → `plugins/workflow/`
   (`@decaf-ts/harness-workflow`); parity map in `PARITY.md` §4.1.
 
@@ -96,6 +96,21 @@ the harness change that reconciles it (see
   parity map in `PARITY.md` §4.1.
 
 ## Refresh record
+
+### 2026-12-08 — SAA-3220 (Jest baseline hygiene)
+
+`upstream/plugins/workflow` was fast-forwarded from `a8a7311fde746b8732a55e1d3ae54bac639c4342`
+to `0eb27b04fa46efb9bd6503f56ce14743c2d0d736` by a `merge origin/main` on
+2026-12-08, before the SAA-3203 delivery. The checkout was verified clean
+(`git -C upstream/plugins/workflow status --porcelain` empty) and re-pinned
+here and in the `workflow-skills-pin` guard. The bundled-skill delta is
+additive/prose only — a new `no-prose` skill plus edits to `poteto-help`,
+`poteto-mode`, `domain-modeling`, and `retro`, and the refreshed
+`skills-lock.json`; the ported backend/shared `src` surface is unchanged.
+`plugins/workflow/skills/` was reconciled to the new pin (the mandated
+`make-bot-ui` and `statechart/scripts/test` drops are preserved) and the
+workflow bundled-skill completeness baseline moved 68 → 69. No file under
+`upstream/**` was modified.
 
 ### 2026-12-05 — SAA-2469 (Phase 0.6 / P0-07)
 

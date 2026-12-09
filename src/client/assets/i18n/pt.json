@@ -100,6 +100,7 @@
       "errorMessage": "Não foi possível carregar as extensões.",
       "enable": "Ativar",
       "disable": "Desativar",
+      "toggleLabel": "Extensão ativa",
       "id": {
         "label": "Pacote"
       },
@@ -109,11 +110,16 @@
       "version": {
         "label": "Versão"
       },
+      "enabled": {
+        "label": "Ativa"
+      },
       "state": {
         "label": "Estado",
         "active": "Ativa",
         "inactive": "Inativa",
-        "error": "Com erro"
+        "error": "Com erro",
+        "enabled": "Ativa",
+        "disabled": "Inativa"
       },
       "bundles": {
         "label": "Pacotes"
@@ -177,6 +183,7 @@
       "title": "Skills",
       "subtitle": "Conhecimento e skills de auto-atualização disponíveis ao agente.",
       "empty": "Sem skills catalogadas.",
+      "withAi": "with-ai",
       "id": {
         "label": "Id da skill"
       },
@@ -188,6 +195,9 @@
       },
       "source": {
         "label": "Origem"
+      },
+      "path": {
+        "label": "Caminho"
       }
     },
     "terminal": {

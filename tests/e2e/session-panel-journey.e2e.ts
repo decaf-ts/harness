@@ -33,6 +33,15 @@ async function initPage(page: Page): Promise<void> {
       body: "export {};",
     }),
   );
+  // Baseline-noise neutralizer (unrelated to the session-panel UI-04 surface):
+  // the chat page's workflow panel probes `/terminal/interactions` on init, but
+  // the journey's mock server enables only the files plugin, so the terminal
+  // controller is not mounted and the probe 404s (a browser-level console
+  // error). This journey verifies the workflow toggle's placement, not terminal
+  // interaction data, so answer the probe with an empty list.
+  await page.route(/\/terminal\/interactions(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
   await page.addInitScript((apiBase: string) => {
     (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
       apiBase;
@@ -56,6 +65,33 @@ async function initPage(page: Page): Promise<void> {
   }, API_BASE);
 }
 
+/**
+ * Asserts the collapsed session and workflow toggles sit fully above the
+ * transcript (their bottom edge never crosses the transcript's top edge). The
+ * stable `.harness-chat-page__toolbar` row reserves layout space, so no toggle
+ * may overlap the conversation at any supported viewport.
+ */
+async function expectTogglesAboveTranscript(page: Page): Promise<void> {
+  const transcript = page.locator(".chat-conversation__transcript").first();
+  await transcript.waitFor({ state: "visible", timeout: 30_000 });
+  const transcriptBox = await transcript.boundingBox();
+  expect(transcriptBox, "transcript bounding box").not.toBeNull();
+
+  for (const selector of [
+    ".harness-session-panel__toggle",
+    ".harness-workflow__toggle",
+  ]) {
+    const toggle = page.locator(selector).first();
+    await expect(toggle).toBeVisible();
+    const box = await toggle.boundingBox();
+    expect(box, `${selector} bounding box`).not.toBeNull();
+    expect(
+      box!.y + box!.height,
+      `${selector} must not overlap the transcript`,
+    ).toBeLessThanOrEqual(transcriptBox!.y + 1);
+  }
+}
+
 test("session panel trajectory journey on a real mock-LLM turn", async ({
   page,
   request,
@@ -77,6 +113,9 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   page.on("pageerror", (error) => pageErrors.push(`${error.name}: ${error.message}`));
 
   await initPage(page);
+  // Desktop verification viewport: the collapsed toggles must not overlap the
+  // conversation once the toolbar row lays out.
+  await page.setViewportSize({ width: 1280, height: 800 });
   const response = await page.goto(`/chat/${sessionId}`, {
     waitUntil: "domcontentloaded",
   });
@@ -93,6 +132,10 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   const controls = await toggle.getAttribute("aria-controls");
   expect(controls, "toggle aria-controls").toBeTruthy();
+
+  // Collapsed toolbar toggles reserve their own row and never cover the
+  // transcript at the desktop viewport.
+  await expectTogglesAboveTranscript(page);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -167,8 +210,10 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).toBeFocused();
 
-  // Responsive at a narrow viewport: reopening keeps the panel on screen.
+  // Responsive at a narrow viewport: reopening keeps the panel on screen, and
+  // the collapsed toolbar toggles still never overlap the transcript.
   await page.setViewportSize({ width: 480, height: 800 });
+  await expectTogglesAboveTranscript(page);
   await toggle.click();
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();

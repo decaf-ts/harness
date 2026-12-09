@@ -47,4 +47,13 @@ export class HarnessSkillModel extends Model {
     label: "harness.skills.source.label",
   })
   source!: string;
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.skills.path.label",
+  })
+  path?: string;
+
+  @prop()
+  withAi?: boolean;
 }

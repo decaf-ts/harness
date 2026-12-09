@@ -92,26 +92,29 @@ async function openPlugins(page: Page): Promise<void> {
   });
 }
 
+// The SAA-3207 rewrite renders skill/plugin names as read-only headings
+// (`h3.harness-card__title`) and exposes stable `data-skill-name` /
+// `data-plugin-name` attributes; there is no `<input>` on a card anymore.
 async function skillNames(page: Page): Promise<string[]> {
-  const cards = skillsGrid(page).locator("article.harness-card");
+  const cards = skillsGrid(page).locator(
+    "article.harness-card--skill[data-skill-name]",
+  );
   const count = await cards.count();
   const names: string[] = [];
   for (let index = 0; index < count; index += 1) {
-    const input = cards.nth(index).locator("input").first();
-    if ((await input.count()) === 0) continue;
-    const value = (await input.inputValue()).trim();
-    if (value.length > 0) names.push(value);
+    const value = (await cards.nth(index).getAttribute("data-skill-name"))?.trim();
+    if (value && value.length > 0) names.push(value);
   }
   return names;
 }
 
 async function pluginCardIndex(page: Page, name: string): Promise<number> {
-  const cards = pluginGrid(page).locator("article.harness-card");
+  const cards = pluginGrid(page).locator("article.harness-card--plugin");
   const count = await cards.count();
   for (let index = 0; index < count; index += 1) {
-    const input = cards.nth(index).locator("input").first();
-    if ((await input.count()) === 0) continue;
-    if ((await input.inputValue()) === name) return index;
+    if ((await cards.nth(index).getAttribute("data-plugin-name")) === name) {
+      return index;
+    }
   }
   return -1;
 }
@@ -119,7 +122,7 @@ async function pluginCardIndex(page: Page, name: string): Promise<number> {
 async function pluginCard(page: Page, name: string): Promise<Locator> {
   await expect.poll(() => pluginCardIndex(page, name)).toBeGreaterThanOrEqual(0);
   const index = await pluginCardIndex(page, name);
-  return pluginGrid(page).locator("article.harness-card").nth(index);
+  return pluginGrid(page).locator("article.harness-card--plugin").nth(index);
 }
 
 test.describe("creator with-ai unlock", () => {
@@ -326,13 +329,19 @@ test.describe("creator with-ai unlock", () => {
     await expect(creatorStatus(page)).toHaveText(UNLOCKED_EN);
 
     const card = await pluginCard(page, CREATOR_PLUGIN_NAME);
-    await card.getByRole("button", { name: /Disable/i }).click();
+    const creatorSwitch = card.locator("button.harness-card__switch");
+    await expect(creatorSwitch).toHaveAttribute("aria-checked", "true");
+    await creatorSwitch.click();
 
     await expect.poll(() => api.creatorLockCalls().length).toBe(1);
     await expect(creatorStatus(page)).toHaveText(LOCKED_EN);
     await expect(creatorInput(page)).toHaveValue("");
     const disabled = await pluginCard(page, CREATOR_PLUGIN_NAME);
-    await expect(disabled.getByRole("button", { name: /Enable/i })).toBeVisible();
+    const disabledSwitch = disabled.locator("button.harness-card__switch");
+    await expect(disabledSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(disabledSwitch.locator(".harness-card__switch-label")).toHaveText(
+      "Disabled",
+    );
   });
 
   test("omits the creator card when the plugin is not installed", async ({ page }) => {

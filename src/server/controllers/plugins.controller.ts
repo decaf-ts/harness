@@ -63,7 +63,7 @@ export class PluginsController {
    */
   @Post(":id/enable")
   enable(@Param("id") id: string): Promise<PluginStatus> {
-    return this.loader.enable(id, this.context);
+    return this.loader.setEnabled(id, true, this.context);
   }
 
   /**
@@ -75,6 +75,6 @@ export class PluginsController {
    */
   @Post(":id/disable")
   disable(@Param("id") id: string): Promise<PluginStatus> {
-    return this.loader.disable(id, this.context);
+    return this.loader.setEnabled(id, false, this.context);
   }
 }

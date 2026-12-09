@@ -277,6 +277,13 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
   scripts/docs, and a skill-content restructure, so the ported backend/shared
   code surface is unchanged and bundled skill content remains at the audited
   commit.
+- Refreshed 2026-12-08 (`SAA-3220`) to `0eb27b04` (`v0.6.0-rc.3-4-g0eb27b0`):
+  the delta is bundled-skill content only — a new `no-prose` skill plus
+  `poteto-help`/`poteto-mode`/`domain-modeling`/`retro` prose edits and the
+  refreshed `skills-lock.json` — so the ported backend/shared code surface is
+  unchanged and `plugins/workflow/skills/` now mirrors `0eb27b04` (the mandated
+  `make-bot-ui` and `statechart/scripts/test` drops are preserved). The
+  backend/shared `src` audit (`SAA-1886`) is unaffected.
 - Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
@@ -805,6 +812,20 @@ archived in
   `plugins/workflow/skills/` content stays at the audited `0d26fc4c` commit, so
   refreshing it to 0.6.0-rc.2 remains the recorded audit-gated parity gap. No
   harness change.
+
+### Workflow skill-content refresh — `a8a7311f` → `0eb27b04` (SAA-3220, 2026-12-08)
+
+**Outcome: bundled-skill content only; no decaf source change.** A
+`merge origin/main` in `upstream/plugins/workflow` fast-forwarded the
+reference checkout from `a8a7311f` to `0eb27b04` (`v0.6.0-rc.3-4-g0eb27b0`)
+before the SAA-3203 delivery, which reconciled the pending skill-content gap
+noted above. The differential is confined to the bundled-skill surface: a new
+`no-prose` skill, prose edits in `poteto-help`, `poteto-mode/playbooks/eval.md`,
+`domain-modeling`, and `retro`, and the refreshed `skills-lock.json`. The
+audited backend/shared `src` capability surface (`SAA-1886`) is unchanged, and
+the mandated `make-bot-ui` and `statechart/scripts/test` drops are preserved.
+`plugins/workflow/skills/` was reconciled to the new pin and the bundled-skill
+completeness baseline moved 68 → 69. No file under `upstream/**` was modified.
 
 ### deepseek `2e39e704` → `841f76d3` (0.2.2 → 0.2.3-alpha.3)
 

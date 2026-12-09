@@ -1,17 +1,10 @@
 :host {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  display: block;
-  width: 0;
-  z-index: 40;
-  pointer-events: none;
+  display: inline-flex;
+  flex: none;
 }
 
 .harness-session-panel__anchor {
-  position: absolute;
-  top: 10px;
-  inset-inline-end: 16px;
+  display: inline-flex;
   pointer-events: auto;
 }
 
@@ -72,6 +65,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   width: min(360px, 92vw);
@@ -201,12 +195,13 @@
   color: var(--dsw-alias-label-primary);
 }
 
-@media (max-width: 640px) {
-  :host {
-    inset-inline-start: 0;
-    width: auto;
+@media (max-width: 720px) {
+  .harness-session-panel__toggle-label {
+    display: none;
   }
+}
 
+@media (max-width: 640px) {
   .harness-session-panel {
     width: 100%;
     border-inline-start: 0;

@@ -120,8 +120,8 @@ function expectSurface(
 describe("package export map", () => {
   it("declares the thin-adapter version and dependency ranges", () => {
     expect(packageJson.version).toBe("0.3.0");
-    expect(packageJson.dependencies["@decaf-ts/integrations"]).toBe("^1.1.0");
-    expect(packageJson.dependencies["@decaf-ts/ui-decorators"]).toBe("^1.0.0");
+    expect(packageJson.dependencies["@decaf-ts/integrations"]).toBe("^1.5.1");
+    expect(packageJson.dependencies["@decaf-ts/ui-decorators"]).toBe("^1.4.0");
   });
 
   it("maps root, /shared, /testing, /backend, and /skills subpaths", () => {

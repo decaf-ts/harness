@@ -46,6 +46,12 @@ export class HarnessPluginModel extends Model {
 
   @prop()
   @uielement("ngx-decaf-crud-field", {
+    label: "harness.plugins.enabled.label",
+  })
+  enabled!: boolean;
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
     label: "harness.plugins.state.label",
   })
   state!: string;

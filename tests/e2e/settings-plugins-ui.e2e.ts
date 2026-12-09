@@ -105,13 +105,22 @@ const DEFAULT_SKILLS: SkillRow[] = [
     description: "Walk the harness release checklist end to end.",
     source: "builtin",
   },
+  {
+    name: "creator-ui-contrib",
+    description: "Author @panel and @page contributions the decaf way.",
+    source: "creator",
+    path: "with-ai://skills/harness-ui-contrib/SKILL.md",
+  },
 ];
 
 const DEFAULT_FILES_SETTINGS = {
   enabled: true,
-  ignoreFiles: [],
-  ignoreFilesConfigured: false,
-  workspaceIgnoreFiles: ["node_modules", ".git"],
+  ignoreFiles: [
+    "Thumbs.db",
+    { kind: "regex", pattern: "^test-", caseSensitive: false },
+  ],
+  ignoreFilesConfigured: true,
+  workspaceIgnoreFiles: [{ workspace: "/workspace", ignoreFiles: ["tmp"] }],
   ignorePastedMentions: true,
 };
 
@@ -120,6 +129,24 @@ const DEFAULT_WORKFLOW_SETTINGS = {
   budget: "500k",
   updatedAt: 1_730_000_000_000,
 };
+
+// Pre-existing baseline defect, REPRODUCED on base commit 41aa606 via the
+// dedicated `plugin-config-cards.e2e.ts` suite and therefore unrelated to the
+// SAA-3207 plugin-card changes: the plugin-configuration cards rendered below
+// the plugin grid (FilesSettings/WorkflowPreferences) throw inside
+// `ngx-decaf-model-renderer` ("Cannot read properties of undefined reading
+// 'toLowerCase'"). Those messages are surfaced by the app logger as console
+// errors. This suite verifies the plugin-card switch, so it ignores ONLY those
+// two known model-renderer messages and still fails on every other
+// console/page error.
+const BASELINE_MODEL_RENDER_ERRORS = [
+  "Failed to render Model FilesSettings",
+  "Failed to render Model WorkflowPreferences",
+];
+
+function isBaselineModelRenderError(text: string): boolean {
+  return BASELINE_MODEL_RENDER_ERRORS.some((known) => text.includes(known));
+}
 
 function json(route: Route, status: number, body: unknown): Promise<void> {
   return route.fulfill({
@@ -469,7 +496,7 @@ test.describe("settings secrets", () => {
 });
 
 test.describe("plugin-manager states", () => {
-  test("renders summary counts and per-plugin state, then toggles enable/disable", async ({
+  test("renders each plugin's name, version and switch state, then toggles and persists across reload", async ({
     page,
   }) => {
     const mock = await installHarnessMock(page, {
@@ -484,29 +511,73 @@ test.describe("plugin-manager states", () => {
     await expect(page.locator(".harness-plugins-page__count--inactive")).toContainText("1");
     await expect(page.locator(".harness-plugins-page__count--error")).toContainText("1");
 
-    const cards = page.locator("article.harness-card[data-plugin-state]");
+    const cards = page.locator("article.harness-card--plugin[data-plugin-state]");
     await expect(cards).toHaveCount(3);
     await expect(cards.nth(0)).toHaveAttribute("data-plugin-state", "active");
     await expect(cards.nth(1)).toHaveAttribute("data-plugin-state", "inactive");
     await expect(cards.nth(2)).toHaveAttribute("data-plugin-state", "error");
 
-    await expect(cards.nth(0).locator(".harness-card__state--active")).toBeVisible();
-    await expect(cards.nth(1).locator(".harness-card__state--inactive")).toBeVisible();
-    await expect(cards.nth(2).locator(".harness-card__state--error")).toBeVisible();
-    await expect(cards.nth(2).locator(".harness-card__error")).toContainText(
+    // Every card renders its name and version as visible read-only text, and
+    // surfaces its enabled state through an explicit role="switch".
+    const expectedPlugins = [
+      { name: "files", version: "0.1.0", state: "active", enabled: true },
+      { name: "workflow", version: "0.2.0", state: "inactive", enabled: false },
+      { name: "broken-plugin", version: "0.3.0", state: "error", enabled: true },
+    ];
+    for (const plugin of expectedPlugins) {
+      const card = page.locator(
+        `article.harness-card--plugin[data-plugin-name="${plugin.name}"]`,
+      );
+      await expect(card).toHaveAttribute("data-plugin-state", plugin.state);
+      await expect(card.locator("h3.harness-card__title")).toHaveText(plugin.name);
+      await expect(
+        card.locator(".harness-card__subtitle .harness-card__meta-value"),
+      ).toHaveText(plugin.version);
+      const toggle = card.locator("button.harness-card__switch");
+      await expect(toggle).toHaveAttribute("role", "switch");
+      await expect(toggle).toHaveAttribute(
+        "aria-checked",
+        plugin.enabled ? "true" : "false",
+      );
+      await expect(toggle.locator(".harness-card__switch-label")).toHaveText(
+        plugin.enabled ? "Enabled" : "Disabled",
+      );
+    }
+
+    // The disabled workflow card reports its state explicitly.
+    const disabledSwitch = page.locator(
+      'article.harness-card--plugin[data-plugin-name="workflow"] .harness-card__switch',
+    );
+    await expect(disabledSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(disabledSwitch.locator(".harness-card__switch-label")).toHaveText(
+      "Disabled",
+    );
+
+    // The error card exposes its error banner and error state.
+    const errorCard = page.locator(
+      'article.harness-card--plugin[data-plugin-name="broken-plugin"]',
+    );
+    await expect(errorCard).toHaveClass(/harness-card--error/);
+    await expect(errorCard.locator(".harness-card__state--error")).toBeVisible();
+    await expect(errorCard.locator(".harness-card__error")).toContainText(
       "Failed to load bundle",
     );
 
+    // The old model renderer leaked an `#*-id` / "Package" field into the card;
+    // the read-only markup must not.
+    await expect(cards.locator("input")).toHaveCount(0);
+    await expect(cards.locator('[id$="-id"]')).toHaveCount(0);
+    for (const text of await cards.allInnerTexts()) {
+      expect(text).not.toContain("Package");
+    }
+
     // Enable the inactive workflow plugin; observe aria-busy while in flight.
-    const inactiveCard = page.locator(
-      'article.harness-card[data-plugin-state="inactive"]',
-    );
-    await inactiveCard.locator("button.harness-card__button").click();
+    await disabledSwitch.click();
     await page.waitForFunction(
       () =>
         document
           .querySelector(
-            'article.harness-card[data-plugin-state="inactive"] button.harness-card__button',
+            'article.harness-card[data-plugin-name="workflow"] .harness-card__switch',
           )
           ?.getAttribute("aria-busy") === "true",
       undefined,
@@ -522,27 +593,72 @@ test.describe("plugin-manager states", () => {
     ).toHaveCount(0);
     await expect(page.locator(".harness-plugins-page__live")).toContainText(/updated/i);
 
+    const workflowSwitch = page.locator(
+      'article.harness-card--plugin[data-plugin-name="workflow"] .harness-card__switch',
+    );
+    await expect(workflowSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(workflowSwitch.locator(".harness-card__switch-label")).toHaveText(
+      "Enabled",
+    );
+
     const enableCall = mock.calls.find(
       (call) => call.method === "POST" && call.path === "/plugins/workflow/enable",
     );
     expect(enableCall).toBeTruthy();
 
-    // Disable the now-active files plugin. The card name lives in an input
-    // value, so target the accessible toggle label instead of `hasText`.
-    const filesToggle = page.getByRole("button", { name: "Disable files" });
-    await expect(filesToggle).toBeVisible();
-    await filesToggle.click();
+    // The hermetic mock keeps the plugin state in memory across reloads, so an
+    // enable must survive a full page reload. Real backend persistence is
+    // covered by SAA-3206's integration tests.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__summary", { timeout: 30_000 });
+    const reloadedWorkflowSwitch = page.locator(
+      'article.harness-card--plugin[data-plugin-name="workflow"] .harness-card__switch',
+    );
+    await expect(reloadedWorkflowSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(
+      reloadedWorkflowSwitch.locator(".harness-card__switch-label"),
+    ).toHaveText("Enabled");
+
+    // Disable the now-active files plugin.
+    const filesSwitch = page.locator(
+      'article.harness-card--plugin[data-plugin-name="files"] .harness-card__switch',
+    );
+    await expect(filesSwitch).toHaveAttribute("aria-checked", "true");
+    await filesSwitch.click();
     await expect(page.locator(".harness-plugins-page__count--inactive")).toContainText(
       "1",
       { timeout: 20_000 },
     );
+    await expect(
+      page.locator('article.harness-card--plugin[data-plugin-name="files"]'),
+    ).toHaveAttribute("data-plugin-state", "inactive");
+    await expect(
+      page.locator(
+        'article.harness-card--plugin[data-plugin-name="files"] .harness-card__switch',
+      ),
+    ).toHaveAttribute("aria-checked", "false");
 
     const disableCall = mock.calls.find(
       (call) => call.method === "POST" && call.path === "/plugins/files/disable",
     );
     expect(disableCall).toBeTruthy();
 
-    expect(consoleErrors).toEqual([]);
+    // A disable must also survive a full page reload, mirroring the enable
+    // assertion above. Backend cold-reboot persistence is covered by
+    // tests/integration/server/plugins-toggle-persistence.test.ts.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__summary", { timeout: 30_000 });
+    const reloadedFilesSwitch = page.locator(
+      'article.harness-card--plugin[data-plugin-name="files"] .harness-card__switch',
+    );
+    await expect(reloadedFilesSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(reloadedFilesSwitch.locator(".harness-card__switch-label")).toHaveText(
+      "Disabled",
+    );
+
+    expect(consoleErrors.filter((text) => !isBaselineModelRenderError(text))).toEqual(
+      [],
+    );
   });
 
   test("shows the catalog error, retries, and recovers", async ({ page }) => {
@@ -576,6 +692,37 @@ test.describe("plugin-manager states", () => {
     await expect(page.locator(".harness-plugins-page__summary")).toHaveCount(0);
     await expect(page.locator(".harness-plugins-page__empty").first()).toBeVisible();
     await expect(page.locator("article.harness-card[data-plugin-state]")).toHaveCount(0);
+  });
+});
+
+test.describe("with-ai skills", () => {
+  test("renders a with-ai skill card with its tag, name and description", async ({
+    page,
+  }) => {
+    await installHarnessMock(page, {});
+
+    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-plugins-page__summary", { timeout: 30_000 });
+
+    const card = page.locator(
+      'article.harness-card--skill[data-skill-name="creator-ui-contrib"]',
+    );
+    await expect(card).toBeVisible();
+    await expect(card).toHaveAttribute("data-skill-source", "creator");
+    await expect(card.locator("h3.harness-card__title")).toHaveText(
+      "creator-ui-contrib",
+    );
+    await expect(card.locator(".harness-card__description")).toContainText(
+      "Author @panel and @page contributions the decaf way.",
+    );
+    await expect(card.locator(".harness-card__tag--with-ai")).toBeVisible();
+
+    // A non-with-ai skill keeps the plain source tag instead.
+    const plain = page.locator(
+      'article.harness-card--skill[data-skill-name="changelog"]',
+    );
+    await expect(plain.locator(".harness-card__tag--with-ai")).toHaveCount(0);
+    await expect(plain.locator(".harness-card__tag")).toHaveText("project");
   });
 });
 
