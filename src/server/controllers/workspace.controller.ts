@@ -42,6 +42,15 @@ function optionalString(value: unknown, field: string): string | undefined {
   return requireString(value, field);
 }
 
+/**
+ * @description REST surface for runtime workspaces.
+ * @summary Mounted at `/workspaces`. Manages the workspace registry (list,
+ * create, rename, delete, select, ordering), session attachments, the
+ * filesystem directory picker, and the SSE follow stream that republishes
+ * baseline and live registry frames.
+ * @class WorkspaceController
+ * @category Workspaces
+ */
 @Controller("workspaces")
 export class WorkspaceController {
   constructor(
@@ -53,11 +62,17 @@ export class WorkspaceController {
     private readonly bus: EventBus
   ) {}
 
+  /**
+   * @description Read the workspace registry baseline snapshot.
+   */
   @Get("baseline")
   baseline() {
     return this.workspaces.baseline();
   }
 
+  /**
+   * @description SSE stream: emits the baseline, then live registry follow frames.
+   */
   @Sse("stream")
   stream(): Observable<MessageEvent> {
     return from(this.workspaces.baseline()).pipe(
@@ -77,11 +92,17 @@ export class WorkspaceController {
     );
   }
 
+  /**
+   * @description List directories available to the filesystem picker.
+   */
   @Get("picker/list")
   pickerList(@Query("path") path?: string) {
     return this.picker.list(path);
   }
 
+  /**
+   * @description Create a directory from the picker.
+   */
   @Post("picker/create")
   pickerCreate(
     @Body() body: { path?: string; name?: string } = {}
@@ -92,36 +113,57 @@ export class WorkspaceController {
     );
   }
 
+  /**
+   * @description List registered workspaces.
+   */
   @Get()
   list() {
     return this.workspaces.list();
   }
 
+  /**
+   * @description Create a workspace.
+   */
   @Post()
   create(@Body() body: WorkspaceCreateRequest = {} as WorkspaceCreateRequest) {
     return this.workspaces.create(body);
   }
 
+  /**
+   * @description Archive a session in the workspace registry.
+   */
   @Post("sessions/:sessionId/archive")
   archiveSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.archiveSession(sessionId);
   }
 
+  /**
+   * @description Unarchive a session.
+   */
   @Post("sessions/:sessionId/unarchive")
   unarchiveSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.unarchiveSession(sessionId);
   }
 
+  /**
+   * @description Pin a session to the top of its list.
+   */
   @Post("sessions/:sessionId/pin")
   pinSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.pinSession(sessionId);
   }
 
+  /**
+   * @description Unpin a session.
+   */
   @Post("sessions/:sessionId/unpin")
   unpinSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.unpinSession(sessionId);
   }
 
+  /**
+   * @description Read one workspace; 404 when unknown.
+   */
   @Get(":id")
   async get(@Param("id") id: string) {
     const workspace = await this.workspaces.get(id);
@@ -135,11 +177,17 @@ export class WorkspaceController {
     return workspace;
   }
 
+  /**
+   * @description Read the workspace's runtime status.
+   */
   @Get(":id/status")
   status(@Param("id") id: string) {
     return this.workspaces.status(id);
   }
 
+  /**
+   * @description Rename a workspace.
+   */
   @Patch(":id")
   rename(
     @Param("id") id: string,
@@ -148,6 +196,9 @@ export class WorkspaceController {
     return this.workspaces.rename(id, requireString(body?.title, "title"));
   }
 
+  /**
+   * @description Delete a workspace; 404 when unknown.
+   */
   @Delete(":id")
   async remove(@Param("id") id: string) {
     const deleted = await this.workspaces.delete(id);
@@ -161,11 +212,17 @@ export class WorkspaceController {
     return { deleted: true };
   }
 
+  /**
+   * @description Mark a workspace as the selected one.
+   */
   @Post(":id/select")
   select(@Param("id") id: string) {
     return this.workspaces.select(id);
   }
 
+  /**
+   * @description Move a workspace before another workspace.
+   */
   @Post(":id/order")
   order(
     @Param("id") id: string,
@@ -177,6 +234,9 @@ export class WorkspaceController {
     );
   }
 
+  /**
+   * @description Attach a session to a workspace.
+   */
   @Post(":id/sessions")
   attachSession(
     @Param("id") id: string,
@@ -188,6 +248,9 @@ export class WorkspaceController {
     );
   }
 
+  /**
+   * @description Detach a session from a workspace.
+   */
   @Delete(":id/sessions/:sessionId")
   detachSession(
     @Param("id") id: string,
@@ -196,6 +259,9 @@ export class WorkspaceController {
     return this.workspaces.detachSession(id, sessionId);
   }
 
+  /**
+   * @description Reorder a session within its workspace.
+   */
   @Post(":id/sessions/:sessionId/order")
   orderSession(
     @Param("id") id: string,

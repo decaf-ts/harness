@@ -17,6 +17,15 @@ function optionalInteger(value: unknown, field: string): number | undefined {
   return parsed;
 }
 
+/**
+ * @description Read-only REST surface for workspace file browsing.
+ * @summary Mounted under `/workspaces/:workspaceId/files`; lists directory
+ * entries and reads bounded text windows for the tree/preview UI. Paths are
+ * resolved and guarded by {@link WorkspaceFiles} against escaping the workspace
+ * root.
+ * @class WorkspaceFilesController
+ * @category Workspaces
+ */
 @Controller("workspaces")
 export class WorkspaceFilesController {
   constructor(
@@ -24,6 +33,9 @@ export class WorkspaceFilesController {
     private readonly files: WorkspaceFiles
   ) {}
 
+  /**
+   * @description Read a bounded text window of one workspace file.
+   */
   @Get(":workspaceId/files/read")
   read(
     @Param("workspaceId") workspaceId: string,
@@ -37,6 +49,9 @@ export class WorkspaceFilesController {
     });
   }
 
+  /**
+   * @description List workspace directory entries to a bounded depth.
+   */
   @Get(":workspaceId/files/list")
   list(
     @Param("workspaceId") workspaceId: string,
@@ -50,6 +65,9 @@ export class WorkspaceFilesController {
     );
   }
 
+  /**
+   * @description Read metadata for one workspace path.
+   */
   @Get(":workspaceId/files/meta")
   meta(
     @Param("workspaceId") workspaceId: string,

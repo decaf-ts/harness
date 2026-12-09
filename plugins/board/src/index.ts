@@ -1,0 +1,109 @@
+import "reflect-metadata";
+import type {
+  HarnessBundle,
+  HarnessBundleContext,
+  PluginContributionLike,
+} from "./contracts";
+
+/**
+ * @description Registers one contribution through the harness context.
+ * @summary Prefers the loader-provided `registerContribution` (which stamps
+ * the owning plugin id and collects the disposer) and falls back to the raw
+ * contribution registry so the plugin works under either hosting shape.
+ * @param {HarnessBundleContext} ctx - bundle context.
+ * @param {PluginContributionLike} contribution - contribution to register.
+ * @returns {void}
+ * @function contribute
+ * @memberOf module:harness-board
+ */
+export function contribute(
+  ctx: HarnessBundleContext,
+  contribution: PluginContributionLike
+): void {
+  if (typeof ctx.registerContribution === "function") {
+    ctx.effect(ctx.registerContribution(contribution));
+    return;
+  }
+  if (ctx.contributions) {
+    ctx.effect(
+      ctx.contributions.register(contribution, { pluginId: ctx.pluginId })
+    );
+    return;
+  }
+  throw new Error(
+    "board plugin: the bundle context cannot register contributions"
+  );
+}
+
+/**
+ * @description Column contributions contributed by the board plugin.
+ * @summary Ids mirror the core board column ids so the UI can bind them to the
+ * `/board` response.
+ * @const BOARD_COLUMN_CONTRIBUTIONS
+ */
+export const BOARD_COLUMN_CONTRIBUTIONS: PluginContributionLike[] = [
+  { kind: "boardColumn", id: "backlog", title: "Backlog", sourceId: "local", order: 10 },
+  { kind: "boardColumn", id: "todo", title: "To Do", sourceId: "local", order: 20 },
+  {
+    kind: "boardColumn",
+    id: "in_progress",
+    title: "In Progress",
+    sourceId: "local",
+    order: 30,
+  },
+  {
+    kind: "boardColumn",
+    id: "in_review",
+    title: "In Review",
+    sourceId: "local",
+    order: 40,
+  },
+  { kind: "boardColumn", id: "blocked", title: "Blocked", sourceId: "local", order: 50 },
+  { kind: "boardColumn", id: "done", title: "Done", sourceId: "local", order: 60 },
+];
+
+/**
+ * @description Board bundle.
+ * @summary Contributes the `/board` page, the canonical columns, and the local
+ * board source. The local source is the core task store, so this plugin never
+ * loses local tasks when external sources are disabled.
+ * @const boardBundle
+ * @type {HarnessBundle}
+ * @memberOf module:harness-board
+ */
+export const boardBundle: HarnessBundle = {
+  name: "board",
+  register(ctx: HarnessBundleContext): void {
+    contribute(ctx, {
+      kind: "page",
+      id: "board",
+      path: "/board",
+      title: "Board",
+      component: "HarnessBoardPage",
+      order: 10,
+    });
+    contribute(ctx, {
+      kind: "boardSource",
+      id: "local",
+      title: "Harness board",
+      provider: "local",
+      order: 10,
+    });
+    for (const column of BOARD_COLUMN_CONTRIBUTIONS) {
+      contribute(ctx, column);
+    }
+  },
+};
+
+/**
+ * @description Bundles exported by this package.
+ * @const bundles
+ * @type {HarnessBundle[]}
+ */
+export const bundles = [boardBundle];
+
+/**
+ * @description Default bundle export.
+ * @type {HarnessBundle}
+ */
+export default boardBundle;

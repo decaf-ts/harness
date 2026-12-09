@@ -1,0 +1,108 @@
+import "reflect-metadata";
+import { column, pk, table } from "@decaf-ts/core";
+import {
+  Model,
+  type ModelArg,
+  model,
+  required,
+} from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+
+/**
+ * @description Project visibility scope.
+ * @typedef {('private'|'team'|'public')} ProjectVisibility
+ */
+export type ProjectVisibility = "private" | "team" | "public";
+
+/**
+ * @description Persisted project.
+ * @summary A project groups the board tasks and binds an optional workspace
+ * and default git branch. `key` is the short human identifier (for example
+ * `DECAF`) used to correlate external board items.
+ * @class Project
+ * @extends Model
+ * @category Projects
+ */
+@table("harness_projects")
+@model()
+export class Project extends Model {
+  constructor(data?: ModelArg<Project>) {
+    super(data);
+  }
+
+  @pk()
+  id!: string;
+
+  @required()
+  @column()
+  name!: string;
+
+  @required()
+  @column()
+  key!: string;
+
+  @prop()
+  description?: string;
+
+  /** Linked runtime workspace id, when the project has one. */
+  @prop()
+  @column()
+  workspaceId?: string;
+
+  /** Default git branch used for this project's workspaces. */
+  @prop()
+  @column()
+  defaultBranch?: string;
+
+  @required()
+  @column()
+  visibility!: ProjectVisibility;
+
+  @prop()
+  createdAt!: number;
+
+  @prop()
+  updatedAt!: number;
+}
+
+/**
+ * @description Plain project projection returned by the API.
+ * @interface ProjectView
+ */
+export interface ProjectView {
+  id: string;
+  name: string;
+  key: string;
+  description?: string;
+  workspaceId?: string;
+  defaultBranch?: string;
+  visibility: ProjectVisibility;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * @description Request to create a project.
+ * @interface CreateProjectRequest
+ */
+export interface CreateProjectRequest {
+  name: string;
+  key: string;
+  description?: string;
+  workspaceId?: string;
+  defaultBranch?: string;
+  visibility?: ProjectVisibility;
+}
+
+/**
+ * @description Mutable project fields.
+ * @interface UpdateProjectRequest
+ */
+export interface UpdateProjectRequest {
+  name?: string;
+  key?: string;
+  description?: string;
+  workspaceId?: string;
+  defaultBranch?: string;
+  visibility?: ProjectVisibility;
+}

@@ -21,7 +21,12 @@ import {
 import { Settings } from "./models/settings.model";
 import { SkillRecord } from "./models/skill-record.model";
 import { Attachment } from "../core/attachment/models";
+import { Task, TaskDependency } from "../core/task/models";
+import { Project } from "../core/project/models";
 import { AttachmentController } from "./controllers/attachments.controller";
+import { TaskController } from "./controllers/tasks.controller";
+import { ProjectController } from "./controllers/projects.controller";
+import { BoardController } from "./controllers/board.controller";
 import { HostController } from "./host/HostController";
 import { HostShellController } from "./host/HostShellController";
 import { HostAccessGuard } from "./host/access";
@@ -50,6 +55,9 @@ export const HARNESS_SERVER_MODELS = [
   Settings,
   SkillRecord,
   Attachment,
+  Task,
+  TaskDependency,
+  Project,
 ] as const;
 
 /**
@@ -94,6 +102,9 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     WorkspaceController,
     WorkspaceFilesController,
     AttachmentController,
+    TaskController,
+    ProjectController,
+    BoardController,
     HostController,
     HostShellController,
   ];

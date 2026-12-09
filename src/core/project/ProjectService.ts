@@ -1,0 +1,245 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  ModelService,
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import { HarnessError } from "../errors";
+import { TaskError } from "../task/errors";
+import {
+  Project,
+  type CreateProjectRequest,
+  type ProjectView,
+  type ProjectVisibility,
+  type UpdateProjectRequest,
+} from "./models";
+
+const VISIBILITIES: readonly ProjectVisibility[] = [
+  "private",
+  "team",
+  "public",
+];
+
+function text(value: unknown, field: string, max: number): string {
+  if (typeof value !== "string" || !value.trim().length) {
+    throw new TaskError(`${field} must be a non-empty string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) {
+    throw new TaskError(`${field} must be at most ${max} characters`);
+  }
+  return trimmed;
+}
+
+function optionalText(
+  value: unknown,
+  field: string,
+  max: number
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new TaskError(`${field} must be a string`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return undefined;
+  if (trimmed.length > max) {
+    throw new TaskError(`${field} must be at most ${max} characters`);
+  }
+  return trimmed;
+}
+
+function visibility(value: unknown): ProjectVisibility {
+  if (value === undefined) return "team";
+  if (
+    typeof value !== "string" ||
+    !VISIBILITIES.includes(value as ProjectVisibility)
+  ) {
+    throw new TaskError(
+      `visibility must be one of ${VISIBILITIES.join(", ")}; received "${String(
+        value
+      )}"`
+    );
+  }
+  return value as ProjectVisibility;
+}
+
+/**
+ * @description Project domain service.
+ * @summary CRUD over `harness_projects`. Project `key` is unique (case
+ * insensitive) so external board sources can be correlated reliably.
+ * @class ProjectService
+ * @extends Service
+ * @category Projects
+ * @example
+ * ```typescript
+ * import { Service } from "@decaf-ts/core";
+ * import type { ProjectService } from "@decaf-ts/harness";
+ *
+ * const projects = Service.get<ProjectService>("harness-projects");
+ * const project = await projects.create({ name: "Decaf", key: "DECAF" });
+ * ```
+ */
+@service("harness-projects")
+export class ProjectService extends Service {
+  private persistence?: ModelService<Project>;
+
+  constructor() {
+    super();
+  }
+
+  private repo(): ModelService<Project> {
+    if (!this.persistence) {
+      this.persistence = ModelService.forModel<Project, ModelService<Project>>(
+        Project
+      );
+    }
+    return this.persistence;
+  }
+
+  /**
+   * @description List projects.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView[]>} projects sorted by name.
+   */
+  async list(...args: MaybeContextualArg<any>): Promise<ProjectView[]> {
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    return rows
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((row) => this.view(row));
+  }
+
+  /**
+   * @description Read one project.
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the project.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async get(id: string, ...args: MaybeContextualArg<any>): Promise<ProjectView> {
+    return this.view(await this.row(id, ...args));
+  }
+
+  /**
+   * @description Create a project.
+   * @param {CreateProjectRequest} request - project fields.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the created project.
+   */
+  async create(
+    request: CreateProjectRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    if (!request || typeof request !== "object") {
+      throw new TaskError("A project create request is required");
+    }
+    const key = text(request.key, "key", 40).toUpperCase();
+    await this.assertKeyFree(key, undefined, ...args);
+    const now = Date.now();
+    const row = new Project({
+      id: randomUUID(),
+      name: text(request.name, "name", 160),
+      key,
+      description: optionalText(request.description, "description", 5000),
+      workspaceId: optionalText(request.workspaceId, "workspaceId", 120),
+      defaultBranch: optionalText(request.defaultBranch, "defaultBranch", 240),
+      visibility: visibility(request.visibility),
+      createdAt: now,
+      updatedAt: now,
+    });
+    return this.view(await this.repo().create(row, ...args));
+  }
+
+  /**
+   * @description Patch a project.
+   * @param {string} id - project id.
+   * @param {UpdateProjectRequest} patch - fields to change.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the updated project.
+   */
+  async update(
+    id: string,
+    patch: UpdateProjectRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    const current = await this.row(id, ...args);
+    const key =
+      patch.key === undefined ? current.key : text(patch.key, "key", 40).toUpperCase();
+    if (key !== current.key) await this.assertKeyFree(key, current.id, ...args);
+    const next = new Project({
+      ...current,
+      name:
+        patch.name === undefined
+          ? current.name
+          : text(patch.name, "name", 160),
+      key,
+      description:
+        patch.description === undefined
+          ? current.description
+          : optionalText(patch.description, "description", 5000),
+      workspaceId:
+        patch.workspaceId === undefined
+          ? current.workspaceId
+          : optionalText(patch.workspaceId, "workspaceId", 120),
+      defaultBranch:
+        patch.defaultBranch === undefined
+          ? current.defaultBranch
+          : optionalText(patch.defaultBranch, "defaultBranch", 240),
+      visibility:
+        patch.visibility === undefined
+          ? current.visibility
+          : visibility(patch.visibility),
+      updatedAt: Date.now(),
+    });
+    return this.view(await this.repo().update(next, ...args));
+  }
+
+  private async assertKeyFree(
+    key: string,
+    ignoreId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    const clash = rows.find(
+      (row) => row.key.toUpperCase() === key && row.id !== ignoreId
+    );
+    if (clash) {
+      throw new TaskError(
+        `Project key "${key}" is already used by "${clash.name}"`,
+        409
+      );
+    }
+  }
+
+  private async row(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Project> {
+    const key = optionalText(id, "projectId", 120);
+    if (!key) throw new TaskError("A project id is required", 404);
+    try {
+      return await this.repo().read(key, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        throw new TaskError(`Project "${key}" was not found`, 404);
+      }
+      throw error instanceof HarnessError ? error : new TaskError(error);
+    }
+  }
+
+  private view(row: Project): ProjectView {
+    return {
+      id: row.id,
+      name: row.name,
+      key: row.key,
+      description: row.description,
+      workspaceId: row.workspaceId,
+      defaultBranch: row.defaultBranch,
+      visibility: row.visibility,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+}

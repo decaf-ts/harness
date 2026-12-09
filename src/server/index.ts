@@ -13,3 +13,6 @@ export * from "./controllers/settings.controller";
 export * from "./controllers/skills.controller";
 export * from "./controllers/plugins.controller";
 export * from "./controllers/events.controller";
+export * from "./controllers/tasks.controller";
+export * from "./controllers/projects.controller";
+export * from "./controllers/board.controller";

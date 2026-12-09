@@ -1,0 +1,76 @@
+import "reflect-metadata";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Service } from "@decaf-ts/core";
+import { BoardService } from "../../core/board/BoardService";
+import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
+import { TaskService } from "../../core/task/TaskService";
+
+function board(): BoardService {
+  return Service.get<BoardService>("harness-board");
+}
+
+function sources(): BoardSourceRegistry {
+  return Service.get<BoardSourceRegistry>("harness-board-sources");
+}
+
+function tasks(): TaskService {
+  return Service.get<TaskService>("harness-tasks");
+}
+
+/**
+ * @description REST surface for the board and task graph.
+ * @summary Mounted at `/board` (aggregate columns + sources + intake) and
+ * `/graph` (task DAG projection + cycle validation). Intake for `jira` and
+ * `github` exists only while the corresponding board-source plugin is enabled,
+ * because the plugin owns the {@link BoardSourceRegistry} registration.
+ * @class BoardController
+ * @category Board
+ */
+@Controller()
+export class BoardController {
+  constructor(private readonly context: DecafRequestContext) {}
+
+  /**
+   * @description Aggregate board view for the optional project.
+   */
+  @Get("board")
+  view(@Query("projectId") projectId?: string) {
+    return board().view({ projectId }, this.context);
+  }
+
+  /**
+   * @description List registered board sources as public descriptors.
+   */
+  @Get("board/sources")
+  listSources() {
+    return sources().list();
+  }
+
+  /**
+   * @description Pull external items from one board source and upsert them by `(source, externalId)`.
+   */
+  @Post("board/intake/:sourceId")
+  intake(@Param("sourceId") sourceId: string) {
+    return board().intake(sourceId, this.context);
+  }
+
+  /**
+   * @description Project the task DAG for the optional project.
+   */
+  @Get("graph")
+  graph(@Query("projectId") projectId?: string) {
+    return tasks().graph({ projectId }, this.context);
+  }
+
+  /**
+   * @description Validate a proposed directed edge set for cycles.
+   */
+  @Post("graph/validate")
+  validate(@Body() body: { edges?: Array<{ from?: string; to?: string }> }) {
+    const edges = (body?.edges ?? [])
+      .filter((edge) => edge && edge.from && edge.to)
+      .map((edge) => ({ from: String(edge.from), to: String(edge.to) }));
+    return tasks().validateEdges(edges);
+  }
+}

@@ -1,0 +1,64 @@
+import "reflect-metadata";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from "@nestjs/common";
+import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Service } from "@decaf-ts/core";
+import { ProjectService } from "../../core/project/ProjectService";
+import type {
+  CreateProjectRequest,
+  UpdateProjectRequest,
+} from "../../core/project/models";
+
+function projects(): ProjectService {
+  return Service.get<ProjectService>("harness-projects");
+}
+
+/**
+ * @description REST surface for projects.
+ * @summary Mounted at `/projects`; projects group board tasks and bind an
+ * optional workspace and default branch.
+ * @class ProjectController
+ * @category Projects
+ */
+@Controller("projects")
+export class ProjectController {
+  constructor(private readonly context: DecafRequestContext) {}
+
+  /**
+   * @description List projects sorted by name.
+   */
+  @Get()
+  list() {
+    return projects().list(this.context);
+  }
+
+  /**
+   * @description Create a project.
+   */
+  @Post()
+  create(@Body() body: CreateProjectRequest) {
+    return projects().create(body, this.context);
+  }
+
+  /**
+   * @description Read one project.
+   */
+  @Get(":id")
+  get(@Param("id") id: string) {
+    return projects().get(id, this.context);
+  }
+
+  /**
+   * @description Update a project's mutable fields.
+   */
+  @Patch(":id")
+  update(@Param("id") id: string, @Body() body: UpdateProjectRequest) {
+    return projects().update(id, body ?? {}, this.context);
+  }
+}

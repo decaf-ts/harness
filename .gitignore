@@ -35,5 +35,8 @@
 /.ua
 # temporary bundles written by plugin loader tests
 .*.harness-*.mjs
+# built plugin artifacts are produced by `npm run build:plugins`
+/plugins/*/lib
+/plugins/*/dist
 .apiKey
 .provider
