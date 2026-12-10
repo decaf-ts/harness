@@ -333,7 +333,7 @@ export class ChatPage implements OnInit {
 
   private async detectFilesSurface(): Promise<void> {
     try {
-      await this.api.filesSettings();
+      await this.api.filesSettings({ quiet: true });
       this.filesSurface.set(true);
     } catch {
       this.filesSurface.set(false);

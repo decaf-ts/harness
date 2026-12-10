@@ -635,9 +635,22 @@ export class HarnessApiClient {
     return this.request<HarnessSkillSummary[]>("GET", "/skills");
   }
 
-  /** Read the resolved files plugin settings. */
-  async filesSettings(): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>("GET", "/files/settings");
+  /**
+   * Read the resolved files plugin settings.
+   *
+   * The route belongs to the optional files plugin, so callers that only probe
+   * whether the surface is mounted can pass `quiet` to keep the expected 404
+   * out of the application log.
+   */
+  async filesSettings(
+    options: { quiet?: boolean } = {},
+  ): Promise<HarnessFilesSettings> {
+    return this.request<HarnessFilesSettings>(
+      "GET",
+      "/files/settings",
+      undefined,
+      options,
+    );
   }
 
   /** Upload one attachment and return its owner-scoped projection. */
@@ -1092,6 +1105,7 @@ export class HarnessApiClient {
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
+    options: { quiet?: boolean } = {},
   ): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     try {
@@ -1108,7 +1122,9 @@ export class HarnessApiClient {
       }
       return await firstValueFrom(this.http.post<T>(url, body ?? {}));
     } catch (error) {
-      this.log.error(`Harness REST ${method} ${path} failed`, asError(error));
+      if (!options.quiet) {
+        this.log.error(`Harness REST ${method} ${path} failed`, asError(error));
+      }
       throw this.mapError(error, `Harness REST ${method} ${path} failed`);
     }
   }

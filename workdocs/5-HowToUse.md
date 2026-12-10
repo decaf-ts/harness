@@ -297,8 +297,18 @@ The client talks to the harness server over REST + SSE. Its API base URL default
 Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
 
 ```bash
+# both processes (server + Angular dev server)
+npm run start
+```
+
+`npm run start` checks that the installed `@decaf-ts` libraries are real npm
+packages with a single physical copy (`npm run check:deps`) and sets the dev
+CORS allowlist to `http://127.0.0.1:4210,http://localhost:4210`; override
+`HARNESS__CORS__ORIGINS` to change it. To run the processes separately:
+
+```bash
 # terminal 1 — harness server
-node server.mjs
+HARNESS__CORS__ORIGINS=http://127.0.0.1:4210 node server.mjs
 
 # terminal 2 — client dev server
 cd src/client
