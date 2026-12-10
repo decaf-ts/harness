@@ -1,11 +1,14 @@
-import type { AgentChatToolPartStatus } from "../../../../../for-angular/src/agent/types";
+// The published `@decaf-ts/for-angular/agent` bundle pulls the full Angular +
+// Ionic runtime (and two decaf metadata registries) into a plain ts-jest run,
+// so the pure module is pinned from the committed fixture instead.
+import type { AgentChatToolPartStatus } from "../../../fixtures/for-angular/agent/types";
 import {
   firstLine,
   resolveSkillInstructions,
   resolveSkillName,
   resolveSkillRowView,
   resolveSkillState,
-} from "../../../../../for-angular/src/agent/components/chat-skill-row/skill-row.model";
+} from "../../../fixtures/for-angular/agent/components/chat-skill-row/skill-row.model";
 
 const SKILL = "skill";
 

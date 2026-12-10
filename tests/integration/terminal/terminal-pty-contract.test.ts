@@ -6,7 +6,7 @@
  * -> monotonic snapshot, resize -> state, close -> exited state, plus owner
  * isolation. No transport is mocked.
  */
-import { PtyError } from "../../../../integrations/src/pty";
+import { PtyError } from "@decaf-ts/integrations";
 import { createTerminalPty, describePosix, pollUntil } from "./support";
 
 jest.setTimeout(30_000);

@@ -1,21 +1,22 @@
+import "@angular/compiler";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   isKnownNodeType,
   parseGenuiSpec,
   splitGenuiFences,
-} from "../../../../../for-angular/src/gen-ui/fence";
-import { GENUI_NATIVE_TYPES } from "../../../../../for-angular/src/gen-ui/schema";
-import { repairSchedule } from "../../../../../for-angular/src/gen-ui/schedule-data";
-import type { GenuiNode } from "../../../../../for-angular/src/gen-ui/types";
+} from "@decaf-ts/for-angular/gen-ui";
+import { GENUI_NATIVE_TYPES } from "@decaf-ts/for-angular/gen-ui";
+import { repairSchedule } from "@decaf-ts/for-angular/gen-ui";
+import type { GenuiNode } from "@decaf-ts/for-angular/gen-ui";
 
-const REPO_ROOT = resolve(__dirname, "../../../../../");
+const FIXTURE_ROOT = resolve(__dirname, "../../../fixtures");
 
 function readRepo(relative: string): string {
-  return readFileSync(resolve(REPO_ROOT, relative), "utf8").replace(/\s+/g, " ");
+  return readFileSync(resolve(FIXTURE_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
-const NODE_TEMPLATE = readRepo("for-angular/src/gen-ui/components/genui-node/genui-node.component.html");
+const NODE_TEMPLATE = readRepo("for-angular/gen-ui/components/genui-node/genui-node.component.html");
 const NODE_CASES = new Set(
   [...NODE_TEMPLATE.matchAll(/@case \("([a-z0-9-]+)"\)/g)].map((match) => match[1] as string),
 );
@@ -110,13 +111,13 @@ describe("genui-node renderer mapping", () => {
   });
 
   it("declares the renderer components with their expected selectors", () => {
-    expect(readRepo("for-angular/src/gen-ui/components/renderers/genui-schedule.component.ts")).toContain(
+    expect(readRepo("for-angular/gen-ui/components/renderers/genui-schedule.component.ts")).toContain(
       'selector: "ngx-decaf-genui-schedule"',
     );
-    expect(readRepo("for-angular/src/gen-ui/components/renderers/genui-gantt.component.ts")).toContain(
+    expect(readRepo("for-angular/gen-ui/components/renderers/genui-gantt.component.ts")).toContain(
       'selector: "ngx-decaf-genui-gantt"',
     );
-    expect(readRepo("for-angular/src/gen-ui/components/renderers/genui-social-post.component.ts")).toContain(
+    expect(readRepo("for-angular/gen-ui/components/renderers/genui-social-post.component.ts")).toContain(
       'selector: "ngx-decaf-genui-social-post"',
     );
   });

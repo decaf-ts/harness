@@ -7,18 +7,18 @@ import { resolve } from "node:path";
 // logic lives in the pure `skill-row.model` and `reference-tokens` modules
 // (covered directly elsewhere in this folder); here we pin the *real* templates
 // and component wiring so renderer drift is caught deterministically.
-const REPO_ROOT = resolve(__dirname, "../../../../../");
+const FIXTURE_ROOT = resolve(__dirname, "../../../fixtures");
 const HARNESS_ROOT = resolve(__dirname, "../../../../");
 
 function readRepo(relative: string): string {
-  return readFileSync(resolve(REPO_ROOT, relative), "utf8").replace(/\s+/g, " ");
+  return readFileSync(resolve(FIXTURE_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
 function readHarness(relative: string): string {
   return readFileSync(resolve(HARNESS_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
-const AGENT = "for-angular/src/agent/components";
+const AGENT = "for-angular/agent/components";
 
 describe("chat-message template contract", () => {
   const html = readRepo(`${AGENT}/chat-message/chat-message.component.html`);

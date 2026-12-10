@@ -7,7 +7,7 @@
  * (spawn/write/read/screen/signal/resize/kill/list) is reachable through the
  * owner-scoped terminal service.
  */
-import { PtyError } from "../../../../integrations/src/pty";
+import { PtyError } from "@decaf-ts/integrations";
 import { createTerminalPty, describePosix, pollUntil } from "../../integration/terminal/support";
 
 jest.setTimeout(30_000);

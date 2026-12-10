@@ -17,7 +17,7 @@ import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import {
   JobRegistry,
   createCommandSpec,
-} from "../../../../integrations/src/jobs";
+} from "@decaf-ts/integrations";
 
 const OUTPUT_SCRIPT =
   "console.log('first'); setTimeout(() => console.log('second'), 150)";

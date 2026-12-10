@@ -15,7 +15,7 @@ import { TerminalPtyService } from "../../../plugins/terminal/src/backend/pty/Te
 import {
   PtySessionService,
   createShellPtyBackend,
-} from "../../../../integrations/src/pty";
+} from "@decaf-ts/integrations";
 
 export const POSIX = process.platform !== "win32";
 export const describePosix = POSIX ? describe : describe.skip;

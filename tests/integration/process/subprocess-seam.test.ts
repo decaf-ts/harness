@@ -1,4 +1,4 @@
-import { ProcessManager } from "../../../../integrations/src/process";
+import { ProcessManager } from "@decaf-ts/integrations";
 import { SubprocessService } from "../../../src/core/tools/SubprocessService";
 import { Tool } from "../../../src/core/tools/Tool";
 import type { ToolExecutionContext, ToolOutput } from "../../../src/core/tools/Tool";

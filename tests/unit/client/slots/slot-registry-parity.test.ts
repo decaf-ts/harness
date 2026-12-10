@@ -1,8 +1,9 @@
+import "@angular/compiler";
 import {
   SLOT_ROOT,
   SlotRegistry,
   normalizeSlotTheme,
-} from "../../../../../for-angular/src/slots/registry";
+} from "@decaf-ts/for-angular/slots";
 import {
   SLOT_SCOPE_ATTRIBUTE,
   SLOT_THEME_ATTRIBUTE,
@@ -10,7 +11,7 @@ import {
   slotThemesMatch,
   slotThemeScope,
   slotThemeToken,
-} from "../../../../../for-angular/src/slots/theme";
+} from "@decaf-ts/for-angular/slots";
 
 function disposeAll(disposers: Array<() => void>): void {
   for (const dispose of disposers) dispose();

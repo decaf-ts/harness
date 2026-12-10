@@ -1,20 +1,22 @@
 import "reflect-metadata";
-// Import the decorators through for-angular's dependency resolution so the
-// Model/metadata instances are the exact ones `field-projection.ts` reads.
+// The published `@decaf-ts/for-angular/primitives` bundle is ESM-only while
+// ts-jest compiles this file to CommonJS, so the decorators and the projection
+// code would use two separate decaf metadata registries. Pin the pure module
+// from the committed fixture so it shares the harness's CJS decorator registry.
 import {
   Model,
   model,
   type ModelArg,
-} from "../../../../../for-angular/node_modules/@decaf-ts/decorator-validation";
+} from "@decaf-ts/decorator-validation";
 import {
   hidden,
   uielement,
   uimodel,
-} from "../../../../../for-angular/node_modules/@decaf-ts/ui-decorators";
+} from "@decaf-ts/ui-decorators";
 import {
   projectDecoratedModel,
   resolveDecoratedModelHeading,
-} from "../../../../../for-angular/src/primitives/field-projection";
+} from "../../../fixtures/for-angular/primitives/field-projection";
 
 @uimodel("test-surface", { title: "Runtime Panel" })
 @model()

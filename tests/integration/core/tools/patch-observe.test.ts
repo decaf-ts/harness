@@ -11,7 +11,7 @@ import {
 import {
   applyPatchFile,
   parsePatch,
-} from "../../../../../integrations/src/fs/patch";
+} from "@decaf-ts/integrations";
 
 function structured(lines: string[]): string {
   return [...lines, ""].join("\n");

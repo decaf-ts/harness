@@ -58,16 +58,16 @@ import {
 } from "../../../src/core/tools/builtin/lsp.tool";
 import { WebSearchTool } from "../../../src/core/tools/builtin/web-search.tool";
 import type { WebServiceLike } from "../../../src/core/tools/builtin/web-fetch.tool";
-import { McpManager } from "../../../../integrations/src/mcp";
+import { McpManager } from "@decaf-ts/integrations";
 import {
   LspService,
   LspStdioProvider,
-} from "../../../../integrations/src/lsp";
+} from "@decaf-ts/integrations";
 import {
   WebService,
   type WebSearchProvider,
-} from "../../../../integrations/src/web";
-import { CredentialResolver } from "../../../../integrations/src/secrets";
+} from "@decaf-ts/integrations";
+import { CredentialResolver } from "@decaf-ts/integrations";
 
 /** Stable id for the scripted scenario; recorded in every transcript. */
 export const DELEGATION_PARITY_SCENARIO = "delegation-integrations-parity-v1";

@@ -13,7 +13,7 @@ import {
 import {
   LspService,
   LspStdioProvider,
-} from "../../../../../integrations/src/lsp";
+} from "@decaf-ts/integrations";
 
 const FIXTURE = join(__dirname, "fixtures", "lsp-server.cjs");
 

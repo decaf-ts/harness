@@ -17,6 +17,8 @@
 // (testing `HarnessError#code`) and removed the alias, so these are now plain
 // passing tests rather than `test.fail` guards.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   installExtensionsApi,
@@ -532,9 +534,18 @@ test.describe("plugins page tab composability", () => {
 // ticket scopes it.
 // ---------------------------------------------------------------------------
 
-const AXE_SCRIPT =
-  process.env["HARNESS_AXE_SCRIPT"] ??
-  "/workspaces/decaf-ts/for-angular/node_modules/axe-core/axe.min.js";
+/** Resolve the axe-core bundle: env override, then the local harness install, then the sibling for-angular install. */
+function resolveAxeScript(): string {
+  const override = process.env["HARNESS_AXE_SCRIPT"];
+  if (override) return override;
+  const candidates = [
+    join(process.cwd(), "node_modules", "axe-core", "axe.min.js"),
+    join(process.cwd(), "..", "for-angular", "node_modules", "axe-core", "axe.min.js"),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
+}
+
+const AXE_SCRIPT = resolveAxeScript();
 
 const A11Y_TAGS = [
   "wcag2a",

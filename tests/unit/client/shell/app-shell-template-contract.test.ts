@@ -13,14 +13,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const HARNESS_ROOT = resolve(__dirname, "../../../../");
-const REPO_ROOT = resolve(HARNESS_ROOT, "../");
+const FIXTURE_ROOT = resolve(HARNESS_ROOT, "tests/fixtures");
 
 function read(relative: string): string {
   return readFileSync(resolve(HARNESS_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
 function readRepo(relative: string): string {
-  return readFileSync(resolve(REPO_ROOT, relative), "utf8").replace(/\s+/g, " ");
+  return readFileSync(resolve(FIXTURE_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
 function tags(html: string, name: string): string[] {
@@ -30,7 +30,7 @@ function tags(html: string, name: string): string[] {
 const TEMPLATE = "src/client/app/shell/app-shell.component.html";
 const STYLES = "src/client/app/shell/app-shell.component.scss";
 const PALETTE =
-  "for-angular/src/harness-ui/command-palette/harness-command-palette.component.ts";
+  "for-angular/harness-ui/command-palette/harness-command-palette.component.ts";
 
 describe("app shell responsive bottom nav template", () => {
   const html = read(TEMPLATE);

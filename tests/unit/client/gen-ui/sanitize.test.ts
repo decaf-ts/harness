@@ -1,12 +1,13 @@
 /**
  * @jest-environment ./tests/unit/client/core/script-realm/jsdom.environment.cjs
  */
+import "@angular/compiler";
 import {
   safeHref,
   safeMediaSrc,
   sanitizeEChartOption,
   sanitizeSvg,
-} from "../../../../../for-angular/src/gen-ui/sanitize";
+} from "@decaf-ts/for-angular/gen-ui";
 
 function parseSvgDocument(markup: string): Document {
   return new DOMParser().parseFromString(markup, "image/svg+xml");

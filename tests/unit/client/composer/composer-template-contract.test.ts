@@ -15,14 +15,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const HARNESS_ROOT = resolve(__dirname, "../../../../");
-const REPO_ROOT = resolve(HARNESS_ROOT, "../");
+const FIXTURE_ROOT = resolve(HARNESS_ROOT, "tests/fixtures");
 
 function read(relative: string): string {
   return readFileSync(resolve(HARNESS_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
 function readRepo(relative: string): string {
-  return readFileSync(resolve(REPO_ROOT, relative), "utf8").replace(/\s+/g, " ");
+  return readFileSync(resolve(FIXTURE_ROOT, relative), "utf8").replace(/\s+/g, " ");
 }
 
 function tags(html: string, name: string): string[] {
@@ -32,7 +32,7 @@ function tags(html: string, name: string): string[] {
 const COMPOSER = "src/client/app/pages/chat/composer/composer-attachments.component.html";
 const DELIVERABLES = "src/client/app/pages/chat/composer/deliverable-list.component.html";
 const ATTACHMENT_INPUT =
-  "for-angular/src/agent/components/chat-attachment-input/chat-attachment-input.component.html";
+  "for-angular/agent/components/chat-attachment-input/chat-attachment-input.component.html";
 
 describe("composer attachments a11y contract", () => {
   const html = read(COMPOSER);

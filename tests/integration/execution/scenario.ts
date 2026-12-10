@@ -67,13 +67,13 @@ import {
   type SandboxPolicyRecord,
   type SandboxProviderLike,
 } from "../../../src/core/tools/SandboxPolicy";
-import { RipgrepSearch } from "../../../../integrations/src/fs/search";
-import { applyPatchFile, parsePatch } from "../../../../integrations/src/fs/patch";
-import { JobRegistry, createCommandSpec } from "../../../../integrations/src/jobs";
+import { RipgrepSearch } from "@decaf-ts/integrations";
+import { applyPatchFile, parsePatch } from "@decaf-ts/integrations";
+import { JobRegistry, createCommandSpec } from "@decaf-ts/integrations";
 import {
   PtySessionService,
   createShellPtyBackend,
-} from "../../../../integrations/src/pty";
+} from "@decaf-ts/integrations";
 
 /** Stable id for the scripted scenario; recorded in every transcript. */
 export const EXECUTION_PARITY_SCENARIO = "execution-isolation-parity-v1";

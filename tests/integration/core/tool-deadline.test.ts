@@ -22,7 +22,7 @@ import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
 import type { SessionEvent } from "../../../src/core/session/models";
-import * as timeoutPrimitive from "../../../../integrations/src/timeout";
+import * as timeoutPrimitive from "@decaf-ts/integrations";
 import {
   ProbeTool,
   installReporter,

@@ -1,3 +1,4 @@
+import "@angular/compiler";
 import {
   LINKEDIN_FOLD,
   LINKEDIN_POST_LIMIT,
@@ -10,7 +11,7 @@ import {
   normalizeXText,
   xCharStatus,
   xDisplayUrl,
-} from "../../../../../for-angular/src/gen-ui/social-text";
+} from "@decaf-ts/for-angular/gen-ui";
 
 describe("X weighted counting", () => {
   it("uses the official twitter-text v3 weights and limits", () => {

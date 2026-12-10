@@ -1,3 +1,4 @@
+import "@angular/compiler";
 import {
   detectTimeScale,
   formatCompactDuration,
@@ -12,11 +13,11 @@ import {
   safeScheduleColor,
   scheduleMinutes,
   validateSchedule,
-} from "../../../../../for-angular/src/gen-ui/schedule-data";
+} from "@decaf-ts/for-angular/gen-ui";
 import type {
   GenuiGantt,
   GenuiSchedule,
-} from "../../../../../for-angular/src/gen-ui/types";
+} from "@decaf-ts/for-angular/gen-ui";
 
 describe("detectTimeScale", () => {
   it("detects clock, date and datetime scales", () => {

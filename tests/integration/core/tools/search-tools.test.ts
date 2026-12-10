@@ -9,7 +9,7 @@ import { GlobTool } from "../../../../src/core/tools/builtin/glob.tool";
 import { GrepTool } from "../../../../src/core/tools/builtin/grep.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
 import { HarnessError } from "../../../../src/core/errors";
-import { RipgrepSearch } from "../../../../../integrations/src/fs/search";
+import { RipgrepSearch } from "@decaf-ts/integrations";
 
 interface SearchCaps {
   maxResults?: number;

@@ -23,8 +23,8 @@ import {
   type ToolDeadlinePolicy,
 } from "../../../../src/core/tools/pipeline";
 import { SubprocessService } from "../../../../src/core/tools/SubprocessService";
-import { ProcessManager } from "../../../../../integrations/src/process";
-import * as timeoutPrimitive from "../../../../../integrations/src/timeout";
+import { ProcessManager } from "@decaf-ts/integrations";
+import * as timeoutPrimitive from "@decaf-ts/integrations";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   installReporter,
