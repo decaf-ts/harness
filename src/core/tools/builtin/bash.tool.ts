@@ -56,10 +56,15 @@ const BASH_PARAMETERS: JsonSchema = {
   },
 };
 
+/** Parsed tail of the persistent shell scrollback for one command. */
 interface CapturedOutput {
+  /** Command output with the leading/trailing marker frames stripped. */
   text: string;
+  /** Whether the start marker was not found, so `text` may be a partial tail. */
   incomplete: boolean;
+  /** Exit code reported by the completion marker, when the command finished. */
   exitCode?: number;
+  /** Working directory reported by the completion marker, when present. */
   cwd?: string;
 }
 
@@ -259,7 +264,11 @@ export class PersistentBashTool extends Tool {
    * @summary On first use the shell argv is confined through the configured
    * sandbox resolver *before* the process starts; a resolver without
    * `confine` fails closed with `SANDBOX_UNAVAILABLE` instead of running an
-   * unconfined shell. Subsequent calls reuse the same confined session.
+   * unconfined shell. Subsequent calls reuse the same confined session. A
+   * timeout interrupt abandons that session (the signal targets the whole
+   * process group); the next call re-establishes a fresh shell and restores the
+   * retained cwd and exported environment, so a late interrupt cannot land on
+   * the next command.
    * @param {Record<string, any>} args - the `bash_persistent` action arguments.
    * @param {ToolExecutionContext} context - the calling tool context.
    * @return {Promise<ToolOutput>} the command output and metadata.
@@ -280,13 +289,15 @@ export class PersistentBashTool extends Tool {
     const owner = context.sessionId;
     const descriptor = this.descriptor();
     const cwd = await this.resolveCwd(context, undefined);
-    const session = await this.ensureSession(owner, cwd, context);
     const marker = shellMarkers("HARNESS_BASH");
     const startedAt = Date.now();
-    await this.pty.write(
+    let session = await this.ensureSession(owner, cwd, context);
+    session = await this.writeCommand(
       owner,
-      session.sessionId,
-      `${buildShellCommand(descriptor, command, marker)}\n`
+      session,
+      `${buildShellCommand(descriptor, command, marker)}\n`,
+      cwd,
+      context
     );
 
     let snapshot = "";
@@ -327,6 +338,15 @@ export class PersistentBashTool extends Tool {
         .then((sessions) =>
           sessions.find((item) => item.sessionId === session.sessionId)
         );
+      // An interrupt targets the whole shell process group, so the shell may
+      // exit (or be about to exit) while the signal is still being processed.
+      // Abandon this session up front: the next call spawns a fresh shell and
+      // restores the retained cwd/exported environment, so a late interrupt can
+      // never land on the next command.
+      this.sessions.delete(owner);
+      await this.pty
+        .kill(owner, session.sessionId, "bash_persistent timed out")
+        .catch(() => false);
       const partial = capture(snapshot, marker);
       return this.render(
         partial ?? partialCapture(snapshot, marker),
@@ -338,6 +358,22 @@ export class PersistentBashTool extends Tool {
     return this.render(captured, session, { timedOut: false });
   }
 
+  /**
+   * @description Render one command result as model-facing tool output
+   * @summary Applies output truncation, then chooses the closing trailer: a
+   * timeout notice when the call timed out, the exit code when the command
+   * completed, shell-exit details when the process died first, or a neutral
+   * completion marker. Partial captures are prefixed so dropped scrollback is
+   * not mistaken for the full output. Metadata records the exit code,
+   * incompleteness, timeout flag, and reported cwd.
+   * @param {CapturedOutput} captured - the parsed scrollback tail for the call.
+   * @param {PtySessionViewLike} [session] - the session, used to describe a
+   * shell that exited before reporting completion.
+   * @param {{ timedOut: boolean }} options - whether the call exceeded its timeout.
+   * @return {ToolOutput} the truncated content and metadata.
+   * @method render
+   * @category Tools
+   */
   private render(
     captured: CapturedOutput,
     session: PtySessionViewLike | undefined,
@@ -371,6 +407,60 @@ export class PersistentBashTool extends Tool {
     };
   }
 
+  /**
+   * @description Write one command line to the persistent shell, recovering a
+   * dead session once.
+   * @summary A timeout interrupt signals the shell's process group; on a slow
+   * runner that can close the shell (its stdin pipe errors with `EPIPE`) between
+   * the liveness check in {@link ensureSession} and this write. The old session
+   * is discarded and a fresh one spawned -- restoring the retained cwd and
+   * exported environment through the shell service -- so the next call stays
+   * usable instead of failing the whole tool call.
+   * @param {string} owner - the session owner.
+   * @param {PtySessionViewLike} session - the session resolved for this call.
+   * @param {string} line - the command line, newline-terminated.
+   * @param {string} cwd - the resolved working directory for a respawn.
+   * @param {ToolExecutionContext} context - the calling tool context.
+   * @return {Promise<PtySessionViewLike>} the session the line was written to.
+   * @method writeCommand
+   * @category Tools
+   */
+  private async writeCommand(
+    owner: string,
+    session: PtySessionViewLike,
+    line: string,
+    cwd: string,
+    context: ToolExecutionContext
+  ): Promise<PtySessionViewLike> {
+    try {
+      await this.pty.write(owner, session.sessionId, line);
+      return session;
+    } catch {
+      this.sessions.delete(owner);
+      await this.pty
+        .kill(owner, session.sessionId, "bash_persistent session closed")
+        .catch(() => false);
+      const replacement = await this.ensureSession(owner, cwd, context);
+      await this.pty.write(owner, replacement.sessionId, line);
+      return replacement;
+    }
+  }
+
+  /**
+   * @description Resolve the session to write to, spawning a fresh shell when needed
+   * @summary Reuses the tracked session only while the PTY still reports it
+   * running; a stale id is forgotten and a new shell is spawned with the
+   * retained cwd and exported environment so a caller can transparently recover
+   * from an abandoned or exited shell. Before spawning, the configured sandbox
+   * resolver must supply `confine` or the call fails closed with
+   * `SANDBOX_UNAVAILABLE`.
+   * @param {string} owner - the session owner.
+   * @param {string} cwd - the resolved working directory for a new shell.
+   * @param {ToolExecutionContext} context - the calling tool context.
+   * @return {Promise<PtySessionViewLike>} a live session for the owner.
+   * @method ensureSession
+   * @category Tools
+   */
   private async ensureSession(
     owner: string,
     cwd: string,

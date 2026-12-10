@@ -17,6 +17,7 @@ import {
 } from "../../unit/core/tools/support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
+import { createCreatorWithAiFixture } from "./creator-with-ai-fixture";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-creator-routes-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-creator-routes-home-"));
@@ -36,12 +37,23 @@ const WITH_AI_ENABLED_ENV = "CREATOR__WITH_AI__ENABLED";
 const DECAF_SKILL_COUNT = 118;
 
 // The real with-ai key is read at runtime and never printed, logged, or echoed
-// into a report. Only key-free status bodies are attached as evidence.
+// into a report. Only key-free status bodies are attached as evidence. When the
+// git-ignored `.with-ai` file is absent (a standalone CI checkout) a synthetic
+// fixture payload and key exercise the same decrypt + register + status path
+// without a real key; see `creator-with-ai-fixture.ts`.
 const WITH_AI_KEY_FILE = join(process.cwd(), ".with-ai");
-if (!existsSync(WITH_AI_KEY_FILE)) {
-  throw new Error("creator-routes-boot: the .with-ai key file is required");
-}
-const withAiKey = readFileSync(WITH_AI_KEY_FILE, "utf8").trim();
+const FORCE_FIXTURE = process.env.HARNESS_CREATOR_ROUTES_FIXTURE === "1";
+const REAL_CREATOR_PLUGIN_DIRECTORY = join(
+  process.cwd(),
+  "node_modules",
+  "@decaf-ts",
+  "harness-creator"
+);
+
+let withAiKey = "";
+let expectedSkillCount = DECAF_SKILL_COUNT;
+let pluginRoots = [join(process.cwd(), "node_modules")];
+let fixtureCleanup: (() => void) | undefined;
 
 const previousKey = process.env[WITH_AI_KEY_ENV];
 const previousEnabled = process.env[WITH_AI_ENABLED_ENV];
@@ -56,7 +68,7 @@ function bootCreator(
     port: 0,
     host: "127.0.0.1",
     patchPath: false,
-    pluginRoots: [join(process.cwd(), "node_modules")],
+    pluginRoots,
     enabledPlugins: [CREATOR_PLUGIN],
     ...overrides,
   });
@@ -85,10 +97,41 @@ function assertStatusShape(
 describe("harness server integration: creator boot routes and unlock", () => {
   const reporter = installReporter("integration-server-creator-routes-boot");
 
+  /**
+   * Resolves the unlock material for the whole suite.
+   *
+   * When the git-ignored `.with-ai` key file exists it is used directly; a
+   * standalone CI checkout (or `HARNESS_CREATOR_ROUTES_FIXTURE=1`) instead
+   * builds a synthetic fixture package via `createCreatorWithAiFixture` and
+   * prepends its discovery root, so every test exercises the same decrypt,
+   * register, and status path without a real key.
+   */
+  beforeAll(async () => {
+    if (!FORCE_FIXTURE && existsSync(WITH_AI_KEY_FILE)) {
+      withAiKey = readFileSync(WITH_AI_KEY_FILE, "utf8").trim();
+      expectedSkillCount = DECAF_SKILL_COUNT;
+      pluginRoots = [join(process.cwd(), "node_modules")];
+      return;
+    }
+    const fixture = await createCreatorWithAiFixture(
+      REAL_CREATOR_PLUGIN_DIRECTORY
+    );
+    withAiKey = fixture.key;
+    expectedSkillCount = fixture.skillCount;
+    pluginRoots = [fixture.pluginRoot, join(process.cwd(), "node_modules")];
+    fixtureCleanup = fixture.cleanup;
+  });
+
+  /**
+   * Removes the suite's temporary trees and the optional fixture package, then
+   * restores the creator with-ai env vars to their pre-suite values so later
+   * suites observe the same process environment.
+   */
   afterAll(async () => {
     await removeDir(workspaceRoot);
     await removeDir(harnessHome);
     await removeDir(patchDirectory);
+    fixtureCleanup?.();
     if (previousKey === undefined) delete process.env[WITH_AI_KEY_ENV];
     else process.env[WITH_AI_KEY_ENV] = previousKey;
     if (previousEnabled === undefined) delete process.env[WITH_AI_ENABLED_ENV];
@@ -96,7 +139,7 @@ describe("harness server integration: creator boot routes and unlock", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - an allowlisted creator mounts /creator/status and a boot-time env key unlocks 118 skills",
+    "STEP 1 - an allowlisted creator mounts /creator/status and a boot-time env key unlocks the gated skill set",
     async () => {
       const report = newReport();
       process.env[WITH_AI_KEY_ENV] = withAiKey;
@@ -114,7 +157,7 @@ describe("harness server integration: creator boot routes and unlock", () => {
         report.assertToBe(true, status.body.unlocked, "env unlock active");
         report.assertToBe("env", status.body.source, "env unlock source");
         report.assertToBe(
-          DECAF_SKILL_COUNT,
+          expectedSkillCount,
           status.body.skills,
           "env unlock skill count"
         );
@@ -165,7 +208,7 @@ describe("harness server integration: creator boot routes and unlock", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 2 - with no env key the creator boots locked and a UI unlock registers 118 skills from source ui",
+    "STEP 2 - with no env key the creator boots locked and a UI unlock registers the gated skill set from source ui",
     async () => {
       const report = newReport();
       delete process.env[WITH_AI_KEY_ENV];
@@ -201,7 +244,7 @@ describe("harness server integration: creator boot routes and unlock", () => {
         report.assertToBe(true, unlocked.body.unlocked, "ui unlock active");
         report.assertToBe("ui", unlocked.body.source, "ui unlock source");
         report.assertToBe(
-          DECAF_SKILL_COUNT,
+          expectedSkillCount,
           unlocked.body.skills,
           "ui unlock skill count"
         );
