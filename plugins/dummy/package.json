@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-dummy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Creator-mode acceptance demo plugin: GET /dummy/ping plus a Click me panel",
   "type": "module",
   "main": "./dist/index.js",

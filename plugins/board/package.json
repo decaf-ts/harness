@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-board",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Harness board page, columns, and local board source",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

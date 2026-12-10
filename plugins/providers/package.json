@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-providers",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Harness AI model provider screen and model-provider contributions",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
