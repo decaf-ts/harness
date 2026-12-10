@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Plugin detail with Readme</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .plugin-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: var(--bg-base); border-bottom: 1px solid var(--line-1); }
+  .plugin-mark { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; font-weight: 800; color: #fff; background: #0052cc; flex: none; }
+  .plugin-title { font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
+  .plugin-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; font-family: var(--mono); }
+  .ptabs { display: flex; gap: 2px; padding: 0 14px; background: var(--bg-base); border-bottom: 1px solid var(--line-1); }
+  .ptab { padding: 10px 11px; font-size: 12.5px; color: var(--text-3); border-bottom: 2px solid transparent; }
+  .ptab.active { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 650; }
+  .readme { flex: 1; padding: 20px 22px; display: flex; flex-direction: column; gap: 13px; font-size: 12.5px; line-height: 1.6; color: var(--text-1); }
+  .readme h2 { font-size: 16px; margin: 6px 0 2px; }
+  .readme h3 { font-size: 13px; margin: 8px 0 2px; }
+  .readme p { margin: 0; color: var(--text-2); }
+  .readme ul { margin: 0; padding-left: 20px; color: var(--text-2); }
+  .readme li { margin: 3px 0; }
+  .readme code { font-family: var(--mono); font-size: 11px; background: var(--bg-layer-2); padding: 1px 5px; border-radius: 5px; color: var(--text-1); }
+  .steps { display: flex; flex-direction: column; gap: 8px; }
+  .stepc { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-1); border-radius: 9px; background: var(--bg-base); }
+  .stepc .n { width: 22px; height: 22px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .shot { border: 1px solid var(--line-1); border-radius: 9px; background: var(--bg-layer-1); height: 120px; display: grid; place-items: center; color: var(--text-3); font-size: 11px; }
+  .perm { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-1); font-size: 11.5px; }
+  .perm:last-child { border-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item active" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">Extensions / Installed /</div>
+      <h1>Jira connector</h1>
+      <div class="rail__spacer"></div>
+      <span class="pill green"><span class="dot"></span>Enabled</span>
+      <button class="btn sm">Configure</button>
+      <button class="btn sm">Disable</button>
+      <button class="btn sm">Uninstall</button>
+    </header>
+
+    <div class="plugin-head">
+      <div class="plugin-mark">J</div>
+      <div class="grow">
+        <div class="plugin-title">Jira connector <span class="pill violet" style="vertical-align:middle">v0.4.0</span></div>
+        <div class="plugin-sub">@acme/harness-jira · publisher acme · signed · process trust</div>
+      </div>
+      <div class="stack" style="gap:5px; align-items:flex-end">
+        <div class="row"><span class="muted" style="font-size:11px">Capabilities</span></div>
+        <div class="row wrap"><span class="pill ghost">board source</span><span class="pill ghost">command</span><span class="pill ghost">settings</span><span class="pill ghost">inspector</span></div>
+      </div>
+    </div>
+
+    <div class="ptabs">
+      <div class="ptab active">Readme</div>
+      <div class="ptab">Configuration</div>
+      <div class="ptab">Contributions</div>
+      <div class="ptab">Permissions</div>
+      <div class="ptab">Changelog</div>
+      <div class="ptab">Versions</div>
+      <div class="ptab">Logs</div>
+    </div>
+
+    <div class="content tight">
+      <div class="row" style="align-items:flex-start">
+        <div class="readme">
+          <h2>Jira connector</h2>
+          <p>Import Jira issues into the board as tasks, sync status both ways, and push run evidence (diff, checks, cost) back as a comment. Ships as a plugin; disable it and the board simply loses its Jira source.</p>
+
+          <h3>Quick start</h3>
+          <div class="steps">
+            <div class="stepc"><div class="n">1</div><div><b>Connect your site.</b> Add the site URL, account email and an API token. The token is stored as a project-scoped secret and is never shown again.<div class="help">Settings → Integrations → Jira Cloud</div></div></div>
+            <div class="stepc"><div class="n">2</div><div><b>Pick projects and a JQL filter.</b> Only matching issues are imported; everything else is ignored.<div class="help">Example: <code>project in (SAA, OPS) AND status != Done</code></div></div></div>
+            <div class="stepc"><div class="n">3</div><div><b>Map statuses and fields.</b> Statuses map to board columns and decide whether an agent runs, pauses or stops.<div class="help">To Do → Intake · In Progress → In progress · In Review → Review</div></div></div>
+            <div class="stepc"><div class="n">4</div><div><b>Sync.</b> New issues appear in Intake. Drag a card to In progress and the assigned agent starts, with cost attributed to this project.</div></div>
+          </div>
+
+          <h3>Using it from chat and commands</h3>
+          <ul>
+            <li><code>/jira sync</code> — pull matching issues now.</li>
+            <li><code>/jira link SAA-3211</code> — attach the current session to a Jira issue.</li>
+            <li>Command palette → <b>Sync Jira tickets</b>.</li>
+          </ul>
+
+          <h3>Screenshots</h3>
+          <div class="grid cols-2" style="gap:10px">
+            <div class="shot">Board intake with Jira badges</div>
+            <div class="shot">Status mapping table</div>
+          </div>
+
+          <h3>Troubleshooting</h3>
+          <ul>
+            <li><b>Status not mapped</b> — the sync log shows the skipped issue and the unmapped status; add a mapping row.</li>
+            <li><b>401 from Jira</b> — the API token expired; rotate it in Credentials.</li>
+            <li><b>Duplicates</b> — external id is <code>key</code>; each Jira key maps to one task.</li>
+          </ul>
+
+          <div class="banner info">Each plugin ships its own Readme by convention: the manifest declares <span class="mono">readme: "README.md"</span> and the Extensions detail renders it after install.</div>
+        </div>
+
+        <aside class="inspector" style="border-left:1px solid var(--line-1); width:330px">
+          <div class="inspector__head"><div class="card__title">Install details</div></div>
+          <div class="inspector__body">
+            <div class="rowline"><span class="grow muted">Version</span><span class="mono">0.4.0</span></div>
+            <div class="rowline"><span class="grow muted">Latest</span><span class="mono">0.4.0</span></div>
+            <div class="rowline"><span class="grow muted">Publisher</span><span>acme</span></div>
+            <div class="rowline"><span class="grow muted">Trust</span><span class="pill amber">process</span></div>
+            <div class="rowline"><span class="grow muted">Signature</span><span class="pill green">verified</span></div>
+            <div class="rowline"><span class="grow muted">Installed</span><span class="mono">Dec 2</span></div>
+            <div class="rowline"><span class="grow muted">Size</span><span class="mono">412 KB</span></div>
+            <div class="divider"></div>
+            <div class="field-label">Permissions requested</div>
+            <div class="perm"><span class="check on"></span><span class="grow">jira:read issues</span><span class="pill ghost">used</span></div>
+            <div class="perm"><span class="check on"></span><span class="grow">jira:write comments</span><span class="pill ghost">used</span></div>
+            <div class="perm"><span class="check on"></span><span class="grow">board:source</span><span class="pill ghost">used</span></div>
+            <div class="perm"><span class="check"></span><span class="grow">workspace:write</span><span class="pill ghost">not granted</span></div>
+            <div class="divider"></div>
+            <div class="field-label">Contributed</div>
+            <div class="row wrap"><span class="pill ghost">board.source:jira</span><span class="pill ghost">command:acme.jira.sync</span><span class="pill ghost">settings:jira</span></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Prompt evaluation (from a prompt input)</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .pe-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .pe-grid { flex: 1; display: flex; min-height: 0; }
+  .pe-left { width: 360px; flex: none; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .pe-left__body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .pe-right { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .promptbox { border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg-layer-1); padding: 10px 11px; font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--text-1); white-space: pre-wrap; }
+  .var { border: 1px solid var(--line-1); border-radius: 9px; padding: 9px 10px; background: var(--bg-base); }
+  .var.a { border-left: 3px solid var(--brand); }
+  .var.b { border-left: 3px solid var(--violet); }
+  .var__row { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; }
+  .var__body { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
+  .pe-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: var(--radius); box-shadow: var(--shadow-1); padding: 12px 14px; }
+  .tile__k { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .tile__v { font-size: 20px; font-weight: 750; margin-top: 4px; }
+  .tile__s { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+  .vtbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .vtbl th { text-align: left; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); font-weight: 700; padding: 9px 12px; border-bottom: 1px solid var(--line-1); background: var(--bg-layer-1); }
+  .vtbl td { padding: 10px 12px; border-bottom: 1px solid var(--line-1); }
+  .vtbl tr.best td { background: var(--green-soft); }
+  .vtbl .num { text-align: right; font-family: var(--mono); font-size: 11.5px; }
+  .diff { font-family: var(--mono); font-size: 10.5px; line-height: 1.55; white-space: pre-wrap; }
+  .diff .add { background: var(--green-soft); color: var(--green); }
+  .diff .del { background: var(--red-soft); color: var(--red); }
+  .entry { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-2); border: 1px dashed var(--line-2); border-radius: 8px; padding: 7px 10px; background: var(--bg-layer-1); }
+  .out { border: 1px solid var(--line-1); border-radius: 8px; padding: 9px 10px; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; background: var(--bg-base); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item active" title="Evals">⚗</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <main class="pe-main">
+    <header class="topbar">
+      <div class="crumb">Evals / Prompt evaluation /</div>
+      <h1>ticket-classify</h1>
+      <span class="pill brand">playground</span>
+      <div class="rail__spacer"></div>
+      <span class="pill ghost">unsaved variants</span>
+      <button class="btn sm">Save as suite</button>
+      <button class="btn primary sm">Run comparison</button>
+    </header>
+
+    <div class="pe-grid">
+      <aside class="pe-left">
+        <div class="pe-left__body">
+          <div class="entry"><span class="icon">⤶</span> Opened from the chat prompt input · “Evaluate this prompt”</div>
+
+          <div>
+            <div class="field-label">Base prompt</div>
+            <div class="promptbox">Classify the ticket as bug | feature | chore,
+estimate size S | M | L, and return JSON.
+Return only JSON.</div>
+          </div>
+
+          <div>
+            <div class="field-label">Variants</div>
+            <div class="var a">
+              <div class="var__row"><span class="av" style="width:18px;height:18px;font-size:8px">A</span> A · baseline <span class="rail__spacer"></span><span class="pill ghost">editing</span></div>
+              <div class="var__body">Classify the ticket as bug | feature | chore,
+estimate size S | M | L, and return JSON.
+Return only JSON.</div>
+            </div>
+            <div class="var b" style="margin-top:8px">
+              <div class="var__row"><span class="av c" style="width:18px;height:18px;font-size:8px">B</span> B · few-shot + rules <span class="rail__spacer"></span><span class="pill green">leading</span></div>
+              <div class="var__body">Classify using these rules:
+- dependency bumps = chore / S
+- no behavior change = chore
+Return JSON: type, size, confidence.</div>
+            </div>
+            <button class="btn sm ghost" style="margin-top:8px; padding:0 8px">＋ Add variant</button>
+          </div>
+
+          <div>
+            <div class="field-label">Model(s)</div>
+            <div class="row wrap" style="gap:6px">
+              <span class="chip active">haiku-4.5</span>
+              <span class="chip">gpt-5-mini</span>
+              <span class="chip">gemini-flash</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="field-label">Dataset</div>
+            <div class="select mono" style="height:30px">jira-history-2026 · 48 cases</div>
+            <div class="help" style="margin-top:5px">Frozen; sample 48 of 48. Use a subset for a cheap pass.</div>
+          </div>
+
+          <div>
+            <div class="field-label">Graders</div>
+            <div class="row wrap" style="gap:6px">
+              <span class="pill green" style="height:18px">exact</span>
+              <span class="pill green" style="height:18px">schema</span>
+              <span class="pill green" style="height:18px">rubric judge</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="pe-right">
+        <div class="content">
+          <div class="pe-tiles">
+            <div class="tile"><div class="tile__k">Variant B · pass</div><div class="tile__v" style="color:var(--green)">94%</div><div class="tile__s">45 / 48 · +8 vs A</div></div>
+            <div class="tile"><div class="tile__k">Variant A · pass</div><div class="tile__v">86%</div><div class="tile__s">41 / 48 · baseline</div></div>
+            <div class="tile"><div class="tile__k">Cost delta</div><div class="tile__v mono" style="font-size:18px">+$0.02</div><div class="tile__s">B adds ~40 input tok / case</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card__head"><div class="card__title">A vs B on the dataset</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">promptmetheus-style side-by-side</span></div>
+            <table class="vtbl">
+              <thead><tr><th>Variant</th><th>Model</th><th>Pass</th><th>Score</th><th>Cost/run</th><th>p50</th><th>Verdict</th></tr></thead>
+              <tbody>
+                <tr><td class="strong">A · baseline</td><td class="mono">haiku-4.5</td><td><span class="pill amber">86%</span></td><td class="num">0.84</td><td class="num">$0.58</td><td class="num">1.8s</td><td>control</td></tr>
+                <tr class="best"><td class="strong">B · few-shot + rules</td><td class="mono">haiku-4.5</td><td><span class="pill green">94%</span></td><td class="num">0.91</td><td class="num">$0.60</td><td class="num">1.9s</td><td><span class="pill green">adopt</span></td></tr>
+                <tr><td>B · few-shot + rules</td><td class="mono">gpt-5-mini</td><td><span class="pill green">92%</span></td><td class="num">0.90</td><td class="num">$0.75</td><td class="num">2.3s</td><td><span class="pill ghost">tie</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid cols-2">
+            <div class="card">
+              <div class="card__head"><div class="card__title">Case · TKT-1003</div><div class="rail__spacer"></div><span class="pill green">B fixed it</span></div>
+              <div class="card__body stack">
+                <div class="diff">- Classify the ticket as bug | feature | chore,
+<span class="add">+ - dependency bumps = chore / S
++ - no behavior change = chore</span></div>
+                <div class="row" style="gap:10px; align-items:flex-start">
+                  <div class="grow"><div class="field-label">A output</div><div class="out" style="border-color:var(--red)">{ "type": "feature", "size": "M",
+  "confidence": 0.61 }</div></div>
+                  <div class="grow"><div class="field-label">B output</div><div class="out" style="border-color:var(--green)">{ "type": "chore", "size": "S",
+  "confidence": 0.90 }</div></div>
+                </div>
+                <div class="help">Ground truth <span class="mono">type=chore, size=S</span>. B matches; A’s rubric judge scored it 0.26.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card__head"><div class="card__title">Where B regressed</div><div class="rail__spacer"></div><span class="pill red">2 cases</span></div>
+              <div class="card__body">
+                <table class="tbl">
+                  <thead><tr><th>Case</th><th>Δ score</th><th>Why</th></tr></thead>
+                  <tbody>
+                    <tr><td><b>TKT-1031</b> ambiguous</td><td class="num" style="color:var(--red)">−0.18</td><td class="dim" style="font-size:11px">few-shot over-biased to chore</td></tr>
+                    <tr><td><b>TKT-1044</b> multi-concern</td><td class="num" style="color:var(--red)">−0.09</td><td class="dim" style="font-size:11px">missed feature label</td></tr>
+                  </tbody>
+                </table>
+                <div class="divider" style="margin:10px 0"></div>
+                <div class="row" style="gap:8px">
+                  <button class="btn sm">Promote B → target</button>
+                  <button class="btn sm ghost">Keep as draft</button>
+                </div>
+                <div class="help" style="margin-top:8px">Promoting writes variant B back to the workflow node and re-runs the gating suite (§5.16).</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

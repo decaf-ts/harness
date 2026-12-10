@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Eval results</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .res-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: var(--radius); box-shadow: var(--shadow-1); padding: 13px 15px; }
+  .tile__k { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .tile__v { font-size: 22px; font-weight: 750; margin-top: 4px; }
+  .tile__s { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .cmp th { text-align: left; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); font-weight: 700; padding: 9px 12px; border-bottom: 1px solid var(--line-1); background: var(--bg-layer-1); }
+  .cmp td { padding: 10px 12px; border-bottom: 1px solid var(--line-1); vertical-align: middle; }
+  .cmp tr.best td { background: var(--green-soft); }
+  .cmp .num { text-align: right; font-family: var(--mono); font-size: 11.5px; }
+  .chart { display: flex; align-items: stretch; gap: 6px; height: 120px; padding: 10px 4px 0; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+  .chart .colv { width: 100%; background: var(--brand); border-radius: 5px 5px 0 0; }
+  .chart .coll { font-size: 9px; color: var(--text-3); font-family: var(--mono); }
+  .dist { display: flex; flex-direction: column; gap: 7px; }
+  .dist__row { display: flex; align-items: center; gap: 9px; font-size: 11px; }
+  .dist__row .bar { flex: 1; height: 8px; }
+  .dist__n { width: 28px; text-align: right; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+  .buckets { display: flex; flex-direction: column; gap: 9px; }
+  .bucket { display: flex; align-items: center; gap: 9px; font-size: 11.5px; }
+  .bucket .bar { flex: 1; }
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item active" title="Evals">⚗</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <main class="res-main">
+    <header class="topbar">
+      <div class="crumb">Evals / Ticket triage quality / runs /</div>
+      <h1>r-2481 · results</h1>
+      <span class="pill green">passing</span>
+      <div class="rail__spacer"></div>
+      <span class="pill ghost">compare ▾</span>
+      <button class="btn sm">Export report</button>
+      <button class="btn primary sm">Promote prompt v7</button>
+    </header>
+
+    <div class="content">
+      <div class="tiles">
+        <div class="tile"><div class="tile__k">Pass rate</div><div class="tile__v" style="color:var(--green)">92%</div><div class="tile__s">44 / 48 · +6 vs baseline v2.3</div></div>
+        <div class="tile"><div class="tile__k">Weighted score</div><div class="tile__v">0.89</div><div class="tile__s">+0.05 vs baseline</div></div>
+        <div class="tile"><div class="tile__k">Regression gate</div><div class="tile__v" style="color:var(--green); font-size:18px">PASS</div><div class="tile__s">no metric dropped &gt; 3%</div></div>
+        <div class="tile"><div class="tile__k">Cost / run</div><div class="tile__v mono" style="font-size:20px">$0.61</div><div class="tile__s">−$3.59 vs opus baseline</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Model / prompt comparison</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">same frozen dataset v4 · same graders</span></div>
+        <table class="cmp">
+          <thead><tr><th>Variant</th><th>Runner</th><th>Pass</th><th>Score</th><th>Cost/run</th><th>p50</th><th>Δ vs baseline</th></tr></thead>
+          <tbody>
+            <tr class="best"><td class="strong">haiku-4.5 · prompt v7</td><td>native</td><td><span class="pill green">92%</span></td><td class="num">0.89</td><td class="num">$0.61</td><td class="num">1.9s</td><td class="num" style="color:var(--green)">+6%</td></tr>
+            <tr><td>haiku-4.5 · prompt v6</td><td>native</td><td><span class="pill green">86%</span></td><td class="num">0.84</td><td class="num">$0.58</td><td class="num">1.8s</td><td class="num">baseline</td></tr>
+            <tr><td>gpt-5-mini · prompt v7</td><td>opencode</td><td><span class="pill amber">79%</span></td><td class="num">0.81</td><td class="num">$0.74</td><td class="num">2.4s</td><td class="num" style="color:var(--red)">−7%</td></tr>
+            <tr><td>opus-4.5 · prompt v7</td><td>native</td><td><span class="pill green">96%</span></td><td class="num">0.93</td><td class="num">$4.20</td><td class="num">3.1s</td><td class="num" style="color:var(--green)">+10%</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card__head"><div class="card__title">Score trend (last 10 runs)</div></div>
+          <div style="padding:6px 12px 14px">
+            <div class="chart">
+              <div class="col"><div class="colv" style="height:52%"></div><div class="coll">.71</div></div>
+              <div class="col"><div class="colv" style="height:58%"></div><div class="coll">.74</div></div>
+              <div class="col"><div class="colv" style="height:61%"></div><div class="coll">.76</div></div>
+              <div class="col"><div class="colv" style="height:64%"></div><div class="coll">.78</div></div>
+              <div class="col"><div class="colv" style="height:66%"></div><div class="coll">.80</div></div>
+              <div class="col"><div class="colv" style="height:70%"></div><div class="coll">.81</div></div>
+              <div class="col"><div class="colv" style="height:72%"></div><div class="coll">.83</div></div>
+              <div class="col"><div class="colv" style="height:74%"></div><div class="coll">.84</div></div>
+              <div class="col"><div class="colv" style="height:78%; background:var(--green)"></div><div class="coll">.86</div></div>
+              <div class="col"><div class="colv" style="height:82%; background:var(--green)"></div><div class="coll">.89</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div class="card__title">Score distribution</div></div>
+          <div class="card__body">
+            <div class="dist">
+              <div class="dist__row"><span style="width:64px">0.9 – 1.0</span><div class="bar green"><span style="width:62%"></span></div><span class="dist__n">30</span></div>
+              <div class="dist__row"><span style="width:64px">0.8 – 0.9</span><div class="bar green"><span style="width:30%"></span></div><span class="dist__n">14</span></div>
+              <div class="dist__row"><span style="width:64px">0.6 – 0.8</span><div class="bar amber"><span style="width:8%"></span></div><span class="dist__n">3</span></div>
+              <div class="dist__row"><span style="width:64px">&lt; 0.6</span><div class="bar red"><span style="width:2%"></span></div><span class="dist__n">1</span></div>
+            </div>
+            <div class="divider" style="margin:12px 0"></div>
+            <div class="section-label" style="margin-bottom:9px">Failures by grader</div>
+            <div class="buckets">
+              <div class="bucket"><span style="width:110px">exact match</span><div class="bar red"><span style="width:70%"></span></div><span class="mono dim" style="font-size:10.5px">3</span></div>
+              <div class="bucket"><span style="width:110px">rubric judge</span><div class="bar amber"><span style="width:20%"></span></div><span class="mono dim" style="font-size:10.5px">1</span></div>
+              <div class="bucket"><span style="width:110px">schema validity</span><div class="bar green"><span style="width:0%"></span></div><span class="mono dim" style="font-size:10.5px">0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Failing cases</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">1 of 48 · expand for expected vs actual</span></div>
+        <table class="tbl">
+          <thead><tr><th>Case</th><th>Expected</th><th>Actual</th><th>Graders</th><th>Score</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>TKT-1003</b> · Bump deps</td><td class="mono">type=chore, size=S</td><td class="mono" style="color:var(--red)">type=feature, size=M</td><td><span class="pill red" style="height:18px">exact</span> <span class="pill green" style="height:18px">schema</span></td><td class="num" style="color:var(--red)">0.42</td><td class="num"><a href="#" style="color:var(--brand-ink)">open</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

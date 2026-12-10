@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Usage &amp; cost per project / task / agent</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 8px 2px 0; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 100%; }
+  .chart .stack { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+  .chart .seg1 { background: var(--brand); border-radius: 4px 4px 0 0; }
+  .chart .seg2 { background: var(--violet); }
+  .chart .seg3 { background: var(--cyan); border-radius: 0 0 4px 4px; }
+  .chart .lab { font-size: 9.5px; color: var(--text-3); }
+  .legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--text-2); }
+  .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 4px; }
+  .attrib td { padding: 8px 12px; }
+  .attrib .indent { padding-left: 26px; color: var(--text-2); }
+  .attrib .indent2 { padding-left: 46px; color: var(--text-3); }
+  .twist { color: var(--text-3); font-family: var(--mono); font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item active" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <aside class="sidebar">
+    <div class="sidebar__head">
+      <div class="sidebar__title">Usage &amp; cost</div>
+      <div class="seg" style="width:100%; margin-top:8px"><span class="seg__item">Day</span><span class="seg__item active">Month</span><span class="seg__item">Quarter</span></div>
+    </div>
+    <div class="sidebar__body">
+      <div class="nav-section">Break down by</div>
+      <div class="nav-item active"><span class="icon">▥</span> Project</div>
+      <div class="nav-item"><span class="icon">▦</span> Task</div>
+      <div class="nav-item"><span class="icon">◎</span> Agent</div>
+      <div class="nav-item"><span class="icon">◍</span> Model</div>
+      <div class="nav-item"><span class="icon">◫</span> Runner</div>
+      <div class="nav-section">Controls</div>
+      <div class="nav-item"><span class="icon">$</span> Budgets</div>
+      <div class="nav-item"><span class="icon">⚠</span> Alerts <span class="trail">2</span></div>
+      <div class="nav-item"><span class="icon">↓</span> Export / billing</div>
+    </div>
+    <div class="sidebar__foot"><div class="banner warn">orbit-labs is at <b>19%</b> of its $150 cap. Gemini provider at 76% of its monthly allowance.</div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">Usage /</div>
+      <h1>Cost attribution</h1>
+      <div class="rail__spacer"></div>
+      <div class="chip active">Project</div>
+      <div class="chip">All providers ⌄</div>
+      <div class="chip">◔ <b>$42.80</b> MTD</div>
+      <button class="btn sm">Export CSV</button>
+    </header>
+
+    <div class="content">
+      <div class="grid cols-4">
+        <div class="stat"><div class="stat__label">Today</div><div class="stat__value">$6.42</div><div class="stat__sub"><span class="delta up">+8%</span> vs yesterday</div></div>
+        <div class="stat"><div class="stat__label">Month to date</div><div class="stat__value">$42.80</div><div class="stat__sub">of $250 budget</div></div>
+        <div class="stat"><div class="stat__label">Cache savings</div><div class="stat__value">$11.20</div><div class="stat__sub">26% of raw token cost</div></div>
+        <div class="stat"><div class="stat__label">Projected</div><div class="stat__value">$61.40</div><div class="stat__sub"><span class="delta down">$188 under</span> cap</div></div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card__head"><div class="card__title">Daily spend by project</div><div class="rail__spacer"></div>
+            <div class="legend"><span><i style="background:var(--brand)"></i>orbit-labs</span><span><i style="background:var(--violet)"></i>decaf-ts</span><span><i style="background:var(--cyan)"></i>others</span></div>
+          </div>
+          <div class="card__body">
+            <div class="chart">
+              <div class="col"><div class="stack"><div class="seg1" style="height:34px"></div><div class="seg2" style="height:10px"></div><div class="seg3" style="height:6px"></div></div><div class="lab">Mon</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:44px"></div><div class="seg2" style="height:12px"></div><div class="seg3" style="height:5px"></div></div><div class="lab">Tue</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:30px"></div><div class="seg2" style="height:9px"></div><div class="seg3" style="height:8px"></div></div><div class="lab">Wed</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:58px"></div><div class="seg2" style="height:14px"></div><div class="seg3" style="height:7px"></div></div><div class="lab">Thu</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:50px"></div><div class="seg2" style="height:11px"></div><div class="seg3" style="height:6px"></div></div><div class="lab">Fri</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:66px"></div><div class="seg2" style="height:13px"></div><div class="seg3" style="height:9px"></div></div><div class="lab">Sat</div></div>
+              <div class="col"><div class="stack"><div class="seg1" style="height:40px"></div><div class="seg2" style="height:10px"></div><div class="seg3" style="height:5px"></div></div><div class="lab">Sun</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div class="card__title">Provider usage limits</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">this billing cycle</span></div>
+          <div class="card__body stack">
+            <div><div class="row spread" style="font-size:11.5px"><span>OpenAI</span><span class="mono">$18 / $60 · 2.1k rpm</span></div><div class="bar" style="margin-top:5px"><span style="width:30%"></span></div></div>
+            <div><div class="row spread" style="font-size:11.5px"><span>Anthropic</span><span class="mono">$12 / $45 · 900 rpm</span></div><div class="bar" style="margin-top:5px"><span style="width:27%"></span></div></div>
+            <div><div class="row spread" style="font-size:11.5px"><span>Google Gemini <span class="pill amber">76%</span></span><span class="mono">$9 / $12</span></div><div class="bar amber" style="margin-top:5px"><span style="width:76%"></span></div></div>
+            <div><div class="row spread" style="font-size:11.5px"><span>DeepSeek API</span><span class="mono">$2 / $20</span></div><div class="bar green" style="margin-top:5px"><span style="width:10%"></span></div></div>
+            <div><div class="row spread" style="font-size:11.5px"><span>Local Ollama</span><span class="mono">VRAM 88%</span></div><div class="bar red" style="margin-top:5px"><span style="width:88%"></span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Cost per project → task → agent</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">expand any row · cost of retries included</span></div>
+        <table class="tbl attrib">
+          <thead><tr><th>Scope</th><th>Tokens in / out</th><th class="num">Model</th><th class="num">Cost</th><th class="num">Retries</th><th class="num">Cost / success</th><th>Budget</th></tr></thead>
+          <tbody>
+            <tr><td class="strong">▾ orbit-labs <span class="twist">project</span></td><td class="num">1.9M / 288k</td><td class="num">mixed</td><td class="num strong">$28.10</td><td class="num">3</td><td class="num">$2.34</td><td><div class="meter-row"><div class="bar" style="width:90px"><span style="width:19%"></span></div><span class="mono">$150</span></div></td></tr>
+            <tr><td class="indent">▾ SAA-3205 · Stage 2 proposal <span class="twist">task</span></td><td class="num">840k / 96k</td><td class="num">opus-4.5</td><td class="num strong">$9.60</td><td class="num">1</td><td class="num">$4.80</td><td><div class="meter-row"><div class="bar" style="width:90px"><span style="width:32%"></span></div><span class="mono">$30</span></div></td></tr>
+            <tr><td class="indent2">Studio Director <span class="twist">agent</span></td><td class="num">612k / 71k</td><td class="num">opus-4.5</td><td class="num">$7.10</td><td class="num">0</td><td class="num">—</td><td class="num dim">—</td></tr>
+            <tr><td class="indent2">Visual Critic <span class="twist">agent</span></td><td class="num">228k / 25k</td><td class="num">gpt-5.1-codex</td><td class="num">$2.50</td><td class="num">1</td><td class="num">$2.50</td><td class="num dim">—</td></tr>
+            <tr><td class="indent">▾ SAA-3211 · Visual review <span class="twist">task</span></td><td class="num">402k / 51k</td><td class="num">gpt-5.1-codex</td><td class="num strong">$4.20</td><td class="num">0</td><td class="num">$4.20</td><td><div class="meter-row"><div class="bar" style="width:90px"><span style="width:14%"></span></div><span class="mono">$30</span></div></td></tr>
+            <tr><td class="indent2">Browser QA <span class="twist">agent</span></td><td class="num">402k / 51k</td><td class="num">gpt-5.1-codex</td><td class="num">$4.20</td><td class="num">0</td><td class="num">$4.20</td><td class="num dim">—</td></tr>
+            <tr><td class="indent">▾ SAA-3207 · Plugin toggle <span class="twist">task</span></td><td class="num">660k / 141k</td><td class="num">haiku-4.5</td><td class="num strong">$3.90</td><td class="num">2</td><td class="num">$1.95</td><td><div class="meter-row"><div class="bar" style="width:90px"><span style="width:13%"></span></div><span class="mono">$30</span></div></td></tr>
+            <tr><td class="strong">▸ decaf-ts core <span class="twist">project</span></td><td class="num">512k / 74k</td><td class="num">mixed</td><td class="num strong">$8.20</td><td class="num">1</td><td class="num">$2.73</td><td><div class="meter-row"><div class="bar green" style="width:90px"><span style="width:16%"></span></div><span class="mono">$50</span></div></td></tr>
+            <tr><td class="strong">▸ clients / acme <span class="twist">project</span></td><td class="num">244k / 41k</td><td class="num">mixed</td><td class="num strong">$4.30</td><td class="num">0</td><td class="num">$1.43</td><td><div class="meter-row"><div class="bar amber" style="width:90px"><span style="width:14%"></span></div><span class="mono">$30</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector">
+    <div class="inspector__head"><div class="card__title">Budget controls</div><div class="help" style="margin-top:4px">orbit-labs · project scope</div></div>
+    <div class="inspector__body">
+      <div class="field"><div class="field-label">Monthly cap</div><div class="input mono">$150.00</div></div>
+      <div class="field"><div class="field-label">Per-task cap</div><div class="input mono">$3.00</div></div>
+      <div class="field"><div class="field-label">Per-run cap</div><div class="input mono">$2.00</div></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Alert at 80%</div><div class="rowline__desc">Email + in-app</div></div><span class="switch on"></span></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Hard stop at 100%</div><div class="rowline__desc">Persist state, keep task resumable</div></div><span class="switch on"></span></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Fallback to cheap model on cap</div><div class="rowline__desc">Continue non-critical steps</div></div><span class="switch on"></span></div>
+      <div class="divider"></div>
+      <div class="field-label">Cost preview</div>
+      <div class="banner info">Running SAA-3205's remaining subtasks is estimated at <b>$1.40</b> with the current fallback chain.</div>
+      <div class="banner ok">Budget changes are audited: who, when, old → new.</div>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

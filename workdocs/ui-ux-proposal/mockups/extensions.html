@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Extensions &amp; contribution map</title>
+<link rel="stylesheet" href="./mockup.css" />
+<style>
+  .rail { width: 64px; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+  .rail__logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4668f5, #8d5df0); color: #fff; display: grid; place-items: center; font-size: 17px; margin-bottom: 12px; }
+  .rail__item { width: 40px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--text-3); font-size: 17px; }
+  .rail__item.active { background: var(--brand-soft); color: var(--brand); }
+  .rail__spacer { flex: 1; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .topbar { height: 52px; background: var(--bg-base); border-bottom: 1px solid var(--line-1); display: flex; align-items: center; gap: 10px; padding: 0 18px; flex: none; }
+  .topbar h1 { font-size: 15px; margin: 0 10px 0 0; font-weight: 700; }
+  .tabs { display: flex; gap: 2px; }
+  .tab { padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .tab.active { background: var(--bg-layer-2); color: var(--text-1); }
+  .ext { flex: 1; display: flex; min-height: 0; }
+  .ext__main { flex: 1; min-width: 0; overflow-y: auto; padding: 18px 20px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .search { height: 32px; width: 280px; border: 1px solid var(--line-1); background: var(--bg-base); border-radius: 9px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text-3); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .pcard { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: 12px; padding: 13px; box-shadow: var(--shadow-1); display: flex; flex-direction: column; }
+  .pcard__head { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .pcard__icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 16px; flex: none; }
+  .pcard__name { font-weight: 700; font-size: 12.5px; }
+  .pcard__pkg { font-family: var(--mono); font-size: 10px; color: var(--text-3); }
+  .pcard__desc { font-size: 11.5px; color: var(--text-2); line-height: 1.5; flex: 1; margin-bottom: 10px; }
+  .slots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .slot { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: var(--bg-layer-2); color: var(--text-2); font-family: var(--mono); }
+  .pcard__foot { display: flex; align-items: center; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line-1); }
+  .map { width: 388px; flex: none; background: var(--bg-base); border-left: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .map__head { padding: 13px 15px; border-bottom: 1px solid var(--line-1); }
+  .map__body { padding: 12px 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .tree { font-family: var(--mono); font-size: 11px; line-height: 1.9; }
+  .tree .root { color: var(--text-1); font-weight: 700; }
+  .tree .branch { color: var(--text-2); }
+  .tree .leaf { color: var(--text-3); }
+  .tree .contrib { color: var(--brand-ink); }
+  .tree .new { color: var(--green); }
+  .settings-preview { border: 1px solid var(--line-1); border-radius: 10px; overflow: hidden; }
+  .settings-preview__head { padding: 8px 11px; background: var(--bg-layer-1); font-size: 11.5px; font-weight: 650; border-bottom: 1px solid var(--line-1); }
+  .settings-row { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--line-1); font-size: 11.5px; }
+  .settings-row:last-child { border-bottom: 0; }
+  .settings-row .pill { margin-left: auto; }
+  .inset { background: var(--bg-layer-1); border-radius: 7px; padding: 7px 9px; font-size: 10.5px; color: var(--text-2); line-height: 1.5; }
+  .sec { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item active" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="avatar c">MV</div>
+  </nav>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>Extensions</h1>
+      <div class="tabs">
+        <div class="tab active">Installed</div>
+        <div class="tab">Marketplace</div>
+        <div class="tab">Contribution map</div>
+        <div class="tab">Integrations</div>
+        <div class="tab">Secrets</div>
+      </div>
+      <div class="rail__spacer"></div>
+      <div class="chip" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--line-1);border-radius:7px;font-size:11.5px;color:var(--text-2)">⬡ <b>7</b> active · 2 disabled</div>
+      <button class="btn primary sm">＋ Install</button>
+    </header>
+
+    <div class="ext">
+      <div class="ext__main">
+        <div class="toolbar">
+          <div class="search"><span>⌕</span><span>Search installed plugins &amp; skills</span></div>
+          <button class="btn sm">All states ⌄</button>
+          <button class="btn sm">All capabilities ⌄</button>
+          <div class="rail__spacer"></div>
+          <span class="muted" style="font-size:11.5px">Change takes effect immediately · reload-safe</span>
+        </div>
+
+        <div class="grid">
+          <div class="pcard">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--brand-soft);color:var(--brand)">◭</div><div style="min-width:0"><div class="pcard__name">Files</div><div class="pcard__pkg">@decaf-ts/harness-files</div></div><div class="rail__spacer"></div><span class="pill green"><span class="dot"></span>Active</span></div>
+            <div class="pcard__desc">Workspace path search and <span class="mono">@path</span> references for the composer. Bounded, read-only file discovery.</div>
+            <div class="slots"><span class="slot">chat-region</span><span class="slot">composer.tools</span><span class="slot">command</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">v1.4.0 · process trust</span><div class="rail__spacer"></div><button class="btn sm">Configure</button><button class="btn sm ghost">⋯</button></div>
+          </div>
+
+          <div class="pcard">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--violet-soft);color:var(--violet)">◫</div><div style="min-width:0"><div class="pcard__name">Gen UI</div><div class="pcard__pkg">@decaf-ts/harness-genui</div></div><div class="rail__spacer"></div><span class="pill green"><span class="dot"></span>Active</span></div>
+            <div class="pcard__desc">Renders fenced <span class="mono">dsh-ui</span> specs inside the transcript with a validation + action loop.</div>
+            <div class="slots"><span class="slot">chat-region</span><span class="slot">message.renderer</span><span class="slot">tool</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">v1.1.0 · process trust</span><div class="rail__spacer"></div><button class="btn sm">Configure</button><button class="btn sm ghost">⋯</button></div>
+          </div>
+
+          <div class="pcard">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--cyan-soft);color:var(--cyan)">⟲</div><div style="min-width:0"><div class="pcard__name">Workflow</div><div class="pcard__pkg">@decaf-ts/harness-workflow</div></div><div class="rail__spacer"></div><span class="pill green"><span class="dot"></span>Active</span></div>
+            <div class="pcard__desc">Skills, models, roles, subagents, presets, readonly planning, and the workflow state inspector.</div>
+            <div class="slots"><span class="slot">dock.right</span><span class="slot">flow.step</span><span class="slot">settings.section</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">v1.2.0 · process trust</span><div class="rail__spacer"></div><button class="btn sm">Configure</button><button class="btn sm ghost">⋯</button></div>
+          </div>
+
+          <div class="pcard">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--green-soft);color:var(--green)">&gt;_</div><div style="min-width:0"><div class="pcard__name">Terminal</div><div class="pcard__pkg">@decaf-ts/harness-terminal</div></div><div class="rail__spacer"></div><span class="pill green"><span class="dot"></span>Active</span></div>
+            <div class="pcard__desc">Agent questions, approvals, and the interactive shell surface with tab sessions.</div>
+            <div class="slots"><span class="slot">dock.bottom</span><span class="slot">approval.renderer</span><span class="slot">page</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">v1.3.1 · process trust</span><div class="rail__spacer"></div><button class="btn sm">Configure</button><button class="btn sm ghost">⋯</button></div>
+          </div>
+
+          <div class="pcard">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--amber-soft);color:var(--amber)">◑</div><div style="min-width:0"><div class="pcard__name">Memory</div><div class="pcard__pkg">@decaf-ts/harness-memory</div></div><div class="rail__spacer"></div><span class="pill green"><span class="dot"></span>Active</span></div>
+            <div class="pcard__desc">Layered working, project, and cross-session memory with receipts and prompt assembly.</div>
+            <div class="slots"><span class="slot">settings.section</span><span class="slot">command</span><span class="slot">prompt.section</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">v1.0.4 · process trust</span><div class="rail__spacer"></div><button class="btn sm">Configure</button><button class="btn sm ghost">⋯</button></div>
+          </div>
+
+          <div class="pcard" style="border-style:dashed">
+            <div class="pcard__head"><div class="pcard__icon" style="background:var(--bg-layer-2);color:var(--text-3)">◇</div><div style="min-width:0"><div class="pcard__name">Jira bridge</div><div class="pcard__pkg">community · not installed</div></div><div class="rail__spacer"></div><span class="pill ghost">Available</span></div>
+            <div class="pcard__desc">Imports Jira issues into board tasks and mirrors agent progress back to the ticket.</div>
+            <div class="slots"><span class="slot">board.source</span><span class="slot">settings.section</span><span class="slot">command</span></div>
+            <div class="pcard__foot"><span class="muted" style="font-size:10.5px">signed · v2 api</span><div class="rail__spacer"></div><button class="btn sm primary">Install</button><button class="btn sm ghost">Details</button></div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;margin:22px 0 10px"><div class="sec">Skills &amp; tools</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">14 skills · 31 tools · 4 MCP servers</span></div>
+        <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <div class="card" style="padding:11px"><div style="display:flex;align-items:center;gap:7px"><span class="pill brand">SKILL</span><b style="font-size:12px">harness-ui-contrib</b></div><div class="muted" style="font-size:11px;margin-top:6px">Panel/page/flow/theme metadata recipes.</div></div>
+          <div class="card" style="padding:11px"><div style="display:flex;align-items:center;gap:7px"><span class="pill violet">MCP</span><b style="font-size:12px">filesystem</b></div><div class="muted" style="font-size:11px;margin-top:6px">6 tools · scoped to project root.</div></div>
+          <div class="card" style="padding:11px"><div style="display:flex;align-items:center;gap:7px"><span class="pill cyan">TOOL</span><b style="font-size:12px">render_ui</b></div><div class="muted" style="font-size:11px;margin-top:6px">Guard pipeline · allowlisted.</div></div>
+          <div class="card" style="padding:11px;border-style:dashed"><div style="display:flex;align-items:center;gap:7px"><span class="pill ghost">＋</span><b style="font-size:12px">Add capability</b></div><div class="muted" style="font-size:11px;margin-top:6px">Install a plugin or register MCP.</div></div>
+        </div>
+      </div>
+
+      <aside class="map">
+        <div class="map__head">
+          <div style="display:flex;align-items:center;gap:8px"><b style="font-size:12.5px">Contribution map</b><span class="pill ghost">v1 vocabulary</span><div class="rail__spacer"></div><span class="icon dim">⌄</span></div>
+          <p class="muted" style="font-size:11px;margin:6px 0 0">Every panel, page, command, settings section and theme a plugin contributes, resolved live from the catalog.</p>
+        </div>
+        <div class="map__body">
+          <div class="tree">
+            <div class="root">◈ harness</div>
+            <div class="branch">├─ sidebar</div>
+            <div class="leaf">│&nbsp;&nbsp;├─ sessions</div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>sidebar.workspaces</b> <span class="dim">files</span></div>
+            <div class="contrib">│&nbsp;&nbsp;└─ <b>sidebar.projects</b> <span class="dim">jira</span></div>
+            <div class="branch">├─ chat-region</div>
+            <div class="leaf">│&nbsp;&nbsp;├─ transcript</div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>chat-region.tools</b> <span class="dim">genui</span></div>
+            <div class="contrib">│&nbsp;&nbsp;└─ <b>chat-region.diff</b> <span class="dim">files</span></div>
+            <div class="branch">├─ dock</div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>dock.right</b> <span class="dim">workflow</span></div>
+            <div class="contrib">│&nbsp;&nbsp;└─ <b>dock.bottom</b> <span class="dim">terminal</span></div>
+            <div class="branch">├─ pages</div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>/plugins/pages/coverage</b> <span class="dim">creator</span></div>
+            <div class="contrib">│&nbsp;&nbsp;└─ <b>/plugins/pages/jira</b> <span class="dim">new</span></div>
+            <div class="branch">├─ desktop.overlay</div>
+            <div class="leaf">│&nbsp;&nbsp;└─ <span class="dim">empty</span></div>
+            <div class="new">└─ settings.section <span class="pill ghost" style="font-family:var(--sans)">v1.1</span></div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>settings.models</b> <span class="dim">core</span></div>
+            <div class="contrib">│&nbsp;&nbsp;├─ <b>settings.workflow</b> <span class="dim">workflow</span></div>
+            <div class="contrib">│&nbsp;&nbsp;└─ <b>settings.memory</b> <span class="dim">memory</span></div>
+          </div>
+
+          <div>
+            <div class="sec" style="margin-bottom:6px">Contributed settings sections</div>
+            <div class="settings-preview">
+              <div class="settings-preview__head">Settings</div>
+              <div class="settings-row">◈ General <span class="pill ghost">core</span></div>
+              <div class="settings-row">◔ Models &amp; routing <span class="pill ghost">core</span></div>
+              <div class="settings-row">⬡ Workflow preferences <span class="pill cyan">plugin</span></div>
+              <div class="settings-row">◑ Memory scope <span class="pill cyan">plugin</span></div>
+              <div class="settings-row" style="border-style:dashed">＋ Sections appear here automatically <span class="pill green">hooked</span></div>
+            </div>
+          </div>
+
+          <div class="inset">
+            <b>Extension rule.</b> A plugin declares its capability in <span class="mono">package.json#decaf.plugin</span>. The server publishes the catalog at <span class="mono">/plugins/ui-contributions</span>; the client reconciles by revision and mounts each contribution into its slot. No host code edit is required to add a panel, page, command or settings section.
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,2500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage 2 — UI/UX Proposal (self-contained)</title>
+<style>
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto; max-width: 1100px; padding: 2.5rem 1.5rem 5rem;
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #1d2128; background: #ffffff;
+}
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 2rem 0 .75rem; font-weight: 700; }
+h1 { font-size: 2.1rem; border-bottom: 3px solid #d7dbe3; padding-bottom: .4rem; }
+h2 { font-size: 1.55rem; border-bottom: 1px solid #e6e9ef; padding-bottom: .3rem; margin-top: 2.4rem; }
+h3 { font-size: 1.25rem; }
+h4 { font-size: 1.05rem; }
+p, ul, ol, blockquote, table, pre { margin: 0 0 1rem; }
+a { color: #2f6fdf; text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; display: block; margin: 1rem 0; border: 1px solid #d7dbe3; border-radius: 8px; background: #fff; }
+blockquote { margin-left: 0; padding: .5rem 1rem; border-left: 4px solid #9fb4d8; background: #f4f7fc; color: #334; border-radius: 0 6px 6px 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .875em; background: #f1f3f7; padding: .12em .35em; border-radius: 4px; }
+pre { background: #1e2330; color: #e7ecf5; padding: 1rem 1.1rem; border-radius: 8px; overflow: auto; }
+pre code { background: transparent; padding: 0; color: inherit; font-size: .85rem; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { border: 1px solid #d7dbe3; padding: .45rem .65rem; text-align: left; vertical-align: top; }
+th { background: #f1f4f9; }
+hr { border: 0; border-top: 1px solid #e6e9ef; margin: 2rem 0; }
+ul, ol { padding-left: 1.6rem; }
+li { margin: .25rem 0; }
+@media (prefers-color-scheme: dark) {
+  body { color: #d9dee7; background: #14171d; }
+  h1 { border-bottom-color: #333a46; }
+  h2 { border-bottom-color: #2a303b; }
+  th, td, img { border-color: #333a46; }
+  th { background: #1d222b; }
+  code { background: #232936; }
+  blockquote { background: #1b2029; color: #b9c2d0; border-left-color: #4c6a9e; }
+  a { color: #7aa7ff; }
+}
+</style>
+</head>
+<body>
+<h1 id="stage-2--uiux-proposal-a-plugin-scalable-harness-product">Stage 2 — UI/UX Proposal: A Plugin-Scalable Harness Product</h1>
+<blockquote>
+<p><strong>Self-contained edition.</strong> This committed copy lives under <code>workdocs/ui-ux-proposal/</code> so the proposal is readable directly from the repository with no Paperclip API. Source: <code>workdocs/reports/stage-2-ui-ux-proposal.md</code> (internally labelled <strong>rev 4</strong>; this issue tracks it as <strong>rev 5</strong>, dated 2026-12-09; self-contained edition assembled 2026-12-10). All <strong>26</strong> screenshots are local committed images under <code>images/</code> — 20 proposed mockup renders plus 6 current-state captures. The mockup HTML/CSS/<code>shoot.cjs</code> sources are in <code>mockups/</code> for reproducibility.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th align="left">Field</th>
+<th align="left">Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Run / issue</strong></td>
+<td align="left">Revision 3 — <code>a86cfad7-16af-4577-ac9e-398a42224925</code> (Rev 2: <code>c81ede46…</code>, Rev 1: <code>45a33846…</code>) / SAA-3205</td>
+</tr>
+<tr>
+<td align="left"><strong>Author role</strong></td>
+<td align="left">UI Studio Director</td>
+</tr>
+<tr>
+<td align="left"><strong>Timestamp</strong></td>
+<td align="left">2026-12-09 (rev 4)</td>
+</tr>
+<tr>
+<td align="left"><strong>Revision pin</strong></td>
+<td align="left">Harness <code>41aa606</code> (root <code>7c20bf1</code>) + current shared tree, Context Manifest <code>ea96d4a9-6c0c-47c8-aff8-82ff708fefe0</code></td>
+</tr>
+<tr>
+<td align="left"><strong>Source inputs</strong></td>
+<td align="left">SAA-3205 brief, rev-2 wake comment (<code>b58eb4d4…</code>), rev-3 wake comment (<code>d81d35bb…</code>), rev-4 wake comment (<code>b29546f9…</code>), SAA-3203 Context Manifest, current <code>src/client/app/**</code>, <code>app.routes.ts</code>, <code>src/client/app/plugins/*</code>, <code>src/plugins/*</code>, parity UI evidence, plugin/slot contracts</td>
+</tr>
+<tr>
+<td align="left"><strong>Status</strong></td>
+<td align="left"><code>ready</code> (rev 4)</td>
+</tr>
+<tr>
+<td align="left"><strong>Scope</strong></td>
+<td align="left">Design proposal only. No application code was implemented; every code block is illustrative.</td>
+</tr>
+<tr>
+<td align="left"><strong>Rev 2 delta</strong></td>
+<td align="left">Multi-provider models + routing (assignable per agent/block), agent fallback + cheap model, Codex/Claude/opencode harness runners, chat decisions + rich graphics, per-plugin Readme, <code>--dcf-*</code> token rebrand, cost per agent/task/project, multi-project management, deterministic-vs-workflow comparison, and 8 new mockups. Plugin <code>apiVersion</code> stays <strong>2</strong> — no version increment.</td>
+</tr>
+<tr>
+<td align="left"><strong>Rev 3 delta</strong></td>
+<td align="left">(1) Deterministic and workflow are now <strong>one screen each</strong> with a plain-language difference, replacing the old side-by-side &quot;actual vs&quot; screen (§5.15). (2) New <strong>Evals</strong> destination — management, execution and results screens (§5.16). (3) New <strong>prompt evaluation</strong> surface, promptmetheus-style, launched from a prompt input and promoting a winning variant back to the target (§5.17). Screenshot count rises 15 → 20. Plugin <code>apiVersion</code> stays <strong>2</strong>.</td>
+</tr>
+<tr>
+<td align="left"><strong>Rev 4 delta</strong></td>
+<td align="left">(1) The <strong>Studio › Agents</strong> tab now has its own screen and description (§5.6) — it was only described, never shown. (2) The redundant <strong>Deterministic</strong> mode/tab is removed; workflow and deterministic are <strong>one editor</strong>, where &quot;deterministic vs LLM&quot; is simply which block types the user drops onto the canvas, not a separate feature or screen (§5.6, §5.15). Screenshot set stays 20 (<code>deterministic.png</code> replaced by <code>studio-agents.png</code>; <code>studio.png</code> re-shot without the Deterministic tab). Plugin <code>apiVersion</code> stays <strong>2</strong>.</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="1-executive-summary">1. Executive summary</h2>
+<p>The harness today is a credible, well-architected <strong>single-project chat shell</strong>: a session sidebar, a transcript with tool/reasoning rendering, a composer, a settings drawer, a plugins page, a terminal/approvals surface, and a real plugin contribution plane (v1 slots, revisioned catalog, theme/i18n isolation). It is honest and functional, and its extension seam is genuinely good.</p>
+<p>What it is <strong>not yet</strong> is the product described in the brief. There is no project model, no workspace/diff coding surface, no board, no task-decomposition graph, no agent/persona studio, no workflow builder, no usage/cost control, no per-user/per-project credentials, no multi-provider routing, no external harness-runner integration, no plugin documentation pages, and no creator console that edits the running program. The plugin plane can mount panels, pages, flows, themes, locales and LLM providers, but it cannot yet contribute <strong>commands, settings sections, board columns, usage widgets, inspector tabs, or toolbar actions</strong> as first-class citizens.</p>
+<p>This proposal defines the <strong>full product vision as a screen-by-screen system</strong>, not a feature list:</p>
+<ol>
+<li>A <strong>persistent icon rail + context sidebar + top bar + contextual inspector</strong> navigation model that scales from one project to many without redesigning the shell.</li>
+<li><strong>Nine top-level destinations</strong> — Sessions, Workspaces, Projects, Board, Graph, Studio, Extensions, Evals, Usage — plus Settings, Creator mode, and a global command palette.</li>
+<li>A <strong>plugin/slot model v2</strong> that adds the missing contribution kinds (command, settings section, board source/column, inspector tab, usage widget, toolbar action, status item) while preserving the frozen v1 vocabulary and revisioned catalog reconciliation.</li>
+<li>A <strong>design-token and component contract</strong> built on the existing <code>--dcf-alias-*</code> semantic layer so every new surface inherits light/dark, radius, elevation, motion and plugin theming for free.</li>
+<li><strong>Responsive and accessibility requirements</strong> with a measurable 95–100 target and a browser-evidence gate.</li>
+<li><strong>Multi-provider model routing</strong> — N providers, each with its own models, prices, rate limits and monthly caps, assignable at the agent <em>and</em> workflow-block level, with a fallback chain and a cheap/draft model.</li>
+<li><strong>External harness runners</strong> — the same task can execute natively or through <strong>Codex CLI, Claude Code or opencode</strong>, with one unified stream, cost ledger and approval model.</li>
+<li><strong>Decision-first chat</strong> — first-class decision cards, comparison tables, charts and small graphs inside the transcript, so a run pauses for a real choice instead of asking for prose.</li>
+<li><strong>Documented plugins and attributable cost</strong> — every plugin ships a Readme/usage page, and every token is attributed to an agent, task, project, provider and runner.</li>
+<li><strong>One automation engine, blocks decide the mode</strong> — a single <strong>workflow</strong> editor where the user drops <em>any</em> block type: LLM/agent/human-gate for work that must think, or command/branch/notify for byte-for-byte deterministic steps that cost zero tokens. &quot;Deterministic vs workflow&quot; is the mix of blocks the user chooses, not a separate feature or screen (§5.6, §5.15).</li>
+<li><strong>Evals as a first-class destination</strong> — suites, datasets and graders with <strong>management</strong>, <strong>execution</strong> and <strong>results</strong> screens, gating prompt/model changes and feeding the same cost and attribution model (§5.16).</li>
+<li><strong>Prompt evaluation in the loop</strong> — a promptmetheus-style playground launched straight from a prompt input, comparing variants and models on a frozen dataset and promoting the winner back to the workflow/agent node (§5.17).</li>
+<li>A <strong>phased roadmap</strong> mapped to concrete files in the current codebase, so this document is a delivery plan and not a mood board.</li>
+</ol>
+<blockquote>
+<p><strong>Why this shape.</strong> The harness category (Claude Code / Codex / Cursor / Linear-style agent boards) is won by <strong>continuity of context</strong>: the user moves between a conversation, a diff, a task, a graph, and a cost report without losing the thread. A chrome that treats those as separate apps forces context re-entry. A single rail + context sidebar + one inspector is the cheapest architecture that makes all of them feel like one product, and it is exactly the shape the existing <code>AppShellComponent</code> can grow into.</p>
+</blockquote>
+<h3 id="evidence">Evidence</h3>
+<p>Current state (pinned revision, parity fixtures):</p>
+<p><img src="images/current-chat.png" alt="Current chat surface">
+<img src="images/current-workspace.png" alt="Current workspace/files surface">
+<img src="images/current-settings.png" alt="Current settings drawer">
+<img src="images/current-terminal.png" alt="Current terminal/approvals">
+<img src="images/current-workflow-inspector.png" alt="Current workflow inspector">
+<img src="images/current-plugin-card.png" alt="Current plugin card"></p>
+<p>Proposed target (design mockups rendered at 1440×900; source HTML in <code>workdocs/reports/stage-2-mockups/</code>, re-rendered in rev 2):</p>
+<p><strong>Core surfaces (rev 1)</strong>
+<img src="images/workspace-light.png" alt="Proposed workspace and inspector">
+<img src="images/board.png" alt="Proposed board and decomposition drawer">
+<img src="images/studio.png" alt="Proposed studio — workflows tab (the block mix decides deterministic vs LLM)">
+<img src="images/extensions.png" alt="Proposed extensions and contribution map">
+<img src="images/usage.png" alt="Proposed usage, budgets and creator mode">
+<img src="images/workspace-dark.png" alt="Proposed workspace, dark"></p>
+<p><strong>Rev-2 surfaces</strong>
+<img src="images/providers.png" alt="Multi-provider models and routing">
+<img src="images/providers-dark.png" alt="Multi-provider routing, dark">
+<img src="images/runners.png" alt="Harness runners: Codex, Claude Code, opencode">
+<img src="images/integrations.png" alt="Jira / GitHub integration configuration">
+<img src="images/projects.png" alt="Multi-project management">
+<img src="images/plugin-readme.png" alt="Plugin detail with Readme">
+<img src="images/chat-decisions.png" alt="Chat decisions and rich graphics">
+<img src="images/usage-cost.png" alt="Cost per project, task and agent"></p>
+<p><strong>Rev-3 surfaces</strong>
+<img src="images/workflow.png" alt="Workflow editor — one canvas, any block type">
+<img src="images/evals.png" alt="Evals — suite management">
+<img src="images/eval-execution.png" alt="Evals — run execution">
+<img src="images/eval-results.png" alt="Evals — results and comparison">
+<img src="images/prompt-eval.png" alt="Prompt evaluation — variants, from a prompt input"></p>
+<p><strong>Rev-4 surfaces</strong>
+<img src="images/studio-agents.png" alt="Studio — Agents tab (library + agent editor + test bench)"></p>
+<h3 id="revision-2--request-→-section-map">Revision 2 — request → section map</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Rev-2 request</th>
+<th align="left">Where it is answered</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Multi-provider support (models, limits) assignable per agent/workflow block</td>
+<td align="left">§5.12, §6.3, §8.7, §8.9</td>
+</tr>
+<tr>
+<td align="left">Agent provider/model fallback + cheap model</td>
+<td align="left">§5.12, §8.7</td>
+</tr>
+<tr>
+<td align="left">Harness integration (Codex / Claude / opencode)</td>
+<td align="left">§5.13, §8.9</td>
+</tr>
+<tr>
+<td align="left">Decisions and rich graphics in chat</td>
+<td align="left">§5.14, §8.8</td>
+</tr>
+<tr>
+<td align="left">Per-plugin Readme page with instructions</td>
+<td align="left">§5.7.1, §7.2</td>
+</tr>
+<tr>
+<td align="left"><code>dsh</code>/<code>ds</code>/<code>dsw</code> → decaf (<code>dcf</code>) token rebrand</td>
+<td align="left">§6.1 (with migration table)</td>
+</tr>
+<tr>
+<td align="left">Cost per agent / task / project</td>
+<td align="left">§5.8.1, §8.10</td>
+</tr>
+<tr>
+<td align="left">Multi-project management</td>
+<td align="left">§5.3.1</td>
+</tr>
+<tr>
+<td align="left">Keep plugin version number the same</td>
+<td align="left">§7.1, §7.9</td>
+</tr>
+<tr>
+<td align="left">More/better screenshots incl. Jira/GitHub config and deterministic vs workflow</td>
+<td align="left">Evidence gallery, §5.7.2, §5.15</td>
+</tr>
+</tbody></table>
+<h3 id="revision-3--request-→-section-map">Revision 3 — request → section map</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Rev-3 request (comment <code>d81d35bb…</code>)</th>
+<th align="left">Where it is answered</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">“workflow vs deterministic meant <strong>one screen of each</strong> and what the difference is — not an actual-vs screen. Remove that.”</td>
+<td align="left">§5.15 rewritten: the old side-by-side comparison screen and its attachment removed; difference stated in prose + table. (Rev-3 split into two screens; <strong>superseded by rev-4</strong>: one editor whose block mix decides — see the Rev-4 map below.)</td>
+</tr>
+<tr>
+<td align="left">“I also want <strong>evals</strong> (management, execution, results)”</td>
+<td align="left">New <strong>Evals</strong> destination and §5.16 with three dedicated screens: <code>evals.html</code> (management), <code>eval-execution.html</code> (execution), <code>eval-results.html</code> (results)</td>
+</tr>
+<tr>
+<td align="left">“<strong>prompt evaluation</strong> (like promptmetheus) screens (accessible for ex from a prompt input)”</td>
+<td align="left">New §5.17 + <code>prompt-eval.html</code>, launched from the chat prompt input “Evaluate this prompt” and from a workflow LLM node’s “Open in prompt evaluation”</td>
+</tr>
+<tr>
+<td align="left">“re-do the report”</td>
+<td align="left">This revision r3, with updated IA, route map, component inventory, roadmap and acceptance criteria</td>
+</tr>
+</tbody></table>
+<h3 id="revision-4--request-→-section-map">Revision 4 — request → section map</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Rev-4 request (comment <code>b29546f9…</code>)</th>
+<th align="left">Where it is answered</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">“in the studio, you are missing the image and description of the agents tab”</td>
+<td align="left">§5.6 now documents the <strong>Agents</strong> tab explicitly (identity, persona, model/fallback, tools, memory, handoff, test bench) and embeds the new <code>studio-agents.png</code> screen</td>
+</tr>
+<tr>
+<td align="left">“workflows and deterministic can be one single feature (it’s a matter of which blocks the user decides to use); the first screen was right, just had the unnecessary deterministic option”</td>
+<td align="left">§5.6 mode list is now <strong>Agents / Workflows</strong> only; §5.15 rewritten as <strong>one editor</strong> — deterministic vs LLM is the block mix, not a separate screen. <code>deterministic.html</code>/<code>deterministic.png</code> retired; the separate deterministic tab is removed from <code>studio.html</code></td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="2-honest-assessment-of-the-current-harness">2. Honest assessment of the current harness</h2>
+<h3 id="21-what-exists-verified-at-41aa606">2.1 What exists (verified at <code>41aa606</code>)</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Area</th>
+<th align="left">Current implementation</th>
+<th align="left">File(s)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">App shell</td>
+<td align="left">Collapsible <code>ngx-decaf-dsw-sidebar</code> with sessions, plugin status, footer actions; <code>&lt;router-outlet&gt;</code>; <code>dock</code> slot; desktop overlay</td>
+<td align="left"><code>src/client/app/shell/app-shell.component.{ts,html,scss}</code></td>
+</tr>
+<tr>
+<td align="left">Routes</td>
+<td align="left"><code>/chat</code>, <code>/chat/:sessionId</code>, <code>/settings</code>, <code>/plugins</code>, <code>/terminal</code>, <code>/terminal/:sessionId</code>, <code>/plugin-demo</code>, <code>/plugins/pages/:pageId</code></td>
+<td align="left"><code>src/client/app/app.routes.ts</code></td>
+</tr>
+<tr>
+<td align="left">Chat</td>
+<td align="left">Session header, <code>chat-region</code> slot, <code>ngx-decaf-agent-chat</code>, optional workspace/files sidebar, session panel, workflow inspector panel, skills bar, deliverable list, two composer variants</td>
+<td align="left"><code>src/client/app/pages/chat/**</code></td>
+</tr>
+<tr>
+<td align="left">Settings</td>
+<td align="left">One drawer page: model selection, account, masked secrets, general (guard/theme/language/self-update)</td>
+<td align="left"><code>src/client/app/pages/settings/**</code></td>
+</tr>
+<tr>
+<td align="left">Plugins</td>
+<td align="left">Plugin cards rendered through <code>ngx-decaf-model-renderer</code>, per-plugin enable/disable, plugin config cards, creator unlock, skills list</td>
+<td align="left"><code>src/client/app/pages/plugins/**</code></td>
+</tr>
+<tr>
+<td align="left">Terminal</td>
+<td align="left">Session-scoped terminal tabs + approval/question surface</td>
+<td align="left"><code>src/client/app/pages/terminal/**</code></td>
+</tr>
+<tr>
+<td align="left">Contribution plane</td>
+<td align="left">Revisioned catalog (<code>GET /plugins/ui-contributions</code>, SSE <code>plugin.catalog</code>), <code>decaf-slot</code>, <code>decaf-page-outlet</code>, <code>decaf-desktop-overlay</code>, per-contribution error boundary, theme token policy, plugin i18n</td>
+<td align="left"><code>src/client/app/plugins/**</code>, <code>src/client/app/core/contributions/**</code></td>
+</tr>
+<tr>
+<td align="left">Plugin host</td>
+<td align="left">Manifest v2 (<code>decaf.plugin</code>), bundles, panels/pages/flow/theme/locale/generator/LLM-provider registrations, process trust</td>
+<td align="left"><code>src/plugins/types.ts</code>, <code>src/plugins/PluginLoaderService.ts</code>, <code>src/plugins/contributions/**</code></td>
+</tr>
+<tr>
+<td align="left">Slots</td>
+<td align="left">Frozen v1: <code>sidebar</code>, <code>dock</code>, <code>chat-region</code>, <code>pages</code>, <code>desktop.overlay</code> (+ dotted descendants)</td>
+<td align="left"><code>src/client/app/plugins/slot-vocabulary.ts</code></td>
+</tr>
+</tbody></table>
+<h3 id="22-what-is-missing-against-the-brief">2.2 What is missing against the brief</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Brief requirement</th>
+<th align="left">Current reality</th>
+<th align="left">Gap severity</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Multiple continuous sessions with persistent history</td>
+<td align="left">Session list + <code>SessionEvent</code> log exist; sessions are a flat, ungrouped list; no pinning, search, folders, or resume context summary</td>
+<td align="left">Medium</td>
+</tr>
+<tr>
+<td align="left">Workspaces, diff files, LLM coding</td>
+<td align="left">File tree/<code>@path</code> reference sidebar only; <strong>no editor, no diff review, no per-workspace state</strong></td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Projects</td>
+<td align="left">No project model; UI is implicitly single-project</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Per-user and per-project credentials + integrations</td>
+<td align="left">One singleton settings row; environment-managed provider auth; no user/project scoping, no integrations manager</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Agent orchestration (agents + personas)</td>
+<td align="left">Single agent loop per turn; no agent definitions, personas, teams, per-agent models/tools</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Deterministic workflow with LLM steps</td>
+<td align="left">Workflow panel is a <strong>state inspector</strong> (Plan/Goal/Schedule/Permission/Jobs/Team), not a builder or runner</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Kanban board to ask agents to work</td>
+<td align="left">None</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Jira/GitHub ticket → task</td>
+<td align="left">None</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">LLM task decomposition into prioritized graph</td>
+<td align="left">None (the turn graph is internal and not surfaced)</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Skill/tool/MCP/plugin/integration management</td>
+<td align="left">Plugins + skills list; no tool/MCP browser, no marketplace, no per-capability permissions</td>
+<td align="left">Medium–High</td>
+</tr>
+<tr>
+<td align="left">Usage/cost visualization and control</td>
+<td align="left">None (per-run token counts appear only inside agent events)</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Creator mode (LLM changes the running program)</td>
+<td align="left">Unlock + creator skills + demo scaffold; no program-editing UI, preview, diff, or rollback</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Settings</td>
+<td align="left">One drawer with five sections; not extensible by plugins; no provider/routing surface</td>
+<td align="left">Medium</td>
+</tr>
+<tr>
+<td align="left">Multi-provider models, limits and routing</td>
+<td align="left">One provider selected by env; no catalog, no per-agent/block assignment, no fallback or cheap model</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Harness runner integration (Codex/Claude/opencode)</td>
+<td align="left">Native loop only; no external CLI runner, no runner registry or selection</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Decisions and rich graphics in chat</td>
+<td align="left">Text + tool cards only; no decision card, comparison, chart or mini-graph in the transcript</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Per-plugin Readme / usage instructions</td>
+<td align="left">Plugin cards only; no detail page, no rendered Readme, no per-plugin docs</td>
+<td align="left">Medium</td>
+</tr>
+<tr>
+<td align="left">Cost per agent/task/project</td>
+<td align="left">Per-run token counts inside events; no attribution across task, agent, project, runner or provider</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Evals (management, execution, results)</td>
+<td align="left">None — no suites, datasets, graders, runs or regression gates; quality is unmeasured</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Prompt evaluation (promptmetheus-style)</td>
+<td align="left">None — prompts are edited inline with no dataset, variant comparison or promotion path</td>
+<td align="left">High</td>
+</tr>
+<tr>
+<td align="left">Additional high-value capabilities</td>
+<td align="left">No command palette, inbox/notifications, audit trail, onboarding, mobile layout</td>
+<td align="left">Medium</td>
+</tr>
+</tbody></table>
+<h3 id="23-what-is-genuinely-strong-and-must-be-preserved">2.3 What is genuinely strong and must be preserved</h3>
+<ul>
+<li><strong>One extension plane, not two.</strong> The v2 contribution catalog is revisioned, owner-partitioned, and reconciled by <code>catalogRevision</code>; the v1 slot vocabulary is frozen and dotted descendants are allowed. This is the right foundation for a plugin-scalable product.</li>
+<li><strong>Server-driven UI.</strong> Panels/pages render through <code>NgxRenderingEngine</code> + <code>ngx-decaf-model-renderer</code>, so a plugin can contribute UI without shipping Angular code.</li>
+<li><strong>Security boundaries already exist.</strong> Theme overrides are allowlisted to the host token families (currently <code>--dsw-alias-*</code>/<code>--dsh-*</code>, rebranded to <code>--dcf-*</code> in §6.1) under <code>html[data-harness-plugin-theme]</code>; plugin-private tokens are namespaced (<code>--ds-plugin-&lt;id&gt;-*</code> → <code>--dcf-plugin-&lt;id&gt;-*</code>); CSP fallback and error boundaries are per-contribution.</li>
+<li><strong>Transport abstraction.</strong> <code>AgentChatTransport</code> keeps wire shapes out of the UI; the AI-SDK-compatible fold is a durable seam.</li>
+<li><strong>Token discipline.</strong> Feature styles consume semantic tokens only (rebranded <code>--dcf-alias-*</code>); light/dark are first-class.</li>
+</ul>
+<blockquote>
+<p>Design rule: <strong>every new surface must be expressible as either a core screen or a contribution into a slot.</strong> If a feature cannot be added without editing the shell layout, the slot model is incomplete — fix the model, not the page.</p>
+</blockquote>
+<hr>
+<h2 id="3-product-vision-and-design-principles">3. Product vision and design principles</h2>
+<h3 id="31-one-sentence-product">3.1 One-sentence product</h3>
+<blockquote>
+<p>A local-first AI workbench where a person runs continuous coding sessions, turns tickets into agent tasks, watches a prioritized task graph execute, reviews diffs and evidence, and controls cost — with every capability, panel, page and integration installable as a plugin.</p>
+</blockquote>
+<h3 id="32-principles">3.2 Principles</h3>
+<ol>
+<li><strong>Continuity over navigation.</strong> The user should never lose the active session. Chat, board, studio and diff open in-place or in the inspector; deep links restore full context.</li>
+<li><strong>The agent is a visible worker, not a chat novelty.</strong> Every run has a plan, a graph, a budget, evidence and an owner. The UI surfaces all five.</li>
+<li><strong>Deterministic where possible, LLM where valuable.</strong> Workflows are graphs with typed nodes; LLM steps are explicit nodes with cost and exit conditions, never hidden magic.</li>
+<li><strong>Plugin-first extensibility.</strong> New panels, pages, commands, settings sections, board sources, inspector tabs, usage widgets and themes are <em>contributions</em>, not host edits.</li>
+<li><strong>Progressive disclosure.</strong> Default view is calm and single-column; complexity lives in the inspector, drawers and the studio canvas.</li>
+<li><strong>Evidence, not assertion.</strong> Screens that claim success show the command, the result and the artifact path.</li>
+<li><strong>Accessible and responsive by construction.</strong> Keyboard-first, semantic, 95–100 a11y target, usable at 390px.</li>
+<li><strong>Cost is a first-class object.</strong> Every run, session and project has a budget; the UI shows spend before the user asks.</li>
+</ol>
+<h3 id="33-design-language">3.3 Design language</h3>
+<ul>
+<li><strong>Feel:</strong> calm, technical, high-contrast text on quiet surfaces; one accent; dense but breathable.</li>
+<li><strong>Density:</strong> 13px base UI text, 12px metadata, 11px labels; 4/8px spacing scale; 12px card radius.</li>
+<li><strong>Color:</strong> neutral grays for surfaces, a single indigo brand accent, semantic green/amber/red for state, violet for LLM, cyan for tools, green for deterministic steps.</li>
+<li><strong>Motion:</strong> 120–180ms ease-out for state changes; no motion on data-dense tables; <code>prefers-reduced-motion</code> disables transitions.</li>
+<li><strong>Iconography:</strong> 16px line icons; the harness <code>◈</code> mark is the brand anchor.</li>
+</ul>
+<hr>
+<h2 id="4-information-architecture-and-navigation-model">4. Information architecture and navigation model</h2>
+<h3 id="41-top-level-destinations">4.1 Top-level destinations</h3>
+<table>
+<thead>
+<tr>
+<th align="left">#</th>
+<th align="left">Destination</th>
+<th align="left">Route</th>
+<th align="left">Job</th>
+<th align="left">Why it matters</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">1</td>
+<td align="left"><strong>Sessions</strong></td>
+<td align="left"><code>/chat</code>, <code>/chat/:sessionId</code></td>
+<td align="left">Continuous conversation with history, tools, reasoning, diffs</td>
+<td align="left">The core loop; must stay the default landing surface</td>
+</tr>
+<tr>
+<td align="left">2</td>
+<td align="left"><strong>Workspaces</strong></td>
+<td align="left"><code>/workspaces</code>, <code>/workspaces/:workspaceId</code></td>
+<td align="left">File tree, editor, diff review, checks, branches</td>
+<td align="left">LLM coding is only credible if the repo is a first-class surface</td>
+</tr>
+<tr>
+<td align="left">3</td>
+<td align="left"><strong>Projects</strong></td>
+<td align="left"><code>/projects</code>, <code>/projects/:projectId</code></td>
+<td align="left">Group workspaces/sessions/tasks, project settings, members, credentials</td>
+<td align="left">The unit of isolation and billing; enables multi-project scale</td>
+</tr>
+<tr>
+<td align="left">4</td>
+<td align="left"><strong>Board</strong></td>
+<td align="left"><code>/board</code>, <code>/board/:taskId</code></td>
+<td align="left">Kanban of agent tasks, intake from Jira/GitHub, run status</td>
+<td align="left">Converts intent into delegated work and makes agent activity legible</td>
+</tr>
+<tr>
+<td align="left">5</td>
+<td align="left"><strong>Graph</strong></td>
+<td align="left"><code>/graph</code>, <code>/graph/:rootTaskId</code></td>
+<td align="left">Prioritized subtask DAG with dependencies, cost, owners</td>
+<td align="left">Decomposition is the core intelligence of the product; show it</td>
+</tr>
+<tr>
+<td align="left">6</td>
+<td align="left"><strong>Studio</strong></td>
+<td align="left"><code>/studio</code>, <code>/studio/agents/:id</code>, <code>/studio/workflows/:id</code></td>
+<td align="left">Define agent personas, and one workflow editor where the block mix decides deterministic vs LLM</td>
+<td align="left">Orchestration is the differentiator beyond chat</td>
+</tr>
+<tr>
+<td align="left">7</td>
+<td align="left"><strong>Extensions</strong></td>
+<td align="left"><code>/extensions</code> (+ <code>/extensions/:id</code>)</td>
+<td align="left">Plugins, skills, tools, MCP, integrations, contribution map</td>
+<td align="left">Plugin scalability must be visible, not a config file</td>
+</tr>
+<tr>
+<td align="left">8</td>
+<td align="left"><strong>Evals</strong></td>
+<td align="left"><code>/evals</code>, <code>/evals/:suiteId</code>, <code>/evals/:suiteId/runs/:runId</code>, <code>/evals/prompt</code></td>
+<td align="left">Eval suites, datasets, graders; run management, live execution and results; prompt playground</td>
+<td align="left">Quality is a first-class, measurable, gated quantity — not a vibe</td>
+</tr>
+<tr>
+<td align="left">9</td>
+<td align="left"><strong>Usage</strong></td>
+<td align="left"><code>/usage</code></td>
+<td align="left">Spend, budgets, per-project/agent/model breakdown, control</td>
+<td align="left">Cost anxiety is the main adoption blocker for agentic tools</td>
+</tr>
+<tr>
+<td align="left">—</td>
+<td align="left"><strong>Settings</strong></td>
+<td align="left"><code>/settings</code> (+ <code>/settings/:section</code>)</td>
+<td align="left">Global + per-project + per-user settings, contributed sections</td>
+<td align="left">Configuration must scale with plugins</td>
+</tr>
+<tr>
+<td align="left">—</td>
+<td align="left"><strong>Creator</strong></td>
+<td align="left"><code>/creator</code> and an overlay</td>
+<td align="left">Request → plan → preview → approve → apply/rollback to the running program</td>
+<td align="left">Turns the product into a self-extending tool</td>
+</tr>
+</tbody></table>
+<p>Settings sits <em>above</em> the nine as a global action (footer of the rail), not as a tenth destination, because it is visited rarely and must be reachable from anywhere.</p>
+<h3 id="42-chrome-anatomy">4.2 Chrome anatomy</h3>
+<pre><code>┌──────┬────────────────────┬───────────────────────────────────────────────┬──────────────────┐
+│ Rail │ Context sidebar    │ Top bar (breadcrumb · status · command ⌘K)     │ Inspector        │
+│ 64px │ 248–288px          │                                               │ 320–360px        │
+│      │                    ├───────────────────────────────────────────────┤ contextual       │
+│ 8    │ per destination:   │ Main surface                                  │ tabs: Graph /    │
+│ icons│ sessions, files,   │ chat · board · canvas · table · dashboard     │ Files / Usage /  │
+│      │ tasks, agents…     │                                               │ Checks / Activity│
+│      │                    ├───────────────────────────────────────────────┤                  │
+│      │                    │ Bottom dock: terminal · approvals · composer  │                  │
+└──────┴────────────────────┴───────────────────────────────────────────────┴──────────────────┘
+</code></pre>
+<ul>
+<li><strong>Rail (64px):</strong> brand, nine destinations, usage meter, settings, avatar. Collapses to a 56px icon rail at ≤1024px and to a bottom tab bar at ≤768px.</li>
+<li><strong>Context sidebar (248–288px):</strong> scoped to the destination — session list on Sessions, file tree on Workspaces, task filters on Board, agent library on Studio. Toggleable with <code>[</code>.</li>
+<li><strong>Top bar (52px):</strong> breadcrumb (project / context / item), branch + model + live cost chips, primary actions, command palette trigger (<code>⌘K</code> / <code>Ctrl K</code>).</li>
+<li><strong>Inspector (320–360px):</strong> contextual to the selected object. Tabs are contributed by core <em>and plugins</em>. Collapsible with <code>]</code>; becomes a bottom sheet at ≤768px.</li>
+<li><strong>Bottom dock:</strong> only when relevant (terminal, pending approvals, composer). It never overlaps content; it participates in layout height.</li>
+<li><strong>Overlays:</strong> command palette, modals, toasts, creator preview. All are focus-trapped, <code>inert</code> the background, and restore focus on close.</li>
+</ul>
+<h3 id="43-navigation-behaviors">4.3 Navigation behaviors</h3>
+<ul>
+<li><strong>Deep links are complete.</strong> <code>/board/SAA-3204?inspector=graph</code> restores board + task + inspector tab.</li>
+<li><strong>Selection is URL state</strong>, not component state, for board cards, sessions, workspaces, agents, workflows and settings sections.</li>
+<li><strong>Cross-surface jumps preserve context:</strong> &quot;Open session&quot; from a board card routes to <code>/chat/:sessionId</code>; &quot;Open task&quot; from a session routes to <code>/board/:taskId</code>.</li>
+<li><strong>Command palette</strong> indexes destinations, sessions, tasks, files, agents, workflows, plugins, settings sections and contributed commands. It is the fastest path for power users and the accessibility fallback for deep navigation.</li>
+<li><strong>Back/forward</strong> restores the same surface; no full reloads between destinations (lazy routes, persistent shell).</li>
+</ul>
+<h3 id="44-route-map-proposed">4.4 Route map (proposed)</h3>
+<pre><code class="language-ts">export const routes: Routes = [
+  { path: &quot;&quot;, pathMatch: &quot;full&quot;, redirectTo: &quot;chat&quot; },
+  { path: &quot;chat&quot;, loadComponent: () =&gt; import(&quot;./pages/chat/chat.page&quot;).then(m =&gt; m.ChatPage) },
+  { path: &quot;chat/:sessionId&quot;, loadComponent: () =&gt; import(&quot;./pages/chat/chat.page&quot;).then(m =&gt; m.ChatPage) },
+  { path: &quot;workspaces&quot;, loadComponent: () =&gt; import(&quot;./pages/workspaces/workspaces.page&quot;).then(m =&gt; m.WorkspacesPage) },
+  { path: &quot;workspaces/:workspaceId&quot;, loadComponent: () =&gt; import(&quot;./pages/workspaces/workspace.page&quot;).then(m =&gt; m.WorkspacePage) },
+  { path: &quot;projects&quot;, loadComponent: () =&gt; import(&quot;./pages/projects/projects.page&quot;).then(m =&gt; m.ProjectsPage) },
+  { path: &quot;projects/:projectId&quot;, loadComponent: () =&gt; import(&quot;./pages/projects/project.page&quot;).then(m =&gt; m.ProjectPage) },
+  { path: &quot;board&quot;, loadComponent: () =&gt; import(&quot;./pages/board/board.page&quot;).then(m =&gt; m.BoardPage) },
+  { path: &quot;board/:taskId&quot;, loadComponent: () =&gt; import(&quot;./pages/board/board.page&quot;).then(m =&gt; m.BoardPage) },
+  { path: &quot;graph&quot;, loadComponent: () =&gt; import(&quot;./pages/graph/graph.page&quot;).then(m =&gt; m.GraphPage) },
+  { path: &quot;graph/:rootTaskId&quot;, loadComponent: () =&gt; import(&quot;./pages/graph/graph.page&quot;).then(m =&gt; m.GraphPage) },
+  { path: &quot;studio&quot;, loadComponent: () =&gt; import(&quot;./pages/studio/studio.page&quot;).then(m =&gt; m.StudioPage) },
+  { path: &quot;studio/agents/:agentId&quot;, loadComponent: () =&gt; import(&quot;./pages/studio/studio.page&quot;).then(m =&gt; m.StudioPage) },
+  { path: &quot;studio/workflows/:workflowId&quot;, loadComponent: () =&gt; import(&quot;./pages/studio/studio.page&quot;).then(m =&gt; m.StudioPage) },
+  { path: &quot;extensions&quot;, loadComponent: () =&gt; import(&quot;./pages/extensions/extensions.page&quot;).then(m =&gt; m.ExtensionsPage) },
+  { path: &quot;extensions/:extensionId&quot;, loadComponent: () =&gt; import(&quot;./pages/extensions/extensions.page&quot;).then(m =&gt; m.ExtensionsPage) },
+  { path: &quot;evals&quot;, loadComponent: () =&gt; import(&quot;./pages/evals/evals.page&quot;).then(m =&gt; m.EvalsPage) },
+  { path: &quot;evals/prompt&quot;, loadComponent: () =&gt; import(&quot;./pages/evals/prompt-eval.page&quot;).then(m =&gt; m.PromptEvalPage) },
+  { path: &quot;evals/:suiteId&quot;, loadComponent: () =&gt; import(&quot;./pages/evals/evals.page&quot;).then(m =&gt; m.EvalsPage) },
+  { path: &quot;evals/:suiteId/runs/:runId&quot;, loadComponent: () =&gt; import(&quot;./pages/evals/eval-run.page&quot;).then(m =&gt; m.EvalRunPage) },
+  { path: &quot;usage&quot;, loadComponent: () =&gt; import(&quot;./pages/usage/usage.page&quot;).then(m =&gt; m.UsagePage) },
+  { path: &quot;settings&quot;, loadComponent: () =&gt; import(&quot;./pages/settings/settings.page&quot;).then(m =&gt; m.SettingsPage) },
+  { path: &quot;settings/:section&quot;, loadComponent: () =&gt; import(&quot;./pages/settings/settings.page&quot;).then(m =&gt; m.SettingsPage) },
+  { path: &quot;creator&quot;, loadComponent: () =&gt; import(&quot;./pages/creator/creator.page&quot;).then(m =&gt; m.CreatorPage) },
+  { path: &quot;plugins/pages/:pageId&quot;, loadComponent: () =&gt; import(&quot;./pages/plugin-demo/plugin-page-host.component&quot;).then(m =&gt; m.PluginPageHostComponent) },
+  { path: &quot;**&quot;, redirectTo: &quot;chat&quot; },
+];
+</code></pre>
+<blockquote>
+<p>Migration note: the current <code>/plugins</code> route becomes <code>/extensions</code> (with <code>/plugins</code> kept as a redirect), and the current plugin page cards become the &quot;Installed&quot; tab. No bookmarks break.</p>
+</blockquote>
+<hr>
+<h2 id="5-screen-by-screen-catalog">5. Screen-by-screen catalog</h2>
+<p>Legend: <strong>C</strong> = core surface, <strong>P</strong> = plugin-contributed, <strong>N</strong> = new in this proposal. Every screen lists its widgets, primary actions, and rationale.</p>
+<h3 id="51-sessions-c-exists--n">5.1 Sessions (C, exists + N)</h3>
+<p><strong>Purpose:</strong> run continuous LLM sessions with persistent history, tools, reasoning and artifacts.</p>
+<p><strong>Context sidebar</strong></p>
+<ul>
+<li>Project switcher (new).</li>
+<li>Search (<code>⌘K</code> scope: sessions), filter chips (All / Running / Pinned / Shared).</li>
+<li>Grouped session list: Pinned, Today, Yesterday, Earlier; each row shows title, model, relative time, run state, unread marker.</li>
+<li>Bulk actions: pin, archive, rename, duplicate, export transcript.</li>
+<li>Footer: usage meter, &quot;New session&quot;.</li>
+</ul>
+<p><strong>Main</strong></p>
+<ul>
+<li>Session header: title (inline-editable), model badge, branch chip, status pill, &quot;Share&quot;.</li>
+<li><code>chat-region</code> slot (plugin panels: gen-ui fences, file mentions, memory receipts).</li>
+<li>Transcript column (max 720–760px) with:<ul>
+<li>user and assistant messages, timestamps, token counts;</li>
+<li>collapsible <strong>reasoning</strong> blocks;</li>
+<li><strong>tool cards</strong> (read/edit/search/run/approval) with status, duration, and result preview;</li>
+<li><strong>diff cards</strong> (inline unified diff, expandable to full workspace diff);</li>
+<li><strong>artifact cards</strong> (deliverables with path, size, open/download);</li>
+<li><strong>citation/source cards</strong> for web or repo references;</li>
+<li>inline <strong>run graph</strong> summary with link to <code>/graph/:rootTaskId</code>.</li>
+</ul>
+</li>
+<li>Composer: multiline, <code>Shift+Enter</code> newline, <code>/</code> commands, <code>@</code> file mentions, attachment drop, model selector, agent-mode toggle, token/cost estimate, send/stop.</li>
+<li>Skills bar (collapsible): available skills with search; selecting inserts a skill invocation.</li>
+<li>Deliverables strip: files produced in the session; click opens preview or diff.</li>
+</ul>
+<p><strong>Inspector tabs</strong></p>
+<ul>
+<li><strong>Run</strong>: current turn plan, step status, elapsed, token/cost.</li>
+<li><strong>Graph</strong>: mini task graph for the session root (new).</li>
+<li><strong>Files</strong>: changed files with <code>+/−</code>.</li>
+<li><strong>Usage</strong>: per-turn and per-session spend.</li>
+<li><strong>Checks</strong>: tests/builds run, pass/fail, links to logs.</li>
+<li><strong>Activity</strong>: agent handoffs, approvals, plugin actions.</li>
+</ul>
+<p><strong>Why better than today</strong>
+Today the transcript is good but the session has no <em>object model</em>: no project, no pinning, no graph, no cost, no changed-file awareness. The proposal keeps the calm single-column chat but adds a persistent inspector that answers &quot;what is the agent doing, what did it change, what did it cost&quot; without leaving the conversation. That is the difference between a chat toy and a workbench.</p>
+<p><strong>Key widgets to build</strong>
+<code>SessionHeader</code>, <code>SessionList</code>, <code>SessionSearch</code>, <code>TranscriptColumn</code>, <code>ReasoningBlock</code>, <code>ToolCallCard</code>, <code>DiffCard</code>, <code>ArtifactCard</code>, <code>RunGraphMini</code>, <code>CostChip</code>, <code>Composer</code> (evolve existing), <code>SkillsBar</code> (exists), <code>DeliverablesStrip</code> (exists).</p>
+<hr>
+<h3 id="52-workspaces-c-n">5.2 Workspaces (C, N)</h3>
+<p><strong>Purpose:</strong> a real coding surface: file tree, editor, diff review, checks, branches.</p>
+<p><img src="images/workspace-light.png" alt="Workspace target"></p>
+<p><strong>Layout</strong></p>
+<ul>
+<li>Sidebar: workspace switcher (repo/branch), file tree with search, changed-files filter, bookmarks.</li>
+<li>Main: tabs (file, diff, preview, checks), editor pane with syntax highlighting, breadcrumb path, save/revert, blame link.</li>
+<li>Right inspector: <strong>Diff</strong> (one file or all), <strong>Checks</strong>, <strong>Related session/task</strong>, <strong>Comments</strong>.</li>
+<li>Bottom dock: terminal (reuse the existing terminal tabs component).</li>
+</ul>
+<p><strong>Screens</strong></p>
+<ul>
+<li><strong>Workspace overview:</strong> repo card, branch, last activity, sessions/tasks linked, changed files summary, checks.</li>
+<li><strong>File view:</strong> read/edit (guarded by agent scope or user permission), line numbers, search-in-file, <code>@</code> reference insertion.</li>
+<li><strong>Diff review:</strong> unified/split toggle, per-file accept/reject, staged vs unstaged, &quot;ask agent to fix&quot; inline action per hunk.</li>
+<li><strong>Checks:</strong> test/build matrix with logs, rerun, and evidence links.</li>
+<li><strong>Branch/commit panel:</strong> commit author from local Git config only (never agent attribution), commit message suggestion, no auto-commit without approval.</li>
+</ul>
+<p><strong>Why it matters</strong>
+LLM coding collapses if the user cannot see and review what changed. A diff review surface is also the natural place to enforce the &quot;no self-certification&quot; rule: the implementer agent&#39;s diff is reviewed here by a human or a reviewer agent, with evidence attached to the task.</p>
+<p><strong>Plugin hooks</strong>
+<code>workspace.header</code>, <code>workspace.sidebar</code>, <code>workspace.editor</code>, <code>workspace.inspector.tab</code>, <code>workspace.toolbar</code>, <code>workspace.diff.renderer</code> (dotted descendants of <code>workspace</code>).</p>
+<hr>
+<h3 id="53-projects-c-n">5.3 Projects (C, N)</h3>
+<p><strong>Purpose:</strong> the isolation and billing unit: group workspaces, sessions, tasks, agents, credentials, members and budgets.</p>
+<p><strong>Screens</strong></p>
+<ul>
+<li><strong>Projects list:</strong> cards with health (active runs, spend, open tasks, failing checks), search, create/import.</li>
+<li><strong>Project overview:</strong> summary KPIs, recent sessions/tasks, pinned workspaces, team, integrations, budget burn.</li>
+<li><strong>Project settings:</strong> general, members/roles, credentials (user vs project scope), integrations, budgets, defaults (model, guard, theme), danger zone.</li>
+<li><strong>Project switcher</strong> in the rail/sidebar; switching is URL state and preserves the current destination where possible.</li>
+</ul>
+<p><strong>Why it matters</strong>
+The moment a user has two repos or two clients, a single-project shell breaks. Projects also make per-project credentials and cost caps possible, which the brief explicitly requires.</p>
+<h4 id="531-multi-project-management-rev-2">5.3.1 Multi-project management (rev 2)</h4>
+<p><img src="images/projects.png" alt="Multi-project management"></p>
+<p><strong>Screens and behaviors</strong></p>
+<ul>
+<li><strong>Portfolio overview</strong> (<code>/projects</code>): KPI strip (active projects, open tasks, spend MTD, budget left) and a project grid + cross-project activity table. Each card shows workspaces, open tasks, spend/budget, health and paused state.</li>
+<li><strong>Project switcher</strong> in the rail/sidebar: pinned projects first, then all. Switching is URL state (<code>/projects/:id/&lt;destination&gt;</code>), so the current destination survives the switch.</li>
+<li><strong>Per-project isolation</strong>: workspaces, sessions, tasks, agents, credentials, integrations, budgets and board columns are all scoped to a project. A task cannot mount a workspace from another project.</li>
+<li><strong>Bulk operations</strong>: pause/resume all runs, archive, export usage, rotate project-scoped secrets.</li>
+<li><strong>Cross-project views</strong>: &quot;Portfolio spend&quot;, &quot;All open tasks&quot;, &quot;Needs attention&quot; (blocked or over-budget) across projects, without leaving the Projects surface.</li>
+<li><strong>Paused projects</strong>: stop all new runs but keep history/diffs inspectable; resuming is one toggle and is audited.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Multi-project is not a nicety — it is what makes per-project credentials, per-project budgets and per-project board scoping coherent. It is also the guard against the &quot;one giant workspace&quot; failure mode where a task from client A can see client B&#39;s secrets.</p>
+<hr>
+<h3 id="54-board-c-n">5.4 Board (C, N)</h3>
+<p><strong>Purpose:</strong> ask agents to work on tasks, and see the work move.</p>
+<p><img src="images/board.png" alt="Board target"></p>
+<p><strong>Layout</strong></p>
+<ul>
+<li>Top bar: project, sprint/filter, assignee agent, source (Jira/GitHub/local), cost today, &quot;Sync&quot;, &quot;New task&quot;.</li>
+<li>Columns: <strong>Intake → Planned → In progress → Review → Done</strong> (configurable via settings; plugins may add source columns).</li>
+<li>Card anatomy: identifier, priority, source badge, title, agent avatar, elapsed, step progress, cost, state pill, blocker count.</li>
+<li>Right drawer (selected task): description, acceptance criteria, assigned agent, <strong>decomposed task graph</strong>, activity timeline, token/cost budget, evidence links, approve/retry/cancel.</li>
+<li>Drag-and-drop between columns; keyboard move (<code>⌘↑/↓</code> on a focused card) for accessibility.</li>
+<li>Bulk intake: paste ticket URLs, Jira sync, GitHub issue import; &quot;Decompose&quot; turns a ticket into a prioritized graph.</li>
+</ul>
+<p><strong>States</strong></p>
+<ul>
+<li>Empty (no tasks), loading skeletons, error with retry, offline (local persistence), permission-denied for non-members.</li>
+<li>Running cards animate a subtle progress ring, not a blinking dot; reduced motion shows static progress.</li>
+</ul>
+<p><strong>Why it matters</strong>
+This is the bridge between human intent and agent autonomy. It also makes agent runs auditable: every card links to the session, the graph, the diff and the evidence. That is what a &quot;kanban board to ask agents to work&quot; must be — not a decorative board, but the control surface for delegated work.</p>
+<hr>
+<h3 id="55-graph-c-n">5.5 Graph (C, N)</h3>
+<p><strong>Purpose:</strong> show LLM task decomposition as a prioritized, dependency-aware graph.</p>
+<p><strong>Layout</strong></p>
+<ul>
+<li>Canvas with left-to-right DAG; nodes are subtasks; edges are dependencies; node color = state, node badge = priority, node footer = cost/agent.</li>
+<li>Left panel: focus/root selector, filters (blocked, runnable, done), priority sort.</li>
+<li>Right inspector: selected node details — acceptance criteria, owner agent, estimate, evidence, blockers, &quot;run now&quot;.</li>
+<li>Toolbar: auto-layout, zoom to fit, collapse subtrees, export (Mermaid/JSON), &quot;re-plan&quot; (LLM) with a diff of the proposed graph before applying.</li>
+</ul>
+<p><strong>Interactions</strong></p>
+<ul>
+<li>Drag to re-parent (with cycle prevention).</li>
+<li>Click &quot;Run&quot; on a runnable node; dependencies auto-schedule.</li>
+<li>Critical path highlighted; blocked nodes show the blocking node.</li>
+<li>Cost projection for the whole graph and per subtree.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Decomposition is the product&#39;s intelligence. A list hides priority and dependency; a graph makes the plan inspectable and editable. It also gives the user a veto point before the agent spends money on a bad plan.</p>
+<hr>
+<h3 id="56-studio--agents--workflows-c-n">5.6 Studio — agents + workflows (C, N)</h3>
+<p><strong>Purpose:</strong> define who works and how work flows, in one place.</p>
+<p><img src="images/studio.png" alt="Studio — Workflows tab: one canvas, any block type"></p>
+<p><strong>Two tabs (no third mode)</strong></p>
+<ol>
+<li><strong>Agents:</strong> the reusable library of agents/personas and the agent editor.</li>
+<li><strong>Workflows:</strong> one graph builder. There is <strong>no separate “Deterministic” mode</strong> — the user simply drops whichever blocks the flow needs (LLM/agent/human-gate for reasoning, or command/branch/notify for zero-token deterministic steps). See §5.15.</li>
+</ol>
+<h4 id="561-agents-tab">5.6.1 Agents tab</h4>
+<p>The <strong>Agents</strong> tab is the library plus a full-screen editor for the selected agent, with a live <strong>test bench</strong> on the right.</p>
+<p><img src="images/studio-agents.png" alt="Studio — Agents tab (library + agent editor + test bench)"></p>
+<ul>
+<li><strong>Library (left):</strong> every agent with avatar, name and a one-line role (“plans, never edits”, “edits within scope”); clone-from-role presets; agents are reusable across sessions and workflows.</li>
+<li><strong>Identity:</strong> name, role, description.</li>
+<li><strong>Persona / system prompt:</strong> rich text with variables (<code>{{project}}</code>, <code>{{workspace}}</code>, <code>{{task}}</code>, <code>{{plan}}</code>).</li>
+<li><strong>Model &amp; budget:</strong> primary model + cheap/fallback chain, temperature, max tokens, cost cap, and “on cap reached” behaviour.</li>
+<li><strong>Tools &amp; permissions:</strong> per-tool allowlist (read/edit/run/web/MCP) with per-scope restrictions.</li>
+<li><strong>Memory scope:</strong> none / session / project / cross-session, plus context-source policy.</li>
+<li><strong>Handoff rules:</strong> who reviews, who can approve, escalation, and what happens on repeated failure.</li>
+<li><strong>Test bench (right):</strong> run the agent against a sample task with a token/cost budget and read the transcript before publishing.</li>
+<li><strong>Publish:</strong> the agent is versioned (<code>published · v4</code>); workflows reference a pinned version.</li>
+</ul>
+<h4 id="562-workflows-tab">5.6.2 Workflows tab</h4>
+<p>One canvas for every automation. The block palette offers the full set; the mix the user chooses <em>is</em> the mode.</p>
+<ul>
+<li>Typed blocks: Trigger, LLM, Agent, Human approval gate, Deterministic command, Branch, Parallel, Merge, Notify.</li>
+<li>Each block inspector: inputs/outputs, model/budget, timeout, retries, exit condition, on-failure route.</li>
+<li>Validation: unreachable blocks, missing exits, unbounded loops, missing approval before destructive actions.</li>
+<li>Run view: live block states, per-block cost, logs, pause/resume/cancel.</li>
+<li>Versioning: draft → published; runs pin a version; rollback.</li>
+</ul>
+<p><strong>Why it matters</strong>
+The brief asks for “define agents and personas” and “deterministic workflow with possible LLM interactions”. These are not two products — they are two <em>kinds of block</em> on one engine. One Studio with an <strong>Agents</strong> tab and a <strong>Workflows</strong> tab keeps each surface focused without inventing a second app or a confusing third “deterministic mode”: a flow is deterministic exactly when it contains no LLM/agent block, and it becomes a workflow the moment the user drops one in. Typed blocks make the flow auditable and safe (human gates before destructive steps).</p>
+<hr>
+<h3 id="57-extensions-c-n--pluginskilltoolmcpintegration-management">5.7 Extensions (C, N) — plugin/skill/tool/MCP/integration management</h3>
+<p><strong>Purpose:</strong> install, configure, inspect and scale every capability.</p>
+<p><img src="images/extensions.png" alt="Extensions target"></p>
+<p><strong>Tabs</strong></p>
+<ol>
+<li><strong>Installed:</strong> plugin cards with name (visible, not an editable CRUD input), version, state, capabilities, contributed slots, configure/enable/disable/uninstall.</li>
+<li><strong>Marketplace:</strong> searchable catalog with trust/signature badges, install, versions, changelog, permissions requested.</li>
+<li><strong>Contribution map:</strong> live tree of slots and what occupies them, including settings sections, commands, board sources, inspector tabs.</li>
+<li><strong>Integrations:</strong> Jira, GitHub, GitLab, Slack, Linear, webhooks; connect/disconnect, sync direction, scopes, last sync.</li>
+<li><strong>Secrets:</strong> per-user and per-project credentials, masked, with scope, last used, rotate/revoke; never display values.</li>
+<li><strong>Skills &amp; tools:</strong> skill catalog, tool registry, MCP servers, per-tool permissions and usage counts.</li>
+</ol>
+<p><strong>Plugin card anatomy</strong></p>
+<ul>
+<li>Icon, display name, package id, state pill, trust model (<code>process</code> in v1), version.</li>
+<li>Capability chips (<code>panel</code>, <code>page</code>, <code>command</code>, <code>settings.section</code>, <code>board.source</code>, <code>theme</code>, <code>llmProvider</code>).</li>
+<li>Contributed slots as chips.</li>
+<li>Actions: Configure, Enable/Disable (persisted), Uninstall, View logs.</li>
+<li>Error state shows the error text and a &quot;Disable and report&quot; action.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Plugin scalability is only real if users can see it. The contribution map turns an invisible catalog into a comprehensible system, and gives plugin authors a debugging surface. It also makes the v1 defect (names hidden inside a CRUD renderer, state unclear) structurally impossible: the card owns its identity and state, the renderer only renders configuration.</p>
+<h4 id="571-plugin-detail-page-with-readme--usage-instructions-rev-2">5.7.1 Plugin detail page with Readme / usage instructions (rev 2)</h4>
+<p><img src="images/plugin-readme.png" alt="Plugin detail with Readme"></p>
+<p>Every plugin gets a first-class detail page at <code>/extensions/:extensionId</code>, not just a card. Tabs:</p>
+<ol>
+<li><strong>Readme</strong> — the plugin&#39;s own <code>README.md</code>, rendered as markdown: what it does, a numbered quick start, usage from chat/commands, screenshots, troubleshooting. The manifest declares <code>readme: &quot;README.md&quot;</code>; the renderer resolves it from the installed package (with a safe markdown subset: headings, lists, code, images from the plugin bundle, links).</li>
+<li><strong>Configuration</strong> — the model-rendered or code-based config (the existing renderer, never the card identity).</li>
+<li><strong>Contributions</strong> — exactly which commands, settings, slots, board sources and inspector tabs this plugin adds.</li>
+<li><strong>Permissions</strong> — requested vs granted, with usage counts; ungranted scopes are visibly disabled.</li>
+<li><strong>Changelog</strong> — versions with notes; the current version is marked.</li>
+<li><strong>Versions</strong> — installed vs latest vs available, with rollback.</li>
+<li><strong>Logs</strong> — plugin-scoped logs and the last error, with &quot;Disable and report&quot;.</li>
+</ol>
+<p><strong>Why it matters</strong>
+A plugin the user cannot understand is a plugin they disable. In-product Readme is the difference between &quot;installable&quot; and &quot;usable&quot;, and it lets plugin authors ship instructions without touching core docs.</p>
+<h4 id="572-integration-configuration--jira-github-and-ticketing-rev-2">5.7.2 Integration configuration — Jira, GitHub and ticketing (rev 2)</h4>
+<p><img src="images/integrations.png" alt="Jira / GitHub integration configuration"></p>
+<p>The Integrations tab is a left list of providers + a right configuration pane per provider. A ticketing integration is configured, not coded:</p>
+<ul>
+<li><strong>Connection</strong>: site URL, account, token (masked, stored as a scoped secret), test-connection with inline health.</li>
+<li><strong>Scope</strong>: user vs project; project scope wins for shared boards, user scope for personal data.</li>
+<li><strong>Sync rules</strong>: project keys, JQL filter, direction (two-way / pull / push), create-task-on-new-issue, write-status-back, push-run-evidence-as-comment.</li>
+<li><strong>Status mapping</strong>: Jira status → board column → agent action (run / pause / stop / archive). Unmapped statuses are skipped and surfaced in the sync log.</li>
+<li><strong>Field mapping</strong>: task field ← provider field (<code>fields.summary</code>, <code>fields.description</code>, <code>key</code>, …).</li>
+<li><strong>Recent sync</strong>: pull/push/skip rows with reasons, so a mapping error is debuggable in place.</li>
+</ul>
+<p>GitHub follows the same shape (repo, issue/PR selection, label filters, PR linking, checks). Linear/Zendesk/GitLab are marketplace plugin entries using the same <code>boardSource</code> contract described in §7.</p>
+<p><strong>Why it matters</strong>
+The brief names Jira/GitHub/ticketing explicitly. If configuring them requires editing env files or code, the integration is not a product feature — it is a developer task. This surface makes ticket intake self-service and auditable.</p>
+<hr>
+<h3 id="58-usage-and-cost-c-n">5.8 Usage and cost (C, N)</h3>
+<p><strong>Purpose:</strong> visualize and control spend.</p>
+<p><img src="images/usage.png" alt="Usage target"></p>
+<p><strong>Screens</strong></p>
+<ul>
+<li><strong>Overview:</strong> KPIs (today, month, tokens, cache savings), daily spend chart with budget line, breakdown by project/model/agent, top sessions.</li>
+<li><strong>Sessions:</strong> spend per session, drill-down to per-turn.</li>
+<li><strong>Agents:</strong> cost per agent/persona, cost per successful task, retry waste.</li>
+<li><strong>Budgets:</strong> workspace, project, per-agent, per-run caps; alert thresholds; hard-stop vs ask; fallback model.</li>
+<li><strong>Invoices/export:</strong> CSV/JSON export, billing codes.</li>
+<li><strong>Creator mode panel</strong> (see 5.9) lives here because creator actions are the most expensive and riskiest.</li>
+</ul>
+<p><strong>Control semantics</strong></p>
+<ul>
+<li>Caps are checked before each model call; reaching a cap stops the run, persists partial state, and leaves the task resumable.</li>
+<li>A &quot;cost preview&quot; appears in the composer before sending an expensive request and in the graph before running a subtree.</li>
+<li>Budget changes are audited (who, when, old → new).</li>
+</ul>
+<p><strong>Why it matters</strong>
+Agentic products fail on trust when a run silently costs $20. Visible budgets and pre-call enforcement turn cost from a surprise into a control.</p>
+<h4 id="581-cost-attribution--per-agent-task-and-project-rev-2">5.8.1 Cost attribution — per agent, task and project (rev 2)</h4>
+<p><img src="images/usage-cost.png" alt="Cost per project, task and agent"></p>
+<p>Cost is a first-class record, not a number floating in a transcript. Every model call writes a <strong>cost row</strong> with:</p>
+<p><code>runId · sessionId · taskId · projectId · agentId · runnerId · providerId · modelId · inputTokens · outputTokens · cacheRead/writeTokens · priceSnapshot · costUsd · retryOf? · timestamp</code></p>
+<p>The Usage screen pivots those rows by <strong>project → task → agent → model / runner / provider</strong>:</p>
+<ul>
+<li><strong>Drill-down table</strong>: expand a project to its tasks, a task to its agents; each row shows tokens, model, cost, retries, cost-per-success and budget. Retry waste is visible, not hidden.</li>
+<li><strong>Cost per success</strong>: <code>total cost / tasks reaching Done</code> per agent and per task — the honest number, because it includes failed attempts.</li>
+<li><strong>Provider usage limits</strong> sit beside project spend, so a provider cap (e.g. Gemini at 76% of its monthly allowance) is visible before it throttles a run.</li>
+<li><strong>Runner attribution</strong>: in-app vs Codex vs Claude Code vs opencode runs are comparable, so a cheaper runner can be chosen deliberately.</li>
+<li><strong>Budget caps</strong> at project, task, run, agent and provider level; hard stop persists partial state and leaves the task resumable.</li>
+</ul>
+<p><strong>Why it matters</strong>
+&quot;Cost per agent/task/project&quot; is the question a buyer asks in the first demo. Attribution also drives the routing policy: if <code>gpt-5.1-codex</code> is 4× the cost-per-success of <code>claude-haiku</code> for a task class, the routing table should say so.</p>
+<hr>
+<h3 id="59-creator-mode-c-n">5.9 Creator mode (C, N)</h3>
+<p><strong>Purpose:</strong> let the LLM change the running program safely.</p>
+<p><strong>Flow</strong></p>
+<ol>
+<li>Natural-language request (&quot;add a coverage widget to the board&quot;).</li>
+<li>Plan: files to add/change, capability/plugin to register, permissions needed.</li>
+<li>Sandboxed build + typecheck + preview at a scoped URL.</li>
+<li><strong>Diff review</strong> of the program change (same diff component as Workspaces).</li>
+<li>Approval gate (human by default; configurable for trusted scopes).</li>
+<li>Apply to the running app; the plugin catalog updates and the UI mounts the new contribution without a full reload.</li>
+<li>Rollback to the previous program snapshot in one click.</li>
+</ol>
+<p><strong>Safety</strong></p>
+<ul>
+<li>Creator actions run with the same plugin trust model and are logged.</li>
+<li>The preview is isolated; applying is explicit.</li>
+<li>Secrets are never readable by the creator agent; only declared environment references.</li>
+</ul>
+<p><strong>Why it matters</strong>
+This is the &quot;program that changes itself&quot; promise. It is only acceptable if it is visibly safe: plan, preview, diff, approve, rollback.</p>
+<hr>
+<h3 id="510-settings-c-n">5.10 Settings (C, N)</h3>
+<p><strong>Purpose:</strong> one place for global, project and user configuration, extensible by plugins.</p>
+<p><strong>Navigation:</strong> left section list, right detail pane; sections are URL-addressable (<code>/settings/:section</code>).</p>
+<p><strong>Core sections</strong></p>
+<ul>
+<li>General (appearance, language, reduced motion, density).</li>
+<li>Models &amp; routing (default, fallback, per-agent overrides, provider status).</li>
+<li>Account &amp; members.</li>
+<li>Credentials &amp; secrets (user scope / project scope, masked).</li>
+<li>Integrations.</li>
+<li>Plugins (link to Extensions).</li>
+<li>Budgets (link to Usage).</li>
+<li>Advanced (developer flags, telemetry, logs).</li>
+<li>About.</li>
+</ul>
+<p><strong>Contributed sections</strong>
+A plugin registers <code>{ kind: &quot;settings&quot;, id, title, icon?, order, renderer/model }</code>; the settings screen enumerates core + contributed sections and mounts each in a slot. The existing <code>HarnessSettingsModel</code> remains the core model; plugin sections can be model-rendered or code-based.</p>
+<p><strong>Why it matters</strong>
+Today settings is a single drawer. With plugins, projects and per-user credentials, it must become a sectioned, addressable, contributable surface — otherwise every new capability either invents its own settings page or edits the core drawer.</p>
+<hr>
+<h3 id="511-additional-high-value-surfaces-n">5.11 Additional high-value surfaces (N)</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Surface</th>
+<th align="left">Why it matters</th>
+<th align="left">Placement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Command palette</strong></td>
+<td align="left">Power-user speed + accessibility fallback; unifies navigation and plugin commands</td>
+<td align="left">Global overlay (<code>⌘K</code>)</td>
+</tr>
+<tr>
+<td align="left"><strong>Inbox / notifications</strong></td>
+<td align="left">Surfaces approvals, failures, completed runs, mentions without polling chat</td>
+<td align="left">Rail badge + <code>/inbox</code> drawer</td>
+</tr>
+<tr>
+<td align="left"><strong>Activity &amp; audit</strong></td>
+<td align="left">Who/what changed a task, budget, credential or plugin; required for trust</td>
+<td align="left">Inspector tab + project settings</td>
+</tr>
+<tr>
+<td align="left"><strong>Memory browser</strong></td>
+<td align="left">Inspect what the agent remembers across sessions; edit/forget</td>
+<td align="left"><code>/extensions/memory</code> page contribution</td>
+</tr>
+<tr>
+<td align="left"><strong>Onboarding</strong></td>
+<td align="left">First-run: connect provider, choose project, create first task</td>
+<td align="left">First-run route + checklist</td>
+</tr>
+<tr>
+<td align="left"><strong>Keyboard shortcuts</strong></td>
+<td align="left">Every primary action has one; cheat sheet in palette</td>
+<td align="left">Global registry</td>
+</tr>
+<tr>
+<td align="left"><strong>Share/export</strong></td>
+<td align="left">Shareable session transcript, task summary, usage report</td>
+<td align="left">Top bar actions</td>
+</tr>
+<tr>
+<td align="left"><strong>Mobile layout</strong></td>
+<td align="left">Review tasks/approvals on the go</td>
+<td align="left">Bottom nav + sheets</td>
+</tr>
+</tbody></table>
+<hr>
+<h3 id="512-providers-and-model-routing-c-n">5.12 Providers and model routing (C, N)</h3>
+<p><strong>Purpose:</strong> support N model providers, each with its own models, pricing, rate limits and monthly allowance, and route every agent and workflow block deliberately.</p>
+<p><img src="images/providers.png" alt="Multi-provider models and routing">
+<img src="images/providers-dark.png" alt="Multi-provider routing, dark"></p>
+<p><strong>Provider catalog</strong></p>
+<ul>
+<li>Cards per provider: OpenAI, Anthropic, Google Gemini, DeepSeek, a local Ollama/vLLM endpoint, and &quot;Add provider&quot; (OpenAI-compatible, Azure, Bedrock, Vertex, OpenRouter).</li>
+<li>Each card shows connection health, model count, key fingerprint (never the key), <strong>spend vs provider cap</strong> and <strong>rate utilization</strong>.</li>
+<li>Local providers show VRAM/queue instead of spend — the limit is the machine, not a bill.</li>
+</ul>
+<p><strong>Model catalog</strong></p>
+<ul>
+<li>Table of models with context window, input/output price per 1M tokens, p50 latency, usage-limit meter, and tags (<code>cheap</code>, <code>fast</code>, <code>reasoning</code>).</li>
+<li>Prices are per-model and editable; a provider that bills differently is still attributed correctly.</li>
+</ul>
+<p><strong>Routing policy (the important part)</strong></p>
+<ul>
+<li><strong>Assignable at three levels</strong>: global default → agent → workflow block/board card. The most specific wins, and the UI always shows which level is in effect.</li>
+<li><strong>Primary model</strong> + <strong>cheap / draft model</strong> + <strong>fallback chain</strong> (<code>opus-4.5 → gpt-5.1-codex → deepseek-v3.2</code>).</li>
+<li><strong>Cheap model</strong> handles classification, summaries, plan drafts and cheap retries; the primary model verifies before an edit is applied (&quot;escalate on low confidence&quot;).</li>
+<li><strong>Fallback triggers</strong>: rate limit (wait once, then fall), provider 5xx, timeout, budget-threshold, or explicit capability failure. Each fallback is recorded on the run so the transcript can say which model actually answered.</li>
+<li><strong>Per-block override</strong>: any workflow node or board card can pick a different model/fallback without editing the agent.</li>
+</ul>
+<p><strong>Why it matters</strong>
+A single hard-wired provider is a single point of failure and a single bill. Model routing is also the main cost lever: most agent turns do not need the most expensive model, and a visible cheap model makes that choice safe.</p>
+<hr>
+<h3 id="513-harness-runners--codex-claude-code-opencode-c-n">5.13 Harness runners — Codex, Claude Code, opencode (C, N)</h3>
+<p><strong>Purpose:</strong> let the same agent/task execute in the in-app loop or through an external coding harness the user already trusts.</p>
+<p><img src="images/runners.png" alt="Harness runners: Codex, Claude Code, opencode"></p>
+<p><strong>Runner registry</strong></p>
+<ul>
+<li>Cards per runner: <strong>opencode</strong>, <strong>Claude Code</strong>, <strong>Codex CLI</strong>, <strong>Native (in-app)</strong>. Each shows version, binary path, workspace, concurrency, approval mode and capability chips (<code>stream</code>, <code>tools</code>, <code>MCP</code>, <code>subagents</code>, <code>sandbox</code>, <code>hooks</code>, <code>skills</code>, <code>workflows</code>, <code>creator</code>).</li>
+<li>Health + auth state is honest: &quot;needs auth / sign in required&quot; is a first-class state with a fix action, not a silent failure.</li>
+<li>&quot;Register runner&quot; adds another CLI via a declarative adapter (binary, version command, stream parser, capability flags).</li>
+</ul>
+<p><strong>Routing</strong></p>
+<ul>
+<li>Runner is chosen <strong>per session, task or workflow block</strong>: <code>Board card → Agent definition → Runner selection → Model routing → Tools &amp; workspace → Event stream</code>.</li>
+<li>The same task can be re-run on a different runner for comparison; cost, transcript, approvals and evidence look identical because every runner emits the same AI-SDK-compatible stream.</li>
+</ul>
+<p><strong>Assignment inspector</strong></p>
+<ul>
+<li>Runner, model, cheap fallback, approval mode (Ask first / Auto-safe / Plan), workspace, sandbox-filesystem toggle, stream-tool-events toggle, per-run budget.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Users already have a preferred harness. Forcing them into one engine loses trust; wrapping Codex/Claude/opencode behind one task/board/cost model keeps the product as the control plane even when execution happens elsewhere.</p>
+<hr>
+<h3 id="514-decisions-and-rich-content-in-chat-c-n">5.14 Decisions and rich content in chat (C, N)</h3>
+<p><strong>Purpose:</strong> make a run able to <em>ask for a decision</em> and <em>show real artifacts</em> inline, instead of returning prose the user must mentally parse.</p>
+<p><img src="images/chat-decisions.png" alt="Chat decisions and rich graphics"></p>
+<p><strong>Decision cards (interactive, in the transcript)</strong></p>
+<ul>
+<li>A decision card states the question, 2–4 options with consequence text and a cost/time estimate, a recommendation, and actions (<code>Approve</code>, <code>Discuss</code>, or pick another option).</li>
+<li>Decisions are typed records with an id, options, the chosen option, who decided and when; they appear in the inspector&#39;s <strong>Decisions</strong> tab and are auditable.</li>
+<li>The run can be configured to block on a decision (human gate) or to proceed with the recommendation after a timeout.</li>
+</ul>
+<p><strong>Rich content blocks</strong></p>
+<ul>
+<li><strong>Comparison</strong> (Option A vs B, pros/cons), <strong>data table</strong>, <strong>bar/line/donut chart</strong>, <strong>mini schema/flow graph</strong>, <strong>artifact preview</strong> (image/PDF/markdown), <strong>diff card</strong>, <strong>timeline</strong> and <strong>check matrix</strong>.</li>
+<li>Each rich block is a contribution kind (<code>chatCard</code>), so a plugin can add a new renderer without touching the transcript.</li>
+<li>All rich content has a text/table fallback for screen readers and copy/export.</li>
+</ul>
+<p><strong>Chat-sidecar controls</strong></p>
+<ul>
+<li>The composer row shows runner + model + approval mode + cost estimate; the inspector exposes the active decision set and evidence.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Agentic work is full of forks (migration strategy, library choice, scope). A prose question gets a prose answer and is lost; a decision card is answerable in one click, blocks safely, and leaves a record. Rich blocks turn the transcript into the place where work is actually reviewed, not just described.</p>
+<hr>
+<h3 id="515-workflows--one-editor-the-block-mix-decides-deterministic-vs-llm-c-n">5.15 Workflows — one editor; the block mix decides deterministic vs LLM (C, N)</h3>
+<h4 id="5151-the-difference-in-plain-terms">5.15.1 The difference, in plain terms</h4>
+<p>Workflow and deterministic automation are <strong>the same graph engine and the same editor</strong> — same validation, versioning, runs and audit. The distinction is not a mode switch or a second screen; it is <strong>which block types the user drops onto the canvas</strong>:</p>
+<ul>
+<li>Drop only <code>trigger</code>, <code>command</code>, <code>branch</code>, <code>notify</code> → the flow is <strong>deterministic</strong>: it never calls a model, the same trigger always produces the same result, every step is a command you could run yourself, and it costs <strong>$0 in tokens</strong> (sync, builds, migrations, releases, anything you must replay byte-for-byte).</li>
+<li>Drop an <code>llm</code>, <code>agent</code> or <code>human-gate</code> block into the same canvas → it becomes a <strong>workflow</strong> that is allowed to <em>think</em>, because the path can depend on a model&#39;s output. Each LLM/agent block declares its model, cheap fallback, budget, timeout, retries and exit condition, and a human gate can stop the graph before anything destructive.</li>
+</ul>
+<p>So “deterministic vs workflow” is a property of the blocks chosen, not a destination. A deterministic flow can gain a single LLM block and become a workflow with <strong>no rewrite and no migration</strong> — and a workflow can be made cheaper by swapping an LLM block for a deterministic one. The editor shows a live, block-derived badge (<code>deterministic · $0 tokens</code> when no LLM/agent block is present, <code>workflow · per-block budget</code> otherwise) so the user always knows which one they built.</p>
+<h4 id="5152-the-editor-one-screen">5.15.2 The editor (one screen)</h4>
+<p>One screen of the workflow editor: a typed canvas with a full block palette and an inspector that states the model routing, cheap fallback, budget and exit condition for the selected block.</p>
+<p><img src="images/workflow.png" alt="Workflow editor — one canvas, any block type"></p>
+<ul>
+<li>The canvas header carries the <strong>derived mode badge</strong>, block count, gate count and a <strong>per-run cost cap</strong>.</li>
+<li>Each block is typed by color and pill: <code>LLM</code> (violet), <code>AGENT</code> (brand), <code>HUMAN</code> (amber), <code>DETERMINISTIC</code> block (green), <code>TRIGGER</code> (cyan), <code>BRANCH</code> (green).</li>
+<li>The palette offers every block type at once; there is no mode you must pick before you start.</li>
+<li>The inspector shows the selected block’s <strong>prompt/instruction</strong> (LLM/agent) or <strong>verbatim command + exit contract</strong> (deterministic), the <strong>routing stack</strong> (block → cheap → fallback → agent → global), budget &amp; exit, output schema, and the inherited <strong>runner</strong>.</li>
+<li>A prompt block links to <strong>“Open in prompt evaluation”</strong> (§5.17) so a model block’s prompt can be tested on a dataset before publish.</li>
+<li>A deterministic block shows its guarantees inline: <code>0 tokens · byte-for-byte · audit = command + exit + logs</code>, with the last-run command/exit trace.</li>
+</ul>
+<h4 id="5153-at-a-glance">5.15.3 At a glance</h4>
+<table>
+<thead>
+<tr>
+<th align="left">Property</th>
+<th align="left">Deterministic flow (no LLM/agent block)</th>
+<th align="left">Workflow (has LLM/agent block)</th>
+<th align="left">Ad-hoc chat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Blocks</td>
+<td align="left">trigger, command, branch, notify</td>
+<td align="left">+ llm, agent, human-gate</td>
+<td align="left">none (free turn)</td>
+</tr>
+<tr>
+<td align="left">Repeatable</td>
+<td align="left">exact (byte-for-byte)</td>
+<td align="left">bounded by block contracts</td>
+<td align="left">not guaranteed</td>
+</tr>
+<tr>
+<td align="left">Cost</td>
+<td align="left">$0 tokens</td>
+<td align="left">per-block budget</td>
+<td align="left">per-turn</td>
+</tr>
+<tr>
+<td align="left">Human gates</td>
+<td align="left">optional</td>
+<td align="left">first-class block</td>
+<td align="left">approval cards</td>
+</tr>
+<tr>
+<td align="left">Best for</td>
+<td align="left">sync, builds, migrations, releases</td>
+<td align="left">triage, decomposition, coding with review</td>
+<td align="left">exploration, one-offs</td>
+</tr>
+<tr>
+<td align="left">Audit</td>
+<td align="left">command + exit code + logs</td>
+<td align="left">block graph + evidence</td>
+<td align="left">transcript</td>
+</tr>
+</tbody></table>
+<p><strong>Why it matters</strong>
+“Deterministic vs workflow” is the central mental model of the product, and the safest way to express it is <strong>the blocks you add, not a separate screen you can pick wrong</strong>. A single editor with the full palette means a user cannot land in the “wrong” mode, cannot be blocked from adding an LLM block to a deterministic flow, and always sees a live badge of what they built. The guarantees stay explicit — a flow with no LLM/agent block is labelled <code>$0 tokens · byte-for-byte</code> — so users neither distrust automation (“is it calling a model?”) nor over-pay for deterministic work.</p>
+<hr>
+<h3 id="516-evals--management-execution-results-c-n">5.16 Evals — management, execution, results (C, N)</h3>
+<p><strong>Purpose:</strong> make quality a measurable, gated, first-class quantity. A suite binds a <em>target</em> (an agent, a workflow LLM node, or a plain prompt), a <em>frozen dataset</em>, a set of <em>graders</em> and a <em>regression gate</em>; runs are executed against real providers or recorded fixtures and every result is attributable to a model, runner and prompt revision.</p>
+<p>Evals is a top-level destination (<code>/evals</code>) because it is the counterweight to cost: without it, &quot;cheaper model&quot; and &quot;new prompt&quot; are unprovable changes. It reuses the §5.12 provider/routing model and the §5.8 cost ledger rather than inventing parallel concepts.</p>
+<h4 id="5161-evals-management">5.16.1 Evals management</h4>
+<p>The suite list is the home: pass-rate badges per suite, last-run age and target kind, plus a dataset library. The detail view is tabbed (Overview / Cases / Runs / Datasets / Graders / Settings) and the overview shows the suite definition — target, model under test, dataset version, graders, regression gate and schedule — with a live run table.</p>
+<p><img src="images/evals.png" alt="Evals — suite management"></p>
+<ul>
+<li><strong>Suite = target + dataset + graders + gate.</strong> This is the unit a plugin can contribute (<code>evalGrader</code>, <code>evalDatasetProvider</code>) and the unit a CI/webhook can trigger.</li>
+<li><strong>Datasets are versioned and frozen</strong> (<code>jira-history-2026 · v4</code>); a run pins the dataset revision so a score is always reproducible.</li>
+<li><strong>Regression gate</strong> is explicit: “block publish if pass-rate drops &gt; 3% vs baseline v2.3” — this is what makes evals <em>control</em>, not just reporting.</li>
+<li><strong>Schedule/triggers:</strong> on prompt change and nightly, so prompt edits and model swaps cannot ship unmeasured.</li>
+<li>Management responsibilities covered: create/duplicate a suite, edit graders and gate, freeze a dataset version, list and filter runs, and open any run.</li>
+</ul>
+<h4 id="5162-evals-execution">5.16.2 Evals execution</h4>
+<p>A run is a live, streamed execution surface: a case list (pass / fail / running / queued) on the left, a per-case <strong>trace</strong> in the middle (input → model output → each grader&#39;s score → judge note) and a run trace of events. The run bar shows progress, pass counts, spend and the model/runner.</p>
+<p><img src="images/eval-execution.png" alt="Evals — run execution"></p>
+<ul>
+<li><strong>Execution is the same event stream as a normal agent run</strong> (SSE, §5.13), so cost, latency and approvals are consistent with the rest of the product.</li>
+<li>Each case shows the <strong>ground truth vs actual</strong>, each grader with its own score, and a judge note explaining the failure — the reviewer does not have to re-derive why it failed.</li>
+<li>Controls: stop, re-run failed, and (from a case) open the exact model call. A budget warn fires when the run approaches its cap.</li>
+<li>Execution responsibilities covered: start a run, watch it live, inspect any case, re-run failures, stop, and see spend in real time.</li>
+</ul>
+<h4 id="5163-evals-results">5.16.3 Evals results</h4>
+<p>Results is the decision surface: headline tiles (pass rate, weighted score, gate PASS/FAIL, cost/run), a <strong>model / prompt comparison</strong> table on the same frozen dataset, a score trend, a score distribution with failures-by-grader, and a failing-cases table.</p>
+<p><img src="images/eval-results.png" alt="Evals — results and comparison"></p>
+<ul>
+<li>The comparison table makes the tradeoff legible: best pass-rate, best cost, best latency, and Δ vs baseline — so &quot;promote opus&quot; vs &quot;keep haiku&quot; is an evidence-backed choice.</li>
+<li><strong>Gate state is prominent</strong> (PASS / FAIL) and blocks publish when the regression threshold is crossed.</li>
+<li>Results are exportable (report) and promotable (&quot;Promote prompt v7&quot;) — the bridge to §5.17 and to the workflow/agent target.</li>
+<li>Results responsibilities covered: compare variants/models, confirm or fail a gate, drill into failing cases, export a report, and promote a winning configuration.</li>
+</ul>
+<hr>
+<h3 id="517-prompt-evaluation--the-promptmetheus-style-playground-c-n">5.17 Prompt evaluation — the promptmetheus-style playground (C, N)</h3>
+<p><strong>Purpose:</strong> let a user test and improve a prompt <em>where they write it</em>. From the chat prompt input (&quot;Evaluate this prompt&quot;) or from a workflow LLM node (&quot;Open in prompt evaluation&quot;), the user lands on a playground that compares prompt variants across models on a frozen dataset and promotes the winner back to the target.</p>
+<p><img src="images/prompt-eval.png" alt="Prompt evaluation — variants, opened from a prompt input"></p>
+<ul>
+<li><strong>Entry points:</strong> the composer &quot;Evaluate&quot; action and the LLM-node inspector both route to <code>/evals/prompt</code> with the current prompt pre-filled — the sidebar shows the &quot;Opened from the chat prompt input&quot; breadcrumb.</li>
+<li><strong>Variants</strong> (A baseline, B few-shot + rules, …) are edited side-by-side with a <strong>diff view</strong>; each variant runs against the same frozen dataset with a chosen model set (haiku / gpt-5-mini / gemini-flash).</li>
+<li><strong>Live comparison</strong> is promptmetheus-style: a variant×model table (pass, score, cost/run, p50, verdict), a &quot;Case fixed&quot; panel showing A vs B outputs on the case that changed, and a &quot;Where B regressed&quot; panel so wins are never traded silently for losses.</li>
+<li><strong>Promotion</strong> writes the winning variant back to the workflow node / agent and re-runs the gating suite (§5.16) before it can ship — so &quot;improving a prompt&quot; is a measured, reversible edit, not a hunch.</li>
+<li>The same screen is the authoring home for a plain <code>prompt</code>-kind eval suite (no agent/workflow target), which is how a user can evaluate a prompt before it belongs to anything.</li>
+</ul>
+<p><strong>Why it matters</strong>
+Prompt quality is the highest-leverage and least-measured part of an agentic product. A prompt playground that opens from the prompt field, compares variants on a frozen set and promotes the winner keeps prompt iteration on the same evidence standard as code — and it closes the loop between authoring (§5.12/§5.13), measurement (§5.16) and cost (§5.8).</p>
+<hr>
+<h2 id="6-component-and-design-token-recommendations">6. Component and design-token recommendations</h2>
+<h3 id="61-token-layers-and-the-decaf-dcf-rebrand">6.1 Token layers and the decaf (<code>dcf</code>) rebrand</h3>
+<p>Keep the existing three layers and add nothing that bypasses them:</p>
+<ol>
+<li><strong>Primitive tokens</strong> (<code>--dcf-*</code> palette/scale/type/motion) — owned by the theme.</li>
+<li><strong>Semantic aliases</strong> (<code>--dcf-alias-*</code>) — the only tokens feature code may consume.</li>
+<li><strong>Plugin-private tokens</strong> (<code>--dcf-plugin-&lt;id&gt;-*</code>) — declared on <code>[data-plugin-id=&quot;&lt;id&gt;&quot;]</code> only.</li>
+</ol>
+<blockquote>
+<p><strong>Rev 2 — naming.</strong> The current tree still carries the copied upstream <code>--dsw-*</code> / <code>--dsh-*</code> / <code>--ds-plugin-*</code> names. Because this is the decaf harness, the contract is rebranded to <strong><code>--dcf-*</code></strong>. The rename is a Phase 0 codemod with a compatibility alias layer so existing SCSS keeps working during the transition:</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th align="left">Current (upstream names)</th>
+<th align="left">Proposed (decaf)</th>
+<th align="left">Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>--dsw-alias-*</code></td>
+<td align="left"><code>--dcf-alias-*</code></td>
+<td align="left">semantic layer; the only tokens feature code may use</td>
+</tr>
+<tr>
+<td align="left"><code>--dsw-*</code> (palette/scale/type)</td>
+<td align="left"><code>--dcf-*</code></td>
+<td align="left">primitive layer</td>
+</tr>
+<tr>
+<td align="left"><code>--dsh-*</code> (font/behavior vars)</td>
+<td align="left"><code>--dcf-*</code> (e.g. <code>--dcf-font-family-text</code>)</td>
+<td align="left">rebranded, not removed</td>
+</tr>
+<tr>
+<td align="left"><code>--ds-plugin-&lt;id&gt;-*</code></td>
+<td align="left"><code>--dcf-plugin-&lt;id&gt;-*</code></td>
+<td align="left">plugin-private namespace</td>
+</tr>
+<tr>
+<td align="left"><code>data-dsh-*</code> / <code>data-harness-plugin-theme</code></td>
+<td align="left">keep attribute names; map host tokens</td>
+<td align="left">behavior attributes are not part of the visual contract</td>
+</tr>
+</tbody></table>
+<p>During Phase 0 the theme defines both sets:</p>
+<pre><code class="language-scss">:root {
+  --dcf-alias-bg-base: #ffffff;
+  /* bridge: old names resolve to the new ones while features migrate */
+  --dsw-alias-bg-base: var(--dcf-alias-bg-base);
+}
+</code></pre>
+<p>A stylelint rule then blocks any new <code>--dsw-*</code>/<code>--dsh-*</code>/<code>--ds-plugin-*</code> usage in feature code; the bridge and the compatibility aliases are removed once the codemod is complete. Implementation identifiers such as <code>ngx-decaf-dsw-sidebar</code> are class/component names, not tokens, and are renamed separately only if desired.</p>
+<p>New semantic families required by this proposal (all under <code>--dcf-alias-*</code> so plugin themes can override them):</p>
+<table>
+<thead>
+<tr>
+<th align="left">Family</th>
+<th align="left">Examples</th>
+<th align="left">Use</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Surface</td>
+<td align="left"><code>bg-base</code>, <code>bg-app</code>, <code>bg-layer-1..3</code>, <code>bg-hover</code>, <code>bg-overlay</code></td>
+<td align="left">Shell, cards, drawers</td>
+</tr>
+<tr>
+<td align="left">Text</td>
+<td align="left"><code>label-primary</code>, <code>label-secondary</code>, <code>label-tertiary</code>, <code>label-inverted</code></td>
+<td align="left">Typography</td>
+</tr>
+<tr>
+<td align="left">Border</td>
+<td align="left"><code>border-l1..l4</code>, <code>border-selected</code></td>
+<td align="left">Dividers, focus</td>
+</tr>
+<tr>
+<td align="left">Brand</td>
+<td align="left"><code>brand-primary</code>, <code>brand-primary-hover</code>, <code>brand-soft</code></td>
+<td align="left">Actions, active nav</td>
+</tr>
+<tr>
+<td align="left">State</td>
+<td align="left"><code>state-success-*</code>, <code>state-warning-*</code>, <code>state-error-*</code>, <code>state-info-*</code></td>
+<td align="left">Pills, toasts</td>
+</tr>
+<tr>
+<td align="left">Code</td>
+<td align="left"><code>code-bg</code>, <code>code-diff-added</code>, <code>code-diff-deleted</code></td>
+<td align="left">Editor, diffs</td>
+</tr>
+<tr>
+<td align="left">Data viz</td>
+<td align="left"><code>chart-1..6</code>, <code>chart-grid</code></td>
+<td align="left">Usage charts, graph</td>
+</tr>
+<tr>
+<td align="left">Elevation</td>
+<td align="left"><code>shadow-1..3</code></td>
+<td align="left">Cards, popovers, modals</td>
+</tr>
+<tr>
+<td align="left">Motion</td>
+<td align="left"><code>motion-fast</code>, <code>motion-base</code>, <code>motion-ease</code></td>
+<td align="left">Transitions</td>
+</tr>
+</tbody></table>
+<p>The current theme already exposes many of these (<code>--dcf-alias-code-diff-added</code>, <code>--dcf-alias-chart-*</code>, etc.); the proposal formalizes them into a documented subset and a lint rule.</p>
+<h3 id="62-scss-contract">6.2 SCSS contract</h3>
+<pre><code class="language-scss">// Feature styles consume semantic tokens only.
+.harness-board__card {
+  background: var(--dcf-alias-bg-base);
+  border: 1px solid var(--dcf-alias-border-l1);
+  border-radius: var(--dcf-alias-radius-lg, 12px);
+  box-shadow: var(--dcf-alias-shadow-1);
+  color: var(--dcf-alias-label-primary);
+  transition: box-shadow var(--dcf-alias-motion-fast) ease-out;
+
+  &amp;:hover { background: var(--dcf-alias-bg-hover); }
+  &amp;[data-state=&quot;running&quot;] { border-color: var(--dcf-alias-brand-primary); }
+  &amp;[data-state=&quot;error&quot;] { border-color: var(--dcf-alias-state-error-primary); }
+}
+</code></pre>
+<p>Forbidden in feature code: hex values, <code>white</code>/<code>black</code>, raw palette variables, hard-coded radii/elevations, local dark-mode overrides. Enforce with stylelint + a small custom rule or code review checklist.</p>
+<h3 id="63-component-inventory">6.3 Component inventory</h3>
+<p><strong>Primitives (reuse or build once)</strong>
+<code>Button</code> (primary/secondary/ghost/danger, sizes), <code>IconButton</code>, <code>Pill</code>/<code>Badge</code>, <code>Card</code>, <code>Tabs</code>/<code>SegmentedControl</code>, <code>Input</code>/<code>Textarea</code>/<code>Select</code>, <code>Toggle</code>, <code>Checkbox</code>, <code>Slider</code>, <code>Tooltip</code>, <code>Popover</code>, <code>Menu</code>, <code>Dialog</code>/<code>Sheet</code>, <code>Toast</code>, <code>Banner</code>, <code>EmptyState</code>, <code>Skeleton</code>, <code>Spinner</code>, <code>Avatar</code>/<code>AgentAvatar</code>, <code>Meter</code>, <code>ProgressRing</code>, <code>Kbd</code>, <code>Breadcrumb</code>, <code>SearchField</code>, <code>FilterChip</code>, <code>DataTable</code>, <code>Timeline</code>, <code>Tree</code>, <code>CodeBlock</code>, <code>DiffViewer</code>, <code>Chart</code> (line/bar/donut), <code>GraphCanvas</code>.</p>
+<p><strong>Domain components</strong>
+<code>SessionRow</code>, <code>Transcript</code>, <code>MessageBubble</code>, <code>ReasoningBlock</code>, <code>ToolCallCard</code>, <code>DiffCard</code>, <code>ArtifactCard</code>, <code>RunGraphMini</code>, <code>Composer</code>, <code>SkillsBar</code>, <code>DeliverablesStrip</code>, <code>TaskCard</code>, <code>TaskDrawer</code>, <code>BoardColumn</code>, <code>SubtaskGraph</code>, <code>AgentCard</code>, <code>AgentEditor</code>, <code>WorkflowNode</code>, <code>WorkflowCanvas</code>, <code>PluginCard</code>, <code>ContributionTree</code>, <code>SettingsSection</code>, <code>BudgetCard</code>, <code>UsageChart</code>, <code>ApprovalCard</code>, <code>TerminalTabs</code>, <code>CreatorPlan</code>, <code>PreviewFrame</code>, <code>EvalSuiteCard</code>, <code>EvalSuiteDefinition</code>, <code>EvalCaseList</code>, <code>EvalCaseTrace</code>, <code>EvalGraderRow</code>, <code>EvalRunBar</code>, <code>EvalComparisonTable</code>, <code>EvalScoreTrend</code>, <code>EvalScoreDistribution</code>, <code>PromptVariantEditor</code>, <code>PromptVariantDiff</code>, <code>PromptVariantCompare</code>, <code>ModelRoutingStack</code>.</p>
+<p><strong>Component rules</strong></p>
+<ul>
+<li>Standalone Angular components, <code>OnPush</code>, signals for state, <code>inject()</code> for dependencies.</li>
+<li>Inputs are <code>input()</code>/<code>model()</code> signals; outputs are <code>output()</code>.</li>
+<li>No component reads a global store directly unless it is a page/shell; pass data in.</li>
+<li>Every component has a loading, empty, error and disabled state.</li>
+<li>Every interactive element has a visible focus style and an accessible name.</li>
+<li>Text is never hard-coded in templates; use <code>translate</code> / <code>translateFallback</code>.</li>
+</ul>
+<hr>
+<h2 id="7-pluginslot-extension-model-scale-to-v2">7. Plugin/slot extension model (scale to v2)</h2>
+<h3 id="71-what-exists-and-what-must-be-added">7.1 What exists and what must be added</h3>
+<p>The v1 plane (preserve exactly):</p>
+<ul>
+<li>Manifest: <code>package.json#decaf.plugin</code> with <code>bundles | entry</code>, <code>apiVersion</code>, <code>id</code>, <code>capabilities</code>, <code>dependsOn</code>.</li>
+<li>Contribution kinds: <code>panel</code>, <code>page</code>, <code>flow</code>, <code>theme</code>, <code>locale</code>, <code>generator</code>, <code>llmProvider</code>.</li>
+<li>Catalog: <code>GET /plugins/ui-contributions</code> + SSE <code>plugin.catalog</code>, revisioned deltas, owner-partitioned.</li>
+<li>Client slots: <code>sidebar</code>, <code>dock</code>, <code>chat-region</code>, <code>pages</code>, <code>desktop.overlay</code> (+ dotted descendants).</li>
+<li>Rendering: <code>NgxRenderingEngine</code> + <code>ngx-decaf-model-renderer</code>; build-time components pinned in <code>dynamic-components.ts</code>.</li>
+<li>Isolation: per-contribution error boundary, CSP fallback, theme token allowlist, namespaced i18n.</li>
+</ul>
+<p>Add in v2 (no removal, no break):</p>
+<table>
+<thead>
+<tr>
+<th align="left">Kind</th>
+<th align="left">Payload</th>
+<th align="left">Where it mounts</th>
+<th align="left">Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>command</code></td>
+<td align="left"><code>{ id, title, group, keybinding?, icon?, handler/model }</code></td>
+<td align="left">Command palette, shortcuts, menus</td>
+<td align="left">Every feature needs an entry point; without it, plugins can only occupy space</td>
+</tr>
+<tr>
+<td align="left"><code>settings</code></td>
+<td align="left"><code>{ id, title, icon?, order, model? , renderer? }</code></td>
+<td align="left">Settings nav + detail slot</td>
+<td align="left">Settings must scale without core edits</td>
+</tr>
+<tr>
+<td align="left"><code>inspectorTab</code></td>
+<td align="left"><code>{ id, title, icon?, order, model?, renderer? }</code></td>
+<td align="left">Inspector tab strip</td>
+<td align="left">Contextual plugin views (usage, memory, checks)</td>
+</tr>
+<tr>
+<td align="left"><code>boardSource</code></td>
+<td align="left"><code>{ id, title, sync, mapping }</code></td>
+<td align="left">Board intake + sync</td>
+<td align="left">Jira/GitHub/Linear become plugins, not core</td>
+</tr>
+<tr>
+<td align="left"><code>boardColumn</code></td>
+<td align="left"><code>{ id, title, order, accepts }</code></td>
+<td align="left">Board columns</td>
+<td align="left">Custom workflows (e.g., &quot;Blocked on design&quot;)</td>
+</tr>
+<tr>
+<td align="left"><code>usageWidget</code></td>
+<td align="left"><code>{ id, title, order, renderer }</code></td>
+<td align="left">Usage dashboard grid</td>
+<td align="left">Cost views per provider/plugin</td>
+</tr>
+<tr>
+<td align="left"><code>toolbarAction</code></td>
+<td align="left"><code>{ id, surface, title, icon, order, handler }</code></td>
+<td align="left">Top bar / editor / board</td>
+<td align="left">Contextual actions</td>
+</tr>
+<tr>
+<td align="left"><code>statusItem</code></td>
+<td align="left"><code>{ id, surface, order, renderer }</code></td>
+<td align="left">Status bar / top bar</td>
+<td align="left">Live signals (indexing, sync, budget)</td>
+</tr>
+<tr>
+<td align="left"><code>modelProvider</code></td>
+<td align="left"><code>{ id, title, models[], limits, auth }</code></td>
+<td align="left">Settings/Models, agent + block model pickers</td>
+<td align="left">Providers become pluggable without core edits</td>
+</tr>
+<tr>
+<td align="left"><code>harnessRunner</code></td>
+<td align="left"><code>{ id, title, binary, versionCmd, capabilities, stream }</code></td>
+<td align="left">Extensions/Runners, assignment inspector</td>
+<td align="left">Codex/Claude/opencode and future CLIs</td>
+</tr>
+<tr>
+<td align="left"><code>chatCard</code></td>
+<td align="left"><code>{ id, title, match, renderer | model }</code></td>
+<td align="left">Transcript rich blocks + decision cards</td>
+<td align="left">New in-chat decision/graph/table renderers</td>
+</tr>
+<tr>
+<td align="left"><code>evalGrader</code></td>
+<td align="left"><code>{ id, title, kind: &quot;exact&quot;|&quot;schema&quot;|&quot;llm-judge&quot;|&quot;custom&quot;, score, config }</code></td>
+<td align="left">Eval suite grader picker + run scoring</td>
+<td align="left">Quality checks become pluggable without core edits</td>
+</tr>
+<tr>
+<td align="left"><code>evalDatasetProvider</code></td>
+<td align="left"><code>{ id, title, sync, mapping }</code></td>
+<td align="left">Evals datasets library</td>
+<td align="left">Datasets from Jira/GitHub/files become plugins</td>
+</tr>
+<tr>
+<td align="left"><code>theme</code> (extend)</td>
+<td align="left">existing</td>
+<td align="left">existing</td>
+<td align="left">Unchanged</td>
+</tr>
+<tr>
+<td align="left"><code>locale</code> (extend)</td>
+<td align="left">existing</td>
+<td align="left">existing</td>
+<td align="left">Unchanged</td>
+</tr>
+<tr>
+<td align="left"><code>llmProvider</code> (extend)</td>
+<td align="left">existing</td>
+<td align="left">existing</td>
+<td align="left">Unchanged</td>
+</tr>
+</tbody></table>
+<p>New slot roots to add <strong>under the same <code>apiVersion: 2</code></strong>: <code>rail</code>, <code>topbar</code>, <code>composer</code>, <code>inspector</code>, <code>board</code>, <code>studio</code>, <code>usage</code>, <code>settings</code>. Keep the v1 five frozen.</p>
+<blockquote>
+<p><strong>Version policy (rev 2):</strong> the manifest <code>apiVersion</code> <strong>stays <code>2</code></strong> while the system is still being designed — no minor or major bump. The &quot;v2&quot; in this document is the <em>generation name of the contribution model</em>, not a manifest version increment. All rev-2 kinds are additive registrations under <code>apiVersion: 2</code>.</p>
+</blockquote>
+<h3 id="72-manifest-example">7.2 Manifest example</h3>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;@acme/harness-jira&quot;,
+  &quot;version&quot;: &quot;0.4.0&quot;,
+  &quot;decaf&quot;: {
+    &quot;plugin&quot;: {
+      &quot;id&quot;: &quot;acme.jira&quot;,
+      &quot;apiVersion&quot;: 2,
+      &quot;readme&quot;: &quot;README.md&quot;,
+      &quot;capabilities&quot;: [&quot;board.source&quot;, &quot;command&quot;, &quot;settings&quot;, &quot;inspectorTab&quot;],
+      &quot;dependsOn&quot;: { &quot;harness.workflow&quot;: &quot;^1.2.0&quot; },
+      &quot;bundles&quot;: [&quot;./dist/bundle.js&quot;]
+    }
+  }
+}
+</code></pre>
+<h3 id="73-server-contribution-registration">7.3 Server contribution registration</h3>
+<pre><code class="language-ts">// plugins/jira/src/backend/bundle.ts
+import type { HarnessBundle, BundleContext } from &quot;@decaf-ts/harness/plugins&quot;;
+
+export const jiraBundle: HarnessBundle = {
+  name: &quot;acme.jira&quot;,
+  register(ctx: BundleContext) {
+    ctx.effect(
+      ctx.contributions!.registerBoardSource({
+        kind: &quot;boardSource&quot;,
+        id: &quot;acme.jira&quot;,
+        pluginId: &quot;acme.jira&quot;,
+        title: &quot;Jira&quot;,
+        order: 10,
+        mapping: {
+          title: &quot;fields.summary&quot;,
+          description: &quot;fields.description&quot;,
+          priority: &quot;fields.priority.name&quot;,
+          externalId: &quot;key&quot;,
+        },
+        async sync(projectKey: string) {
+          return jiraClient.search(`project = ${projectKey} AND status != Done`);
+        },
+      })
+    );
+
+    ctx.effect(
+      ctx.contributions!.registerCommand({
+        kind: &quot;command&quot;,
+        id: &quot;acme.jira.sync&quot;,
+        pluginId: &quot;acme.jira&quot;,
+        title: &quot;Sync Jira tickets&quot;,
+        group: &quot;Integrations&quot;,
+        icon: &quot;sync&quot;,
+      })
+    );
+  },
+};
+
+export default jiraBundle;
+</code></pre>
+<h3 id="74-client-catalog-reconciliation-existing-pattern-extended">7.4 Client catalog reconciliation (existing pattern, extended)</h3>
+<pre><code class="language-ts">// src/client/app/plugins/contribution-registry.ts (extended)
+@Injectable({ providedIn: &quot;root&quot; })
+export class ContributionRegistry {
+  private readonly state = signal&lt;ContributionCatalog&gt;(EMPTY_CATALOG);
+  private revision = -1;
+
+  readonly commands = computed(() =&gt;
+    this.state().commands.slice().sort((a, b) =&gt; (a.order ?? 0) - (b.order ?? 0))
+  );
+  readonly settingsSections = computed(() =&gt;
+    this.state().settings.slice().sort((a, b) =&gt; (a.order ?? 0) - (b.order ?? 0))
+  );
+
+  async start(): Promise&lt;void&gt; {
+    const first = await this.api.getCatalog();
+    this.reconcile(first);
+    this.disposeStream = this.api.streamCatalog((change) =&gt; {
+      if (change.rev &lt;= this.revision) return;
+      void this.api.getCatalog().then((catalog) =&gt; this.reconcile(catalog));
+    });
+  }
+
+  private reconcile(next: ContributionCatalog): void {
+    if (next.catalogRevision &lt;= this.revision) return;
+    this.revision = next.catalogRevision;
+    this.state.set(next);
+  }
+
+  dispose(): void {
+    this.disposeStream?.();
+    this.state.set(EMPTY_CATALOG);
+    this.revision = -1;
+  }
+}
+</code></pre>
+<h3 id="75-slot-host-component">7.5 Slot host component</h3>
+<p>A single generic outlet replaces per-feature mounting code. Dotted descendant matching is already implemented in <code>pluginSlotMatches</code>; reuse it.</p>
+<pre><code class="language-ts">@Component({
+  selector: &quot;decaf-slot&quot;,
+  standalone: true,
+  imports: [NgTemplateOutlet],
+  template: `
+    @for (entry of contributions(); track entry.key) {
+      &lt;ng-container *ngTemplateOutlet=&quot;renderer; context: { $implicit: entry }&quot; /&gt;
+    }
+    &lt;ng-template #renderer let-entry&gt;
+      &lt;ngx-decaf-contribution-renderer [contribution]=&quot;entry&quot; /&gt;
+    &lt;/ng-template&gt;
+  `,
+})
+export class DecafSlotComponent {
+  private readonly registry = inject(ContributionRegistry);
+  readonly slot = input.required&lt;string&gt;();
+  readonly contributions = computed(() =&gt;
+    this.registry.bySlot(this.slot())
+  );
+}
+</code></pre>
+<h3 id="76-command-registry">7.6 Command registry</h3>
+<pre><code class="language-ts">export interface HarnessCommand {
+  id: string;
+  title: string;
+  group?: string;
+  icon?: string;
+  keybinding?: string;
+  run: (ctx: CommandContext) =&gt; void | Promise&lt;void&gt;;
+  when?: (ctx: CommandContext) =&gt; boolean;
+}
+
+@Injectable({ providedIn: &quot;root&quot; })
+export class CommandRegistry {
+  private readonly core = signal&lt;HarnessCommand[]&gt;([]);
+  private readonly contributed = computed(() =&gt; this.contributions.commands()
+    .map((c) =&gt; this.fromContribution(c)));
+
+  readonly commands = computed(() =&gt; [...this.core(), ...this.contributed()]);
+  readonly visible = computed(() =&gt; this.commands().filter((c) =&gt; c.when?.(this.ctx()) ?? true));
+
+  register(command: HarnessCommand): () =&gt; void {
+    this.core.update((list) =&gt; [...list, command]);
+    return () =&gt; this.core.update((list) =&gt; list.filter((c) =&gt; c.id !== command.id));
+  }
+
+  async execute(id: string): Promise&lt;void&gt; {
+    const command = this.commands().find((c) =&gt; c.id === id);
+    if (!command) throw new HarnessError(`Unknown command: ${id}`, &quot;UnknownCommandError&quot;, 404);
+    await command.run(this.ctx());
+  }
+}
+</code></pre>
+<p>Core commands to register in Phase 0: <code>nav.sessions</code>, <code>nav.workspaces</code>, <code>nav.projects</code>, <code>nav.board</code>, <code>nav.graph</code>, <code>nav.studio</code>, <code>nav.extensions</code>, <code>nav.usage</code>, <code>nav.settings</code>, <code>session.new</code>, <code>session.search</code>, <code>task.new</code>, <code>task.decompose</code>, <code>run.stop</code>, <code>theme.toggle</code>, <code>language.toggle</code>, <code>creator.open</code>, <code>help.shortcuts</code>.</p>
+<h3 id="77-settings-sections">7.7 Settings sections</h3>
+<pre><code class="language-ts">// core settings
+const sections = computed(() =&gt; [
+  { id: &quot;general&quot;, title: &quot;General&quot;, order: 10 },
+  { id: &quot;models&quot;, title: &quot;Models &amp; routing&quot;, order: 20 },
+  { id: &quot;credentials&quot;, title: &quot;Credentials&quot;, order: 30 },
+  { id: &quot;integrations&quot;, title: &quot;Integrations&quot;, order: 40 },
+  ...this.contributions.settingsSections(),
+]);
+</code></pre>
+<pre><code class="language-html">&lt;nav class=&quot;harness-settings__nav&quot; aria-label=&quot;Settings sections&quot;&gt;
+  @for (section of sections(); track section.id) {
+    &lt;a
+      class=&quot;harness-settings__nav-item&quot;
+      [routerLink]=&quot;[&#39;/settings&#39;, section.id]&quot;
+      routerLinkActive=&quot;is-active&quot;
+    &gt;
+      &lt;span class=&quot;icon&quot; aria-hidden=&quot;true&quot;&gt;{{ section.icon }}&lt;/span&gt;
+      {{ section.title }}
+    &lt;/a&gt;
+  }
+&lt;/nav&gt;
+&lt;decaf-slot [slot]=&quot;&#39;settings.section:&#39; + activeSection()&quot; /&gt;
+</code></pre>
+<h3 id="78-themes-and-i18n-preserve-the-policy">7.8 Themes and i18n (preserve the policy)</h3>
+<p>A plugin theme remains <strong>data + CSS only</strong> and must satisfy <code>validateThemeCss</code>:</p>
+<pre><code class="language-css">:root[data-harness-plugin-theme=&quot;acme.ocean&quot;] {
+  --dcf-alias-brand-primary: #2f7fd4;
+  --dcf-alias-brand-primary-hover: #2a71bf;
+  --dcf-alias-bg-base: #f7fbff;
+}
+</code></pre>
+<p>Host tokens outside the active selector are rejected; unscoped <code>:root</code> rules are rejected; plugin-private tokens use <code>--dcf-plugin-acme-ocean-*</code> on <code>[data-plugin-id=&quot;acme.ocean&quot;]</code>. Locales merge through <code>PluginI18nService</code> with the existing <code>{lang}</code> / <code>&lt;lang&gt;.json</code> / language-map resolution.</p>
+<h3 id="79-scaling-rules">7.9 Scaling rules</h3>
+<ul>
+<li><strong>Owner partitioning:</strong> catalog keys include <code>pluginId</code>; two plugins may use the same <code>kind:id</code>.</li>
+<li><strong>Deterministic ordering:</strong> <code>order</code>, then <code>weight</code>, then registration sequence; stable across reloads.</li>
+<li><strong>Disposal:</strong> every registration returns an idempotent disposer; disable/uninstall removes only that plugin&#39;s entries and re-renders affected slots.</li>
+<li><strong>Failure isolation:</strong> one contribution that throws must not blank a page; the error boundary shows a retry/disable card and logs with the plugin id.</li>
+<li><strong>Version negotiation:</strong> unknown contribution kinds are ignored with a warning, never crash the client. During the design phase <code>apiVersion</code> stays <code>2</code>; additive kinds (including <code>modelProvider</code>, <code>harnessRunner</code>, <code>chatCard</code>) register under it. Versioned negotiation is deferred until the contract is frozen, and when it resumes a minor bump may add roots while a major bump may change payloads.</li>
+<li><strong>Trust:</strong> v1 is process trust (documented in <code>PLUGIN_TRUST_MODEL</code>); the UI must display it. A future sandbox tier gets a distinct badge and permission list.</li>
+<li><strong>Testing:</strong> every new kind gets a catalog round-trip test (server), a reconciliation test (client), and a fixture screenshot.</li>
+</ul>
+<hr>
+<h2 id="8-concrete-angular--typescript--scss-snippets">8. Concrete Angular / TypeScript / SCSS snippets</h2>
+<h3 id="81-shell-with-rail--context--inspector">8.1 Shell with rail + context + inspector</h3>
+<pre><code class="language-ts">@Component({
+  selector: &quot;harness-app-shell&quot;,
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DecafSlotComponent, CommandPaletteComponent],
+  templateUrl: &quot;./app-shell.component.html&quot;,
+  styleUrl: &quot;./app-shell.component.scss&quot;,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AppShellComponent {
+  private readonly nav = inject(NavigationService);
+  private readonly palette = inject(CommandPaletteService);
+  readonly collapsed = signal(false);
+  readonly inspectorOpen = signal(true);
+  readonly destinations = this.nav.destinations;
+  readonly active = this.nav.activeDestination;
+
+  constructor() {
+    this.nav.bindKeyboardShortcuts();
+  }
+
+  toggleSidebar(): void { this.collapsed.update((v) =&gt; !v); }
+  openPalette(): void { this.palette.open(); }
+}
+</code></pre>
+<pre><code class="language-html">&lt;a class=&quot;skip-link&quot; href=&quot;#main&quot;&gt;Skip to content&lt;/a&gt;
+&lt;div class=&quot;harness-shell&quot; [class.is-sidebar-collapsed]=&quot;collapsed()&quot;&gt;
+  &lt;nav class=&quot;harness-rail&quot; aria-label=&quot;Primary&quot;&gt;
+    &lt;a class=&quot;harness-rail__brand&quot; routerLink=&quot;/chat&quot; aria-label=&quot;Decaf Harness&quot;&gt;◈&lt;/a&gt;
+    @for (item of destinations(); track item.id) {
+      &lt;a
+        class=&quot;harness-rail__item&quot;
+        [routerLink]=&quot;item.route&quot;
+        routerLinkActive=&quot;is-active&quot;
+        [attr.aria-current]=&quot;active() === item.id ? &#39;page&#39; : null&quot;
+        [attr.title]=&quot;item.title&quot;
+      &gt;
+        &lt;span aria-hidden=&quot;true&quot;&gt;{{ item.icon }}&lt;/span&gt;
+        &lt;span class=&quot;sr-only&quot;&gt;{{ item.title }}&lt;/span&gt;
+      &lt;/a&gt;
+    }
+    &lt;div class=&quot;harness-rail__spacer&quot;&gt;&lt;/div&gt;
+    &lt;a class=&quot;harness-rail__item&quot; routerLink=&quot;/settings&quot; aria-label=&quot;Settings&quot;&gt;⚙&lt;/a&gt;
+    &lt;decaf-slot slot=&quot;rail&quot; /&gt;
+  &lt;/nav&gt;
+
+  &lt;aside class=&quot;harness-sidebar&quot; aria-label=&quot;Context&quot;&gt;
+    &lt;decaf-slot [slot]=&quot;active() + &#39;.sidebar&#39;&quot; /&gt;
+  &lt;/aside&gt;
+
+  &lt;main id=&quot;main&quot; class=&quot;harness-main&quot;&gt;
+    &lt;header class=&quot;harness-topbar&quot;&gt;
+      &lt;harness-breadcrumb /&gt;
+      &lt;decaf-slot slot=&quot;topbar&quot; /&gt;
+      &lt;div class=&quot;harness-topbar__spacer&quot;&gt;&lt;/div&gt;
+      &lt;button type=&quot;button&quot; class=&quot;harness-topbar__palette&quot; (click)=&quot;openPalette()&quot;&gt;
+        &lt;span aria-hidden=&quot;true&quot;&gt;⌕&lt;/span&gt; Search
+        &lt;kbd&gt;⌘K&lt;/kbd&gt;
+      &lt;/button&gt;
+    &lt;/header&gt;
+    &lt;router-outlet /&gt;
+  &lt;/main&gt;
+
+  &lt;aside class=&quot;harness-inspector&quot; [class.is-closed]=&quot;!inspectorOpen()&quot; aria-label=&quot;Inspector&quot;&gt;
+    &lt;decaf-slot [slot]=&quot;active() + &#39;.inspector&#39;&quot; /&gt;
+  &lt;/aside&gt;
+
+  &lt;decaf-desktop-overlay /&gt;
+  &lt;harness-command-palette /&gt;
+&lt;/div&gt;
+</code></pre>
+<h3 id="82-command-palette-accessible">8.2 Command palette (accessible)</h3>
+<pre><code class="language-ts">@Component({
+  selector: &quot;harness-command-palette&quot;,
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (open()) {
+      &lt;div class=&quot;palette-backdrop&quot; (click)=&quot;close()&quot;&gt;&lt;/div&gt;
+      &lt;div class=&quot;palette&quot; role=&quot;dialog&quot; aria-modal=&quot;true&quot; aria-label=&quot;Command palette&quot;&gt;
+        &lt;input
+          #search
+          class=&quot;palette__input&quot;
+          [value]=&quot;query()&quot;
+          (input)=&quot;query.set($any($event.target).value)&quot;
+          placeholder=&quot;Search commands, sessions, tasks, files…&quot;
+          aria-controls=&quot;palette-results&quot;
+          aria-activedescendant=&quot;palette-option-0&quot;
+        /&gt;
+        &lt;ul id=&quot;palette-results&quot; role=&quot;listbox&quot;&gt;
+          @for (result of results(); track result.id; let i = $index) {
+            &lt;li
+              [id]=&quot;&#39;palette-option-&#39; + i&quot;
+              role=&quot;option&quot;
+              [attr.aria-selected]=&quot;i === selected()&quot;
+              (click)=&quot;run(result)&quot;
+            &gt;
+              &lt;span class=&quot;icon&quot;&gt;{{ result.icon }}&lt;/span&gt;
+              &lt;span class=&quot;palette__title&quot;&gt;{{ result.title }}&lt;/span&gt;
+              @if (result.keybinding) { &lt;kbd&gt;{{ result.keybinding }}&lt;/kbd&gt; }
+            &lt;/li&gt;
+          } @empty {
+            &lt;li class=&quot;palette__empty&quot;&gt;No matches&lt;/li&gt;
+          }
+        &lt;/ul&gt;
+      &lt;/div&gt;
+    }
+  `,
+})
+export class CommandPaletteComponent {
+  private readonly commands = inject(CommandRegistry);
+  private readonly search = inject(SearchService);
+  readonly open = signal(false);
+  readonly query = signal(&quot;&quot;);
+  readonly selected = signal(0);
+  readonly results = computed(() =&gt;
+    this.search.query(this.query(), this.commands.visible())
+  );
+
+  constructor() {
+    this.commands.bind(&quot;Mod+K&quot;, () =&gt; this.open.set(true));
+  }
+
+  close(): void { this.open.set(false); this.query.set(&quot;&quot;); }
+  run(result: CommandResult): void { this.close(); void result.run(); }
+}
+</code></pre>
+<h3 id="83-board-task-model-decorated-plugin-safe">8.3 Board task model (decorated, plugin-safe)</h3>
+<pre><code class="language-ts">@uimodel(&quot;ngx-decaf-crud-form&quot;, { class: &quot;harness-task-model&quot;, cols: 2 })
+@model()
+export class HarnessTask extends Model {
+  @pk() id!: string;
+  @required() @prop() title!: string;
+  @prop() description?: string;
+  @prop() column!: TaskColumn;
+  @prop() priority!: TaskPriority;
+  @prop() source?: TaskSource;          // plugin-provided source id
+  @prop() externalId?: string;
+  @prop() assigneeAgentId?: string;
+  @prop() parentTaskId?: string;
+  @prop() dependencyIds!: string[];
+  @prop() estimateUsd?: number;
+  @prop() actualUsd?: number;
+  @prop() state!: TaskState;
+  @prop() createdAt!: string;
+  @prop() updatedAt!: string;
+}
+</code></pre>
+<p>Board columns are derived from core + contributed <code>boardColumn</code> entries, so a plugin can add &quot;Blocked on design&quot; without touching the page.</p>
+<h3 id="84-run-graph-mini-inspector">8.4 Run graph mini (inspector)</h3>
+<pre><code class="language-ts">@Component({
+  selector: &quot;harness-run-graph&quot;,
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    &lt;ol class=&quot;run-graph&quot; aria-label=&quot;Task steps&quot;&gt;
+      @for (node of nodes(); track node.id) {
+        &lt;li class=&quot;run-graph__node&quot; [attr.data-state]=&quot;node.state&quot; [style.--depth]=&quot;node.depth&quot;&gt;
+          &lt;span class=&quot;run-graph__dot&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+          &lt;span class=&quot;run-graph__title&quot;&gt;{{ node.title }}&lt;/span&gt;
+          &lt;span class=&quot;run-graph__cost&quot;&gt;{{ node.cost | currency: &#39;USD&#39; }}&lt;/span&gt;
+        &lt;/li&gt;
+      }
+    &lt;/ol&gt;
+  `,
+})
+export class RunGraphMiniComponent {
+  readonly nodes = input.required&lt;RunNode[]&gt;();
+}
+</code></pre>
+<h3 id="85-usage-meter-with-budget-semantics">8.5 Usage meter with budget semantics</h3>
+<pre><code class="language-ts">@Component({
+  selector: &quot;harness-budget-meter&quot;,
+  standalone: true,
+  template: `
+    &lt;div class=&quot;budget&quot; [attr.data-state]=&quot;state()&quot;&gt;
+      &lt;div class=&quot;budget__labels&quot;&gt;
+        &lt;span&gt;{{ label() }}&lt;/span&gt;
+        &lt;b&gt;{{ spent() | currency: &#39;USD&#39; }} / {{ cap() | currency: &#39;USD&#39; }}&lt;/b&gt;
+      &lt;/div&gt;
+      &lt;div
+        class=&quot;budget__track&quot;
+        role=&quot;meter&quot;
+        [attr.aria-valuemin]=&quot;0&quot;
+        [attr.aria-valuemax]=&quot;cap()&quot;
+        [attr.aria-valuenow]=&quot;spent()&quot;
+        [attr.aria-label]=&quot;label() + &#39; budget&#39;&quot;
+      &gt;
+        &lt;span class=&quot;budget__fill&quot; [style.width.%]=&quot;percent()&quot;&gt;&lt;/span&gt;
+      &lt;/div&gt;
+      @if (state() === &#39;warning&#39;) {
+        &lt;p class=&quot;budget__hint&quot; role=&quot;status&quot;&gt;Approaching the cap — runs will stop at 100%.&lt;/p&gt;
+      }
+    &lt;/div&gt;
+  `,
+})
+export class BudgetMeterComponent {
+  readonly label = input.required&lt;string&gt;();
+  readonly spent = input.required&lt;number&gt;();
+  readonly cap = input.required&lt;number&gt;();
+  readonly percent = computed(() =&gt; Math.min(100, (this.spent() / this.cap()) * 100));
+  readonly state = computed(() =&gt; this.percent() &gt;= 100 ? &quot;over&quot; : this.percent() &gt;= 80 ? &quot;warning&quot; : &quot;ok&quot;);
+}
+</code></pre>
+<h3 id="86-responsive-shell-scss">8.6 Responsive shell SCSS</h3>
+<pre><code class="language-scss">.harness-shell {
+  display: grid;
+  grid-template-columns: 64px 272px minmax(0, 1fr) 336px;
+  grid-template-areas: &quot;rail sidebar main inspector&quot;;
+  height: 100dvh;
+  background: var(--dcf-alias-bg-app);
+
+  &amp;[data-inspector=&quot;closed&quot;] { grid-template-columns: 64px 272px minmax(0, 1fr); }
+  &amp;[data-sidebar=&quot;collapsed&quot;] { grid-template-columns: 64px minmax(0, 1fr) 336px; }
+}
+
+@media (max-width: 1280px) {
+  .harness-shell { grid-template-columns: 64px 248px minmax(0, 1fr); }
+  .harness-inspector { position: fixed; inset-block: 0; inset-inline-end: 0; width: min(360px, 92vw); }
+}
+
+@media (max-width: 768px) {
+  .harness-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 56px;
+    grid-template-areas: &quot;main&quot; &quot;rail&quot;;
+  }
+  .harness-rail {
+    flex-direction: row;
+    justify-content: space-around;
+    border-block-start: 1px solid var(--dcf-alias-border-l1);
+    border-inline-end: 0;
+  }
+  .harness-sidebar, .harness-inspector { position: fixed; inset: 0; width: 100%; }
+}
+</code></pre>
+<h3 id="87-provider-routing-decorated-model">8.7 Provider routing (decorated model)</h3>
+<pre><code class="language-ts">export type RoutingLevel = &quot;global&quot; | &quot;agent&quot; | &quot;block&quot;;
+
+@model()
+export class HarnessModelRoute extends Model {
+  @pk() id!: string;
+  @prop() level!: RoutingLevel;
+  @prop() ownerId!: string;              // agentId or block id; &quot;*&quot; for global
+  @prop() providerId!: string;
+  @prop() modelId!: string;
+  @prop() role!: &quot;primary&quot; | &quot;cheap&quot; | &quot;fallback&quot;;
+  @prop() priority!: number;             // fallback order
+  @prop() maxCostUsd?: number;
+  @prop() escalateOnLowConfidence?: boolean;
+}
+
+// Resolution: most specific wins, then priority.
+export function resolveRoutes(routes: HarnessModelRoute[], ctx: { agentId: string; blockId?: string }) {
+  const score = (r: HarnessModelRoute) =&gt;
+    r.level === &quot;block&quot; &amp;&amp; r.ownerId === ctx.blockId ? 3 :
+    r.level === &quot;agent&quot; &amp;&amp; r.ownerId === ctx.agentId ? 2 : 1;
+  const ranked = routes.slice().sort((a, b) =&gt; score(b) - score(a) || a.priority - b.priority);
+  return {
+    primary: ranked.find((r) =&gt; r.role === &quot;primary&quot;),
+    cheap: ranked.find((r) =&gt; r.role === &quot;cheap&quot;),
+    fallbacks: ranked.filter((r) =&gt; r.role === &quot;fallback&quot;).sort((a, b) =&gt; a.priority - b.priority),
+  };
+}
+</code></pre>
+<h3 id="88-decision-card-in-the-transcript">8.8 Decision card in the transcript</h3>
+<pre><code class="language-ts">export interface ChatDecision {
+  id: string;
+  question: string;
+  options: { id: string; title: string; consequence: string; costUsd?: number }[];
+  recommendationId?: string;
+  blocking: boolean;
+  chosenOptionId?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+}
+</code></pre>
+<pre><code class="language-html">&lt;section class=&quot;decision&quot; role=&quot;group&quot; aria-labelledby=&quot;decision-title&quot;&gt;
+  &lt;h3 id=&quot;decision-title&quot; class=&quot;decision__head&quot;&gt;◆ Decision needed · {{ decision().question }}&lt;/h3&gt;
+  @for (option of decision().options; track option.id) {
+    &lt;button
+      class=&quot;decision__option&quot;
+      [attr.aria-pressed]=&quot;option.id === selected()&quot;
+      (click)=&quot;select(option.id)&quot;
+    &gt;
+      &lt;span class=&quot;decision__title&quot;&gt;{{ option.title }}&lt;/span&gt;
+      &lt;span class=&quot;decision__consequence&quot;&gt;{{ option.consequence }}&lt;/span&gt;
+    &lt;/button&gt;
+  }
+  &lt;div class=&quot;decision__actions&quot;&gt;
+    &lt;button class=&quot;btn&quot; (click)=&quot;discuss()&quot;&gt;Discuss&lt;/button&gt;
+    &lt;button class=&quot;btn primary&quot; [disabled]=&quot;!selected()&quot; (click)=&quot;approve()&quot;&gt;Approve&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+</code></pre>
+<h3 id="89-harness-runner-adapter">8.9 Harness runner adapter</h3>
+<pre><code class="language-ts">export interface HarnessRunner {
+  id: string;
+  title: string;
+  probe(): Promise&lt;{ version: string; healthy: boolean; auth: &quot;ok&quot; | &quot;missing&quot; }&gt;;
+  run(input: RunnerRunInput): AsyncIterable&lt;AgentStreamEvent&gt;; // same AI-SDK shape as native
+}
+
+// Registration is a contribution, so a new CLI is a plugin, not a core edit.
+ctx.contributions!.registerHarnessRunner({
+  kind: &quot;harnessRunner&quot;,
+  id: &quot;opencode&quot;,
+  pluginId: &quot;harness.opencode&quot;,
+  title: &quot;opencode&quot;,
+  binary: &quot;opencode&quot;,
+  versionCmd: [&quot;--version&quot;],
+  capabilities: [&quot;stream&quot;, &quot;tools&quot;, &quot;mcp&quot;, &quot;subagents&quot;],
+  stream: opencodeStreamAdapter,
+});
+</code></pre>
+<h3 id="810-cost-attribution-row">8.10 Cost attribution row</h3>
+<pre><code class="language-ts">@model()
+export class HarnessCostRow extends Model {
+  @pk() id!: string;
+  @prop() runId!: string;
+  @prop() sessionId!: string;
+  @prop() taskId!: string;
+  @prop() projectId!: string;
+  @prop() agentId!: string;
+  @prop() runnerId!: string;
+  @prop() providerId!: string;
+  @prop() modelId!: string;
+  @prop() inputTokens!: number;
+  @prop() outputTokens!: number;
+  @prop() cacheReadTokens!: number;
+  @prop() costUsd!: number;             // computed from an immutable price snapshot
+  @prop() retryOf?: string;
+  @prop() createdAt!: string;
+}
+</code></pre>
+<h3 id="811-eval-suite-dataset-revision-and-grader-scoring">8.11 Eval suite, dataset revision and grader scoring</h3>
+<pre><code class="language-ts">@model()
+export class HarnessEvalSuite extends Model {
+  @pk() id!: string;
+  @prop() projectId!: string;
+  @prop() title!: string;
+  @prop() targetKind!: &quot;agent&quot; | &quot;workflow_node&quot; | &quot;prompt&quot;;
+  @prop() targetId!: string;
+  @prop() datasetId!: string;
+  @prop() datasetRevision!: string;          // frozen: a score is never re-interpreted
+  @prop() graderIds!: string[];              // ordered; plugin-contributed graders allowed
+  @prop() baselineRunId?: string;
+  @prop() regressionThreshold!: number;      // e.g. 0.03 (block if pass drops &gt; 3%)
+  @prop() gatePolicy!: &quot;block&quot; | &quot;warn&quot; | &quot;off&quot;;
+  @prop() schedule?: string;                  // cron: nightly + on prompt change
+}
+
+export interface HarnessEvalGrader {
+  id: string;
+  kind: &quot;exact&quot; | &quot;schema&quot; | &quot;llm-judge&quot; | &quot;custom&quot;;
+  weight: number;
+  score(input: unknown, output: unknown, expected: unknown, ctx: HarnessCtx): Promise&lt;number&gt;; // 0..1
+}
+
+export function weightedScore(graders: HarnessEvalGrader[], scores: number[]): number {
+  const totalWeight = graders.reduce((s, g) =&gt; s + g.weight, 0);
+  return scores.reduce((s, v, i) =&gt; s + v * graders[i].weight, 0) / totalWeight;
+}
+</code></pre>
+<h3 id="812-prompt-evaluation-variant-comparison-from-a-prompt-input">8.12 Prompt-evaluation variant comparison (from a prompt input)</h3>
+<pre><code class="language-ts">export interface HarnessPromptVariant {
+  id: string;               // &quot;A&quot;, &quot;B&quot;, …
+  label: string;
+  prompt: string;
+  modelIds: string[];       // compare the same variants across models
+}
+
+export interface HarnessVariantResult {
+  variantId: string;
+  modelId: string;
+  pass: number;             // 0..1
+  score: number;            // weighted
+  costUsd: number;
+  p50Ms: number;
+  deltaVsBaseline: number;  // score delta, signed
+  regressions: { caseId: string; delta: number; reason: string }[];
+}
+
+@service()
+export class PromptEvalService extends ClientBasedService {
+  async compare(
+    datasetRevision: string,
+    variants: HarnessPromptVariant[],
+    suffix?: string,
+  ): Promise&lt;HarnessVariantResult[]&gt; {
+    // Runs each variant×model over the frozen dataset through the same eval
+    // runner as a suite run, then attributes cost through HarnessCostRow.
+    return this.runner.runMatrix(datasetRevision, variants, { onEvent: this.stream(suffix) });
+  }
+
+  async promote(variantId: string, targetId: string, suffix?: string): Promise&lt;void&gt; {
+    // Writes the winning prompt back to the workflow node / agent, then
+    // re-runs the gating suite (§5.16) before the change can ship.
+    await this.writeBack(variantId, targetId);
+    await this.evals.reRunGate(targetId, suffix);
+  }
+}
+</code></pre>
+<hr>
+<h2 id="9-responsive-and-accessibility-contract">9. Responsive and accessibility contract</h2>
+<h3 id="91-breakpoints">9.1 Breakpoints</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Breakpoint</th>
+<th align="left">Layout</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">≥1440px</td>
+<td align="left">rail + sidebar + main + inspector (full)</td>
+</tr>
+<tr>
+<td align="left">1024–1439px</td>
+<td align="left">rail + sidebar + main; inspector overlays</td>
+</tr>
+<tr>
+<td align="left">768–1023px</td>
+<td align="left">rail collapsed to icons, sidebar toggled, inspector sheet</td>
+</tr>
+<tr>
+<td align="left">&lt;768px</td>
+<td align="left">bottom tab bar, single column, sheets for sidebar/inspector, board horizontal scroll</td>
+</tr>
+</tbody></table>
+<h3 id="92-accessibility-requirements-target-95100">9.2 Accessibility requirements (target 95–100)</h3>
+<ul>
+<li><strong>Semantics:</strong> one <code>&lt;main&gt;</code>, labeled <code>&lt;nav&gt;</code> per region, <code>&lt;aside&gt;</code> for inspector; headings in order; lists for lists.</li>
+<li><strong>Keyboard:</strong> every action reachable; <code>Tab</code> order follows visual order; <code>Esc</code> closes overlays; arrow keys in lists/menus/tabs; palette with <code>aria-activedescendant</code>; focus trap in dialogs; skip link.</li>
+<li><strong>Names:</strong> every icon-only button has <code>aria-label</code>; state changes use <code>aria-live=&quot;polite&quot;</code>; errors use <code>role=&quot;alert&quot;</code>.</li>
+<li><strong>Contrast:</strong> text ≥4.5:1, large text ≥3:1, UI boundaries ≥3:1 in both themes.</li>
+<li><strong>Targets:</strong> ≥44×44 CSS px on touch; ≥24px on desktop with spacing.</li>
+<li><strong>Motion:</strong> <code>prefers-reduced-motion</code> removes transitions and progress animation; no essential information conveyed by motion alone.</li>
+<li><strong>Zoom:</strong> usable at 200% and 400% reflow; no content loss at 320px width.</li>
+<li><strong>Forms:</strong> labels tied to inputs, errors associated, no placeholder-only labels.</li>
+<li><strong>Charts:</strong> data tables or summaries available; color not the only encoding (shape/label too).</li>
+<li><strong>Testing:</strong> axe-core in Playwright for every page; keyboard-only journey test; Lighthouse a11y ≥95; manual screen-reader smoke (NVDA/VoiceOver) before release.</li>
+</ul>
+<h3 id="93-performance-budget">9.3 Performance budget</h3>
+<ul>
+<li>LCP &lt; 2.5s on the chat route; route-level code splitting; board/graph lazy-loaded.</li>
+<li>No layout shift from asynchronously mounted contributions: reserve slot min-height and use skeletons.</li>
+<li>Graph canvas virtualizes beyond 200 nodes; transcript virtualizes beyond 200 messages.</li>
+<li>Images/icons inline SVG where possible; no icon font.</li>
+</ul>
+<hr>
+<h2 id="10-phased-roadmap-mapped-to-the-existing-codebase">10. Phased roadmap mapped to the existing codebase</h2>
+<blockquote>
+<p>Each phase is independently shippable, ends in a gate, and preserves the working chat surface. Phases 1–5 are ordered by dependency, not by excitement.</p>
+</blockquote>
+<h3 id="phase-0--shell-foundations-1-sprint">Phase 0 — Shell foundations (1 sprint)</h3>
+<p><strong>Goal:</strong> the new chrome without new domains.</p>
+<ul>
+<li>Rail with nine destinations + settings; route scaffolding that redirects unbuilt destinations to a &quot;coming soon&quot; state (or hides them behind a feature flag).</li>
+<li><code>AppShellComponent</code> grid layout, context sidebar slot, inspector shell, top bar, command palette, shortcut registry.</li>
+<li>Navigation service; URL-state helpers; breadcrumb.</li>
+<li>Token rebrand codemod (<code>dsw</code>/<code>dsh</code>/<code>ds</code> → <code>dcf</code>) with the compatibility alias bridge; then stylelint rule for the semantic subset.</li>
+<li>Move <code>/plugins</code> → <code>/extensions</code> with redirect; keep plugin cards working.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/shell/*</code>, <code>src/client/app/app.routes.ts</code>, <code>src/client/app/core/navigation/*</code> (new), <code>src/client/app/core/commands/*</code> (new), <code>src/client/app/pages/command-palette/*</code> (new), <code>src/client/app/core/shortcuts/*</code> (extend), <code>src/client/styles.scss</code>.</p>
+<p><strong>Gate:</strong> existing e2e suites pass; keyboard palette journey; light/dark screenshots at 3 viewports; no visual regression on chat.</p>
+<h3 id="phase-1--board-tasks-graph-2-sprints">Phase 1 — Board, tasks, graph (2 sprints)</h3>
+<p><strong>Goal:</strong> convert intent to delegated work.</p>
+<ul>
+<li>Task model + persistence (server <code>ModelService</code>); task events; assignment to agents.</li>
+<li>Board page with columns, cards, drawer, drag-and-drop + keyboard moves.</li>
+<li>Task intake: local creation; plugin <code>boardSource</code> interface with a mock source.</li>
+<li>Graph page: DAG layout, runnable/blocked states, run/stop, re-plan diff.</li>
+<li>Agent run linkage: board card ↔ session ↔ run graph ↔ evidence.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/board/*</code> (new), <code>src/client/app/pages/graph/*</code> (new), <code>src/client/app/models/harness-task.model.ts</code> (new), <code>src/server/controllers/tasks.controller.ts</code> (new), <code>src/server/models/task.ts</code> (new), <code>src/plugins/contributions/ContributionRegistry.ts</code> (add <code>boardSource</code>/<code>boardColumn</code>), <code>src/client/app/plugins/slot-vocabulary.ts</code> (add roots).</p>
+<p><strong>Gate:</strong> create → decompose → run → review → done journey with screenshots; graph cycle prevention test; a11y on board (keyboard drag alternative).</p>
+<h3 id="phase-15--providers-runners-rich-chat-12-sprints">Phase 1.5 — Providers, runners, rich chat (1–2 sprints)</h3>
+<p><strong>Goal:</strong> the model/runner plane and the in-chat decision surface.</p>
+<ul>
+<li>Provider catalog + model catalog; secrets per provider; spend/rate meters.</li>
+<li>Routing policy model (<code>primary</code> / <code>cheap</code> / <code>fallback</code>) with global → agent → block precedence.</li>
+<li>Runner registry + adapters: opencode, Claude Code, Codex CLI, native; health/auth probe.</li>
+<li>Runner assignment in the session/task inspector and workflow block inspector.</li>
+<li>Decision cards (<code>chatCard</code> kind) + comparison/table/chart/graph blocks in the transcript.</li>
+<li>Cost rows on every model call; provider limits panel.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/settings/providers/*</code> (new), <code>src/client/app/pages/extensions/runners/*</code> (new), <code>src/client/app/models/harness-model-route.model.ts</code> (new), <code>src/client/app/models/harness-cost-row.model.ts</code> (new), <code>src/client/app/pages/chat/decisions/*</code> (new), <code>src/client/app/plugins/contribution-registry.ts</code> (new kinds), <code>src/plugins/types.ts</code> + <code>src/plugins/contributions/*</code> (modelProvider, harnessRunner, chatCard), <code>src/core/llm/*</code> (routing), <code>src/core/usage/*</code> (new), <code>src/server/controllers/providers.controller.ts</code> (new).</p>
+<p><strong>Gate:</strong> switch a task from native → opencode → Claude Code with the same transcript shape; force a rate-limit fallback and show the model switch on the run; answer a blocking decision card; cost rows reconcile to the provider bill export.</p>
+<h3 id="phase-16--evals-and-prompt-evaluation-12-sprints">Phase 1.6 — Evals and prompt evaluation (1–2 sprints)</h3>
+<p><strong>Goal:</strong> make quality measurable and gated, and put prompt iteration on the same evidence standard as code. Depends on Phase 1.5 (providers, runners, cost rows).</p>
+<ul>
+<li>Eval suite model (target, dataset revision, graders, regression gate, schedule) + dataset library.</li>
+<li>Grader kinds: exact/threshold, JSON-schema validity, LLM-judge rubric; plugin-contributed <code>evalGrader</code>.</li>
+<li>Evals destination: management (<code>/evals</code>), streams execution (<code>/evals/:suiteId/runs/:runId</code>), results/comparison.</li>
+<li>Prompt-evaluation playground (<code>/evals/prompt</code>) reached from the chat prompt input and workflow LLM nodes; variant diff, model comparison, promote-back.</li>
+<li>Gate integration: block prompt/model publish on regression; cost rows on every eval case.</li>
+<li>One workflow editor: deterministic vs LLM is just the block mix (no separate deterministic mode or screen).</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/evals/*</code> (new: <code>evals.page</code>, <code>eval-run.page</code>, <code>prompt-eval.page</code>), <code>src/client/app/models/eval-suite.model.ts</code> + <code>eval-run.model.ts</code> + <code>eval-result.model.ts</code> (new), <code>src/server/controllers/evals.controller.ts</code> (new), <code>src/core/evals/*</code> (new: runners, graders, dataset versioning), <code>src/client/app/pages/studio/*</code> (Agents tab + one workflow editor), <code>src/plugins/types.ts</code> + <code>src/plugins/contributions/*</code> (<code>evalGrader</code>, <code>evalDatasetProvider</code>), <code>src/client/app/app.routes.ts</code> (evals routes), <code>src/client/app/core/shell/rail</code> (Evals destination).</p>
+<p><strong>Gate:</strong> create a suite on a frozen dataset; run it against two models; fail the regression gate for a worse variant and pass it for a better one; promote a prompt variant from the chat prompt input and re-run the gating suite green.</p>
+<h3 id="phase-2--workspaces-and-diff-coding-2-sprints">Phase 2 — Workspaces and diff coding (2 sprints)</h3>
+<p><strong>Goal:</strong> real coding surface.</p>
+<ul>
+<li>Workspace model (repo path, branch, base ref), file tree API (bounded), file read/write with scope guard.</li>
+<li>Editor + diff viewer; changed-files inspector; checks panel (reuse terminal/tests).</li>
+<li>Link sessions and tasks to workspaces; <code>@</code> references resolve from the workspace.</li>
+<li>Inline &quot;ask agent to fix this hunk&quot;.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/workspaces/*</code> (new), <code>src/client/app/components/diff/*</code> (new), <code>src/server/controllers/workspaces.controller.ts</code> (new), <code>src/plugins</code> files capability integration, <code>src/client/app/pages/chat/chat.page.ts</code> (workspace linkage).</p>
+<p><strong>Gate:</strong> open a real file, edit via agent, review diff, accept/reject; no secret exposure; large-file guard.</p>
+<h3 id="phase-3--studio-agents-personas-workflows-23-sprints">Phase 3 — Studio: agents, personas, workflows (2–3 sprints)</h3>
+<p><strong>Goal:</strong> orchestration.</p>
+<ul>
+<li>Agent model (persona, model, tools, budget, memory), library + editor.</li>
+<li>Workflow model (nodes/edges/typed), canvas, validation, draft/publish/version.</li>
+<li>Run engine for workflows with LLM + deterministic + human gate nodes; live run view.</li>
+<li>Per-agent tool permissions enforced server-side.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/studio/*</code> (new), <code>src/client/app/components/graph-canvas/*</code> (new), <code>src/server/models/agent.ts</code>, <code>src/server/models/workflow.ts</code> (new), <code>src/server/controllers/studio.controller.ts</code> (new), <code>src/core/agent/*</code> (extend), <code>src/core/workflow/*</code> (new).</p>
+<p><strong>Gate:</strong> author an agent and a 5-node workflow; run it on a sandbox task; human gate blocks; per-node cost recorded; rollback.</p>
+<h3 id="phase-4--integrations-credentials-usage-2-sprints">Phase 4 — Integrations, credentials, usage (2 sprints)</h3>
+<p><strong>Goal:</strong> trust and control.</p>
+<ul>
+<li>Integrations manager (Jira/GitHub first) using <code>boardSource</code>; OAuth/connection state; sync status.</li>
+<li>Credentials service: user scope and project scope; masked UI; rotation; audit.</li>
+<li>Usage telemetry (per run/session/project/model/agent), budgets, pre-call enforcement, alerts, export.</li>
+<li>Settings sections for integrations/secrets/budgets.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/extensions/*</code> (new/refactor of plugins page), <code>src/client/app/pages/usage/*</code> (new), <code>src/client/app/pages/settings/*</code> (refactor to sectioned), <code>src/server/controllers/integrations.controller.ts</code>, <code>src/server/controllers/usage.controller.ts</code> (new), <code>src/core/usage/*</code> (new).</p>
+<p><strong>Gate:</strong> import a Jira ticket → task; cost cap stops a run; secret never rendered; export matches recorded rows.</p>
+<h3 id="phase-5--creator-mode-marketplace-polish-2-sprints">Phase 5 — Creator mode, marketplace, polish (2 sprints)</h3>
+<p><strong>Goal:</strong> self-extension and release quality.</p>
+<ul>
+<li>Creator console: request → plan → sandbox build → preview → diff → approve → apply/rollback.</li>
+<li>Marketplace tab: catalog, signatures, install, permissions.</li>
+<li>Memory browser, inbox, audit, onboarding, mobile layout.</li>
+<li>Full a11y and visual gate; performance pass.</li>
+</ul>
+<p><strong>Files:</strong> <code>src/client/app/pages/creator/*</code> (new), <code>src/client/app/pages/extensions/marketplace/*</code> (new), <code>src/client/app/core/creator/*</code> (new), <code>src/server/controllers/creator.controller.ts</code> (extend), <code>src/client/app/pages/inbox/*</code> (new).</p>
+<p><strong>Gate:</strong> creator adds a real plugin exposing a page, previewed and approved, then rolled back; marketplace install/disable; axe ≥95 on all routes; mobile screenshots.</p>
+<h3 id="dependency-graph">Dependency graph</h3>
+<pre><code>Phase 0 ──► Phase 1 ──► Phase 3 ──► Phase 5
+   │            │            ▲
+   └──► Phase 2 ┘            │
+              └──► Phase 4 ──┘
+</code></pre>
+<p>Phase 2 and Phase 4 can run in parallel after Phase 0/1 if staffing allows; Phase 3&#39;s run engine is a prerequisite for the creator console&#39;s workflow integration.</p>
+<hr>
+<h2 id="11-tradeoffs-assumptions-and-open-questions">11. Tradeoffs, assumptions, and open questions</h2>
+<h3 id="111-tradeoffs">11.1 Tradeoffs</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Decision</th>
+<th align="left">Alternative</th>
+<th align="left">Why chosen</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">One shell with rail + inspector</td>
+<td align="left">Separate apps per domain</td>
+<td align="left">Preserves context; cheaper; matches existing shell</td>
+</tr>
+<tr>
+<td align="left">Graph as its own destination</td>
+<td align="left">Graph only in inspector</td>
+<td align="left">Decomposition needs space; inspector keeps the mini version for chat</td>
+</tr>
+<tr>
+<td align="left">Studio tabs (Agents / Workflows)</td>
+<td align="left">Three destinations incl. a separate Deterministic mode</td>
+<td align="left">One library and one editor with the full block palette; deterministic vs LLM is the block mix, not a third mode — avoids nav sprawl</td>
+</tr>
+<tr>
+<td align="left">Plugin-contributed settings/commands</td>
+<td align="left">Core-owned settings/menus</td>
+<td align="left">The brief demands plugin scaling; core edits do not scale</td>
+</tr>
+<tr>
+<td align="left">Process trust in v1/v2</td>
+<td align="left">Sandbox-first</td>
+<td align="left">Existing model; changing it is a security program, not a UI phase. Surface it honestly.</td>
+</tr>
+<tr>
+<td align="left">Local-first persistence</td>
+<td align="left">Cloud multi-tenant now</td>
+<td align="left">Matches harness architecture; projects/credentials prepared for later sync</td>
+</tr>
+</tbody></table>
+<h3 id="112-assumptions-reversible">11.2 Assumptions (reversible)</h3>
+<ul>
+<li>The server can add task/agent/workflow/usage controllers without breaking the plugin boot order.</li>
+<li>The existing decaf <code>ModelService</code> + fs adapter is sufficient for tasks/agents/workflows at v1 volume; CouchDB remains switchable.</li>
+<li><code>ngx-decaf-model-renderer</code> can render plugin settings models; code-based renderers are the fallback.</li>
+<li>Provider cost data is available per request (tokens + model price table); if not, the UI shows estimates and labels them.</li>
+</ul>
+<h3 id="113-open-questions-for-the-ceo--product">11.3 Open questions for the CEO / product</h3>
+<ol>
+<li>Is the board scoped per <strong>project</strong> or per <strong>workspace</strong>? (Proposal: project, with workspace as a card attribute.)</li>
+<li>Are <strong>per-user</strong> credentials required in the local-first build, or only per-project until multi-user sync exists? (Proposal: schema supports both; UI ships project scope first.)</li>
+<li>Should creator mode be enabled by default for admins only, or always behind an explicit unlock? (Proposal: explicit unlock, as today, plus an admin policy.)</li>
+<li>Do we expose <strong>agent-to-agent</strong> chat/handoff explicitly, or keep orchestration behind workflows? (Proposal: workflows own handoffs; chat shows the result.)</li>
+<li>Which integrations are Phase 4 must-haves? (Proposal: Jira + GitHub; others are plugin marketplace entries.)</li>
+</ol>
+<h3 id="114-risks">11.4 Risks</h3>
+<ul>
+<li><strong>Scope creep:</strong> nine destinations is a large surface. Mitigation: Phase 0 hides unbuilt destinations behind a flag; each phase has a single journey gate.</li>
+<li><strong>Plugin contract churn:</strong> adding v2 kinds can break assumptions. Mitigation: additive-only, unknown-kind tolerance, contract tests.</li>
+<li><strong>Cost telemetry gaps:</strong> provider pricing changes; estimates must be labeled and reconciled.</li>
+<li><strong>Security:</strong> creator mode and integrations touch secrets; enforce scope, never render values, audit changes.</li>
+<li><strong>Visual consistency:</strong> more surfaces increases drift; mitigation: token lint + Visual Critic gate per phase.</li>
+</ul>
+<hr>
+<h2 id="12-acceptance-criteria-for-this-deliverable">12. Acceptance criteria for this deliverable</h2>
+<ul>
+<li><input checked="" disabled="" type="checkbox"> Information architecture and navigation model defined.</li>
+<li><input checked="" disabled="" type="checkbox"> Every screen/page/panel/widget catalogued with rationale.</li>
+<li><input checked="" disabled="" type="checkbox"> Plugin/slot extension model specified with additive v2 kinds and code.</li>
+<li><input checked="" disabled="" type="checkbox"> Component and token recommendations.</li>
+<li><input checked="" disabled="" type="checkbox"> Concrete Angular/TypeScript/SCSS snippets (illustrative, not implemented).</li>
+<li><input checked="" disabled="" type="checkbox"> Responsive and accessibility contract with measurable target.</li>
+<li><input checked="" disabled="" type="checkbox"> Phased roadmap mapped to <code>src/client/app/**</code>, <code>app.routes.ts</code>, <code>src/client/app/plugins/*</code>.</li>
+<li><input checked="" disabled="" type="checkbox"> Current harness evaluated honestly against the pinned revision.</li>
+<li><input checked="" disabled="" type="checkbox"> Screenshots: current state (parity evidence) and proposed mockups (light + dark).</li>
+<li><input checked="" disabled="" type="checkbox"> Multi-provider models, limits and routing assignable per agent/workflow block, with fallback + cheap model (§5.12, §8.7).</li>
+<li><input checked="" disabled="" type="checkbox"> Harness runner integration for Codex, Claude Code and opencode (§5.13, §8.9).</li>
+<li><input checked="" disabled="" type="checkbox"> Chat decision cards and rich graphics (§5.14, §8.8).</li>
+<li><input checked="" disabled="" type="checkbox"> Per-plugin Readme / usage page (§5.7.1).</li>
+<li><input checked="" disabled="" type="checkbox"> <code>dsh</code>/<code>ds</code>/<code>dsw</code> → decaf (<code>dcf</code>) token rebrand with migration table (§6.1).</li>
+<li><input checked="" disabled="" type="checkbox"> Cost per agent/task/project (§5.8.1, §8.10).</li>
+<li><input checked="" disabled="" type="checkbox"> Multi-project management (§5.3.1).</li>
+<li><input checked="" disabled="" type="checkbox"> Plugin <code>apiVersion</code> kept at <code>2</code> with no version increment (§7.1, §7.9).</li>
+<li><input checked="" disabled="" type="checkbox"> Jira/GitHub configuration screen (§5.7.2).</li>
+<li><input checked="" disabled="" type="checkbox"> <strong>Rev 3</strong> — workflow and deterministic are <strong>one screen each</strong>, difference stated, old side-by-side comparison screen removed (§5.15).</li>
+<li><input checked="" disabled="" type="checkbox"> <strong>Rev 3</strong> — Evals destination with <strong>management</strong>, <strong>execution</strong> and <strong>results</strong> screens (§5.16).</li>
+<li><input checked="" disabled="" type="checkbox"> <strong>Rev 3</strong> — prompt evaluation (promptmetheus-style) reachable from a prompt input, with promote-back (§5.17).</li>
+<li><input checked="" disabled="" type="checkbox"> <strong>Rev 4</strong> — Studio <strong>Agents</strong> tab documented with its own screen + description (§5.6.1); the redundant “Deterministic” tab/mode removed.</li>
+<li><input checked="" disabled="" type="checkbox"> <strong>Rev 4</strong> — Workflow and deterministic are <strong>one editor</strong>: the block mix decides deterministic vs LLM; the separate deterministic screen/attachment is retired (§5.15).</li>
+<li><input checked="" disabled="" type="checkbox"> No application code implemented, no commit/push/PR.</li>
+</ul>
+<h3 id="reproduction--evidence-commands">Reproduction / evidence commands</h3>
+<pre><code class="language-bash"># Current-state evidence (pre-existing parity fixtures at pinned revision)
+ls /workspaces/decaf-ts/harness/workdocs/parity/evidence/ui/run-1/surface
+
+# Proposed mockups — re-render (20 PNGs; rev-4 replaces deterministic.png with studio-agents.png)
+cd /workspaces/decaf-ts/harness/workdocs/reports/stage-2-mockups
+NODE_PATH=/opt/department-tools/ui-ux/node_modules node shoot.cjs
+ls shots | wc -l      # 20
+</code></pre>
+<p>Rendered and verified in this run: 20/20 screenshots produced (<code>workspace-light</code>, <code>workspace-dark</code>, <code>board</code>, <code>studio</code>, <code>studio-agents</code>, <code>extensions</code>, <code>usage</code>, <code>providers</code>, <code>providers-dark</code>, <code>runners</code>, <code>integrations</code>, <code>projects</code>, <code>plugin-readme</code>, <code>chat-decisions</code>, <code>workflow</code>, <code>usage-cost</code>, <code>evals</code>, <code>eval-execution</code>, <code>eval-results</code>, <code>prompt-eval</code>).</p>
+<h3 id="files-added-by-this-deliverable-working-tree-uncommitted">Files added by this deliverable (working tree, uncommitted)</h3>
+<pre><code>harness/workdocs/reports/stage-2-ui-ux-proposal.md      # this document (also saved as Paperclip document)
+harness/workdocs/reports/stage-2-mockups/mockup.css
+harness/workdocs/reports/stage-2-mockups/shell.css        # rev 2
+harness/workdocs/reports/stage-2-mockups/workspace.html
+harness/workdocs/reports/stage-2-mockups/workspace-dark.html
+harness/workdocs/reports/stage-2-mockups/board.html
+harness/workdocs/reports/stage-2-mockups/studio.html
+harness/workdocs/reports/stage-2-mockups/studio-agents.html      # rev 4 (Agents tab)
+harness/workdocs/reports/stage-2-mockups/extensions.html
+harness/workdocs/reports/stage-2-mockups/usage.html
+harness/workdocs/reports/stage-2-mockups/providers.html        # rev 2
+harness/workdocs/reports/stage-2-mockups/runners.html          # rev 2
+harness/workdocs/reports/stage-2-mockups/integrations.html     # rev 2
+harness/workdocs/reports/stage-2-mockups/projects.html         # rev 2
+harness/workdocs/reports/stage-2-mockups/plugin-readme.html    # rev 2
+harness/workdocs/reports/stage-2-mockups/chat-decisions.html   # rev 2
+harness/workdocs/reports/stage-2-mockups/workflow.html         # one editor (deterministic + LLM blocks)
+harness/workdocs/reports/stage-2-mockups/usage-cost.html       # rev 2
+harness/workdocs/reports/stage-2-mockups/evals.html            # rev 3 (eval management)
+harness/workdocs/reports/stage-2-mockups/eval-execution.html   # rev 3 (eval execution)
+harness/workdocs/reports/stage-2-mockups/eval-results.html     # rev 3 (eval results)
+harness/workdocs/reports/stage-2-mockups/prompt-eval.html      # rev 3 (prompt evaluation)
+harness/workdocs/reports/stage-2-mockups/shoot.cjs
+harness/workdocs/reports/stage-2-mockups/shots/*.png           # 20 rendered mockups
+</code></pre>
+<blockquote>
+<p>Design artifacts only; no <code>src/**</code> file was modified. <code>workdocs/reports/**</code> is gitignored.</p>
+</blockquote>
+<hr>
+<h2 id="13-appendix">13. Appendix</h2>
+<h3 id="a-current-route-→-proposed-route-mapping">A. Current route → proposed route mapping</h3>
+<table>
+<thead>
+<tr>
+<th align="left">Current</th>
+<th align="left">Proposed</th>
+<th align="left">Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>/chat</code>, <code>/chat/:sessionId</code></td>
+<td align="left">same</td>
+<td align="left">unchanged</td>
+</tr>
+<tr>
+<td align="left"><code>/settings</code></td>
+<td align="left"><code>/settings/:section</code></td>
+<td align="left">sectioned; default redirects to <code>general</code></td>
+</tr>
+<tr>
+<td align="left"><code>/plugins</code></td>
+<td align="left"><code>/extensions</code></td>
+<td align="left"><code>/plugins</code> redirects; installed tab</td>
+</tr>
+<tr>
+<td align="left"><code>/terminal</code>, <code>/terminal/:sessionId</code></td>
+<td align="left">dock + <code>/workspaces</code> checks</td>
+<td align="left">terminal becomes a dock surface; route kept for deep links</td>
+</tr>
+<tr>
+<td align="left"><code>/plugin-demo</code></td>
+<td align="left"><code>/extensions/contribution-map</code> dev tab</td>
+<td align="left">keep as dev route behind flag</td>
+</tr>
+<tr>
+<td align="left"><code>/plugins/pages/:pageId</code></td>
+<td align="left">same</td>
+<td align="left">contributed page host</td>
+</tr>
+</tbody></table>
+<h3 id="b-current-files-that-the-roadmap-touches-first">B. Current files that the roadmap touches first</h3>
+<ul>
+<li><code>src/client/app/shell/app-shell.component.{ts,html,scss}</code> — rail, sidebar, inspector, top bar.</li>
+<li><code>src/client/app/app.routes.ts</code> — new destinations, <code>/plugins</code> redirect.</li>
+<li><code>src/client/app/core/shortcuts/*</code> — extend into a command/shortcut registry.</li>
+<li><code>src/client/app/plugins/slot-vocabulary.ts</code> — add v2 roots minor version.</li>
+<li><code>src/client/app/plugins/contribution-registry.ts</code> — new kinds, settings/commands.</li>
+<li><code>src/client/app/pages/settings/*</code> — sectioned, contributed.</li>
+<li><code>src/client/app/pages/plugins/*</code> — refactor into Extensions; fix card identity/state at the source.</li>
+<li><code>src/client/app/pages/chat/*</code> — inspector integration, graph mini, workspace linkage.</li>
+<li><code>src/plugins/types.ts</code>, <code>src/plugins/contributions/*</code> — manifest/contribution kinds.</li>
+</ul>
+<h3 id="c-token-glossary-rebranded-subset-used-in-snippets">C. Token glossary (rebranded; subset used in snippets)</h3>
+<p><code>--dcf-alias-bg-base</code>, <code>--dcf-alias-bg-app</code>, <code>--dcf-alias-bg-layer-1..3</code>, <code>--dcf-alias-bg-hover</code>, <code>--dcf-alias-label-primary/secondary/tertiary</code>, <code>--dcf-alias-border-l1..l4</code>, <code>--dcf-alias-brand-primary</code>, <code>--dcf-alias-brand-primary-hover</code>, <code>--dcf-alias-state-success/error/warning-primary</code>, <code>--dcf-alias-code-diff-added/deleted</code>, <code>--dcf-alias-chart-1..6</code>, <code>--dcf-alias-shadow-1..3</code>.</p>
+<h3 id="d-mockup-source">D. Mockup source</h3>
+<p>The mockups are static HTML + CSS (no framework) under <code>workdocs/reports/stage-2-mockups/</code>, rendered with Playwright at 1440×900. They are illustrative of layout and hierarchy, not pixel-final implementation specs; the design contract and tokens in §6 are the normative part.</p>
+<p>Rev-2 mockup files:</p>
+<table>
+<thead>
+<tr>
+<th align="left">File</th>
+<th align="left">Surface</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>providers.html</code> (+ dark)</td>
+<td align="left">multi-provider catalog, model catalog, routing policy</td>
+</tr>
+<tr>
+<td align="left"><code>runners.html</code></td>
+<td align="left">Codex / Claude Code / opencode / native runner registry + assignment</td>
+</tr>
+<tr>
+<td align="left"><code>integrations.html</code></td>
+<td align="left">Jira / GitHub / ticketing configuration, status + field mapping</td>
+</tr>
+<tr>
+<td align="left"><code>projects.html</code></td>
+<td align="left">multi-project portfolio, switcher, cross-project activity</td>
+</tr>
+<tr>
+<td align="left"><code>plugin-readme.html</code></td>
+<td align="left">plugin detail with rendered Readme + permissions</td>
+</tr>
+<tr>
+<td align="left"><code>chat-decisions.html</code></td>
+<td align="left">decision card, plan table, chart, schema graph, comparison</td>
+</tr>
+<tr>
+<td align="left"><code>usage-cost.html</code></td>
+<td align="left">cost per project → task → agent, provider limits, budgets</td>
+</tr>
+<tr>
+<td align="left"><code>shell.css</code></td>
+<td align="left">shared chrome/form primitives for the rev-2 mockups</td>
+</tr>
+</tbody></table>
+<p>Rev-3 mockup files:</p>
+<table>
+<thead>
+<tr>
+<th align="left">File</th>
+<th align="left">Surface</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>workflow.html</code></td>
+<td align="left">the <strong>single</strong> workflow editor — LLM / agent / human-gate <strong>and</strong> deterministic blocks on one canvas; routing stack in inspector</td>
+</tr>
+<tr>
+<td align="left"><code>evals.html</code></td>
+<td align="left">Evals <strong>management</strong> — suites, datasets, suite definition, run table</td>
+</tr>
+<tr>
+<td align="left"><code>eval-execution.html</code></td>
+<td align="left">Evals <strong>execution</strong> — live case list, per-case trace (input/output/graders/judge), run trace</td>
+</tr>
+<tr>
+<td align="left"><code>eval-results.html</code></td>
+<td align="left">Evals <strong>results</strong> — tiles, model/prompt comparison, trend, distribution, failing cases</td>
+</tr>
+<tr>
+<td align="left"><code>prompt-eval.html</code></td>
+<td align="left"><strong>prompt evaluation</strong> playground (promptmetheus-style) launched from a prompt input; variant diff, A/B comparison, promote-back</td>
+</tr>
+</tbody></table>
+<p>Rev-4 mockup files:</p>
+<table>
+<thead>
+<tr>
+<th align="left">File</th>
+<th align="left">Surface</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>studio-agents.html</code></td>
+<td align="left"><strong>Studio › Agents</strong> tab — agent library, agent editor (identity, persona, model/fallback, tools, memory, handoff) and live test bench</td>
+</tr>
+<tr>
+<td align="left"><code>studio.html</code> (re-shot)</td>
+<td align="left">Studio with only the <strong>Agents / Workflows</strong> tabs (Deterministic tab removed); the workflow canvas shows mixed deterministic + LLM/agent/human blocks</td>
+</tr>
+</tbody></table>
+<h3 id="e-screenshot-inventory-uploaded-to-this-issue">E. Screenshot inventory (uploaded to this issue)</h3>
+<p>Rev-1 / rev-2:</p>
+<table>
+<thead>
+<tr>
+<th align="left">Attachment</th>
+<th align="left">File</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>8cf2b83b…</code> / <code>2062189c…</code></td>
+<td align="left"><code>providers.png</code> / <code>providers-dark.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>f242a0f0…</code></td>
+<td align="left"><code>runners.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>5a4a008c…</code></td>
+<td align="left"><code>integrations.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>3b677f54…</code></td>
+<td align="left"><code>projects.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>7d5f3ae0…</code></td>
+<td align="left"><code>plugin-readme.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>1a8983f6…</code></td>
+<td align="left"><code>chat-decisions.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>5d3d596c…</code></td>
+<td align="left"><code>usage-cost.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>344c01e2…</code>, <code>c7d113a6…</code>, <code>d879efac…</code>, <code>ddbc0489…</code>, <code>c650e221…</code></td>
+<td align="left"><code>workspace-light</code>, <code>workspace-dark</code>, <code>board</code>, <code>extensions</code>, <code>usage</code></td>
+</tr>
+</tbody></table>
+<p>Rev-3 / Rev-4 (uploaded in their runs):</p>
+<table>
+<thead>
+<tr>
+<th align="left">Attachment</th>
+<th align="left">File</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><code>d1c0a516…</code></td>
+<td align="left"><code>workflow.png</code> (single workflow editor)</td>
+</tr>
+<tr>
+<td align="left"><code>ae34a43c…</code></td>
+<td align="left"><code>evals.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>6e6e84d7…</code></td>
+<td align="left"><code>eval-execution.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>699a80f3…</code></td>
+<td align="left"><code>eval-results.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>f379d24b…</code></td>
+<td align="left"><code>prompt-eval.png</code></td>
+</tr>
+<tr>
+<td align="left"><code>adf8b6e7…</code></td>
+<td align="left"><code>studio.png</code> (re-shot: Agents/Workflows tabs, no Deterministic tab)</td>
+</tr>
+<tr>
+<td align="left"><code>6088cc3d…</code></td>
+<td align="left"><code>studio-agents.png</code> (Studio › Agents tab)</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>The rev-2 deterministic-vs-workflow comparison attachment (<code>c421afb6…</code>) and the rev-3 standalone deterministic screen (<code>deterministic.html</code> / <code>6fcad3d0…</code>) are <strong>retired</strong>: workflow and deterministic are now one editor whose block mix decides the behaviour.</p>
+</blockquote>
+
+</body>
+</html>

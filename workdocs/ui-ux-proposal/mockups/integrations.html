@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Integrations: Jira / GitHub / ticketing</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .intg-wrap { flex: 1; display: flex; min-height: 0; }
+  .intg-list { width: 272px; flex: none; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .intg-list__head { padding: 14px 14px 10px; }
+  .intg { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; margin: 0 8px; }
+  .intg.active { background: var(--brand-soft); }
+  .intg__logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; flex: none; }
+  .intg__name { font-size: 12.5px; font-weight: 650; }
+  .intg__meta { font-size: 10.5px; color: var(--text-3); }
+  .intg__state { margin-left: auto; }
+  .intg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .map-tbl td { padding: 7px 9px; }
+  .map-tbl select { width: 100%; height: 26px; font-size: 11px; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item active" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <aside class="intg-list">
+    <div class="intg-list__head">
+      <div class="sidebar__title">Integrations</div>
+      <div class="input"><span class="ph">Search integrations…</span></div>
+    </div>
+    <div class="scroll grow" style="padding-bottom:12px">
+      <div class="nav-section">Ticketing</div>
+      <div class="intg active">
+        <div class="intg__logo" style="background:#0052cc">J</div>
+        <div class="grow"><div class="intg__name">Jira Cloud</div><div class="intg__meta">orbit.atlassian.net</div></div>
+        <span class="pill green intg__state">on</span>
+      </div>
+      <div class="intg">
+        <div class="intg__logo" style="background:#5e6ad2">L</div>
+        <div class="grow"><div class="intg__name">Linear</div><div class="intg__meta">not connected</div></div>
+        <span class="pill ghost intg__state">off</span>
+      </div>
+      <div class="intg">
+        <div class="intg__logo" style="background:#2d8c3c">Z</div>
+        <div class="grow"><div class="intg__name">Zendesk</div><div class="intg__meta">not connected</div></div>
+        <span class="pill ghost intg__state">off</span>
+      </div>
+      <div class="nav-section">Code</div>
+      <div class="intg">
+        <div class="intg__logo" style="background:#24292f">GH</div>
+        <div class="grow"><div class="intg__name">GitHub</div><div class="intg__meta">decaf-ts/harness</div></div>
+        <span class="pill green intg__state">on</span>
+      </div>
+      <div class="intg">
+        <div class="intg__logo" style="background:#fc6d26">GL</div>
+        <div class="grow"><div class="intg__name">GitLab</div><div class="intg__meta">not connected</div></div>
+        <span class="pill ghost intg__state">off</span>
+      </div>
+      <div class="nav-section">Notify</div>
+      <div class="intg">
+        <div class="intg__logo" style="background:#4a154b">S</div>
+        <div class="grow"><div class="intg__name">Slack</div><div class="intg__meta">#harness-ci</div></div>
+        <span class="pill green intg__state">on</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="intg__logo" style="background:#0052cc; width:24px; height:24px; font-size:11px">J</div>
+      <h1>Jira Cloud</h1>
+      <span class="pill green"><span class="dot"></span>Connected</span>
+      <div class="rail__spacer"></div>
+      <div class="chip">Last sync 2m ago</div>
+      <button class="btn sm">Test connection</button>
+      <button class="btn primary sm">Save changes</button>
+    </header>
+
+    <div class="content">
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card__head"><div class="card__title">Connection</div><div class="rail__spacer"></div><span class="conn"><span class="dot" style="color:var(--green)"></span>healthy</span></div>
+          <div class="card__body stack">
+            <div class="field"><div class="field-label">Site URL</div><div class="input mono">https://orbit.atlassian.net</div></div>
+            <div class="field"><div class="field-label">Account email</div><div class="input">mara@orbit.dev</div></div>
+            <div class="field"><div class="field-label">API token</div><div class="input mono">••••••••••••••••9f2a <span class="chip" style="margin-left:auto">Replace</span></div><div class="help">Stored as a project-scoped secret. Values are never shown again.</div></div>
+            <div class="row"><span class="field-label" style="margin:0">Scope</span><span class="seg"><span class="seg__item">User</span><span class="seg__item active">Project</span></span><span class="help" style="margin-left:auto">orbit-labs</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div class="card__title">Sync rules</div></div>
+          <div class="card__body stack">
+            <div class="field"><div class="field-label">Project keys</div><div class="input mono">SAA, OPS</div></div>
+            <div class="field"><div class="field-label">JQL filter</div><div class="input mono" style="font-size:10.5px">project in (SAA, OPS) AND status != Done</div></div>
+            <div class="field"><div class="field-label">Direction</div><div class="seg"><span class="seg__item active">Two-way</span><span class="seg__item">Pull only</span><span class="seg__item">Push only</span></div></div>
+            <div class="rowline"><div class="grow"><div class="rowline__label">Create tasks from new issues</div><div class="rowline__desc">Intake column, unassigned</div></div><span class="switch on"></span></div>
+            <div class="rowline"><div class="grow"><div class="rowline__label">Write status back to Jira</div><div class="rowline__desc">On board column change</div></div><span class="switch on"></span></div>
+            <div class="rowline"><div class="grow"><div class="rowline__label">Push run evidence as a comment</div><div class="rowline__desc">Diff + logs + cost summary</div></div><span class="switch on"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card__head"><div class="card__title">Status mapping</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">Jira → board</span></div>
+          <table class="tbl map-tbl">
+            <thead><tr><th>Jira status</th><th>Board column</th><th>Agent action</th></tr></thead>
+            <tbody>
+              <tr><td>To Do</td><td><div class="select">Intake ⌄</div></td><td><span class="pill ghost">none</span></td></tr>
+              <tr><td>In Progress</td><td><div class="select">In progress ⌄</div></td><td><span class="pill brand">run</span></td></tr>
+              <tr><td>In Review</td><td><div class="select">Review ⌄</div></td><td><span class="pill amber">pause</span></td></tr>
+              <tr><td>Done</td><td><div class="select">Done ⌄</div></td><td><span class="pill green">archive</span></td></tr>
+              <tr><td>Blocked</td><td><div class="select">Blocked ⌄</div></td><td><span class="pill red">stop</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div class="card__title">Field mapping</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">Task model ← Jira</span></div>
+          <table class="tbl map-tbl">
+            <thead><tr><th>Task field</th><th>Jira field</th></tr></thead>
+            <tbody>
+              <tr><td>title</td><td><div class="input mono" style="height:26px;font-size:10.5px">fields.summary</div></td></tr>
+              <tr><td>description</td><td><div class="input mono" style="height:26px;font-size:10.5px">fields.description</div></td></tr>
+              <tr><td>priority</td><td><div class="input mono" style="height:26px;font-size:10.5px">fields.priority.name</div></td></tr>
+              <tr><td>externalId</td><td><div class="input mono" style="height:26px;font-size:10.5px">key</div></td></tr>
+              <tr><td>labels</td><td><div class="input mono" style="height:26px;font-size:10.5px">fields.labels[]</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Recent sync</div><div class="rail__spacer"></div><button class="btn sm">Open log</button></div>
+        <div class="pad" style="display:flex; flex-direction:column; gap:7px">
+          <div class="row"><span class="pill green">pull</span><span class="grow">SAA-3211 · imported as task</span><span class="mono muted">2m ago</span></div>
+          <div class="row"><span class="pill brand">push</span><span class="grow">SAA-3205 · status Review + evidence comment</span><span class="mono muted">6m ago</span></div>
+          <div class="row"><span class="pill amber">skip</span><span class="grow">SAA-3199 · no mapping for status “Waiting on vendor”</span><span class="mono muted">18m ago</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

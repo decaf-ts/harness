@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Chat decisions &amp; rich graphics</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .chatwrap { flex: 1; display: flex; min-height: 0; }
+  .chatmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .thread { flex: 1; overflow-y: auto; padding: 6px 26px 16px; }
+  .thread-inner { max-width: 780px; margin: 0 auto; }
+  .decision { border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--line-1)); border-radius: 12px; overflow: hidden; margin: 12px 0; background: var(--bg-base); box-shadow: 0 0 0 2px var(--brand-soft); }
+  .decision__head { display: flex; align-items: center; gap: 9px; padding: 11px 13px; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; font-size: 12.5px; }
+  .decision__body { padding: 12px 13px; display: flex; flex-direction: column; gap: 8px; }
+  .opt { display: flex; gap: 10px; padding: 10px 11px; border: 1px solid var(--line-1); border-radius: 9px; background: var(--bg-base); }
+  .opt.sel { border-color: var(--brand); background: color-mix(in srgb, var(--brand-soft) 55%, var(--bg-base)); }
+  .opt .n { width: 22px; height: 22px; border-radius: 6px; background: var(--bg-layer-2); color: var(--text-2); display: grid; place-items: center; font-weight: 700; font-size: 11px; flex: none; }
+  .opt.sel .n { background: var(--brand); color: #fff; }
+  .opt__title { font-weight: 650; font-size: 12px; }
+  .opt__desc { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+  .opt__cost { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); flex: none; }
+  .rich { border: 1px solid var(--line-1); border-radius: 10px; background: var(--bg-base); margin: 10px 0; overflow: hidden; }
+  .rich__head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line-1); font-size: 11.5px; font-weight: 650; background: var(--bg-layer-1); }
+  .rich__body { padding: 12px; }
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; padding-top: 6px; }
+  .bars .bcol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
+  .bars .bar2 { width: 100%; border-radius: 5px 5px 0 0; background: var(--brand); }
+  .bars .lab { font-size: 9.5px; color: var(--text-3); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .cmp > div { padding: 12px; }
+  .cmp > div:first-child { border-right: 1px solid var(--line-1); }
+  .cmp h4 { margin: 0 0 6px; font-size: 12px; }
+  .cmp ul { margin: 0; padding-left: 16px; font-size: 11px; color: var(--text-2); line-height: 1.55; }
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .mini-table td, .mini-table th { padding: 5px 8px; border-bottom: 1px solid var(--line-1); text-align: left; }
+  .mini-table th { color: var(--text-3); font-size: 9.5px; text-transform: uppercase; }
+  .composer { border-top: 1px solid var(--line-1); padding: 12px 26px 16px; background: var(--bg-base); }
+  .composer-inner { max-width: 780px; margin: 0 auto; }
+  .composer-box { border: 1px solid var(--line-2); border-radius: 11px; padding: 10px 12px; background: var(--bg-base); box-shadow: var(--shadow-1); }
+  .composer-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+  .composer .ph { color: var(--text-3); font-size: 12px; }
+  .mermaid { display: flex; align-items: center; justify-content: center; gap: 0; padding: 6px 0; }
+  .mnode { padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 7px; font-size: 10.5px; font-family: var(--mono); background: var(--bg-base); }
+  .mnode.pk { border-color: var(--brand); color: var(--brand-ink); background: var(--brand-soft); }
+  .mline { width: 26px; height: 1px; background: var(--line-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item active" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <aside class="sidebar">
+    <div class="sidebar__head">
+      <div class="sidebar__title">Sessions</div>
+      <div class="input"><span class="ph">Search sessions…</span></div>
+      <div class="row wrap" style="margin-top:8px; gap:5px"><span class="pill brand">All</span><span class="pill ghost">Running</span><span class="pill ghost">Pinned</span></div>
+    </div>
+    <div class="sidebar__body">
+      <div class="nav-section">Pinned</div>
+      <div class="nav-item active"><span class="icon">◍</span> <span class="grow">Migrate auth schema</span><span class="dot-status"></span></div>
+      <div class="nav-item"><span class="icon">◍</span> <span class="grow">Board column config</span></div>
+      <div class="nav-section">Today</div>
+      <div class="nav-item"><span class="icon">◍</span> <span class="grow">Fix plugin toggle</span><span class="trail">QA</span></div>
+      <div class="nav-item"><span class="icon">◍</span> <span class="grow">Cost caps design</span><span class="trail">2h</span></div>
+      <div class="nav-item"><span class="icon">◍</span> <span class="grow">Parity smoke run</span><span class="trail">4h</span></div>
+    </div>
+    <div class="sidebar__foot"><button class="btn primary sm" style="width:100%">＋ New session</button></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 style="font-size:14px">Migrate auth schema</h1>
+      <span class="pill green"><span class="dot"></span>running</span>
+      <div class="chip">main</div>
+      <div class="chip">opencode ⌄</div>
+      <div class="chip">claude-opus-4.5 ⌄</div>
+      <div class="chip">◔ <b>$1.84</b></div>
+      <div class="rail__spacer"></div>
+      <button class="btn sm">Share</button>
+    </header>
+
+    <div class="chatwrap">
+      <div class="chatmain">
+        <div class="thread scroll">
+          <div class="thread-inner">
+            <div class="msg">
+              <span class="av c">MV</span>
+              <div class="msg__body">
+                <div class="msg__who">Mara <span class="muted" style="font-weight:400">10:02</span></div>
+                Move the auth tables to the new schema. Show me the plan and flag anything risky before you touch migrations.
+              </div>
+            </div>
+
+            <div class="msg">
+              <span class="av">SD</span>
+              <div class="msg__body">
+                <div class="msg__who">Studio Director <span class="muted" style="font-weight:400">10:02</span><span class="pill ghost">claude-opus-4.5</span></div>
+                <div class="thought">Reading the migration history and the two auth models. There are two viable paths with different downtime and rollback profiles.</div>
+                <div class="toolcall"><div class="toolcall__head"><span class="icon">⌕</span> search <span class="muted" style="font-weight:400">· src/server/models/auth*.ts</span><span class="rail__spacer"></span><span class="pill green">4 files</span></div></div>
+
+                <div class="decision">
+                  <div class="decision__head"><span class="icon">◆</span> Decision needed · migration strategy</div>
+                  <div class="decision__body">
+                    <div class="opt sel"><div class="n">A</div><div class="grow"><div class="opt__title">Expand → migrate → contract</div><div class="opt__desc">Three reversible steps; zero downtime; two deploys.</div></div><div class="opt__cost">~18 min</div></div>
+                    <div class="opt"><div class="n">B</div><div class="grow"><div class="opt__title">Single transactional cutover</div><div class="opt__desc">One migration; short write lock during deploy.</div></div><div class="opt__cost">~4 min</div></div>
+                    <div class="opt"><div class="n">C</div><div class="grow"><div class="opt__title">Dual-write with backfill</div><div class="opt__desc">Safest rollback; most code churn.</div></div><div class="opt__cost">~35 min</div></div>
+                    <div class="row" style="margin-top:2px"><span class="help">Recommended: A. You can answer here or let the agent proceed with the recommendation.</span><div class="rail__spacer"></div><button class="btn sm">Discuss</button><button class="btn primary sm">Approve A</button></div>
+                  </div>
+                </div>
+
+                <div class="rich">
+                  <div class="rich__head"><span class="icon">▦</span> Plan · prioritized subtasks <span class="rail__spacer"></span><span class="pill brand">4 steps</span><span class="pill ghost">est $0.42</span></div>
+                  <div class="rich__body" style="padding:0">
+                    <table class="mini-table">
+                      <tr><th>#</th><th>Step</th><th>Owner</th><th>Cost</th><th>State</th></tr>
+                      <tr><td>1</td><td>Add nullable columns + indexes</td><td>agent</td><td class="mono">$0.08</td><td><span class="pill green">done</span></td></tr>
+                      <tr><td>2</td><td>Backfill in batches</td><td>agent</td><td class="mono">$0.11</td><td><span class="pill brand">running</span></td></tr>
+                      <tr><td>3</td><td>Switch reads, keep dual-write</td><td>agent + human gate</td><td class="mono">$0.14</td><td><span class="pill ghost">queued</span></td></tr>
+                      <tr><td>4</td><td>Drop old columns</td><td>human approval</td><td class="mono">$0.09</td><td><span class="pill ghost">queued</span></td></tr>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="grid cols-2" style="gap:10px">
+                  <div class="rich" style="margin:0">
+                    <div class="rich__head"><span class="icon">◔</span> Test coverage by module</div>
+                    <div class="rich__body">
+                      <div class="bars">
+                        <div class="bcol"><div class="bar2" style="height:78%"></div><div class="lab">auth</div></div>
+                        <div class="bcol"><div class="bar2" style="height:54%; background:var(--amber)"></div><div class="lab">users</div></div>
+                        <div class="bcol"><div class="bar2" style="height:88%"></div><div class="lab">session</div></div>
+                        <div class="bcol"><div class="bar2" style="height:36%; background:var(--red)"></div><div class="lab">audit</div></div>
+                        <div class="bcol"><div class="bar2" style="height:64%"></div><div class="lab">api</div></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="rich" style="margin:0">
+                    <div class="rich__head"><span class="icon">⌘</span> Proposed schema change</div>
+                    <div class="rich__body">
+                      <div class="mermaid">
+                        <div class="mnode pk">users</div><div class="mline"></div>
+                        <div class="mnode">credentials</div><div class="mline"></div>
+                        <div class="mnode pk">sessions</div>
+                      </div>
+                      <div class="mono dim" style="font-size:10px; text-align:center; margin-top:2px">users 1—n credentials · sessions FK users.id</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rich">
+                  <div class="rich__head"><span class="icon">⇄</span> Option A vs B</div>
+                  <div class="rich__body cmp" style="padding:0">
+                    <div><h4>A · Expand/contract</h4><ul><li>Zero downtime, reversible at each step</li><li>Two deploys, more visible steps</li><li>Rollback: flip reads back</li></ul></div>
+                    <div><h4>B · Cutover</h4><ul><li>Fastest total time</li><li>Short write lock; harder rollback</li><li>Risky if backfill fails mid-deploy</li></ul></div>
+                  </div>
+                </div>
+
+                <div class="toolcall"><div class="toolcall__head"><span class="icon">✎</span> edit <span class="muted" style="font-weight:400">· migrations/0042_auth_expand.sql</span><span class="rail__spacer"></span><span class="pill brand">44 +/-</span><button class="btn sm">View diff</button></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer">
+          <div class="composer-inner">
+            <div class="composer-box">
+              <div class="ph">Reply, or press <span class="kbd">/</span> for commands · <span class="kbd">@</span> for files</div>
+              <div class="composer-row">
+                <span class="pill ghost">opencode</span>
+                <span class="pill ghost">claude-opus-4.5</span>
+                <span class="pill ghost">ask first</span>
+                <div class="rail__spacer"></div>
+                <span class="help">est. $0.06</span>
+                <button class="btn primary sm">Send ↵</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="inspector">
+        <div class="inspector__head"><div class="card__title">Run inspector</div></div>
+        <div class="tabs"><div class="tab active">Run</div><div class="tab">Graph</div><div class="tab">Files</div><div class="tab">Usage</div><div class="tab">Decisions</div></div>
+        <div class="inspector__body">
+          <div class="row spread"><span class="muted">Elapsed</span><span class="mono">02:14</span></div>
+          <div class="row spread"><span class="muted">Step</span><span>2 / 4 · backfill</span></div>
+          <div class="row spread"><span class="muted">Cost this turn</span><span class="mono">$1.84</span></div>
+          <div class="bar"><span style="width:46%"></span></div>
+          <div class="divider"></div>
+          <div class="field-label">Recent decisions</div>
+          <div class="rowline"><span class="grow"><div class="rowline__label">Strategy A approved</div><div class="rowline__desc">you · 10:03</div></div><span class="pill brand">A</span></div>
+          <div class="rowline"><span class="grow"><div class="rowline__label">Keep dual-write until step 3</div><div class="rowline__desc">agent · recommended</div></div><span class="pill ghost">auto</span></div>
+          <div class="divider"></div>
+          <div class="field-label">Evidence</div>
+          <div class="row"><span class="av g">✓</span><span class="grow">migration dry-run</span><span class="pill green">passed</span></div>
+          <div class="row"><span class="av a">⏳</span><span class="grow">backfill 42%</span><span class="pill brand">running</span></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Harness runner integration (Codex / Claude / opencode)</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .runners { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .runner { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: var(--radius); box-shadow: var(--shadow-1); overflow: hidden; }
+  .runner.on { border-color: color-mix(in srgb, var(--brand) 40%, var(--line-1)); }
+  .runner__head { display: flex; align-items: center; gap: 10px; padding: 13px 14px; border-bottom: 1px solid var(--line-1); }
+  .runner__logo { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 14px; color: #fff; font-weight: 800; flex: none; }
+  .runner__name { font-size: 13px; font-weight: 700; }
+  .runner__ver { font-size: 10.5px; color: var(--text-3); font-family: var(--mono); }
+  .runner__body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .kv { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; }
+  .kv .k { color: var(--text-3); }
+  .flow { display: flex; align-items: center; gap: 8px; padding: 12px 14px; flex-wrap: wrap; }
+  .flow .step { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--bg-base); font-size: 11.5px; font-weight: 600; }
+  .flow .x { color: var(--text-3); }
+  .flow .step.hl { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+  .cap { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--bg-layer-2); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item active" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <aside class="sidebar">
+    <div class="sidebar__head">
+      <div class="sidebar__title">Extensions</div>
+      <div class="input"><span class="ph">Search extensions…</span></div>
+    </div>
+    <div class="sidebar__body">
+      <div class="nav-section">Capabilities</div>
+      <div class="nav-item"><span class="icon">▦</span> Installed <span class="trail">11</span></div>
+      <div class="nav-item"><span class="icon">⌕</span> Marketplace</div>
+      <div class="nav-item active"><span class="icon">◫</span> Harness runners <span class="trail">4</span></div>
+      <div class="nav-item"><span class="icon">◎</span> Model providers</div>
+      <div class="nav-item"><span class="icon">⌗</span> Contribution map</div>
+      <div class="nav-section">Connect</div>
+      <div class="nav-item"><span class="icon">⬡</span> Integrations</div>
+      <div class="nav-item"><span class="icon">⚿</span> Secrets</div>
+      <div class="nav-item"><span class="icon">☰</span> Skills &amp; tools</div>
+      <div class="nav-item"><span class="icon">◈</span> MCP servers</div>
+    </div>
+    <div class="sidebar__foot"><div class="banner info">A runner executes an agent. The same task can run in-app or in Codex, Claude Code or opencode.</div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">Extensions /</div>
+      <h1>Harness runners</h1>
+      <div class="rail__spacer"></div>
+      <div class="chip">◔ $8.10 today</div>
+      <button class="btn primary sm">＋ Register runner</button>
+    </header>
+
+    <div class="content">
+      <div class="card">
+        <div class="card__head"><div class="card__title">How a run is routed</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">Runner is chosen per session, task or workflow block</span></div>
+        <div class="flow">
+          <span class="step">Board card / session</span><span class="x">→</span>
+          <span class="step">Agent definition</span><span class="x">→</span>
+          <span class="step hl">Runner selection</span><span class="x">→</span>
+          <span class="step">Model routing</span><span class="x">→</span>
+          <span class="step">Tools &amp; workspace</span><span class="x">→</span>
+          <span class="step">Event stream → transcript</span>
+        </div>
+      </div>
+
+      <div class="runners">
+        <div class="runner on">
+          <div class="runner__head">
+            <div class="runner__logo" style="background:linear-gradient(135deg,#1f9d63,#48c78e)">◍</div>
+            <div class="grow"><div class="runner__name">opencode</div><div class="runner__ver">pdm_ai/glm-5.3-flash · v0.14.2</div></div>
+            <span class="pill green"><span class="dot"></span>healthy</span>
+          </div>
+          <div class="runner__body">
+            <div class="kv"><span class="k">Binary</span><span class="mono">/usr/local/bin/opencode</span></div>
+            <div class="kv"><span class="k">Workspace</span><span class="mono">/workspaces/decaf-ts</span></div>
+            <div class="kv"><span class="k">Concurrency</span><span>3 / 4 slots</span></div>
+            <div class="kv"><span class="k">Approval mode</span><span class="pill brand">ask first</span></div>
+            <div class="row wrap" style="margin-top:2px"><span class="cap">stream</span><span class="cap">tool events</span><span class="cap">MCP</span><span class="cap">subagents</span></div>
+          </div>
+        </div>
+
+        <div class="runner on">
+          <div class="runner__head">
+            <div class="runner__logo" style="background:linear-gradient(135deg,#d97757,#b5583c)">A</div>
+            <div class="grow"><div class="runner__name">Claude Code</div><div class="runner__ver">claude CLI 2.1 · claude-opus-4.5</div></div>
+            <span class="pill green"><span class="dot"></span>healthy</span>
+          </div>
+          <div class="runner__body">
+            <div class="kv"><span class="k">Binary</span><span class="mono">~/.local/bin/claude</span></div>
+            <div class="kv"><span class="k">Workspace</span><span class="mono">/workspaces/decaf-ts/harness</span></div>
+            <div class="kv"><span class="k">Concurrency</span><span>1 / 2 slots</span></div>
+            <div class="kv"><span class="k">Approval mode</span><span class="pill amber">plan first</span></div>
+            <div class="row wrap" style="margin-top:2px"><span class="cap">stream</span><span class="cap">hooks</span><span class="cap">skills</span></div>
+          </div>
+        </div>
+
+        <div class="runner">
+          <div class="runner__head">
+            <div class="runner__logo" style="background:linear-gradient(135deg,#464a55,#6c7280)">◆</div>
+            <div class="grow"><div class="runner__name">Codex CLI</div><div class="runner__ver">codex 0.52 · gpt-5.1-codex</div></div>
+            <span class="pill amber"><span class="dot"></span>needs auth</span>
+          </div>
+          <div class="runner__body">
+            <div class="kv"><span class="k">Binary</span><span class="mono">/usr/local/bin/codex</span></div>
+            <div class="kv"><span class="k">Workspace</span><span class="mono">/workspaces/decaf-ts</span></div>
+            <div class="kv"><span class="k">Concurrency</span><span>0 / 2 slots</span></div>
+            <div class="kv"><span class="k">Approval mode</span><span class="pill red">sign in required</span></div>
+            <div class="row wrap" style="margin-top:2px"><span class="cap">stream</span><span class="cap">sandbox</span><span class="cap">MCP</span></div>
+          </div>
+        </div>
+
+        <div class="runner">
+          <div class="runner__head">
+            <div class="runner__logo" style="background:linear-gradient(135deg,#4668f5,#8d5df0)">◈</div>
+            <div class="grow"><div class="runner__name">Native (in-app)</div><div class="runner__ver">harness core · any provider</div></div>
+            <span class="pill green"><span class="dot"></span>healthy</span>
+          </div>
+          <div class="runner__body">
+            <div class="kv"><span class="k">Engine</span><span class="mono">src/core/agent</span></div>
+            <div class="kv"><span class="k">Workspace</span><span class="mono">per project</span></div>
+            <div class="kv"><span class="k">Concurrency</span><span>6 / 8 slots</span></div>
+            <div class="kv"><span class="k">Approval mode</span><span class="pill brand">policy</span></div>
+            <div class="row wrap" style="margin-top:2px"><span class="cap">stream</span><span class="cap">tools</span><span class="cap">workflows</span><span class="cap">creator</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Runner test</div><div class="rail__spacer"></div><span class="pill green">PASS</span></div>
+        <div class="pad" style="display:flex; flex-direction:column; gap:8px">
+          <div class="row"><span class="av g">◍</span><span class="grow">opencode · <span class="mono">--version</span> handshake + 1-token echo</span><span class="mono muted">184 ms</span><span class="pill green">ok</span></div>
+          <div class="row"><span class="av a">A</span><span class="grow">Claude Code · workspace read + model list</span><span class="mono muted">402 ms</span><span class="pill green">ok</span></div>
+          <div class="row"><span class="av">◆</span><span class="grow">Codex CLI · auth probe</span><span class="mono muted">—</span><span class="pill amber">sign-in required</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector">
+    <div class="inspector__head"><div class="card__title">Assign runner</div><div class="help" style="margin-top:4px">Task SAA-3211 · Visual critic</div></div>
+    <div class="inspector__body">
+      <div class="field"><div class="field-label">Runner</div><div class="select">opencode ⌄</div></div>
+      <div class="field"><div class="field-label">Model</div><div class="select mono">pdm_ai/glm-5.3-flash ⌄</div></div>
+      <div class="field"><div class="field-label">Cheap fallback</div><div class="select mono">claude-haiku-4.5 ⌄</div></div>
+      <div class="field"><div class="field-label">Approval mode</div><div class="seg"><span class="seg__item active">Ask first</span><span class="seg__item">Auto-safe</span><span class="seg__item">Plan</span></div></div>
+      <div class="field"><div class="field-label">Workspace</div><div class="select mono">/workspaces/decaf-ts ⌄</div></div>
+      <div class="divider"></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Sandbox filesystem</div><div class="rowline__desc">Writes limited to the workspace</div></div><span class="switch on"></span></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Stream tool events into transcript</div><div class="rowline__desc">Unified event shape across runners</div></div><span class="switch on"></span></div>
+      <div class="rowline"><div class="grow"><div class="rowline__label">Budget for this run</div><div class="rowline__desc">Hard stop, resumable</div></div><span class="mono">$2.00</span></div>
+      <div class="banner ok">All runners emit the same AI-SDK-compatible stream, so the transcript, cost and approvals look identical.</div>
+      <button class="btn primary" style="width:100%">Start on opencode</button>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

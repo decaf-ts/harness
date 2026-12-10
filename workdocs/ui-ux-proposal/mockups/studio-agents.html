@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Studio · Agents tab</title>
+<link rel="stylesheet" href="./mockup.css" />
+<style>
+  .rail { width: 64px; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+  .rail__logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4668f5, #8d5df0); color: #fff; display: grid; place-items: center; font-size: 17px; margin-bottom: 12px; }
+  .rail__item { width: 40px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--text-3); font-size: 17px; }
+  .rail__item.active { background: var(--brand-soft); color: var(--brand); }
+  .rail__spacer { flex: 1; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .topbar { height: 52px; background: var(--bg-base); border-bottom: 1px solid var(--line-1); display: flex; align-items: center; gap: 10px; padding: 0 18px; flex: none; }
+  .topbar h1 { font-size: 15px; margin: 0; font-weight: 700; }
+  .seg { display: flex; background: var(--bg-layer-2); border-radius: 9px; padding: 3px; }
+  .seg > div { padding: 5px 11px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+  .seg > div.active { background: var(--bg-base); color: var(--text-1); box-shadow: var(--shadow-1); }
+  .studio { flex: 1; display: flex; min-height: 0; }
+  .lib { width: 250px; flex: none; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .lib__head { padding: 12px 12px 6px; display: flex; align-items: center; }
+  .lib__search { margin: 0 12px 8px; height: 30px; border: 1px solid var(--line-1); border-radius: 8px; display: flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--text-3); font-size: 11.5px; }
+  .lib__group { padding: 8px 12px 2px; }
+  .item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; margin: 1px 6px; border-radius: 8px; font-size: 12px; }
+  .item.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+  .item__sub { font-size: 10.5px; color: var(--text-3); font-weight: 400; }
+  .editor { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 18px; }
+  .ed-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .ed-head .avatar { width: 40px; height: 40px; border-radius: 11px; font-size: 15px; }
+  .ed-title { font-size: 16px; font-weight: 750; }
+  .ed-sub { font-size: 11.5px; color: var(--text-3); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .panel { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: 12px; padding: 13px 14px; box-shadow: var(--shadow-1); }
+  .panel.span { grid-column: 1 / -1; }
+  .plabel { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin-bottom: 9px; display: flex; align-items: center; gap: 7px; }
+  .flabel { font-size: 10px; font-weight: 650; color: var(--text-3); margin: 10px 0 5px; }
+  .flabel:first-of-type { margin-top: 0; }
+  .input { border: 1px solid var(--line-1); border-radius: 8px; padding: 8px 9px; font-size: 12px; background: var(--bg-base); color: var(--text-1); }
+  .input.sm { padding: 6px 8px; font-size: 11.5px; }
+  .select { border: 1px solid var(--line-1); border-radius: 8px; padding: 8px 9px; font-size: 12px; background: var(--bg-base); display: flex; align-items: center; justify-content: space-between; }
+  .textarea { border: 1px solid var(--line-1); border-radius: 8px; padding: 9px; font-family: var(--mono); font-size: 11px; line-height: 1.55; background: var(--bg-layer-1); color: var(--text-1); white-space: pre-wrap; }
+  .vars { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .var { font-family: var(--mono); font-size: 10px; padding: 2px 6px; border: 1px solid var(--line-2); border-radius: 5px; color: var(--text-2); background: var(--bg-layer-1); }
+  .kv { display: flex; justify-content: space-between; font-size: 11.5px; padding: 4px 0; }
+  .kv .muted { font-weight: 400; }
+  .tool-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 11.5px; }
+  .toggle { width: 30px; height: 17px; border-radius: 999px; background: var(--brand); position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; }
+  .toggle.off { background: var(--bg-layer-3); }
+  .toggle.off::after { left: 2px; right: auto; }
+  .scope { display: flex; background: var(--bg-layer-2); border-radius: 9px; padding: 3px; font-size: 11px; }
+  .scope > div { flex: 1; text-align: center; padding: 6px 4px; border-radius: 7px; color: var(--text-2); }
+  .scope > div.on { background: var(--bg-base); color: var(--text-1); font-weight: 650; box-shadow: var(--shadow-1); }
+  .bench { width: 320px; flex: none; background: var(--bg-base); border-left: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .bench__head { padding: 12px 14px; border-bottom: 1px solid var(--line-1); display: flex; align-items: center; gap: 8px; }
+  .bench__body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { font-size: 11px; line-height: 1.5; border: 1px solid var(--line-1); border-radius: 9px; padding: 8px 10px; }
+  .bubble.sys { background: var(--bg-layer-1); color: var(--text-2); }
+  .bubble.agent { background: var(--brand-soft); border-color: transparent; color: var(--brand-ink); }
+  .bubble.tool { background: var(--bg-layer-1); font-family: var(--mono); font-size: 10.5px; color: var(--text-2); }
+  .bench__foot { padding: 11px 14px; border-top: 1px solid var(--line-1); display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item active" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="avatar c">MV</div>
+  </nav>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>Studio</h1>
+      <div class="seg"><div class="active">Agents</div><div>Workflows</div></div>
+      <div class="rail__spacer"></div>
+      <span class="chip" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--line-1);border-radius:7px;font-size:11.5px;color:var(--text-2)">◇ Saved · 5s ago</span>
+      <button class="btn sm">＋ New agent</button>
+      <button class="btn primary sm">Save agent</button>
+    </header>
+
+    <div class="studio">
+      <aside class="lib">
+        <div class="lib__head"><b style="font-size:12.5px">orbit-labs library</b><div class="rail__spacer"></div><span class="dim">＋</span></div>
+        <div class="lib__search"><span>⌕</span><span>Filter agents</span></div>
+        <div class="lib__group"><div class="section-title">Agents · 5</div></div>
+        <div class="item"><span class="avatar" style="width:22px;height:22px;font-size:9px">AR</span><div><div>Architect</div><div class="item__sub">plans, never edits</div></div></div>
+        <div class="item active"><span class="avatar a" style="width:22px;height:22px;font-size:9px">IM</span><div><div>Implementer</div><div class="item__sub">edits within scope</div></div></div>
+        <div class="item"><span class="avatar g" style="width:22px;height:22px;font-size:9px">RV</span><div><div>Reviewer</div><div class="item__sub">read-only, verdicts</div></div></div>
+        <div class="item"><span class="avatar c" style="width:22px;height:22px;font-size:9px">TS</span><div><div>Test Scout</div><div class="item__sub">writes &amp; runs tests</div></div></div>
+        <div class="item"><span class="avatar" style="width:22px;height:22px;font-size:9px">DW</span><div><div>Docs Writer</div><div class="item__sub">docs only</div></div></div>
+        <div class="lib__group"><div class="section-title">Presets</div></div>
+        <div class="item"><span class="icon dim">⟳</span><div><div>Clone from role…</div><div class="item__sub">architect · reviewer · triage</div></div></div>
+        <div class="rail__spacer"></div>
+        <div style="padding:10px 14px;font-size:10.5px;color:var(--text-3);border-top:1px solid var(--line-1)">Agents are reusable across sessions &amp; workflows.</div>
+      </aside>
+
+      <section class="editor scroll">
+        <div class="ed-head">
+          <span class="avatar a">IM</span>
+          <div>
+            <div class="ed-title">Implementer</div>
+            <div class="ed-sub">Implementation engineer · used in 3 workflows · 41 runs</div>
+          </div>
+          <div class="rail__spacer"></div>
+          <span class="pill green"><span class="dot"></span>published · v4</span>
+        </div>
+
+        <div class="grid">
+          <div class="panel span">
+            <div class="plabel">Identity</div>
+            <div class="grid" style="gap:10px">
+              <div><div class="flabel">Name</div><div class="input">Implementer</div></div>
+              <div><div class="flabel">Role</div><div class="input">Implementation engineer</div></div>
+            </div>
+            <div class="flabel">Description</div>
+            <div class="input" style="color:var(--text-2)">Edits only files in the approved plan's scope, runs the project's typecheck and unit commands, and reports exact commands. Never touches auth, secrets, or production config.</div>
+          </div>
+
+          <div class="panel">
+            <div class="plabel">Persona / system prompt</div>
+            <div class="textarea">You implement the approved plan. Edit only files in
+scope. Never touch auth, secrets, or production
+config. Report exact commands and their exit codes.</div>
+            <div class="vars">
+              <span class="var">{{project}}</span><span class="var">{{workspace}}</span><span class="var">{{task}}</span><span class="var">{{plan}}</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="plabel">Model &amp; budget</div>
+            <div class="flabel">Model</div>
+            <div class="select"><span class="mono">deepseek-chat</span><span class="dim">▾</span></div>
+            <div class="flabel">Cheap / fallback</div>
+            <div class="select"><span class="mono">gpt-5.1-codex → deepseek-chat</span><span class="dim">▾</span></div>
+            <div style="display:flex;gap:10px">
+              <div style="flex:1"><div class="flabel">Temperature</div><div class="input sm mono">0.2</div></div>
+              <div style="flex:1"><div class="flabel">Max tokens</div><div class="input sm mono">64k</div></div>
+              <div style="flex:1"><div class="flabel">Cost cap</div><div class="input sm mono">$2.50</div></div>
+            </div>
+            <div class="kv" style="margin-top:8px"><span class="muted">On cap reached</span><b>stop &amp; report</b></div>
+          </div>
+
+          <div class="panel">
+            <div class="plabel">Tools &amp; permissions</div>
+            <div class="tool-row"><span class="icon">⌕</span> workspace.read <div class="rail__spacer"></div><div class="toggle"></div></div>
+            <div class="tool-row"><span class="icon">◧</span> workspace.edit <div class="rail__spacer"></div><div class="toggle"></div></div>
+            <div class="tool-row"><span class="icon">▶</span> terminal.run <div class="rail__spacer"></div><div class="toggle"></div></div>
+            <div class="tool-row"><span class="icon">⌗</span> jira.update <div class="rail__spacer"></div><div class="toggle off"></div></div>
+            <div class="tool-row"><span class="icon">◎</span> web.fetch <div class="rail__spacer"></div><div class="toggle off"></div></div>
+            <div class="tool-row"><span class="icon">✦</span> mcp.github <div class="rail__spacer"></div><div class="toggle"></div></div>
+          </div>
+
+          <div class="panel">
+            <div class="plabel">Memory scope</div>
+            <div class="scope"><div>none</div><div class="on">session</div><div>project</div><div>cross-session</div></div>
+            <div class="flabel">Context sources</div>
+            <div class="kv"><span class="muted">Project files</span><b>on-demand</b></div>
+            <div class="kv"><span class="muted">Prior session</span><b>summary only</b></div>
+            <div class="kv"><span class="muted">Cross-session memory</span><b class="dim">off</b></div>
+          </div>
+
+          <div class="panel">
+            <div class="plabel">Handoff rules</div>
+            <div class="kv"><span class="muted">Reviews to</span><b>Reviewer</b></div>
+            <div class="kv"><span class="muted">Escalates to</span><b>Architect</b></div>
+            <div class="kv"><span class="muted">Board approval</span><b>before destructive</b></div>
+            <div class="kv"><span class="muted">On repeated failure</span><b>stop &amp; ask human</b></div>
+            <div class="kv"><span class="muted">Max retries</span><b>2 · backoff 30s</b></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="bench">
+        <div class="bench__head"><b style="font-size:12.5px">Test bench</b><div class="rail__spacer"></div><span class="pill ghost">dry run</span></div>
+        <div class="bench__body">
+          <div class="bubble sys">Sample task · <b>TR-482</b> — add CSV export to the reports page</div>
+          <div class="bubble agent">Planning edits: reports.controller.ts, export.service.ts…</div>
+          <div class="bubble tool">$ npx tsc -p tsconfig.json --noEmit<br>✓ exit 0</div>
+          <div class="bubble tool">$ npm run test:unit<br>✓ 128 passing</div>
+          <div class="bubble agent">Done. 4 files changed, typecheck + unit exit 0.</div>
+        </div>
+        <div class="bench__foot">
+          <span class="dim mono" style="font-size:10.5px">9.4k tok · $0.07</span>
+          <div class="rail__spacer"></div>
+          <button class="btn sm">Reset</button>
+          <button class="btn primary sm">Run test</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

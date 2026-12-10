@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Agent board &amp; task graph</title>
+<link rel="stylesheet" href="./mockup.css" />
+<style>
+  .rail { width: 64px; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+  .rail__logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4668f5, #8d5df0); color: #fff; display: grid; place-items: center; font-size: 17px; margin-bottom: 12px; }
+  .rail__item { width: 40px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--text-3); font-size: 17px; }
+  .rail__item.active { background: var(--brand-soft); color: var(--brand); }
+  .rail__spacer { flex: 1; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .topbar { height: 52px; background: var(--bg-base); border-bottom: 1px solid var(--line-1); display: flex; align-items: center; gap: 10px; padding: 0 18px; flex: none; }
+  .topbar h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 700; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line-1); background: var(--bg-base); font-size: 11.5px; color: var(--text-2); }
+  .chip.active { background: var(--brand-soft); border-color: transparent; color: var(--brand-ink); font-weight: 600; }
+  .boardwrap { flex: 1; display: flex; min-height: 0; }
+  .board { flex: 1; display: flex; gap: 12px; padding: 16px 18px; overflow-x: auto; min-width: 0; }
+  .col { width: 266px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+  .col__head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 10px; }
+  .col__name { font-weight: 700; font-size: 12.5px; }
+  .col__count { font-size: 11px; color: var(--text-3); background: var(--bg-layer-2); border-radius: 999px; padding: 1px 7px; }
+  .col__body { display: flex; flex-direction: column; gap: 9px; overflow-y: auto; padding: 2px 2px 12px; }
+  .task { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: 10px; padding: 10px 11px; box-shadow: var(--shadow-1); }
+  .task.selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+  .task__top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .task__id { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+  .task__title { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+  .task__meta { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--text-3); }
+  .task__foot { display: flex; align-items: center; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line-1); }
+  .subs { display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--text-3); }
+  .subs .bar { width: 54px; height: 4px; }
+  .drawer { width: 372px; flex: none; background: var(--bg-base); border-left: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .drawer__head { padding: 14px 16px; border-bottom: 1px solid var(--line-1); }
+  .drawer__body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .field-label { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); margin-bottom: 5px; }
+  .assignee { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line-1); border-radius: 8px; }
+  .graph-node { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--bg-base); font-size: 11.5px; position: relative; }
+  .graph-node + .graph-node { margin-top: 6px; }
+  .graph-node.done { border-color: color-mix(in srgb, var(--green) 35%, var(--line-1)); }
+  .graph-node.run { border-color: var(--brand); background: var(--brand-soft); }
+  .graph-indent { margin-left: 20px; }
+  .graph-indent::before { content: ""; position: absolute; left: -12px; top: 50%; width: 10px; height: 1px; background: var(--line-2); }
+  .actor { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; }
+  .timeline { border-left: 2px solid var(--line-1); margin-left: 5px; padding-left: 12px; }
+  .tl { position: relative; padding-bottom: 12px; font-size: 11.5px; }
+  .tl::before { content: ""; position: absolute; left: -18px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); border: 2px solid var(--bg-base); }
+  .tl.done::before { background: var(--green); }
+  .tl.run::before { background: var(--brand); }
+  .cost { display: flex; justify-content: space-between; font-size: 11.5px; padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item active" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="avatar c">MV</div>
+  </nav>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>Agent board</h1>
+      <div class="chip active">orbit-labs</div>
+      <div class="chip">Sprint 24</div>
+      <div class="chip">All agents ⌄</div>
+      <div class="chip">All sources ⌄</div>
+      <div class="rail__spacer"></div>
+      <div class="chip">◔ <b>$6.42</b> today</div>
+      <div class="chip">⟳ Sync Jira</div>
+      <button class="btn primary sm">＋ New task</button>
+    </header>
+
+    <div class="boardwrap">
+      <div class="board">
+        <div class="col">
+          <div class="col__head"><span class="col__name">Intake</span><span class="col__count">4</span><div class="rail__spacer"></div><span class="dim">⋯</span></div>
+          <div class="col__body">
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3211</span><span class="pill amber">P1</span><span class="rail__spacer"></span><span class="pill ghost">Jira</span></div>
+              <div class="task__title">Visual critic: evaluate fixed harness UI</div>
+              <div class="task__meta">◷ imported 8m ago · labels: qa, ui</div>
+              <div class="task__foot"><span class="avatar a" style="width:20px;height:20px;font-size:9px">VC</span><span class="muted">Unassigned</span><div class="rail__spacer"></div><button class="btn sm">Decompose</button></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">GH-884</span><span class="pill ghost">GitHub</span></div>
+              <div class="task__title">Plugin toggle resets after reload</div>
+              <div class="task__meta">◷ imported 22m ago · 3 comments</div>
+              <div class="task__foot"><span class="avatar g" style="width:20px;height:20px;font-size:9px">QA</span><span class="muted">Browser QA</span><div class="rail__spacer"></div><span class="pill green">ready</span></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">LOCAL-42</span></div>
+              <div class="task__title">Add per-project spend caps</div>
+              <div class="task__meta">◷ created by Mara · no estimate</div>
+              <div class="task__foot"><span class="muted">Needs decomposition</span><div class="rail__spacer"></div><button class="btn sm">Plan</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col__head"><span class="col__name">Planned</span><span class="col__count">3</span><div class="rail__spacer"></div><span class="dim">⋯</span></div>
+          <div class="col__body">
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3205</span><span class="pill brand">P1</span></div>
+              <div class="task__title">Stage 2 UI/UX full proposal</div>
+              <div class="task__meta">◷ 6 subtasks · graph auto-ranked</div>
+              <div class="subs"><div class="bar"><span style="width:40%;background:var(--brand)"></span></div>2 / 5</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">SD</span><span class="muted">Studio Director</span><div class="rail__spacer"></div><span class="pill brand">est $2.10</span></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3207</span><span class="pill amber">P2</span></div>
+              <div class="task__title">Workspace diff viewer — design contract</div>
+              <div class="task__meta">◷ depends on SAA-3205</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">AD</span><span class="muted">Art Director</span><div class="rail__spacer"></div><span class="pill ghost">waiting</span></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3209</span><span class="pill ghost">P3</span></div>
+              <div class="task__title">Token audit for inspector surfaces</div>
+              <div class="task__meta">◷ 1 subtask · no blockers</div>
+              <div class="task__foot"><span class="avatar a" style="width:20px;height:20px;font-size:9px">DS</span><span class="muted">Design System</span><div class="rail__spacer"></div><span class="pill green">ready</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col__head"><span class="col__name">In progress</span><span class="col__count">2</span><div class="rail__spacer"></div><span class="dim">⋯</span></div>
+          <div class="col__body">
+            <div class="task selected">
+              <div class="task__top"><span class="task__id">SAA-3204</span><span class="pill red">P0</span><span class="rail__spacer"></span><span class="pill brand">running</span></div>
+              <div class="task__title">Fix plugin toggle not persisting across reload</div>
+              <div class="task__meta">◷ 14m elapsed · 4 / 6 steps</div>
+              <div class="subs"><div class="bar"><span style="width:66%;background:var(--brand)"></span></div>4 / 6</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">UE</span><span class="muted">UI Engineer</span><div class="rail__spacer"></div><span class="pill amber">$1.84</span></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3208</span><span class="pill amber">P2</span><span class="rail__spacer"></span><span class="pill brand">running</span></div>
+              <div class="task__title">Session panel no longer floats over transcript</div>
+              <div class="task__meta">◷ 6m elapsed · Browser QA recheck</div>
+              <div class="task__foot"><span class="avatar g" style="width:20px;height:20px;font-size:9px">QA</span><span class="muted">Browser QA</span><div class="rail__spacer"></div><span class="pill amber">$0.62</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col__head"><span class="col__name">Review</span><span class="col__count">2</span><div class="rail__spacer"></div><span class="dim">⋯</span></div>
+          <div class="col__body">
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3198</span><span class="pill ghost">P2</span><span class="rail__spacer"></span><span class="pill violet">visual</span></div>
+              <div class="task__title">Settings drawer — responsive polish</div>
+              <div class="task__meta">◷ awaiting Visual Critic</div>
+              <div class="task__foot"><span class="avatar a" style="width:20px;height:20px;font-size:9px">VC</span><span class="muted">Visual Critic</span><div class="rail__spacer"></div><span class="pill green">a11y 98</span></div>
+            </div>
+            <div class="task">
+              <div class="task__top"><span class="task__id">SAA-3195</span><span class="pill ghost">P3</span><span class="rail__spacer"></span><span class="pill violet">visual</span></div>
+              <div class="task__title">Plugin cards — name + state clarity</div>
+              <div class="task__meta">◷ 2 reviewers · 1 unresolved</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">SD</span><span class="muted">Studio Director</span><div class="rail__spacer"></div><span class="pill amber">1 P1</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col__head"><span class="col__name">Done</span><span class="col__count">12</span><div class="rail__spacer"></div><span class="dim">⋯</span></div>
+          <div class="col__body">
+            <div class="task" style="opacity:.8">
+              <div class="task__top"><span class="task__id">SAA-3190</span><span class="rail__spacer"></span><span class="pill green">✓ shipped</span></div>
+              <div class="task__title">Creator-mode dummy plugin demo</div>
+              <div class="task__meta">◷ 42m · 6/6 steps · $3.10</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">RE</span><span class="muted">Release Engineer</span><div class="rail__spacer"></div><span class="pill green">evidence</span></div>
+            </div>
+            <div class="task" style="opacity:.8">
+              <div class="task__top"><span class="task__id">SAA-3186</span><span class="rail__spacer"></span><span class="pill green">✓ shipped</span></div>
+              <div class="task__title">Skills import + navigation</div>
+              <div class="task__meta">◷ 1h · 4/4 steps · $1.22</div>
+              <div class="task__foot"><span class="avatar" style="width:20px;height:20px;font-size:9px">UE</span><span class="muted">UI Engineer</span><div class="rail__spacer"></div><span class="pill green">evidence</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="drawer">
+        <div class="drawer__head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="mono dim">SAA-3204</span>
+            <span class="pill red">P0</span>
+            <span class="pill brand">running</span>
+            <div class="rail__spacer"></div>
+            <span class="icon dim">✕</span>
+          </div>
+          <h2 style="font-size:15px;margin:8px 0 4px">Fix plugin toggle not persisting across reload</h2>
+          <div class="muted" style="font-size:11.5px">Parent SAA-3202 · source GitHub #884 · branch <span class="mono">fix/plugin-persist</span></div>
+        </div>
+        <div class="drawer__body">
+          <div>
+            <div class="field-label">Assigned agent</div>
+            <div class="assignee"><span class="avatar" style="width:22px;height:22px;font-size:9px">UE</span><div><div style="font-weight:600">UI Engineer</div><div class="dim" style="font-size:11px">owned by Studio Director</div></div><div class="rail__spacer"></div><span class="pill green">live</span></div>
+          </div>
+
+          <div>
+            <div class="field-label">Decomposed task graph</div>
+            <div class="graph-node done"><span class="pill green">✓</span> Locate persistence path <span class="rail__spacer"></span><span class="dim mono">$0.12</span></div>
+            <div class="graph-node done"><span class="pill green">✓</span> Patch controller <span class="rail__spacer"></span><span class="dim mono">$0.31</span></div>
+            <div class="graph-node done graph-indent"><span class="pill green">✓</span> Unit test <span class="rail__spacer"></span><span class="dim mono">$0.19</span></div>
+            <div class="graph-node run graph-indent"><span class="pill brand">▶</span> Browser reload e2e <span class="rail__spacer"></span><span class="dim mono">$0.48</span></div>
+            <div class="graph-node graph-indent" style="border-style:dashed"><span class="pill ghost">◌</span> Re-run plugin suite <span class="rail__spacer"></span><span class="dim">queued</span></div>
+            <div class="graph-node" style="border-style:dashed"><span class="pill ghost">◌</span> Update PARITY.md <span class="rail__spacer"></span><span class="dim">queued</span></div>
+          </div>
+
+          <div>
+            <div class="field-label">Activity</div>
+            <div class="timeline">
+              <div class="tl done"><b>12:04</b> Turn started · plan 6 steps</div>
+              <div class="tl done"><b>12:06</b> Edited <span class="mono">plugins.controller.ts</span></div>
+              <div class="tl done"><b>12:08</b> Unit suite green (12/12)</div>
+              <div class="tl run"><b>12:09</b> Running Playwright reload spec…</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:10px 12px">
+            <div class="cost"><span class="muted">Tokens in / out</span><b class="mono">48.2k / 9.4k</b></div>
+            <div class="cost"><span class="muted">Cost so far</span><b>$1.84</b></div>
+            <div class="cost"><span class="muted">Budget cap</span><b>$4.00</b></div>
+            <div class="bar" style="margin-top:6px"><span style="width:46%;background:var(--brand)"></span></div>
+          </div>
+
+          <div style="display:flex;gap:6px">
+            <button class="btn sm" style="flex:1;justify-content:center">Open session</button>
+            <button class="btn sm primary" style="flex:1;justify-content:center">Approve step</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

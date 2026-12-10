@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stage 2 mockup — Evals management</title>
+<link rel="stylesheet" href="./mockup.css" />
+<link rel="stylesheet" href="./shell.css" />
+<style>
+  .ev-wrap { flex: 1; display: flex; min-height: 0; }
+  .ev-list { width: 300px; flex: none; background: var(--bg-base); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; }
+  .ev-list__head { padding: 14px 14px 10px; }
+  .ev { padding: 10px 12px; margin: 2px 8px; border-radius: 9px; border: 1px solid transparent; }
+  .ev.active { background: var(--brand-soft); border-color: transparent; }
+  .ev__row { display: flex; align-items: center; gap: 8px; }
+  .ev__name { font-size: 12.5px; font-weight: 650; }
+  .ev__meta { font-size: 10.5px; color: var(--text-3); margin-top: 3px; display: flex; gap: 8px; align-items: center; }
+  .ev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-app); }
+  .ev-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: var(--bg-base); border: 1px solid var(--line-1); border-radius: var(--radius); box-shadow: var(--shadow-1); padding: 13px 15px; }
+  .tile__k { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+  .tile__v { font-size: 22px; font-weight: 750; margin-top: 4px; }
+  .tile__s { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+  .suite-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line-1); padding: 0 4px; }
+  .crumbline { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); }
+  .tag { display: inline-flex; height: 18px; align-items: center; padding: 0 7px; border-radius: 5px; font-size: 10px; font-weight: 600; background: var(--bg-layer-2); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Primary">
+    <div class="rail__logo">◈</div>
+    <div class="rail__item" title="Sessions">◍</div>
+    <div class="rail__item" title="Workspaces">▤</div>
+    <div class="rail__item" title="Projects">▥</div>
+    <div class="rail__item" title="Board">▦</div>
+    <div class="rail__item" title="Graph">⌘</div>
+    <div class="rail__item" title="Studio">◎</div>
+    <div class="rail__item" title="Extensions">⬡</div>
+    <div class="rail__item active" title="Evals">⚗</div>
+    <div class="rail__item" title="Usage">◔</div>
+    <div class="rail__spacer"></div>
+    <div class="rail__item" title="Settings">⚙</div>
+    <div class="av c">MV</div>
+  </nav>
+
+  <aside class="ev-list">
+    <div class="ev-list__head">
+      <div class="sidebar__title">Evals <span class="rail__spacer"></span><span class="pill ghost" style="font-size:10px">orbit-labs</span></div>
+      <div class="input" style="margin-top:10px"><span class="ph">Search suites, datasets…</span></div>
+    </div>
+    <div class="scroll grow" style="padding-bottom:12px">
+      <div class="nav-section">Suites</div>
+      <div class="ev active">
+        <div class="ev__row"><span class="icon" style="color:var(--violet)">⚗</span><div class="grow"><div class="ev__name">Ticket triage quality</div></div><span class="pill green">92%</span></div>
+        <div class="ev__meta"><span>48 cases</span><span>·</span><span>prompt + agent</span><span>·</span><span>2h ago</span></div>
+      </div>
+      <div class="ev">
+        <div class="ev__row"><span class="icon" style="color:var(--violet)">⚗</span><div class="grow"><div class="ev__name">Code edit correctness</div></div><span class="pill amber">78%</span></div>
+        <div class="ev__meta"><span>120 cases</span><span>·</span><span>agent</span><span>·</span><span>yesterday</span></div>
+      </div>
+      <div class="ev">
+        <div class="ev__row"><span class="icon" style="color:var(--violet)">⚗</span><div class="grow"><div class="ev__name">Decomposition graph</div></div><span class="pill green">87%</span></div>
+        <div class="ev__meta"><span>31 cases</span><span>·</span><span>workflow</span><span>·</span><span>3d ago</span></div>
+      </div>
+      <div class="ev">
+        <div class="ev__row"><span class="icon" style="color:var(--violet)">⚗</span><div class="grow"><div class="ev__name">Summary faithfulness</div></div><span class="pill red">61%</span></div>
+        <div class="ev__meta"><span>64 cases</span><span>·</span><span>prompt</span><span>·</span><span>5d ago</span></div>
+      </div>
+      <div class="ev">
+        <div class="ev__row"><span class="icon" style="color:var(--violet)">⚗</span><div class="grow"><div class="ev__name">Tool-call validity</div></div><span class="pill green">99%</span></div>
+        <div class="ev__meta"><span>200 cases</span><span>·</span><span>agent</span><span>·</span><span>6d ago</span></div>
+      </div>
+      <div class="nav-section">Datasets</div>
+      <div class="nav-item"><span class="icon" style="color:var(--cyan)">▤</span> jira-history-2026 <span class="trail">48</span></div>
+      <div class="nav-item"><span class="icon" style="color:var(--cyan)">▤</span> pr-fixes-golden <span class="trail">120</span></div>
+      <div class="nav-item"><span class="icon" style="color:var(--cyan)">▤</span> support-tickets <span class="trail">64</span></div>
+    </div>
+    <div class="sidebar__foot"><div class="banner info">Evals run against real provider calls or recorded fixtures; every result is attributable to a model, runner and prompt revision.</div></div>
+  </aside>
+
+  <main class="ev-main">
+    <header class="topbar">
+      <div class="crumb">Evals /</div>
+      <h1>Ticket triage quality</h1>
+      <span class="pill green">passing</span>
+      <div class="rail__spacer"></div>
+      <button class="btn sm">Duplicate</button>
+      <button class="btn primary sm">New run</button>
+    </header>
+
+    <div class="content">
+      <div class="suite-tabs">
+        <div class="tab active">Overview</div>
+        <div class="tab">Cases</div>
+        <div class="tab">Runs</div>
+        <div class="tab">Datasets</div>
+        <div class="tab">Graders</div>
+        <div class="tab">Settings</div>
+      </div>
+
+      <div class="ev-tiles">
+        <div class="tile"><div class="tile__k">Pass rate</div><div class="tile__v" style="color:var(--green)">92%</div><div class="tile__s">44 / 48 cases · +6 vs last</div></div>
+        <div class="tile"><div class="tile__k">Avg score</div><div class="tile__v">0.89</div><div class="tile__s">weighted · LLM-judge + exact</div></div>
+        <div class="tile"><div class="tile__k">Cost / run</div><div class="tile__v mono" style="font-size:20px">$0.61</div><div class="tile__s">48 cases · haiku cheap pass</div></div>
+        <div class="tile"><div class="tile__k">p50 latency</div><div class="tile__v mono" style="font-size:20px">1.9s</div><div class="tile__s">per case · p95 4.7s</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <div class="card__title">Suite definition</div>
+          <div class="rail__spacer"></div>
+          <span class="pill ghost">prompt + agent</span>
+        </div>
+        <table class="tbl">
+          <tbody>
+            <tr><td class="strong" style="width:200px">Target</td><td>Agent <b>Ticket Triage</b> · LLM node <b>Classify &amp; size</b> (§5.12)</td><td class="num"><a href="#" style="color:var(--brand-ink)">open target</a></td></tr>
+            <tr><td class="strong">Model under test</td><td class="mono">haiku-4.5 · fallback gpt-5-mini</td><td class="num"><span class="tag">router default</span></td></tr>
+            <tr><td class="strong">Dataset</td><td><b>jira-history-2026</b> · 48 cases · versioned <span class="mono">v4</span></td><td class="num"><span class="pill green">frozen</span></td></tr>
+            <tr><td class="strong">Graders</td><td>exact-match (type, size) · rubric judge (confidence calibration) · JSON-schema validity</td><td class="num"><a href="#" style="color:var(--brand-ink)">edit</a></td></tr>
+            <tr><td class="strong">Regression gate</td><td>block publish if pass-rate drops &gt; 3% vs baseline <span class="mono">v2.3</span></td><td class="num"><span class="pill amber">gating</span></td></tr>
+            <tr><td class="strong">Schedule</td><td>on prompt change · nightly 02:00</td><td class="num"><span class="tag">2 triggers</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><div class="card__title">Recent runs</div><div class="rail__spacer"></div><span class="muted" style="font-size:11px">Click a run for execution detail</span></div>
+        <table class="tbl">
+          <thead><tr><th>Run</th><th>Model / runner</th><th>Dataset</th><th>Score</th><th>Pass</th><th>Cost</th><th>Trigger</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">r-2481</td><td>haiku-4.5 · native</td><td>v4</td><td class="num">0.89</td><td><span class="pill green">92%</span></td><td class="num">$0.61</td><td>prompt change</td><td class="dim">2h ago</td></tr>
+            <tr><td class="mono">r-2470</td><td>haiku-4.5 · native</td><td>v4</td><td class="num">0.84</td><td><span class="pill green">86%</span></td><td class="num">$0.58</td><td>nightly</td><td class="dim">14h ago</td></tr>
+            <tr><td class="mono">r-2455</td><td>gpt-5-mini · opencode</td><td>v3</td><td class="num">0.81</td><td><span class="pill amber">79%</span></td><td class="num">$0.74</td><td>nightly</td><td class="dim">2d ago</td></tr>
+            <tr><td class="mono">r-2430</td><td>opus-4.5 · native</td><td>v3</td><td class="num">0.93</td><td><span class="pill green">96%</span></td><td class="num">$4.20</td><td>manual</td><td class="dim">4d ago</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
