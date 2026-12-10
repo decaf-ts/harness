@@ -31,6 +31,16 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
+// An ambient ENCRYPTION_KEY (the org secret, exported in developer shells)
+// unlocks the gated decaf subset, while STEP 2 asserts the locked default.
+// Drop it for this suite and restore it afterwards so the suite behaves the
+// same locally and in CI.
+const AMBIENT_KEY_ENVS = ["ENCRYPTION_KEY", "CRYPTO__ENCRYPTION_KEY"];
+const previousAmbientKeys = new Map(
+  AMBIENT_KEY_ENVS.map((name) => [name, process.env[name]])
+);
+for (const name of AMBIENT_KEY_ENVS) delete process.env[name];
+
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
 const WITH_AI_KEY_ENV = "CREATOR__WITH_AI__KEY";
 const WITH_AI_ENABLED_ENV = "CREATOR__WITH_AI__ENABLED";
@@ -136,6 +146,10 @@ describe("harness server integration: creator boot routes and unlock", () => {
     else process.env[WITH_AI_KEY_ENV] = previousKey;
     if (previousEnabled === undefined) delete process.env[WITH_AI_ENABLED_ENV];
     else process.env[WITH_AI_ENABLED_ENV] = previousEnabled;
+    for (const [name, value] of previousAmbientKeys) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   });
 
   void itReportsOnFailure(
