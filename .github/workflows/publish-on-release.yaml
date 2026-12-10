@@ -75,9 +75,12 @@ jobs:
       - name: Publish workspace packages
         # Publishes each workspace (and only the workspaces) that is not
         # private. Versions already on the registry are skipped so a re-run of
-        # this job is safe.
+        # this job is safe. A package that fails to publish (for example one
+        # whose trusted publisher is not configured yet) is recorded and the
+        # loop keeps going, so one broken package cannot block the rest; the
+        # step still fails at the end so the run reports the failures.
         run: |
-          set -euo pipefail
+          set -uo pipefail
           node -e '
             const fs = require("fs");
             const path = require("path");
@@ -102,6 +105,7 @@ jobs:
             }
           ' > /tmp/workspace-packages.txt
 
+          failed=""
           while IFS=$'\t' read -r dir name version; do
             [ -n "${name:-}" ] || continue
             if npm view "${name}@${version}" version \
@@ -111,8 +115,16 @@ jobs:
               continue
             fi
             echo "publishing ${name}@${version} from ${dir}"
-            npm publish "./${dir}" \
+            if ! npm publish "./${dir}" \
               --registry https://registry.npmjs.org/ \
               --@decaf-ts:registry=https://registry.npmjs.org/ \
-              --access public --provenance
+              --access public --provenance; then
+              echo "::error::failed to publish ${name}@${version}"
+              failed="${failed} ${name}@${version}"
+            fi
           done < /tmp/workspace-packages.txt
+
+          if [ -n "${failed}" ]; then
+            echo "::error::workspace packages that failed to publish:${failed}"
+            exit 1
+          fi
