@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-studio-agents",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness Studio Agents screen: agent library and editor surface",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

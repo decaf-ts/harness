@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-inbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness inbox plugin: core-event attention items, read/mark-read controllers, page and rail badge",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

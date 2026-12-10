@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-studio-workflows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness Studio Workflows screen: single mixed-block workflow canvas",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

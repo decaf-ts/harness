@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-extensions-marketplace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness extensions marketplace: curated catalog of installable first-party plugins and the Extensions page",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

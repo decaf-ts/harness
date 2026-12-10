@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-workspaces",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness workspaces page and files inspector contributions",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-cost",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness AI usage/cost screen, usage widgets, and budget settings",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
