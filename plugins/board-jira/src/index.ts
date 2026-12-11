@@ -41,8 +41,9 @@ export function contribute(
  * @description Jira board-source bundle.
  * @summary Contributes the `jira` board source to the catalog and registers the
  * Jira intake provider with the core board-source registry. The provider
- * disposer is collected through `ctx.effect`, so disabling the plugin removes
- * only the Jira intake.
+ * accepts an optional `BoardIntakeScope` for scoped pulls and keeps global
+ * settings when unscoped. The provider disposer is collected through
+ * `ctx.effect`, so disabling the plugin removes only the Jira intake.
  * @const boardJiraBundle
  * @type {HarnessBundle}
  * @memberOf module:harness-board-jira
@@ -54,6 +55,7 @@ export const boardJiraBundle: HarnessBundle = {
       kind: "boardSource",
       id: "jira",
       title: "Jira",
+      description: "Board tasks backed by Jira issues.",
       provider: "jira",
       order: 20,
     });
