@@ -20,6 +20,7 @@ export const PLUGIN_CAPABILITIES = [
   "skills",
   "llm",
   "generator",
+  "commands",
 ] as const;
 
 /**
@@ -48,6 +49,8 @@ const CAPABILITY_ALIASES: Readonly<Record<string, PluginCapability>> = {
   services: "services",
   controller: "controllers",
   controllers: "controllers",
+  route: "controllers",
+  routes: "controllers",
   event: "events",
   events: "events",
   skill: "skills",
@@ -56,6 +59,8 @@ const CAPABILITY_ALIASES: Readonly<Record<string, PluginCapability>> = {
   "llm-provider": "llm",
   generator: "generator",
   generators: "generator",
+  command: "commands",
+  commands: "commands",
 };
 
 const KEY_CAPABILITIES: Readonly<
@@ -73,6 +78,7 @@ const KEY_CAPABILITIES: Readonly<
   registry: ["panels", "services"],
   contributions: ["panels"],
   registerContribution: ["panels"],
+  registerCommand: ["commands"],
   registerModel: ["models"],
   registerPanel: ["panels"],
   registerPage: ["panels"],
@@ -83,6 +89,7 @@ const KEY_CAPABILITIES: Readonly<
   registerLlmProvider: ["llm"],
   enableSse: ["controllers"],
   registerController: ["controllers"],
+  registerRoute: ["controllers"],
 };
 
 /**

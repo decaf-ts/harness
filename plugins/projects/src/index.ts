@@ -49,6 +49,7 @@ export const projectsBundle: HarnessBundle = {
       id: "projects",
       path: "/projects",
       title: "Projects",
+      description: "Project registry and workspace associations.",
       component: "HarnessProjectsPage",
       order: 20,
     });
@@ -56,6 +57,7 @@ export const projectsBundle: HarnessBundle = {
       kind: "settingsSection",
       id: "projects",
       title: "Projects",
+      description: "Configure projects and their defaults.",
       component: "HarnessProjectSettings",
       order: 40,
     });

@@ -14,7 +14,10 @@ import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
 import providersBundle, {
   PROVIDERS_PAGE_ID,
 } from "../../../plugins/providers/src/index";
-import runnersBundle, { RUNNERS_PAGE_ID } from "../../../plugins/runners/src/index";
+import runnersBundle, {
+  RUNNERS_PAGE_ID,
+  RUNNER_CONTRIBUTIONS,
+} from "../../../plugins/runners/src/index";
 import costBundle, { USAGE_PAGE_ID } from "../../../plugins/cost/src/index";
 import { nextTick } from "../core/helpers";
 
@@ -147,12 +150,35 @@ describe("AI plugin bundles (unit)", () => {
 
       expect(pageIds(contributions)).toEqual(["providers", "runners", "usage"]);
 
+      // The runners bundle contributes its page plus the four agent-runner
+      // descriptors the Runners screen renders (native, opencode, claude-code,
+      // codex). Disabling cost must leave all of them intact.
+      const runnerContributions = contributions.contributions("runners");
+      expect(runnerContributions).toHaveLength(1 + RUNNER_CONTRIBUTIONS.length);
+      expect(
+        runnerContributions.map((contribution) => contribution.kind).sort()
+      ).toEqual([
+        "agentRunner",
+        "agentRunner",
+        "agentRunner",
+        "agentRunner",
+        "page",
+      ]);
+      expect(
+        runnerContributions
+          .filter((contribution) => contribution.kind === "agentRunner")
+          .map((contribution) => contribution.id)
+          .sort()
+      ).toEqual(["claude-code", "codex", "native", "opencode"]);
+
       cost.dispose();
 
       expect(pageIds(contributions)).toEqual(["providers", "runners"]);
       expect(contributions.contributions("core")).toHaveLength(1);
       expect(contributions.contributions("providers")).toHaveLength(1);
-      expect(contributions.contributions("runners")).toHaveLength(1);
+      expect(contributions.contributions("runners")).toHaveLength(
+        1 + RUNNER_CONTRIBUTIONS.length
+      );
 
       providers.dispose();
       expect(pageIds(contributions)).toEqual(["runners"]);
@@ -203,6 +229,13 @@ describe("AI plugin bundles (unit)", () => {
       const base = {
         bus,
         registry: {} as any,
+        tools: { register: () => () => undefined },
+        prompts: {
+          section: () => () => undefined,
+          addContext: () => () => undefined,
+          variable: () => () => undefined,
+        },
+        skills: { registerProvider: () => () => undefined },
         plugins: { status: async () => [] },
         llm: { registerProvider: () => () => undefined },
         effect: (disposer: () => void) => effects.push(disposer),

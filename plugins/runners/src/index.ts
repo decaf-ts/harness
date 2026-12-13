@@ -45,9 +45,55 @@ export function contribute(
 export const RUNNERS_PAGE_ID = "runners";
 
 /**
- * @description Plugin bundle that contributes the agent-runners page
+ * @description Agent-runner descriptors contributed by the runners plugin
+ * @summary Each entry is an open `agentRunner` contribution the client collects
+ * through `byKind.agentRunner` to populate the Runners screen. The set mirrors
+ * the product's native and external CLI execution backends; a backend that is
+ * absent on the host still lists here and is reported unhealthy by the host.
+ * @const RUNNER_CONTRIBUTIONS
+ * @category Runners
+ */
+export const RUNNER_CONTRIBUTIONS: PluginContributionLike[] = [
+  {
+    kind: "agentRunner",
+    id: "native",
+    label: "Native",
+    description: "Executes agent turns in-process through the harness LLM seam.",
+    capabilities: ["llm", "tools", "streaming"],
+    order: 10,
+  },
+  {
+    kind: "agentRunner",
+    id: "opencode",
+    label: "opencode",
+    description: "Delegates turns to a local opencode CLI session.",
+    capabilities: ["cli", "tools", "streaming", "resume"],
+    order: 20,
+  },
+  {
+    kind: "agentRunner",
+    id: "claude-code",
+    label: "Claude Code",
+    description: "Delegates turns to a local Claude Code CLI session.",
+    capabilities: ["cli", "tools", "streaming", "resume"],
+    order: 30,
+  },
+  {
+    kind: "agentRunner",
+    id: "codex",
+    label: "Codex",
+    description: "Delegates turns to a local Codex CLI session.",
+    capabilities: ["cli", "tools", "streaming", "resume"],
+    order: 40,
+  },
+];
+
+/**
+ * @description Plugin bundle that contributes the agent-runners page and registry
  * @summary Registers a `page` contribution (`id: "runners"`, path
- * `/runners`) rendered by the `HarnessRunnersPage` component.
+ * `/runners`) rendered by the `HarnessRunnersPage` component, plus the
+ * `agentRunner` registry entries the same screen renders. Every registration
+ * is reversible, so disabling the plugin removes both the page and the runners.
  * @const runnersBundle
  * @category Runners
  */
@@ -59,9 +105,13 @@ export const runnersBundle: HarnessBundle = {
       id: RUNNERS_PAGE_ID,
       path: "/runners",
       title: "Runners",
+      description: "Select and configure agent execution runners.",
       component: "HarnessRunnersPage",
       order: 30,
     });
+    for (const runner of RUNNER_CONTRIBUTIONS) {
+      contribute(ctx, runner);
+    }
   },
 };
 

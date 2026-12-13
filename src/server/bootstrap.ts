@@ -15,10 +15,25 @@ import "../core/llm/MockLlmService";
 import "../core/tools/ToolRegistry";
 import "../core/tools/builtin/index";
 import "../core/ai/routing/LlmRoutingService";
+import "../core/board/BoardService";
+import "../core/board/BoardSourceRegistry";
 import "../core/cost/CostService";
+import "../core/eval/EvalService";
+import "../core/project/ProjectService";
+import "../core/scoping/CredentialBindingService";
+import "../core/scoping/IntegrationBindingService";
+import "../core/scoping/EffectiveBindingResolver";
+import "../core/scoping/ScopedCredentialResolver";
 import "../core/studio/AgentProfileService";
+import "../core/hierarchy/AgentHierarchyService";
+import "../core/agentic/AgenticRunService";
+import "../core/task/TaskService";
 import "../core/workflow/WorkflowService";
+import "../core/workspace/WorkspaceDirectoryPicker";
+import "../core/workspace/WorkspaceFiles";
+import "../core/workspace/WorkspaceRegistry";
 import { join } from "node:path";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { INestApplication } from "@nestjs/common";
@@ -41,6 +56,13 @@ import { Context } from "@decaf-ts/core";
 import { EventBus } from "../core/events/EventBus";
 import { HarnessError, asHarnessError } from "../core/errors";
 import { LlmSelector } from "../core/llm/LlmSelector";
+import { setDefaultLlmCredentialResolver } from "../core/credentials";
+import { EffectiveBindingResolver } from "../core/scoping/EffectiveBindingResolver";
+import {
+  environmentPerRequestScopedCredentialResolver,
+  environmentScopedCredentialResolver,
+} from "../core/scoping/ScopedCredentialResolver";
+import { DEFAULT_ORGANIZATION_ID } from "../core/scoping/models";
 import { SystemPromptService } from "../core/prompt/SystemPromptService";
 import { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import {
@@ -54,6 +76,10 @@ import {
   PluginLoaderService,
   registerAdapterModel,
 } from "../plugins/PluginLoaderService";
+import {
+  PluginHttpRegistry,
+  type PluginHttpAuth,
+} from "../plugins/PluginHttpRegistry";
 import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
 import {
   BUILTIN_PROFILES,
@@ -75,6 +101,7 @@ import {
   updateHarnessPatch,
   type HarnessPatch,
 } from "./patch";
+import { resolveHostConfig } from "./host/config";
 import {
   AgentDefaultModelRegistry,
   type AgentDefaultModelConfig,
@@ -1178,6 +1205,51 @@ export async function bootstrapHarnessServer(
     );
   }
 
+  /**
+   * Register the process-wide LLM credential resolver as a per-request
+   * resolver **before** `Service.boot()`: `LlmSelector` boots eagerly with the
+   * other services and captures `getDefaultLlmCredentialResolver()` while
+   * resolving its provider config, so registering afterwards would leave the
+   * provider with no resolver (and make a `${credential:...}` reference fail to
+   * boot). The `defaultOrgResolver` is the single-organization fallback: it is
+   * used when a request carries no scope or when the scoped lookup is
+   * unresolved inside the default tenant. A request that names a different
+   * tenant fails closed instead of borrowing the default-org binding. The
+   * resolved secret value is confined to the resolver/provider call and is
+   * never logged or returned to a caller of this bootstrap.
+   */
+  const effectiveBindings = Service.get<EffectiveBindingResolver>(
+    "harness-effective-bindings"
+  );
+  const defaultScope = { organizationId: DEFAULT_ORGANIZATION_ID };
+  const defaultOrgResolver = environmentScopedCredentialResolver(
+    effectiveBindings,
+    defaultScope
+  );
+  setDefaultLlmCredentialResolver(
+    environmentPerRequestScopedCredentialResolver(
+      effectiveBindings,
+      defaultOrgResolver,
+      defaultScope
+    )
+  );
+
+  /**
+   * Attach the harness models to the booted adapter **before** `Service.boot()`.
+   * The credential resolver reads `CredentialBinding` during boot (a provider
+   * configured with `${credential:...}` resolves its reference in
+   * `BaseLlmService.initialize`), and `ModelService.forModel` resolves the
+   * model's flavour when no alias is passed. Registering the repositories here
+   * flips each model's flavour onto the active adapter (fs or RAM) so the
+   * boot-time credential lookup reaches the adapter that was actually booted
+   * instead of the default flavour; on RAM an unregistered default flavour
+   * raises `No Adapter registered`, which would abort a reference-configured
+   * boot.
+   */
+  for (const model of HARNESS_SERVER_MODELS) {
+    Repository.forModel(model as any, adapter.alias);
+  }
+
   await Service.boot();
 
   const sessions = Service.get<SessionLogService>("harness-sessions");
@@ -1189,10 +1261,6 @@ export async function bootstrapHarnessServer(
       watch,
     }
   );
-
-  for (const model of HARNESS_SERVER_MODELS) {
-    Repository.forModel(model as any, adapter.alias);
-  }
 
   const bus = Service.get<EventBus>("harness-event-bus");
   const contributions = new ContributionRegistry(bus);
@@ -1217,7 +1285,15 @@ export async function bootstrapHarnessServer(
     manifest: { bundles: [...profile.bundles] },
   };
 
+  const pluginAuth: PluginHttpAuth = {};
+  const pluginHttp = new PluginHttpRegistry(
+    (name) => loader.isEnabled(name),
+    pluginAuth
+  );
   const extraControllers: Array<any> = [];
+  let runtimeControllerMount:
+    | ((pluginName: string, controller: any) => () => void)
+    | undefined;
   const contextFor = (plugin: InstalledPlugin): BundleContext => ({
     plugin,
     context,
@@ -1243,7 +1319,11 @@ export async function bootstrapHarnessServer(
       };
     },
     registerController: (controller: any) => {
+      if (runtimeControllerMount) {
+        return runtimeControllerMount(plugin.name, controller);
+      }
       extraControllers.push(controller);
+      pluginHttp.registerController(plugin.name, controller);
       let disposed = false;
       return () => {
         if (disposed) return;
@@ -1252,6 +1332,11 @@ export async function bootstrapHarnessServer(
         if (index >= 0) extraControllers.splice(index, 1);
       };
     },
+    registerRoute: (route) => pluginHttp.registerRoute(plugin.name, route),
+    registerCommand: (registration) =>
+      loader.commands.register(registration, {
+        pluginId: plugin.manifest.id ?? plugin.name,
+      }),
   });
 
   const unwinders: Array<() => void> = [];
@@ -1272,10 +1357,14 @@ export async function bootstrapHarnessServer(
     ]);
   const patchPath =
     config.patchPath === false ? undefined : config.patchPath;
+  const localPluginDirs =
+    options.pluginDirs === undefined
+      ? await localWorkspacePluginDirs(join(process.cwd(), "plugins"))
+      : [];
   loader.initialize(
     {
       roots,
-      pluginDirs: options.pluginDirs,
+      pluginDirs: unique([...localPluginDirs, ...(options.pluginDirs ?? [])]),
       enabled: config.enabledPlugins,
       disabled: config.disabledPlugins,
       adapterAlias: adapter.alias,
@@ -1346,10 +1435,32 @@ export async function bootstrapHarnessServer(
       "Harness is bound to a non-loopback host without HARNESS__AUTH__TOKEN; REST and live event streams will reject every request"
     );
   }
+  const hostConfig = resolveHostConfig();
+  // The pre-router plugin middleware authenticates its own routes because the
+  // REST guard exempts `/host` and hands it to the Nest host controllers. It
+  // accepts the harness auth token (and the host token, which the host surface
+  // already honours) plus the desktop session secret for the `/host` surface.
+  pluginAuth.tokens = unique(
+    [authToken, hostConfig.token].filter(
+      (value): value is string => value.trim().length > 0
+    )
+  );
+  pluginAuth.desktopSecret = hostConfig.desktopSecret;
+  pluginAuth.required =
+    pluginAuth.tokens.length > 0 ||
+    !isLoopbackHostname(host.trim().toLowerCase());
   app.use(createHostGuard(host, corsOrigins));
   app.use(createRestAuthGuard(host, authToken));
   app.use(createStreamAuthGuard(host, authToken));
   app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
+  // Registered after the CORS, host, and auth middleware but before the Nest
+  // router initializes on listen(). Runtime plugin routes therefore inherit
+  // `Access-Control-Allow-Origin` and the same host/auth gates as controller
+  // routes, while disabled plugin routes still answer 404 and enabled runtime
+  // routes resolve without a restart.
+  app.use(pluginHttp.middleware);
+  runtimeControllerMount = (pluginName, controller) =>
+    pluginHttp.mountController(pluginName, controller);
   app.enableShutdownHooks();
 
   const server: HarnessServer = {
@@ -1444,4 +1555,48 @@ async function registerBundle(
 
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
+}
+
+async function localWorkspacePluginDirs(root: string): Promise<string[]> {
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const directories: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const directory = join(root, entry.name);
+    try {
+      const manifest = JSON.parse(
+        await readFile(join(directory, "package.json"), "utf8")
+      ) as Record<string, any>;
+      const plugin = manifest?.decaf?.plugin;
+      if (!plugin || typeof plugin !== "object") continue;
+      const declared = Array.isArray(plugin.bundles)
+        ? plugin.bundles.filter((value: unknown) => typeof value === "string")
+        : [];
+      const candidates: string[] = declared.length
+        ? declared
+        : [plugin.entry ?? manifest.main].filter(
+            (value: unknown): value is string => typeof value === "string"
+          );
+      if (!candidates.length) continue;
+      let built = false;
+      for (const candidate of candidates) {
+        try {
+          await stat(join(directory, candidate));
+          built = true;
+          break;
+        } catch {
+          // keep probing the remaining declared entrypoints
+        }
+      }
+      if (built) directories.push(directory);
+    } catch {
+      // a package without a readable manifest is not a local plugin build
+    }
+  }
+  return directories;
 }

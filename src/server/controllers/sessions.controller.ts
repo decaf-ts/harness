@@ -27,6 +27,11 @@ import {
   type CreateSessionBody,
   type EnqueuedMessage,
 } from "../services/SessionsApiService";
+import { CommandDispatcherService } from "../services/CommandDispatcherService";
+import type {
+  CommandDispatchRequest,
+  CommandDispatchResult,
+} from "../../plugins/commands/types";
 
 /**
  * @description HTTP surface for durable harness sessions
@@ -42,7 +47,8 @@ export class SessionsController {
   constructor(
     private readonly context: DecafRequestContext,
     private readonly sessions: SessionsApiService,
-    private readonly bridge: SseBridgeService
+    private readonly bridge: SseBridgeService,
+    private readonly commands: CommandDispatcherService
   ) {}
 
   /**
@@ -137,6 +143,43 @@ export class SessionsController {
   ): Observable<MessageEvent> {
     const cursor = resolveCursor(after, lastEventId);
     return this.bridge.sessionStream(id, cursor, this.context);
+  }
+
+  /**
+   * @description Dispatch a plugin slash command inside this conversation
+   * @summary Runs the command with the session bound as its execution context,
+   * so `command/dispatch`, `command/result`, and `command/error` events append
+   * to this conversation and the result is returned to the caller.
+   * @param {string} id - the session id.
+   * @param {Object} body - the command id plus optional args/task/timeout.
+   * @return {Promise<CommandDispatchResult>} the redacted command result.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/commands")
+  dispatchCommand(
+    @Param("id") id: string,
+    @Body()
+    body: CommandDispatchRequest & { commandId?: string; id?: string } = {}
+  ): Promise<CommandDispatchResult> {
+    const commandId = body?.commandId ?? body?.id;
+    if (typeof commandId !== "string" || !commandId.trim().length) {
+      throw new HarnessError(
+        "A command dispatch requires a commandId",
+        "ValidationError",
+        400
+      );
+    }
+    return this.commands.dispatch(
+      commandId,
+      {
+        sessionId: id,
+        ...(body?.taskId !== undefined ? { taskId: body.taskId } : {}),
+        ...(body?.args !== undefined ? { args: body.args } : {}),
+        ...(body?.timeoutMs !== undefined ? { timeoutMs: body.timeoutMs } : {}),
+      },
+      this.context
+    );
   }
 
   /**

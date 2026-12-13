@@ -49,6 +49,7 @@ export const workspacesBundle: HarnessBundle = {
       id: "workspaces",
       path: "/workspaces",
       title: "Workspaces",
+      description: "Browse and switch project workspaces.",
       component: "HarnessWorkspacesPage",
       order: 30,
     });
@@ -56,6 +57,7 @@ export const workspacesBundle: HarnessBundle = {
       kind: "inspectorTab",
       id: "workspaces.files",
       title: "Workspace Files",
+      description: "File tree for the selected workspace.",
       component: "HarnessWorkspaceFilesTab",
       scope: ["workspace"],
       order: 20,

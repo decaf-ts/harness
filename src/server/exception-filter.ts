@@ -3,6 +3,7 @@ import { ArgumentsHost, Catch, NotFoundException } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { DecafExceptionFilter } from "@decaf-ts/for-nest";
 import { LoggedEnvironment } from "@decaf-ts/logging";
+import { HierarchyValidationError } from "../core/hierarchy/errors";
 
 /**
  * @description Harness exception filter
@@ -48,6 +49,27 @@ export class HarnessExceptionFilter extends DecafExceptionFilter {
           LoggedEnvironment.env === "production"
             ? exception.name
             : exception.message,
+        timestamp: new Date().toISOString(),
+        path: request.url,
+        method: request.method,
+      });
+      return;
+    }
+    if (exception instanceof HierarchyValidationError) {
+      // Surface the per-issue list (cycle, depth, duplicate, parent, …) so the
+      // Studio hierarchy editor can render the exact backend validation reason
+      // inline instead of only a generic summary message.
+      const ctx = host.switchToHttp();
+      const response = ctx.getResponse();
+      const request = ctx.getRequest();
+      await this.logError(request, exception);
+      response.status(422).json({
+        status: 422,
+        error:
+          LoggedEnvironment.env === "production"
+            ? `[HierarchyValidationError][422]`
+            : exception.message,
+        issues: exception.issues,
         timestamp: new Date().toISOString(),
         path: request.url,
         method: request.method,

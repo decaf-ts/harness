@@ -21,6 +21,7 @@ import type {
   CreateTaskRequest,
   CycleReport,
   DecomposeRequest,
+  SetTaskRouteRequest,
   TaskEdgeKind,
   TaskGraphEdge,
   TaskGraphView,
@@ -48,6 +49,24 @@ const ALLOWED_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
 };
 
 const TERMINAL: ReadonlySet<TaskStatus> = new Set(["done", "cancelled"]);
+
+function nullableRoute(
+  value: unknown,
+  field: string,
+  max: number
+): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new TaskError(`${field} must be a string`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  if (trimmed.length > max) {
+    throw new TaskError(`${field} must be at most ${max} characters`);
+  }
+  return trimmed;
+}
 
 function text(value: unknown, field: string, max: number): string {
   if (typeof value !== "string" || !value.trim().length) {
@@ -241,8 +260,12 @@ export class TaskService extends Service {
 
   /**
    * @description Patch mutable task fields.
+   * @summary Every supplied field replaces the stored value; an omitted field
+   * keeps the current value. A supplied `projectId` is normalized and persisted,
+   * which lets board intake attribute an existing row to a project.
    * @param {string} id - task id.
-   * @param {UpdateTaskRequest} patch - fields to change.
+   * @param {UpdateTaskRequest} patch - fields to change; a supplied `projectId`
+   * is persisted, an omitted one is left unchanged.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the updated task.
    */
@@ -265,6 +288,10 @@ export class TaskService extends Service {
         patch.description === undefined
           ? current.description
           : optionalText(patch.description, "description", 20000),
+      projectId:
+        patch.projectId === undefined
+          ? current.projectId
+          : optionalText(patch.projectId, "projectId", 120),
       priority:
         patch.priority === undefined
           ? current.priority
@@ -279,6 +306,53 @@ export class TaskService extends Service {
           : optionalText(patch.branch, "branch", 240),
       updatedAt: Date.now(),
     });
+    return this.view(await this.tasks().update(next, ...args));
+  }
+
+  /**
+   * @description Persist validated routing links on a task.
+   * @summary Route assignments are written here (not through the generic
+   * patch path) so the routing service can validate `agentProfileId`,
+   * `workflowId`, and `sessionId` against their owning services before they
+   * are stored. Passing `null` clears a field; omitting it leaves it unchanged.
+   * @param {string} id - task id.
+   * @param {SetTaskRouteRequest} patch - routing fields to set or clear.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the updated task.
+   * @throws {TaskNotFoundError} when the id is unknown.
+   */
+  async setRoute(
+    id: string,
+    patch: SetTaskRouteRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const current = await this.row(id, ...args);
+    const next = new Task({
+      ...current,
+      agentProfileId: nullableRoute(
+        patch.agentProfileId === undefined
+          ? current.agentProfileId
+          : patch.agentProfileId,
+        "agentProfileId",
+        120
+      ),
+      workflowId: nullableRoute(
+        patch.workflowId === undefined ? current.workflowId : patch.workflowId,
+        "workflowId",
+        120
+      ),
+      sessionId: nullableRoute(
+        patch.sessionId === undefined ? current.sessionId : patch.sessionId,
+        "sessionId",
+        120
+      ),
+      runId: nullableRoute(
+        patch.runId === undefined ? current.runId : patch.runId,
+        "runId",
+        120
+      ),
+      updatedAt: Date.now(),
+    } as any);
     return this.view(await this.tasks().update(next, ...args));
   }
 
@@ -509,6 +583,8 @@ export class TaskService extends Service {
       title: task.title,
       status: task.status,
       parentId: task.parentId,
+      priority: task.priority,
+      assignee: task.assignee,
     }));
     return {
       nodes,
@@ -581,6 +657,10 @@ export class TaskService extends Service {
       projectId: row.projectId,
       parentId: row.parentId,
       assignee: row.assignee,
+      agentProfileId: row.agentProfileId ?? undefined,
+      workflowId: row.workflowId ?? undefined,
+      sessionId: row.sessionId ?? undefined,
+      runId: row.runId ?? undefined,
       source: row.source,
       externalId: row.externalId,
       externalUrl: row.externalUrl,

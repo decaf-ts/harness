@@ -100,6 +100,7 @@ export const CREATOR_THEME: BackendPluginContribution = {
   kind: "theme",
   id: CREATOR_PLUGIN_ID,
   name: CREATOR_PLUGIN_ID,
+  description: "Creator console visual theme.",
   stylesheets: ["./theme/creator.css"],
 };
 

@@ -111,6 +111,7 @@ export const auditBundle: HarnessBundle = {
       id: AUDIT_PAGE_ID,
       path: "/audit",
       title: "Audit",
+      description: "Append-only audit trail of harness activity.",
       component: "HarnessAuditPage",
       order: 46,
     });
@@ -120,6 +121,7 @@ export const auditBundle: HarnessBundle = {
       order: 46,
       data: {
         title: "Audit",
+        description: "Audit trail badge showing the recorded entry count.",
         severity: "info",
         path: "/audit",
         badgeSource: "/audit/count",

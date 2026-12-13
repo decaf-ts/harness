@@ -1,7 +1,9 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
+  Renderer2,
   computed,
   effect,
   inject,
@@ -10,12 +12,15 @@ import {
   viewChild,
 } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
+import { CurrencyPipe } from "@angular/common";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import { AgentTranslateFallbackPipe } from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
 import {
   AgentChatComponent,
   ChatAttachmentInputComponent,
+  ChatSlashCommandsComponent,
+  type AgentChatSlashCommand,
 } from "@decaf-ts/for-angular/agent";
 import {
   DswComposerShellComponent,
@@ -23,9 +28,18 @@ import {
   type DswSessionStatus,
 } from "@decaf-ts/for-angular/agent";
 import { AtFileComposerComponent } from "@decaf-ts/for-angular/files";
+import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
+import {
+  HarnessDecisionsComponent,
+  HarnessPlanTableComponent,
+  type HarnessDecision,
+  type HarnessPlanStep,
+} from "@decaf-ts/for-angular/harness-ui";
 import { HarnessApiClient } from "../../services/harness-api.client";
+import type { CostTotals } from "../../services/harness-api.client";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
+import { planStepsFromEvents } from "./chat-plan";
 import { restoreSessionHistory } from "../../transport/harness-session-transcript";
 import {
   ChatSkillsBarComponent,
@@ -41,6 +55,68 @@ import {
   WORKSPACE_FILE_DRAG_MIME,
   parseFileDragPayload,
 } from "./sidebar/workspace-path";
+
+/** Host built-in slash commands that do not require a plugin dispatch. */
+const BUILTIN_SLASH_COMMANDS: readonly AgentChatSlashCommand[] = [
+  {
+    name: "help",
+    description: "Show available commands and keyboard shortcuts",
+    builtin: true,
+  },
+  {
+    name: "clear",
+    description: "Clear the composer draft",
+    aliases: ["reset"],
+    builtin: true,
+  },
+  {
+    name: "new",
+    description: "Start a new conversation",
+    builtin: true,
+  },
+  {
+    name: "compact",
+    description: "Compact the current conversation context",
+    aliases: ["summarize"],
+    builtin: true,
+  },
+  {
+    name: "model",
+    description: "Choose the model for this session",
+    builtin: true,
+  },
+  {
+    name: "permissions",
+    description: "Review the active permission preset",
+    aliases: ["permission"],
+    builtin: true,
+  },
+  {
+    name: "settings",
+    description: "Open harness settings",
+    builtin: true,
+  },
+  {
+    name: "skills",
+    description: "Browse the skills offered by this harness",
+    builtin: true,
+  },
+  {
+    name: "stop",
+    description: "Stop the running response",
+    builtin: true,
+  },
+];
+
+/** One rendered plugin slash-command result. */
+interface ChatCommandResult {
+  name: string;
+  pluginId?: string;
+  status: "ok" | "error";
+  result: string;
+  durationMs: number;
+  at: number;
+}
 
 /**
  * @description Conversation route of the harness client
@@ -60,6 +136,7 @@ import {
     DswComposerShellComponent,
     AtFileComposerComponent,
     ChatAttachmentInputComponent,
+    ChatSlashCommandsComponent,
     DecafTranslatePipe,
     AgentTranslateFallbackPipe,
     DecafSlotComponent,
@@ -69,6 +146,9 @@ import {
     HarnessWorkflowPanelComponent,
     HarnessComposerAttachmentsComponent,
     HarnessDeliverableListComponent,
+    HarnessDecisionsComponent,
+    HarnessPlanTableComponent,
+    CurrencyPipe,
   ],
   standalone: true,
 })
@@ -160,19 +240,144 @@ export class ChatPage implements OnInit {
    */
   readonly skills = signal<HarnessSkillOption[]>([]);
 
+  /**
+   * @description Pending and settled decisions for the active session
+   * @summary Normalized from the session's terminal interactions (questions and
+   * approvals) so the transcript can render rich, answerable decision cards.
+   * @type {Signal<HarnessDecision[]>}
+   */
+  readonly decisions = signal<HarnessDecision[]>([]);
+
+  /**
+   * @description Prioritized plan steps for the active session
+   * @summary Projected from the durable `todo_write`/`todo_read` tool results in
+   * the session log. Empty when the session has no plan yet; never fabricated.
+   * @type {Signal<HarnessPlanStep[]>}
+   */
+  readonly planSteps = signal<HarnessPlanStep[]>([]);
+
+  /**
+   * @description Actual cost totals for the active session
+   * @summary Read from `GET /ai/cost/totals?sessionId=` only while the cost
+   * plugin is enabled. Stays `null` and issues no request when the plugin is
+   * disabled or its enablement probe fails; also `null` until it resolves or
+   * when no cost rows exist. Shown in the composer meta strip as the real
+   * session spend (not a fabricated estimate).
+   * @type {Signal<CostTotals | null>}
+   */
+  readonly sessionCost = signal<CostTotals | null>(null);
+
+  /**
+   * @description Slash-command catalog offered by the composer palette
+   * @summary Host built-ins plus the plugin-contributed commands resolved from
+   * `GET /commands`. Disabled or uninstalled plugins are already absent from the
+   * server response; the client also filters on `enabled`/`available`.
+   * @type {Signal<AgentChatSlashCommand[]>}
+   */
+  readonly slashCommands = signal<AgentChatSlashCommand[]>([
+    ...BUILTIN_SLASH_COMMANDS,
+  ]);
+
+  /** Number of plugin-contributed commands in the catalog. */
+  readonly pluginCommandCount = computed(
+    () => this.slashCommands().filter((command) => !command.builtin).length,
+  );
+
+  /** Active slash query, or `null` when the palette is closed. */
+  readonly slashQuery = signal<string | null>(null);
+
+  /** Whether the slash palette is visible. */
+  readonly slashOpen = computed(
+    () => this.slashQuery() !== null && this.slashCommands().length > 0,
+  );
+
+  /** Rendered results of plugin slash-command dispatches. */
+  readonly commandResults = signal<ChatCommandResult[]>([]);
+
+  /** True while a plugin command is being dispatched. */
+  readonly commandBusy = signal(false);
+
+  /** Last plugin command dispatch error, or `null`. */
+  readonly commandError = signal<string | null>(null);
+
+  /** The rendered slash palette, used to forward composer key navigation. */
+  readonly slashPalette = viewChild(ChatSlashCommandsComponent);
+
   readonly sidebarOpen = signal(false);
 
   readonly fileDropActive = signal(false);
 
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+
   private destroyed = false;
 
+  private wasRunning = false;
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    const host = this.hostElement;
+    const renderer = inject(Renderer2);
+    const destroyRef = inject(DestroyRef);
+    // Angular 21's `(keydown.capture)` syntax resolves "capture" as a key name
+    // through KeyEventsPlugin, so the binding never fires for real keys. A
+    // native capture listener on the page host intercepts Arrow/Enter/Escape
+    // before the composer textarea submits the draft, while leaving ordinary
+    // typing (including the slash query) untouched.
+    const removeComposerKeyListener = renderer.listen(
+      host.nativeElement,
+      "keydown",
+      (event: KeyboardEvent) => this.onComposerKeydown(event),
+      { capture: true },
+    );
+    destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      removeComposerKeyListener();
+    });
     // Every session gets a new, empty chat component: load its durable history.
     effect(() => {
       const chat = this.chat();
       if (chat) untracked(() => void this.restoreHistory(chat));
     });
+    // When a turn finishes, refresh the derived plan, cost, and decisions so the
+    // inline plan table and composer/inspector reflect the durable log.
+    effect(() => {
+      const running = this.chat()?.running() ?? false;
+      if (this.wasRunning && !running) {
+        const id = this.sessionId();
+        if (id) {
+          untracked(() => {
+            void this.loadPlan(id);
+            void this.loadSessionCost(id);
+            void this.loadDecisions(id);
+          });
+        }
+      }
+      this.wasRunning = running;
+    });
+    // The child conversation autoscrolls only when messages/running change. The
+    // trailing projection (pending decision + plan) resolves from the durable
+    // log after that, so bring it into view once it renders instead of leaving
+    // the decision stranded below the fold.
+    effect(() => {
+      const hasTrailing = this.decisions().length > 0 || this.planSteps().length > 0;
+      if (!hasTrailing) return;
+      untracked(() => this.scrollTranscriptToTail());
+    });
+  }
+
+  private scrollTranscriptToTail(): void {
+    if (typeof window === "undefined") return;
+    const scroll = (): void => {
+      if (this.destroyed) return;
+      const transcript = this.hostElement.nativeElement.querySelector(
+        ".chat-conversation__transcript",
+      ) as HTMLElement | null;
+      if (transcript) transcript.scrollTop = transcript.scrollHeight;
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => window.requestAnimationFrame(scroll));
+    } else {
+      window.setTimeout(scroll, 0);
+    }
   }
 
   /**
@@ -189,13 +394,20 @@ export class ChatPage implements OnInit {
       if (id) {
         this.sessionId.set(id);
         void this.loadSession(id);
+        void this.loadDecisions(id);
+        void this.loadPlan(id);
+        void this.loadSessionCost(id);
       } else {
         this.sessionId.set(null);
+        this.decisions.set([]);
+        this.planSteps.set([]);
+        this.sessionCost.set(null);
         void this.createSession();
       }
     });
     void this.detectFilesSurface();
     void this.loadSkills();
+    void this.loadCommands();
   }
 
   /**
@@ -291,6 +503,171 @@ export class ChatPage implements OnInit {
     chat.onDraftInput(`${draft}${separator}${token}`);
   }
 
+  /**
+   * @description Track the composer slash query
+   * @summary Opens the plugin-command palette while the user types after a `/`.
+   * @param {string | null} query - the query after the slash, or `null`.
+   * @returns {void}
+   * @method
+   */
+  onSlashQuery(query: string | null): void {
+    this.slashQuery.set(query);
+  }
+
+  /** Close the slash palette without running a command. */
+  closeSlash(): void {
+    this.slashQuery.set(null);
+  }
+
+  /**
+   * @description Forward keyboard navigation from the composer to the palette
+   * @summary The textarea keeps focus while the popover is open, so the page
+   * intercepts the palette keys in the capture phase and drives the popover.
+   * @param {KeyboardEvent} event - the composer keydown.
+   * @returns {void}
+   * @method
+   */
+  onComposerKeydown(event: KeyboardEvent): void {
+    if (!this.slashOpen() || event.isComposing) return;
+    const palette = this.slashPalette();
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        event.stopPropagation();
+        palette?.move(1);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        event.stopPropagation();
+        palette?.move(-1);
+        break;
+      case "Enter":
+        if (event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!palette || palette.filtered().length === 0) {
+          this.slashQuery.set(null);
+          return;
+        }
+        palette.selectActive();
+        break;
+      case "Escape":
+        event.preventDefault();
+        event.stopPropagation();
+        this.slashQuery.set(null);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * @description Run the slash command selected in the palette
+   * @summary Built-ins act locally; plugin commands dispatch through
+   * `POST /commands/:id/dispatch` with the active session and their trailing
+   * args, then render the returned result in the conversation.
+   * @param {AgentChatSlashCommand} command - the selected command.
+   * @returns {void}
+   * @method
+   */
+  onSlashSelect(command: AgentChatSlashCommand): void {
+    this.slashQuery.set(null);
+    if (command.builtin) {
+      this.runBuiltinCommand(command.name);
+      return;
+    }
+    void this.dispatchPluginCommand(command);
+  }
+
+  private runBuiltinCommand(name: string): void {
+    const chat = this.chat();
+    switch (name) {
+      case "help":
+        chat?.onDraftInput("");
+        this.commandResults.update((results) => [
+          ...results,
+          {
+            name: "help",
+            status: "ok",
+            result: `Available commands: ${this.slashCommands()
+              .map((command) => `/${command.name}`)
+              .join(", ")}`,
+            durationMs: 0,
+            at: Date.now(),
+          },
+        ]);
+        break;
+      case "clear":
+        chat?.onDraftInput("");
+        break;
+      case "new":
+        chat?.onDraftInput("");
+        void this.router.navigate(["/chat"]);
+        break;
+      case "settings":
+        chat?.onDraftInput("");
+        void this.router.navigate(["/settings"]);
+        break;
+      case "stop":
+        chat?.onDraftInput("");
+        void chat?.cancel();
+        break;
+      default:
+        chat?.onDraftInput(`/${name} `);
+        break;
+    }
+  }
+
+  private async dispatchPluginCommand(
+    command: AgentChatSlashCommand,
+  ): Promise<void> {
+    const id = command.id ?? command.name;
+    const args = this.slashArgs(command.name);
+    this.chat()?.onDraftInput("");
+    this.commandBusy.set(true);
+    this.commandError.set(null);
+    try {
+      const result = await this.api.dispatchCommand(id, {
+        ...(this.sessionId() ? { sessionId: this.sessionId() as string } : {}),
+        ...(args ? { args } : {}),
+      });
+      this.commandResults.update((results) => [
+        ...results,
+        {
+          name: command.name,
+          pluginId: result.pluginId ?? command.pluginId,
+          status: "ok",
+          result: formatCommandResult(result.result),
+          durationMs: result.durationMs,
+          at: Date.now(),
+        },
+      ]);
+    } catch (error) {
+      const message = asError(error).message;
+      this.commandError.set(message);
+      this.commandResults.update((results) => [
+        ...results,
+        {
+          name: command.name,
+          pluginId: command.pluginId,
+          status: "error",
+          result: message,
+          durationMs: 0,
+          at: Date.now(),
+        },
+      ]);
+    } finally {
+      this.commandBusy.set(false);
+    }
+  }
+
+  private slashArgs(name: string): string {
+    const draft = this.chat()?.draft() ?? "";
+    const match = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(draft.trim());
+    if (!match || match[1].toLowerCase() !== name.toLowerCase()) return "";
+    return (match[2] ?? "").trim();
+  }
+
   onComposerDragOver(event: DragEvent): void {
     const types = event.dataTransfer?.types ?? [];
     if (!Array.from(types).includes(WORKSPACE_FILE_DRAG_MIME)) return;
@@ -331,7 +708,33 @@ export class ChatPage implements OnInit {
     }
   }
 
+  private async loadCommands(): Promise<void> {
+    try {
+      const response = await this.api.listCommands();
+      const commands = Array.isArray(response) ? response : [];
+      const plugin = commands
+        .filter((command) => command.enabled && command.available)
+        .map<AgentChatSlashCommand>((command) => ({
+          name: (command.id || command.label).replace(/^\//, ""),
+          description: command.description || command.title,
+          id: command.id,
+          ...(command.pluginId ? { pluginId: command.pluginId } : {}),
+        }));
+      this.slashCommands.set([...BUILTIN_SLASH_COMMANDS, ...plugin]);
+    } catch (error) {
+      this.log.error(
+        "Failed to load the plugin slash-command catalog",
+        asError(error),
+      );
+      this.slashCommands.set([...BUILTIN_SLASH_COMMANDS]);
+    }
+  }
+
   private async detectFilesSurface(): Promise<void> {
+    if (!(await this.api.isPluginEnabled("files"))) {
+      this.filesSurface.set(false);
+      return;
+    }
     try {
       await this.api.filesSettings({ quiet: true });
       this.filesSurface.set(true);
@@ -372,5 +775,170 @@ export class ChatPage implements OnInit {
     } catch (error) {
       this.log.error(`Failed to load harness session "${sessionId}"`, asError(error));
     }
+  }
+
+  private async loadDecisions(sessionId: string): Promise<void> {
+    if (!(await this.api.isPluginEnabled("terminal"))) {
+      if (this.sessionId() === sessionId) this.decisions.set([]);
+      return;
+    }
+    try {
+      const response = await this.api.terminalInteractions(sessionId);
+      if (this.sessionId() !== sessionId) return;
+      const interactions = Array.isArray(response) ? response : [];
+      this.decisions.set(
+        interactions
+          .map((interaction) => this.toDecision(interaction))
+          .filter((decision): decision is HarnessDecision => Boolean(decision)),
+      );
+    } catch (error) {
+      this.log.error(
+        `Failed to load decisions for session "${sessionId}"`,
+        asError(error),
+      );
+    }
+  }
+
+  private async loadSessionCost(sessionId: string): Promise<void> {
+    // `/ai/cost/totals` is owned by the cost plugin, so neither the `ngOnInit`
+    // paramMap load nor the turn-finished effect may request it while the plugin
+    // is disabled; clear the stale signal instead. `isPluginEnabled` also
+    // resolves `false` when the probe fails, which is the safe outcome here.
+    if (!(await this.api.isPluginEnabled("cost"))) {
+      if (this.sessionId() === sessionId) this.sessionCost.set(null);
+      return;
+    }
+    try {
+      const totals = await this.api.costTotals(sessionId);
+      if (this.sessionId() !== sessionId) return;
+      this.sessionCost.set(totals.calls > 0 ? totals : null);
+    } catch (error) {
+      this.log.error(
+        `Failed to load the cost totals for session "${sessionId}"`,
+        asError(error),
+      );
+    }
+  }
+
+  private async loadPlan(sessionId: string): Promise<void> {
+    try {
+      const events = await this.api.history(sessionId);
+      if (this.sessionId() !== sessionId) return;
+      this.planSteps.set(planStepsFromEvents(events));
+    } catch (error) {
+      this.log.error(
+        `Failed to load the plan for session "${sessionId}"`,
+        asError(error),
+      );
+    }
+  }
+
+  private toDecision(
+    interaction: TerminalInteractionSnapshot,
+  ): HarnessDecision | undefined {    if (interaction.kind === "approval") {
+      const payload = interaction.payload as {
+        toolName?: string;
+        toolDescription?: string;
+        reason?: string;
+      };
+      const answer = interaction.answer as { approved?: boolean } | undefined;
+      return {
+        id: interaction.id,
+        kind: "approval",
+        header: payload?.toolName,
+        question:
+          payload?.toolDescription ||
+          payload?.reason ||
+          `Approve ${payload?.toolName ?? "tool call"}?`,
+        options: [
+          {
+            label: "Approve",
+            consequence: "Allow the tool call to proceed.",
+          },
+          {
+            label: "Reject",
+            consequence: "Stop the tool call; the run stays resumable.",
+          },
+        ],
+        recommendation: "Approve",
+        chosen:
+          answer?.approved === undefined
+            ? undefined
+            : answer.approved
+            ? "Approve"
+            : "Reject",
+        status: interaction.status,
+        createdAt: interaction.createdAt,
+      };
+    }
+    const payload = interaction.payload as {
+      questions?: {
+        question?: string;
+        header?: string;
+        options?: { label: string; description?: string }[];
+      }[];
+    };
+    const question = payload?.questions?.[0];
+    if (!question?.question || !question.options?.length) return undefined;
+    const answer = interaction.answer as
+      | { answers?: { selected?: string[] }[] }
+      | undefined;
+    const selected = answer?.answers?.[0]?.selected ?? [];
+    return {
+      id: interaction.id,
+      kind: "question",
+      header: question.header,
+      question: question.question,
+      options: question.options.map((option) => ({
+        label: option.label,
+        consequence: option.description,
+      })),
+      chosen: selected.length ? selected.join(", ") : undefined,
+      status: interaction.status,
+      createdAt: interaction.createdAt,
+    };
+  }
+
+  protected answerDecision(event: { id: string; option: string }): void {
+    const decision = this.decisions().find((entry) => entry.id === event.id);
+    if (!decision) return;
+    const answer =
+      decision.kind === "approval"
+        ? { approved: event.option === "Approve" }
+        : { answers: [{ selected: [event.option] }] };
+    void this.api
+      .answerTerminalInteraction(event.id, answer)
+      .then((updated) => {
+        const mapped = this.toDecision(updated);
+        this.decisions.update((list) =>
+          list.map((entry) =>
+            entry.id === event.id ? mapped ?? entry : entry,
+          ),
+        );
+      })
+      .catch((error: unknown) =>
+        this.log.error("Failed to answer a chat decision", asError(error)),
+      );
+  }
+
+  protected discussDecision(id: string): void {
+    const decision = this.decisions().find((entry) => entry.id === id);
+    if (!decision) return;
+    const chat = this.chat();
+    if (!chat) return;
+    const draft = chat.draft() ?? "";
+    const separator = draft.length > 0 && !draft.endsWith(" ") ? " " : "";
+    chat.onDraftInput(`${draft}${separator}${decision.question} `);
+  }
+}
+
+/** Render a plugin command result as display text. */
+function formatCommandResult(result: unknown): string {
+  if (result === undefined || result === null) return "";
+  if (typeof result === "string") return result;
+  try {
+    return JSON.stringify(result, null, 2);
+  } catch {
+    return String(result);
   }
 }

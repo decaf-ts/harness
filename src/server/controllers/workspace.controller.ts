@@ -12,10 +12,12 @@ import {
 } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
 import { Service } from "@decaf-ts/for-nest";
+import { Service as CoreService } from "@decaf-ts/core";
 import { Observable, from, merge, of } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
 import { HarnessError } from "../../core/errors";
 import type { EventBus } from "../../core/events/EventBus";
+import type { ProjectService } from "../../core/project/ProjectService";
 import {
   WorkspaceRegistry,
   WORKSPACE_REGISTRY_CHANNEL,
@@ -40,6 +42,10 @@ function requireString(value: unknown, field: string): string {
 function optionalString(value: unknown, field: string): string | undefined {
   if (value === undefined) return undefined;
   return requireString(value, field);
+}
+
+function projects(): ProjectService {
+  return CoreService.get<ProjectService>("harness-projects");
 }
 
 /**
@@ -273,5 +279,39 @@ export class WorkspaceController {
       sessionId,
       optionalString(body?.beforeSessionId, "beforeSessionId")
     );
+  }
+
+  /**
+   * @description Reverse lookup: projects assigned to this workspace.
+   */
+  @Get(":id/projects")
+  listProjects(@Param("id") id: string) {
+    return projects().listByWorkspace(id);
+  }
+
+  /**
+   * @description Assign a project to this workspace.
+   */
+  @Post(":id/projects")
+  assignProject(
+    @Param("id") id: string,
+    @Body() body: { projectId?: string; reassign?: boolean } = {}
+  ) {
+    return projects().assignWorkspace(
+      requireString(body?.projectId, "projectId"),
+      id,
+      { reassign: body?.reassign }
+    );
+  }
+
+  /**
+   * @description Remove a project from this workspace.
+   */
+  @Delete(":id/projects/:projectId")
+  unassignProject(
+    @Param("id") id: string,
+    @Param("projectId") projectId: string
+  ) {
+    return projects().clearWorkspace(projectId, id);
   }
 }

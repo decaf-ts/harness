@@ -1,5 +1,4 @@
 /**
- * @module module:client/core/contributions/catalog
  * @description Harness client contribution catalog.
  * @summary Owns the declaration and contribution ledgers for named UI anchors.
  * The catalog implements ordered registration, priority shadowing (dedupe),

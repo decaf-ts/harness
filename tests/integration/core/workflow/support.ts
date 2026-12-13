@@ -20,6 +20,7 @@ const TABLE_PREFIXES = [
   "harness_workflows",
   "harness_workflow_versions",
   "harness_workflow_runs",
+  "harness_workflow_run_events",
   "harness_agent_profiles",
   "harness_agent_profile_versions",
   "harness_cost_rows",

@@ -11,6 +11,7 @@ export const CREATOR_SETTINGS_ID = "creator";
   id: "creator.settings",
   slot: "sidebar",
   title: "harness.creator.title",
+  description: "Creator console settings for plugin generation and installation.",
   order: 70,
   weight: 1,
   width: "md",

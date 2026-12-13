@@ -1,0 +1,17 @@
+{
+  "name": "harness-feature-combined-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "feature.combined",
+      "capabilities": [
+        "panels",
+        "controllers"
+      ],
+      "entry": "./entry.mjs"
+    }
+  }
+}

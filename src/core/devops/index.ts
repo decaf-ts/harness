@@ -1,5 +1,4 @@
 /**
- * @module harness/core/devops
  * @description Workspace/branch coordination for M2 projects and tasks.
  * @summary Exposes the deterministic branch-naming rules, the error/remediation
  * vocabulary, the secret-redaction helpers, and the {@link BranchCoordinator}

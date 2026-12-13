@@ -252,8 +252,9 @@ export class TerminalPage implements OnInit, OnDestroy {
 
   private async loadInteractions(sessionId: string): Promise<void> {
     try {
-      const interactions = await this.api.terminalInteractions(sessionId);
+      const response = await this.api.terminalInteractions(sessionId);
       if (this.sessionId() !== sessionId) return;
+      const interactions = Array.isArray(response) ? response : [];
       this.interactions.set(interactions);
       if (!interactions.some((interaction) => interaction.id === this.activeId())) {
         this.activeId.set(interactions[0]?.id ?? null);

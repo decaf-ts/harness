@@ -461,6 +461,28 @@ export interface WorkflowRunView {
 }
 
 /**
+ * @description One durable workflow-run lifecycle event.
+ * @summary Emitted live on the `workflow/run` channel and persisted so a client
+ * can reconnect and replay a run from a sequence cursor. `seq` is monotonic per
+ * run; `type` is one of the `workflow/*` event types; `blockId`/`status` locate
+ * the block and lifecycle state; `payload` carries the event-specific detail and
+ * is also spread onto the live EventBus payload for backward compatibility.
+ * @interface WorkflowRunEventView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunEventView {
+  runId: string;
+  workflowId: string;
+  seq: number;
+  type: string;
+  blockId?: string;
+  status?: string;
+  payload: Record<string, any>;
+  ts: number;
+}
+
+/**
  * @description Request body for creating a workflow.
  * @interface CreateWorkflowRequest
  * @category Workflow
@@ -544,6 +566,13 @@ export interface RunWorkflowRequest {
   provider?: string;
   model?: string;
   agentProfileId?: string;
+  /**
+   * @description Whether the run should be awaited before the request returns.
+   * @summary Defaults to `true`, preserving the synchronous POST contract. Pass
+   * `false` to start the run in the background so the caller gets the run id
+   * immediately, can stream `workflow/run` events, and can cancel it.
+   */
+  wait?: boolean;
 }
 
 /**

@@ -47,9 +47,16 @@ those live in `src/core`. Current state only; no changelog.
   that carry a `Content-Type` must use JSON (`application/json` or `*+json`);
   form-encoded and text bodies get `415`. This closes the simple-request
   (non-preflighted) write path that CORS response headers alone cannot block.
-- Binding to `0.0.0.0` is an explicit opt-in that exposes an unauthenticated
-  tool-execution API to the network; token authn is a deferred follow-up, so
-  such a deployment requires network isolation.
+- Authentication is one shared bearer token (`HARNESS__AUTH__TOKEN`), not a
+  per-tenant principal: when it is set, REST routes and live event streams
+  require `Authorization: Bearer <token>`; when it is empty those surfaces only
+  accept requests on a loopback bind, and a non-loopback bind fails closed by
+  rejecting every request. Binding to `0.0.0.0` is therefore an explicit
+  opt-in, and a non-loopback deployment without a token still requires network
+  isolation.
+- `organizationId` on the scoping routes is caller-asserted; it is
+  defense-in-depth only, not an authorization boundary. Multi-tenant isolation
+  requires a tenant identity source and remains a follow-up.
 - The live tool guard mode comes from `harness.guard` (`HARNESS__GUARD`,
   default `ask`). With no approval handler on the web surface, `shell` and
   `fs_write` fail closed with `APPROVAL_UNAVAILABLE`; `HARNESS__GUARD=auto`

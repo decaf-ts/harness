@@ -12,8 +12,10 @@ import { EventBus } from "../events/EventBus";
 import { LlmServiceError } from "../errors";
 import {
   containsCredentialReference,
+  getDefaultLlmCredentialResolver,
   LlmCredentialError,
   type LlmCredentialResolver,
+  type LlmCredentialScope,
 } from "../credentials";
 import { redactUrl } from "./redaction";
 
@@ -164,6 +166,16 @@ export interface LlmRequest {
   includeReasoningContent?: boolean;
   fim?: LlmFimRequest;
   extra?: Record<string, any>;
+  /**
+   * @description Request/organization scope for credential resolution.
+   * @summary When present and the provider was configured with a
+   * `${credential:...}` reference, the reference is resolved for this request
+   * against the project → workspace → organization chain, and the resulting
+   * key is used for this call only. Omitted means the process-wide
+   * default-org credential is used, preserving single-organization behavior.
+   * @type {LlmCredentialScope}
+   */
+  credentialScope?: LlmCredentialScope;
   signal?: AbortSignal;
 }
 
@@ -252,13 +264,22 @@ export interface LlmServiceConfig {
 /**
  * @description Per-call overrides when streaming from an {@link LlmClient}
  * @summary `path` overrides the configured endpoint, `signal` aborts the
- * request, and `headers` are merged over the client's configured headers.
+ * request, `apiKey` overrides the provider key for this call only (used for
+ * request-scoped credential resolution and never logged), and `headers` are
+ * merged over the client's configured headers.
  * @interface LlmClientStreamOptions
  * @category Llm
  */
 export interface LlmClientStreamOptions {
   path?: string;
   signal?: AbortSignal;
+  /**
+   * @description Per-call API key override.
+   * @summary Set by the service when a request-scoped credential was resolved;
+   * it takes precedence over the client's configured key for this call only and
+   * must never be logged.
+   */
+  apiKey?: string;
   headers?: Record<string, string>;
 }
 
@@ -492,7 +513,9 @@ export function findLlmConfig(
  * to `process.env.DEEPSEEK_API_KEY`. `timeoutMs` is in milliseconds,
  * `chatPath`/`fimPath` default to {@link DEFAULT_CHAT_PATH} and
  * {@link DEFAULT_FIM_PATH}, and `responses`/`headers`/`fetch` are taken from
- * the explicit configuration only.
+ * the explicit configuration only. `credentialResolver` falls back to the
+ * process-wide resolver registered by `setDefaultLlmCredentialResolver`, which
+ * bootstrap points at the scoped credential-binding hierarchy.
  * @param {LlmProvider} provider - the provider being resolved.
  * @param {LlmServiceConfig} [explicit] - the caller-supplied configuration.
  * @returns {LlmServiceConfig} a fully populated configuration; it never throws.
@@ -535,7 +558,8 @@ export function resolveLlmConfig(
     chatPath: explicit?.chatPath ?? DEFAULT_CHAT_PATH,
     fimPath: explicit?.fimPath ?? DEFAULT_FIM_PATH,
     responses: explicit?.responses,
-    credentialResolver: explicit?.credentialResolver,
+    credentialResolver:
+      explicit?.credentialResolver ?? getDefaultLlmCredentialResolver(),
   };
 }
 
@@ -1138,14 +1162,16 @@ export class DeepSeekHttpClient implements LlmClient {
   /**
    * @description Stream raw provider frames for a prepared wire body
    * @summary POSTs the body and yields each SSE `data:` payload string as it
-   * arrives. The `authorization` header is always set to `Bearer {apiKey}` and
-   * wins over configured call headers; `content-type` and `accept` are set for
-   * JSON request/event-stream response. The timeout timer is always cleared
-   * when the stream ends, whether it completes or fails.
+   * arrives. The API key comes from `options.apiKey` when the service resolved
+   * a request-scoped credential, otherwise from the configured key. The
+   * `authorization` header is always set to `Bearer {apiKey}` and wins over
+   * configured call headers; `content-type` and `accept` are set for JSON
+   * request/event-stream response. The timeout timer is always cleared when the
+   * stream ends, whether it completes or fails.
    * @param {Record<string, unknown>} body - the JSON body produced by
    * {@link buildOpenAiRequestBody}.
-   * @param {LlmClientStreamOptions} [options] - per-call path, abort signal, and
-   * extra headers.
+   * @param {LlmClientStreamOptions} [options] - per-call path, abort signal,
+   * API key override, and extra headers.
    * @returns {AsyncIterable<string>} the raw SSE data payloads, in order.
    * @throws {LlmServiceError} when the API key is empty, the response status is
    * not ok (the message includes up to 500 sanitized characters of the error
@@ -1155,10 +1181,10 @@ export class DeepSeekHttpClient implements LlmClient {
     body: Record<string, unknown>,
     options: LlmClientStreamOptions = {}
   ): AsyncIterable<string> {
-    const apiKey = this.config.apiKey;
+    const apiKey = options.apiKey ?? this.config.apiKey;
     if (!apiKey) {
       throw new LlmServiceError(
-        `LLM API key is not configured for "${this.config.provider}" (set HARNESS__LLM__APIKEY or llm.apiKey)`
+        `LLM API key is not configured for "${this.config.provider}" (set HARNESS__LLM__API_KEY or llm.apiKey)`
       );
     }
     const controller = new AbortController();
@@ -1424,6 +1450,28 @@ export class MockLlmClient implements LlmClient {
 }
 
 /**
+ * @description Test whether a credential-resolution error means the binding or
+ * secret does not exist yet.
+ * @summary Such a reference is deferred to per-request resolution instead of
+ * failing the boot. Any other resolution failure is a real configuration error
+ * and still fails closed at boot.
+ * @param {unknown} error - error raised by the credential resolver.
+ * @returns {boolean} `true` for `BINDING_NOT_FOUND` or
+ * `CREDENTIAL_NOT_FOUND`, `false` otherwise.
+ */
+function isUnboundCredential(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as {
+    scopeCode?: unknown;
+    credentialCode?: unknown;
+  };
+  return (
+    candidate.scopeCode === "BINDING_NOT_FOUND" ||
+    candidate.credentialCode === "CREDENTIAL_NOT_FOUND"
+  );
+}
+
+/**
  * @description Base class for every LLM provider service
  * @summary A decaf `ClientBasedService` that owns one {@link LlmClient} plus
  * its {@link LlmServiceConfig}. Subclasses supply the provider id and the
@@ -1505,9 +1553,12 @@ export abstract class BaseLlmService extends ClientBasedService<
    * @summary Extracts an explicit {@link LlmServiceConfig} from the trailing
    * decaf arguments when one is present, resolves the effective configuration,
    * logs a summary (model, base URL, and whether an API key exists — never the
-   * key itself), and returns the new client. The inherited `boot` consumes this
-   * result and assigns `config`/`client`; this method does not mutate the
-   * service.
+   * key itself), and returns the new client. A `${credential:...}` reference
+   * whose binding or secret does not exist yet is deferred to per-request
+   * resolution (the boot-time key is left empty) instead of failing the boot;
+   * every other resolution failure still fails closed here. The inherited
+   * `boot` consumes this result and assigns `config`/`client`; this method does
+   * not mutate the service.
    * @param {...ContextualArgs} args - optional decaf context/configuration
    * arguments.
    * @returns {Promise<Object>} resolves to `{ config, client }` where `config`
@@ -1526,10 +1577,16 @@ export abstract class BaseLlmService extends ClientBasedService<
       ? config.apiKey
       : undefined;
     this.credentialResolver = config.credentialResolver;
+    if (this.credentialReference && !resolvedConfig.apiKey) {
+      log.warn(
+        `LLM provider "${resolvedConfig.provider}" credential reference is unresolved at boot; requests resolve per scope and fail closed when unresolved`
+      );
+    }
     log.info(`Initializing ${resolvedConfig.provider} LLM service`, {
       model: resolvedConfig.model,
       baseUrl: redactUrl(resolvedConfig.baseUrl),
       hasApiKey: !!resolvedConfig.apiKey,
+      hasCredentialReference: !!this.credentialReference,
     });
     return {
       config: resolvedConfig,
@@ -1537,6 +1594,25 @@ export abstract class BaseLlmService extends ClientBasedService<
     };
   }
 
+  /**
+   * @description Resolve a boot-time `${credential:...}` reference.
+   * @summary When the provider's configured key contains a credential
+   * reference, the reference is resolved through the configured resolver
+   * before the client is created. A binding or secret that does not exist yet
+   * (`BINDING_NOT_FOUND`/`CREDENTIAL_NOT_FOUND`) is deferred to per-request
+   * resolution by returning an empty `apiKey`, so a fresh store or a
+   * multi-tenant binding created after boot does not abort the boot. Any other
+   * failure raises {@link LlmCredentialError}, so a genuinely bad
+   * configuration still fails closed at boot.
+   * @param {LlmServiceConfig} config - the resolved provider configuration.
+   * @returns {Promise<LlmServiceConfig>} the configuration with the reference
+   * replaced by the resolved key, or an empty key when resolution is deferred.
+   * @throws {LlmCredentialError} `CREDENTIAL_RESOLVER_MISSING` when a reference
+   * is set but no resolver is available, `CREDENTIAL_RESOLUTION_FAILED` for a
+   * non-deferrable resolution failure, or `CREDENTIAL_REFERENCE_UNRESOLVED`
+   * when the resolver yields an empty value.
+   * @protected
+   */
   protected async resolveCredentialConfig(
     config: LlmServiceConfig
   ): Promise<LlmServiceConfig> {
@@ -1553,7 +1629,14 @@ export abstract class BaseLlmService extends ClientBasedService<
     let resolved: string;
     try {
       resolved = await resolver.resolve(source);
-    } catch (error) {
+    } catch (error: unknown) {
+      if (isUnboundCredential(error)) {
+        // Defer to per-request resolution. A multi-tenant binding may be created
+        // after boot (and an organization-level default may be absent on a fresh
+        // store), so "no binding/secret yet" must not prevent the server from
+        // starting. Each request still resolves and fails closed when unresolved.
+        return { ...config, apiKey: "" };
+      }
       throw new LlmCredentialError(
         "CREDENTIAL_RESOLUTION_FAILED",
         `Failed to resolve the "${config.provider}" LLM credential reference`,
@@ -1571,6 +1654,73 @@ export abstract class BaseLlmService extends ClientBasedService<
       ...config,
       apiKey: this.validateResolvedCredential(resolved),
     };
+  }
+
+  /**
+   * @description Resolve the provider key for one request's credential scope.
+   * @summary A request-scoped key is produced only when the provider was
+   * configured with a `${credential:...}` reference and the request carries a
+   * project/workspace/organization scope. The reference is then resolved
+   * through the resolver's scoped path (project → workspace → organization).
+   * When a scope is supplied but the resolver has no scoped path, the request
+   * fails closed with `CREDENTIAL_RESOLVER_MISSING` instead of borrowing a
+   * different key. Any resolution failure propagates as a
+   * {@link LlmCredentialError}, so a request whose referenced secret cannot be
+   * resolved fails closed instead of using a different key. The resolved value
+   * is confined to the resolver/provider call, returned to the caller only, and
+   * is never logged.
+   * @param {LlmCredentialScope} [scope] - the request's credential scope.
+   * @returns {Promise<(string|undefined)>} the per-request key, or `undefined`
+   * when the boot-time key should be used.
+   * @throws {LlmCredentialError} `CREDENTIAL_RESOLVER_MISSING` when a reference
+   * is set but no resolver is available or a scoped request meets a resolver
+   * with no scoped path, `CREDENTIAL_RESOLUTION_FAILED` when the scoped lookup
+   * fails, or `CREDENTIAL_REFERENCE_UNRESOLVED` when the reference resolves to
+   * an empty value.
+   * @protected
+   */
+  protected async resolveRequestApiKey(
+    scope?: LlmCredentialScope
+  ): Promise<string | undefined> {
+    if (!this.credentialReference) return undefined;
+    const resolver = this.credentialResolver;
+    if (!resolver) {
+      throw new LlmCredentialError(
+        "CREDENTIAL_RESOLVER_MISSING",
+        `LLM provider "${this.config.provider}" is configured with a credential reference but no credential resolver is available`,
+        { reference: this.credentialReference }
+      );
+    }
+    let resolved: string;
+    try {
+      if (scope) {
+        if (typeof resolver.resolveScoped !== "function") {
+          throw new LlmCredentialError(
+            "CREDENTIAL_RESOLVER_MISSING",
+            `LLM provider "${this.config.provider}" cannot resolve a request-scoped credential: the resolver has no scoped path`,
+            { reference: this.credentialReference }
+          );
+        }
+        resolved = await resolver.resolveScoped(this.credentialReference, scope);
+      } else {
+        resolved = await resolver.resolve(this.credentialReference);
+      }
+    } catch (error: unknown) {
+      if (error instanceof LlmCredentialError) throw error;
+      throw new LlmCredentialError(
+        "CREDENTIAL_RESOLUTION_FAILED",
+        `Failed to resolve the "${this.config.provider}" LLM credential reference for the request scope`,
+        { reference: this.credentialReference, cause: error }
+      );
+    }
+    if (typeof resolved !== "string" || resolved.trim().length === 0) {
+      throw new LlmCredentialError(
+        "CREDENTIAL_REFERENCE_UNRESOLVED",
+        `The "${this.config.provider}" LLM credential reference did not resolve to a value for the request scope`,
+        { reference: this.credentialReference }
+      );
+    }
+    return this.validateResolvedCredential(resolved);
   }
 
   protected validateResolvedCredential(value: string): string {
@@ -1632,7 +1782,10 @@ export abstract class BaseLlmService extends ClientBasedService<
    * `onChunk` and then dispatched on {@link LLM_STREAM_CHANNEL}; the stream
    * stops early on a literal `[DONE]` frame, after which terminal chunks are
    * emitted. Usage and finish information are accumulated into the returned
-   * response. An already-aborted signal fails before any request is made.
+   * response. When the request carries a `credentialScope` and the provider was
+   * configured with a credential reference, the key is resolved for that scope
+   * for this call only; no secret is logged. An already-aborted signal fails
+   * before any request is made.
    * @param {LlmRequest} request - the completion request.
    * @param {LlmChunkHandler} onChunk - awaited once per chunk, in order.
    * @param {...MaybeContextualArg} args - optional decaf context arguments
@@ -1666,9 +1819,13 @@ export abstract class BaseLlmService extends ClientBasedService<
     });
 
     try {
+      const requestApiKey = await this.resolveRequestApiKey(
+        request.credentialScope
+      );
       for await (const frame of this.client.stream(body, {
         path,
         signal: request.signal,
+        ...(requestApiKey ? { apiKey: requestApiKey } : {}),
       })) {
         for (const chunk of parseOpenAiFrame(frame, state)) {
           await onChunk(chunk);

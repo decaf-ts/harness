@@ -111,7 +111,7 @@
     "typescript"
   ],
   "author": "Tiago Venceslau and Contributors",
-  "license": "MPL-2.0",
+  "license": "AGPL-3.0",
   "engines": {
     "node": ">=20.0.0"
   },

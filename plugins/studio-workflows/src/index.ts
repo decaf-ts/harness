@@ -68,6 +68,7 @@ export const studioWorkflowsBundle: HarnessBundle = {
       id: WORKFLOWS_PAGE_ID,
       path: "/studio/workflows",
       title: "Workflows",
+      description: "Workflow canvas for composing and running mixed blocks.",
       component: "HarnessWorkflowCanvas",
       order: 40,
     });
@@ -75,6 +76,7 @@ export const studioWorkflowsBundle: HarnessBundle = {
       kind: "inspectorTab",
       id: BLOCK_INSPECTOR_ID,
       title: "Block",
+      description: "Inspect and configure the selected workflow block.",
       component: "HarnessBlockInspector",
       scope: ["workflow"],
       order: 40,

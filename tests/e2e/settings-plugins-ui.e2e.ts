@@ -46,6 +46,8 @@ interface MockOptions {
   toggleDelayMs?: number;
   pluginsFailing?: boolean;
   llmProviders?: Array<Record<string, unknown>>;
+  /** Open-kind `settingsSection` contributions served in the catalog byKind map. */
+  settingsSections?: Array<Record<string, unknown>>;
 }
 
 interface RecordedCall {
@@ -252,6 +254,7 @@ async function installHarnessMock(
         theme: [],
         locales: [],
         llmProviders: options.llmProviders ?? [],
+        byKind: { settingsSection: options.settingsSections ?? [] },
       });
     }
 
@@ -723,6 +726,227 @@ test.describe("with-ai skills", () => {
     );
     await expect(plain.locator(".harness-card__tag--with-ai")).toHaveCount(0);
     await expect(plain.locator(".harness-card__tag")).toHaveText("project");
+  });
+});
+
+test.describe("settings section mount", () => {
+  // SAA-3707: the settings host must mount open-kind `settingsSection`
+  // contributions from the catalog's `byKind` map. Both `/settings` and the
+  // section reuse route `/settings/projects` render the same SettingsPage.
+  const SECTIONS = [
+    {
+      kind: "settingsSection",
+      id: "project-settings",
+      pluginId: "projects",
+      component: "HarnessProjectSettings",
+      title: "harness.projects.settingsTitle",
+      order: 10,
+    },
+  ];
+
+  for (const route of ["/settings", "/settings/projects"]) {
+    test(`mounts the projects settingsSection on ${route}`, async ({ page }) => {
+      const mock = await installHarnessMock(page, {
+        settingsSections: SECTIONS,
+      });
+      // The project settings contribution loads its project list; keep it a
+      // valid (empty) array so the host renders its empty state instead of
+      // surfacing a parse error.
+      await page.route("**/harness-api/projects", (request) =>
+        json(request, 200, []),
+      );
+
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".harness-settings-page__save", {
+        timeout: 30_000,
+      });
+
+      const section = page.locator(
+        '[data-testid="settings-contribution"][data-contribution-id="project-settings"]',
+      );
+      await expect(section).toBeVisible();
+      await expect(section).toHaveAttribute("data-plugin-id", "projects");
+      // Resolved from the statically registered `projects` plugin module.
+      await expect(
+        section.locator("ngx-decaf-harness-project-settings"),
+      ).toBeVisible();
+
+      expect(
+        mock.calls.some(
+          (call) =>
+            call.method === "GET" && call.path === "/plugins/ui-contributions",
+        ),
+      ).toBe(true);
+    });
+  }
+
+  // SAA-3739: regression for the SAA-3625 workspace-confirm freeze. While a
+  // reassign confirmation is pending the picker must be frozen; Confirm applies
+  // the target the dialog named (never a re-read of a picker the user forced
+  // behind the dialog), and the persisted project + the picker both end on it.
+  test("confirms a workspace reassign while the picker stays frozen", async ({
+    page,
+  }) => {
+    const project = {
+      id: "p1",
+      name: "Alpha",
+      key: "ALP",
+      description: "First project",
+      workspaceId: "ws-1",
+      defaultBranch: "main",
+      visibility: "private",
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const workspaces = [
+      { workspaceId: "ws-1", title: "Main workspace", path: "/main", sessionIds: [], createdAt: "", updatedAt: "" },
+      { workspaceId: "ws-2", title: "Scratch workspace", path: "/scratch", sessionIds: [], createdAt: "", updatedAt: "" },
+      { workspaceId: "ws-3", title: "Other workspace", path: "/other", sessionIds: [], createdAt: "", updatedAt: "" },
+    ];
+    let current = { ...project };
+    const workspaceCalls: Array<{ workspaceId: string; reassign?: boolean }> = [];
+
+    const mock = await installHarnessMock(page, { settingsSections: SECTIONS });
+
+    // Register after `installHarnessMock` so these handlers take precedence;
+    // every other `/harness-api` request falls back to the shared fixture.
+    await page.route("**/harness-api/**", async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace("/harness-api", "");
+      const method = request.method();
+
+      if (path === "/projects" && method === "GET") {
+        return json(route, 200, [current]);
+      }
+      if (path === "/workspaces" && method === "GET") {
+        return json(route, 200, workspaces);
+      }
+      if (path === "/projects/p1" && method === "PATCH") {
+        const body = request.postDataJSON() as Record<string, unknown>;
+        current = { ...current, ...body };
+        return json(route, 200, current);
+      }
+      if (path === "/projects/p1/workspaces" && method === "PUT") {
+        const body = request.postDataJSON() as {
+          workspaceId: string;
+          reassign?: boolean;
+        };
+        workspaceCalls.push(body);
+        current = { ...current, workspaceId: body.workspaceId };
+        return json(route, 200, current);
+      }
+      if (path === "/projects/p1/workspaces" && method === "DELETE") {
+        current = { ...current, workspaceId: undefined };
+        return json(route, 200, current);
+      }
+      return route.fallback();
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", {
+      timeout: 30_000,
+    });
+
+    const section = page.locator(
+      '[data-testid="settings-contribution"][data-contribution-id="project-settings"]',
+    );
+    await expect(section).toBeVisible();
+
+    // Open the edit panel and choose the W2 target.
+    await section.getByTestId("settings-edit").click();
+    const select = section.locator("#settings-workspace");
+    const search = section.getByTestId("settings-workspace-picker-search");
+    await expect(select).toBeEnabled();
+    await select.selectOption("ws-2");
+    await section.getByTestId("settings-save").click();
+
+    // The confirm dialog names the chosen target and freezes the picker.
+    const confirm = section.getByTestId("settings-workspace-confirm");
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText("ws-1");
+    await expect(confirm).toContainText("ws-2");
+    await expect(select).toBeDisabled();
+    await expect(search).toBeDisabled();
+    expect(workspaceCalls).toHaveLength(0);
+
+    // Attempting to change the frozen picker must not move it off W2.
+    await select
+      .selectOption("ws-3", { timeout: 1_500 })
+      .catch(() => undefined);
+    await expect(select).toHaveValue("ws-2");
+    await expect(confirm).toContainText("ws-2");
+    expect(workspaceCalls).toHaveLength(0);
+
+    // Confirm applies W2 (reassign:true) and never the forced W3.
+    await section.getByTestId("settings-workspace-confirm-button").click();
+    await expect.poll(() => workspaceCalls.length).toBe(1);
+    expect(workspaceCalls[0]).toEqual({ workspaceId: "ws-2", reassign: true });
+
+    // Persisted project summary and the picker both show the confirmed target.
+    const workspaceFact = section
+      .locator(".harness-project-settings__fact")
+      .first();
+    await expect(workspaceFact.locator("dd")).toHaveText("ws-2");
+    await section.getByTestId("settings-edit").click();
+    await expect(select).toBeEnabled();
+    await expect(select).toHaveValue("ws-2");
+
+    // The reachable settings fact label meets WCAG AA on its real background.
+    const contrast = await section
+      .locator(".harness-project-settings__fact dt")
+      .first()
+      .evaluate((element) => {
+        const parse = (value: string): { r: number; g: number; b: number; a: number } | null => {
+          const rgb = value.match(/rgba?\(([^)]+)\)/);
+          if (rgb) {
+            const parts = rgb[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+            return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+          }
+          const srgb = value.match(/color\(srgb\s+([^)]+)\)/);
+          if (srgb) {
+            const parts = srgb[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+            return { r: parts[0] * 255, g: parts[1] * 255, b: parts[2] * 255, a: parts[3] ?? 1 };
+          }
+          return null;
+        };
+        const luminance = ({ r, g, b }: { r: number; g: number; b: number }): number => {
+          const channel = (v: number): number => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          };
+          return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+        const foreground = parse(getComputedStyle(element).color);
+        let background = null as { r: number; g: number; b: number; a: number } | null;
+        let node: Element | null = element;
+        while (node) {
+          const candidate = parse(getComputedStyle(node).backgroundColor);
+          if (candidate && candidate.a > 0.9) {
+            background = candidate;
+            break;
+          }
+          node = node.parentElement;
+        }
+        if (!foreground || !background) return { ratio: 0, foreground: "", background: "" };
+        const lighter = Math.max(luminance(foreground), luminance(background));
+        const darker = Math.min(luminance(foreground), luminance(background));
+        return {
+          ratio: (lighter + 0.05) / (darker + 0.05),
+          foreground: getComputedStyle(element).color,
+          background: `rgb(${background.r}, ${background.g}, ${background.b})`,
+        };
+      });
+    expect(
+      contrast.ratio,
+      `fact label contrast ${contrast.ratio.toFixed(2)}:1 (fg ${contrast.foreground} on ${contrast.background})`,
+    ).toBeGreaterThanOrEqual(4.5);
+
+    expect(
+      mock.calls.some(
+        (call) =>
+          call.method === "GET" && call.path === "/plugins/ui-contributions",
+      ),
+    ).toBe(true);
   });
 });
 

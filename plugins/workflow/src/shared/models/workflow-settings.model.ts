@@ -38,6 +38,7 @@ export const WORKFLOW_SETTINGS_PANEL_ID = "workflow.settings";
   id: WORKFLOW_SETTINGS_PANEL_ID,
   slot: "sidebar",
   title: "Workflow",
+  description: "Configure workflow skills, roles, and subagents.",
   order: 35,
   weight: 1,
   width: "md",

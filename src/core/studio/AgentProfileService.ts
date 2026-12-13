@@ -319,10 +319,16 @@ export class AgentProfileService extends Service {
    * @description Create a draft agent profile at revision 0.
    * @summary Validates and trims text fields, normalises `tools` into a unique
    * list, and runs `settings` through the redaction pass before persisting.
+   * A missing or blank `model` is defaulted from the registered `harness-llm`
+   * service (its default selection, else its active provider/model); if no
+   * server default is available the create is rejected so a profile is never
+   * persisted without a usable model.
    * @param {CreateAgentProfileRequest} request - the create payload.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentProfileView>} the created (redacted) profile.
    * @throws {StudioError} when a field is missing, malformed, or too long.
+   * @throws {AgentProfileValidationError} when no `model` was supplied and no
+   * server default model is available (HTTP 422).
    * @category Studio
    */
   async create(
@@ -333,13 +339,17 @@ export class AgentProfileService extends Service {
       throw new StudioError("An agent create request is required");
     }
     const now = Date.now();
+    const { provider, model } = this.resolveModelSelection(
+      optionalText(request.provider, "provider", 120),
+      optionalText(request.model, "model", 200)
+    );
     const row = new AgentProfile({
       id: randomUUID(),
       name: requiredText(request.name, "name", 160),
       description: optionalText(request.description, "description", 20000),
       persona: optionalText(request.persona, "persona", 20000) ?? "",
-      provider: optionalText(request.provider, "provider", 120),
-      model: optionalText(request.model, "model", 200) ?? "",
+      provider,
+      model,
       cheapModel: optionalText(request.cheapModel, "cheapModel", 200),
       fallbackModel: optionalText(request.fallbackModel, "fallbackModel", 200),
       tools: stringList(request.tools, "tools"),
@@ -356,13 +366,20 @@ export class AgentProfileService extends Service {
   /**
    * @description Patch a draft profile.
    * @summary Omitted fields keep their current value; provided fields are
-   * validated and trimmed, and `settings` is redacted before persisting.
+   * validated and trimmed, and `settings` is redacted before persisting. The
+   * effective `model` (patch value, else the current model) is then resolved:
+   * a missing or blank model is defaulted from the registered `harness-llm`
+   * service (its default selection, else its active provider/model) and is
+   * rejected when no server default is available, so a model-less profile is
+   * never persisted.
    * @param {string} id - the agent profile id.
    * @param {UpdateAgentProfileRequest} patch - the fields to update.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentProfileView>} the updated (redacted) profile.
    * @throws {AgentProfileNotFoundError} when no profile has that id.
    * @throws {StudioError} when a provided field is malformed or too long.
+   * @throws {AgentProfileValidationError} when the effective `model` is empty
+   * and no server default model is available (HTTP 422).
    * @category Studio
    */
   async update(
@@ -371,6 +388,14 @@ export class AgentProfileService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<AgentProfileView> {
     const current = await this.row(id, ...args);
+    const { provider, model } = this.resolveModelSelection(
+      patch.provider === undefined
+        ? current.provider
+        : optionalText(patch.provider, "provider", 120),
+      patch.model === undefined
+        ? current.model
+        : optionalText(patch.model, "model", 200)
+    );
     const next = new AgentProfile({
       ...current,
       name:
@@ -385,14 +410,8 @@ export class AgentProfileService extends Service {
         patch.persona === undefined
           ? current.persona
           : optionalText(patch.persona, "persona", 20000) ?? "",
-      provider:
-        patch.provider === undefined
-          ? current.provider
-          : optionalText(patch.provider, "provider", 120),
-      model:
-        patch.model === undefined
-          ? current.model
-          : optionalText(patch.model, "model", 200) ?? "",
+      provider,
+      model,
       cheapModel:
         patch.cheapModel === undefined
           ? current.cheapModel
@@ -751,6 +770,57 @@ export class AgentProfileService extends Service {
       model: row.model,
       cheapModel: row.cheapModel,
       fallbackModel: row.fallbackModel,
+    };
+  }
+
+  private resolveModelSelection(
+    provider: string | undefined,
+    model: string | undefined
+  ): { provider: string | undefined; model: string } {
+    if (model) return { provider, model };
+    const server = this.serverModelSelection();
+    if (server) {
+      return { provider: provider ?? server.provider, model: server.model };
+    }
+    throw new AgentProfileValidationError(
+      "An agent profile requires a model; none was provided and no server default model is available",
+      [{ code: "model", message: "A primary model is required" }]
+    );
+  }
+
+  private serverModelSelection():
+    | { provider?: string; model: string }
+    | undefined {
+    const llm = tryService<{
+      provider?: string;
+      modelName?: string;
+      defaultSelectionSnapshot?: { provider?: string; model?: string };
+    }>("harness-llm");
+    if (!llm) return undefined;
+    const snapshot = llm.defaultSelectionSnapshot;
+    const snapshotModel =
+      typeof snapshot?.model === "string" ? snapshot.model.trim() : "";
+    if (snapshotModel) {
+      const snapshotProvider =
+        typeof snapshot?.provider === "string" ? snapshot.provider.trim() : "";
+      return {
+        ...(snapshotProvider ? { provider: snapshotProvider } : {}),
+        model: snapshotModel,
+      };
+    }
+    const modelName = (() => {
+      try {
+        return typeof llm.modelName === "string" ? llm.modelName.trim() : "";
+      } catch {
+        return "";
+      }
+    })();
+    if (!modelName) return undefined;
+    const provider =
+      typeof llm.provider === "string" ? llm.provider.trim() : "";
+    return {
+      ...(provider ? { provider } : {}),
+      model: modelName,
     };
   }
 

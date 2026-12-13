@@ -44,6 +44,7 @@ export const MODLENS_SETTINGS_PANEL_ID = "modlens.settings";
   id: MODLENS_SETTINGS_PANEL_ID,
   slot: "sidebar",
   title: "Modlens",
+  description: "Configure image understanding providers and failover.",
   order: 55,
   weight: 1,
   width: "md",
@@ -112,7 +113,12 @@ export class ModlensSettings extends Model {
   @uielement("ngx-decaf-crud-field", {
     label: "Provider order",
   })
-  providerOrder: string[] = [...ModlensEnvironment.modlens.providers.order];
+  // `Environment` exposes accumulated arrays through its lazy proxy, whose
+  // array-like surface has no `Symbol.iterator`; `Array.from` copies by length
+  // and index (and also copies a plain array in the Node backend).
+  providerOrder: string[] = Array.from(
+    ModlensEnvironment.modlens.providers.order ?? []
+  );
 
   /** Whether the Gemini API provider is enabled. */
   @prop()

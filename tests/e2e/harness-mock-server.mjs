@@ -10,6 +10,7 @@
 //
 // Env is applied before the server module is imported because the decaf
 // environment is accumulated at import time.
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -23,9 +24,10 @@ process.env.HARNESS__HOST = "127.0.0.1";
 process.env.HARNESS__PROFILE = "web";
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__CORS__ORIGINS = `http://127.0.0.1:${STATIC_PORT}`;
-// Enable the first-party files plugin so the chat page's optional
-// `/files/settings` probe succeeds instead of logging a baseline 404.
-process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
+// Isolate plugin enable/disable state from the shared `~/.decaf-harness` patch
+// written by other runs, which would otherwise override the allowlist below.
+process.env.HARNESS__HOME =
+  process.env.HARNESS_MOCK_HOME ?? join(tmpdir(), `harness-mock-home-${PORT}`);
 process.env.PERSISTENCE__ADAPTER = "ram";
 process.env.LOGGING__LEVEL = process.env.LOGGING__LEVEL ?? "warn";
 
@@ -33,13 +35,19 @@ const { bootstrapHarnessServer } = await import(
   pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
 );
 
-const server = await bootstrapHarnessServer();
+// Enable the first-party files plugin so the chat page's optional
+// `/files/settings` probe succeeds instead of logging a baseline 404, and the
+// terminal plugin so `/terminal` passes `pluginRouteGuard(["harness-terminal"])`
+// (the array-shaped `PLUGINS__ENABLED__N` env proxy reports `length: 0`, so the
+// explicit option is the reliable channel).
+const server = await bootstrapHarnessServer({
+  enabledPlugins: ["@decaf-ts/harness-files", "@decaf-ts/harness-terminal"],
+});
 
 // The workflow controller's initial `load()` fetches pending terminal
-// interactions even when the panel is closed. The terminal plugin is not part
-// of this deterministic mock profile, so the real server answers 404 and the
-// browser logs a console error that fails the zero-console-error guards. Mirror
-// the fixture-server contract for this one read: an empty pending list.
+// interactions even when the panel is closed. Keep an empty-list fallback so
+// the read never 404s (and never logs a console error) if the terminal plugin
+// controller is not mounted for a given run.
 server.app.use((request, response, next) => {
   const path = String(request.originalUrl ?? request.url ?? "").split("?")[0];
   if (request.method === "GET" && path === "/terminal/interactions") {

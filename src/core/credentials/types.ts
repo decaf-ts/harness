@@ -1,4 +1,68 @@
+/**
+ * @description Explicit scope a request may carry for credential resolution.
+ * @summary Mirrors the resource-scoping `BindingScope`: `projectId` and
+ * `workspaceId` narrow the binding chain, while `organizationId` bounds the
+ * tenant. Every field is optional; a resolver with no request scope falls back
+ * to its process-wide default.
+ * @interface LlmCredentialScope
+ * @memberOf module:harness
+ */
+export interface LlmCredentialScope {
+  /** Tenant that owns the bindings; defaults to the single organization. */
+  organizationId?: string;
+  /** Project whose scope (and assigned workspace) should be consulted. */
+  projectId?: string;
+  /** Workspace to consult explicitly, overriding the project's assignment. */
+  workspaceId?: string;
+}
+
+/**
+ * @description Resolves `${credential:...}` tokens for an LLM provider.
+ * @summary `resolve`/`refresh` use the resolver's configured default scope.
+ * Implementations that support request-scoped binding resolution also expose
+ * `resolveScoped`/`refreshScoped`, which consult the project → workspace →
+ * organization chain for one call. A resolver must never log or return a raw
+ * secret outside the resolved value it returns to the provider.
+ * @interface LlmCredentialResolver
+ * @memberOf module:harness
+ */
 export interface LlmCredentialResolver {
+  /**
+   * Resolve every reference in a value using the resolver's default scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
   resolve(value: string, options?: unknown): Promise<string>;
+  /**
+   * Resolve under the default scope, forcing a secret refresh.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
   refresh?(value: string, options?: unknown): Promise<string>;
+  /**
+   * Resolve a reference under an explicit request scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  resolveScoped?(
+    value: string,
+    scope: LlmCredentialScope,
+    options?: unknown
+  ): Promise<string>;
+  /**
+   * Resolve under an explicit request scope, forcing secret refresh.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  refreshScoped?(
+    value: string,
+    scope: LlmCredentialScope,
+    options?: unknown
+  ): Promise<string>;
 }

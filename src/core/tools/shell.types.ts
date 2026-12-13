@@ -3,7 +3,6 @@
  * and per-owner cwd/environment state. Kept dependency-free so the discovery,
  * PowerShell and service modules can share one vocabulary without import
  * cycles.
- * @module shell/types
  */
 
 /** Shell families the seam can discover and drive. */

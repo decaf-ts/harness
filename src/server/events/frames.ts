@@ -2,6 +2,7 @@ import "reflect-metadata";
 import type { MessageEvent } from "@nestjs/common";
 import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
+import { WORKFLOW_RUN_CHANNEL } from "../../core/workflow/events";
 import type { SessionEvent } from "../../core/session/models";
 import { HarnessError } from "../../core/errors";
 
@@ -40,6 +41,25 @@ export type HarnessAgentEventChannel =
   (typeof HARNESS_AGENT_EVENT_CHANNELS)[number];
 
 /**
+ * @description Live workflow channels republished over SSE
+ * @summary The workflow engine dispatches every lifecycle event on
+ * `workflow/run`; the bridge merges it with the session/agent channels so a
+ * browser can render a live run. This is the single typed source of that
+ * channel vocabulary.
+ * @const HARNESS_WORKFLOW_EVENT_CHANNELS
+ * @category Server
+ */
+export const HARNESS_WORKFLOW_EVENT_CHANNELS = [WORKFLOW_RUN_CHANNEL] as const;
+
+/**
+ * @description One live workflow channel name
+ * @typedef HarnessWorkflowEventChannel
+ * @category Server
+ */
+export type HarnessWorkflowEventChannel =
+  (typeof HARNESS_WORKFLOW_EVENT_CHANNELS)[number];
+
+/**
  * @description Durable `session/event` frame
  * @summary Carries the persisted event verbatim. Its `seq` is the reconnect
  * cursor: an SSE `id` of `${sessionId}:${seq}` lets a reconnecting client send
@@ -71,6 +91,24 @@ export interface AgentEventSseFrame {
 }
 
 /**
+ * @description One live workflow-run frame
+ * @summary Carries a workflow lifecycle event (`workflow/run-start`,
+ * `workflow/block-start`, `workflow/block-end`, `workflow/chunk`,
+ * `workflow/gate`, `workflow/notify`, `workflow/cancel`, `workflow/run-end`).
+ * The `runId`/`seq` pair is the replay cursor for a single run's event log.
+ * @interface WorkflowEventSseFrame
+ * @category Server
+ */
+export interface WorkflowEventSseFrame {
+  readonly kind: "workflow";
+  readonly channel: HarnessWorkflowEventChannel;
+  readonly runId?: string;
+  readonly sessionId?: string;
+  readonly seq?: number;
+  readonly data: Record<string, any>;
+}
+
+/**
  * @description One plugin catalog frame
  * @interface CatalogSseFrame
  * @category Server
@@ -85,14 +123,15 @@ export interface CatalogSseFrame {
 /**
  * @description A typed harness SSE frame before it is serialized
  * @summary Discriminated by `kind`, so a consumer (and the server itself) can
- * tell a durable session event from a live agent frame or a catalog frame
- * without inspecting the payload shape.
+ * tell a durable session event from a live agent frame, a live workflow-run
+ * frame, or a catalog frame without inspecting the payload shape.
  * @typedef HarnessSseFrame
  * @category Server
  */
 export type HarnessSseFrame =
   | SessionEventSseFrame
   | AgentEventSseFrame
+  | WorkflowEventSseFrame
   | CatalogSseFrame;
 
 /**
@@ -164,8 +203,10 @@ export function sessionEventFrame(event: SessionEvent): SessionEventSseFrame {
 /**
  * @description Classify a live channel payload into a typed frame
  * @summary The bridge merges several hot channels; this is the one place that
- * decides the frame's discriminant. Unknown plugin channels are treated as
- * agent-style frames so an extension can stream without a core change.
+ * decides the frame's discriminant. A `workflow/run` payload becomes a
+ * `workflow` frame carrying its `runId` and replay `seq`. Unknown plugin
+ * channels are treated as agent-style frames so an extension can stream without
+ * a core change.
  * @param {string} channel - the event channel name.
  * @param {Record<string, any>} data - the dispatched payload.
  * @return {HarnessSseFrame} the typed frame.
@@ -190,6 +231,15 @@ export function liveFrame(
   if (channel === PLUGIN_CATALOG_CHANNEL) {
     return { kind: "catalog", channel: PLUGIN_CATALOG_CHANNEL, data };
   }
+  if (channel === WORKFLOW_RUN_CHANNEL) {
+    return {
+      kind: "workflow",
+      channel: WORKFLOW_RUN_CHANNEL,
+      ...(typeof data?.runId === "string" ? { runId: data.runId } : {}),
+      seq,
+      data,
+    };
+  }
   return {
     kind: "agent",
     channel: channel as HarnessAgentEventChannel,
@@ -201,8 +251,9 @@ export function liveFrame(
 
 /**
  * @description The stable SSE `id` for a frame
- * @summary Durable session frames use `${sessionId}:${seq}` so a client can
- * resume with `Last-Event-ID`; non-durable frames use a channel-scoped id.
+ * @summary Durable session frames use `${sessionId}:${seq}` and workflow-run
+ * frames use `${runId}:${seq}`, so a client can resume with `Last-Event-ID`;
+ * other non-durable frames use a channel-scoped id.
  * @param {HarnessSseFrame} frame - the frame.
  * @return {string} the SSE id.
  * @function frameId
@@ -210,6 +261,14 @@ export function liveFrame(
  */
 export function frameId(frame: HarnessSseFrame): string {
   if (frame.kind === "session") return `${frame.sessionId}:${frame.seq}`;
+  if (frame.kind === "workflow") {
+    if (frame.runId && typeof frame.seq === "number") {
+      return `${frame.runId}:${frame.seq}`;
+    }
+    const data = frame.data ?? {};
+    const local = data.seq ?? data.id ?? Date.now();
+    return `${frame.channel}:${local}`;
+  }
   const data = frame.data ?? {};
   const local = data.id ?? data.turnId ?? data.rev ?? Date.now();
   return `${frame.channel}:${local}`;

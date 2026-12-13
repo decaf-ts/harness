@@ -41,6 +41,7 @@ export interface LlmProviderDescriptor {
   id: string;
   models: string[];
   label?: string;
+  description?: string;
   defaultModel?: string;
   baseUrl?: string;
   order?: number;
@@ -196,6 +197,7 @@ export function llmProvider(options: LlmProviderOptions): ClassDecorator {
     id,
     models,
     ...(options.label ? { label: options.label } : {}),
+    ...(options.description ? { description: options.description } : {}),
     ...(defaultModel ? { defaultModel } : {}),
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     ...(typeof options.order === "number" ? { order: options.order } : {}),

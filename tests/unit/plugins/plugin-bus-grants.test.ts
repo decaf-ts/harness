@@ -13,6 +13,13 @@ function createContext(): ReturnType<typeof createPluginContext> {
   const base = {
     bus,
     registry: {} as any,
+    tools: { register: () => () => undefined },
+    prompts: {
+      section: () => () => undefined,
+      addContext: () => () => undefined,
+      variable: () => () => undefined,
+    },
+    skills: { registerProvider: () => () => undefined },
     effect: () => undefined,
   } as unknown as BundleContext;
   return createPluginContext(base, contributions, PLUGIN_ID);

@@ -1,5 +1,4 @@
 /**
- * @module harness/core/devops/branchStrategy
  * @description Pure, process-free branch naming rules for task workspaces.
  * @summary Implements the M2 branch template: a deterministic name derived from
  * the Jira id when the task is Jira-linked, otherwise the spec id; the base is

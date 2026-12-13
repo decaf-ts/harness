@@ -80,6 +80,7 @@ export const marketplaceBundle: HarnessBundle = {
       id: MARKETPLACE_PAGE_ID,
       path: "/extensions",
       title: "Extensions",
+      description: "Browse and manage installable harness plugins.",
       component: "HarnessExtensionsMarketplace",
       order: 60,
     });

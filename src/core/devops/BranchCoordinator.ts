@@ -1,5 +1,4 @@
 /**
- * @module harness/core/devops/BranchCoordinator
  * @description Workspace/branch coordinator for M2 board tasks.
  * @summary Turns a task plus its project into a deterministic branch plan
  * (Jira id when linked, else spec id; base = `Project.defaultBranch`) and

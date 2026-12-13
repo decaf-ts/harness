@@ -1,0 +1,591 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import type { EventBus } from "../../../../src/core/events/EventBus";
+import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/core/llm/MockLlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/core/llm/LlmService";
+import type { AgenticRunView } from "../../../../src/core/agentic/types";
+import type { AgentProfileView } from "../../../../src/core/studio/types";
+import type { HarnessServer } from "../../../../src/server/bootstrap";
+import {
+  assistantText,
+  bootHarness,
+  openSseStream,
+  postJson,
+  request,
+  serverUrl,
+  waitForSseFrame,
+} from "../../server/server-support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agentic-ws-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-agentic-home-"));
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+
+for (const key of Object.keys(process.env)) {
+  if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
+}
+
+jest.setTimeout(90000);
+
+type SessionEventLike = {
+  type: string;
+  payload: Record<string, any>;
+};
+
+function createProfileBody(
+  name: string,
+  persona: string,
+  settings: Record<string, any> = {}
+): Record<string, any> {
+  return {
+    name,
+    persona,
+    provider: "mock",
+    model: "mock-model",
+    tools: [],
+    settings,
+  };
+}
+
+describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+  let bus: EventBus;
+  let mock: MockLlmService;
+  let root: AgentProfileView;
+  let alpha: AgentProfileView;
+  let beta: AgentProfileView;
+
+  async function createProfile(
+    body: Record<string, any>
+  ): Promise<AgentProfileView> {
+    const response = await postJson<AgentProfileView>(
+      `${baseUrl}/agents`,
+      body
+    );
+    expect(response.status).toBe(201);
+    return response.body;
+  }
+
+  async function readEvents(sessionId: string): Promise<SessionEventLike[]> {
+    const response = await request<SessionEventLike[]>(
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/events`
+    );
+    expect(response.status).toBe(200);
+    return response.body;
+  }
+
+  /**
+   * Runs one agentic run while scripting the booted mock provider. The
+   * delegate tool name is generated per run, so the first `agent/request`
+   * dispatch learns it from the offered tool schemas and then queues the whole
+   * FIFO script. Tool calls execute sequentially (maxConcurrent 1), so the
+   * queue order is: root tool-call, child replies in call order, root final.
+   */
+  async function runScripted(
+    script: (delegateToolName: string) => LlmOfflineResponse[],
+    runRequest: Record<string, any>
+  ): Promise<{ view: AgenticRunView; enqueued: boolean }> {
+    expect(mock.pendingResponses).toBe(0);
+    let enqueued = false;
+    const dispose = bus.register(
+      "agent/request",
+      "waterfall",
+      (llmRequest: LlmRequest) => {
+        if (enqueued) return undefined;
+        const tool = (llmRequest?.tools ?? []).find(
+          (entry: any) =>
+            typeof entry?.name === "string" &&
+            entry.name.startsWith("agent_delegate_")
+        );
+        if (!tool) return undefined;
+        enqueued = true;
+        for (const response of script(tool.name)) mock.enqueue(response);
+        return undefined;
+      }
+    );
+    try {
+      const response = await postJson<AgenticRunView>(
+        `${baseUrl}/agents/runs`,
+        runRequest
+      );
+      expect(response.status).toBe(201);
+      return { view: response.body, enqueued };
+    } finally {
+      dispose();
+    }
+  }
+
+  beforeAll(async () => {
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: `agentic-run-${randomUUID()}` },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "base",
+      patchPath: false,
+      pluginRoots: [],
+      enabledPlugins: [],
+    });
+    baseUrl = serverUrl(server);
+
+    bus = Service.get<EventBus>("harness-event-bus");
+    const selector = Service.get<LlmSelector>("harness-llm");
+    await selector.ensureReady();
+    mock = selector.providerService as unknown as MockLlmService;
+
+    beta = await createProfile(
+      createProfileBody(
+        "Beta writer",
+        "BETA_PERSONA: you are the beta writer. Reply with beta prose."
+      )
+    );
+    // Alpha is configured to delegate to beta as well; the depth budget must
+    // still stop recursion at depth 1 during a run.
+    alpha = await createProfile(
+      createProfileBody(
+        "Alpha analyst",
+        "ALPHA_PERSONA: you are the alpha analyst. Reply with alpha findings.",
+        { delegates: [beta.id] }
+      )
+    );
+    root = await createProfile(
+      createProfileBody(
+        "Root orchestrator",
+        "ROOT_PERSONA: you orchestrate alpha and beta.",
+        { delegates: [alpha.id, beta.id] }
+      )
+    );
+  });
+
+  afterAll(async () => {
+    await server?.close();
+  });
+
+  it("persists the root plus two child sessions with their own personas and replies", async () => {
+    const { view, enqueued } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Produce the alpha findings.",
+                label: "alpha-work",
+              }),
+            },
+            {
+              id: "call-beta",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: beta.id,
+                prompt: "Produce the beta prose.",
+                label: "beta-work",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 20, outputTokens: 10 },
+        },
+        {
+          text: "ALPHA_REPLY: alpha findings delivered.",
+          finishReason: "stop",
+          usage: { inputTokens: 12, outputTokens: 8 },
+        },
+        {
+          text: "BETA_REPLY: beta prose delivered.",
+          finishReason: "stop",
+          usage: { inputTokens: 12, outputTokens: 8 },
+        },
+        {
+          text: "ROOT_FINAL: combined alpha and beta.",
+          finishReason: "stop",
+          usage: { inputTokens: 18, outputTokens: 9 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha and beta, then summarize their work.",
+        label: "two-child-run",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 4,
+          maxSteps: 4,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+
+    expect(enqueued).toBe(true);
+    expect(mock.pendingResponses).toBe(0);
+    expect(view.status).toBe("done");
+    expect(view.error).toBeUndefined();
+    expect(view.sessions.length).toBeGreaterThanOrEqual(3);
+
+    const rootSession = view.sessions.find(
+      (session) => session.sessionId === view.rootSessionId
+    );
+    expect(rootSession?.parentSessionId).toBeNull();
+    expect(rootSession?.depth).toBe(0);
+    expect(rootSession?.agentId).toBe(root.id);
+
+    const childSessions = view.sessions.filter((session) => session.depth === 1);
+    expect(childSessions.map((session) => session.agentId).sort()).toEqual(
+      [alpha.id, beta.id].sort()
+    );
+    for (const child of childSessions) {
+      expect(child.parentSessionId).toBe(view.rootSessionId);
+    }
+
+    // GET /agents/runs/:runId returns the same persisted hierarchy.
+    const fetched = await request<AgenticRunView>(
+      `${baseUrl}/agents/runs/${encodeURIComponent(view.runId)}`
+    );
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.status).toBe("done");
+    expect(fetched.body.sessions.length).toBe(view.sessions.length);
+
+    // Each child has its own system message with its distinct persona and its
+    // own assistant reply.
+    const alphaSession = childSessions.find(
+      (session) => session.agentId === alpha.id
+    )!;
+    const betaSession = childSessions.find(
+      (session) => session.agentId === beta.id
+    )!;
+    const alphaEvents = await readEvents(alphaSession.sessionId);
+    const betaEvents = await readEvents(betaSession.sessionId);
+
+    const alphaSystem = alphaEvents
+      .filter((event) => event.type === "system/message")
+      .map((event) => String(event.payload?.message?.content ?? ""))
+      .join("\n");
+    expect(alphaSystem).toContain("ALPHA_PERSONA");
+
+    const betaSystem = betaEvents
+      .filter((event) => event.type === "system/message")
+      .map((event) => String(event.payload?.message?.content ?? ""))
+      .join("\n");
+    expect(betaSystem).toContain("BETA_PERSONA");
+
+    const alphaReplies = alphaEvents
+      .filter((event) => event.type === "assistant/message")
+      .map((event) => assistantText(event.payload));
+    expect(alphaReplies.join("\n")).toContain("ALPHA_REPLY");
+
+    const betaReplies = betaEvents
+      .filter((event) => event.type === "assistant/message")
+      .map((event) => assistantText(event.payload));
+    expect(betaReplies.join("\n")).toContain("BETA_REPLY");
+
+    // The root transcript records both delegations and the final summary.
+    const rootEvents = await readEvents(view.rootSessionId);
+    expect(rootEvents.some((event) => event.type === "agentic/run-start")).toBe(
+      true
+    );
+    const delegations = rootEvents.filter(
+      (event) => event.type === "agentic/delegate"
+    );
+    expect(delegations.map((event) => event.payload?.agentId).sort()).toEqual(
+      [alpha.id, beta.id].sort()
+    );
+    const rootAssistant = rootEvents
+      .filter((event) => event.type === "assistant/message")
+      .map((event) => assistantText(event.payload))
+      .join("\n");
+    expect(rootAssistant).toContain("ROOT_FINAL");
+  });
+
+  it("streams SSE frames with run metadata and terminates on agentic/run-end", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Stream me alpha findings.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ALPHA_STREAM_REPLY",
+          finishReason: "stop",
+          usage: { inputTokens: 8, outputTokens: 4 },
+        },
+        {
+          text: "ROOT_STREAM_FINAL",
+          finishReason: "stop",
+          usage: { inputTokens: 9, outputTokens: 4 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha then summarize.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 2,
+          maxSteps: 3,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+    expect(view.status).toBe("done");
+
+    const stream = await openSseStream(
+      `${baseUrl}/agents/runs/${encodeURIComponent(view.runId)}/stream`
+    );
+    try {
+      const terminal = await waitForSseFrame(
+        stream.frames,
+        (frame) => frame.data?.type === "agentic/run-end",
+        15000
+      );
+      expect(terminal.data?.payload?.status).toBe("done");
+
+      // The delegate event is appended to the parent (root) session, so its
+      // frame carries the root agent plus the delegated child in the payload.
+      const delegateFrame = stream.frames.find(
+        (frame) =>
+          frame.data?.type === "agentic/delegate" &&
+          frame.data?.payload?.agentId === alpha.id
+      );
+      expect(delegateFrame).toBeDefined();
+      expect(delegateFrame!.data.sessionId).toBe(view.rootSessionId);
+      expect(delegateFrame!.data.agentId).toBe(root.id);
+      expect(delegateFrame!.data.parentSessionId).toBeNull();
+      expect(typeof delegateFrame!.data.label).toBe("string");
+      expect(delegateFrame!.data.label.length).toBeGreaterThan(0);
+      expect(typeof delegateFrame!.data.payload.childSessionId).toBe("string");
+
+      const childFrames = stream.frames.filter(
+        (frame) => frame.data?.sessionId === delegateFrame!.data.payload.childSessionId
+      );
+      expect(childFrames.length).toBeGreaterThan(0);
+      for (const frame of childFrames) {
+        expect(frame.data.parentSessionId).toBe(view.rootSessionId);
+        expect(frame.data.agentId).toBe(alpha.id);
+        expect(frame.data.depth).toBe(1);
+        expect(typeof frame.data.type).toBe("string");
+        expect(frame.data.payload).toBeTruthy();
+      }
+
+      const runEndFrames = stream.frames.filter(
+        (frame) => frame.data?.type === "agentic/run-end"
+      );
+      expect(runEndFrames).toHaveLength(1);
+      expect(stream.frames[stream.frames.length - 1].data.type).toBe(
+        "agentic/run-end"
+      );
+
+      for (const frame of stream.frames) {
+        expect(frame.data).toBeTruthy();
+        expect(typeof frame.data.sessionId).toBe("string");
+        expect(typeof frame.data.agentId).toBe("string");
+        expect(typeof frame.data.label).toBe("string");
+        expect(typeof frame.data.depth).toBe("number");
+        expect(typeof frame.data.type).toBe("string");
+        expect(frame.data.payload).toBeTruthy();
+        expect(frame.data.runId).toBe(view.runId);
+      }
+    } finally {
+      await stream.close();
+    }
+  });
+
+  it("bounds recursion by maxDepth even when a child also has delegates", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Try to recurse into beta.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ALPHA_DEPTH_REPLY",
+          finishReason: "stop",
+          usage: { inputTokens: 8, outputTokens: 4 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 4,
+          maxSteps: 3,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+
+    expect(view.status).toBe("done");
+    expect(view.budget.maxDepth).toBe(1);
+    expect(view.sessions).toHaveLength(2);
+    expect(
+      view.sessions.some((session) => session.agentId === beta.id)
+    ).toBe(false);
+    expect(
+      view.sessions.some((session) => session.agentId === alpha.id && session.depth === 1)
+    ).toBe(true);
+  });
+
+  it("bounds fan-out by maxChildren", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha-1",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "First delegation.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ALPHA_CHILD_CAP_REPLY",
+          finishReason: "stop",
+          usage: { inputTokens: 8, outputTokens: 4 },
+        },
+        {
+          toolCalls: [
+            {
+              id: "call-alpha-2",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Second delegation exceeds the child cap.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ROOT_CHILD_CAP_FINAL",
+          finishReason: "stop",
+          usage: { inputTokens: 9, outputTokens: 4 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha twice.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 1,
+          maxSteps: 4,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+
+    expect(view.status).toBe("done");
+    expect(view.budgetExceeded).toBe(true);
+    expect(view.sessions).toHaveLength(2);
+
+    const rootEvents = await readEvents(view.rootSessionId);
+    const failedResults = rootEvents.filter(
+      (event) =>
+        event.type === "tool/result" &&
+        (event.payload?.result?.isError === true ||
+          event.payload?.isError === true)
+    );
+    expect(failedResults.length).toBeGreaterThanOrEqual(1);
+    const failureText = JSON.stringify(failedResults.map((event) => event.payload));
+    expect(failureText.toLowerCase()).toContain("child limit");
+  });
+
+  it("respects maxSteps and does not run an extra LLM step", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha-maxsteps",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Single step delegation.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ALPHA_MAXSTEPS_REPLY",
+          finishReason: "stop",
+          usage: { inputTokens: 8, outputTokens: 4 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha with a single step.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 2,
+          maxSteps: 1,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+
+    expect(view.status).toBe("done");
+    expect(view.budget.maxSteps).toBe(1);
+    expect(view.sessions).toHaveLength(2);
+
+    const rootEvents = await readEvents(view.rootSessionId);
+    expect(
+      rootEvents.filter((event) => event.type === "step/start").length
+    ).toBe(1);
+    const turnEnds = rootEvents.filter((event) => event.type === "turn/end");
+    expect(turnEnds).toHaveLength(1);
+    expect(turnEnds[0].payload?.steps).toBe(1);
+    // The only root step is the tool-call step; the queued "final" reply is
+    // never requested because maxSteps is 1.
+    const rootAssistant = rootEvents
+      .filter((event) => event.type === "assistant/message")
+      .map((event) => assistantText(event.payload))
+      .join("\n")
+      .trim();
+    expect(rootAssistant.length).toBe(0);
+  });
+});

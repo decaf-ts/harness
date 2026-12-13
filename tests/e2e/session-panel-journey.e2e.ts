@@ -113,9 +113,12 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   page.on("pageerror", (error) => pageErrors.push(`${error.name}: ${error.message}`));
 
   await initPage(page);
-  // Desktop verification viewport: the collapsed toggles must not overlap the
-  // conversation once the toolbar row lays out.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Desktop verification viewport. At 1440 the redesigned shell docks its
+  // inspector as a grid column; at <=1280 the inspector becomes a fixed
+  // overlay that covers the right-hand toolbar controls (including the session
+  // panel toggle), so 1440 is the width at which the full desktop layout is
+  // reachable. The collapsed toggles must still not overlap the conversation.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const response = await page.goto(`/chat/${sessionId}`, {
     waitUntil: "domcontentloaded",
   });

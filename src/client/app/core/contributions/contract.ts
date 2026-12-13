@@ -1,5 +1,4 @@
 /**
- * @module module:client/core/contributions/contract
  * @description Contracts for the harness client contribution catalog.
  * @summary The catalog is the harness-specific overlay on the generic
  * `@decaf-ts/for-angular` slot registry. It models named UI anchors, ordered

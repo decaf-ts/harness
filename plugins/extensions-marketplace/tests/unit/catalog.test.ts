@@ -18,7 +18,7 @@ describe("extensions marketplace catalog", () => {
     const first = buildMarketplaceCatalog();
     const second = buildMarketplaceCatalog();
 
-    expect(MARKETPLACE_CATALOG_REVISION).toBe(1);
+    expect(MARKETPLACE_CATALOG_REVISION).toBe(2);
     expect(first.catalogRevision).toBe(MARKETPLACE_CATALOG_REVISION);
     expect(second.catalogRevision).toBe(first.catalogRevision);
     expect(first.entries.map((entry) => entry.packageName)).toEqual(

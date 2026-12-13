@@ -59,6 +59,7 @@ export const providersBundle: HarnessBundle = {
       id: PROVIDERS_PAGE_ID,
       path: "/providers",
       title: "Providers",
+      description: "Configure LLM providers, models, and credentials.",
       component: "HarnessProvidersPage",
       order: 20,
     });

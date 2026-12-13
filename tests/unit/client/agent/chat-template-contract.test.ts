@@ -138,7 +138,7 @@ describe("harness skills-bar template contract", () => {
   const source = readHarness("src/client/app/pages/chat/skills-bar/skills-bar.component.ts");
 
   it("uses a native toggle button with aria-expanded/aria-controls", () => {
-    expect(html).toContain('#toggle type="button" class="harness-skills-bar__toggle"');
+    expect(html).toContain('#skillsToggle type="button" class="harness-skills-bar__toggle"');
     expect(html).toContain('[attr.aria-expanded]="open()"');
     expect(html).toContain('[attr.aria-controls]="panelId"');
     expect(html).toContain('(click)="toggle()"');
@@ -152,6 +152,7 @@ describe("harness skills-bar template contract", () => {
   it("closes on Escape and restores focus to the toggle", () => {
     expect(html).toContain('(keydown)="onKeydown($event)"');
     expect(source).toContain('if (event.key === "Escape" && this.open()) { event.preventDefault(); this.close();');
+    expect(source).toContain('viewChild<ElementRef<HTMLButtonElement>>("skillsToggle")');
     expect(source).toContain("this.toggleButton()?.nativeElement.focus();");
   });
 });

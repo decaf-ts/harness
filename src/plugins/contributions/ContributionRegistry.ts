@@ -36,6 +36,78 @@ export const PLUGIN_CATALOG_CHANNEL = "plugin.catalog";
  */
 export interface ContributionCatalog extends SharedContributionCatalog {
   llmProviders: LlmProviderDescriptor[];
+  surfaces: PluginSurfaceEntry[];
+}
+
+/**
+ * One non-catalog surface a plugin registers. Tools, skills, prompts, agents,
+ * services, controllers, routes, models, event handlers, commands, settings
+ * tabs, and widgets are recorded here so the plugin README can enumerate them
+ * without the plugin maintaining a duplicate list.
+ */
+export interface PluginSurfaceEntry {
+  surface: string;
+  id: string;
+  pluginId?: string;
+  label?: string;
+  description?: string;
+  location?: string;
+  type?: string;
+  order?: number;
+  data?: Record<string, unknown>;
+}
+
+export interface PluginSurfaceRegistrationOptions {
+  pluginId?: string;
+}
+
+interface SurfaceEntry {
+  entry: PluginSurfaceEntry;
+  pluginId?: string;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length ? value : undefined;
+}
+
+function deriveSurface(entry: PluginSurfaceEntry): PluginSurfaceEntry {
+  const data = asRecord(entry.data) ?? {};
+  const label =
+    nonEmpty(entry.label) ??
+    nonEmpty(entry.data?.["label"]) ??
+    nonEmpty(entry.data?.["title"]) ??
+    nonEmpty(data["title"]) ??
+    nonEmpty(data["name"]) ??
+    entry.id;
+  const description =
+    nonEmpty(entry.description) ??
+    nonEmpty(entry.data?.["description"]) ??
+    nonEmpty(data["description"]) ??
+    nonEmpty(data["summary"]);
+  const location =
+    nonEmpty(entry.location) ??
+    nonEmpty(entry.data?.["location"]) ??
+    nonEmpty(data["location"]) ??
+    nonEmpty(data["path"]) ??
+    nonEmpty(data["route"]) ??
+    nonEmpty(data["href"]);
+  return {
+    ...entry,
+    label,
+    ...(description ? { description } : {}),
+    ...(location ? { location } : {}),
+    type: nonEmpty(entry.type) ?? entry.surface,
+  };
+}
+
+function surfaceKey(entry: PluginSurfaceEntry, pluginId?: string): string {
+  return `${pluginId ?? entry.pluginId ?? ""}:${entry.surface}:${entry.id}`;
 }
 
 /**
@@ -144,6 +216,7 @@ function publicLlmProvider(
  */
 export class ContributionRegistry {
   private readonly entries = new Map<string, ContributionEntry>();
+  private readonly surfaceEntries = new Map<string, SurfaceEntry>();
   private readonly llmProviderEntries = new Map<string, LlmProviderContribution>();
   private revision = 0;
   private lastChange?: ContributionCatalogChange;
@@ -275,6 +348,88 @@ export class ContributionRegistry {
     options: ContributionRegistrationOptions = {}
   ): () => void {
     return this.store(contribution, options.pluginId);
+  }
+
+  registerSurface(
+    entry: PluginSurfaceEntry,
+    options: PluginSurfaceRegistrationOptions = {}
+  ): () => void {
+    if (!entry || typeof entry !== "object") {
+      throw new HarnessError(
+        "A plugin surface entry object is required",
+        "ContributionValidationError",
+        400
+      );
+    }
+    const surface = nonEmpty(entry.surface);
+    const id = nonEmpty(entry.id);
+    if (!surface) {
+      throw new HarnessError(
+        "A plugin surface entry requires a non-empty surface",
+        "ContributionValidationError",
+        400
+      );
+    }
+    if (!id) {
+      throw new HarnessError(
+        "A plugin surface entry requires a non-empty id",
+        "ContributionValidationError",
+        400
+      );
+    }
+    const declaredPluginId = nonEmpty(entry.pluginId);
+    if (
+      options.pluginId &&
+      declaredPluginId &&
+      declaredPluginId !== options.pluginId
+    ) {
+      throw new HarnessError(
+        `Surface "${surface}:${id}" claims pluginId "${declaredPluginId}" but was registered by "${options.pluginId}"`,
+        "ContributionOwnershipError",
+        403
+      );
+    }
+    const owner = options.pluginId ?? declaredPluginId;
+    const normalized = deriveSurface({
+      ...entry,
+      surface,
+      id,
+      ...(owner ? { pluginId: owner } : {}),
+    });
+    const key = surfaceKey(normalized, owner);
+    const existing = this.surfaceEntries.get(key);
+    if (
+      existing &&
+      JSON.stringify(existing.entry) === JSON.stringify(normalized)
+    ) {
+      return () => undefined;
+    }
+    const stored: SurfaceEntry = { entry: normalized, pluginId: normalized.pluginId };
+    this.surfaceEntries.set(key, stored);
+    this.publish(existing ? [] : [key], existing ? [key] : [], []);
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.surfaceEntries.get(key) !== stored) return;
+      this.surfaceEntries.delete(key);
+      this.publish([], [], [key]);
+    };
+  }
+
+  surfaces(pluginId?: string): PluginSurfaceEntry[] {
+    return [...this.surfaceEntries.values()]
+      .filter((stored) => !pluginId || stored.pluginId === pluginId)
+      .map((stored) => stored.entry)
+      .sort((left, right) => {
+        const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
+        const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
+        if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+        if (left.surface !== right.surface) {
+          return left.surface.localeCompare(right.surface);
+        }
+        return left.id.localeCompare(right.id);
+      });
   }
 
   /**
@@ -434,6 +589,7 @@ export class ContributionRegistry {
       ),
       byKind,
       llmProviders: this.llmProviders(),
+      surfaces: this.surfaces(),
     };
   }
 
@@ -470,13 +626,21 @@ export class ContributionRegistry {
    */
   clear(): void {
     const removed = [...this.entries.keys()];
+    const removedSurfaces = [...this.surfaceEntries.keys()];
     const removedProviders = [...this.llmProviderEntries.keys()].map(
       (id) => `llm-provider:${id}`
     );
-    if (!removed.length && !removedProviders.length) return;
+    if (
+      !removed.length &&
+      !removedSurfaces.length &&
+      !removedProviders.length
+    ) {
+      return;
+    }
     this.entries.clear();
+    this.surfaceEntries.clear();
     this.llmProviderEntries.clear();
-    this.publish([...removed, ...removedProviders], [], []);
+    this.publish([...removed, ...removedSurfaces, ...removedProviders], [], []);
   }
 
   /**

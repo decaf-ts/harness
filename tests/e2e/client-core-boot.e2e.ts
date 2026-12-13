@@ -30,10 +30,10 @@ test("built client boots the harness shell with zero console errors", async ({ p
   expect(response?.ok(), `document status ${response?.status()}`).toBe(true);
 
   await expect(page.locator("ngx-harness-root")).toBeVisible();
-  await expect(page.locator("ngx-harness-shell .harness-shell")).toBeVisible();
-  await expect(page.locator("ngx-decaf-dsw-sidebar")).toBeVisible();
+  await expect(page.locator('[data-testid="harness-shell"]')).toBeVisible();
+  await expect(page.locator('[data-testid="context-sidebar"]')).toBeVisible();
   await expect(page.locator("#harness-language-toggle")).toBeVisible();
-  await expect(page.locator(".harness-sessions")).toBeVisible();
+  await expect(page.locator(".harness-context__sessions")).toBeVisible();
 
   // The fixture SSE stream stays open, so `networkidle` never settles; give the
   // deferred session/plugin/catalog work a bounded window to surface errors.

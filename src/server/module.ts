@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { Module, type DynamicModule, type Type } from "@nestjs/common";
+import { Service } from "@decaf-ts/core";
 import {
   DecafCoreModule,
   getModuleFor,
@@ -23,22 +24,49 @@ import { SkillRecord } from "./models/skill-record.model";
 import { Attachment } from "../core/attachment/models";
 import { Task, TaskDependency } from "../core/task/models";
 import { Project } from "../core/project/models";
+import {
+  CredentialBinding,
+  IntegrationBinding,
+} from "../core/scoping/models";
 import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
+import { CommandsController } from "./controllers/commands.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
+import { CredentialsController } from "./controllers/credentials.controller";
+import { IntegrationsController } from "./controllers/integrations.controller";
+import { ScopingController } from "./controllers/scoping.controller";
 import { CostController } from "./controllers/cost.controller";
+import { BudgetController } from "./controllers/budget.controller";
+import { RunnerController } from "./controllers/runners.controller";
 import { AgentController } from "./controllers/agents.controller";
+import { AgenticRunController } from "./controllers/agentic.controller";
+import "../core/agentic/AgenticRunService";
 import { WorkflowController } from "./controllers/workflows.controller";
+import { EvalsController } from "./controllers/evals.controller";
+import { AiController } from "./controllers/ai.controller";
+import {
+  EvalCase,
+  EvalCaseResult,
+  EvalRun,
+  EvalSuite,
+  PromptEvalRun,
+} from "../core/eval/models";
 import {
   Workflow,
   WorkflowRun,
+  WorkflowRunEvent,
   WorkflowVersion,
 } from "../core/workflow/models";
 import {
   AgentProfile,
   AgentProfileVersion,
 } from "../core/studio/models";
+import {
+  AgentHierarchy,
+  AgentHierarchyNode,
+} from "../core/hierarchy/models";
+import { AgentHierarchyController } from "./controllers/hierarchies.controller";
 import { HostController } from "./host/HostController";
 import { HostShellController } from "./host/HostShellController";
 import { HostAccessGuard } from "./host/access";
@@ -51,7 +79,29 @@ import { SseBridgeService } from "./events/sse";
 import { RemoteMethodGuard } from "./auth/remote-method.guard";
 import { SessionsApiService } from "./services/SessionsApiService";
 import { SettingsService } from "./services/SettingsService";
+import { RunnerService } from "./services/RunnerService";
+import { BudgetService } from "./services/BudgetService";
 import { SkillsApiService } from "./services/SkillsApiService";
+import { CommandDispatcherService } from "./services/CommandDispatcherService";
+import { TaskRoutingService } from "../core/task/TaskRoutingService";
+import type { SessionLogService } from "../core/session/SessionLogService";
+import type { CostService } from "../core/cost/CostService";
+
+function tryService<T>(key: string): T | undefined {
+  try {
+    return Service.get<any>(key) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function requireService<T>(key: string, label: string): T {
+  const service = tryService<T>(key);
+  if (!service) {
+    throw new Error(`The ${label} service "${key}" is not registered`);
+  }
+  return service;
+}
 
 /**
  * @description Models exposed through generated REST routes
@@ -70,11 +120,21 @@ export const HARNESS_SERVER_MODELS = [
   Task,
   TaskDependency,
   Project,
+  CredentialBinding,
+  IntegrationBinding,
   AgentProfile,
   AgentProfileVersion,
+  AgentHierarchy,
+  AgentHierarchyNode,
   Workflow,
   WorkflowVersion,
   WorkflowRun,
+  WorkflowRunEvent,
+  EvalSuite,
+  EvalCase,
+  EvalRun,
+  EvalCaseResult,
+  PromptEvalRun,
 ] as const;
 
 /**
@@ -129,11 +189,21 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     WorkspaceFilesController,
     AttachmentController,
     TaskController,
+    CommandsController,
     ProjectController,
     BoardController,
+    CredentialsController,
+    IntegrationsController,
+    ScopingController,
     CostController,
+    BudgetController,
+    RunnerController,
     AgentController,
+    AgenticRunController,
+    AgentHierarchyController,
     WorkflowController,
+    EvalsController,
+    AiController,
     HostController,
     HostShellController,
   ];
@@ -146,21 +216,34 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * @summary Persistence must already be booted and every model (core, server,
  * and plugin) must already be flavoured for `options.flavour`; the generated
  * model module snapshots `Adapter.models(flavour)` at build time. Generated
- * model routes are off by default for the models that must go through service
- * validation (`AgentProfile`, `AgentProfileVersion`, `Workflow`,
- * `WorkflowVersion`, `WorkflowRun`) and for `Attachment`, so clients cannot
- * mass-assign server-owned fields such as `revision`, `contentHash`, `status`,
- * `costByBlock`, or `totalCost`; `options.controllerExposure` can override the
- * defaults, and the `AgentController`/`WorkflowController` REST surfaces carry
- * the validated CRUD. The creator console models (`CreatorRequest`,
- * `CreatorAuditEvent`) are registered for persistence but kept off the
- * generated CRUD surface so requests can only advance through the
- * approval-gated creator pipeline and the audit trail stays append-only. The
- * projection models `AuditEntry` and `InboxItem` are likewise registered for
- * persistence but kept off (exposed as `false`) so their generated CRUD and
- * statement routes are suppressed: rows are written only by
- * {@link AuditProjectionService}/{@link InboxProjectionService} and read only
- * through the `/audit` and `/inbox` controllers.
+ * model routes are off by default for every registered model whose writes must
+ * go through a service invariant or whose reads have a hand-written controller:
+ * `Session`/`SessionEvent` (append-only log), `TaskDependency` (cycle and
+ * dedup validation in `TaskService.setDependencies`), `Project` (unique key,
+ * workspace existence, server timestamps), `Settings`/`SkillRecord` (server
+ * read models with merge/catalog semantics), `Task`, `AgentProfile`,
+ * `AgentProfileVersion`, `AgentHierarchy`, `AgentHierarchyNode`, `Workflow`,
+ * `WorkflowVersion`, `WorkflowRun`, `WorkflowRunEvent`, `EvalSuite`,
+ * `EvalCase`, `EvalRun`, `EvalCaseResult`, `PromptEvalRun`,
+ * `CredentialBinding`, `IntegrationBinding`, and `Attachment`. Clients
+ * therefore cannot mass-assign server-owned fields such as `revision`,
+ * `contentHash`, `status`, `costByBlock`, `totalCost`, the session event
+ * sequence, or the `Task` routing refs (`agentProfileId`, `workflowId`,
+ * `sessionId`, `runId`) that only `TaskRoutingService` may write;
+ * `options.controllerExposure` can override the defaults, and the
+ * hand-written controllers carry the validated CRUD and reads. The creator
+ * console models (`CreatorRequest`, `CreatorAuditEvent`) are registered for
+ * persistence but kept off the generated CRUD surface so requests can only
+ * advance through the approval-gated creator pipeline and the audit trail
+ * stays append-only. The projection models `AuditEntry` and `InboxItem` are
+ * likewise registered for persistence but kept off (exposed as `false`) so
+ * their generated CRUD and statement routes are suppressed: rows are written
+ * only by {@link AuditProjectionService}/{@link InboxProjectionService} and
+ * read only through the `/audit` and `/inbox` controllers. Plugin state models
+ * (`FilesSettings`, `MemoryEntry`, `TerminalInteraction`,
+ * `WorkflowRoleConfiguration`, `WorkflowPreferences`, `WorkflowPotetoMode`)
+ * stay off as well: their bundle services own validation, event append, and
+ * merge-on-update behavior, and each has a hand-written HTTP or tool surface.
  * @param {HarnessServerModuleOptions} options - persistence and surface options.
  * @return {DynamicModule} the harness module.
  * @function createHarnessServerModule
@@ -172,15 +255,38 @@ export function createHarnessServerModule(
   const includeWeb = options.includeWeb !== false;
   const core = DecafCoreModule.forRoot(options.decaf);
   const controllerExposure = {
+    Session: false as const,
+    SessionEvent: false as const,
+    Settings: false as const,
+    SkillRecord: false as const,
+    Task: false as const,
+    TaskDependency: false as const,
+    Project: false as const,
     AgentProfile: false as const,
     AgentProfileVersion: false as const,
+    AgentHierarchy: false as const,
+    AgentHierarchyNode: false as const,
     Workflow: false as const,
     WorkflowVersion: false as const,
     WorkflowRun: false as const,
+    WorkflowRunEvent: false as const,
     CreatorRequest: false as const,
     CreatorAuditEvent: false as const,
     AuditEntry: false as const,
     InboxItem: false as const,
+    FilesSettings: false as const,
+    MemoryEntry: false as const,
+    TerminalInteraction: false as const,
+    WorkflowRoleConfiguration: false as const,
+    WorkflowPreferences: false as const,
+    WorkflowPotetoMode: false as const,
+    EvalSuite: false as const,
+    EvalCase: false as const,
+    EvalRun: false as const,
+    EvalCaseResult: false as const,
+    PromptEvalRun: false as const,
+    CredentialBinding: false as const,
+    IntegrationBinding: false as const,
     ...(options.controllerExposure ?? {}),
     Attachment: false as const,
   };
@@ -201,20 +307,64 @@ export function createHarnessServerModule(
     providers: [
       SessionsApiService,
       SettingsService,
+      {
+        provide: RunnerService,
+        useFactory: (
+          contributions: ContributionRegistry,
+          plugins: PluginLoaderService,
+          settings: SettingsService
+        ) => new RunnerService({ contributions, plugins, settings }),
+        inject: [ContributionRegistry, PluginLoaderService, SettingsService],
+      },
+      {
+        provide: BudgetService,
+        useFactory: (settings: SettingsService) =>
+          new BudgetService({
+            settings,
+            cost: () => tryService<CostService>("harness-cost"),
+          }),
+        inject: [SettingsService],
+      },
       SkillsApiService,
       SseBridgeService,
       RemoteMethodGuard,
       HostAccessGuard,
       PluginLoaderService,
       { provide: ContributionRegistry, useValue: contributions },
+      {
+        provide: TaskRoutingService,
+        useFactory: () =>
+          new TaskRoutingService({
+            tasks: requireService("harness-tasks", "task"),
+            profiles: tryService("harness-agent-profiles"),
+            agentic: tryService("harness-agentic-runs"),
+            workflows: tryService("harness-workflows"),
+            sessions: tryService("harness-session-api"),
+            sessionLog: tryService("harness-sessions"),
+          }),
+      },
+      {
+        provide: CommandDispatcherService,
+        useFactory: (loader: PluginLoaderService) =>
+          new CommandDispatcherService({
+            contributions,
+            loader,
+            sessions: tryService<SessionLogService>("harness-sessions"),
+          }),
+        inject: [PluginLoaderService],
+      },
     ],
     exports: [
       SessionsApiService,
       SettingsService,
+      RunnerService,
+      BudgetService,
       SkillsApiService,
       SseBridgeService,
       PluginLoaderService,
       ContributionRegistry,
+      TaskRoutingService,
+      CommandDispatcherService,
     ],
   };
 }

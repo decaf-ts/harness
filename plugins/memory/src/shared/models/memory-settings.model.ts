@@ -38,6 +38,7 @@ export const MEMORY_SETTINGS_PANEL_ID = "memory.settings";
   id: MEMORY_SETTINGS_PANEL_ID,
   slot: "sidebar",
   title: "Memory",
+  description: "Configure layered memory providers and strategy.",
   order: 45,
   weight: 1,
   width: "md",

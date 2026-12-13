@@ -29,7 +29,8 @@
       "id": "dummy",
       "capabilities": [
         "panels",
-        "controllers"
+        "controllers",
+        "commands"
       ],
       "entry": "./dist/index.js"
     }
@@ -46,7 +47,7 @@
     "plugin",
     "dummy"
   ],
-  "license": "MPL-2.0 OR AGPL-3.0",
+  "license": "AGPL-3.0",
   "engines": {
     "node": ">=20.0.0"
   },

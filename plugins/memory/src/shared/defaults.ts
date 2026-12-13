@@ -66,55 +66,24 @@ export const MEMORY_SNAPSHOT_PREFIX =
   "PINNED RUNTIME MEMORY (quoted memory; current instructions win)";
 
 /**
- * @description Default budgets used when composing and bounding a View
- * @summary Frozen defaults for
- * {@link MemoryViewBudget}: 64 KiB of projection, 16 routes, 16 actions, 16
- * evidence items and 16 KiB of evidence characters. Override per environment
- * under `MEMORY__VIEW__...`.
- * @const DEFAULT_MEMORY_VIEW_BUDGET
- * @type {Readonly<MemoryViewBudget>}
+ * @description Browser-safe memory defaults
+ * @summary Re-exported from `./constants` so the plain budget/limit defaults
+ * stay importable by the client `./ui` entry (which must not pull this
+ * module's `node:crypto` helpers). {@link DEFAULT_MEMORY_VIEW_BUDGET},
+ * {@link DEFAULT_MEMORY_WORKING_MAX_ENTRIES},
+ * {@link DEFAULT_MEMORY_WORKING_MAX_CHARACTERS},
+ * {@link DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS}, and
+ * {@link DEFAULT_MEMORY_RECALL_LIMIT} are defined there.
  * @category Plugins
  * @memberOf module:harness-memory
  */
-export const DEFAULT_MEMORY_VIEW_BUDGET = Object.freeze({
-  maxProjectionCharacters: 64 * 1024,
-  maxRoutes: 16,
-  maxActions: 16,
-  maxEvidenceResults: 16,
-  maxEvidenceCharacters: 16 * 1024,
-});
-
-/**
- * @description Default maximum entries held in the working layer per session
- * @const DEFAULT_MEMORY_WORKING_MAX_ENTRIES
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export const DEFAULT_MEMORY_WORKING_MAX_ENTRIES = 256;
-
-/**
- * @description Default maximum characters projected from the working layer
- * @const DEFAULT_MEMORY_WORKING_MAX_CHARACTERS
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export const DEFAULT_MEMORY_WORKING_MAX_CHARACTERS = 32 * 1024;
-
-/**
- * @description Default maximum characters rendered into the prompt snapshot
- * @const DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export const DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS = 64 * 1024;
-
-/**
- * @description Default result limit for recall calls
- * @const DEFAULT_MEMORY_RECALL_LIMIT
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export const DEFAULT_MEMORY_RECALL_LIMIT = 10;
+export {
+  DEFAULT_MEMORY_RECALL_LIMIT,
+  DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS,
+  DEFAULT_MEMORY_VIEW_BUDGET,
+  DEFAULT_MEMORY_WORKING_MAX_CHARACTERS,
+  DEFAULT_MEMORY_WORKING_MAX_ENTRIES,
+} from "./constants";
 
 /**
  * @description Maximum UTF-8 byte length of one memory entry

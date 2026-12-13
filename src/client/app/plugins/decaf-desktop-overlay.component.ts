@@ -60,7 +60,7 @@ const LAYER_Z_INDEX: Record<string, number> = {
         color: var(--dsw-alias-label-secondary, #6b7280);
       }
       .decaf-contribution__state--error {
-        color: var(--dsw-alias-label-danger, #b91c1c);
+        color: var(--dcf-alias-state-danger-strong);
       }
     `,
   ],

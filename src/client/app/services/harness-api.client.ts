@@ -28,6 +28,90 @@ export interface HarnessSession {
   status: string;
 }
 
+/** Aggregate cost totals returned by `GET /ai/cost/totals`. */
+export interface CostTotals {
+  totalCost: number;
+  currency: string;
+  inputTokens: number;
+  outputTokens: number;
+  calls: number;
+}
+
+export type HarnessBudgetScope = "company" | "project";
+export type HarnessBudgetState = "unset" | "ok" | "warning" | "hard-stop";
+
+/** Per-provider cap usage folded into a `GET /ai/budget` view. */
+export interface HarnessBudgetProviderUsage {
+  provider: string;
+  cap: number | null;
+  spent: number;
+  currency: string;
+  usageRatio: number | null;
+  state: HarnessBudgetState;
+}
+
+/** Effective budget view returned by `GET`/`PUT /ai/budget`. */
+export interface HarnessBudgetView {
+  scope: HarnessBudgetScope;
+  projectId: string | null;
+  limit: number;
+  currency: string;
+  warningThreshold: number;
+  hardStopThreshold: number;
+  providerCaps: Record<string, number>;
+  spent: number;
+  spentCurrency: string;
+  warningAt: number;
+  hardStopAt: number;
+  usageRatio: number;
+  state: HarnessBudgetState;
+  providerUsage: HarnessBudgetProviderUsage[];
+  updatedAt: string | null;
+}
+
+/** Mutable budget fields accepted by `PUT /ai/budget`. */
+export interface HarnessBudgetUpdate {
+  scope?: HarnessBudgetScope;
+  projectId?: string;
+  limit?: number;
+  currency?: string;
+  warningThreshold?: number;
+  hardStopThreshold?: number;
+  providerCaps?: Record<string, number>;
+}
+
+export type HarnessRoutingRole = "primary" | "cheap" | "fallback";
+
+export const HARNESS_ROUTING_ROLES: readonly HarnessRoutingRole[] = [
+  "primary",
+  "cheap",
+  "fallback",
+];
+
+export interface HarnessRoutingRoleSelection {
+  provider?: string;
+  model?: string;
+}
+
+export interface HarnessRoutingPolicy {
+  primary?: HarnessRoutingRoleSelection;
+  cheap?: HarnessRoutingRoleSelection;
+  fallback?: HarnessRoutingRoleSelection;
+}
+
+export interface HarnessRoutingSelection {
+  provider: string;
+  model: string;
+  role: HarnessRoutingRole;
+  reason?: string;
+}
+
+export interface HarnessRoutingPlan {
+  configured: boolean;
+  plan: Partial<Record<HarnessRoutingRole, HarnessRoutingSelection>>;
+  reason?: string;
+}
+
 /** A durable attachment projected for the client (no storage internals). */
 export interface HarnessAttachment {
   id: string;
@@ -71,9 +155,36 @@ export interface HarnessSessionHistoryPage {
   cursor: number;
 }
 
+/** One plugin-contributed slash command as returned by `GET /commands`. */
+export interface HarnessCommandDescriptor {
+  id: string;
+  pluginId?: string;
+  label: string;
+  title: string;
+  description?: string;
+  category?: string;
+  icon?: string;
+  shortcut?: string;
+  handler?: string;
+  enabled: boolean;
+  available: boolean;
+}
+
+/** Result of dispatching a plugin slash command. */
+export interface HarnessCommandDispatchResult {
+  commandId: string;
+  pluginId?: string;
+  result: unknown;
+  durationMs: number;
+  sessionId?: string;
+}
+
 /** One installed plugin as returned by `GET /plugins`. */
 export interface HarnessPluginStatus {
+  /** Package name, for example `@decaf-ts/harness-terminal`. */
   name: string;
+  /** Stable manifest id, for example `terminal`; absent on older servers. */
+  id?: string;
   version: string;
   directory: string;
   bundles: readonly string[];
@@ -86,8 +197,22 @@ export interface HarnessPluginContributionView {
   kind: string;
   id: string;
   label?: string;
+  description?: string;
+  location?: string;
+  type?: string;
   path?: string;
   slot?: string;
+  order?: number;
+}
+
+/** One live contribution in the engine-generated README catalogue. */
+export interface HarnessPluginCatalogueEntry {
+  surface: string;
+  id: string;
+  label: string;
+  description: string;
+  location: string;
+  type: string;
   order?: number;
 }
 
@@ -102,10 +227,14 @@ export interface HarnessPluginDetail {
   capabilities: string[];
   description?: string;
   readme?: string;
+  packageReadme?: string;
+  generatedReadme?: string;
   readmeTruncated: boolean;
   changelog?: string;
   changelogTruncated: boolean;
   contributions: HarnessPluginContributionView[];
+  catalogue: HarnessPluginCatalogueEntry[];
+  catalogueTruncated: boolean;
   versions: Array<{ version: string; current: boolean }>;
   error?: string;
 }
@@ -119,6 +248,7 @@ export interface HarnessContributionCatalog {
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
   llmProviders?: LlmProviderDescriptor[];
+  byKind?: Record<string, readonly unknown[]>;
 }
 
 /** One catalogued skill as returned by `GET /skills`. */
@@ -486,11 +616,53 @@ export function resolveHarnessApiToken(): string | undefined {
 export class HarnessApiClient {
   private readonly http = inject(HttpClient);
   private readonly log = Logging.for("HarnessApiClient");
+  private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
 
   /** List sessions newest first. */
   async listSessions(): Promise<HarnessSession[]> {
     return this.request<HarnessSession[]>("GET", "/sessions");
+  }
+
+  /** Read aggregate cost totals for the usage meter. */
+  async costTotals(sessionId?: string): Promise<CostTotals> {
+    const suffix = sessionId
+      ? `?sessionId=${encodeURIComponent(sessionId)}`
+      : "";
+    return this.request<CostTotals>("GET", `/ai/cost/totals${suffix}`);
+  }
+
+  /** Read the effective budget/cap view for a company or project scope. */
+  async aiBudget(
+    options: { scope?: HarnessBudgetScope; projectId?: string } = {},
+  ): Promise<HarnessBudgetView> {
+    const params = new URLSearchParams();
+    if (options.scope) params.set("scope", options.scope);
+    if (options.projectId) params.set("projectId", options.projectId);
+    const query = params.toString();
+    return this.request<HarnessBudgetView>(
+      "GET",
+      `/ai/budget${query ? `?${query}` : ""}`,
+    );
+  }
+
+  /** Persist a budget/cap update and return the recomputed view. */
+  async updateAiBudget(update: HarnessBudgetUpdate): Promise<HarnessBudgetView> {
+    return this.request<HarnessBudgetView>("PUT", "/ai/budget", update);
+  }
+
+  async routingPlan(): Promise<HarnessRoutingPlan> {
+    return this.request<HarnessRoutingPlan>("GET", "/ai/routing");
+  }
+
+  async setRoutingPolicy(
+    policy: HarnessRoutingPolicy,
+  ): Promise<HarnessRoutingPlan> {
+    return this.request<HarnessRoutingPlan>("PUT", "/ai/routing", { policy });
+  }
+
+  async aiProviders(): Promise<LlmProviderDescriptor[]> {
+    return this.request<LlmProviderDescriptor[]>("GET", "/ai/providers");
   }
 
   /** Create (or return an existing) durable session. */
@@ -533,6 +705,32 @@ export class HarnessApiClient {
     });
   }
 
+  /**
+   * List plugin-contributed slash commands.
+   * @summary `GET /commands` joins the live contribution catalogue with the
+   * handler registry, so a disabled plugin's command is already absent.
+   */
+  async listCommands(): Promise<HarnessCommandDescriptor[]> {
+    return this.request<HarnessCommandDescriptor[]>("GET", "/commands");
+  }
+
+  /** Dispatch one plugin slash command inside a conversation. */
+  async dispatchCommand(
+    id: string,
+    body: {
+      sessionId?: string;
+      taskId?: string;
+      args?: string;
+      timeoutMs?: number;
+    } = {},
+  ): Promise<HarnessCommandDispatchResult> {
+    return this.request<HarnessCommandDispatchResult>(
+      "POST",
+      `/commands/${encodeURIComponent(id)}/dispatch`,
+      body,
+    );
+  }
+
   /** Read a session's durable event history. */
   async history(sessionId: string): Promise<HarnessSessionEvent[]> {
     return this.request<HarnessSessionEvent[]>(
@@ -568,8 +766,61 @@ export class HarnessApiClient {
   }
 
   /** List installed plugins. */
-  async plugins(): Promise<HarnessPluginStatus[]> {
-    return this.request<HarnessPluginStatus[]>("GET", "/plugins");
+  async plugins(
+    options: { quiet?: boolean } = {},
+  ): Promise<HarnessPluginStatus[]> {
+    return this.request<HarnessPluginStatus[]>("GET", "/plugins", undefined, options);
+  }
+
+  /**
+   * Read the installed plugin statuses, sharing one in-flight request.
+   *
+   * Optional-plugin surfaces probe this before calling their own routes so a
+   * disabled plugin never produces an orphan request (D-P6-A/B). The cache only
+   * spans the in-flight request (concurrent page probes share it) and clears as
+   * soon as it settles, so a later navigation sees enable/disable changes.
+   */
+  async pluginStatuses(): Promise<HarnessPluginStatus[]> {
+    if (!this.pluginStatusesPromise) {
+      const pending = this.plugins({ quiet: true });
+      this.pluginStatusesPromise = pending;
+      const clear = (): void => {
+        if (this.pluginStatusesPromise === pending) {
+          this.pluginStatusesPromise = null;
+        }
+      };
+      pending.then(clear, clear);
+    }
+    return this.pluginStatusesPromise;
+  }
+
+  /**
+   * Whether the plugin identified by `id` is installed, enabled, and healthy.
+   *
+   * Matches the stable manifest id (`terminal`, `files`) as well as the package
+   * name suffix (`@decaf-ts/harness-terminal`) so both server shapes work. A
+   * failed status read resolves to `false`: callers gate *optional* surfaces,
+   * and skipping an optional feature is the safe outcome.
+   */
+  async isPluginEnabled(id: string): Promise<boolean> {
+    try {
+      const statuses = await this.pluginStatuses();
+      return statuses.some((status) => this.pluginStatusMatches(status, id));
+    } catch (error) {
+      this.log.debug(
+        `Plugin availability for "${id}" is unknown: ${asError(error).message}`,
+      );
+      return false;
+    }
+  }
+
+  private pluginStatusMatches(status: HarnessPluginStatus, id: string): boolean {
+    if (!status.enabled || status.error) return false;
+    return [status.id, status.name].some(
+      (token): token is string =>
+        typeof token === "string" &&
+        (token === id || token.endsWith(`/${id}`) || token.endsWith(`-${id}`)),
+    );
   }
 
   /** Read one plugin's README, contribution map, and metadata. */
@@ -711,9 +962,22 @@ export class HarnessApiClient {
     return this.request<HarnessWorkflowPreferences>("GET", "/workflow/settings");
   }
 
-  /** Read the with-ai unlock state. Never contains key material. */
-  async creatorStatus(): Promise<HarnessCreatorStatus> {
-    return this.request<HarnessCreatorStatus>("GET", "/creator/status");
+  /**
+   * Read the with-ai unlock state. Never contains key material.
+   *
+   * The route belongs to the optional creator plugin, so callers that probe
+   * status while the plugin may be disabled can pass `quiet` to keep the
+   * expected 404 out of the application log.
+   */
+  async creatorStatus(
+    options: { quiet?: boolean } = {},
+  ): Promise<HarnessCreatorStatus> {
+    return this.request<HarnessCreatorStatus>(
+      "GET",
+      "/creator/status",
+      undefined,
+      options,
+    );
   }
 
   /**
@@ -929,7 +1193,11 @@ export class HarnessApiClient {
   /** List the pending terminal interactions, optionally for one session. */
   async terminalInteractions(sessionId?: string): Promise<TerminalInteractionSnapshot[]> {
     const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
-    return this.request<TerminalInteractionSnapshot[]>("GET", `/terminal/interactions${query}`);
+    const response = await this.request<TerminalInteractionSnapshot[]>(
+      "GET",
+      `/terminal/interactions${query}`,
+    );
+    return Array.isArray(response) ? response : [];
   }
 
   /** Read one terminal interaction snapshot. */

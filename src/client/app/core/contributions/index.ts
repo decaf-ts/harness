@@ -1,5 +1,4 @@
 /**
- * @module module:client/core/contributions
  * @description Barrel for the harness client contribution catalog.
  * @summary Re-exports the catalog, its contracts and theme-isolation helper.
  *

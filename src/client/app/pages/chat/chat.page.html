@@ -53,7 +53,22 @@
           [showKnowledgeBase]="false"
           headerTitleKey="harness.chat.title"
           headerTitleFallback="Decaf Harness"
-        />
+        >
+          @if (decisions().length || planSteps().length) {
+            <div agentChatTrailing class="harness-chat-page__trailing">
+              @if (decisions().length) {
+                <ngx-decaf-harness-decisions
+                  [decisions]="decisions()"
+                  (choose)="answerDecision($event)"
+                  (discuss)="discussDecision($event)"
+                />
+              }
+              @if (planSteps().length) {
+                <ngx-decaf-harness-plan-table [steps]="planSteps()" />
+              }
+            </div>
+          }
+        </ngx-decaf-agent-chat>
       }
     </div>
   </div>
@@ -72,6 +87,73 @@
     [sessionId]="sessionId()"
   />
 
+  @if (commandResults().length) {
+    <section
+      class="harness-chat-page__command-results"
+      data-testid="chat-command-results"
+      [attr.aria-label]="'harness.composer.commands.results' | translate"
+      [attr.aria-busy]="commandBusy()"
+    >
+      @for (result of commandResults(); track result.at) {
+        <article
+          class="harness-chat-page__command-result"
+          [attr.data-status]="result.status"
+          [attr.data-testid]="'chat-command-result-' + result.name"
+        >
+          <header class="harness-chat-page__command-result-head">
+            <span class="harness-chat-page__command-result-name">/{{ result.name }}</span>
+            @if (result.pluginId) {
+              <span class="harness-chat-page__command-result-plugin">{{ result.pluginId }}</span>
+            }
+            <span class="harness-chat-page__command-result-meta">
+              {{ result.durationMs }} ms
+            </span>
+          </header>
+          <pre class="harness-chat-page__command-result-body">{{ result.result }}</pre>
+        </article>
+      }
+    </section>
+  }
+
+  @if (commandError()) {
+    <p class="harness-chat-page__command-error" role="alert" data-testid="chat-command-error">
+      {{ commandError() }}
+    </p>
+  }
+
+  @if (slashOpen()) {
+    <div class="harness-chat-page__slash" data-testid="chat-slash-palette">
+      <ngx-decaf-chat-slash-commands
+        [commands]="slashCommands()"
+        [query]="slashQuery() ?? ''"
+        [open]="true"
+        (select)="onSlashSelect($event)"
+        (close)="closeSlash()"
+      />
+      @if (!pluginCommandCount()) {
+        <p class="harness-chat-page__slash-note" role="status" data-testid="chat-slash-no-plugins">
+          {{ "harness.composer.commands.noPlugins" | translate }}
+        </p>
+      }
+    </div>
+  }
+
+  @if (sessionModel() || sessionCost()) {
+    <div class="harness-chat-page__composer-meta" data-testid="chat-composer-meta">
+      @if (sessionModel()) {
+        <span class="harness-chat-page__meta-chip" data-testid="chat-composer-model">
+          {{ sessionModel() }}
+        </span>
+      }
+      @if (sessionCost(); as cost) {
+        <span class="harness-chat-page__meta-chip" data-testid="chat-composer-session-cost">
+          {{ "harness.chat.composer.sessionCost" | translate }}
+          <b>{{ cost.totalCost | currency: cost.currency }}</b>
+        </span>
+      }
+    </div>
+  }
+
   @if (filesSurface() === true) {
     <div
       class="harness-chat-page__composer harness-chat-page__composer--files"
@@ -89,6 +171,7 @@
           (valueChange)="chat()?.onDraftInput($event)"
           (send)="send($event)"
           (stop)="stop()"
+          (slashQuery)="onSlashQuery($event)"
         />
         <div class="harness-composer__tools">
           <ngx-harness-composer-attachments
@@ -112,7 +195,7 @@
       (valueChange)="chat()?.onDraftInput($event)"
       (send)="send($event)"
       (stop)="stop()"
-      (slashQuery)="chat()?.onSlashQuery($event)"
+      (slashQuery)="onSlashQuery($event)"
     >
       <ngx-decaf-chat-attachment-input
         dswComposerTools

@@ -17,6 +17,7 @@ function fenceSectionLabel(): string {
   id: GENUI_SETTINGS_PANEL_ID,
   slot: "sidebar",
   title: "GenUI",
+  description: "Configure generative UI rendering and validation.",
   order: 50,
   weight: 1,
   width: "md",

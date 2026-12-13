@@ -59,7 +59,7 @@
     "check:deps": "node ./bin/check-decaf-packages.cjs",
     "prestart": "npm run check:deps",
     "start": "concurrently -k -n api,web \"HARNESS__CORS__ORIGINS=${HARNESS__CORS__ORIGINS:-http://127.0.0.1:4210,http://localhost:4210} node --env-file-if-exists=.env.local bin/harness.cjs web\" \"cd src/client && ng serve\"",
-    "build:plugins": "npm --workspace @decaf-ts/harness-plugin-sdk run build && npm --workspace @decaf-ts/harness-terminal run build && npm --workspace @decaf-ts/harness-workflow run build && npm --workspace @decaf-ts/harness-files run build && npm --workspace @decaf-ts/harness-genui run build && npm --workspace @decaf-ts/harness-memory run build && npm --workspace @decaf-ts/harness-modlens run build && npm --workspace @decaf-ts/harness-creator run build && npm --workspace @decaf-ts/harness-dummy run build && npm --workspace @decaf-ts/harness-board run build && npm --workspace @decaf-ts/harness-board-jira run build && npm --workspace @decaf-ts/harness-board-github run build && npm --workspace @decaf-ts/harness-projects run build && npm --workspace @decaf-ts/harness-workspaces run build && npm --workspace @decaf-ts/harness-providers run build && npm --workspace @decaf-ts/harness-runners run build && npm --workspace @decaf-ts/harness-cost run build && npm --workspace @decaf-ts/harness-office run build && npm --workspace @decaf-ts/harness-studio-agents run build && npm --workspace @decaf-ts/harness-studio-workflows run build && npm --workspace @decaf-ts/harness-extensions-marketplace run build && npm --workspace @decaf-ts/harness-inbox run build && npm --workspace @decaf-ts/harness-audit run build",
+    "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/files plugins/gen-ui plugins/inbox plugins/memory plugins/modlens plugins/office plugins/projects plugins/providers plugins/runners plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/workflow plugins/workspaces; do npm --prefix \"$d\" run build || exit 1; done",
     "build": "build-scripts --dev",
     "build:prod": "npm run build:plugins && build-scripts --prod",
     "cli": "node ./bin/harness.cjs",
@@ -129,7 +129,7 @@
     "ts"
   ],
   "author": "Tiago Venceslau",
-  "license": "MPL-2.0",
+  "license": "AGPL-3.0",
   "bugs": {
     "url": "https://github.com/decaf-ts/harness/issues"
   },
@@ -151,7 +151,29 @@
     "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/for-angular": "^1.4.0",
     "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness-audit": "^0.1.0",
+    "@decaf-ts/harness-board": "^0.2.1",
+    "@decaf-ts/harness-board-github": "^0.2.1",
+    "@decaf-ts/harness-board-jira": "^0.2.1",
+    "@decaf-ts/harness-cost": "^0.2.1",
+    "@decaf-ts/harness-creator": "^0.3.0",
+    "@decaf-ts/harness-dummy": "^0.2.1",
+    "@decaf-ts/harness-extensions-marketplace": "^0.2.1",
+    "@decaf-ts/harness-files": "^0.1.0",
+    "@decaf-ts/harness-genui": "^0.1.0",
+    "@decaf-ts/harness-inbox": "^0.2.1",
+    "@decaf-ts/harness-memory": "^0.1.0",
+    "@decaf-ts/harness-modlens": "^0.1.0",
+    "@decaf-ts/harness-office": "^0.1.0",
     "@decaf-ts/harness-plugin-sdk": "^0.3.0",
+    "@decaf-ts/harness-projects": "^0.2.1",
+    "@decaf-ts/harness-providers": "^0.2.1",
+    "@decaf-ts/harness-runners": "^0.2.1",
+    "@decaf-ts/harness-studio-agents": "^0.2.1",
+    "@decaf-ts/harness-studio-workflows": "^0.2.1",
+    "@decaf-ts/harness-terminal": "^0.1.0",
+    "@decaf-ts/harness-workflow": "^0.2.0",
+    "@decaf-ts/harness-workspaces": "^0.2.1",
     "@decaf-ts/injectable-decorators": "^1.23.0",
     "@decaf-ts/integrations": "^1.6.0",
     "@decaf-ts/logging": "^1.0.0",
@@ -232,9 +254,5 @@
       "minimatch": "^11.0.10"
     },
     "typescript": "$typescript"
-  },
-  "workspaces": [
-    "harness-plugin-sdk",
-    "plugins/*"
-  ]
+  }
 }

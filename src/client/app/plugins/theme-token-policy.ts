@@ -11,7 +11,6 @@
  * `:root[data-harness-plugin-theme="<themeId>"]`. Plugin-private tokens keep
  * the `--ds-plugin-<id>-*` namespace and may be declared on plugin-owned DOM
  * (`[data-plugin-id="<id>"]`). Every other custom property is rejected.
- * @module app/plugins/theme-token-policy
  * @category Client
  */
 

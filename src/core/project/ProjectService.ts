@@ -9,6 +9,7 @@ import {
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../errors";
 import { TaskError } from "../task/errors";
+import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import {
   Project,
   type CreateProjectRequest,
@@ -137,13 +138,15 @@ export class ProjectService extends Service {
     }
     const key = text(request.key, "key", 40).toUpperCase();
     await this.assertKeyFree(key, undefined, ...args);
+    const workspaceId = optionalText(request.workspaceId, "workspaceId", 120);
+    if (workspaceId) await this.assertWorkspace(workspaceId, ...args);
     const now = Date.now();
     const row = new Project({
       id: randomUUID(),
       name: text(request.name, "name", 160),
       key,
       description: optionalText(request.description, "description", 5000),
-      workspaceId: optionalText(request.workspaceId, "workspaceId", 120),
+      workspaceId,
       defaultBranch: optionalText(request.defaultBranch, "defaultBranch", 240),
       visibility: visibility(request.visibility),
       createdAt: now,
@@ -168,6 +171,13 @@ export class ProjectService extends Service {
     const key =
       patch.key === undefined ? current.key : text(patch.key, "key", 40).toUpperCase();
     if (key !== current.key) await this.assertKeyFree(key, current.id, ...args);
+    const workspaceId =
+      patch.workspaceId === undefined
+        ? current.workspaceId
+        : optionalText(patch.workspaceId, "workspaceId", 120);
+    if (workspaceId && workspaceId !== current.workspaceId) {
+      await this.assertWorkspace(workspaceId, ...args);
+    }
     const next = new Project({
       ...current,
       name:
@@ -179,10 +189,7 @@ export class ProjectService extends Service {
         patch.description === undefined
           ? current.description
           : optionalText(patch.description, "description", 5000),
-      workspaceId:
-        patch.workspaceId === undefined
-          ? current.workspaceId
-          : optionalText(patch.workspaceId, "workspaceId", 120),
+      workspaceId,
       defaultBranch:
         patch.defaultBranch === undefined
           ? current.defaultBranch
@@ -194,6 +201,117 @@ export class ProjectService extends Service {
       updatedAt: Date.now(),
     });
     return this.view(await this.repo().update(next, ...args));
+  }
+
+  /**
+   * @description Assign (or reassign) the project's workspace.
+   * @summary Validates that the workspace exists. When the project already has
+   * a different workspace the assignment fails with a 409 conflict unless
+   * `reassign` is true, so a stray call cannot silently move a project.
+   * @param {string} id - project id.
+   * @param {string} workspaceId - target workspace id.
+   * @param {object} [options] - assignment options.
+   * @param {boolean} [options.reassign] - allow moving an already-assigned project.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the updated project.
+   * @throws {TaskError} with 404 when the workspace does not exist; with 409
+   * when the project is already assigned and `reassign` is not `true`.
+   */
+  async assignWorkspace(
+    id: string,
+    workspaceId: string,
+    options: { reassign?: boolean } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    const current = await this.row(id, ...args);
+    const target = text(workspaceId, "workspaceId", 120);
+    if (current.workspaceId === target) return this.view(current);
+    if (current.workspaceId && !options?.reassign) {
+      throw new TaskError(
+        `Project "${current.name}" is already assigned to workspace "${current.workspaceId}"; pass reassign=true to move it`,
+        409
+      );
+    }
+    await this.assertWorkspace(target, ...args);
+    const next = new Project({
+      ...current,
+      workspaceId: target,
+      updatedAt: Date.now(),
+    });
+    return this.view(await this.repo().update(next, ...args));
+  }
+
+  /**
+   * @description Clear the project's workspace assignment.
+   * @summary Persists the cleared assignment through a repository override
+   * (`override({ mergeForUpdate: false })`), so the merge is disabled at the
+   * repository level and `workspaceId` is durably removed rather than merged
+   * back from the stored row. Re-running it on an unassigned project is a no-op.
+   * @param {string} id - project id.
+   * @param {string} [expectedWorkspaceId] - only clear when the project is
+   * currently assigned to this workspace.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the updated project.
+   * @throws {TaskError} with 404 when the project does not exist; with 409 when
+   * `expectedWorkspaceId` does not match the current assignment.
+   */
+  async clearWorkspace(
+    id: string,
+    expectedWorkspaceId?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    const current = await this.row(id, ...args);
+    if (!current.workspaceId) return this.view(current);
+    if (expectedWorkspaceId && current.workspaceId !== expectedWorkspaceId) {
+      throw new TaskError(
+        `Project "${current.name}" is assigned to workspace "${current.workspaceId}", not "${expectedWorkspaceId}"`,
+        409
+      );
+    }
+    const next = new Project({
+      ...current,
+      workspaceId: undefined,
+      updatedAt: Date.now(),
+    });
+    const repository = this.repo().repo.override({ mergeForUpdate: false });
+    return this.view(await repository.update(next, ...args));
+  }
+
+  /**
+   * @description Reverse lookup: projects assigned to one workspace.
+   * @param {string} workspaceId - workspace id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView[]>} projects assigned to the workspace.
+   * @throws {TaskError} with 404 when the workspace does not exist.
+   */
+  async listByWorkspace(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView[]> {
+    const target = text(workspaceId, "workspaceId", 120);
+    await this.assertWorkspace(target, ...args);
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    return rows
+      .filter((row) => row.workspaceId === target)
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((row) => this.view(row));
+  }
+
+  private workspaces(): WorkspaceRegistry {
+    return Service.get<WorkspaceRegistry>("harness-workspace-registry");
+  }
+
+  private async assertWorkspace(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const workspace = await this.workspaces().get(workspaceId, ...args);
+    if (!workspace) {
+      throw new TaskError(
+        `Workspace "${workspaceId}" was not found`,
+        404
+      );
+    }
   }
 
   private async assertKeyFree(

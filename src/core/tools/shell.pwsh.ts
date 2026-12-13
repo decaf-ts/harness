@@ -3,7 +3,6 @@
  * single-quote escaping, and the persistent-command wrapper. Mirrors the
  * upstream `pwsh-local` resolution order and the `tool-pwsh-persistent`
  * wrapper semantics while staying dependency-free for testing.
- * @module shell/pwsh
  */
 import { lstatSync } from "node:fs";
 import { win32 } from "node:path";

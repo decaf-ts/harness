@@ -4,6 +4,20 @@ import { Logging } from "@decaf-ts/logging";
 import { HarnessError } from "../../../core/errors";
 import { asError } from "../utils/errors";
 import { HarnessApiClient } from "../services/harness-api.client";
+import { RuntimeFeaturePanelComponent } from "./runtime-feature-panel.component";
+
+/**
+ * @description Built-in component names any runtime plugin may render.
+ * @summary A creator-scaffolded plugin is generated after the client build, so
+ * it cannot ship its own Angular module. The panel it contributes names one of
+ * these host components instead; the host resolves it by name and forwards the
+ * panel's `props` as inputs.
+ * @const BUILTIN_PLUGIN_COMPONENTS
+ * @category Client
+ */
+const BUILTIN_PLUGIN_COMPONENTS: Record<string, PluginComponentConstructor> = {
+  HarnessRuntimeFeaturePanel: RuntimeFeaturePanelComponent,
+};
 
 /** A plugin client entry module: decorated classes exported by name. */
 export type PluginUiModule = Record<string, unknown>;
@@ -226,7 +240,7 @@ export class PluginUiModuleLoader {
     if (!pluginId || !name) return undefined;
     const module =
       this.staticModules.get(pluginId) ?? this.modules.get(pluginId)?.module;
-    if (!module) return undefined;
+    if (!module) return BUILTIN_PLUGIN_COMPONENTS[name];
     const direct = module[name];
     if (typeof direct === "function") {
       return direct as PluginComponentConstructor;
@@ -252,7 +266,7 @@ export class PluginUiModuleLoader {
         }
       }
     }
-    return undefined;
+    return BUILTIN_PLUGIN_COMPONENTS[name];
   }
 
   /**

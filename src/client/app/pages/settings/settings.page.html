@@ -282,6 +282,21 @@
           </div>
         </section>
 
+        @for (section of settingsSections(); track section.contribution.kind + ":" + (section.contribution.pluginId ?? "local") + ":" + section.contribution.id) {
+          <section
+            class="harness-settings-page__section"
+            data-testid="settings-contribution"
+            [attr.data-contribution-id]="section.contribution.id"
+            [attr.data-plugin-id]="section.contribution.pluginId ?? ''"
+            [attr.aria-label]="(section.contribution.title ?? section.contribution.id) | translate"
+          >
+            <decaf-contribution
+              [contribution]="section.contribution"
+              [component]="section.component"
+            />
+          </section>
+        }
+
         <footer class="harness-settings-page__actions">
           <p
             class="harness-settings-page__save-state"

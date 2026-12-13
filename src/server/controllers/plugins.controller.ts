@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import { Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
+import { readFile, realpath } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
@@ -81,22 +83,89 @@ export class PluginsController {
   }
 
   /**
-   * @description Serve an empty client UI entry module for plugins without a bundle
+   * @description Serve a plugin's declared client UI entry module
    * @summary The client probes `/plugins/:id/ui/index.js` for every plugin that
-   * owns a contribution. Most plugins render through the model/rendering plane
-   * and ship no client bundle, so a missing route produced a 404 on every load.
-   * Returning an empty ES module keeps the best-effort dynamic import
-   * successful and leaves the build-time contribution plane untouched.
+   * owns a contribution and resolves the catalog's `component` name from the
+   * resulting module namespace. When the installed, enabled plugin declares a
+   * `./ui` export in its `package.json`, that built module is served so its
+   * `@panel`/`@page` classes are actually exported. Plugins that ship no client
+   * bundle keep the successful empty-module probe (`export {}`), so the
+   * best-effort dynamic import still settles and the build-time contribution
+   * plane stays untouched.
+   * @param {string} id - the plugin package name or manifest id.
    * @param {any} res - the raw HTTP response.
-   * @return {void}
+   * @return {Promise<void>}
    * @method
    * @memberOf PluginsController
    */
   @Get(":id/ui/index.js")
-  uiModule(@Res() res: any): void {
+  async uiModule(@Param("id") id: string, @Res() res: any): Promise<void> {
     res.setHeader("content-type", "text/javascript; charset=utf-8");
     res.setHeader("cache-control", "no-cache");
+    try {
+      const statuses = await this.loader.status(this.context);
+      const match = statuses.find(
+        (entry) => entry.id === id || entry.name === id
+      );
+      if (match?.enabled) {
+        const entry = await resolvePluginUiEntry(match.directory);
+        if (entry) {
+          res.status(200).send(await readFile(entry));
+          return;
+        }
+      }
+    } catch {
+      // A missing or malformed package manifest falls back to the empty module.
+    }
     res.status(200).send("export {};\n");
+  }
+
+  /**
+   * @description Serve a plugin theme stylesheet
+   * @summary Resolves a `theme` contribution reference (`./theme/<file>`) from
+   * the installed plugin package. The path is confined to the package's
+   * `theme/` directory with a realpath containment check, so a traversal
+   * attempt cannot read outside the plugin. A missing plugin, file, or theme
+   * directory returns `404`; only `text/css` is served.
+   * @param {string} id - the plugin package name or manifest id.
+   * @param {string} file - the stylesheet filename within `theme/`.
+   * @param {any} res - the raw HTTP response.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf PluginsController
+   */
+  @Get(":id/theme/:file")
+  async theme(
+    @Param("id") id: string,
+    @Param("file") file: string,
+    @Res() res: any
+  ): Promise<void> {
+    try {
+      const statuses = await this.loader.status(this.context);
+      const match = statuses.find(
+        (entry) => entry.id === id || entry.name === id
+      );
+      if (!match) {
+        res.status(404).end();
+        return;
+      }
+      if (!match.enabled) {
+        res.status(404).end();
+        return;
+      }
+      const root = await realpath(join(match.directory, "theme"));
+      const target = await realpath(join(root, file));
+      if (target !== root && !target.startsWith(`${root}${sep}`)) {
+        res.status(404).end();
+        return;
+      }
+      const body = await readFile(target);
+      res.setHeader("content-type", "text/css; charset=utf-8");
+      res.setHeader("cache-control", "no-cache");
+      res.status(200).send(body);
+    } catch {
+      res.status(404).end();
+    }
   }
 
   /**
@@ -121,5 +190,60 @@ export class PluginsController {
   @Post(":id/disable")
   disable(@Param("id") id: string): Promise<PluginStatus> {
     return this.loader.setEnabled(id, false, this.context);
+  }
+}
+
+/**
+ * @description Picks the runtime target from a package `exports` condition
+ * @summary Walks the `import`/`browser`/`default`/`require` conditions in order
+ * and ignores declaration-only (`types`) conditions, so a `./ui` export that is
+ * `{ import: { types, default } }` resolves to the emitted JavaScript module
+ * rather than its `.d.mts` file.
+ * @param {unknown} value - an `exports` entry or condition object.
+ * @return {string | undefined} the first runtime path, when present.
+ * @function pickUiExportTarget
+ * @category Server
+ */
+function pickUiExportTarget(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  for (const key of ["import", "browser", "default", "require"]) {
+    const candidate = pickUiExportTarget(record[key]);
+    if (candidate) return candidate;
+  }
+  return undefined;
+}
+
+/**
+ * @description Resolves an installed plugin's built `./ui` entry file
+ * @summary Reads the plugin package's `package.json`, follows the `./ui`
+ * runtime export condition, and confines the resolved file to the plugin
+ * directory. Returns `undefined` when the package has no `./ui` export, the
+ * manifest is unreadable, or the resolved path escapes the package.
+ * @param {string} directory - the installed plugin package root.
+ * @return {Promise<string | undefined>} the absolute `./ui` entry path, if any.
+ * @function resolvePluginUiEntry
+ * @category Server
+ */
+async function resolvePluginUiEntry(
+  directory: string
+): Promise<string | undefined> {
+  let manifest: { exports?: Record<string, unknown> } | undefined;
+  try {
+    manifest = JSON.parse(
+      await readFile(join(directory, "package.json"), "utf8")
+    );
+  } catch {
+    return undefined;
+  }
+  const target = pickUiExportTarget(manifest?.exports?.["./ui"]);
+  if (!target) return undefined;
+  try {
+    const root = await realpath(directory);
+    const resolved = await realpath(join(root, target));
+    return resolved.startsWith(`${root}${sep}`) ? resolved : undefined;
+  } catch {
+    return undefined;
   }
 }

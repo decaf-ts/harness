@@ -114,9 +114,9 @@ describe("AgentProfileService contract over a RAM adapter", () => {
   });
 
   it("refuses to publish a profile missing required fields", async () => {
-    const created = await unit.agents.create(
-      createRequest({ persona: "   ", model: "" })
-    );
+    // The create guard now defaults/requires a model, so keep a valid model and
+    // exercise the remaining publish-time requirement (a non-blank persona).
+    const created = await unit.agents.create(createRequest({ persona: "   " }));
     await expect(unit.agents.publish(created.id)).rejects.toBeInstanceOf(
       AgentProfileValidationError
     );

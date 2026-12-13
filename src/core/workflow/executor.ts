@@ -19,6 +19,14 @@ import {
 } from "./types";
 import { validateWorkflowDocument } from "./validation";
 import { WorkflowRunError, WorkflowValidationError } from "./errors";
+import {
+  WORKFLOW_BLOCK_END_EVENT,
+  WORKFLOW_BLOCK_START_EVENT,
+  WORKFLOW_CANCEL_EVENT,
+  WORKFLOW_CHUNK_EVENT,
+  WORKFLOW_GATE_EVENT,
+  WORKFLOW_NOTIFY_EVENT,
+} from "./events";
 
 /**
  * @description Shape of a recorded cost row consumed by the executor.
@@ -133,6 +141,13 @@ export interface WorkflowExecutorOptions {
    */
   approvals?: Record<string, string>;
   prior?: WorkflowRunState;
+  /**
+   * @description Abort signal for cooperative cancellation.
+   * @summary Checked before every block and passed to LLM calls via
+   * {@link LlmRequest.signal}, so an aborted run stops promptly and returns a
+   * `cancelled` result instead of a failure.
+   */
+  signal?: AbortSignal;
 }
 
 /**
@@ -177,6 +192,23 @@ const DEFAULT_GATE_OPTIONS = ["approve", "reject"] as const;
 
 function nowOf(): number {
   return Date.now();
+}
+
+/**
+ * @description Extract a human-readable cancellation reason from an abort signal.
+ * @param {AbortSignal} [signal] - the run's abort signal.
+ * @returns {string | undefined} the reason text when the signal carries one.
+ * @function cancellationReason
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+function cancellationReason(signal?: AbortSignal): string | undefined {
+  const reason = signal?.reason;
+  if (typeof reason === "string" && reason.trim().length) return reason;
+  if (reason instanceof Error && reason.message.trim().length) {
+    return reason.message;
+  }
+  return undefined;
 }
 
 function gateOptions(node: WorkflowBlock): string[] {
@@ -369,6 +401,10 @@ function messageText(content: unknown): string {
  * Human gates are fail-closed: a decision must be one of the gate's configured
  * `options` (or the default `approve`/`reject`) and must be an explicit approve
  * token; any other decision marks the run `blocked` rather than advancing it.
+ * Cancellation is cooperative: an aborted `options.signal` stops the loop before
+ * the next block, is forwarded to in-flight LLM calls via `LlmRequest.signal`,
+ * and yields a `cancelled` result (with the abort reason reported in `error`)
+ * instead of a `failed` one.
  * Template interpolation and condition resolution are prototype-safe, so
  * `__proto__`, `constructor`, and `prototype` path segments never resolve.
  * @param {WorkflowDocument} document - the document to execute.
@@ -429,10 +465,15 @@ export async function executeWorkflow(
   let pendingNodeId: string | undefined;
   let pendingOptions: string[] | undefined;
   let runError: string | undefined;
+  let cancelled = false;
 
   const entry = validation.entry;
 
   for (const nodeId of validation.order) {
+    if (options.signal?.aborted) {
+      cancelled = true;
+      break;
+    }
     const node = byId.get(nodeId);
     if (!node) continue;
     const previous = results[nodeId];
@@ -445,7 +486,7 @@ export async function executeWorkflow(
       if (previous.status === "awaiting_human" && !approvals[nodeId]) {
         pendingNodeId = nodeId;
         pendingOptions = gateOptions(node);
-        emit("workflow/gate", {
+        emit(WORKFLOW_GATE_EVENT, {
           nodeId,
           options: gateOptions(node),
         });
@@ -478,7 +519,7 @@ export async function executeWorkflow(
     }
 
     const startedAt = nowOf();
-    emit("workflow/block-start", { nodeId, kind: node.kind });
+    emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind: node.kind });
     const cost = emptyCost();
     let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
@@ -526,7 +567,7 @@ export async function executeWorkflow(
         output = lastOutput ?? input;
       } else if (kind === "notify") {
         output = interpolate(node.message ?? "{{last}}", variables, input, lastOutput);
-        emit("workflow/notify", { nodeId, message: output });
+        emit(WORKFLOW_NOTIFY_EVENT, { nodeId, message: output });
       } else if (kind === "human") {
         const decision = approvals[nodeId];
         if (!decision) {
@@ -538,7 +579,7 @@ export async function executeWorkflow(
           };
           pendingNodeId = nodeId;
           pendingOptions = gateOptions(node);
-          emit("workflow/gate", {
+          emit(WORKFLOW_GATE_EVENT, {
             nodeId,
             options: pendingOptions,
           });
@@ -554,7 +595,7 @@ export async function executeWorkflow(
             startedAt,
             endedAt: nowOf(),
           };
-          emit("workflow/block-end", {
+          emit(WORKFLOW_BLOCK_END_EVENT, {
             nodeId,
             status: "blocked",
           });
@@ -586,10 +627,14 @@ export async function executeWorkflow(
         if (options.llm) {
           let streamed = "";
           const onChunk: LlmChunkHandler = (chunk) => {
-            if (chunk.type === "text-delta") streamed += chunk.text;
+            if (chunk.type === "text-delta") {
+              streamed += chunk.text;
+              emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
+            }
           };
           const request: LlmRequest = {
             model,
+            ...(options.signal ? { signal: options.signal } : {}),
             messages: [
               ...(systemPrompt
                 ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
@@ -652,13 +697,33 @@ export async function executeWorkflow(
       } else {
         for (const edge of outgoingForNode) taken.add(edgeKey(edge));
       }
-      emit("workflow/block-end", {
+      emit(WORKFLOW_BLOCK_END_EVENT, {
         nodeId,
         status: "succeeded",
         kind: node.kind,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (options.signal?.aborted) {
+        cancelled = true;
+        results[nodeId] = {
+          nodeId,
+          kind: node.kind as BlockKind,
+          status: "failed",
+          error: "Workflow cancelled",
+          startedAt,
+          endedAt: nowOf(),
+          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        };
+        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        emit(WORKFLOW_BLOCK_END_EVENT, {
+          nodeId,
+          status: "cancelled",
+          kind: node.kind,
+          error: "Workflow cancelled",
+        });
+        break;
+      }
       results[nodeId] = {
         nodeId,
         kind: node.kind as BlockKind,
@@ -670,7 +735,7 @@ export async function executeWorkflow(
       };
       if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
       runError = message;
-      emit("workflow/block-end", {
+      emit(WORKFLOW_BLOCK_END_EVENT, {
         nodeId,
         status: "failed",
         error: message,
@@ -679,9 +744,17 @@ export async function executeWorkflow(
     }
   }
 
+  const cancelReason = cancelled ? cancellationReason(options.signal) : undefined;
+  if (cancelled) {
+    emit(WORKFLOW_CANCEL_EVENT, {
+      ...(cancelReason ? { reason: cancelReason } : {}),
+    });
+  }
+
   const resultList = Object.values(results);
   let status: WorkflowRunStatus = "succeeded";
-  if (pendingNodeId) status = "awaiting_human";
+  if (cancelled) status = "cancelled";
+  else if (pendingNodeId) status = "awaiting_human";
   else if (resultList.some((entry) => entry.status === "blocked")) status = "blocked";
   else if (resultList.some((entry) => entry.status === "failed")) status = "failed";
   else if (runError) status = "failed";
@@ -705,7 +778,11 @@ export async function executeWorkflow(
     },
     ...(pendingNodeId ? { pendingNodeId } : {}),
     ...(pendingOptions ? { pendingOptions } : {}),
-    ...(runError ? { error: runError } : {}),
+    ...(runError
+      ? { error: runError }
+      : cancelled
+        ? { error: cancelReason ?? "Workflow cancelled" }
+        : {}),
     costByBlock,
     totalCost,
     totalTokens,

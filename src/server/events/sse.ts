@@ -13,21 +13,28 @@ import { HarnessError } from "../../core/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import {
   HARNESS_AGENT_EVENT_CHANNELS,
+  HARNESS_WORKFLOW_EVENT_CHANNELS,
   liveFrame,
   sessionEventFrame,
   toMessageEvent,
   type HarnessSseFrame,
 } from "./frames";
 
-export { HARNESS_AGENT_EVENT_CHANNELS, sessionIdOf } from "./frames";
+export {
+  HARNESS_AGENT_EVENT_CHANNELS,
+  HARNESS_WORKFLOW_EVENT_CHANNELS,
+  sessionIdOf,
+} from "./frames";
 export type { HarnessSseFrame, SseFrame } from "./frames";
 
 /**
  * @description SSE bridge between the decaf EventBus and HTTP clients
- * @summary Subscribes to `session/event` plus the agent channels and exposes
- * them as an RxJS stream consumable by Nest's `@Sse` decorator. The bridge is
- * disabled until a profile bundle enables it, which keeps the server usable
- * without the web surface.
+ * @summary Subscribes to `session/event`, the agent channels, and the live
+ * `workflow/run` channel (plus the plugin catalog) and exposes them as an RxJS
+ * stream consumable by Nest's `@Sse` decorator. Merging `workflow/run` lets a
+ * browser follow a workflow run's lifecycle events without polling the durable
+ * log. The bridge is disabled until a profile bundle enables it, which keeps the
+ * server usable without the web surface.
  *
  * The bridge also owns the reconnect contract: {@link sessionStream} replays a
  * session's durable events after a cursor (a `Last-Event-ID` or `?after=`)
@@ -261,7 +268,9 @@ export class SseBridgeService extends Service {
 
   /**
    * @description The unfiltered merged frame stream
-   * @summary Cached so every subscriber shares the same EventBus
+   * @summary Merges the durable `session/event` channel, the live agent
+   * channels, the live `workflow/run` channel, and the plugin catalog into one
+   * typed stream. Cached so every subscriber shares the same EventBus
    * subscriptions; the EventBus subjects are hot, so late subscribers only see
    * subsequent frames.
    * @param {MaybeContextualArg[]} args - optional decaf context arguments.
@@ -274,6 +283,7 @@ export class SseBridgeService extends Service {
       const channels = [
         SESSION_EVENT_CHANNEL,
         ...HARNESS_AGENT_EVENT_CHANNELS,
+        ...HARNESS_WORKFLOW_EVENT_CHANNELS,
         PLUGIN_CATALOG_CHANNEL,
       ];
       this.frames$ = merge(

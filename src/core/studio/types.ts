@@ -1,7 +1,11 @@
 /**
  * @description Request body for creating an agent profile.
- * @summary `persona` and `model` are optional on create and default to empty
- * strings; publishing later requires both to be non-empty.
+ * @summary `persona` is optional and defaults to an empty string. `model` is
+ * also optional, but a missing or blank value is resolved from the server's
+ * default LLM selection (falling back to its active provider/model); when no
+ * server default model exists the create is rejected, so a profile is never
+ * persisted without a usable model. Publishing later requires `persona` and
+ * `model` to be non-empty.
  * @interface CreateAgentProfileRequest
  * @category Studio
  * @memberOf module:harness/core/studio
@@ -22,7 +26,10 @@ export interface CreateAgentProfileRequest {
 
 /**
  * @description Request body for patching an agent profile; every field is
- * optional.
+ * optional. Omitting `model` keeps the current one, but if the current model is
+ * empty the value is resolved from the server's default LLM selection; a blank
+ * `model` always triggers that resolution. When no server default exists the
+ * update is rejected rather than persisting a model-less profile.
  * @interface UpdateAgentProfileRequest
  * @category Studio
  * @memberOf module:harness/core/studio

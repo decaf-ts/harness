@@ -1,10 +1,62 @@
 {
   "harness": {
+    "ai": {
+      "budget": {
+        "title": "Budgets & caps",
+        "subtitle": "Set the spend limit, warning and hard-stop thresholds, and per-provider caps. The usage meter reads the persisted budget from the server.",
+        "scope": {
+          "company": "Company budget",
+          "project": "Project budget"
+        },
+        "state": {
+          "unset": "No limit set",
+          "ok": "Within budget",
+          "warning": "Warning threshold reached",
+          "hard-stop": "Hard stop reached"
+        },
+        "limit": "Spend limit",
+        "currency": "Currency",
+        "warning": "Warning threshold (%)",
+        "hardStop": "Hard-stop threshold (%)",
+        "thresholdHint": "Thresholds are a percentage of the limit. The warning must not exceed the hard stop.",
+        "warningAt": "Warning at {{percent}}% · {{amount}}",
+        "hardStopAt": "Hard stop at {{percent}}% · {{amount}}",
+        "providerCaps": "Per-provider caps",
+        "providerCapsHint": "Leave a cap blank to remove it. Caps use the budget currency.",
+        "capFor": "Cap for {{provider}}",
+        "capPlaceholder": "No cap",
+        "noCaps": "No per-provider caps configured.",
+        "newProvider": "Provider",
+        "newCap": "Cap",
+        "addProvider": "Add cap",
+        "removeCap": "Remove",
+        "loading": "Loading budget…",
+        "retry": "Retry",
+        "save": "Save budget",
+        "saving": "Saving…",
+        "reset": "Reset",
+        "saved": "Budget saved",
+        "validation": {
+          "limit": "Enter a spend limit greater than zero.",
+          "currency": "Use a three-letter currency code.",
+          "warning": "Enter a warning threshold greater than zero.",
+          "hardStop": "Enter a hard-stop threshold greater than zero.",
+          "order": "The warning threshold must not exceed the hard stop.",
+          "cap": "Provider caps must be non-negative numbers."
+        },
+        "fallback": {
+          "title": "Model fallback",
+          "hint": "Edit the primary, cheap, and fallback model chain in the routing editor.",
+          "open": "Open routing editor"
+        }
+      }
+    },
     "app": {
       "title": "Decaf Harness"
     },
     "nav": {
       "empty": "No conversations yet",
+      "application": "Application",
       "primary": "Primary",
       "chat": "Chat",
       "sessions": "Sessions",
@@ -14,7 +66,16 @@
       "extensions": "Extensions",
       "creator": "Creator",
       "inbox": "Inbox",
-      "audit": "Audit"
+      "audit": "Audit",
+      "workspaces": "Workspaces",
+      "projects": "Projects",
+      "board": "Board",
+      "graph": "Graph",
+      "studio": "Studio",
+      "evals": "Evals",
+      "usage": "Usage",
+      "routing": "Routing",
+      "integrations": "Integrations"
     },
     "breadcrumb": {
       "label": "Breadcrumb",
@@ -26,7 +87,17 @@
       "extensions": "Extensions",
       "creator": "Creator",
       "inbox": "Inbox",
-      "audit": "Audit"
+      "audit": "Audit",
+      "workspaces": "Workspaces",
+      "projects": "Projects",
+      "board": "Board",
+      "graph": "Graph",
+      "studio": "Studio",
+      "evals": "Evals",
+      "usage": "Usage",
+      "providers": "Providers",
+      "runners": "Runners",
+      "routing": "Routing"
     },
     "command": {
       "label": "Command palette",
@@ -48,7 +119,14 @@
       "extensions": "Extensions marketplace",
       "creator": "Creator console",
       "inbox": "Inbox",
-      "audit": "Audit trail"
+      "audit": "Audit trail",
+      "workspaces": "Open workspaces",
+      "projects": "Open projects",
+      "board": "Open board",
+      "graph": "Open graph",
+      "studio": "Open studio",
+      "usage": "Open usage",
+      "routing": "Open AI routing"
     },
     "language": {
       "toggle": "Português"
@@ -59,11 +137,62 @@
       "light": "Theme: light",
       "dark": "Theme: dark"
     },
+    "routing": {
+      "eyebrow": "AI models",
+      "title": "Routing precedence and fallback",
+      "subtitle": "Review the resolved provider and model for every role, then edit the global policy. Roles resolve in precedence order, and a failing role falls through to the next one.",
+      "loading": "Loading the routing plan…",
+      "retry": "Retry",
+      "saved": "Routing policy saved. The plan below reflects the new selection.",
+      "save": "Save policy",
+      "saving": "Saving…",
+      "reset": "Reset changes",
+      "role": {
+        "primary": "Primary",
+        "cheap": "Cheap",
+        "fallback": "Fallback"
+      },
+      "plan": {
+        "title": "Resolved plan",
+        "hint": "The plan the server resolves from the global policy and provider defaults.",
+        "caption": "Resolved provider and model per routing role",
+        "role": "Role",
+        "provider": "Provider",
+        "model": "Model",
+        "reason": "Reason",
+        "order": "Fallback order",
+        "none": "No role could be resolved yet. Set a provider and model below to create a plan."
+      },
+      "empty": {
+        "title": "No routing policy is configured",
+        "body": "Set at least the primary role's provider and model, then save to create the global routing policy."
+      },
+      "editor": {
+        "title": "Global policy",
+        "hint": "Leave a role empty to inherit the provider default. Editing a provider suggests its models.",
+        "order": "Precedence: primary → cheap → fallback. Each role is tried in that order before failover.",
+        "provider": "Provider",
+        "model": "Model",
+        "providerPlaceholder": "e.g. deepseek",
+        "modelPlaceholder": "e.g. deepseek-chat"
+      },
+      "validation": {
+        "providerRequired": "Choose a provider for the {{role}} role before setting a model.",
+        "unknownProvider": "The provider \"{{provider}}\" is not registered. Pick one of the available providers."
+      }
+    },
     "chat": {
       "title": "Decaf Harness"
     },
     "composer": {
-      "placeholder": "Send a message"
+      "placeholder": "Send a message",
+      "commands": {
+        "label": "Slash commands",
+        "placeholder": "Type a command…",
+        "empty": "No matching commands",
+        "results": "Command results",
+        "noPlugins": "No plugin commands are installed."
+      }
     },
     "settings": {
       "loading": "Loading settings…",
@@ -236,8 +365,30 @@
         "tabs": {
           "readme": "README",
           "contributions": "Contributions",
-          "info": "Info"
-        }
+          "info": "Info",
+          "permissions": "Permissions",
+          "changelog": "Changelog",
+          "versions": "Versions",
+          "logs": "Logs"
+        },
+        "catalogue": {
+          "title": "What this plugin adds",
+          "contributions": "contributions",
+          "surfaces": "surfaces",
+          "search": "Search contributions",
+          "empty": "This plugin registers no contributions while enabled.",
+          "noMatches": "No contributions match your search.",
+          "location": "Where",
+          "truncated": "The catalogue is truncated; additional contributions are not shown."
+        },
+        "permissionTrust": "Trust model",
+        "permissionCapabilities": "Declared capabilities",
+        "permissionSurfaces": "Contributed surfaces",
+        "permissionNote": "Permissions reflect the capabilities and contributions this plugin declares; the host enforces containment.",
+        "noCapabilities": "No declared capabilities.",
+        "changelogEmpty": "This plugin ships no changelog.",
+        "versionsEmpty": "No version history is available.",
+        "logsEmpty": "No runtime logs captured for this plugin."
       },
       "tabs": {
         "label": "Extensions sections",
@@ -246,6 +397,40 @@
         "creator": "Creator",
         "inbox": "Inbox",
         "audit": "Audit"
+      },
+      "description": {
+        "audit": "Audit trail of plugin and creator changes with an exportable log.",
+        "board": "Task board, intake sources, and agent/workflow routing.",
+        "board-github": "Imports GitHub issues into board tasks and mirrors progress.",
+        "board-jira": "Imports Jira issues into board tasks and mirrors agent progress.",
+        "cost": "Cost attribution and budget meters per project, task, and agent.",
+        "creator": "Request, plan, approve, apply, and roll back plugin changes.",
+        "dummy": "Reference plugin used to exercise install, enable, and update flows.",
+        "evals": "Suite management, run execution, results, and prompt comparison.",
+        "extensions-marketplace": "Curated marketplace catalog with approval-gated installs.",
+        "files": "Workspace path search and @path references for the composer.",
+        "gen-ui": "Renders fenced dsh-ui specs inside the transcript with a validation and action loop.",
+        "inbox": "Contributor inbox for marketplace and creator follow-ups.",
+        "memory": "Layered working, project, and cross-session memory with receipts.",
+        "modlens": "Vision bridge for reading images with provider failover.",
+        "office": "Sandboxed Office document render and conversion tools.",
+        "projects": "Multi-project management with scope, credentials, and defaults.",
+        "providers": "Model providers, routing policy, and per-provider caps.",
+        "runners": "Harness runners and runner health for agent execution.",
+        "studio-agents": "Agent library, editor, identity, tools, memory, and test bench.",
+        "studio-workflows": "Workflow library and the single mixed-block editor.",
+        "terminal": "Agent questions, approvals, and the interactive shell surface.",
+        "workflow": "Skills, models, roles, subagents, presets, and readonly planning.",
+        "workspaces": "Workspace registry, file browser, and project bindings."
+      },
+      "ext": {
+        "search": "Search installed plugins & skills",
+        "state": "Filter by state",
+        "allStates": "All states",
+        "map": "Contribution map",
+        "contributions": "contributions",
+        "mapSub": "Every panel, page, flow, theme, and locale a plugin contributes, resolved live from the catalog.",
+        "mapEmpty": "No live contributions in the catalog."
       }
     },
     "skills": {
@@ -401,6 +586,35 @@
         "updatedAt": {
           "label": "Updated at"
         }
+      },
+      "inspector": {
+        "routing": {
+          "label": "Model routing",
+          "block": "Block",
+          "cheap": "Cheap",
+          "fallback": "Fallback",
+          "agent": "Agent"
+        },
+        "exec": {
+          "label": "Execution & governance",
+          "maxOut": "Max output tokens",
+          "exit": "Exit condition",
+          "cap": "Budget cap / run",
+          "tools": "Tools (comma separated)",
+          "runner": "Runner",
+          "persona": "Persona"
+        }
+      },
+      "stage": {
+        "tone": {
+          "branch": "Branch"
+        }
+      },
+      "meta": {
+        "nodes": "nodes",
+        "gates": "human gates",
+        "cap": "cap",
+        "perRun": "/ run"
       }
     },
     "creator": {
@@ -438,6 +652,33 @@
       "lock": "Lock",
       "wrongKey": "The decryption key was rejected. Try again.",
       "error": "The with-ai skills could not be unlocked."
+    },
+    "creatorMode": {
+      "title": "Creator mode",
+      "subtitle": "The assistant edits the running program — sandboxed, previewed, and gated by your approval.",
+      "enabled": "Enabled",
+      "locked": "Locked",
+      "pending": "pending",
+      "loading": "Checking creator mode…",
+      "disabled": "Creator mode is off. Enable the creator plugin in Extensions to let the assistant propose program changes.",
+      "error": "Creator mode could not be loaded.",
+      "retry": "Retry",
+      "noPlan": "No plan recorded yet",
+      "noPreview": "No preview built yet",
+      "steps": "steps",
+      "files": "files",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "awaiting": "Approval required before apply",
+      "review": "Review & apply",
+      "empty": "No creator requests yet. Ask the assistant to change the running program.",
+      "note": "Every creator change is reversible; the previous program snapshot is kept for one-click rollback.",
+      "tag": {
+        "plan": "Plan",
+        "preview": "Preview",
+        "diff": "Diff",
+        "gate": "Gate"
+      }
     },
     "marketplace": {
       "title": "Extensions marketplace",
@@ -593,6 +834,511 @@
           "detail": "Every harness event is recorded append-only for review.",
           "action": "Open audit trail"
         }
+      }
+    },
+    "sessions": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "context": {
+      "label": "Context",
+      "toggle": "Toggle context sidebar",
+      "search": "Search sessions, files, tasks…",
+      "newSession": "New session",
+      "projectMeta": "harness · master"
+    },
+    "inspector": {
+      "label": "Inspector",
+      "title": "Inspector",
+      "close": "Close inspector"
+    },
+    "a11y": {
+      "skipToContent": "Skip to content"
+    },
+    "evals": {
+      "title": "Evals",
+      "subtitle": "Eval suites, datasets, graders and results.",
+      "empty": "No eval suites yet.",
+      "prompt": "Open prompt evaluation",
+      "promptTitle": "Prompt evaluation",
+      "promptSubtitle": "Compare prompt variants and promote the winner.",
+      "promptEmpty": "Run a comparison to see results.",
+      "promptWorkspace": "Prompt comparison workspace",
+      "back": "Back to evals",
+      "search": "Search suites, datasets…",
+      "duplicate": "Duplicate",
+      "newRun": "New run",
+      "tab": {
+        "overview": "Overview",
+        "cases": "Cases",
+        "runs": "Runs",
+        "datasets": "Datasets",
+        "graders": "Graders",
+        "settings": "Settings"
+      },
+      "tabHint": {
+        "cases": "Frozen cases of the pinned dataset revision.",
+        "runs": "Every run of this suite, executable and results.",
+        "datasets": "Versioned datasets; a run pins its revision.",
+        "graders": "Exact, schema, regex, contains and LLM-judge graders.",
+        "settings": "Target, model under test, gate and schedule."
+      },
+      "passRate": "Pass rate",
+      "avgScore": "Avg score",
+      "regressionGate": "Regression gate",
+      "cases": "Cases",
+      "definition": "Suite definition",
+      "target": "Target",
+      "dataset": "Dataset",
+      "graders": "Graders",
+      "gatePolicy": "Regression gate",
+      "schedule": "Schedule",
+      "recentRuns": "Recent runs",
+      "run": "Run",
+      "model": "Model",
+      "score": "Score",
+      "when": "When",
+      "noRuns": "No runs yet.",
+      "selectSuite": "Select a suite to see its overview.",
+      "pass": "pass",
+      "fail": "fail",
+      "noResults": "No case results yet.",
+      "caseInput": "Case input (frozen dataset)",
+      "modelOutput": "Model output",
+      "groundTruth": "Ground truth",
+      "scoring": "Scoring",
+      "weightedScore": "Weighted score",
+      "selectCase": "Select a case to inspect its trace.",
+      "runTrace": "Run trace",
+      "case": "Case",
+      "status": "Status",
+      "duration": "Duration",
+      "stop": "Stop",
+      "rerunFailed": "Re-run failed",
+      "openResults": "Results",
+      "results": "Results",
+      "export": "Export report",
+      "promote": "Promote",
+      "sameDataset": "Same frozen dataset · same graders",
+      "variant": "Variant",
+      "verdict": "Verdict",
+      "runner": "Runner",
+      "p50": "p50",
+      "delta": "Δ vs baseline",
+      "comparison": "Model / prompt comparison",
+      "trend": "Score trend (last 10 runs)",
+      "distribution": "Score distribution",
+      "failuresByGrader": "Failures by grader",
+      "failingCases": "Failing cases",
+      "expected": "Expected",
+      "actual": "Actual",
+      "noComparison": "No comparison rows yet.",
+      "noTrend": "No runs yet.",
+      "noFailures": "No failing cases.",
+      "gateNoDrop": "no metric dropped beyond the threshold",
+      "costPerRun": "Cost / run",
+      "pending": "pending",
+      "playground": "playground",
+      "saveAsSuite": "Save as suite",
+      "runComparison": "Run comparison",
+      "running": "Running…",
+      "basePrompt": "Base prompt",
+      "variants": "Variants",
+      "addVariant": "Add variant",
+      "models": "Model(s)",
+      "aVsB": "Variant comparison",
+      "sideBySide": "promptmetheus-style side-by-side",
+      "adopt": "adopt",
+      "control": "control",
+      "candidate": "candidate",
+      "runHint": "Run the comparison to see variant scores.",
+      "fixed": "fixed it",
+      "stillFailing": "still failing",
+      "aOutput": "Baseline output",
+      "bOutput": "Variant output",
+      "whereRegressed": "Where the variant regressed",
+      "noRegressions": "No regressions.",
+      "promoteTarget": "Promote → target",
+      "leadingVariant": "Leading variant",
+      "baseline": "Baseline",
+      "costDelta": "Cost delta",
+      "vsBaseline": "vs baseline"
+    },
+    "integrations": {
+      "title": "Integrations",
+      "listLabel": "Integrations",
+      "search": "Search integrations…",
+      "state": {
+        "on": "on",
+        "off": "off"
+      },
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSync": "Last sync 2m ago",
+      "testConnection": "Test connection",
+      "save": "Save changes",
+      "group": {
+        "ticketing": "Ticketing",
+        "code": "Code",
+        "notify": "Notify"
+      },
+      "provider": {
+        "jira": "Jira Cloud",
+        "linear": "Linear",
+        "zendesk": "Zendesk",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "slack": "Slack",
+        "jiraSite": "orbit.atlassian.net",
+        "githubRepo": "decaf-ts/harness",
+        "slackChannel": "#harness-ci",
+        "notConnected": "not connected"
+      },
+      "connection": {
+        "title": "Connection",
+        "siteUrl": "Site URL",
+        "account": "Account email",
+        "token": "API token",
+        "tokenHelp": "Stored as a project-scoped secret. Values are never shown again.",
+        "replace": "Replace",
+        "scope": "Scope",
+        "scopeUser": "User",
+        "scopeProject": "Project"
+      },
+      "health": {
+        "healthy": "healthy"
+      },
+      "sync": {
+        "title": "Sync rules",
+        "projectKeys": "Project keys",
+        "jql": "JQL filter",
+        "direction": "Direction",
+        "twoWay": "Two-way",
+        "pullOnly": "Pull only",
+        "pushOnly": "Push only",
+        "pull": "pull",
+        "push": "push",
+        "skip": "skip",
+        "pullRow": "SAA-3211 · imported as task",
+        "pushRow": "SAA-3205 · status Review + evidence comment",
+        "skipRow": "SAA-3199 · no mapping for status “Waiting on vendor”",
+        "minutes2": "2m ago",
+        "minutes6": "6m ago",
+        "minutes18": "18m ago"
+      },
+      "rule": {
+        "createTasks": "Create tasks from new issues",
+        "createTasksDesc": "Intake column, unassigned",
+        "writeStatus": "Write status back to Jira",
+        "writeStatusDesc": "On board column change",
+        "pushEvidence": "Push run evidence as a comment",
+        "pushEvidenceDesc": "Diff + logs + cost summary"
+      },
+      "statusMap": {
+        "title": "Status mapping",
+        "subtitle": "Jira → board",
+        "external": "Jira status",
+        "column": "Board column",
+        "action": "Agent action"
+      },
+      "status": {
+        "toDo": "To Do",
+        "inProgress": "In Progress",
+        "inReview": "In Review",
+        "done": "Done",
+        "blocked": "Blocked"
+      },
+      "column": {
+        "intake": "Intake",
+        "inProgress": "In progress",
+        "review": "Review",
+        "done": "Done",
+        "blocked": "Blocked"
+      },
+      "action": {
+        "none": "none",
+        "run": "run",
+        "pause": "pause",
+        "archive": "archive",
+        "stop": "stop"
+      },
+      "fieldMap": {
+        "title": "Field mapping",
+        "subtitle": "Task model ← Jira",
+        "taskField": "Task field",
+        "externalField": "Jira field"
+      },
+      "field": {
+        "title": "title",
+        "description": "description",
+        "priority": "priority",
+        "externalId": "externalId",
+        "labels": "labels"
+      },
+      "recent": {
+        "title": "Recent sync",
+        "openLog": "Open log"
+      },
+      "bindings": {
+        "title": "Scoped integration bindings",
+        "subtitle": "Add or remove integration bindings and pick the credential they use.",
+        "scope": "Binding scope",
+        "scopeProject": "Project",
+        "scopeWorkspace": "Workspace",
+        "project": "Project",
+        "workspace": "Workspace"
+      }
+    },
+    "board": {
+      "column": {
+        "backlog": "Intake",
+        "todo": "Planned",
+        "in_progress": "In progress",
+        "in_review": "Review",
+        "blocked": "Blocked",
+        "done": "Done"
+      },
+      "toolbar": {
+        "project": "All projects",
+        "newTask": "New task",
+        "sync": "Sync",
+        "cost": "Cost today"
+      },
+      "drawer": {
+        "assignee": "Assigned agent",
+        "unassigned": "Unassigned",
+        "description": "Description",
+        "noDescription": "No description yet.",
+        "activity": "Activity",
+        "budget": "Budget",
+        "openSession": "Open session",
+        "advance": "Advance",
+        "agent": "Assign to an agent",
+        "chooseAgent": "Choose an agent…",
+        "runAgent": "Run with agent",
+        "workflow": "Assign to a workflow",
+        "chooseWorkflow": "Choose a workflow…",
+        "runWorkflow": "Run workflow",
+        "conversation": "Task conversation",
+        "chat": "Chat about this task",
+        "clearRoute": "Clear routing",
+        "route": {
+          "agent": "Agent",
+          "workflow": "Workflow",
+          "chat": "Chat"
+        },
+        "parent": "Parent",
+        "graph": "Decomposed task graph",
+        "tokensInOut": "Tokens in / out",
+        "costSoFar": "Cost so far",
+        "budgetCap": "Budget cap",
+        "noBudget": "not configured"
+      },
+      "route": {
+        "agentDone": "Routed to {{name}} — {{status}}",
+        "workflowDone": "Routed to {{name}} — {{status}}",
+        "chatDone": "Conversation ready",
+        "noSession": "The server did not return a conversation.",
+        "cleared": "Routing cleared"
+      },
+      "source": {
+        "local": "Local",
+        "jira": "Jira",
+        "github": "GitHub"
+      },
+      "card": {
+        "running": "running",
+        "updated": "updated",
+        "subtasks": "subtasks"
+      },
+      "time": {
+        "now": "just now",
+        "minutes": "m ago",
+        "hours": "h ago",
+        "days": "d ago"
+      },
+      "activity": {
+        "created": "Task created",
+        "routed": "Routed to",
+        "status": "Status",
+        "child": "{{title}} — {{status}}"
+      }
+    },
+    "projects": {
+      "workspace": {
+        "search": "Search workspaces",
+        "none": "No workspace",
+        "unknown": "Unknown workspace “{{id}}” (not registered)",
+        "noneRegistered": "No workspaces are registered yet.",
+        "reassignConfirm": "This project is assigned to “{{from}}”. Move it to “{{to}}”?",
+        "unassignConfirm": "Remove the workspace assignment “{{from}}” from this project?",
+        "confirm": "Confirm"
+      },
+      "search": "Search projects…",
+      "emptyFiltered": "No projects match the search.",
+      "sidebar": {
+        "label": "Project navigation",
+        "all": "All projects",
+        "active": "active",
+        "views": "Views",
+        "spend": "Portfolio spend",
+        "openTasks": "All open tasks",
+        "attention": "Needs attention"
+      },
+      "stat": {
+        "withWorkspace": "with a workspace",
+        "running": "running now",
+        "spend": "Spend MTD",
+        "monthToDate": "month to date",
+        "budgeted": "budgeted"
+      },
+      "health": {
+        "healthy": "Healthy",
+        "attention": "Needs attention",
+        "blocked": "Blocked"
+      },
+      "activity": {
+        "title": "Cross-project activity"
+      },
+      "table": {
+        "project": "Project",
+        "spend": "Spend",
+        "topAgent": "Top agent",
+        "health": "Health",
+        "none": "—"
+      },
+      "inspector": {
+        "label": "Project inspector",
+        "subtitle": "Project settings & scope",
+        "agents": "agents",
+        "members": "Members",
+        "agent": "agent",
+        "unassigned": "No agents assigned yet.",
+        "credentials": "Credentials scope",
+        "credentialsHint": "Jira, GitHub and provider keys resolve at project scope; personal overrides are opt-in.",
+        "scopeUser": "User",
+        "scopeProject": "Project",
+        "workspace": "Workspace",
+        "branch": "Branch",
+        "spendHint": "Cost attributed to this project",
+        "open": "Open project overview",
+        "spend": "Spend"
+      },
+      "card": {
+        "current": "current",
+        "running": "running",
+        "spend": "spend"
+      }
+    },
+    "workspaces": {
+      "resources": "Workspace resources",
+      "projects": {
+        "title": "Assigned projects",
+        "loading": "Loading assigned projects…",
+        "empty": "No projects are assigned to this workspace."
+      }
+    },
+    "credentials": {
+      "title": "Credentials",
+      "subtitle": "Bind secret references at this scope; inherited values fall back through the hierarchy.",
+      "add": "Add credential",
+      "loading": "Loading credentials…",
+      "empty": "No credential bindings at this scope or its ancestors.",
+      "runtimeRef": "Runtime secret reference",
+      "unresolved": "Unresolved",
+      "scope": {
+        "project": "Project scope",
+        "workspace": "Workspace scope"
+      },
+      "level": {
+        "organization": "Organization",
+        "project": "Project",
+        "workspace": "Workspace"
+      },
+      "source": {
+        "projectOverride": "Project override",
+        "workspaceOverride": "Workspace override",
+        "inheritedWorkspace": "Inherited from workspace",
+        "inheritedOrganization": "Inherited from organization",
+        "unresolved": "Unresolved"
+      },
+      "removeOverride": "Remove override",
+      "overrideHere": "Override here",
+      "bindHere": "Bind here",
+      "field": {
+        "key": "Key",
+        "secretRef": "Secret reference",
+        "provider": "Provider",
+        "description": "Description"
+      },
+      "validation": {
+        "key": "A credential key is required.",
+        "secretRef": "Use a reference like secretRef:NAME or ${credential:NAME}; raw secrets are rejected."
+      }
+    },
+    "intBindings": {
+      "title": "Integrations",
+      "subtitle": "Bind a provider and the credential it uses at this scope; inherited values fall back through the hierarchy.",
+      "add": "Add integration",
+      "loading": "Loading integrations…",
+      "empty": "No integration bindings at this scope or its ancestors.",
+      "field": {
+        "provider": "Provider",
+        "credential": "Credential",
+        "description": "Description",
+        "enabled": "Enabled"
+      },
+      "noCredential": "No credential",
+      "credentialUsed": "Credential used",
+      "removeOverride": "Remove override",
+      "overrideHere": "Override here",
+      "source": {
+        "projectOverride": "Project override",
+        "inheritedWorkspace": "Inherited from workspace",
+        "inheritedOrganization": "Inherited from organization",
+        "unresolved": "Unresolved",
+        "workspaceOverride": "Workspace override"
+      },
+      "validation": {
+        "provider": "A provider id is required."
+      }
+    },
+    "studio": {
+      "list": {
+        "filter": "Filter agents",
+        "agents": "Agents",
+        "note": "Agents are reusable across sessions and workflows."
+      },
+      "panel": {
+        "identity": "Identity",
+        "persona": "Persona / system prompt",
+        "model": "Model & budget",
+        "tools": "Tools & permissions",
+        "memory": "Memory scope",
+        "handoff": "Handoff rules"
+      },
+      "field": {
+        "description": "Description",
+        "temperature": "Temperature",
+        "maxTokens": "Max tokens",
+        "costCap": "Cost cap"
+      },
+      "tools": {
+        "empty": "No tools enabled."
+      },
+      "memory": {
+        "none": "none",
+        "session": "session",
+        "project": "project",
+        "cross": "cross-session"
+      },
+      "handoff": {
+        "reviews": "Reviews to"
+      },
+      "test": {
+        "dryRun": "dry run",
+        "sample": "Sample task — the agent runs in isolation, no workspace writes."
       }
     }
   },

@@ -58,14 +58,17 @@ import {
 
 | Decorator | Required | Optional (common) | Defaults |
 |---|---|---|---|
-| `@panel` | `id`, `slot` | `title`, `order`, `weight`, `width` (`auto`/`sm`/`md`/`lg`/CSS), `layer` (`content`/`over`/`under`), `position` (`top`/`right`/`bottom`/`left` px), `z`, `collapsible`, `movable`, `pointerEvents`, `component`, `props` | `component` = class name |
-| `@page` | `path` | `id`, `title`, `order`, `component`, `props` | `id` = `path`; `component` = class |
-| `@flow` | `phase` | `id`, `order`, `component`, `props` | phase is `boot-before`, `boot-after`, `before-home`, `after-home`, `session-start`, `session-end`, `shutdown`; `id` = `phase:component` |
-| `@theme` | `name`, `stylesheets[]` | `id`, `order` | `id` = `name` |
-| `@locale` | `namespace`, `files[]` | `id`, `order` | `id` = `namespace` |
+| `@panel` | `id`, `slot`, `description` | `title`, `label`, `location`, `order`, `weight`, `width` (`auto`/`sm`/`md`/`lg`/CSS), `layer` (`content`/`over`/`under`), `position` (`top`/`right`/`bottom`/`left` px), `z`, `collapsible`, `movable`, `pointerEvents`, `component`, `props` | `component` = class name |
+| `@page` | `path`, `description` | `id`, `title`, `label`, `location`, `order`, `component`, `props` | `id` = `path`; `component` = class |
+| `@flow` | `phase`, `description` | `id`, `title`, `label`, `location`, `order`, `component`, `props` | phase is `boot-before`, `boot-after`, `before-home`, `after-home`, `session-start`, `session-end`, `shutdown`; `id` = `phase:component` |
+| `@theme` | `name`, `stylesheets[]`, `description` | `id`, `title`, `label`, `location`, `order` | `id` = `name` |
+| `@locale` | `namespace`, `files[]`, `description` | `id`, `title`, `label`, `location`, `order` | `id` = `namespace` |
 | `@uion` | `event`, handler factory | `@uionclick`, `@uionrender` | events: `render`, `initialize`, `handleClick`, `refresh` |
 
 `title` and `@uielement` labels are **i18n keys**, not display text.
+`description` is plain prose: the harness engine renders every contribution,
+with its label and description, into the generated plugin README. Supply both;
+never hand-maintain a contribution list in the package README.
 
 ## 4. Template: panel model
 
@@ -84,6 +87,7 @@ const onClick = () => (): void => {
   id: "notes.sidebar",
   slot: "sidebar.right.pane.tab",
   title: "notes.title",
+  description: "Lists notes and opens the selected note.",
   order: 10,
   weight: 1,
   width: "md",

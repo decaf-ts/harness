@@ -86,7 +86,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-chat` (deepseek) / `mock-model` (mock) | Model identifier |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
-| `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by live event streams when configured; when empty, streams are trusted only on a loopback bind (see [Transport security](#transport-security)) |
+| `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
 | `harness.tools.*` | `HARNESS__TOOLS__*` | see below | Built-in tool limits (see below) |
 
 The `harness.tools` subgroup defaults:
@@ -246,11 +246,49 @@ console mounts (see [the creator plugin](#shipped-plugin-decaf-ts-harness-creato
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
 
+### Board intake and project scoping
+
+`GET /board` and `POST /board/intake/:sourceId` accept `?projectId=`,
+`?workspaceId=`, and `?organizationId=`. With at least one of those the intake
+resolves the effective enabled Jira/GitHub integration (project → workspace →
+organization, disabled bindings skipped; `BINDING_NOT_FOUND` when no enabled
+binding exists) and attributes the imported tasks to the scope project:
+
+- a direct `projectId` is used as-is;
+- a workspace-only scope uses the workspace's sole project, and leaves the rows
+  unattributed when the workspace has zero or several projects;
+- re-running the intake refreshes existing `(source, externalId)` rows and only
+  fills a missing `projectId`; it never reassigns an already-attributed row.
+
+The attribution is what makes the imported cards visible on that project's
+board. Without it the rows were created with no project and the scoped board
+rendered zero cards.
+
+```bash
+# import the project's Jira issues, then read the project board
+curl -X POST 'http://127.0.0.1:PORT/board/intake/jira?projectId=PROJECT_ID'
+curl 'http://127.0.0.1:PORT/board?projectId=PROJECT_ID'
+```
+
+The `jira` and `github` sources exist only while
+`@decaf-ts/harness-board-jira` and `@decaf-ts/harness-board-github` are enabled.
+
 ### Transport security
 
 CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard: a loopback name with the actual listening port is accepted only when the peer address is itself loopback (a remote client sending `Host: localhost` gets `403`), which closes the DNS-rebinding gap. Otherwise the hostname must equal the configured host or the server's own local interface address, so a configured bind and a non-wildcard local address are accepted. Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working.
 
-Live event streams are authenticated independently of REST: `HARNESS__AUTH__TOKEN` (`harness.auth.token`, empty by default) guards `/events/stream` and everything under `/sse` (matching is canonicalized — case-insensitive, trailing slashes normalized). When a token is configured, every stream request must carry `Authorization: Bearer <token>` (constant-time comparison; `401` otherwise). With no token configured, streams are trusted only on a loopback bind: a non-loopback bind fails closed — boot logs a warning and every stream request is rejected with `401` until `HARNESS__AUTH__TOKEN` is set. On an authenticated event stream, `sessionId` is required (`400` without it): the unfiltered merged stream is only available on a loopback bind without a token. Binding to `0.0.0.0` remains an explicit opt-in: REST endpoints — including the write path that triggers tool execution — stay unauthenticated (Origin/JSON mediation only), so a non-loopback deployment still requires network isolation even with a token configured.
+REST and live event streams share one bearer token. `HARNESS__AUTH__TOKEN` (`harness.auth.token`, empty by default) guards every REST request and `/events/stream` plus everything under `/sse` (stream matching is canonicalized — case-insensitive, trailing slashes normalized). When a token is configured, every request on those surfaces must carry `Authorization: Bearer <token>` (constant-time comparison; `401` otherwise). With no token configured, REST and streams are trusted only on a loopback bind: a non-loopback bind fails closed — boot logs a warning and every REST request and stream is rejected with `401` until `HARNESS__AUTH__TOKEN` is set. The `/host` surface keeps its own host auth (below), and CORS preflight `OPTIONS` requests pass through. On an authenticated event stream, `sessionId` is required (`400` without it): the unfiltered merged stream is only available on a loopback bind without a token. Binding to `0.0.0.0` remains an explicit opt-in and still requires network isolation; REST is no longer unauthenticated once a token is configured.
+
+Plugin controllers and runtime `ctx.registerRoute` descriptors are mounted before the Nest router. The harness reserves `/host`, `/sse`, and `/events`: a plugin cannot register an exact reserved root, and a plugin route mounted under a reserved prefix is authenticated by the plugin middleware itself because the REST guard exempts `/host` and the stream guard owns `/sse`/`/events`. Plugin routes accept a bearer `HARNESS__AUTH__TOKEN` or the host token (`HARNESS__HOST__TOKEN`, which falls back to `HARNESS__AUTH__TOKEN`); on a reserved path the desktop session secret is also accepted through the `x-harness-desktop-secret` header (configured with `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`). When no token is configured and the server is bound to loopback, non-reserved plugin routes are open, but a reserved path requires the desktop secret as soon as one is configured; a non-loopback bind without a token rejects every plugin route with `401`. A browser CORS preflight (`OPTIONS` with no registered route) passes through, while an explicit plugin `options` route authenticates like any other method. Disabling a plugin makes its runtime route and gated controller answer `404` on the next request, without a restart; the controller gate matches request paths case-insensitively (Nest/Express routing is case-insensitive), so a mixed-case prefix cannot leak a disabled plugin's routes.
+
+Host surface credentials (resolved by `src/server/host/config.ts`):
+
+| Variable | Purpose |
+|:--|:--|
+| `HARNESS__HOST__MODE` | `web` (default) or `desktop` host shell. |
+| `HARNESS__HOST__TOKEN` | Host-surface bearer token; falls back to `HARNESS__AUTH__TOKEN`. Also accepted on plugin routes. |
+| `HARNESS__HOST__DESKTOP_SECRET` / `HARNESS__HOST__DESKTOP__SECRET` | Desktop session secret accepted via `x-harness-desktop-secret`; only honored on the reserved `/host` prefix. |
+| `HARNESS__HOST__STATIC_ROOT`, `HARNESS__HOST__STATIC_INDEX` | Static asset root and index for the host shell. |
 
 The end-to-end turn flow:
 
@@ -477,6 +515,8 @@ The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` 
 
 Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
 
+**Runtime HTTP routes.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The registry (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./workdocs/plugin-development.md#bundlecontext) for the descriptor shape.
+
 ### Trust model
 
 Enabling a plugin grants it **full process-level trust**. A bundle's `register()` runs inside the harness process with the complete service graph, the process environment (including LLM credentials), the persistence root, and unrestricted network access. The sandbox boundary is the OS process, not `BundleContext`; `effect()` disposers provide containment for reversible registrations, not isolation from the rest of the process. Out-of-process sandboxing is not implemented, so only run plugins you trust as much as the harness itself. `GET /plugins` surfaces this posture as `trustModel: "process"` on every entry, and each activation or state change emits a structured audit log (`plugin`, `version`, `directory`, `bundles`).
@@ -528,9 +568,9 @@ The plugins page (`/plugins`) renders a **Plugin configuration** section with th
 
 ### Extension surfaces in the web UI
 
-The marketplace, creator console, inbox, and audit surfaces render both as tabs on
-the Plugins page and as their own deep-link routes, so a link, bookmark, or the
-back button works without going through `/plugins` first:
+The marketplace, creator console, inbox, audit, and integrations surfaces render
+both as tabs/links on the Plugins page and as their own deep-link routes, so a
+link, bookmark, or the back button works without going through `/plugins` first:
 
 | Route | Surface | Backing plugin | Enabled-only API |
 |:--|:--|:--|:--|
@@ -538,14 +578,17 @@ back button works without going through `/plugins` first:
 | `/creator` | Creator console | `@decaf-ts/harness-creator` (console mounted) | `/creator/requests…` |
 | `/inbox` | Inbox | `@decaf-ts/harness-inbox` | `GET /inbox…` |
 | `/audit` | Audit | `@decaf-ts/harness-audit` | `GET /audit…` |
+| `/integrations` | Integrations | `extensions.marketplace` or `@decaf-ts/harness-board-jira` | scoped `GET /credentials…` and `GET /integrations…` bindings |
 
 The Plugins page shows **Installed** always, plus one tab per enabled plugin
-(**Marketplace**, **Creator**, **Inbox**, **Audit**). The tab set is derived from
-the live plugin list, so enabling a plugin adds its tab and disabling it removes
-exactly that tab and nothing else. The sidebar links and command-palette entries
-for the four routes appear only while their plugin is active, and the Installed
-tab always renders the first-run **onboarding** panel, which links to all four
-surfaces even when a plugin is disabled.
+(**Marketplace**, **Creator**, **Inbox**, **Audit**) and an **Integrations** link
+whenever the marketplace or Jira board plugin is active. The tab set is derived
+from the live plugin list, so enabling a plugin adds its tab and disabling it
+removes exactly that tab and nothing else; the Integrations link follows the same
+rule (`hasIntegrations` = marketplace **or** board-jira). The sidebar links and
+command-palette entries for the five routes appear only while their plugin is
+active, and the Installed tab always renders the first-run **onboarding** panel,
+which links to all five surfaces even when a plugin is disabled.
 
 **Installed fallback.** Each surface degrades instead of failing when its plugin
 is off: the marketplace panel falls back to the core installed-plugin list
@@ -1280,6 +1323,76 @@ and a `settings` field list. Secret-typed settings never carry a default or
 placeholder; store a secret as a `credential:` reference (resolved by the
 credentials layer), never as a plain setting value.
 
+### Per-request LLM credentials
+
+A provider can take its key from the scoped credential-binding hierarchy instead
+of one fixed secret. Configure the provider key as a `${credential:KEY}`
+reference, for example `HARNESS__LLM__API_KEY=${credential:OPENAI_API_KEY}`, and
+store the actual value where the secret store can read it: the bundled
+environment store reads the name from `process.env`, so `${credential:OPENAI_API_KEY}`
+reads `OPENAI_API_KEY`. The binding's `secretRef` is a reference token
+(`secretRef:NAME` or `${credential:NAME}`), never the secret itself; every view
+and response echoes the token only.
+
+At boot the reference is resolved once against the default organization
+(`DEFAULT_ORGANIZATION_ID`, `organization`). If no binding or secret exists yet
+(`BINDING_NOT_FOUND` / `CREDENTIAL_NOT_FOUND`), the lookup is deferred instead of
+aborting the server: the harness still boots — the same way on `fs` and RAM
+persistence, because the model repositories are attached to the active adapter
+before boot — and each request resolves the reference for its own scope and
+fails closed (`LlmCredentialError`) while the secret is still unresolved. Genuine
+configuration errors still fail at boot: a missing resolver
+(`CREDENTIAL_RESOLVER_MISSING`), any other resolution failure
+(`CREDENTIAL_RESOLUTION_FAILED`), or a reference that resolves to an empty value
+(`CREDENTIAL_REFERENCE_UNRESOLVED`). Create an organization-level binding (or use
+a plain, non-reference key) to give unscoped requests a baseline before enabling
+per-project or per-workspace overrides. A plain `apiKey` bypasses scoped
+resolution entirely.
+
+```bash
+# organization-level baseline (default tenant)
+curl -X POST http://127.0.0.1:PORT/credentials \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"OPENAI_API_KEY","secretRef":"secretRef:OPENAI_API_KEY","provider":"openai"}'
+
+# project override (the project must already exist)
+curl -X POST http://127.0.0.1:PORT/projects/PROJECT_ID/credentials \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"OPENAI_API_KEY","secretRef":"secretRef:PROJECT_OPENAI_KEY","provider":"openai"}'
+
+# workspace override (the workspace must already exist)
+curl -X POST http://127.0.0.1:PORT/workspaces/WORKSPACE_ID/credentials \
+  -H 'Content-Type: application/json' \
+  -d '{"key":"OPENAI_API_KEY","secretRef":"secretRef:WORKSPACE_OPENAI_KEY","provider":"openai"}'
+
+# show the binding that wins for a project
+curl 'http://127.0.0.1:PORT/projects/PROJECT_ID/credentials/OPENAI_API_KEY/effective'
+```
+
+| Route | Method | Purpose |
+|:--|:--|:--|
+| `/credentials`, `/projects/:projectId/credentials`, `/workspaces/:workspaceId/credentials` | `GET` / `POST` | List / create credential bindings at organization, project, or workspace scope |
+| `/credentials/:id` | `GET` / `PATCH` / `DELETE` | Read, update, or delete one organization binding |
+| `/credentials/:key/effective`, `/projects/:projectId/credentials/:key/effective`, `/workspaces/:workspaceId/credentials/:key/effective` | `GET` | Resolve the effective binding and its winning scope |
+| `/scoping/effective/credential/:key` | `GET` | Resolve a full `organizationId`/`projectId`/`workspaceId` selector |
+
+A request selects the binding with its credential scope: `POST /agents/runs`
+accepts `projectId`, `workspaceId`, and `organizationId` in its body, and
+`AgentTurnOptions` accepts the same fields. A routed task forwards its
+`projectId` into the agentic run. Resolution walks project → workspace →
+organization inside the request's tenant; the project's assigned workspace is
+used unless the request names one explicitly. With no scope, the process-wide
+default-org key is used.
+
+If the named project or workspace does not exist inside the default tenant
+(`SCOPE_NOT_FOUND`), the resolver falls back to the default-org key, but only
+within that same tenant. A request that names a different organization fails
+closed instead of borrowing the default tenant's binding. A missing binding or
+unreadable secret (`BINDING_NOT_FOUND`) is not an unknown scope, so it fails
+closed with `LlmCredentialError` rather than silently using another key.
+`organizationId` here is caller-asserted: it scopes credential selection but is
+not an authentication or multi-tenant authorization boundary.
+
 ### Routing and fallback
 
 `LlmRoutingService` (`harness-ai-routing`) resolves a model role
@@ -1321,9 +1434,82 @@ curl 'http://127.0.0.1:PORT/ai/cost/totals'          # aggregate totals
 or in-process via `CostService.rows()` / `totals()`. Cost is an observer: it
 never throws into a run, recording its own failures for `errorsSeen()`.
 
+The Usage screen exports the same rows as CSV or JSON. CSV cells are
+formula-neutralized: a value that starts with `=`, `+`, `-`, `@`, a tab, or a
+carriage return (after optional whitespace) is prefixed with a single quote,
+and values containing quotes, commas, or newlines are quoted and escaped. A
+model, provider, or attribution value therefore cannot become a live
+spreadsheet formula when the export is opened in Excel or Sheets.
+
 ```text
 HARNESS__AI__COST=false     # disable cost collection; runs keep working
 ```
+
+**Budgets and caps.** `BudgetService` persists a company or project budget in
+the settings document (`values.budget`) and folds the cost ledger into an
+effective view (`src/server/models/budget.model.ts`). `GET /ai/budget` returns
+`scope`, `projectId`, `limit`, `currency`, `warningThreshold` and
+`hardStopThreshold` (fractions of the limit), `providerCaps`, `spent`,
+`warningAt`/`hardStopAt`, `usageRatio`, a `state` (`unset` | `ok` | `warning` |
+`hard-stop`), and per-provider usage (cap, spend, ratio, state). Pass
+`?scope=project&projectId=…` (or `scopeId=…`) for a project layer; the default
+is the company layer.
+
+```bash
+curl 'http://127.0.0.1:PORT/ai/budget'
+curl 'http://127.0.0.1:PORT/ai/budget?scope=project&projectId=P'
+curl -X PUT 'http://127.0.0.1:PORT/ai/budget' \
+  -H 'Content-Type: application/json' \
+  -d '{"limit":250,"currency":"USD","warningThreshold":0.8,"hardStopThreshold":1,"providerCaps":{"openai":100}}'
+```
+
+`PUT /ai/budget` validates the update (limit greater than zero, three-letter
+currency, `0 < warningThreshold <= hardStopThreshold`, non-negative per-provider
+caps), persists it, and returns the recomputed view. The Usage screen's
+**Budgets & caps** editor writes through this route and re-populates from the
+response; the budget meter, thresholds, and provider limits on the page read
+`GET /ai/budget`, not a fixture or hard-coded value. The state badge reflects
+persisted spend against the thresholds and is a reporting signal, not a
+model-call gate. Model fallback editing stays in the `/routing` editor, which
+the budget editor's fallback action opens.
+
+### Evals and prompt evaluation
+
+The eval plane is a core service (`src/core/eval/EvalService.ts`, service key
+`harness-evals`) with a REST surface mounted at `/evals` and the Phase-2
+`@decaf-ts/harness-evals` screens:
+
+| Route | Method | Purpose |
+|:--|:--|:--|
+| `/evals` | `GET` / `POST` | List suites (optional `?projectId=`) / create a suite |
+| `/evals/:id` | `GET` / `PATCH` / `DELETE` | Read / update / remove a suite |
+| `/evals/:id/cases` | `GET` / `PUT` | List the frozen dataset / replace it and freeze a new revision |
+| `/evals/:id/run` | `POST` | Run one suite against its pinned dataset revision |
+| `/evals/:id/runs` | `GET` | List a suite's runs |
+| `/evals/runs/:runId` | `GET` | Read one run (pass rate, weighted score, gate verdict) |
+| `/evals/runs/:runId/results` | `GET` | Per-case grader scores and reasons |
+| `/evals/prompt/compare` | `POST` | Run the prompt-variant × model comparison on a frozen dataset |
+
+One run or comparison accepts at most **500 cases**; a comparison also accepts
+at most **20 prompt variants** and **5 model ids** per variant/comparison. A
+comparison also caps the combined fan-out at **2000 provider invocations**
+(summed before any provider call) and runs it under a **120000 ms (2 minute)**
+wall-clock budget; exceeding a count is a `400` (`EvalError`) before any model
+call, and an over-budget comparison stops with `504`. Freezing a dataset enforces
+the **500-case** cap before it deletes the previous revision, so a rejected
+freeze leaves the existing dataset intact; it also rejects any case
+`input`/`expected`/`output` over **20000 characters**, more than **50 tags**, or
+a tag over **120 characters**. Regex graders are bounded: a client-supplied
+pattern is capped at **2048 characters** and the candidate output at **4096
+characters** (`MAX_REGEX_ACTUAL`). Patterns with nested quantifiers, quantified
+alternation, or backreferences (at any paren depth), or with more than **3**
+sequential unbounded quantifiers (`*`, `+`, `{n,}`), are rejected as unsafe
+before compilation. Every remaining pattern executes in a dedicated worker
+thread under a hard **50 ms per-test timeout** (`REGEX_TIMEOUT_MS`); a timeout
+is graded unsafe (score `0`) with reason `regex execution timed out after 50ms
+(bounded worker)`, and an invalid pattern with `invalid regex: ...`, so no
+pattern can block the Node event loop. Run and comparison errors are passed
+through the shared secret-redaction helper before they are stored or returned.
 
 ### Screens and plugins
 

@@ -59,6 +59,10 @@ const MODEL_LABEL_VALUES: Record<string, string[]> = MODEL_LABEL_KEYS.reduce(
   {} as Record<string, string[]>
 );
 
+// The redesigned sidebar renders the language toggle as a footer button; the
+// inner text lives in its last span (the first span is the "文" glyph).
+const LANGUAGE_LABEL_SELECTOR = "#harness-language-toggle > span:last-child";
+
 const THEMES = ["light", "dark"] as const;
 const LANGUAGES = ["en", "pt"] as const;
 
@@ -394,19 +398,19 @@ async function setTheme(page: Page, theme: Theme): Promise<void> {
 async function waitForLocale(page: Page, language: Language): Promise<void> {
   if (isReportMode) return;
   const expected = TRANSLATIONS[language].harness.language.toggle as string;
-  const label = page.locator("#harness-language-toggle .harness-sidebar-link__label");
+  const label = page.locator(LANGUAGE_LABEL_SELECTOR);
   await label.waitFor({ state: "visible", timeout: 30_000 });
   const known = [TRANSLATIONS.en.harness.language.toggle, TRANSLATIONS.pt.harness.language.toggle];
   await page.waitForFunction(
     ({ selector, values }) => values.includes((document.querySelector(selector)?.textContent ?? "").trim()),
-    { selector: "#harness-language-toggle .harness-sidebar-link__label", values: known },
+    { selector: LANGUAGE_LABEL_SELECTOR, values: known },
     { timeout: 30_000 }
   );
   if ((await label.innerText()).trim() !== expected) {
     await page.locator("#harness-language-toggle").click();
     await page.waitForFunction(
       ({ selector, text }) => (document.querySelector(selector)?.textContent ?? "").trim() === text,
-      { selector: "#harness-language-toggle .harness-sidebar-link__label", text: expected },
+      { selector: LANGUAGE_LABEL_SELECTOR, text: expected },
       { timeout: 30_000 }
     );
   }

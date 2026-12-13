@@ -131,6 +131,13 @@ describe("ContributionRegistry: multi-plugin partitioning and attribution", () =
     const base = {
       bus,
       registry: {} as any,
+      tools: { register: () => () => undefined },
+      prompts: {
+        section: () => () => undefined,
+        addContext: () => () => undefined,
+        variable: () => () => undefined,
+      },
+      skills: { registerProvider: () => () => undefined },
       effect: () => undefined,
     } as unknown as BundleContext;
     const pluginA = createPluginContext(base, registry, "plugin-a");

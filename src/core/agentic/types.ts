@@ -1,0 +1,250 @@
+import type { EventBus } from "../events/EventBus";
+import type { SessionLogService } from "../session/SessionLogService";
+import type { AgentLoopService, AgentTurnResult, LlmServiceLike } from "../agent/AgentLoopService";
+import type { ToolRegistry } from "../tools/ToolRegistry";
+import type { AgentProfileService } from "../studio/AgentProfileService";
+import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
+import type {
+  ResolvedAgentHierarchy,
+  ResolvedAgentHierarchyNode,
+} from "../hierarchy/types";
+import type { LlmSelector } from "../llm/LlmSelector";
+
+/**
+ * @description Lifecycle status of an agentic run.
+ * @summary `running` is active, `done`/`error`/`cancelled` are terminal states
+ * set by the runtime, and `interrupted` marks a run whose process stopped before
+ * it reached a terminal event.
+ * @typedef {('running'|'done'|'error'|'cancelled'|'interrupted')} AgenticRunStatus
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export type AgenticRunStatus =
+  | "running"
+  | "done"
+  | "error"
+  | "cancelled"
+  | "interrupted";
+
+/**
+ * @description Optional per-run caps supplied when starting an agentic run.
+ * @summary Every field is optional; omitted caps fall back to the service
+ * defaults and are clamped to the hard limits by {@link AgenticRunService}.
+ * @interface AgenticRunBudgetInput
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunBudgetInput {
+  maxDepth?: number;
+  maxChildren?: number;
+  maxSteps?: number;
+  maxTokens?: number;
+  maxOutputTokensPerCall?: number;
+}
+
+/**
+ * @description Effective, fully-resolved caps applied to an agentic run.
+ * @summary Echoed in the run view so callers can see the limits the backend
+ * actually enforced after clamping.
+ * @interface AgenticRunBudget
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunBudget {
+  maxDepth: number;
+  maxChildren: number;
+  maxSteps: number;
+  maxTokens: number;
+  maxOutputTokensPerCall: number;
+}
+
+/**
+ * @description Request body accepted by `POST /agents/runs`.
+ * @summary Names the orchestrator agent and prompt, with optional budget caps,
+ * explicit child agents, credential scope, and a persisted hierarchy to resolve
+ * the delegation tree from.
+ * @interface AgenticRunRequest
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunRequest {
+  rootAgentId: string;
+  prompt: string;
+  budget?: AgenticRunBudgetInput;
+  childAgentIds?: string[];
+  /**
+   * Project whose scope selects the LLM credential for every turn in the run.
+   * When omitted the process-wide default-org credential is used.
+   */
+  projectId?: string;
+  /** Optional explicit workspace override for LLM credential resolution. */
+  workspaceId?: string;
+  /** Tenant id for LLM credential resolution; defaults to the single org. */
+  organizationId?: string;
+  /**
+   * Persisted hierarchy to resolve children, per-node instructions and depth
+   * from. When omitted the runtime falls back to the newest hierarchy whose
+   * root is `rootAgentId`, and finally to `childAgentIds`/`settings.delegates`.
+   */
+  hierarchyId?: string;
+  label?: string;
+  wait?: boolean;
+}
+
+/**
+ * @description Metadata describing one session in an agentic run.
+ * @summary `depth` is 0 for the root and increases per delegation hop;
+ * `parentSessionId` is `null` on the root session.
+ * @interface AgenticSessionMeta
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticSessionMeta {
+  sessionId: string;
+  parentSessionId: string | null;
+  agentId: string;
+  label: string;
+  depth: number;
+}
+
+/**
+ * @description Aggregate token usage accumulated across an agentic run.
+ * @interface AgenticRunUsage
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+/**
+ * @description A run-view field naming the persisted hierarchy the run resolved
+ * its delegation tree from.
+ * @summary Absent for runs that used `childAgentIds`/`settings.delegates`
+ * instead of a persisted hierarchy.
+ * @interface AgenticRunView
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunView {
+  runId: string;
+  rootSessionId: string;
+  rootAgentId: string;
+  status: AgenticRunStatus;
+  hierarchyId?: string;
+  usage: AgenticRunUsage;
+  budget: AgenticRunBudget;
+  sessions: AgenticSessionMeta[];
+  budgetExceeded: boolean;
+  createdAt: number;
+  updatedAt: number;
+  error?: string;
+}
+
+/**
+ * @description One frame delivered on the agentic-run SSE channel.
+ * @summary Carries the run and session identity plus the underlying session
+ * event type and payload, so the UI can rebuild the transcript and the
+ * parent→child delegation tree. `seq` is the per-session event sequence.
+ * @interface AgenticRunEventFrame
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunEventFrame {
+  runId: string;
+  sessionId: string;
+  parentSessionId: string | null;
+  agentId: string;
+  label: string;
+  depth: number;
+  type: string;
+  payload: Record<string, any>;
+  seq?: number;
+  ts: number;
+}
+
+/**
+ * @description Optional collaborators and budget defaults for
+ * {@link AgenticRunService}.
+ * @summary Every collaborator falls back to the registered service of the same
+ * name; `hierarchies` is the {@link AgentHierarchyService} used to resolve the
+ * persisted delegation tree for a run. Omitted budget values use the service
+ * defaults.
+ * @interface AgenticRunDependencies
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunDependencies {
+  llm?: LlmServiceLike;
+  bus?: EventBus;
+  sessions?: SessionLogService;
+  agents?: AgentLoopService;
+  tools?: ToolRegistry;
+  profiles?: AgentProfileService;
+  /** Agent-hierarchy service used to resolve the run's delegation tree. */
+  hierarchies?: AgentHierarchyService;
+  selector?: LlmSelector;
+  maxDepth?: number;
+  maxChildren?: number;
+  maxSteps?: number;
+  maxTokens?: number;
+}
+
+/**
+ * @description One child agent resolved for delegation during an agentic run.
+ * @summary Carries the profile fields the runtime needs to spawn a child turn.
+ * When the run uses a persisted hierarchy, `instructions` is the per-node
+ * override appended to the persona and `nodeId` names the source hierarchy node;
+ * both are absent for children resolved from `childAgentIds` or
+ * `settings.delegates`.
+ * @interface AgenticChildResolution
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticChildResolution {
+  agentId: string;
+  name: string;
+  description?: string;
+  persona: string;
+  model?: string;
+  provider?: string;
+  tools: string[];
+  memory?: string;
+  handoff?: string;
+  settings?: Record<string, any>;
+  /** Per-node instruction override from the resolved hierarchy, when present. */
+  instructions?: string;
+  /** Hierarchy node id this resolution came from, when present. */
+  nodeId?: string;
+}
+
+/**
+ * @description A persisted hierarchy resolved for one agentic run.
+ * @summary Pairs the expanded {@link ResolvedAgentHierarchy} with an
+ * `agentProfileId` index so the runtime can look up any node's children and
+ * per-node instructions in O(1) while delegating. `hierarchyId` is echoed into
+ * the run view and start event so callers can trace which tree a run used.
+ * @interface AgenticHierarchyResolution
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticHierarchyResolution {
+  hierarchyId: string;
+  resolved: ResolvedAgentHierarchy;
+  byAgent: Map<string, ResolvedAgentHierarchyNode>;
+}
+
+/**
+ * @description Result of one agent turn plus its extracted text content.
+ * @summary `content` is the assistant text with any reasoning stripped, ready to
+ * append to a transcript or return from a delegated child.
+ * @interface AgenticTurnOutcome
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticTurnOutcome {
+  turn: AgentTurnResult;
+  content: string;
+}

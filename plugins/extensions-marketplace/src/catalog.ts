@@ -13,7 +13,7 @@ import type {
  * @category Plugins
  * @memberOf module:harness-extensions-marketplace
  */
-export const MARKETPLACE_CATALOG_REVISION = 1;
+export const MARKETPLACE_CATALOG_REVISION = 2;
 
 const REPOSITORY = "https://github.com/decaf-ts/harness";
 const PLUGIN_SOURCE = `${REPOSITORY}/tree/main/plugins`;
@@ -136,6 +136,18 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       source: `${PLUGIN_SOURCE}/creator`,
       bundled: true,
       tags: ["creator", "authoring", "skills"],
+    }),
+    entry({
+      id: "dummy",
+      packageName: "@decaf-ts/harness-dummy",
+      name: "Dummy",
+      description:
+        "Creator-mode acceptance demo plugin: a plain-text backend route and a dock panel that proves the install, enable, use, and disable lifecycle.",
+      category: "authoring",
+      npm: "@decaf-ts/harness-dummy",
+      source: `${PLUGIN_SOURCE}/dummy`,
+      bundled: true,
+      tags: ["dummy", "acceptance", "creator"],
     }),
     entry({
       id: "board",

@@ -119,3 +119,14 @@ export const REGISTER_PANEL_BUNDLE = `export const bundles = [{
     }));
   },
 }];\n`;
+
+/** Source for a bundle that registers an executable command handler. */
+export const REGISTER_COMMAND_BUNDLE = `export const bundles = [{
+  name: "probe-commands-bundle",
+  register(ctx) {
+    ctx.effect(ctx.registerCommand({
+      id: "cap.command",
+      run: () => "capability command ok",
+    }));
+  },
+}];\n`;

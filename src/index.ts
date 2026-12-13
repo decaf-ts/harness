@@ -24,9 +24,12 @@ export {
 
 export * from "./core/task/index";
 export * from "./core/project/index";
+export * from "./core/scoping/index";
 export * from "./core/board/index";
 export * from "./core/devops/index";
 export * from "./core/ai/index";
 export * from "./core/cost/index";
 export * from "./core/workflow/index";
 export * from "./core/studio/index";
+export * from "./core/hierarchy/index";
+export * from "./core/agentic/index";

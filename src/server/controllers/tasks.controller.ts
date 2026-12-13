@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -11,9 +12,11 @@ import {
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { TaskService } from "../../core/task/TaskService";
+import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import type {
   CreateTaskRequest,
   DecomposeRequest,
+  RouteTaskRequest,
   TaskStatus,
   UpdateTaskRequest,
 } from "../../core/task/types";
@@ -32,7 +35,10 @@ function tasks(): TaskService {
  */
 @Controller("tasks")
 export class TaskController {
-  constructor(private readonly context: DecafRequestContext) {}
+  constructor(
+    private readonly context: DecafRequestContext,
+    private readonly routing: TaskRoutingService
+  ) {}
 
   /**
    * @description List tasks filtered by status, project, parent, or source.
@@ -77,6 +83,32 @@ export class TaskController {
   @Patch(":id")
   update(@Param("id") id: string, @Body() body: UpdateTaskRequest) {
     return tasks().update(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Read the current route (agent, workflow, or chat) of a task.
+   */
+  @Get(":id/route")
+  currentRoute(@Param("id") id: string) {
+    return this.routing.current(id, this.context);
+  }
+
+  /**
+   * @description Route a task to an agent, a workflow, or a chat.
+   * @summary Idempotent: repeating the same target returns the existing link
+   * unless `force` is set. References are validated before anything starts.
+   */
+  @Post(":id/route")
+  route(@Param("id") id: string, @Body() body: RouteTaskRequest) {
+    return this.routing.route(id, body ?? ({} as RouteTaskRequest), this.context);
+  }
+
+  /**
+   * @description Clear every routing link on a task (unassign).
+   */
+  @Delete(":id/route")
+  unroute(@Param("id") id: string) {
+    return this.routing.unroute(id, this.context);
   }
 
   /**

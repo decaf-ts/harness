@@ -3,6 +3,7 @@ import { ContributionRegistry } from "../../../src/plugins/contributions/Contrib
 import studioAgentsBundle, {
   AGENTS_PAGE_ID,
   AGENT_INSPECTOR_ID,
+  TEAM_RUN_PAGE_ID,
 } from "../../../plugins/studio-agents/src/index";
 import studioWorkflowsBundle, {
   BLOCK_INSPECTOR_ID,
@@ -62,6 +63,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
     expect(studioWorkflowsBundle.name).toBe("studio.workflows");
     expect(AGENTS_PAGE_ID).toBe("studio.agents");
     expect(AGENT_INSPECTOR_ID).toBe("studio.agent");
+    expect(TEAM_RUN_PAGE_ID).toBe("studio.team-run");
     expect(WORKFLOWS_PAGE_ID).toBe("studio.workflows");
     expect(BLOCK_INSPECTOR_ID).toBe("studio.workflow.block");
   });
@@ -77,11 +79,20 @@ describe("M4 Studio plugin bundles (unit)", () => {
     );
 
     const pages = contributions.contributionsOfKind("page");
-    expect(ids(pages)).toEqual(["studio.agents", "studio.workflows"]);
+    expect(ids(pages)).toEqual([
+      "studio.agents",
+      "studio.team-run",
+      "studio.workflows",
+    ]);
     expect(pages.find((page) => page.id === "studio.agents")).toMatchObject({
       path: "/studio/agents",
       component: "HarnessAgentLibrary",
       order: 30,
+    });
+    expect(pages.find((page) => page.id === "studio.team-run")).toMatchObject({
+      path: "/studio/team-run",
+      component: "HarnessAgenticRunPage",
+      order: 35,
     });
     expect(pages.find((page) => page.id === "studio.workflows")).toMatchObject({
       path: "/studio/workflows",
@@ -142,6 +153,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
 
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
       "studio.agents",
+      "studio.team-run",
     ]);
     expect(ids(contributions.contributionsOfKind("inspectorTab"))).toEqual([
       "studio.agent",
@@ -165,6 +177,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
     studioAgentsBundle.register(ctx);
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
       "studio.agents",
+      "studio.team-run",
     ]);
 
     for (const dispose of effects.splice(0).reverse()) dispose();

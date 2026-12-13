@@ -113,6 +113,7 @@ export const inboxBundle: HarnessBundle = {
       id: INBOX_PAGE_ID,
       path: "/inbox",
       title: "Inbox",
+      description: "Unified inbox of agent questions, approvals, and notices.",
       component: "HarnessInboxPage",
       order: 45,
     });
@@ -122,6 +123,7 @@ export const inboxBundle: HarnessBundle = {
       order: 45,
       data: {
         title: "Inbox",
+        description: "Inbox badge showing the unread item count.",
         severity: "info",
         path: "/inbox",
         badgeSource: "/inbox/badge",

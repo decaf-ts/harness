@@ -182,6 +182,49 @@ short contract.
   built; tools, skills, prompts, event handlers, LLM providers, and UI
   contributions are reversible at runtime.
 
+## Auto-generated plugin README catalogue
+
+`GET /plugins/:id/detail` enumerates every surface an installed plugin currently
+registers and renders a generated `## What this plugin adds` section after the
+package README. The catalogue is live-state only (disabled/uninstalled -> empty)
+and is grouped by surface: panels, pages, flows, themes, locales, generators,
+commands, settings tabs, widgets, tools, skills, prompts, agents, services,
+controllers, routes, models, event handlers, and LLM providers. Each entry
+carries `{ surface, id, label, description, location, type }`; the same list is
+returned as `catalogue` and folded into `readme`/`generatedReadme`, redacted and
+size-bounded.
+
+Ownership is recorded by `createPluginContext` (`contributions/context.ts`)
+through the per-plugin seam for every non-catalog registration:
+
+- tools (`ToolRegistry.register`), skill providers
+  (`SkillRegistryService.registerProvider`), prompt
+  sections/contexts/variables (`SystemPromptService`), event handlers
+  (`EventBus.register`), services (`registerService`), controllers
+  (`registerController`), routes (`registerRoute`), and models
+  (`registerModel`) become `PluginSurfaceEntry` records on the shared
+  `ContributionRegistry` via `registerSurface(entry, { pluginId })`;
+- panels/pages/flows/themes/locales/generators and open kinds (commands,
+  settings tabs, widgets, board/status/etc.) already flow through the
+  revisioned contribution catalog and carry the same metadata.
+
+Rules for authors:
+
+- **Every contribution declares a human `title`/`label` and a `description`.**
+  New first-party contributions must supply both. A legacy contribution that
+  omits a description is still listed with the explicit
+  `No description provided by the plugin.` marker — never dropped, never a
+  thrown error.
+- Set `location` when the kind-specific fields cannot convey reachability; the
+  engine derives a route path, panel slot, theme/locale name, phase, tool/skill
+  name, or command id otherwise.
+- Do **not** hand-maintain a contribution list in the package README; the
+  engine renders it from the live registry. Package docs cover intent and
+  usage; the generated section covers the surface catalogue.
+- Secret-shaped text in labels/descriptions/locations is redacted and the whole
+  section is bounded to the document size cap, so never rely on this endpoint to
+  expose credentials.
+
 ## Trust model
 
 `PLUGIN_TRUST_MODEL = "process"`: an enabled plugin runs inside the harness

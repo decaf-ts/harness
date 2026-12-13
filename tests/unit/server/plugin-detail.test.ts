@@ -8,7 +8,7 @@
 
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { REDACTED } from "@decaf-ts/harness-plugin-sdk";
 import { buildPluginDetail } from "../../../src/server/controllers/plugin-detail";
 import type { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
@@ -130,5 +130,31 @@ describe("buildPluginDetail redaction (SAA-3423)", () => {
     expect(detail.error).toContain("failed to load plugin with");
     expect(detail.error).toContain("in its manifest");
     expect(detail.error).not.toContain(SK_TOKEN);
+  });
+});
+
+describe("board plugin detail (SAA-3552)", () => {
+  it("serves the checked-in board README for the extensions detail page", async () => {
+    const status: PluginStatus = {
+      name: "@decaf-ts/harness-board",
+      id: "board",
+      version: "0.2.1",
+      directory: resolve(__dirname, "../../../plugins/board"),
+      bundles: ["base", "web-app"],
+      enabled: true,
+      trustModel: "process",
+    };
+
+    const detail = await buildPluginDetail(
+      fakeLoader(status),
+      fakeContributions(),
+      "@decaf-ts/harness-board",
+      undefined
+    );
+
+    expect(detail.id).toBe("board");
+    expect(detail.readme).toContain("# @decaf-ts/harness-board");
+    expect(detail.readme).toContain("Agent board");
+    expect(detail.readmeTruncated).toBe(false);
   });
 });

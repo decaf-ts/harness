@@ -14,6 +14,7 @@ import type {
   WorkflowBlockCost,
   WorkflowDocument,
   WorkflowEdge,
+  WorkflowRunEventView,
   WorkflowRunStatus,
   WorkflowRunState,
 } from "./types";
@@ -248,6 +249,99 @@ export class WorkflowRun extends Model {
 
   @column("finished_at")
   finishedAt?: number;
+}
+
+/**
+ * @description Append-only durable log of a workflow run's lifecycle events.
+ * @summary One row per emitted `workflow/*` event, keyed by
+ * `${runId}:${seq}`. The row preserves the event exactly as it was streamed so
+ * {@link WorkflowService.streamRun} can replay a run after a reconnect without
+ * loss or duplication. Rows are never updated or deleted.
+ * @class WorkflowRunEvent
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflow_run_events")
+@model()
+export class WorkflowRunEvent extends Model {
+  constructor(data?: ModelArg<WorkflowRunEvent>) {
+    super(data);
+  }
+
+  /**
+   * @description Stable primary key of the form `${runId}:${seq}`.
+   * @summary Deterministic per run and sequence, so replaying the same event
+   * idempotently re-addresses the same row.
+   */
+  @pk()
+  id!: string;
+
+  /**
+   * @description Id of the run that produced the event.
+   * @summary Scopes the append-only log; {@link WorkflowService.listRunEvents}
+   * and {@link WorkflowService.streamRun} filter on it.
+   */
+  @required()
+  @column("run_id")
+  runId!: string;
+
+  /**
+   * @description Id of the workflow the run executed.
+   * @summary Denormalised from the run so a replayed event is self-describing
+   * without a second lookup.
+   */
+  @required()
+  @column("workflow_id")
+  workflowId!: string;
+
+  /**
+   * @description Monotonic per-run event sequence.
+   * @summary The replay cursor: a client resumes after its last seen `seq`, and
+   * the `${runId}:${seq}` key keeps persisted rows ordered and de-duplicated.
+   */
+  @required()
+  @column("seq")
+  seq!: number;
+
+  /**
+   * @description The `workflow/*` event type (one of {@link WORKFLOW_EVENT_TYPES}).
+   * @summary Identifies the lifecycle transition the row records.
+   */
+  @required()
+  @column("type")
+  type!: string;
+
+  /**
+   * @description Id of the block the event concerns, when block-scoped.
+   * @summary Lifted from the payload's `blockId`/`nodeId` so the log can be
+   * indexed by block without parsing the payload.
+   */
+  @column("block_id")
+  blockId?: string;
+
+  /**
+   * @description Lifecycle status carried by the event, when present.
+   * @summary Lifted from the payload so the log can be filtered by status.
+   */
+  @column("status")
+  status?: string;
+
+  /**
+   * @description Full event envelope preserved exactly as streamed.
+   * @summary Lets {@link WorkflowService.streamRun} replay the event without
+   * loss or reconstruction; the row's identity columns mirror it.
+   */
+  @required()
+  @column("event")
+  event!: WorkflowRunEventView;
+
+  /**
+   * @description Event timestamp in epoch milliseconds.
+   * @summary Copied from the event's `ts` so persisted rows sort chronologically.
+   */
+  @column("created_at")
+  createdAt!: number;
 }
 
 /**

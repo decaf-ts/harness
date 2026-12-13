@@ -103,7 +103,12 @@ describe("harness_plugins: local install round-trip without a registry", () => {
   let adapterAlias: string;
 
   const factory = (plugin: InstalledPlugin): BundleContext =>
-    ({ plugin, tools, prompts }) as unknown as BundleContext;
+    ({
+      plugin,
+      tools,
+      prompts,
+      skills: { registerProvider: () => () => undefined },
+    }) as unknown as BundleContext;
 
   beforeEach(async () => {
     base = await tempDir("harness-plugins-unit-");
@@ -402,7 +407,15 @@ describe("harness_plugins: install hardening (F1 path escape, F2 option/registry
   let loader: PluginLoaderService;
 
   const factory = (): BundleContext =>
-    ({}) as unknown as BundleContext;
+    ({
+      tools: { register: () => () => undefined },
+      prompts: {
+        section: () => () => undefined,
+        addContext: () => () => undefined,
+        variable: () => () => undefined,
+      },
+      skills: { registerProvider: () => () => undefined },
+    }) as unknown as BundleContext;
 
   beforeEach(async () => {
     base = await tempDir("harness-plugins-hardening-");

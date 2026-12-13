@@ -40,3 +40,5 @@
 /plugins/*/dist
 .apiKey
 .provider
+/workdocs/screenshots
+/.harness

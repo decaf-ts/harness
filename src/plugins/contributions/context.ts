@@ -24,7 +24,11 @@ import type {
   HarnessRegistry,
 } from "../../core/registry/HarnessRegistry";
 import type { BundleContext } from "../types";
-import type { ContributionRegistry } from "./ContributionRegistry";
+import type { CommandRegistry } from "../commands/CommandRegistry";
+import type {
+  ContributionRegistry,
+  PluginSurfaceEntry,
+} from "./ContributionRegistry";
 import { HarnessError } from "../../core/errors";
 
 /**
@@ -76,6 +80,16 @@ function contributionsOf(value: unknown): PluginContribution[] {
   return nested;
 }
 
+/**
+ * @description Collect the contributions declared anywhere in a loaded module.
+ * @summary Scans every exported value of an ES module namespace for decaf
+ * contribution metadata and returns the deduplicated contribution list, so a
+ * plugin bundle can be discovered without a hand-maintained registry.
+ * @param {Object} namespace - the imported module namespace object.
+ * @return {PluginContribution[]} deduplicated contributions, in discovery order.
+ * @function collectModuleContributions
+ * @category Plugins
+ */
 export function collectModuleContributions(
   namespace: Readonly<Record<string, unknown>>
 ): PluginContribution[] {
@@ -96,6 +110,16 @@ function llmProvidersOf(value: unknown): LlmProviderContribution[] {
   }
 }
 
+/**
+ * @description Collect the LLM-provider contributions declared in a module.
+ * @summary Scans exported values for `@llmProvider` metadata and keys the
+ * results by contribution id, so a later declaration replaces an earlier one
+ * with the same id.
+ * @param {Object} namespace - the imported module namespace object.
+ * @return {LlmProviderContribution[]} unique provider contributions keyed by id.
+ * @function collectModuleLlmProviders
+ * @category Plugins
+ */
 export function collectModuleLlmProviders(
   namespace: Readonly<Record<string, unknown>>
 ): LlmProviderContribution[] {
@@ -109,6 +133,15 @@ export function collectModuleLlmProviders(
   return [...byId.values()];
 }
 
+/**
+ * @description Narrow a value to a plugin definition.
+ * @summary A plugin definition is an object carrying a non-empty string `id`
+ * and a `setup` function.
+ * @param {unknown} value - value to test.
+ * @return {boolean} `true` when `value` is a {@link PluginDefinition}.
+ * @function isPluginDefinition
+ * @category Plugins
+ */
 export function isPluginDefinition(value: unknown): value is PluginDefinition {
   return (
     isRecord(value) &&
@@ -118,6 +151,15 @@ export function isPluginDefinition(value: unknown): value is PluginDefinition {
   );
 }
 
+/**
+ * @description Collect unique plugin definitions from a loaded module.
+ * @summary Scans exported values, keeps the first {@link PluginDefinition} seen
+ * for each object identity, and skips the ES-module marker.
+ * @param {Object} namespace - the imported module namespace object.
+ * @return {PluginDefinition[]} the module's plugin definitions, deduplicated.
+ * @function collectPluginDefinitions
+ * @category Plugins
+ */
 export function collectPluginDefinitions(
   namespace: Readonly<Record<string, unknown>>
 ): PluginDefinition[] {
@@ -133,6 +175,17 @@ export function collectPluginDefinitions(
   return definitions;
 }
 
+/**
+ * @description Collect plugin bundles from a loaded module.
+ * @summary Prefers an exported `bundles` array when present; otherwise treats
+ * the module's `default` export and named exports as candidate bundles. A value
+ * is accepted as a bundle when it carries a string `name` and a `register`
+ * function.
+ * @param {Object} namespace - the imported module namespace object.
+ * @return {PluginBundle[]} the module's plugin bundles.
+ * @function collectPluginBundles
+ * @category Plugins
+ */
 export function collectPluginBundles(
   namespace: Readonly<Record<string, unknown>>
 ): PluginBundle[] {
@@ -374,6 +427,66 @@ function createHybridRegistry(
   return adapter as unknown as HarnessRegistry & PluginContributionRegistry;
 }
 
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length ? value : undefined;
+}
+
+function nameOf(value: unknown, fallback: string): string {
+  const candidate = value as { name?: unknown; id?: unknown } | undefined;
+  return text(candidate?.name) ?? text(candidate?.id) ?? fallback;
+}
+
+function describeRegistration(
+  value: unknown,
+  surface: string,
+  id: string,
+  location?: string,
+  type?: string
+): PluginSurfaceEntry {
+  const record = (value ?? {}) as Record<string, unknown>;
+  return {
+    surface,
+    id,
+    label: nameOf(value, id),
+    ...(text(record["description"])
+      ? { description: text(record["description"]) as string }
+      : {}),
+    ...(location ? { location } : {}),
+    type: type ?? surface,
+  };
+}
+
+function recordMethods<T extends object>(
+  target: T,
+  methods: Record<
+    string,
+    (...args: any[]) => PluginSurfaceEntry | undefined
+  >,
+  record: (entry: PluginSurfaceEntry) => void
+): T {
+  return new Proxy(target, {
+    get(obj, property) {
+      if (typeof property === "string" && methods[property]) {
+        const describe = methods[property];
+        return (...args: any[]) => {
+          const result = (
+            Reflect.get(obj, property, obj) as (...a: any[]) => any
+          ).apply(obj, args);
+          try {
+            const entry = describe(...args);
+            if (entry) record(entry);
+          } catch {
+            void 0;
+          }
+          return result;
+        };
+      }
+      const value = Reflect.get(obj, property, obj);
+      return typeof value === "function" ? value.bind(obj) : value;
+    },
+  }) as T;
+}
+
 /**
  * @description Build the isolated bundle context for one plugin
  * @summary Wraps the shared {@link BundleContext} so every registration,
@@ -396,11 +509,11 @@ function createHybridRegistry(
 export function createPluginContext(
   base: BundleContext,
   contributions: ContributionRegistry,
-  pluginId: string
+  pluginId: string,
+  commands?: CommandRegistry
 ): PluginAwareBundleContext {
   const contributionRegistry = createContributionRegistry(contributions, pluginId);
   const registry = createHybridRegistry(base.registry, contributionRegistry);
-  const bus = createPluginEventBus(base.bus, pluginId);
   const kinds = createGenericKindRegistry();
   kinds.registerMany([
     {
@@ -418,31 +531,251 @@ export function createPluginContext(
       base: false,
       description: "An AI usage/cost widget contribution",
     },
+    {
+      kind: "evalGrader",
+      base: false,
+      description: "An eval grader contribution",
+    },
+    {
+      kind: "evalDatasetProvider",
+      base: false,
+      description: "An eval dataset provider contribution",
+    },
   ]);
   const services = new Map<string, unknown>();
   const collectEffect = <T>(disposer: T): T => {
     base.effect(disposer as unknown as () => void);
     return disposer;
   };
+  const recordSurface = (entry: PluginSurfaceEntry): void => {
+    collectEffect(
+      contributions.registerSurface({ ...entry, pluginId }, { pluginId })
+    );
+  };
+  const bus = recordMethods(
+    createPluginEventBus(base.bus, pluginId),
+    {
+      register: (event: unknown, mode: unknown) => {
+        const id = typeof event === "string" && event ? event : "event";
+        return {
+          surface: "event-handler",
+          id: `${id}:${typeof mode === "string" ? mode : "emit"}`,
+          label: id,
+          location: id,
+          type: "event-handler",
+        };
+      },
+    },
+    recordSurface
+  );
+  const tools = recordMethods(
+    base.tools,
+    {
+      register: (tool: unknown) => {
+        const id = nameOf(tool, "tool");
+        return describeRegistration(tool, "tool", id, id, "tool");
+      },
+    },
+    recordSurface
+  );
+  const skills = new Proxy(base.skills, {
+    get(obj, property) {
+      if (property === "registerProvider") {
+        return (provider: any, ...args: any[]) => {
+          const dispose = (
+            Reflect.get(obj, property, obj) as (...a: any[]) => () => void
+          ).apply(obj, [provider, ...args]);
+          const providerId = nameOf(provider, "skill");
+          const providerRecord = (provider ?? {}) as Record<string, unknown>;
+          const disposers: Array<() => void> = [];
+          const add = (entry: PluginSurfaceEntry): void => {
+            try {
+              const record = contributions.registerSurface(
+                { ...entry, pluginId },
+                { pluginId }
+              );
+              base.effect(record);
+              disposers.push(record);
+            } catch {
+              void 0;
+            }
+          };
+          add({
+            surface: "skill",
+            id: providerId,
+            label: providerId,
+            ...(text(providerRecord["description"])
+              ? { description: text(providerRecord["description"]) as string }
+              : {}),
+            location: providerId,
+            type: "skill-provider",
+          });
+          let active = true;
+          if (provider && typeof provider.discover === "function") {
+            Promise.resolve()
+              .then(() => provider.discover())
+              .then((candidates: unknown) => {
+                if (!active) return;
+                const list = Array.isArray(candidates) ? candidates : [];
+                for (const candidate of list) {
+                  const record = (candidate ?? {}) as Record<string, unknown>;
+                  const name = text(record["name"]);
+                  if (!name) continue;
+                  add({
+                    surface: "skill",
+                    id: name,
+                    label: name,
+                    ...(text(record["description"])
+                      ? { description: text(record["description"]) as string }
+                      : {}),
+                    location: name,
+                    type: "skill",
+                    ...(typeof record["rank"] === "number"
+                      ? { order: record["rank"] as number }
+                      : {}),
+                    data: { provider: providerId },
+                  });
+                }
+              })
+              .catch(() => undefined);
+          }
+          let disposed = false;
+          return () => {
+            if (disposed) return;
+            disposed = true;
+            active = false;
+            for (const record of disposers.splice(0)) record();
+            dispose();
+          };
+        };
+      }
+      const value = Reflect.get(obj, property, obj);
+      return typeof value === "function" ? value.bind(obj) : value;
+    },
+  }) as typeof base.skills;
+  const prompts = recordMethods(
+    base.prompts,
+    {
+      section: (section: unknown) => {
+        const id = text((section as { name?: unknown })?.name) ?? "section";
+        return describeRegistration(
+          section,
+          "prompt",
+          id,
+          `section:${id}`,
+          "prompt-section"
+        );
+      },
+      addContext: (context: unknown) => {
+        const id = text((context as { name?: unknown })?.name) ?? "context";
+        return describeRegistration(
+          context,
+          "prompt",
+          id,
+          `context:${id}`,
+          "prompt-context"
+        );
+      },
+      variable: (name: unknown) => {
+        const id = typeof name === "string" && name ? name : "variable";
+        return {
+          surface: "prompt",
+          id,
+          label: id,
+          location: `variable:${id}`,
+          type: "prompt-variable",
+        };
+      },
+    },
+    recordSurface
+  );
   return {
     ...base,
     pluginId,
     apiVersion: PLUGIN_API_VERSION,
     kinds,
     bus,
+    tools,
+    skills,
+    prompts,
     registry,
     plugins: restrictPluginLoader(base.plugins),
     contributions: contributionRegistry as unknown as ContributionRegistry,
+    registerModel(model) {
+      const dispose = base.registerModel(model);
+      collectEffect(dispose);
+      const id = nameOf(model, "model");
+      recordSurface(
+        describeRegistration(model, "model", id, `${id} REST routes`, "model")
+      );
+      return dispose;
+    },
+    ...(typeof base.registerController === "function"
+      ? {
+          registerController(controller: unknown) {
+            const dispose = base.registerController!(controller);
+            collectEffect(dispose);
+            const id = nameOf(controller, "controller");
+            recordSurface(
+              describeRegistration(controller, "controller", id, id, "controller")
+            );
+            return dispose;
+          },
+        }
+      : {}),
+    ...(typeof base.registerRoute === "function"
+      ? {
+          registerRoute(route: any) {
+            const dispose = base.registerRoute!(route);
+            collectEffect(dispose);
+            const methods = Array.isArray(route?.method)
+              ? route.method.join("|")
+              : (route?.method ?? "GET");
+            const path = text(route?.path) ?? "route";
+            const id = `${String(methods).toUpperCase()} ${path}`;
+            recordSurface({
+              surface: "route",
+              id,
+              label: path,
+              ...(text(route?.description)
+                ? { description: text(route?.description) as string }
+                : {}),
+              location: path,
+              type: "route",
+            });
+            return dispose;
+          },
+        }
+      : {}),
     registerContribution(contribution) {
       return collectEffect(
         contributions.register(stamp(contribution, pluginId), { pluginId })
       );
     },
+    ...(commands
+      ? {
+          registerCommand(registration: {
+            id: string;
+            run: (execution: any) => unknown | Promise<unknown>;
+          }) {
+            return collectEffect(
+              commands.register(registration, { pluginId })
+            );
+          },
+        }
+      : {}),
     registerService<T = unknown>(key: string, service: T): PluginDisposable {
       services.set(key, service);
       const dispose = () => {
         if (services.get(key) === service) services.delete(key);
       };
+      recordSurface({
+        surface: "service",
+        id: key,
+        label: key,
+        location: key,
+        type: "service",
+      });
       return collectEffect(dispose);
     },
     registerPanel(contribution) {

@@ -52,6 +52,15 @@ async function install(
   return installExtensionsApi(page, options);
 }
 
+/**
+ * `/extensions` now renders the plugins tab host; the marketplace panel only
+ * mounts once the Marketplace tab is selected (default tab is Installed).
+ */
+async function openExtensionsTab(page: Page, name: string): Promise<void> {
+  await openApp(page, "/extensions");
+  await page.getByRole("tab", { name, exact: true }).click();
+}
+
 // ---------------------------------------------------------------------------
 // Marketplace panel
 // ---------------------------------------------------------------------------
@@ -59,7 +68,7 @@ async function install(
 test.describe("marketplace panel", () => {
   test("shows loading, then the ready catalog", async ({ page }) => {
     const api = await install(page, { marketplace: { defer: true } });
-    await openApp(page, "/extensions");
+    await openExtensionsTab(page, "Marketplace");
     const panel = page.locator("ngx-harness-marketplace-panel");
 
     await api.waitForRequest("marketplace");
@@ -73,7 +82,7 @@ test.describe("marketplace panel", () => {
 
   test("search and category filter narrow the catalog", async ({ page }) => {
     await install(page);
-    await openApp(page, "/extensions");
+    await openExtensionsTab(page, "Marketplace");
     const panel = page.locator("ngx-harness-marketplace-panel");
 
     await expect(panel.locator(".plugin-card")).toHaveCount(4);
@@ -95,7 +104,7 @@ test.describe("marketplace panel", () => {
 
   test("install navigates to the creator console with install query params", async ({ page }) => {
     await install(page);
-    await openApp(page, "/extensions");
+    await openExtensionsTab(page, "Marketplace");
     const panel = page.locator("ngx-harness-marketplace-panel");
 
     const terminal = panel.locator(".plugin-card", { hasText: "Terminal" });
@@ -122,7 +131,7 @@ test.describe("marketplace panel", () => {
 
   test("a non-404 failure shows the retry alert and retry refetches", async ({ page }) => {
     const api = await install(page, { marketplace: { mode: "error" } });
-    await openApp(page, "/extensions");
+    await openExtensionsTab(page, "Marketplace");
     const panel = page.locator("ngx-harness-marketplace-panel");
 
     await expect(errorBox(panel)).toBeVisible();
@@ -139,7 +148,7 @@ test.describe("marketplace panel", () => {
     "404 catalog shows the installed-list fallback (disabled state)",
     async ({ page }) => {
       await install(page, { marketplace: { mode: "disabled" } });
-      await openApp(page, "/extensions");
+      await openExtensionsTab(page, "Marketplace");
       const panel = page.locator("ngx-harness-marketplace-panel");
 
       await expect(banner(panel)).toBeVisible({ timeout: 3_000 });
@@ -600,7 +609,7 @@ async function setColorScheme(page: Page, scheme: ColorScheme): Promise<void> {
   const body = page.locator("body");
   for (let attempt = 0; attempt < 4; attempt += 1) {
     if ((await body.getAttribute("data-harness-color-scheme")) === scheme) return;
-    await page.locator("#harness-theme-toggle").click();
+    await page.locator('[data-testid="theme-toggle"]').click();
   }
   await expect(body).toHaveAttribute("data-harness-color-scheme", scheme);
 }

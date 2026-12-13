@@ -22,6 +22,8 @@
       "./plugins/files/src",
       "./plugins/providers/src",
       "./plugins/runners/src",
+      "./plugins/board-jira/src",
+      "./plugins/board-github/src",
       "./plugins/cost/src",
       "./plugins/audit/src",
       "./plugins/inbox/src",

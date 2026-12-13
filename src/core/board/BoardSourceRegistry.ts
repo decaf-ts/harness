@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
 import { BoardSourceError } from "../task/errors";
 import type { BoardSourceDescriptor } from "../task/types";
-import type { BoardSourceProvider } from "./types";
+import type { BoardIntakeScope, BoardSourceProvider } from "./types";
 
 /**
  * @description Registry of board-source intake providers.
@@ -52,7 +52,14 @@ export class BoardSourceRegistry extends Service {
         `Board source "${id}" must implement intake()`
       );
     }
-    const normalized: BoardSourceProvider = { ...provider, id };
+    // Preserve the provider's prototype so class-based providers keep methods
+    // such as intake(), which live on the prototype rather than as own props
+    // (a plain spread would drop them).
+    const normalized: BoardSourceProvider = Object.assign(
+      Object.create(Object.getPrototypeOf(provider)),
+      provider,
+      { id }
+    );
     const previous = this.providers.get(id);
     this.providers.set(id, normalized);
     let disposed = false;
@@ -92,16 +99,17 @@ export class BoardSourceRegistry extends Service {
   /**
    * @description Run one provider's intake pull.
    * @param {string} id - source id.
+   * @param {BoardIntakeScope} [scope] - resolved scope bindings handed to the provider.
    * @returns {Promise<ExternalTaskInput[]>} imported external rows.
    * @throws {BoardSourceError} when the source is not registered or fails.
    */
-  async intake(id: string) {
+  async intake(id: string, scope?: BoardIntakeScope) {
     const provider = this.providers.get(id);
     if (!provider) {
       throw new BoardSourceError(`Unknown board source "${id}"`);
     }
     try {
-      return await provider.intake();
+      return await provider.intake(scope);
     } catch (error: unknown) {
       if (error instanceof BoardSourceError) throw error;
       throw new BoardSourceError(

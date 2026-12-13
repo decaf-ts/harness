@@ -41,8 +41,9 @@ export function contribute(
  * @description GitHub board-source bundle.
  * @summary Contributes the `github` board source to the catalog and registers
  * the GitHub intake provider with the core board-source registry. The provider
- * disposer is collected through `ctx.effect`, so disabling the plugin removes
- * only the GitHub intake.
+ * accepts an optional `BoardIntakeScope` for scoped pulls and keeps global
+ * settings when unscoped. The provider disposer is collected through
+ * `ctx.effect`, so disabling the plugin removes only the GitHub intake.
  * @const boardGithubBundle
  * @type {HarnessBundle}
  * @memberOf module:harness-board-github
@@ -54,6 +55,7 @@ export const boardGithubBundle: HarnessBundle = {
       kind: "boardSource",
       id: "github",
       title: "GitHub",
+      description: "Board tasks backed by GitHub issues and pull requests.",
       provider: "github",
       order: 30,
     });

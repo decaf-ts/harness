@@ -175,6 +175,62 @@ Key invariants:
   `LlmServiceError`, `PluginLoadError`); no raw `Error` escapes a service
   boundary and there is no `console.*`.
 
+## LLM credential scoping
+
+An LLM provider key configured as a `${credential:KEY}` reference is resolved per
+request through the credential-binding hierarchy. `BaseLlmService.stream` passes
+the request's `LlmCredentialScope` to `PerRequestScopedCredentialResolver`
+(`src/core/scoping/ScopedCredentialResolver.ts`), which walks project →
+workspace → organization inside the request's tenant and hands the winning
+binding's `secretRef` to the secret store. The resolved key is used for that
+call only and never logged. Bindings are managed by `CredentialBindingService`
+(`harness-credential-bindings`) and exposed at `/credentials`,
+`/projects/:projectId/credentials`, `/workspaces/:workspaceId/credentials`, and
+`/scoping/effective/credential/:key`; a binding stores a `secretRef` token,
+never a secret value.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
+sequenceDiagram
+    autonumber
+    participant Req as AgentLoop / AgenticRun
+    participant Llm as BaseLlmService
+    participant Pr as PerRequestScopedCredentialResolver
+    participant Eff as EffectiveBindingResolver
+    participant Sec as Secret store
+
+    Req->>+Llm: stream(request + credentialScope)
+    Llm->>+Pr: resolveScoped("${credential:KEY}", scope)
+    Pr->>+Eff: resolveCredential(project → workspace → org, KEY)
+    Eff-->>-Pr: winning binding (secretRef, effectiveScope)
+    Pr->>+Sec: resolve(secretRef)
+    Sec-->>-Pr: secret value
+    Pr-->>-Llm: resolved key for this call
+    Llm->>Llm: use the resolved request key (plain keys use the boot-time key)
+    Llm-->>-Req: LlmResponse
+```
+
+A request scope comes from `AgentTurnOptions` / `AgenticRunRequest`
+(`projectId`, `workspaceId`, `organizationId`); `TaskRoutingService` forwards a
+task's `projectId` into the agentic run. Without a scope the process-wide
+default-org resolver is used. An unknown project or workspace inside the default
+tenant falls back to that default-org resolver, but a request for another
+organization fails closed. A missing binding or unreadable secret
+(`BINDING_NOT_FOUND`) is not an unknown scope, so it fails closed too
+(`LlmCredentialError`) instead of borrowing another key. Boot resolves a
+`${credential:...}` key against the default organization once, but an absent
+binding or secret (`BINDING_NOT_FOUND` / `CREDENTIAL_NOT_FOUND`) is deferred to
+per-request resolution instead of aborting the boot: the server starts on both
+`fs` and RAM persistence (the model repositories are attached to the active
+adapter before `Service.boot()`), and each request fails closed until the secret
+resolves. A genuine configuration error still fails at boot. An organization
+binding (or a plain, non-reference key) gives unscoped requests a baseline
+before per-project/workspace overrides apply. A plain (non-reference) `apiKey`
+bypasses scoped resolution.
+
+`organizationId` on these routes is caller-asserted: it scopes credential
+selection but is not an authentication or multi-tenant authorization boundary.
+
 ## Delivered capability surfaces (Phases 0–6)
 
 Beyond the four layers above, the delivered harness adds the following
@@ -196,8 +252,67 @@ architecture is unchanged — they compose through the same `HarnessRegistry`,
 | Context loaders, interactions | `src/core/context/`, `src/core/interaction/` | Instructions/file-reference/time/snapshot precedence, ask-user and permission presets |
 | ACP and SDK | `src/acp/` (`protocol`/`server`/`client`), `src/sdk/` (`protocol`/`server`/`client`) | Agent-client protocol bridge and the public programmatic SDK |
 | CLI and host shell | `src/cli/` + `bin/harness.cjs` + `apps/cli`, `src/server/host/` | `harness serve/web/run/session/model/skills/plugin/config`; host shell, static serving, plugin inventory, open-in-app |
-| Plugins | `plugins/*` | Six parity capability plugins, the standalone `office` tools plugin, and the merged `creator` skill plugin |
+| Plugins | `plugins/*`, `harness-plugin-sdk` | First-party plugins (parity capabilities, extension surfaces, AI-plane Providers/Runners/Usage, Studio agents/workflows, evals, board/integrations, projects, workspaces), the backend-only `office` tools plugin, and the merged `creator` skill plugin |
+| Runtime plugin HTTP routes | `src/plugins/PluginHttpRegistry.ts` | Pre-router `registerRoute` mounting, disabled-plugin controller gating, reserved `/host`/`/sse`/`/events` auth |
+| Evals and prompt comparison | `src/core/eval/`, `src/server/controllers/evals.controller.ts`, `plugins/evals/` | Suites, frozen datasets, `POST /evals/:id/run` and `/evals/prompt/compare`, per-case graders, run/compare caps (including the combined invocation cap and time budget), ReDoS-safe regex grading (pre-flight unsafe-pattern rejection plus bounded worker-thread execution with a 50 ms per-test timeout), and redacted errors |
+| AI budget and caps | `src/server/controllers/budget.controller.ts`, `src/server/services/BudgetService.ts`, `src/server/models/budget.model.ts`, `src/client/app/pages/usage/` | Persisted company/project spend limit, currency, warning/hard-stop thresholds, and per-provider caps via `GET`/`PUT /ai/budget`; `/usage` feeds its budget meter and provider limits from the persisted view and offers an editor whose fallback action opens the `/routing` editor |
 | Extension surfaces (marketplace, creator console, inbox, audit) | `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit`, `plugins/creator/src/backend/console/`, `src/client/app/pages/plugins/surfaces.page.ts` | Curated catalog with installed fallback, approval-gated creator request → plan → sandbox → diff → approve → apply/rollback pipeline with secret-reference redaction, attention inbox, append-only audit trail, and the deep-link UI routes |
+| Board intake and project attribution | `src/core/board/` (`BoardService`, `BoardSourceRegistry`), `plugins/board*` | Project/workspace-scoped Jira and GitHub intake resolves the effective enabled integration, stamps the scope project on imported tasks, and reconciles legacy unscoped rows without overwriting an existing attribution |
+
+## Board intake and project attribution
+
+`BoardService.intake(sourceId, scope)` (`src/core/board/BoardService.ts`) pulls
+external rows from a registered board source and upserts them by
+`(source, externalId)`. A call is scoped only when it supplies at least one of
+`organizationId`, `projectId`, or `workspaceId` (for example
+`GET /board?projectId=…` or `POST /board/intake/:sourceId?projectId=…`); an
+unscoped call passes no scope and the provider keeps its global environment
+settings.
+
+For a scoped call, `BoardService` resolves the effective integration binding
+most-specific-first (project → workspace → organization), skips bindings with
+`enabled: false`, and fails with `BINDING_NOT_FOUND` when no level supplies an
+enabled binding — there is no global fallback. The provider builds its client
+from that binding's config. Imported rows are attributed to the selected
+project:
+
+- A direct `projectId` selects that project as-is.
+- A workspace-only scope attributes the rows to the workspace's sole project; a
+  workspace with zero or several projects, or an organization-only scope,
+  imports rows without a project.
+- On create, the resolved project is stamped on the task as `projectId`.
+- On re-run, an existing `(source, externalId)` row is refreshed and gets the
+  project only when it had none; an existing attribution is never overwritten.
+
+This attribution is what makes a project-scoped `/board?projectId=…` and
+`GET /tasks?projectId=…` render the imported Jira/GitHub cards. Previously the
+rows were created with `projectId: null`, so they were invisible on the project
+board that ran the intake. Regression coverage:
+`tests/integration/core/board/board-service-project-attribution.test.ts`.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
+sequenceDiagram
+    autonumber
+    participant UI as Board UI
+    participant BC as BoardController
+    participant BS as BoardService
+    participant Eff as EffectiveBindingResolver
+    participant Prov as Board source provider
+    participant TS as TaskService
+
+    UI->>+BC: POST /board/intake/jira?projectId=P
+    BC->>+BS: intake("jira", { projectId: P })
+    BS->>+Eff: resolveIntegration(project → workspace → org, "jira")
+    Eff-->>-BS: enabled binding
+    BS->>BS: intakeProjectId(scope) → P (or the sole workspace project)
+    BS->>+Prov: intake(scope)
+    Prov-->>-BS: ExternalTaskInput[]
+    BS->>+TS: create / update rows with projectId=P
+    TS-->>-BS: imported tasks
+    BS-->>-BC: BoardIntakeResult
+    BC-->>-UI: imported rows
+```
 
 ## Server layer
 
@@ -221,9 +336,20 @@ request context, persistence composition, and the SSE bridge.
   redacts the description, README, CHANGELOG, and load error, and lists the
   contributions it owns in the live catalog; a `:id/ui/index.js` probe
   answers an empty ES module for plugins that ship no client bundle.
+- Plugin HTTP routes: `PluginHttpRegistry` (`src/plugins/PluginHttpRegistry.ts`)
+  mounts `ctx.registerRoute` descriptors and gates plugin-owned controllers
+  before the Nest router. The harness reserves `/host`, `/sse`, and `/events`:
+  an exact reserved root cannot be registered, a route under a reserved prefix
+  is authenticated by the registry middleware (bearer auth/host token, plus the
+  desktop session secret on the reserved surface), and a disabled plugin's
+  route or controller answers `404` on the next request without a restart. The
+  controller gate matches prefixes case-insensitively, and only a route-less
+  `OPTIONS` request is treated as an unauthenticated CORS preflight.
 - Transport security: CORS is disabled by default; a Host-header guard rejects
   DNS-rebinding attempts; write requests require an allowed Origin and JSON
-  content type. Binding to a non-loopback host is an explicit opt-in.
+  content type. `HARNESS__AUTH__TOKEN` gates REST and live event streams when
+  set, and a non-loopback bind fails closed (`401`) without it. Binding to a
+  non-loopback host is an explicit opt-in and still requires network isolation.
 
 ## Client layer
 
@@ -309,6 +435,46 @@ The marketplace's Install action has no REST install route: it navigates to
 `/creator?action=install&target=<package>&prompt=…`, prefilling the creator
 console so the install stays on the same approval-gated
 request → plan → sandbox → diff → approve → apply/rollback pipeline.
+
+### Phase-2 harness-ui destinations
+
+The Phase-2 surfaces are presentational pages in
+`@decaf-ts/for-angular/harness-ui`, composed by thin host pages under
+`src/client/app/pages/`. Each plugin-contributed route is gated by
+`pluginRouteGuard`, so disabling its owning plugin redirects the route to
+`/chat` instead of rendering a placeholder. Core `/chat`, `/settings`, and
+`/plugins` are never gated.
+
+| Route(s) | harness-ui surface | Backing plugin / gate |
+|:--|:--|:--|
+| `/workspaces`, `/workspaces/:workspaceId` | `HarnessWorkspacesPage` | `harness-workspaces` |
+| `/projects`, `/projects/:projectId` | `HarnessProjectsPage` | `harness-projects` |
+| `/board`, `/board/:taskId` | `HarnessBoardPage` | `harness-board` |
+| `/graph`, `/graph/:rootTaskId` | `pages/graph/graph.page.ts` → `GraphCanvas` | `harness-board` |
+| `/studio`, `/studio/agents`, `/studio/agents/:agentId` | `HarnessAgentLibrary` | `harness-studio-agents` (or `harness-studio-workflows` at `/studio`) |
+| `/studio/workflows`, `/studio/workflows/:workflowId` | `HarnessWorkflowCanvas` | `harness-studio-workflows` |
+| `/providers` | `HarnessProvidersPage` | `harness-providers` |
+| `/runners` | `HarnessRunnersPage` | `harness-runners` |
+| `/usage` | `HarnessCostAttributionPage` + `HarnessBudgetEditorComponent` via `UsagePage` | `harness-cost` |
+| `/evals`, `/evals/:suiteId`, `/evals/runs/:runId`, `/evals/runs/:runId/results`, `/evals/prompt` | `HarnessEvalsPage`, `HarnessEvalRunPage`, `HarnessEvalResultsPage`, `HarnessPromptEvalPage` | `harness-evals` |
+| `/integrations` | `HarnessIntegrationsPage` | `harness-extensions-marketplace` or `harness-board-jira` |
+| `/terminal`, `/terminal/:sessionId` | `TerminalPage` (host page) | `harness-terminal` |
+
+The evals host pages drive the real `/evals` API; the user-guide screenshots
+use deterministic seeded fixtures so the captures are reproducible without a
+live provider run.
+
+The `/usage` host (`src/client/app/pages/usage/usage.page.ts`) loads attribution
+rows from `GET /ai/cost` and the effective budget from `GET /ai/budget`, then
+feeds the attribution page's budget meter and provider limits from that
+persisted view. `HarnessBudgetEditorComponent` edits the spend limit, currency,
+warning/hard-stop thresholds, and per-provider caps and persists them through
+`PUT /ai/budget`, re-populating both the editor and the meter from the server's
+recomputed response. Model fallback is not duplicated on `/usage`: the editor's
+fallback action navigates to the UI-119 `/routing` editor. The budget `state`
+(`unset` | `ok` | `warning` | `hard-stop`) is derived from persisted spend
+against the thresholds and is reported in the UI, not enforced as a model-call
+gate on this surface.
 
 ## Plugin mechanism
 
@@ -516,8 +682,11 @@ parallel runtime.
   bundle entrypoints through `ObjectLoader` from
   `@decaf-ts/integrations/loader`.
 - **HTTP and SSE.** Plugin controllers are registered before the Nest module is
-  built and share the `for-nest` request pipeline. `ctx.enableSse()` mounts the
-  SSE bridge for plugins that stream live frames.
+  built and share the `for-nest` request pipeline; `ctx.registerRoute(...)` adds
+  a plain route at runtime through `PluginHttpRegistry` (pre-router, removable
+  while running, `404` while disabled). `/host`, `/sse`, and `/events` are
+  reserved and authenticated by the registry middleware. `ctx.enableSse()`
+  mounts the SSE bridge for plugins that stream live frames.
 - **Environment and errors.** Plugin config uses `Environment.accumulate` with
   grouped `GROUP__KEY` variables; failures are decaf `BaseError` subclasses and
   are logged through the contextual logger, never `console.*`.
@@ -550,6 +719,7 @@ parallel runtime.
 | Core services and invariants | `harness/src/core/AGENTS.md`, `harness/src/core/**` |
 | Client and contribution plane | `harness/src/client/AGENTS.md`, `harness/src/client/app/plugins/**` |
 | Manifest, loader, lifecycle, trust | `harness/src/plugins/types.ts`, `harness/src/plugins/PluginLoaderService.ts`, `harness/src/plugins/AGENTS.md` |
+| Plugin HTTP routes, reserved prefixes, route auth | `harness/src/plugins/PluginHttpRegistry.ts`, `harness/src/server/bootstrap.ts` |
 | Catalog, keys, slots, precedence | `harness/src/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |
 | Extension surfaces + per-plugin detail | `harness/src/client/app/pages/plugins/**`, `harness/src/client/app/app.routes.ts`, `harness/src/server/controllers/plugin-detail.ts` |
 | Developer plugin API | `harness/workdocs/plugin-development.md`, `integrations/src/plugins/sdk/**`, `integrations/src/plugins/cli/**`, `harness/harness-plugin-sdk/src/**` |

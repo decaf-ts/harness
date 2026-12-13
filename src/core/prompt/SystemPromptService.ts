@@ -55,6 +55,8 @@ export const TOOL_ORDER_REST = "<unlisted-tools>";
 export interface PromptSection {
   /** Unique section name used for duplicate detection and sorting. */
   name: string;
+  /** Human description of what this section contributes, shown in plugin READMEs. */
+  description?: string;
   /** Finite sort key; lower values render earlier. */
   order: number;
   // Static text or a provider invoked synchronously with the assembly context.
@@ -77,6 +79,8 @@ export interface PromptSection {
 export interface PromptContext {
   /** Unique context name used for duplicate detection and sorting. */
   name: string;
+  /** Human description of what this context contributes, shown in plugin READMEs. */
+  description?: string;
   /** Finite sort key; lower values render earlier. */
   order: number;
   // Static text or a provider invoked synchronously with the assembly context.

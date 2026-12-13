@@ -9,7 +9,16 @@ import { removeDir } from "../core/tools/support";
 import { createPluginRoot, writeBundlePlugin } from "./fixture-support";
 
 const factory = (plugin: InstalledPlugin): BundleContext =>
-  ({ plugin }) as unknown as BundleContext;
+  ({
+    plugin,
+    tools: { register: () => () => undefined },
+    prompts: {
+      section: () => () => undefined,
+      addContext: () => () => undefined,
+      variable: () => () => undefined,
+    },
+    skills: { registerProvider: () => () => undefined },
+  }) as unknown as BundleContext;
 
 describe("PluginLoaderService convenience behaviours (F7)", () => {
   let base: string;

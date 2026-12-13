@@ -309,6 +309,32 @@ export class ContributionRegistry implements OnDestroy {
   }
 
   /**
+   * @description Resolves host settings-section contributions.
+   * @summary Open-kind `settingsSection` entries live in the catalog's
+   * `byKind` map (they are not one of the five base contribution kinds).
+   * The settings page mounts every enabled plugin's section through the same
+   * contribution renderer used by pages and panels, so a contributed screen
+   * such as the projects settings is reachable without a bespoke route.
+   * @return {Array<ResolvedContribution<PluginContribution>>} ordered sections.
+   * @method
+   */
+  settingsSections(): ResolvedContribution<PluginContribution>[] {
+    const catalog = this.catalogSignal();
+    const sections = [
+      ...((catalog.byKind?.["settingsSection"] ?? []) as unknown[]),
+      ...this.localSignal()
+        .map((entry) => entry.contribution)
+        .filter(
+          (contribution) =>
+            (contribution.kind as string) === "settingsSection",
+        ),
+    ] as PluginContribution[];
+    return ordered(sections).map((contribution) =>
+      this.resolve(contribution),
+    );
+  }
+
+  /**
    * @description Resolves flow steps for a lifecycle phase.
    * @param {FlowPhase} phase - the lifecycle phase.
    * @return {Array<ResolvedContribution<FlowStepContribution>>} ordered steps.
@@ -435,19 +461,32 @@ export class ContributionRegistry implements OnDestroy {
     void this.hydrateModules(catalog);
   }
 
+  /**
+   * @description Hydrates and unloads plugin modules to match the catalog.
+   * @summary Collects plugin ids from the five base contribution kinds plus
+   * every open-kind entry in `catalog.byKind` (e.g. `settingsSection`), so a
+   * plugin that only contributes an open-kind section is still loaded and kept
+   * alive. Plugins no longer referenced by any contribution are unloaded.
+   * @param {HarnessContributionCatalog} catalog - the catalog revision to sync.
+   * @return {Promise<void>} resolves once all required modules are loaded.
+   * @method
+   */
   private async hydrateModules(
     catalog: HarnessContributionCatalog,
   ): Promise<void> {
     if (this.disposed) return;
     const pluginIds = new Set<string>();
+    const openContributions = Object.values(catalog.byKind ?? {}).flat();
     for (const contribution of [
       ...catalog.panels,
       ...catalog.pages,
       ...catalog.flow,
       ...catalog.theme,
       ...catalog.locales,
+      ...openContributions,
     ]) {
-      if (contribution.pluginId) pluginIds.add(contribution.pluginId);
+      const pluginId = (contribution as { pluginId?: string }).pluginId;
+      if (pluginId) pluginIds.add(pluginId);
     }
     for (const pluginId of [...this.knownPluginIds]) {
       if (!pluginIds.has(pluginId)) {

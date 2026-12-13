@@ -62,7 +62,7 @@ export class ChatSkillsBarComponent {
   readonly open = signal(false);
 
   /** Toggle button reference, used to restore focus on close. */
-  readonly toggleButton = viewChild<ElementRef<HTMLButtonElement>>("toggle");
+  readonly toggleButton = viewChild<ElementRef<HTMLButtonElement>>("skillsToggle");
 
   /** Whether the catalog has any skills to offer. */
   readonly hasSkills = computed(() => this.skills().length > 0);

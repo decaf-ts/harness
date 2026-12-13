@@ -203,6 +203,7 @@ plugin without changing the seams recorded above.
 | `PluginAssetResolver` — environment-aware resolution of plugin `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` references to `/plugins/<id>/<root>/<path>` (or `HARNESS_PLUGIN_ASSET_BASE`) | Plugin packages ship assets outside their JS entry; the client resolves them against the same base as the dynamic UI module so one environment switch moves code and assets together (plan §7) |
 | `@llmProvider({ id, models, … })` harness-module decorator scanned by loader v2 and registered on `LlmSelector` (plus the imperative `ctx.registerLlmProvider(...)` escape hatch) | Upstream hard-wires its provider set; the decaf seam exposes multi-provider/model support as a plugin contribution (plan §10.2). Provider ids extend the `LlmProvider`/`BaseLlmService.providerId` contract, `LlmSelector.providers()/models()/selectProvider()` lists and switches them, and the built-in `llm-provider` bundle ships an OpenAI-compatible provider as the first in-box example |
 | LLM provider descriptors in the plugin contribution catalog (`llmProviders`: id, label, models, default model, provider settings fields) with API-key values resolved from env only | Gives the settings surface a plugin-driven provider/model list without persisting or logging secrets; the catalog is revisioned and unwinds on plugin disable like every other contribution (plan §10.2) |
+| Live workflow-run streaming, durable event replay, and cancellation (`src/core/workflow/events.ts`; `WorkflowRunEvent`; `WorkflowService.listRunEvents`/`streamRun`/`cancelRun`; `GET /workflows/runs/:runId/events`, `GET /workflows/runs/:runId/stream`, `POST /workflows/runs/:runId/cancel`) | The workflow editor/engine is a decaf-only surface with no upstream counterpart. Runs emit `workflow/*` events on the single `workflow/run` channel, persist each event append-only so a reconnecting client replays from a `seq` cursor without loss or duplication, and cancel cooperatively through an `AbortSignal` so the UI can stop a run deterministically instead of polling |
 
 Deliberate self-build parity gaps recorded with the self-management work
 (SAA-2097): upstream `plugin-market` discovery is **not** implemented — market
@@ -756,7 +757,8 @@ ordering or cross-plugin override because neither is implemented.
   (the per-phase refresh gate in `UPSTREAM_REFS.md`)** with this §5 pin updated
   in the same change, and `git -C upstream/<repo> status --porcelain` empty for
   every repo. Current `upstream/deepseek` pin: commit
-  `841f76d3c51966375ebed9b25512ebce4ac02079` (`0.2.3-alpha.3`).
+  `741a7ae1a55f760398cf93ae3fd9dbd97cb07e90` (`0.3.0-alpha.1`); the seven
+  plugin pins moved on 2026-12-11 and are recorded in `UPSTREAM_REFS.md`.
 - Upstream is never a runtime, build, or publish input; the user deletes it
   after delivery at their discretion.
 
@@ -789,6 +791,27 @@ ported capability, and what was done. `files` did not move. The refresh
 re-resolved every remote HEAD and re-vendored `gen-ui`, `memory`, `modlens`, and
 `sidebar` as fresh checkouts; `deepseek`, `terminal`, and `workflow` were
 verified at their new HEAD.
+
+### Upstream reference pull — deepseek `841f76d3` → `741a7ae1` plus every plugin pin (SAA-3756, 2026-12-11)
+
+**Outcome: reference-only refresh; no decaf source change was made.** All eight
+remote HEADs were re-resolved and every moved tree was checked out at the new
+hash and left clean; the old→new pins and per-repo versions are in
+`UPSTREAM_REFS.md` (2026-12-11 entry). `deepseek` moved from
+`0.2.3-alpha.3` to `0.3.0-alpha.1` (1481 commits, including an unrecorded drift
+through `0.2.3-alpha.4`). Its 0.3.0 breaking changes are upstream-internal
+seams the decaf port reimplements independently — `ctx.sessionData`/State Map,
+projection drive/publication semantics, `ctx.agents` creation, continuable
+subagent providers, the working-directory context split, the exec-host rename,
+and the removed declarative `agents` config — so §1/§2 semantics are unchanged.
+New upstream capability (session auto-resume, exec-host/SSH, remote config,
+latest-reminder, device hub, rewind, freeform GenUI `visual`, memory skill
+lifecycle) and the per-plugin deltas are inventoried with a prioritized port
+plan and sign-off list on SAA-3756 (`upstream-port-plan`). `terminal`
+(`approvals.ts`/`providerGuard.ts` untouched), `modlens` (engine unchanged),
+and `files` (unchanged) need no reconciliation; `sidebar` remains
+vendored-not-ported; `memory`, `gen-ui`, and `workflow` carry additive or
+reconcilable capability deltas described in that plan.
 
 ### Phase 0.6 refresh — terminal `f3f7e7ce` → `4c1ecee7`, workflow `dbf27e87` → `a8a7311f` (SAA-2469, 2026-12-05)
 

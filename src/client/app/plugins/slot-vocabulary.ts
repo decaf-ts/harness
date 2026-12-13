@@ -1,5 +1,4 @@
 /**
- * @module app/plugins/slot-vocabulary
  * @description Frozen v1 slot vocabulary for the harness client contribution plane.
  * @summary Hosts may only mount contributions into the five v1 slot keys. A
  * contribution slot may extend a v1 key with dotted sub-segments (for example

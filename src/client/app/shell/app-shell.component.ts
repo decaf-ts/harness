@@ -1,32 +1,75 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from "@angular/core";
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from "@angular/router";
+import { CurrencyPipe } from "@angular/common";
 import type { Subscription } from "rxjs";
 import { filter } from "rxjs/operators";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import {
+  HARNESS_DESTINATIONS,
   HarnessBreadcrumbComponent,
   HarnessCommandPaletteComponent,
+  HarnessRailComponent,
+  HarnessShellComponent,
+  activeDestinationId,
+  buildHarnessRailItems,
+  groupSessionsByRecency,
   type HarnessBreadcrumbItem,
   type HarnessCommand,
+  type HarnessDestination,
+  type HarnessRailItem,
+  type HarnessRailItemId,
 } from "@decaf-ts/for-angular/harness-ui";
-import {
-  DswSidebarComponent,
-  type DswSidebarPluginStatus,
-} from "@decaf-ts/for-angular/agent";
 import { TranslateService } from "@ngx-translate/core";
 import { Logging } from "@decaf-ts/logging";
-import { HarnessApiClient, type HarnessSession } from "../services/harness-api.client";
+import {
+  HarnessApiClient,
+  type CostTotals,
+  type HarnessSession,
+} from "../services/harness-api.client";
 import { DecafSlotComponent } from "../plugins/decaf-slot.component";
+import { ContributionRegistry } from "../plugins/contribution-registry";
+import { HarnessChatInspector } from "../pages/chat/chat-inspector.component";
+import { pluginSatisfies } from "../plugins/plugin-route.guard";
 import { DecafDesktopOverlayComponent } from "../plugins/decaf-desktop-overlay.component";
 import { ThemeService } from "../plugins/theme.service";
 import { asError } from "../utils/errors";
 
+interface SidebarPluginStatus {
+  id: string;
+  label: string;
+  state: "active" | "inactive" | "error";
+  detail?: string;
+}
+
+const ROUTING_DESTINATION: HarnessDestination = {
+  id: "routing",
+  labelKey: "harness.nav.routing",
+  route: "/routing",
+  icon: "\u21c4",
+};
+
 /**
  * @description Application shell of the harness client
- * @summary Wraps the routed main surface in the for-angular sidebar. The sidebar
- * lists durable sessions, surfaces plugin status, and exposes settings, plugins,
- * and language actions; the shell refreshes sessions after every completed
- * navigation.
+ * @summary Composes the Phase-2 `harness-ui` chrome — an icon rail, a scoped
+ * context sidebar, the top bar, the main outlet and a contextual inspector —
+ * around the routed surface. The rail only advertises destinations whose
+ * capability plugin is enabled (core Sessions is always present; creator never
+ * appears when disabled), sessions are grouped by recency and searchable, and
+ * the top bar carries the breadcrumb, live cost, the persisted colour-scheme
+ * switch and the command-palette trigger.
  * @class AppShellComponent
  * @category Client
  */
@@ -38,12 +81,15 @@ import { asError } from "../utils/errors";
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    CurrencyPipe,
     DecafTranslatePipe,
-    DswSidebarComponent,
     DecafSlotComponent,
     DecafDesktopOverlayComponent,
     HarnessBreadcrumbComponent,
     HarnessCommandPaletteComponent,
+    HarnessRailComponent,
+    HarnessShellComponent,
+    HarnessChatInspector,
   ],
   standalone: true,
 })
@@ -52,72 +98,125 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly themes = inject(ThemeService);
+  private readonly contributions = inject(ContributionRegistry);
   private readonly log = Logging.for("HarnessAppShell");
+  private registrySubscription?: () => void;
   private narrowViewport?: MediaQueryList;
   private readonly onViewportChange = (event: MediaQueryListEvent): void => {
     this.collapsed.set(event.matches);
   };
+  private readonly onKeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase();
+    if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
+      return;
+    }
+    if (event.key === "[") {
+      this.sidebarOpen.update((open) => !open);
+    } else if (event.key === "]") {
+      this.showInspector.update((open) => !open);
+    }
+  };
 
-  /**
-   * @description Whether the sidebar is collapsed
-   * @type {Signal<boolean>}
-   */
   readonly collapsed = signal(false);
-
-  /**
-   * @description Durable sessions listed in the sidebar
-   * @type {Signal<Array<HarnessSession>>}
-   */
+  readonly sidebarOpen = signal(true);
+  readonly showInspector = signal(true);
+  readonly inspectorTab = signal("activity");
+  readonly sessionQuery = signal("");
   readonly sessions = signal<HarnessSession[]>([]);
-
-  /**
-   * @description Plugin status entries shown by the sidebar
-   * @type {Signal<Array<DswSidebarPluginStatus>>}
-   */
-  readonly plugins = signal<DswSidebarPluginStatus[]>([]);
+  readonly plugins = signal<SidebarPluginStatus[]>([]);
+  readonly costTotals = signal<CostTotals | null>(null);
+  readonly language = signal("en");
+  readonly colorScheme = this.themes.colorScheme;
+  readonly paletteOpen = signal(false);
+  readonly currentUrl = signal(this.router.url);
+  readonly fullWidthSurface = computed(() => {
+    const path = this.currentUrl().split("?")[0];
+    return (
+      path === "/board" ||
+      path.startsWith("/board/") ||
+      path === "/projects" ||
+      path.startsWith("/projects/") ||
+      path === "/studio" ||
+      path.startsWith("/studio/") ||
+      path === "/extensions" ||
+      path.startsWith("/extensions/")
+    );
+  });
+  readonly commandKeyHint = signal("Ctrl K");
+  private readonly localeRevision = signal(0);
+  private localeSubscription?: Subscription;
 
   private activePlugin(needle: string): boolean {
-    return this.plugins().some(
-      (plugin) => plugin.id.includes(needle) && plugin.state === "active",
-    );
+    return pluginSatisfies(this.enabledPluginNames(), needle);
   }
 
-  /** Whether the extensions marketplace plugin is enabled. */
   readonly hasMarketplace = computed(() => this.activePlugin("extensions-marketplace"));
-
-  /** Whether the creator plugin (and its console) is enabled. */
   readonly hasCreator = computed(() => this.activePlugin("harness-creator"));
-
-  /** Whether the inbox plugin is enabled. */
   readonly hasInbox = computed(() => this.activePlugin("harness-inbox"));
-
-  /** Whether the audit plugin is enabled. */
   readonly hasAudit = computed(() => this.activePlugin("harness-audit"));
+  readonly hasTerminal = computed(() => this.activePlugin("harness-terminal"));
+  readonly hasCost = computed(() => this.activePlugin("harness-cost"));
+  readonly showCost = computed(() => this.hasCost() && this.costTotals() !== null);
+  readonly hasBoard = computed(() => this.activePlugin("harness-board"));
+  readonly hasStudio = computed(
+    () =>
+      this.activePlugin("harness-studio-agents") ||
+      this.activePlugin("harness-studio-workflows"),
+  );
 
-  /**
-   * @description Active interface language
-   * @summary `"en"` or `"pt"`; applied through `TranslateService`.
-   * @type {Signal<string>}
-   */
-  readonly language = signal("en");
+  readonly enabledPluginNames = computed<readonly string[]>(() =>
+    this.plugins()
+      .filter((plugin) => plugin.state === "active")
+      .map((plugin) => plugin.id),
+  );
 
-  /**
-   * @description Active core color scheme
-   * @summary Mirrors {@link ThemeService.colorScheme}; the shell button cycles
-   * `system → light → dark` at runtime.
-   * @type {Signal<string>}
-   */
-  readonly colorScheme = this.themes.colorScheme;
+  readonly railDestinations = computed<readonly HarnessDestination[]>(() => {
+    const base = HARNESS_DESTINATIONS.filter(
+      (destination) => destination.id !== ROUTING_DESTINATION.id,
+    );
+    const afterUsage = base.findIndex(
+      (destination) => destination.id === "usage",
+    );
+    const insertAt = afterUsage >= 0 ? afterUsage + 1 : base.length;
+    return [
+      ...base.slice(0, insertAt),
+      ROUTING_DESTINATION,
+      ...base.slice(insertAt),
+    ];
+  });
 
-  readonly paletteOpen = signal(false);
+  readonly activeId = computed<HarnessRailItemId>(() =>
+    activeDestinationId(this.currentUrl(), this.railDestinations()),
+  );
 
-  readonly currentUrl = signal(this.router.url);
+  readonly railItems = computed<readonly HarnessRailItem[]>(() => {
+    this.language();
+    this.localeRevision();
+    return buildHarnessRailItems({
+      enabledPlugins: this.enabledPluginNames(),
+      activeId: this.activeId(),
+      label: (key) => this.translate.instant(key),
+      destinations: this.railDestinations(),
+    });
+  });
 
-  readonly commandKeyHint = signal("Ctrl K");
+  readonly filteredSessions = computed(() => {
+    const query = this.sessionQuery().trim().toLowerCase();
+    if (!query) return this.sessions();
+    return this.sessions().filter((session) =>
+      `${session.title ?? ""} ${session.model ?? ""}`
+        .toLowerCase()
+        .includes(query),
+    );
+  });
 
-  private readonly localeRevision = signal(0);
-
-  private localeSubscription?: Subscription;
+  readonly sessionGroups = computed(() =>
+    groupSessionsByRecency(this.filteredSessions(), new Date()),
+  );
 
   readonly breadcrumbs = computed<readonly HarnessBreadcrumbItem[]>(() => {
     this.language();
@@ -148,6 +247,16 @@ export class AppShellComponent implements OnInit, OnDestroy {
       creator: "harness.breadcrumb.creator",
       inbox: "harness.breadcrumb.inbox",
       audit: "harness.breadcrumb.audit",
+      workspaces: "harness.breadcrumb.workspaces",
+      projects: "harness.breadcrumb.projects",
+      board: "harness.breadcrumb.board",
+      graph: "harness.breadcrumb.graph",
+      studio: "harness.breadcrumb.studio",
+      evals: "harness.breadcrumb.evals",
+      usage: "harness.breadcrumb.usage",
+      providers: "harness.breadcrumb.providers",
+      runners: "harness.breadcrumb.runners",
+      routing: "harness.breadcrumb.routing",
     };
     const key = known[destination];
     const label = key
@@ -163,6 +272,22 @@ export class AppShellComponent implements OnInit, OnDestroy {
     const navigation = this.translate.instant(
       "harness.command.categories.navigation",
     );
+    const nav = (
+      id: string,
+      key: string,
+      keywords: readonly string[],
+      enabled = true,
+    ): HarnessCommand[] =>
+      enabled
+        ? [
+            {
+              id,
+              label: this.translate.instant(key),
+              category: navigation,
+              keywords,
+            },
+          ]
+        : [];
     return [
       {
         id: "action.new-session",
@@ -171,65 +296,69 @@ export class AppShellComponent implements OnInit, OnDestroy {
         keywords: ["new", "conversation", "session", "create"],
         shortcut: "N",
       },
-      {
-        id: "nav.sessions",
-        label: this.translate.instant("harness.command.sessions"),
-        category: navigation,
-        keywords: ["chat", "home", "conversation"],
-        shortcut: "G S",
-      },
-      {
-        id: "nav.settings",
-        label: this.translate.instant("harness.command.settings"),
-        category: navigation,
-        keywords: ["preferences", "config"],
-        shortcut: "G ,",
-      },
-      {
-        id: "nav.plugins",
-        label: this.translate.instant("harness.command.plugins"),
-        category: navigation,
-        keywords: ["extensions", "addons"],
-        shortcut: "G P",
-      },
-      {
-        id: "nav.terminal",
-        label: this.translate.instant("harness.command.terminal"),
-        category: navigation,
-        keywords: ["approvals", "questions"],
-        shortcut: "G T",
-      },
+      ...nav("nav.sessions", "harness.command.sessions", ["chat", "home"]),
+      ...nav(
+        "nav.workspaces",
+        "harness.command.workspaces",
+        ["files", "repo"],
+        this.activePlugin("harness-workspaces"),
+      ),
+      ...nav(
+        "nav.projects",
+        "harness.command.projects",
+        ["portfolio"],
+        this.activePlugin("harness-projects"),
+      ),
+      ...nav(
+        "nav.board",
+        "harness.command.board",
+        ["kanban", "tasks"],
+        this.activePlugin("harness-board"),
+      ),
+      ...nav(
+        "nav.graph",
+        "harness.command.graph",
+        ["dag", "subtasks"],
+        this.activePlugin("harness-board"),
+      ),
+      ...nav(
+        "nav.studio",
+        "harness.command.studio",
+        ["agents", "workflows"],
+        this.hasStudio(),
+      ),
+      ...nav(
+        "nav.usage",
+        "harness.command.usage",
+        ["cost", "spend", "budget"],
+        this.activePlugin("harness-cost"),
+      ),
+      ...nav("nav.routing", "harness.command.routing", [
+        "ai",
+        "model",
+        "provider",
+        "fallback",
+        "precedence",
+      ]),
+      nav("nav.settings", "harness.command.settings", ["preferences"])[0],
+      nav("nav.plugins", "harness.command.plugins", ["addons"])[0],
+      ...nav(
+        "nav.terminal",
+        "harness.command.terminal",
+        ["approvals", "questions"],
+        this.hasTerminal(),
+      ),
       ...(this.hasMarketplace()
-        ? [{
-            id: "nav.extensions",
-            label: this.translate.instant("harness.command.extensions"),
-            category: navigation,
-            keywords: ["marketplace", "plugins", "install"],
-          }]
+        ? nav("nav.extensions", "harness.command.extensions", ["marketplace"])
         : []),
       ...(this.hasCreator()
-        ? [{
-            id: "nav.creator",
-            label: this.translate.instant("harness.command.creator"),
-            category: navigation,
-            keywords: ["creator", "console", "plugin"],
-          }]
+        ? nav("nav.creator", "harness.command.creator", ["console"])
         : []),
       ...(this.hasInbox()
-        ? [{
-            id: "nav.inbox",
-            label: this.translate.instant("harness.command.inbox"),
-            category: navigation,
-            keywords: ["notifications", "attention"],
-          }]
+        ? nav("nav.inbox", "harness.command.inbox", ["notifications"])
         : []),
       ...(this.hasAudit()
-        ? [{
-            id: "nav.audit",
-            label: this.translate.instant("harness.command.audit"),
-            category: navigation,
-            keywords: ["audit", "trail", "log"],
-          }]
+        ? nav("nav.audit", "harness.command.audit", ["trail", "log"])
         : []),
       {
         id: "action.toggle-theme",
@@ -246,57 +375,61 @@ export class AppShellComponent implements OnInit, OnDestroy {
     ];
   });
 
-  /**
-   * @description Angular lifecycle hook that wires the shell to the router
-   * @summary Applies the current language, refreshes sessions after every
-   * `NavigationEnd`, and performs the initial session and plugin refresh.
-   * @returns {void}
-   * @method
-   */
   ngOnInit(): void {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
-      this.narrowViewport = window.matchMedia("(max-width: 720px)");
+      this.narrowViewport = window.matchMedia("(max-width: 768px)");
       this.collapsed.set(this.narrowViewport.matches);
       this.narrowViewport.addEventListener("change", this.onViewportChange);
     }
     if (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)) {
       this.commandKeyHint.set("⌘K");
     }
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this.onKeydown);
+    }
     this.currentUrl.set(this.router.url);
     this.localeSubscription = this.translate.onLangChange.subscribe(() => {
       this.localeRevision.update((value) => value + 1);
     });
     this.translate.use(this.language());
+    this.registrySubscription = this.contributions.onChange(() => {
+      void this.refreshPlugins();
+    });
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
         void this.refreshSessions();
+        void this.refreshPlugins();
       });
     void this.refreshSessions();
     void this.refreshPlugins();
   }
 
-  /**
-   * @description Angular lifecycle hook that releases shell listeners
-   * @summary Removes the viewport media-query listener registered in
-   * {@link ngOnInit}.
-   * @returns {void}
-   * @method
-   */
   ngOnDestroy(): void {
     this.narrowViewport?.removeEventListener("change", this.onViewportChange);
     this.localeSubscription?.unsubscribe();
+    this.registrySubscription?.();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this.onKeydown);
+    }
   }
 
-  /**
-   * @description Create a new conversation from the sidebar
-   * @summary Creates a durable session, refreshes the session list, and
-   * navigates to the new session's chat route. Failures are logged and do not
-   * navigate.
-   * @returns {Promise<void>} resolves when creation and navigation settle.
-   * @method
-   */
+  onRailActivate(item: HarnessRailItem): void {
+    const route = railRoute(item.id);
+    if (route) {
+      void this.router.navigateByUrl(route);
+    }
+  }
+
+  toggleSidebar(): void {
+    this.sidebarOpen.update((open) => !open);
+  }
+
+  toggleInspector(): void {
+    this.showInspector.update((open) => !open);
+  }
+
   async newSession(): Promise<void> {
     try {
       const session = await this.api.createSession({ title: "New conversation" });
@@ -307,38 +440,24 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * @description Open the plugins route from the sidebar
-   * @returns {void}
-   * @method
-   */
   openPlugins(): void {
     void this.router.navigate(["/plugins"]);
   }
 
-  /**
-   * @description Toggle the interface language between English and Portuguese
-   * @summary Updates {@link language} and applies the new locale through
-   * `TranslateService`.
-   * @returns {void}
-   * @method
-   */
   toggleLanguage(): void {
     const next = this.language() === "en" ? "pt" : "en";
     this.language.set(next);
     this.translate.use(next);
   }
 
-  /**
-   * @description Cycle the core color scheme `system → light → dark`
-   * @summary Applies the next scheme immediately through {@link ThemeService}.
-   * @returns {void}
-   * @method
-   */
+  setColorScheme(scheme: "system" | "light" | "dark"): void {
+    this.themes.setColorScheme(scheme);
+  }
+
   cycleColorScheme(): void {
-    const order = ["system", "light", "dark"];
+    const order = ["system", "light", "dark"] as const;
     const current = this.colorScheme();
-    const index = order.indexOf(current);
+    const index = order.indexOf(current as (typeof order)[number]);
     this.themes.setColorScheme(order[(index + 1) % order.length]);
   }
 
@@ -358,6 +477,27 @@ export class AppShellComponent implements OnInit, OnDestroy {
         return;
       case "nav.sessions":
         void this.router.navigate(["/chat"]);
+        return;
+      case "nav.workspaces":
+        void this.router.navigate(["/workspaces"]);
+        return;
+      case "nav.projects":
+        void this.router.navigate(["/projects"]);
+        return;
+      case "nav.board":
+        void this.router.navigate(["/board"]);
+        return;
+      case "nav.graph":
+        void this.router.navigate(["/graph"]);
+        return;
+      case "nav.studio":
+        void this.router.navigate(["/studio"]);
+        return;
+      case "nav.usage":
+        void this.router.navigate(["/usage"]);
+        return;
+      case "nav.routing":
+        void this.router.navigate(["/routing"]);
         return;
       case "nav.settings":
         void this.router.navigate(["/settings"]);
@@ -410,8 +550,55 @@ export class AppShellComponent implements OnInit, OnDestroy {
           detail: status.error ?? status.version,
         })),
       );
+      await this.refreshCost();
     } catch (error) {
       this.log.error("Failed to load harness plugins", asError(error));
     }
+  }
+
+  private async refreshCost(): Promise<void> {
+    if (!this.hasCost()) {
+      this.costTotals.set(null);
+      return;
+    }
+    try {
+      const totals = await this.api.costTotals();
+      this.costTotals.set(totals && totals.totalCost > 0 ? totals : null);
+    } catch (error) {
+      this.log.debug(`Cost totals unavailable: ${asError(error).message}`);
+    }
+  }
+}
+
+function railRoute(id: HarnessRailItemId): string | undefined {
+  switch (id) {
+    case "chat":
+      return "/chat";
+    case "workspaces":
+      return "/workspaces";
+    case "projects":
+      return "/projects";
+    case "board":
+      return "/board";
+    case "graph":
+      return "/graph";
+    case "studio":
+      return "/studio";
+    case "extensions":
+      return "/extensions";
+    case "evals":
+      return "/evals";
+    case "usage":
+      return "/usage";
+    case "routing":
+      return "/routing";
+    case "inbox":
+      return "/inbox";
+    case "audit":
+      return "/audit";
+    case "terminal":
+      return "/terminal";
+    default:
+      return undefined;
   }
 }

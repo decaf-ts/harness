@@ -1,5 +1,4 @@
 /**
- * @module harness/core/devops
  * @description Branch coordination types for the M2 board/project/workspace
  * surface.
  * @summary Describes how a deterministic task branch name is derived (Jira id

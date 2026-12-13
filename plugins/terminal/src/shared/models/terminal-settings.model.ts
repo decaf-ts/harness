@@ -11,6 +11,7 @@ export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
   id: TERMINAL_SETTINGS_PANEL_ID,
   slot: "sidebar",
   title: "Terminal",
+  description: "Configure terminal interaction and approval behavior.",
   order: 60,
   weight: 1,
   width: "md",

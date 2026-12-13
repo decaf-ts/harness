@@ -88,6 +88,21 @@ function workspaceDirs() {
       dirs.push(ws);
     }
   }
+  if (!dirs.length) {
+    // Zero-symlink start shape: npm `workspaces` is intentionally removed so
+    // the start path installs published registry packages. The plugin packages
+    // still live in the repo for development and release; scan them directly.
+    const candidates = ["harness-plugin-sdk"];
+    const pluginsRoot = path.join(root, "plugins");
+    if (fs.existsSync(pluginsRoot)) {
+      for (const entry of fs.readdirSync(pluginsRoot)) {
+        candidates.push(path.join("plugins", entry));
+      }
+    }
+    for (const dir of candidates) {
+      if (fs.existsSync(path.join(root, dir, "package.json"))) dirs.push(dir);
+    }
+  }
   return dirs;
 }
 

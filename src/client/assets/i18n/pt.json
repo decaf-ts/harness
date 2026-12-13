@@ -1,10 +1,62 @@
 {
   "harness": {
+    "ai": {
+      "budget": {
+        "title": "Orçamentos e limites",
+        "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por fornecedor. O medidor de utilização lê o orçamento persistido no servidor.",
+        "scope": {
+          "company": "Orçamento da empresa",
+          "project": "Orçamento do projeto"
+        },
+        "state": {
+          "unset": "Sem limite definido",
+          "ok": "Dentro do orçamento",
+          "warning": "Limite de aviso atingido",
+          "hard-stop": "Paragem obrigatória atingida"
+        },
+        "limit": "Limite de gasto",
+        "currency": "Moeda",
+        "warning": "Limite de aviso (%)",
+        "hardStop": "Limite de paragem (%)",
+        "thresholdHint": "Os limites são uma percentagem do limite de gasto. O aviso não pode exceder a paragem.",
+        "warningAt": "Aviso a {{percent}}% · {{amount}}",
+        "hardStopAt": "Paragem a {{percent}}% · {{amount}}",
+        "providerCaps": "Limites por fornecedor",
+        "providerCapsHint": "Deixe um limite em branco para o remover. Os limites usam a moeda do orçamento.",
+        "capFor": "Limite para {{provider}}",
+        "capPlaceholder": "Sem limite",
+        "noCaps": "Nenhum limite por fornecedor configurado.",
+        "newProvider": "Fornecedor",
+        "newCap": "Limite",
+        "addProvider": "Adicionar limite",
+        "removeCap": "Remover",
+        "loading": "A carregar orçamento…",
+        "retry": "Tentar novamente",
+        "save": "Guardar orçamento",
+        "saving": "A guardar…",
+        "reset": "Repor",
+        "saved": "Orçamento guardado",
+        "validation": {
+          "limit": "Introduza um limite de gasto superior a zero.",
+          "currency": "Use um código de moeda de três letras.",
+          "warning": "Introduza um limite de aviso superior a zero.",
+          "hardStop": "Introduza um limite de paragem superior a zero.",
+          "order": "O limite de aviso não pode exceder a paragem.",
+          "cap": "Os limites por fornecedor têm de ser números não negativos."
+        },
+        "fallback": {
+          "title": "Fallback de modelos",
+          "hint": "Edite a cadeia de modelos principal, económica e de fallback no editor de encaminhamento.",
+          "open": "Abrir editor de encaminhamento"
+        }
+      }
+    },
     "app": {
       "title": "Decaf Harness"
     },
     "nav": {
       "empty": "Ainda sem conversas",
+      "application": "Aplicação",
       "primary": "Principal",
       "chat": "Conversa",
       "sessions": "Sessões",
@@ -14,7 +66,16 @@
       "extensions": "Extensões",
       "creator": "Criador",
       "inbox": "Caixa de entrada",
-      "audit": "Auditoria"
+      "audit": "Auditoria",
+      "workspaces": "Espaços de trabalho",
+      "projects": "Projetos",
+      "board": "Quadro",
+      "graph": "Grafo",
+      "studio": "Estúdio",
+      "evals": "Avaliações",
+      "usage": "Utilização",
+      "routing": "Encaminhamento",
+      "integrations": "Integrações"
     },
     "breadcrumb": {
       "label": "Navegação estrutural",
@@ -26,7 +87,17 @@
       "extensions": "Extensões",
       "creator": "Criador",
       "inbox": "Caixa de entrada",
-      "audit": "Auditoria"
+      "audit": "Auditoria",
+      "workspaces": "Espaços de trabalho",
+      "projects": "Projetos",
+      "board": "Quadro",
+      "graph": "Grafo",
+      "studio": "Estúdio",
+      "evals": "Avaliações",
+      "usage": "Utilização",
+      "providers": "Fornecedores",
+      "runners": "Executores",
+      "routing": "Encaminhamento"
     },
     "command": {
       "label": "Paleta de comandos",
@@ -48,7 +119,14 @@
       "extensions": "Mercado de extensões",
       "creator": "Consola do criador",
       "inbox": "Caixa de entrada",
-      "audit": "Registo de auditoria"
+      "audit": "Registo de auditoria",
+      "workspaces": "Abrir espaços de trabalho",
+      "projects": "Abrir projetos",
+      "board": "Abrir quadro",
+      "graph": "Abrir grafo",
+      "studio": "Abrir estúdio",
+      "usage": "Abrir utilização",
+      "routing": "Abrir encaminhamento de IA"
     },
     "language": {
       "toggle": "English"
@@ -59,11 +137,62 @@
       "light": "Tema: claro",
       "dark": "Tema: escuro"
     },
+    "routing": {
+      "eyebrow": "Modelos de IA",
+      "title": "Precedência e fallback de encaminhamento",
+      "subtitle": "Reveja o fornecedor e o modelo resolvidos para cada função e edite a política global. As funções resolvem por ordem de precedência e uma função com falha passa para a seguinte.",
+      "loading": "A carregar o plano de encaminhamento…",
+      "retry": "Tentar novamente",
+      "saved": "Política de encaminhamento guardada. O plano abaixo reflete a nova seleção.",
+      "save": "Guardar política",
+      "saving": "A guardar…",
+      "reset": "Repor alterações",
+      "role": {
+        "primary": "Principal",
+        "cheap": "Económica",
+        "fallback": "Fallback"
+      },
+      "plan": {
+        "title": "Plano resolvido",
+        "hint": "O plano que o servidor resolve a partir da política global e das predefinições dos fornecedores.",
+        "caption": "Fornecedor e modelo resolvidos por função de encaminhamento",
+        "role": "Função",
+        "provider": "Fornecedor",
+        "model": "Modelo",
+        "reason": "Motivo",
+        "order": "Ordem de fallback",
+        "none": "Ainda não foi possível resolver nenhuma função. Defina um fornecedor e um modelo abaixo para criar um plano."
+      },
+      "empty": {
+        "title": "Não está configurada nenhuma política de encaminhamento",
+        "body": "Defina pelo menos o fornecedor e o modelo da função principal e guarde para criar a política global."
+      },
+      "editor": {
+        "title": "Política global",
+        "hint": "Deixe uma função vazia para herdar a predefinição do fornecedor. Ao editar um fornecedor, os seus modelos são sugeridos.",
+        "order": "Precedência: principal → económica → fallback. Cada função é tentada nessa ordem antes do failover.",
+        "provider": "Fornecedor",
+        "model": "Modelo",
+        "providerPlaceholder": "ex.: deepseek",
+        "modelPlaceholder": "ex.: deepseek-chat"
+      },
+      "validation": {
+        "providerRequired": "Escolha um fornecedor para a função {{role}} antes de definir um modelo.",
+        "unknownProvider": "O fornecedor \"{{provider}}\" não está registado. Escolha um dos fornecedores disponíveis."
+      }
+    },
     "chat": {
       "title": "Decaf Harness"
     },
     "composer": {
-      "placeholder": "Envie uma mensagem"
+      "placeholder": "Envie uma mensagem",
+      "commands": {
+        "label": "Comandos de barra",
+        "placeholder": "Escreva um comando…",
+        "empty": "Nenhum comando correspondente",
+        "results": "Resultados dos comandos",
+        "noPlugins": "Não existem comandos de plugins instalados."
+      }
     },
     "settings": {
       "loading": "A carregar configurações…",
@@ -236,8 +365,30 @@
         "tabs": {
           "readme": "README",
           "contributions": "Contribuições",
-          "info": "Info"
-        }
+          "info": "Info",
+          "permissions": "Permissões",
+          "changelog": "Registo de alterações",
+          "versions": "Versões",
+          "logs": "Registos"
+        },
+        "catalogue": {
+          "title": "O que esta extensão acrescenta",
+          "contributions": "contribuições",
+          "surfaces": "superfícies",
+          "search": "Pesquisar contribuições",
+          "empty": "Esta extensão não regista contribuições enquanto está ativa.",
+          "noMatches": "Nenhuma contribuição corresponde à pesquisa.",
+          "location": "Onde",
+          "truncated": "O catálogo está truncado; contribuições adicionais não são apresentadas."
+        },
+        "permissionTrust": "Modelo de confiança",
+        "permissionCapabilities": "Capacidades declaradas",
+        "permissionSurfaces": "Superfícies contribuídas",
+        "permissionNote": "As permissões refletem as capacidades e contribuições declaradas por este plugin; o anfitrião aplica o confinamento.",
+        "noCapabilities": "Sem capacidades declaradas.",
+        "changelogEmpty": "Este plugin não inclui registo de alterações.",
+        "versionsEmpty": "Não está disponível histórico de versões.",
+        "logsEmpty": "Sem registos de execução para este plugin."
       },
       "tabs": {
         "label": "Secções de extensões",
@@ -246,6 +397,40 @@
         "creator": "Criador",
         "inbox": "Caixa de entrada",
         "audit": "Auditoria"
+      },
+      "description": {
+        "audit": "Registo de auditoria de alterações a plugins e ao creator.",
+        "board": "Quadro de tarefas, origens de intake e encaminhamento para agentes/fluxos.",
+        "board-github": "Importa issues do GitHub para o quadro e espelha o progresso.",
+        "board-jira": "Importa issues do Jira para o quadro e espelha o progresso.",
+        "cost": "Atribuição de custos e medidores de orçamento por projeto, tarefa e agente.",
+        "creator": "Pedir, planear, aprovar, aplicar e reverter alterações a plugins.",
+        "dummy": "Plugin de referência para testar instalação, ativação e atualização.",
+        "evals": "Gestão de suites, execução, resultados e comparação de prompts.",
+        "extensions-marketplace": "Catálogo curado do marketplace com instalações sujeitas a aprovação.",
+        "files": "Pesquisa de caminhos no workspace e referências @path no compositor.",
+        "gen-ui": "Renderiza especificações dsh-ui no transcript com validação e ações.",
+        "inbox": "Caixa de entrada para acompanhamento do marketplace e do creator.",
+        "memory": "Memória em camadas de sessão, projeto e entre sessões com recibos.",
+        "modlens": "Ponte de visão para ler imagens com failover de fornecedores.",
+        "office": "Ferramentas sandbox de renderização e conversão de documentos Office.",
+        "projects": "Gestão multi-projeto com âmbito, credenciais e predefinições.",
+        "providers": "Fornecedores de modelos, política de encaminhamento e limites.",
+        "runners": "Runners do harness e estado de saúde para execução de agentes.",
+        "studio-agents": "Biblioteca de agentes, editor, identidade, ferramentas, memória e test bench.",
+        "studio-workflows": "Biblioteca de fluxos e editor único de blocos mistos.",
+        "terminal": "Perguntas de agentes, aprovações e a superfície de shell interativa.",
+        "workflow": "Skills, modelos, papéis, subagentes, presets e planeamento readonly.",
+        "workspaces": "Registo de workspaces, navegador de ficheiros e ligações a projetos."
+      },
+      "ext": {
+        "search": "Pesquisar plugins e skills instalados",
+        "state": "Filtrar por estado",
+        "allStates": "Todos os estados",
+        "map": "Mapa de contribuições",
+        "contributions": "contribuições",
+        "mapSub": "Cada painel, página, fluxo, tema e locale contribuído por um plugin, resolvido ao vivo a partir do catálogo.",
+        "mapEmpty": "Sem contribuições ao vivo no catálogo."
       }
     },
     "skills": {
@@ -401,6 +586,35 @@
         "updatedAt": {
           "label": "Atualizado em"
         }
+      },
+      "inspector": {
+        "routing": {
+          "label": "Encaminhamento de modelo",
+          "block": "Bloco",
+          "cheap": "Económico",
+          "fallback": "Alternativo",
+          "agent": "Agente"
+        },
+        "exec": {
+          "label": "Execução e governação",
+          "maxOut": "Máximo de tokens de saída",
+          "exit": "Condição de saída",
+          "cap": "Teto de orçamento / execução",
+          "tools": "Ferramentas (separadas por vírgulas)",
+          "runner": "Executor",
+          "persona": "Persona"
+        }
+      },
+      "stage": {
+        "tone": {
+          "branch": "Ramificação"
+        }
+      },
+      "meta": {
+        "nodes": "nós",
+        "gates": "portões humanos",
+        "cap": "teto",
+        "perRun": "/ execução"
       }
     },
     "creator": {
@@ -438,6 +652,33 @@
       "lock": "Bloquear",
       "wrongKey": "A chave de desencriptação foi rejeitada. Tente novamente.",
       "error": "Não foi possível desbloquear as skills with-ai."
+    },
+    "creatorMode": {
+      "title": "Modo criador",
+      "subtitle": "O assistente edita o programa em execução — em sandbox, pré-visualizado e sujeito à sua aprovação.",
+      "enabled": "Ativo",
+      "locked": "Bloqueado",
+      "pending": "pendentes",
+      "loading": "A verificar o modo criador…",
+      "disabled": "O modo criador está desligado. Ative o plugin criador em Extensões para o assistente propor alterações ao programa.",
+      "error": "Não foi possível carregar o modo criador.",
+      "retry": "Tentar novamente",
+      "noPlan": "Ainda sem plano registado",
+      "noPreview": "Ainda sem pré-visualização",
+      "steps": "passos",
+      "files": "ficheiros",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "awaiting": "Aprovação necessária antes de aplicar",
+      "review": "Rever e aplicar",
+      "empty": "Ainda sem pedidos do criador. Peça ao assistente para alterar o programa em execução.",
+      "note": "Cada alteração do criador é reversível; o snapshot anterior do programa é mantido para reversão com um clique.",
+      "tag": {
+        "plan": "Plano",
+        "preview": "Pré-visualização",
+        "diff": "Diff",
+        "gate": "Portão"
+      }
     },
     "marketplace": {
       "title": "Mercado de extensões",
@@ -593,6 +834,416 @@
           "detail": "Cada evento do harness é registado apenas por acrescento para revisão.",
           "action": "Abrir registo de auditoria"
         }
+      }
+    },
+    "sessions": {
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "earlier": "Anteriores"
+    },
+    "context": {
+      "label": "Contexto",
+      "toggle": "Alternar barra de contexto",
+      "search": "Pesquisar sessões, ficheiros, tarefas…",
+      "newSession": "Nova sessão",
+      "projectMeta": "harness · master"
+    },
+    "inspector": {
+      "label": "Inspetor",
+      "title": "Inspetor",
+      "close": "Fechar inspetor"
+    },
+    "a11y": {
+      "skipToContent": "Saltar para o conteúdo"
+    },
+    "evals": {
+      "title": "Avaliações",
+      "subtitle": "Conjuntos de avaliação, dados, avaliadores e resultados.",
+      "empty": "A superfície de avaliações é entregue no marco de ecrãs da Fase 2.",
+      "prompt": "Abrir avaliação de prompts",
+      "promptTitle": "Avaliação de prompts",
+      "promptSubtitle": "Compare variantes de prompt e promova a melhor.",
+      "promptEmpty": "O playground de prompts é entregue no marco de ecrãs da Fase 2.",
+      "runTrace": "Traço da execução",
+      "promptWorkspace": "Área de comparação de prompts",
+      "back": "Voltar às avaliações",
+      "verdict": "Veredito",
+      "variant": "Variante"
+    },
+    "integrations": {
+      "title": "Integrações",
+      "listLabel": "Integrações",
+      "search": "Procurar integrações…",
+      "state": {
+        "on": "ligada",
+        "off": "desligada"
+      },
+      "connected": "Ligada",
+      "notConnected": "Não ligada",
+      "lastSync": "Última sincronização há 2m",
+      "testConnection": "Testar ligação",
+      "save": "Guardar alterações",
+      "group": {
+        "ticketing": "Tickets",
+        "code": "Código",
+        "notify": "Notificações"
+      },
+      "provider": {
+        "jira": "Jira Cloud",
+        "linear": "Linear",
+        "zendesk": "Zendesk",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "slack": "Slack",
+        "jiraSite": "orbit.atlassian.net",
+        "githubRepo": "decaf-ts/harness",
+        "slackChannel": "#harness-ci",
+        "notConnected": "não ligada"
+      },
+      "connection": {
+        "title": "Ligação",
+        "siteUrl": "URL do site",
+        "account": "Email da conta",
+        "token": "Token da API",
+        "tokenHelp": "Guardado como segredo do projeto. Os valores nunca são mostrados novamente.",
+        "replace": "Substituir",
+        "scope": "Âmbito",
+        "scopeUser": "Utilizador",
+        "scopeProject": "Projeto"
+      },
+      "health": {
+        "healthy": "saudável"
+      },
+      "sync": {
+        "title": "Regras de sincronização",
+        "projectKeys": "Chaves de projeto",
+        "jql": "Filtro JQL",
+        "direction": "Direção",
+        "twoWay": "Bidirecional",
+        "pullOnly": "Apenas pull",
+        "pushOnly": "Apenas push",
+        "pull": "pull",
+        "push": "push",
+        "skip": "ignorado",
+        "pullRow": "SAA-3211 · importado como tarefa",
+        "pushRow": "SAA-3205 · estado Review + comentário de evidência",
+        "skipRow": "SAA-3199 · sem mapeamento para o estado “Waiting on vendor”",
+        "minutes2": "há 2m",
+        "minutes6": "há 6m",
+        "minutes18": "há 18m"
+      },
+      "rule": {
+        "createTasks": "Criar tarefas a partir de novos tickets",
+        "createTasksDesc": "Coluna de entrada, sem atribuição",
+        "writeStatus": "Escrever o estado de volta no Jira",
+        "writeStatusDesc": "Ao mudar de coluna no quadro",
+        "pushEvidence": "Enviar evidência da execução como comentário",
+        "pushEvidenceDesc": "Diff + logs + resumo de custo"
+      },
+      "statusMap": {
+        "title": "Mapeamento de estados",
+        "subtitle": "Jira → quadro",
+        "external": "Estado Jira",
+        "column": "Coluna do quadro",
+        "action": "Ação do agente"
+      },
+      "status": {
+        "toDo": "A Fazer",
+        "inProgress": "Em Progresso",
+        "inReview": "Em Revisão",
+        "done": "Concluído",
+        "blocked": "Bloqueado"
+      },
+      "column": {
+        "intake": "Entrada",
+        "inProgress": "Em progresso",
+        "review": "Revisão",
+        "done": "Concluído",
+        "blocked": "Bloqueado"
+      },
+      "action": {
+        "none": "nenhuma",
+        "run": "executar",
+        "pause": "pausar",
+        "archive": "arquivar",
+        "stop": "parar"
+      },
+      "fieldMap": {
+        "title": "Mapeamento de campos",
+        "subtitle": "Modelo de tarefa ← Jira",
+        "taskField": "Campo da tarefa",
+        "externalField": "Campo Jira"
+      },
+      "field": {
+        "title": "title",
+        "description": "description",
+        "priority": "priority",
+        "externalId": "externalId",
+        "labels": "labels"
+      },
+      "recent": {
+        "title": "Sincronização recente",
+        "openLog": "Abrir registo"
+      },
+      "bindings": {
+        "title": "Associações de integração por âmbito",
+        "subtitle": "Adicione ou remova associações de integração e escolha a credencial usada.",
+        "scope": "Âmbito da associação",
+        "scopeProject": "Projeto",
+        "scopeWorkspace": "Workspace",
+        "project": "Projeto",
+        "workspace": "Workspace"
+      }
+    },
+    "board": {
+      "column": {
+        "backlog": "Entrada",
+        "todo": "Planeado",
+        "in_progress": "Em progresso",
+        "in_review": "Revisão",
+        "blocked": "Bloqueado",
+        "done": "Concluído"
+      },
+      "toolbar": {
+        "project": "Todos os projetos",
+        "newTask": "Nova tarefa",
+        "sync": "Sincronizar",
+        "cost": "Custo hoje"
+      },
+      "drawer": {
+        "assignee": "Agente atribuído",
+        "unassigned": "Sem atribuição",
+        "description": "Descrição",
+        "noDescription": "Ainda sem descrição.",
+        "activity": "Atividade",
+        "budget": "Orçamento",
+        "openSession": "Abrir sessão",
+        "advance": "Avançar",
+        "agent": "Atribuir a um agente",
+        "chooseAgent": "Escolher um agente…",
+        "runAgent": "Executar com agente",
+        "workflow": "Atribuir a um fluxo",
+        "chooseWorkflow": "Escolher um fluxo…",
+        "runWorkflow": "Executar fluxo",
+        "conversation": "Conversa da tarefa",
+        "chat": "Conversar sobre esta tarefa",
+        "clearRoute": "Limpar encaminhamento",
+        "route": {
+          "agent": "Agente",
+          "workflow": "Fluxo",
+          "chat": "Conversa"
+        },
+        "parent": "Mãe",
+        "graph": "Grafo de tarefas decompostas",
+        "tokensInOut": "Tokens entrada / saída",
+        "costSoFar": "Custo até agora",
+        "budgetCap": "Limite de orçamento",
+        "noBudget": "não configurado"
+      },
+      "route": {
+        "agentDone": "Encaminhado para {{name}} — {{status}}",
+        "workflowDone": "Encaminhado para {{name}} — {{status}}",
+        "chatDone": "Conversa pronta",
+        "noSession": "O servidor não devolveu uma conversa.",
+        "cleared": "Encaminhamento limpo"
+      },
+      "source": {
+        "local": "Local",
+        "jira": "Jira",
+        "github": "GitHub"
+      },
+      "card": {
+        "running": "a executar",
+        "updated": "atualizado",
+        "subtasks": "subtarefas"
+      },
+      "time": {
+        "now": "agora mesmo",
+        "minutes": "m atrás",
+        "hours": "h atrás",
+        "days": "d atrás"
+      },
+      "activity": {
+        "created": "Tarefa criada",
+        "routed": "Encaminhada para",
+        "status": "Estado",
+        "child": "{{title}} — {{status}}"
+      }
+    },
+    "projects": {
+      "workspace": {
+        "search": "Pesquisar workspaces",
+        "none": "Sem workspace",
+        "unknown": "Workspace “{{id}}” desconhecido (não registado)",
+        "noneRegistered": "Ainda não existem workspaces registados.",
+        "reassignConfirm": "Este projeto está atribuído a “{{from}}”. Mover para “{{to}}”?",
+        "unassignConfirm": "Remover a atribuição do workspace “{{from}}” deste projeto?",
+        "confirm": "Confirmar"
+      },
+      "search": "Pesquisar projetos…",
+      "emptyFiltered": "Nenhum projeto corresponde à pesquisa.",
+      "sidebar": {
+        "label": "Navegação de projetos",
+        "all": "Todos os projetos",
+        "active": "ativo",
+        "views": "Vistas",
+        "spend": "Custo do portefólio",
+        "openTasks": "Todas as tarefas abertas",
+        "attention": "Precisa de atenção"
+      },
+      "stat": {
+        "withWorkspace": "com workspace",
+        "running": "a executar",
+        "spend": "Custo no mês",
+        "monthToDate": "desde o início do mês",
+        "budgeted": "com orçamento"
+      },
+      "health": {
+        "healthy": "Saudável",
+        "attention": "Precisa de atenção",
+        "blocked": "Bloqueado"
+      },
+      "activity": {
+        "title": "Atividade entre projetos"
+      },
+      "table": {
+        "project": "Projeto",
+        "spend": "Custo",
+        "topAgent": "Principal agente",
+        "health": "Saúde",
+        "none": "—"
+      },
+      "inspector": {
+        "label": "Inspetor do projeto",
+        "subtitle": "Definições e âmbito do projeto",
+        "agents": "agentes",
+        "members": "Membros",
+        "agent": "agente",
+        "unassigned": "Ainda sem agentes atribuídos.",
+        "credentials": "Âmbito das credenciais",
+        "credentialsHint": "As chaves Jira, GitHub e dos fornecedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
+        "scopeUser": "Utilizador",
+        "scopeProject": "Projeto",
+        "workspace": "Workspace",
+        "branch": "Ramo",
+        "spendHint": "Custo atribuído a este projeto",
+        "open": "Abrir visão do projeto",
+        "spend": "Custo"
+      },
+      "card": {
+        "current": "atual",
+        "running": "a executar",
+        "spend": "custo"
+      }
+    },
+    "workspaces": {
+      "resources": "Recursos do workspace",
+      "projects": {
+        "title": "Projetos atribuídos",
+        "loading": "A carregar projetos atribuídos…",
+        "empty": "Nenhum projeto está atribuído a este workspace."
+      }
+    },
+    "credentials": {
+      "title": "Credenciais",
+      "subtitle": "Associe referências de segredos neste âmbito; os valores herdados seguem a hierarquia.",
+      "add": "Adicionar credencial",
+      "loading": "A carregar credenciais…",
+      "empty": "Sem credenciais neste âmbito nem nos seus ascendentes.",
+      "runtimeRef": "Referência do segredo em execução",
+      "unresolved": "Não resolvido",
+      "scope": {
+        "project": "Âmbito do projeto",
+        "workspace": "Âmbito do workspace"
+      },
+      "level": {
+        "organization": "Organização",
+        "project": "Projeto",
+        "workspace": "Workspace"
+      },
+      "source": {
+        "projectOverride": "Substituição do projeto",
+        "workspaceOverride": "Substituição do workspace",
+        "inheritedWorkspace": "Herdado do workspace",
+        "inheritedOrganization": "Herdado da organização",
+        "unresolved": "Não resolvido"
+      },
+      "removeOverride": "Remover substituição",
+      "overrideHere": "Substituir aqui",
+      "bindHere": "Associar aqui",
+      "field": {
+        "key": "Chave",
+        "secretRef": "Referência do segredo",
+        "provider": "Fornecedor",
+        "description": "Descrição"
+      },
+      "validation": {
+        "key": "É necessária uma chave de credencial.",
+        "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados."
+      }
+    },
+    "intBindings": {
+      "title": "Integrações",
+      "subtitle": "Associe um fornecedor e a credencial que usa neste âmbito; os valores herdados seguem a hierarquia.",
+      "add": "Adicionar integração",
+      "loading": "A carregar integrações…",
+      "empty": "Sem integrações neste âmbito nem nos seus ascendentes.",
+      "field": {
+        "provider": "Fornecedor",
+        "credential": "Credencial",
+        "description": "Descrição",
+        "enabled": "Ativa"
+      },
+      "noCredential": "Sem credencial",
+      "credentialUsed": "Credencial usada",
+      "removeOverride": "Remover substituição",
+      "overrideHere": "Substituir aqui",
+      "source": {
+        "projectOverride": "Substituição do projeto",
+        "inheritedWorkspace": "Herdado do workspace",
+        "inheritedOrganization": "Herdado da organização",
+        "unresolved": "Não resolvido",
+        "workspaceOverride": "Substituição do workspace"
+      },
+      "validation": {
+        "provider": "É necessário um id de fornecedor."
+      }
+    },
+    "studio": {
+      "list": {
+        "filter": "Filtrar agentes",
+        "agents": "Agentes",
+        "note": "Os agentes são reutilizáveis entre sessões e fluxos."
+      },
+      "panel": {
+        "identity": "Identidade",
+        "persona": "Persona / prompt de sistema",
+        "model": "Modelo e orçamento",
+        "tools": "Ferramentas e permissões",
+        "memory": "Âmbito de memória",
+        "handoff": "Regras de passagem"
+      },
+      "field": {
+        "description": "Descrição",
+        "temperature": "Temperatura",
+        "maxTokens": "Tokens máximos",
+        "costCap": "Limite de custo"
+      },
+      "tools": {
+        "empty": "Sem ferramentas ativas."
+      },
+      "memory": {
+        "none": "nenhuma",
+        "session": "sessão",
+        "project": "projeto",
+        "cross": "entre sessões"
+      },
+      "handoff": {
+        "reviews": "Revisto por"
+      },
+      "test": {
+        "dryRun": "execução de teste",
+        "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace."
       }
     }
   },

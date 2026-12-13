@@ -13,17 +13,73 @@ import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import { Logging } from "@decaf-ts/logging";
 import {
   HarnessApiClient,
+  type HarnessPluginCatalogueEntry,
   type HarnessPluginContributionView,
   type HarnessPluginDetail,
 } from "../../services/harness-api.client";
 import { asError } from "../../utils/errors";
 import { SafeMarkdownComponent } from "./safe-markdown.component";
 
-type DetailTab = "readme" | "contributions" | "info";
+type DetailTab =
+  | "readme"
+  | "contributions"
+  | "info"
+  | "permissions"
+  | "changelog"
+  | "versions"
+  | "logs";
 
 interface ContributionGroup {
   readonly kind: string;
   readonly items: readonly HarnessPluginContributionView[];
+}
+
+interface CatalogueGroup {
+  readonly surface: string;
+  readonly label: string;
+  readonly items: readonly HarnessPluginCatalogueEntry[];
+}
+
+const SURFACE_LABELS: Record<string, string> = {
+  panel: "Panels",
+  page: "Pages",
+  flow: "Lifecycle steps",
+  theme: "Themes",
+  locale: "Locales",
+  generator: "Generators",
+  command: "Commands",
+  "settings-tab": "Settings tabs",
+  settingsTab: "Settings tabs",
+  settingsSection: "Settings sections",
+  widget: "Widgets",
+  tool: "Tools",
+  skill: "Skills",
+  "skill-provider": "Skill providers",
+  prompt: "Prompts",
+  agent: "Agents",
+  agentRunner: "Agent runners",
+  service: "Services",
+  controller: "HTTP controllers",
+  route: "HTTP routes",
+  model: "Data models",
+  "event-handler": "Events",
+  "llm-provider": "LLM providers",
+};
+
+function humanizeSurface(surface: string): string {
+  const spaced = surface
+    .replace(/[._:/-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .trim();
+  if (!spaced) return surface;
+  return spaced
+    .split(/\s+/)
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(" ");
+}
+
+function surfaceLabel(surface: string): string {
+  return SURFACE_LABELS[surface] ?? humanizeSurface(surface);
 }
 
 /**
@@ -73,7 +129,7 @@ interface ContributionGroup {
       } @else if (status() === "error") {
         <div class="plugin-detail__state plugin-detail__state--error" role="alert">
           <span>{{ "harness.plugins.detail.error" | translate }}</span>
-          <button type="button" class="plugin-detail__retry" (click)="reload()">
+          <button type="button" class="plugin-detail__retry" data-testid="plugin-detail-retry" (click)="reload()">
             {{ "harness.plugins.retry" | translate }}
           </button>
         </div>
@@ -85,6 +141,7 @@ interface ContributionGroup {
             class="plugin-detail__tab"
             [class.is-active]="tab() === 'readme'"
             [attr.aria-selected]="tab() === 'readme'"
+            data-testid="plugin-tab-readme"
             (click)="tab.set('readme')"
           >
             {{ "harness.plugins.detail.tabs.readme" | translate }}
@@ -95,6 +152,7 @@ interface ContributionGroup {
             class="plugin-detail__tab"
             [class.is-active]="tab() === 'contributions'"
             [attr.aria-selected]="tab() === 'contributions'"
+            data-testid="plugin-tab-contributions"
             (click)="tab.set('contributions')"
           >
             {{ "harness.plugins.detail.tabs.contributions" | translate }}
@@ -106,9 +164,54 @@ interface ContributionGroup {
             class="plugin-detail__tab"
             [class.is-active]="tab() === 'info'"
             [attr.aria-selected]="tab() === 'info'"
+            data-testid="plugin-tab-info"
             (click)="tab.set('info')"
           >
             {{ "harness.plugins.detail.tabs.info" | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="plugin-detail__tab"
+            [class.is-active]="tab() === 'permissions'"
+            [attr.aria-selected]="tab() === 'permissions'"
+            data-testid="plugin-tab-permissions"
+            (click)="tab.set('permissions')"
+          >
+            {{ "harness.plugins.detail.tabs.permissions" | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="plugin-detail__tab"
+            [class.is-active]="tab() === 'changelog'"
+            [attr.aria-selected]="tab() === 'changelog'"
+            data-testid="plugin-tab-changelog"
+            (click)="tab.set('changelog')"
+          >
+            {{ "harness.plugins.detail.tabs.changelog" | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="plugin-detail__tab"
+            [class.is-active]="tab() === 'versions'"
+            [attr.aria-selected]="tab() === 'versions'"
+            data-testid="plugin-tab-versions"
+            (click)="tab.set('versions')"
+          >
+            {{ "harness.plugins.detail.tabs.versions" | translate }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="plugin-detail__tab"
+            [class.is-active]="tab() === 'logs'"
+            [attr.aria-selected]="tab() === 'logs'"
+            data-testid="plugin-tab-logs"
+            (click)="tab.set('logs')"
+          >
+            {{ "harness.plugins.detail.tabs.logs" | translate }}
           </button>
         </div>
 
@@ -118,14 +221,101 @@ interface ContributionGroup {
               @if (value.description) {
                 <p class="plugin-detail__description">{{ value.description }}</p>
               }
-              @if (value.readme) {
-                <ngx-safe-markdown [source]="value.readme" />
+              @if (documentation()) {
+                <ngx-safe-markdown [source]="documentation()" />
                 @if (value.readmeTruncated) {
                   <p class="plugin-detail__note">{{ "harness.plugins.detail.truncated" | translate }}</p>
                 }
-              } @else {
+              } @else if (catalogue().length === 0) {
                 <p class="plugin-detail__state">{{ "harness.plugins.detail.noReadme" | translate }}</p>
               }
+
+              <section
+                class="plugin-detail__catalogue"
+                data-testid="plugin-readme-catalogue"
+                aria-labelledby="plugin-catalogue-title"
+              >
+                <header class="plugin-detail__catalogue-header">
+                  <h3 id="plugin-catalogue-title" class="plugin-detail__catalogue-title">
+                    {{ "harness.plugins.detail.catalogue.title" | translate }}
+                  </h3>
+                  @if (catalogue().length > 0) {
+                    <p class="plugin-detail__catalogue-summary" data-testid="plugin-catalogue-summary" aria-live="polite">
+                      {{ filteredCatalogue().length }}
+                      {{ "harness.plugins.detail.catalogue.contributions" | translate }}
+                      <span class="plugin-detail__dot" aria-hidden="true">·</span>
+                      {{ catalogueGroups().length }}
+                      {{ "harness.plugins.detail.catalogue.surfaces" | translate }}
+                    </p>
+                    <input
+                      type="search"
+                      class="plugin-detail__catalogue-search"
+                      data-testid="plugin-catalogue-search"
+                      [value]="catalogueQuery()"
+                      [attr.placeholder]="'harness.plugins.detail.catalogue.search' | translate"
+                      [attr.aria-label]="'harness.plugins.detail.catalogue.search' | translate"
+                      (input)="setCatalogueQuery($any($event.target).value)"
+                    />
+                  }
+                </header>
+
+                @if (catalogue().length === 0) {
+                  <p class="plugin-detail__state" data-testid="plugin-catalogue-empty">
+                    {{ "harness.plugins.detail.catalogue.empty" | translate }}
+                  </p>
+                } @else if (catalogueGroups().length === 0) {
+                  <p class="plugin-detail__state" data-testid="plugin-catalogue-no-matches">
+                    {{ "harness.plugins.detail.catalogue.noMatches" | translate }}
+                  </p>
+                } @else {
+                  <div
+                    class="plugin-detail__catalogue-list"
+                    tabindex="0"
+                    role="region"
+                    [attr.aria-label]="'harness.plugins.detail.catalogue.title' | translate"
+                  >
+                    @for (group of catalogueGroups(); track group.surface) {
+                      <section
+                        class="plugin-detail__catalogue-group"
+                        data-testid="plugin-catalogue-group"
+                        [attr.data-surface]="group.surface"
+                      >
+                        <h4 class="plugin-detail__catalogue-group-title">
+                          {{ group.label }}
+                          <span class="plugin-detail__badge">{{ group.items.length }}</span>
+                        </h4>
+                        <ul class="plugin-detail__catalogue-items">
+                          @for (entry of group.items; track entry.surface + ':' + entry.id) {
+                            <li
+                              class="plugin-detail__catalogue-entry"
+                              data-testid="plugin-catalogue-entry"
+                              [attr.data-surface]="entry.surface"
+                              [attr.data-contribution-id]="entry.id"
+                            >
+                              <div class="plugin-detail__catalogue-entry-head">
+                                <span class="plugin-detail__catalogue-entry-label">{{ entry.label }}</span>
+                                <code class="plugin-detail__catalogue-entry-id">{{ entry.id }}</code>
+                              </div>
+                              <p class="plugin-detail__catalogue-entry-description">{{ entry.description }}</p>
+                              @if (entry.location) {
+                                <p class="plugin-detail__catalogue-entry-location">
+                                  <span>{{ "harness.plugins.detail.catalogue.location" | translate }}</span>
+                                  <code>{{ entry.location }}</code>
+                                </p>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </section>
+                    }
+                  </div>
+                  @if (value.catalogueTruncated) {
+                    <p class="plugin-detail__note" data-testid="plugin-catalogue-truncated">
+                      {{ "harness.plugins.detail.catalogue.truncated" | translate }}
+                    </p>
+                  }
+                }
+              </section>
             }
             @case ("contributions") {
               @if (groups().length > 0) {
@@ -137,6 +327,12 @@ interface ContributionGroup {
                         @for (item of group.items; track item.kind + ':' + item.id) {
                           <li class="plugin-detail__contribution">
                             <span class="plugin-detail__contribution-id">{{ item.label ?? item.id }}</span>
+                            @if (item.description) {
+                              <span class="plugin-detail__contribution-description">{{ item.description }}</span>
+                            }
+                            @if (item.location) {
+                              <span class="plugin-detail__contribution-meta">{{ item.location }}</span>
+                            }
                             @if (item.path) {
                               <span class="plugin-detail__contribution-meta">{{ item.path }}</span>
                             }
@@ -151,6 +347,104 @@ interface ContributionGroup {
                 </ul>
               } @else {
                 <p class="plugin-detail__state">{{ "harness.plugins.detail.noContributions" | translate }}</p>
+              }
+            }
+            @case ("permissions") {
+              <dl class="plugin-detail__info" data-testid="plugin-permissions">
+                <dt>{{ "harness.plugins.detail.permissionTrust" | translate }}</dt>
+                <dd data-testid="plugin-permission-trust">{{ value.trustModel }}</dd>
+                <dt>{{ "harness.plugins.detail.permissionCapabilities" | translate }}</dt>
+                <dd>
+                  @if (value.capabilities.length > 0) {
+                    <ul class="plugin-detail__chips" role="list">
+                      @for (capability of value.capabilities; track capability) {
+                        <li class="plugin-detail__chip" data-testid="plugin-permission-capability">{{ capability }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <span class="plugin-detail__muted" data-testid="plugin-permission-capabilities-empty">
+                      {{ "harness.plugins.detail.noCapabilities" | translate }}
+                    </span>
+                  }
+                </dd>
+                <dt>{{ "harness.plugins.detail.permissionSurfaces" | translate }}</dt>
+                <dd>
+                  @if (groups().length > 0) {
+                    <ul class="plugin-detail__chips" role="list">
+                      @for (group of groups(); track group.kind) {
+                        <li class="plugin-detail__chip" data-testid="plugin-permission-surface">{{ group.kind }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <span class="plugin-detail__muted" data-testid="plugin-permission-surfaces-empty">
+                      {{ "harness.plugins.detail.noContributions" | translate }}
+                    </span>
+                  }
+                </dd>
+              </dl>
+              <p class="plugin-detail__note" data-testid="plugin-permission-note">
+                {{ "harness.plugins.detail.permissionNote" | translate }}
+              </p>
+            }
+            @case ("changelog") {
+              @if (value.changelog; as changelog) {
+                <section data-testid="plugin-changelog">
+                  <ngx-safe-markdown [source]="changelog" />
+                  @if (value.changelogTruncated) {
+                    <p class="plugin-detail__note">{{ "harness.plugins.detail.truncated" | translate }}</p>
+                  }
+                </section>
+              } @else {
+                <p class="plugin-detail__state" data-testid="plugin-changelog-empty">
+                  {{ "harness.plugins.detail.changelogEmpty" | translate }}
+                </p>
+              }
+            }
+            @case ("versions") {
+              @if (value.versions.length > 0) {
+                <ul class="plugin-detail__versions" role="list" data-testid="plugin-versions">
+                  @for (entry of value.versions; track entry.version) {
+                    <li
+                      class="plugin-detail__version-row"
+                      data-testid="plugin-version"
+                      [attr.data-current]="entry.current ? 'true' : 'false'"
+                    >
+                      <span class="plugin-detail__version">{{ entry.version }}</span>
+                      @if (entry.current) {
+                        <em class="plugin-detail__version-current">{{ "harness.plugins.detail.current" | translate }}</em>
+                      }
+                    </li>
+                  }
+                </ul>
+                <dl class="plugin-detail__info">
+                  <dt>{{ "harness.plugins.detail.permissionTrust" | translate }}</dt>
+                  <dd>{{ value.trustModel }}</dd>
+                  <dt>{{ "harness.plugins.detail.bundles" | translate }}</dt>
+                  <dd>
+                    @if (value.bundles.length > 0) {
+                      <ul class="plugin-detail__chips" role="list">
+                        @for (bundle of value.bundles; track bundle) {
+                          <li class="plugin-detail__chip">{{ bundle }}</li>
+                        }
+                      </ul>
+                    } @else {
+                      <span class="plugin-detail__muted">—</span>
+                    }
+                  </dd>
+                </dl>
+              } @else {
+                <p class="plugin-detail__state" data-testid="plugin-versions-empty">
+                  {{ "harness.plugins.detail.versionsEmpty" | translate }}
+                </p>
+              }
+            }
+            @case ("logs") {
+              @if (value.error; as err) {
+                <pre class="plugin-detail__log" data-testid="plugin-logs">{{ err }}</pre>
+              } @else {
+                <p class="plugin-detail__state" data-testid="plugin-logs-empty">
+                  {{ "harness.plugins.detail.logsEmpty" | translate }}
+                </p>
               }
             }
             @default {
@@ -215,8 +509,8 @@ interface ContributionGroup {
         height: 100%;
         min-width: 0;
         padding: 1rem;
-        background: var(--dsw-alias-bg-primary, #ffffff);
-        border-inline-start: 1px solid var(--dsw-alias-border-secondary, #e2e8f0);
+        background: var(--dcf-alias-surface-canvas);
+        border-inline-start: 1px solid var(--dcf-alias-border-default);
       }
       .plugin-detail__header {
         display: flex;
@@ -238,7 +532,7 @@ interface ContributionGroup {
       .plugin-detail__dot { margin: 0 0.35rem; }
       .plugin-detail__close,
       .plugin-detail__retry {
-        border: 1px solid var(--dsw-alias-border-secondary, #cbd5e1);
+        border: 1px solid var(--dcf-alias-border-default);
         background: transparent;
         border-radius: 6px;
         min-width: 32px;
@@ -250,7 +544,7 @@ interface ContributionGroup {
         display: flex;
         flex-wrap: wrap;
         gap: 0.25rem;
-        border-bottom: 1px solid var(--dsw-alias-border-secondary, #e2e8f0);
+        border-bottom: 1px solid var(--dcf-alias-border-default);
       }
       .plugin-detail__tab {
         border: 0;
@@ -269,7 +563,7 @@ interface ContributionGroup {
         margin-inline-start: 0.35rem;
         padding: 0 0.35rem;
         border-radius: 999px;
-        background: var(--dsw-alias-bg-secondary, #f1f5f9);
+        background: var(--dcf-alias-surface-layer-2);
         font-size: 0.6875rem;
       }
       .plugin-detail__body {
@@ -280,7 +574,7 @@ interface ContributionGroup {
       .plugin-detail__description { margin-top: 0; font-size: 0.875rem; }
       .plugin-detail__state,
       .plugin-detail__note { font-size: 0.8125rem; color: var(--dsw-alias-label-secondary, #6b7280); }
-      .plugin-detail__state--error { color: var(--dsw-alias-label-danger, #b91c1c); }
+      .plugin-detail__state--error { color: var(--dcf-alias-state-danger-strong); }
       .plugin-detail__tree,
       .plugin-detail__group-items { list-style: none; margin: 0; padding: 0; }
       .plugin-detail__group { margin: 0 0 0.75rem; }
@@ -299,21 +593,127 @@ interface ContributionGroup {
         align-items: baseline;
         padding: 0.3rem 0.5rem;
         border-radius: 6px;
-        background: var(--dsw-alias-bg-secondary, #f8fafc);
+        background: var(--dcf-alias-surface-layer-1);
         margin-bottom: 0.25rem;
       }
       .plugin-detail__contribution-id { font-size: 0.8125rem; font-weight: 500; }
+      .plugin-detail__contribution-description { flex-basis: 100%; font-size: 0.75rem; color: var(--dsw-alias-label-primary, #374151); }
       .plugin-detail__contribution-meta { font-size: 0.75rem; color: var(--dsw-alias-label-secondary, #6b7280); }
+      .plugin-detail__catalogue { margin-top: 1.25rem; }
+      .plugin-detail__catalogue-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.4rem 0.75rem;
+        margin-bottom: 0.5rem;
+      }
+      .plugin-detail__catalogue-title { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+      .plugin-detail__catalogue-summary { margin: 0; font-size: 0.75rem; color: var(--dsw-alias-label-secondary, #6b7280); }
+      .plugin-detail__catalogue-search {
+        flex: 1 1 12rem;
+        min-width: 8rem;
+        padding: 0.35rem 0.5rem;
+        border-radius: 6px;
+        border: 1px solid var(--dcf-alias-border-default);
+        background: var(--dcf-alias-surface-canvas);
+        color: inherit;
+        font-size: 0.8125rem;
+      }
+      .plugin-detail__catalogue-list {
+        max-height: 28rem;
+        overflow-y: auto;
+        padding-inline-end: 0.25rem;
+        border-radius: 6px;
+      }
+      .plugin-detail__catalogue-group { margin: 0 0 0.75rem; }
+      .plugin-detail__catalogue-group-title {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin: 0 0 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+      }
+      .plugin-detail__catalogue-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+      .plugin-detail__catalogue-entry {
+        padding: 0.45rem 0.6rem;
+        border-radius: 6px;
+        border: 1px solid var(--dcf-alias-border-default);
+        background: var(--dcf-alias-surface-layer-1);
+      }
+      .plugin-detail__catalogue-entry-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.4rem;
+      }
+      .plugin-detail__catalogue-entry-label { font-size: 0.8125rem; font-weight: 600; }
+      .plugin-detail__catalogue-entry-id,
+      .plugin-detail__catalogue-entry-location code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.6875rem;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+        overflow-wrap: anywhere;
+      }
+      .plugin-detail__catalogue-entry-description {
+        margin: 0.2rem 0 0;
+        font-size: 0.8125rem;
+        color: var(--dsw-alias-label-primary, #374151);
+      }
+      .plugin-detail__catalogue-entry-location {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin: 0.25rem 0 0;
+        font-size: 0.6875rem;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+      }
       .plugin-detail__info { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 0.75rem; margin: 0; font-size: 0.8125rem; }
       .plugin-detail__info dt { color: var(--dsw-alias-label-secondary, #6b7280); }
       .plugin-detail__info dd { margin: 0; }
       .plugin-detail__chips { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
-      .plugin-detail__chip { padding: 0.1rem 0.4rem; border-radius: 999px; background: var(--dsw-alias-bg-secondary, #f1f5f9); font-size: 0.75rem; }
+      .plugin-detail__chip { padding: 0.1rem 0.4rem; border-radius: 999px; background: var(--dcf-alias-surface-layer-2); font-size: 0.75rem; }
       .plugin-detail__version { margin-inline-end: 0.5rem; }
       .plugin-detail__version em { font-style: normal; font-size: 0.6875rem; color: var(--dsw-alias-label-secondary, #6b7280); }
+      .plugin-detail__versions {
+        list-style: none;
+        margin: 0 0 0.75rem;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .plugin-detail__version-row {
+        display: flex;
+        align-items: baseline;
+        gap: 0.4rem;
+        padding: 0.35rem 0.5rem;
+        border: 1px solid var(--dcf-alias-border-default);
+        border-radius: 6px;
+        background: var(--dcf-alias-surface-layer-1);
+      }
+      .plugin-detail__version-row[data-current="true"] {
+        border-color: var(--dsw-alias-brand-primary, #2563eb);
+      }
+      .plugin-detail__version-current { font-style: normal; font-size: 0.6875rem; color: var(--dsw-alias-label-secondary, #6b7280); }
+      .plugin-detail__log {
+        margin: 0;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid var(--dcf-alias-border-default);
+        border-radius: 6px;
+        background: var(--dcf-alias-surface-layer-1);
+        color: var(--dsw-alias-label-primary, #374151);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.75rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
       .plugin-detail__muted { color: var(--dsw-alias-label-secondary, #6b7280); }
       @media (max-width: 768px) {
-        .plugin-detail { border-inline-start: 0; border-top: 1px solid var(--dsw-alias-border-secondary, #e2e8f0); }
+        .plugin-detail { border-inline-start: 0; border-top: 1px solid var(--dcf-alias-border-default); }
       }
     `,
   ],
@@ -328,6 +728,48 @@ export class PluginDetailPanelComponent implements OnChanges {
   readonly tab = signal<DetailTab>("readme");
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly detail = signal<HarnessPluginDetail | null>(null);
+  readonly catalogueQuery = signal("");
+
+  readonly catalogue = computed<readonly HarnessPluginCatalogueEntry[]>(
+    () => this.detail()?.catalogue ?? [],
+  );
+
+  readonly documentation = computed(() => {
+    const value = this.detail();
+    if (!value) return "";
+    if (value.packageReadme) return value.packageReadme;
+    const readme = value.readme ?? "";
+    const marker = "## What this plugin adds";
+    if (this.catalogue().length > 0 && readme.includes(marker)) {
+      return readme.slice(0, readme.indexOf(marker)).trim();
+    }
+    return readme;
+  });
+
+  readonly filteredCatalogue = computed<readonly HarnessPluginCatalogueEntry[]>(() => {
+    const query = this.catalogueQuery().trim().toLowerCase();
+    const entries = this.catalogue();
+    if (!query) return entries;
+    return entries.filter((entry) =>
+      `${entry.label} ${entry.description} ${entry.location} ${entry.id} ${entry.surface}`
+        .toLowerCase()
+        .includes(query),
+    );
+  });
+
+  readonly catalogueGroups = computed<CatalogueGroup[]>(() => {
+    const map = new Map<string, HarnessPluginCatalogueEntry[]>();
+    for (const entry of this.filteredCatalogue()) {
+      const bucket = map.get(entry.surface) ?? [];
+      bucket.push(entry);
+      map.set(entry.surface, bucket);
+    }
+    return [...map.entries()].map(([surface, items]) => ({
+      surface,
+      label: surfaceLabel(surface),
+      items,
+    }));
+  });
 
   readonly groups = computed<ContributionGroup[]>(() => {
     const value = this.detail();
@@ -370,6 +812,7 @@ export class PluginDetailPanelComponent implements OnChanges {
     if (!this.pluginName) return;
     const target = this.pluginName;
     this.tab.set("readme");
+    this.catalogueQuery.set("");
     this.status.set("loading");
     this.detail.set(null);
     this.api
@@ -387,6 +830,10 @@ export class PluginDetailPanelComponent implements OnChanges {
         );
         this.status.set("error");
       });
+  }
+
+  setCatalogueQuery(value: string): void {
+    this.catalogueQuery.set(value ?? "");
   }
 
   /**

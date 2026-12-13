@@ -46,7 +46,41 @@ const PLUGINS = [
     bundles: ["diagrams"],
     enabled: false,
   },
+  {
+    // The redesigned `/terminal` route is guarded by `harness-terminal`; the
+    // fixture host must report it enabled for the terminal screenshots.
+    name: "@decaf-ts/harness-terminal",
+    version: "0.1.0",
+    directory: "/fixtures/harness-terminal",
+    bundles: ["base", "web-app"],
+    enabled: true,
+  },
 ];
+
+// Mirror the real `GET /commands` contract: one runnable command per enabled
+// plugin, omitted for a disabled plugin. Returning an array (rather than the
+// static-host HTML fallback) keeps the `/chat` boot free of the SAA-3801
+// "Failed to load the plugin slash-command catalog" console error.
+function pluginCommandId(plugin) {
+  const name = String(plugin.name ?? "");
+  const tail = name.includes("/") ? name.slice(name.lastIndexOf("/") + 1) : name;
+  return tail.replace(/^harness-/, "");
+}
+
+function enabledCommandDescriptors() {
+  return PLUGINS.filter((plugin) => plugin.enabled).map((plugin) => {
+    const pluginId = pluginCommandId(plugin);
+    return {
+      id: `${pluginId}.command`,
+      pluginId,
+      label: `${pluginId} command`,
+      title: `${pluginId} command`,
+      description: `Fixture command contributed by ${pluginId}`,
+      enabled: true,
+      available: true,
+    };
+  });
+}
 
 const SKILLS = [
   {
@@ -422,6 +456,19 @@ async function handleApi(request, response, url) {
     return true;
   }
 
+  if (request.method === "GET" && path === "/ai/cost/totals") {
+    // The redesigned shell topbar polls aggregate cost totals on boot. An empty
+    // fixture keeps the live-cost widget hidden without logging a 404.
+    writeJson(response, 200, {
+      totalCost: 0,
+      currency: "USD",
+      inputTokens: 0,
+      outputTokens: 0,
+      calls: 0,
+    });
+    return true;
+  }
+
   if (request.method === "GET" && path === "/files/settings") {
     writeJson(response, 200, {
       enabled: true,
@@ -450,6 +497,11 @@ async function handleApi(request, response, url) {
 
   if (request.method === "GET" && path === "/skills") {
     writeJson(response, 200, SKILLS);
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/commands") {
+    writeJson(response, 200, enabledCommandDescriptors());
     return true;
   }
 

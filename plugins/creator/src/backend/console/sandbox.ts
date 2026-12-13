@@ -404,6 +404,15 @@ function pluginId(plan: CreatorPlan): string {
   return (raw || "creator-plugin").slice(0, 64);
 }
 
+function runtimeSlug(plan: CreatorPlan): string {
+  const segment = plan.pluginName.split("/").pop() ?? plan.pluginName;
+  const slug = segment
+    .replace(/^harness-/, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "runtime-feature";
+}
+
 function scaffoldPackageJson(
   plan: CreatorPlan,
   prompt: string,
@@ -424,6 +433,7 @@ function scaffoldPackageJson(
       plugin: {
         apiVersion: 2,
         id: pluginId(plan),
+        capabilities: ["panels", "controllers"],
         entry: "./index.js",
       },
     },
@@ -433,12 +443,63 @@ function scaffoldPackageJson(
   };
 }
 
-function scaffoldEntry(id: string): string {
+function scaffoldEntry(plan: CreatorPlan): string {
+  const id = pluginId(plan);
+  const slug = runtimeSlug(plan);
+  const endpoint = `/${slug}/ping`;
+  const panelId = `${slug}.ping`;
+  const title = slug
+    .split(/[-_.]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
   return [
+    `const PLUGIN_ID = ${JSON.stringify(id)};`,
+    `const ENDPOINT = ${JSON.stringify(endpoint)};`,
+    `const PANEL_ID = ${JSON.stringify(panelId)};`,
+    'const REPLY = "DUMMY PLUGIN OK";',
+    "",
+    "function registerRoute(ctx) {",
+    '  if (typeof ctx.registerRoute !== "function") return;',
+    "  ctx.effect(",
+    "    ctx.registerRoute({",
+    '      method: "get",',
+    "      path: ENDPOINT,",
+    `      description: ${JSON.stringify(`Health endpoint for the ${title} plugin.`)},`,
+    "      handler(_request, response) {",
+    "        response.statusCode = 200;",
+    '        response.setHeader("content-type", "text/plain; charset=utf-8");',
+    "        response.end(REPLY);",
+    "      },",
+    "    })",
+    "  );",
+    "}",
+    "",
+    "function registerPanel(ctx) {",
+    '  const register = typeof ctx.registerPanel === "function" ? ctx.registerPanel : ctx.registerContribution;',
+    '  if (typeof register !== "function") return;',
+    "  ctx.effect(",
+    "    register.call(ctx, {",
+    '      kind: "panel",',
+    "      id: PANEL_ID,",
+    '      slot: "dock",',
+    `      title: ${JSON.stringify(`${title} Plugin`)},`,
+    `      description: ${JSON.stringify(`Runtime feature panel contributed by the ${title} plugin.`)},`,
+    "      order: 5,",
+    "      weight: 1,",
+    '      width: "auto",',
+    "      collapsible: false,",
+    '      component: "HarnessRuntimeFeaturePanel",',
+    "      props: { endpoint: ENDPOINT, reply: REPLY },",
+    "    })",
+    "  );",
+    "}",
+    "",
     "const plugin = {",
     `  name: ${JSON.stringify(id)},`,
-    "  register() {",
-    "    return undefined;",
+    "  register(ctx) {",
+    "    registerRoute(ctx);",
+    "    registerPanel(ctx);",
     "  },",
     "};",
     "",
@@ -501,13 +562,12 @@ export async function scaffold(
   environment: NodeJS.ProcessEnv = process.env
 ): Promise<void> {
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
-  const id = pluginId(plan);
   await fs.writeFile(
     join(directory, "package.json"),
     `${JSON.stringify(scaffoldPackageJson(plan, prompt, environment), null, 2)}\n`,
     { mode: 0o600 }
   );
-  await fs.writeFile(join(directory, "index.js"), scaffoldEntry(id), {
+  await fs.writeFile(join(directory, "index.js"), scaffoldEntry(plan), {
     mode: 0o600,
   });
   await fs.writeFile(join(directory, "index.d.ts"), scaffoldTypes(), {

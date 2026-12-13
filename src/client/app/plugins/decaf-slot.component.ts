@@ -69,7 +69,7 @@ const PANEL_WIDTHS: Record<string, string> = {
         color: var(--dsw-alias-label-secondary, #6b7280);
       }
       .decaf-contribution__state--error {
-        color: var(--dsw-alias-label-danger, #b91c1c);
+        color: var(--dcf-alias-state-danger-strong);
       }
     `,
   ],

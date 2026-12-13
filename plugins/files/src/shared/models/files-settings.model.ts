@@ -55,6 +55,7 @@ export const FILES_SETTINGS_ID = "files";
   id: "files.settings",
   slot: "sidebar",
   title: "harness.plugins.config.filesTitle",
+  description: "Configure workspace file search and mention behavior.",
   order: 40,
   weight: 1,
   width: "md",

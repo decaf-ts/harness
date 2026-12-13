@@ -56,6 +56,13 @@ function makeFixture(): Fixture {
   const base = {
     bus,
     registry: {} as any,
+    tools: { register: () => () => undefined },
+    prompts: {
+      section: () => () => undefined,
+      addContext: () => () => undefined,
+      variable: () => () => undefined,
+    },
+    skills: { registerProvider: () => () => undefined },
     llm,
     plugins,
     effect: () => undefined,

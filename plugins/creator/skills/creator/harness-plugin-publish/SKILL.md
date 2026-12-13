@@ -91,6 +91,28 @@ client-only modules never cross.
 - `files` must include everything the runtime loads (`dist`, `theme`, `assets`,
   `skills`).
 
+### Contribution metadata (required)
+
+Every contribution the plugin registers — panels, pages, flows, themes,
+locales, generators, commands, settings tabs, widgets, tools, skills, prompts,
+agents, services, controllers, routes, models, and event handlers — must carry a
+human `title`/`label` and a `description`. The harness engine enumerates the
+plugin's live registrations and auto-renders a `## What this plugin adds`
+section in the plugin README; you must not maintain a duplicate contribution
+list in the package README. Missing descriptions are kept with an explicit
+marker, but first-party plugins must supply real prose so the README is
+complete. Set `location` only when the kind-specific fields (route path, slot,
+tool/skill name, phase) do not already convey how to reach it.
+
+```ts
+@panel({
+  id: "notes.sidebar",
+  slot: "sidebar",
+  title: "notes.title",
+  description: "Lists notes and opens the selected note.",
+})
+```
+
 ## 3. Build and test
 
 From the package directory:
@@ -180,6 +202,8 @@ enable is the only activation path.
 - [ ] Build, typecheck, lint, and the scoped tests pass.
 - [ ] Every registration in an imperative bundle is pushed through
       `ctx.effect(...)`; disable unwinds it.
+- [ ] Every contribution declares a human `title`/`label` and a `description`;
+      the generated plugin README is complete without a hand-maintained list.
 - [ ] No secret value in source, manifest, tests, or package files.
 - [ ] `files` includes `dist`, `theme`, `assets`, `skills`.
 - [ ] Install leaves the plugin disabled; enable is explicit and approved.

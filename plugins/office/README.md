@@ -35,5 +35,8 @@ contract, the injectable `OfficeSandboxRunner` fixture interface, the
 
 ## License
 
-MPL-2.0. Ported from DeepSeek Harness `packages/document/{office-kit,tool-document}`
-and `packages/skill/skill-office`.
+This plugin is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE.md).
+
+Ported from DeepSeek Harness `packages/document/{office-kit,tool-document}` and
+`packages/skill/skill-office`; those upstream sources remain under their own
+MPL-2.0 terms.

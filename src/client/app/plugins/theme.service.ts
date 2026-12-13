@@ -18,6 +18,7 @@ interface AppliedStylesheet {
 }
 
 const COLOR_SCHEMES = new Set<HarnessColorScheme>(["system", "light", "dark"]);
+const COLOR_SCHEME_STORAGE_KEY = "harness.color-scheme";
 const DARK_ATTRIBUTE = "data-ds-dark-theme";
 const SCHEME_ATTRIBUTE = "data-harness-color-scheme";
 const THEME_SOURCE_ATTRIBUTE = "data-ds-theme-source";
@@ -89,6 +90,7 @@ export class ThemeService {
   start(): void {
     if (this.started || this.disposed) return;
     this.started = true;
+    this.restoreColorScheme();
     this.attachMediaQuery();
     this.unsubscribe = this.registry.onChange(() => this.sync());
     this.sync();
@@ -109,6 +111,18 @@ export class ThemeService {
       : "system";
     this.colorSchemeSignal.set(next);
     this.applyColorScheme();
+    this.persistColorScheme(next);
+  }
+
+  private restoreColorScheme(): void {
+    const stored = readStorage(COLOR_SCHEME_STORAGE_KEY);
+    if (stored && COLOR_SCHEMES.has(stored as HarnessColorScheme)) {
+      this.colorSchemeSignal.set(stored as HarnessColorScheme);
+    }
+  }
+
+  private persistColorScheme(scheme: HarnessColorScheme): void {
+    writeStorage(COLOR_SCHEME_STORAGE_KEY, scheme);
   }
 
   /**
@@ -469,4 +483,29 @@ function documentTarget(): Document | undefined {
   const documentRef = scope.document;
   if (!documentRef?.head || !documentRef.createElement) return undefined;
   return documentRef;
+}
+
+function storage(): Storage | undefined {
+  try {
+    const scope = globalThis as unknown as { localStorage?: Storage };
+    return scope.localStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return storage()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    storage()?.setItem(key, value);
+  } catch {
+    // Private mode / quota: persistence is best-effort, the live scheme still applies.
+  }
 }

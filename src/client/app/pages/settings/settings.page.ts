@@ -11,6 +11,7 @@ import { Logging } from "@decaf-ts/logging";
 import type { LlmProviderDescriptor } from "../../../../core/llm/decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { ContributionRegistry } from "../../plugins/contribution-registry";
+import { DecafContributionComponent } from "../../plugins/contribution-renderer.component";
 import { ThemeService } from "../../plugins/theme.service";
 import { asError } from "../../utils/errors";
 import { formatTimestamp } from "../../utils/format-timestamp";
@@ -36,6 +37,7 @@ import {
     FormsModule,
     DswSettingsDrawerComponent,
     ChatModelSelectorComponent,
+    DecafContributionComponent,
     DecafTranslatePipe,
   ],
   standalone: true,
@@ -68,6 +70,9 @@ export class SettingsPage implements OnInit {
   readonly modelOptions = computed(() =>
     collectModelOptions(this.providers(), this.selectedModel()),
   );
+
+  /** Enabled plugins' `settingsSection` contributions, mounted by the page. */
+  readonly settingsSections = computed(() => this.registry.settingsSections());
 
   readonly selectedOption = computed(() =>
     findModelOption(this.providers(), this.selectedModel()),

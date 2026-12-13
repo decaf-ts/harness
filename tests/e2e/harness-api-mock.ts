@@ -171,10 +171,36 @@ export interface HarnessApiMockOptions {
   creatorValidKey?: string;
   /** Status body returned by a successful unlock (over the unlocked default). */
   creatorUnlockedStatus?: Record<string, unknown>;
+  /**
+   * `GET /creator/requests` rows (defaults to an empty array so the usage
+   * creator-mode panel renders its honest empty state).
+   */
+  creatorRequests?: Array<Record<string, unknown>>;
   /** `GET /skills` catalog while locked (defaults to `[]`). */
   skills?: Array<Record<string, unknown>>;
   /** `GET /skills` catalog after unlock (defaults to {@link skills}). */
   unlockedSkills?: Array<Record<string, unknown>>;
+  /**
+   * `GET /commands` slash-command descriptors. When omitted the fixture derives
+   * one runnable command per enabled plugin so an enabled plugin's command is
+   * present and a disabled plugin's command is absent; `null` answers `[]`.
+   */
+  commands?: Array<Record<string, unknown>> | null;
+}
+
+/**
+ * Derives the stable plugin id the harness uses for a mocked plugin row.
+ * @param plugin the mocked plugin row.
+ * @returns the explicit `id`, or the package-name tail without `harness-`.
+ */
+function mockPluginId(plugin: Record<string, unknown>): string {
+  const explicit = plugin["id"];
+  if (typeof explicit === "string" && explicit.trim().length) {
+    return explicit.trim();
+  }
+  const name = String(plugin["name"] ?? "");
+  const tail = name.includes("/") ? name.slice(name.lastIndexOf("/") + 1) : name;
+  return tail.replace(/^harness-/, "");
 }
 
 function json(route: Route, status: number, body: unknown): Promise<void> {
@@ -218,6 +244,25 @@ export async function mockHarnessApi(
   let creatorStatus: Record<string, unknown> | null = creatorAvailable
     ? { ...CREATOR_LOCKED_STATUS, ...(options.creatorStatus ?? {}) }
     : null;
+  const commandOverride = options.commands;
+  const commandDescriptors = (): Array<Record<string, unknown>> => {
+    if (commandOverride === null) return [];
+    if (commandOverride) return commandOverride.map((entry) => ({ ...entry }));
+    return plugins
+      .filter((plugin) => plugin["enabled"] !== false)
+      .map((plugin) => {
+        const pluginId = mockPluginId(plugin);
+        return {
+          id: `${pluginId}.command`,
+          pluginId,
+          label: `${pluginId} command`,
+          title: `${pluginId} command`,
+          description: `Fixture command contributed by ${pluginId}`,
+          enabled: true,
+          available: true,
+        };
+      });
+  };
 
   await page.addInitScript((base) => {
     (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] = base;
@@ -282,10 +327,48 @@ export async function mockHarnessApi(
       return json(route, 200, plugin ?? plugins[0] ?? {});
     }
 
+    if (path === "/commands" && method === "GET") {
+      return json(route, 200, commandDescriptors());
+    }
+
+    const commandDispatch = /^\/commands\/([^/]+)\/dispatch$/.exec(path);
+    if (commandDispatch && method === "POST") {
+      const id = decodeURIComponent(commandDispatch[1]);
+      const known = commandDescriptors().find((entry) => entry["id"] === id);
+      if (!known) {
+        return json(route, 404, {
+          code: "UnknownCommandError",
+          message: `Command "${id}" is not registered`,
+        });
+      }
+      return json(route, 200, {
+        commandId: id,
+        ...(known["pluginId"] ? { pluginId: known["pluginId"] } : {}),
+        result: { echoed: id },
+        durationMs: 0,
+      });
+    }
+
+    if (path === "/terminal/interactions" && method === "GET") {
+      return json(route, 200, []);
+    }
+
+    if (path === "/graph/validate" && method === "POST") {
+      return json(route, 200, { hasCycle: false, cycle: [] });
+    }
+
+    if (path === "/graph" && method === "GET") {
+      return json(route, 200, { nodes: [], edges: [], order: [] });
+    }
+
     if (path === "/creator/status" && method === "GET") {
       return creatorStatus === null
         ? json(route, 404, { message: "Creator unlock service is not mounted" })
         : json(route, 200, creatorStatus);
+    }
+
+    if (path === "/creator/requests" && method === "GET") {
+      return json(route, 200, options.creatorRequests ?? []);
     }
 
     if (path === "/creator/unlock" && method === "POST") {

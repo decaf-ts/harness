@@ -1,0 +1,445 @@
+import "reflect-metadata";
+import {
+  CredentialResolver,
+  type CredentialReferenceStore,
+  type SecretPayload,
+} from "@decaf-ts/integrations/secrets";
+import {
+  extractCredentialReferences,
+  type LlmCredentialResolver,
+  type LlmCredentialScope,
+} from "../credentials";
+import { ScopeError } from "./errors";
+import {
+  DEFAULT_ORGANIZATION_ID,
+  secretReferenceValue,
+  type BindingScope,
+  type EffectiveCredentialBinding,
+} from "./models";
+
+/**
+ * @description Lookup surface the scoped resolver needs from the
+ * effective-binding engine.
+ * @summary Kept as a narrow interface so the resolver can be wired against the
+ * service, a test double, or another tenant-aware implementation.
+ * @interface EffectiveCredentialSource
+ * @memberOf module:harness
+ */
+export interface EffectiveCredentialSource {
+  /**
+   * @description Resolve the effective binding for a credential key.
+   * @param {BindingScope} scope - selector that starts the scope chain.
+   * @param {string} key - logical credential key.
+   * @returns {Promise<EffectiveCredentialBinding>} the winning binding.
+   * @throws {ScopeError} when no binding exists in the scope hierarchy.
+   */
+  resolveCredential(
+    scope: BindingScope,
+    key: string
+  ): Promise<EffectiveCredentialBinding>;
+}
+
+/**
+ * @description Resolves a stored secret reference to its value.
+ * @summary The resolver only sees reference tokens; the concrete store owns
+ * the actual secret lookup.
+ * @interface SecretReferenceSource
+ * @memberOf module:harness
+ */
+export interface SecretReferenceSource {
+  /**
+   * @description Resolve a reference to its secret value.
+   * @param {string} value - reference token.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the resolved secret value.
+   */
+  resolve(value: string, options?: unknown): Promise<string>;
+  /**
+   * @description Re-fetch a reference, bypassing any cached value.
+   * @param {string} value - reference token.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the refreshed secret value.
+   */
+  refresh?(value: string, options?: unknown): Promise<string>;
+}
+
+/**
+ * @description Minimal secret store backed by the process environment.
+ * @summary `retrieve(name)` returns `process.env[name]`; the value is never
+ * logged. This is suitable for single-process deployments and tests, not for
+ * a store that requires rotation or audit.
+ * @class EnvironmentSecretStore
+ * @implements {CredentialReferenceStore}
+ * @category Scoping
+ * @example
+ * ```typescript
+ * import { EnvironmentSecretStore } from "@decaf-ts/harness";
+ *
+ * const store = new EnvironmentSecretStore({ OPENAI_API_KEY: "sk-test" });
+ * const value = await store.retrieve("OPENAI_API_KEY");
+ * ```
+ */
+export class EnvironmentSecretStore implements CredentialReferenceStore {
+  /**
+   * @description Create a store over a process environment.
+   * @param {NodeJS.ProcessEnv} [source] - environment to read; defaults to
+   * `process.env`.
+   */
+  constructor(private readonly source: NodeJS.ProcessEnv = process.env) {}
+
+  /**
+   * @template T The secret payload type returned to the caller.
+   * @description Read a secret from the environment by name.
+   * @param {string} name - environment variable name.
+   * @returns {Promise<T>} the environment value.
+   * @throws {ScopeError} `BINDING_NOT_FOUND` when the name is blank or has no
+   * non-empty value.
+   */
+  async retrieve<T extends SecretPayload = SecretPayload>(
+    name: string
+  ): Promise<T> {
+    const key = String(name ?? "").trim();
+    const value = key ? this.source[key] : undefined;
+    if (typeof value !== "string" || value.length === 0) {
+      throw new ScopeError(
+        "BINDING_NOT_FOUND",
+        `Secret "${key}" was not found in the environment`
+      );
+    }
+    return value as T;
+  }
+}
+
+function credentialToken(name: string): string {
+  return `\${credential:${name}}`;
+}
+
+/**
+ * @description LLM credential resolver that consults scoped credential
+ * bindings first.
+ * @summary When a provider is configured with `${credential:KEY}`, the
+ * resolver looks up the effective binding for `KEY` in the supplied scope
+ * (project → workspace → organization) and only then hands the binding's
+ * secret reference to the underlying secret resolver. The binding reference,
+ * not the secret value, is what the scoping engine sees; the secret value is
+ * confined to the underlying resolver and never logged here.
+ * @class ScopedCredentialResolver
+ * @implements {LlmCredentialResolver}
+ * @category Scoping
+ * @example
+ * ```typescript
+ * import { Service } from "@decaf-ts/core";
+ * import {
+ *   ScopedCredentialResolver,
+ *   EnvironmentSecretStore,
+ * } from "@decaf-ts/harness";
+ *
+ * const resolver = new ScopedCredentialResolver(
+ *   Service.get("harness-effective-bindings"),
+ *   new EnvironmentSecretStore(),
+ *   { projectId: "project-1" }
+ * );
+ * const apiKey = await resolver.resolve("${credential:OPENAI_API_KEY}");
+ * ```
+ */
+export class ScopedCredentialResolver implements LlmCredentialResolver {
+  /**
+   * @description Create a scoped credential resolver.
+   * @param {EffectiveCredentialSource} source - effective-binding lookup.
+   * @param {SecretReferenceSource} secrets - resolver for the binding's secret
+   * reference.
+   * @param {BindingScope} [scope] - scope used for every lookup; defaults to
+   * the single organization.
+   */
+  constructor(
+    private readonly source: EffectiveCredentialSource,
+    private readonly secrets: SecretReferenceSource,
+    private readonly scope: BindingScope = {
+      organizationId: DEFAULT_ORGANIZATION_ID,
+    }
+  ) {}
+
+  /**
+   * @description Resolve every `${credential:...}` reference in a value.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references replaced; a value
+   * without references is returned unchanged.
+   * @throws {ScopeError} when a referenced key has no binding in scope, or
+   * `BINDING_REFERENCE_UNRESOLVED` when a reference cannot be substituted.
+   */
+  async resolve(value: string, options?: unknown): Promise<string> {
+    return this.resolveValue(value, options, false);
+  }
+
+  /**
+   * @description Resolve references, forcing the underlying store to refresh
+   * each secret.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with freshly resolved references.
+   * @throws {ScopeError} when a referenced key has no binding in scope, or
+   * `BINDING_REFERENCE_UNRESOLVED` when a reference cannot be substituted.
+   */
+  async refresh(value: string, options?: unknown): Promise<string> {
+    return this.resolveValue(value, options, true);
+  }
+
+  private async resolveValue(
+    value: string,
+    options: unknown,
+    force: boolean
+  ): Promise<string> {
+    if (typeof value !== "string") return value;
+    const references = extractCredentialReferences(value);
+    if (references.length === 0) return value;
+    let resolved = value;
+    for (const name of references) {
+      const effective = await this.source.resolveCredential(this.scope, name);
+      const secretRef = secretReferenceValue(effective.binding.secretRef);
+      const secret =
+        force && typeof this.secrets.refresh === "function"
+          ? await this.secrets.refresh(secretRef, options)
+          : await this.secrets.resolve(secretRef, options);
+      resolved = resolved
+        .split(credentialToken(name))
+        .join(secret);
+    }
+    if (resolved.includes("${credential:")) {
+      throw new ScopeError(
+        "BINDING_REFERENCE_UNRESOLVED",
+        "A credential reference could not be resolved"
+      );
+    }
+    return resolved;
+  }
+}
+
+/**
+ * @description Build a scoped credential resolver backed by the process
+ * environment.
+ * @summary Convenience factory used at bootstrap: it wraps the effective
+ * binding source with an {@link EnvironmentSecretStore} and the default scope.
+ * @param {EffectiveCredentialSource} source - effective-binding lookup.
+ * @param {BindingScope} [scope] - scope used for every lookup; defaults to the
+ * single organization.
+ * @param {NodeJS.ProcessEnv} [store] - environment that holds secret values;
+ * defaults to `process.env`.
+ * @returns {ScopedCredentialResolver} a resolver ready to hand to the LLM
+ * configuration.
+ * @function environmentScopedCredentialResolver
+ * @memberOf module:harness
+ */
+export function environmentScopedCredentialResolver(
+  source: EffectiveCredentialSource,
+  scope: BindingScope = { organizationId: DEFAULT_ORGANIZATION_ID },
+  store: NodeJS.ProcessEnv = process.env
+): ScopedCredentialResolver {
+  return new ScopedCredentialResolver(
+    source,
+    new CredentialResolver(new EnvironmentSecretStore(store)),
+    scope
+  );
+}
+
+function isUnknownScope(error: unknown): boolean {
+  return (
+    error instanceof ScopeError && error.scopeCode === "SCOPE_NOT_FOUND"
+  );
+}
+
+/**
+ * @description LLM credential resolver that honors a per-request scope.
+ * @summary Each call may name a project/workspace/organization scope through
+ * {@link resolveScoped}/{@link refreshScoped}. The resolver then walks the
+ * effective binding chain (project → workspace → organization) for that scope
+ * only, reusing the same {@link EffectiveCredentialSource} and secret store as
+ * the default resolver. When no request scope is supplied, or when the named
+ * project/workspace is **unknown within the default tenant**, it delegates to
+ * the fallback resolver registered by bootstrap, which is the default-org
+ * resolver. A request that names a different tenant fails closed instead of
+ * borrowing the default tenant's binding. A request that resolves a binding
+ * whose secret cannot be read also fails closed: `BINDING_NOT_FOUND` is a
+ * missing secret, not an unknown scope, so it is never retried against the
+ * organization. The secret value is confined to the caller and never logged
+ * here.
+ * @class PerRequestScopedCredentialResolver
+ * @implements {LlmCredentialResolver}
+ * @category Scoping
+ * @example
+ * ```typescript
+ * import { Service } from "@decaf-ts/core";
+ * import {
+ *   environmentPerRequestScopedCredentialResolver,
+ *   environmentScopedCredentialResolver,
+ * } from "@decaf-ts/harness";
+ *
+ * const effective = Service.get("harness-effective-bindings");
+ * const resolver = environmentPerRequestScopedCredentialResolver(
+ *   effective,
+ *   environmentScopedCredentialResolver(effective)
+ * );
+ * const key = await resolver.resolveScoped(
+ *   "${credential:OPENAI_API_KEY}",
+ *   { projectId: "project-1" }
+ * );
+ * ```
+ */
+export class PerRequestScopedCredentialResolver
+  implements LlmCredentialResolver
+{
+  /**
+   * @description Create a request-scoped credential resolver.
+   * @param {EffectiveCredentialSource} source - effective-binding lookup.
+   * @param {SecretReferenceSource} secrets - resolver for a binding's secret
+   * reference.
+   * @param {LlmCredentialResolver} fallback - default-scope resolver used when
+   * a request carries no scope or the scoped lookup is unresolved.
+   * @param {BindingScope} [defaultScope] - organization scope merged under an
+   * explicit request scope; defaults to the single organization.
+   */
+  constructor(
+    private readonly source: EffectiveCredentialSource,
+    private readonly secrets: SecretReferenceSource,
+    private readonly fallback: LlmCredentialResolver,
+    private readonly defaultScope: BindingScope = {
+      organizationId: DEFAULT_ORGANIZATION_ID,
+    }
+  ) {}
+
+  /**
+   * @description Resolve references with the default scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  async resolve(value: string, options?: unknown): Promise<string> {
+    return this.run(value, undefined, options, false);
+  }
+
+  /**
+   * @description Resolve references with the default scope, refreshing secrets.
+   * @param {string} value - value that may contain credential references.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
+  async refresh(value: string, options?: unknown): Promise<string> {
+    return this.run(value, undefined, options, true);
+  }
+
+  /**
+   * @description Resolve references for one request scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  async resolveScoped(
+    value: string,
+    scope: LlmCredentialScope,
+    options?: unknown
+  ): Promise<string> {
+    return this.run(value, scope, options, false);
+  }
+
+  /**
+   * @description Resolve references for one request scope, refreshing secrets.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
+  async refreshScoped(
+    value: string,
+    scope: LlmCredentialScope,
+    options?: unknown
+  ): Promise<string> {
+    return this.run(value, scope, options, true);
+  }
+
+  private async run(
+    value: string,
+    scope: LlmCredentialScope | undefined,
+    options: unknown,
+    force: boolean
+  ): Promise<string> {
+    if (!scope) return this.fallbackResolve(value, options, force);
+    const resolver = new ScopedCredentialResolver(
+      this.source,
+      this.secrets,
+      { ...this.defaultScope, ...scope }
+    );
+    try {
+      return force && typeof resolver.refresh === "function"
+        ? await resolver.refresh(value, options)
+        : await resolver.resolve(value, options);
+    } catch (error: unknown) {
+      if (isUnknownScope(error) && this.canFallback(scope)) {
+        return this.fallbackResolve(value, options, force);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * @description Whether an unresolved request may fall back to the default.
+   * @summary Falling back is only safe inside one tenant: when the request
+   * names a different organization than the default resolver, an unresolved
+   * scoped lookup fails closed instead of borrowing the default tenant's
+   * binding. This keeps multi-tenant isolation intact once requests carry their
+   * own organization.
+   * @param {LlmCredentialScope} scope - the request scope.
+   * @returns {boolean} true when the fallback resolver targets the same tenant.
+   * @private
+   */
+  private canFallback(scope: LlmCredentialScope): boolean {
+    const fallbackOrg =
+      this.defaultScope.organizationId?.trim() || DEFAULT_ORGANIZATION_ID;
+    const requestOrg =
+      scope.organizationId?.trim() || fallbackOrg;
+    return requestOrg === fallbackOrg;
+  }
+
+  private async fallbackResolve(
+    value: string,
+    options: unknown,
+    force: boolean
+  ): Promise<string> {
+    if (force && typeof this.fallback.refresh === "function") {
+      return this.fallback.refresh(value, options);
+    }
+    return this.fallback.resolve(value, options);
+  }
+}
+
+/**
+ * @description Build a per-request scoped resolver backed by the process
+ * environment.
+ * @summary Convenience factory used at bootstrap: it connects the effective
+ * binding source to an {@link EnvironmentSecretStore} and a default-org
+ * resolver that is consulted whenever a request carries no scope or the scoped
+ * lookup is unresolved.
+ * @param {EffectiveCredentialSource} source - effective-binding lookup.
+ * @param {LlmCredentialResolver} fallback - default-org resolver.
+ * @param {BindingScope} [defaultScope] - organization scope merged under an
+ * explicit request scope; defaults to the single organization.
+ * @param {NodeJS.ProcessEnv} [store] - environment that holds secret values;
+ * defaults to `process.env`.
+ * @returns {PerRequestScopedCredentialResolver} a resolver ready to hand to the
+ * LLM configuration.
+ * @function environmentPerRequestScopedCredentialResolver
+ * @memberOf module:harness
+ */
+export function environmentPerRequestScopedCredentialResolver(
+  source: EffectiveCredentialSource,
+  fallback: LlmCredentialResolver,
+  defaultScope: BindingScope = { organizationId: DEFAULT_ORGANIZATION_ID },
+  store: NodeJS.ProcessEnv = process.env
+): PerRequestScopedCredentialResolver {
+  return new PerRequestScopedCredentialResolver(
+    source,
+    new CredentialResolver(new EnvironmentSecretStore(store)),
+    fallback,
+    defaultScope
+  );
+}

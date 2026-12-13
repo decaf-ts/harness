@@ -2,10 +2,12 @@ import "reflect-metadata";
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
   Post,
+  Put,
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -60,5 +62,29 @@ export class ProjectController {
   @Patch(":id")
   update(@Param("id") id: string, @Body() body: UpdateProjectRequest) {
     return projects().update(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Assign or reassign the project's workspace.
+   */
+  @Put(":id/workspaces")
+  assignWorkspace(
+    @Param("id") id: string,
+    @Body() body: { workspaceId?: string; reassign?: boolean } = {}
+  ) {
+    return projects().assignWorkspace(
+      id,
+      body?.workspaceId as string,
+      { reassign: body?.reassign },
+      this.context
+    );
+  }
+
+  /**
+   * @description Clear the project's workspace assignment.
+   */
+  @Delete(":id/workspaces")
+  clearWorkspace(@Param("id") id: string) {
+    return projects().clearWorkspace(id, undefined, this.context);
   }
 }

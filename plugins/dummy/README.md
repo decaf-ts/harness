@@ -35,6 +35,13 @@ Decorate decaf model classes with `@panel`, `@page`, or `@locale` from
 with `defineBundle` from `@decaf-ts/integrations/plugins/sdk`; it is a thin
 convenience over the decorator metadata, not a competing definition path.
 
+The bundle also registers the `dummy.echo` slash command: a `command`
+contribution for the catalogue metadata (the `panels` capability) plus a
+`ctx.registerCommand` handler for the executable half (the `commands`
+capability, both declared in `package.json#decaf.plugin.capabilities`). See
+[../../workdocs/plugin-commands.md](../../workdocs/plugin-commands.md) for the
+authoring pattern.
+
 The theme is data plus CSS. `src/backend/index.ts` registers the stylesheet
 contribution, and `theme/dummy.css` overrides only the allowlisted host
 token families (`--dsw-alias-*`, `--dsh-*`) while the theme is active under

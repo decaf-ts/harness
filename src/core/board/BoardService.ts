@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
 import type { MaybeContextualArg } from "@decaf-ts/core";
+import { ProjectService } from "../project/ProjectService";
 import { BoardSourceError } from "../task/errors";
 import type { Task } from "../task/models";
 import { TaskService } from "../task/TaskService";
@@ -10,8 +11,24 @@ import type {
   ExternalTaskInput,
   TaskView,
 } from "../task/types";
+import type { EffectiveBindingResolver } from "../scoping/EffectiveBindingResolver";
+import type {
+  BindingScope,
+  EffectiveIntegrationBinding,
+} from "../scoping/models";
 import { BoardSourceRegistry } from "./BoardSourceRegistry";
-import { LOCAL_BOARD_SOURCE } from "./types";
+import { LOCAL_BOARD_SOURCE, type BoardIntakeScope } from "./types";
+
+/**
+ * @description Scope selector accepted by scoped board intake.
+ * @summary Supplies any of `organizationId`, `projectId`, or `workspaceId`.
+ * A call counts as scoped only when at least one of those ids is defined;
+ * otherwise the intake stays unscoped and the provider keeps its global
+ * environment settings.
+ * @typedef {BindingScope} BoardIntakeOptions
+ * @memberOf module:harness
+ */
+export type BoardIntakeOptions = BindingScope;
 
 /**
  * @description Board aggregation service.
@@ -46,6 +63,14 @@ export class BoardService extends Service {
     return Service.get<BoardSourceRegistry>("harness-board-sources");
   }
 
+  private projects(): ProjectService {
+    return Service.get<ProjectService>("harness-projects");
+  }
+
+  private effective(): EffectiveBindingResolver {
+    return Service.get<EffectiveBindingResolver>("harness-effective-bindings");
+  }
+
   /**
    * @description Build the aggregate board view.
    * @param {object} [filter] - optional project scope.
@@ -69,19 +94,51 @@ export class BoardService extends Service {
    * New rows are created with the provider's source; existing rows have their
    * title/description/assignee/link refreshed without clobbering their local
    * workflow status.
+   *
+   * When a scoped call resolves an intake project, both upsert branches are
+   * attributed: a newly imported row is stamped with that `projectId`, and an
+   * existing row that has no `projectId` gains it, so a prior unscoped import
+   * is reconciled into the project on the next scoped run. A row that already
+   * belongs to a project keeps its assignment.
+   *
+   * An unscoped call leaves the provider `scope` undefined, so the provider
+   * keeps its existing global environment settings. A scoped call resolves the
+   * effective integration binding for the provider (most-specific scope first,
+   * skipping bindings with `enabled: false`) and hands the provider a
+   * {@link BoardIntakeScope} carrying that integration plus its credential
+   * binding metadata. The provider builds its client from the effective
+   * integration config and resolves the referenced credential secret
+   * internally; the secret is never logged or returned by this method.
    * @param {string} sourceId - registered source id.
+   * @param {BoardIntakeOptions} [options] - optional project/workspace scope.
+   * When it defines an organization, project, or workspace id the intake is
+   * scoped to the effective enabled integration binding; when empty the intake
+   * stays unscoped and uses the provider's global settings.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<BoardIntakeResult>} imported rows and a skipped count.
+   * @throws {BoardSourceError} when the source is unknown, returns a non-array
+   * payload, or the provider fails (including a provider-side disabled
+   * integration guard).
+   * @throws {ScopeError} `BINDING_NOT_FOUND` when a scoped call has no enabled
+   * integration binding at any level; there is no global fallback.
    */
   async intake(
     sourceId: string,
+    options: BoardIntakeOptions = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardIntakeResult> {
     const provider = this.sources().get(sourceId);
     if (!provider) {
       throw new BoardSourceError(`Unknown board source "${sourceId}"`);
     }
-    const items = (await this.sources().intake(sourceId)) as ExternalTaskInput[];
+    const intakeScope = await this.intakeScope(provider.provider, options, ...args);
+    const scopeProjectId = intakeScope
+      ? await this.intakeProjectId(intakeScope, ...args)
+      : undefined;
+    const items = (await this.sources().intake(
+      sourceId,
+      intakeScope
+    )) as ExternalTaskInput[];
     if (!Array.isArray(items)) {
       throw new BoardSourceError(
         `Board source "${sourceId}" returned a non-array intake payload`
@@ -107,6 +164,10 @@ export class BoardService extends Service {
       }
       const current = byExternal.get(externalId);
       if (current) {
+        const attachProject =
+          scopeProjectId && !current.projectId
+            ? { projectId: scopeProjectId }
+            : {};
         imported.push(
           await this.tasks().update(
             current.id,
@@ -115,6 +176,7 @@ export class BoardService extends Service {
               description: item.description,
               assignee: item.assignee,
               branch: item.branch,
+              ...attachProject,
             },
             ...args
           )
@@ -133,12 +195,103 @@ export class BoardService extends Service {
             externalId,
             externalUrl: item.externalUrl,
             branch: item.branch,
+            projectId: scopeProjectId,
           },
           ...args
         )
       );
     }
     return { sourceId, imported, skipped };
+  }
+
+  /**
+   * @description Resolve the effective integration binding for a provider in a
+   * scope.
+   * @param {string} provider - provider identifier.
+   * @param {BindingScope} [scope] - project/workspace/organization selector.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<(EffectiveIntegrationBinding|undefined)>} the winning
+   * binding, or `undefined` when no binding exists at any level.
+   */
+  async findIntegration(
+    provider: string,
+    scope: BindingScope = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<EffectiveIntegrationBinding | undefined> {
+    return this.effective().findIntegration(scope, provider, ...args);
+  }
+
+  /**
+   * @description Resolve the effective integration binding for a provider in a
+   * scope, throwing a 404 when none exists.
+   * @param {string} provider - provider identifier.
+   * @param {BindingScope} [scope] - project/workspace/organization selector.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<EffectiveIntegrationBinding>} the winning binding.
+   * @throws {ScopeError} `BINDING_NOT_FOUND` when no level supplies the provider.
+   */
+  async effectiveIntegration(
+    provider: string,
+    scope: BindingScope = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<EffectiveIntegrationBinding> {
+    return this.effective().resolveIntegration(scope, provider, ...args);
+  }
+
+  /**
+   * @description Resolve the project a scoped board import should attribute its
+   * tasks to.
+   * @summary A scope's own `projectId` wins when present. A workspace-only scope
+   * falls back to the single project bound to that workspace, and returns
+   * `undefined` when the workspace has zero or multiple projects, so an
+   * ambiguous workspace never mis-attributes an import.
+   * @param {BoardIntakeScope} scope - resolved intake scope carrying the project
+   * and/or workspace selector.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<(string|undefined)>} the project id to stamp on imported
+   * tasks, or `undefined` when the scope does not resolve to exactly one project.
+   */
+  private async intakeProjectId(
+    scope: BoardIntakeScope,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const projectId = scope.projectId?.trim();
+    if (projectId) return projectId;
+    const workspaceId = scope.workspaceId?.trim();
+    if (!workspaceId) return undefined;
+    const projects = await this.projects().listByWorkspace(workspaceId, ...args);
+    return projects.length === 1 ? projects[0].id : undefined;
+  }
+
+  private async intakeScope(
+    provider: string,
+    options: BoardIntakeOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardIntakeScope | undefined> {
+    const scoped =
+      options.projectId !== undefined ||
+      options.workspaceId !== undefined ||
+      options.organizationId !== undefined;
+    if (!scoped) return undefined;
+    const integration = await this.effective().resolveIntegration(
+      options,
+      provider,
+      ...args
+    );
+    const scope: BoardIntakeScope = {
+      organizationId: options.organizationId,
+      projectId: options.projectId,
+      workspaceId: options.workspaceId,
+      integration,
+    };
+    if (integration.credential) {
+      scope.credential = {
+        binding: integration.credential,
+        effectiveScope: integration.credential.scopeType,
+        sourceId: integration.credential.scopeId,
+      };
+    }
+    return scope;
   }
 }
 

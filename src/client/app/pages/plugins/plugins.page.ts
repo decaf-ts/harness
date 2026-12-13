@@ -1,15 +1,17 @@
 import { Component, OnInit, ViewChild, computed, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { DecafTranslatePipe, ModelRendererComponent } from "@decaf-ts/for-angular";
 import { Logging } from "@decaf-ts/logging";
 import {
   HarnessApiClient,
+  type HarnessContributionCatalog,
   type HarnessCreatorStatus,
   HarnessCreatorWrongKeyError,
 } from "../../services/harness-api.client";
 import { HarnessPluginModel } from "../../models/harness-plugin.model";
 import { HarnessSkillModel } from "../../models/harness-skill.model";
-import { FilesSettings } from "../../../../../plugins/files/src/models/files-settings.model";
-import { WorkflowPreferences } from "../../../../../plugins/workflow/src/models/workflow-preferences.model";
+import { FilesSettings } from "@decaf-ts/harness-files/ui";
+import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
 import {
   CreatorSettingsModel,
   CREATOR_SETTINGS_ID,
@@ -26,6 +28,7 @@ import { InboxPanelComponent } from "./inbox-panel.component";
 import { AuditPanelComponent } from "./audit-panel.component";
 import { OnboardingPanelComponent } from "./onboarding-panel.component";
 import { asError } from "../../utils/errors";
+import { pluginSatisfies } from "../../plugins/plugin-route.guard";
 
 type ExtensionsTab = "installed" | "marketplace" | "creator" | "inbox" | "audit";
 
@@ -44,6 +47,7 @@ type ExtensionsTab = "installed" | "marketplace" | "creator" | "inbox" | "audit"
   templateUrl: "./plugins.page.html",
   styleUrls: ["./plugins.page.scss"],
   imports: [
+    RouterLink,
     ModelRendererComponent,
     DecafTranslatePipe,
     CreatorUnlockComponent,
@@ -154,6 +158,23 @@ export class PluginsPage implements OnInit {
     return tabs;
   });
 
+  readonly hasMarketplace = computed(() =>
+    this.hasPlugin(this.plugins(), "extensions-marketplace"),
+  );
+  readonly hasCreator = computed(() =>
+    this.hasPlugin(this.plugins(), "harness-creator"),
+  );
+  readonly hasInbox = computed(() =>
+    this.hasPlugin(this.plugins(), "harness-inbox"),
+  );
+  readonly hasAudit = computed(() =>
+    this.hasPlugin(this.plugins(), "harness-audit"),
+  );
+
+  readonly hasIntegrations = computed(
+    () => this.hasMarketplace() || this.hasPlugin(this.plugins(), "board-jira"),
+  );
+
   readonly lastMessage = signal<"" | "harness.plugins.updated" | "harness.plugins.failed">("");
 
   readonly activeCount = computed(
@@ -169,6 +190,105 @@ export class PluginsPage implements OnInit {
   );
 
   readonly hasPlugins = computed(() => this.plugins().length > 0);
+
+  readonly contributions = signal<HarnessContributionCatalog | null>(null);
+  readonly search = signal("");
+  readonly stateFilter = signal<"all" | "active" | "inactive" | "error">("all");
+
+  readonly filteredPlugins = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const state = this.stateFilter();
+    return this.plugins().filter((plugin) => {
+      if (state !== "all" && plugin.state !== state) return false;
+      if (!query) return true;
+      return (
+        plugin.name.toLowerCase().includes(query) ||
+        (plugin.bundles ?? "").toLowerCase().includes(query)
+      );
+    });
+  });
+
+  readonly contributionMap = computed(() => {
+    const catalog = this.contributions();
+    if (!catalog) return [] as Array<{ root: string; entries: Array<{ id: string; pluginId?: string; slot?: string }> }>;
+    const groups: Array<{ root: string; entries: Array<{ id: string; pluginId?: string; slot?: string }> }> = [];
+    const push = (root: string, items: readonly any[], slotKey?: string) => {
+      if (!items?.length) return;
+      groups.push({
+        root,
+        entries: items.map((item) => ({
+          id: String(item.id ?? item.name ?? ""),
+          pluginId: item.pluginId,
+          slot: slotKey ? String(item[slotKey] ?? "") : undefined,
+        })),
+      });
+    };
+    push("panels", catalog.panels ?? [], "slot");
+    push("pages", catalog.pages ?? []);
+    push("flow", catalog.flow ?? []);
+    push("theme", catalog.theme ?? []);
+    push("locales", catalog.locales ?? []);
+    return groups;
+  });
+
+  readonly contributionCount = computed(() =>
+    this.contributionMap().reduce((sum, group) => sum + group.entries.length, 0)
+  );
+
+  onSearch(event: Event): void {
+    this.search.set((event.target as HTMLInputElement).value);
+  }
+
+  onStateFilter(event: Event): void {
+    this.stateFilter.set(
+      (event.target as HTMLSelectElement).value as "all" | "active" | "inactive" | "error"
+    );
+  }
+
+  /** Two-letter avatar-free icon glyph for a plugin card. */
+  pluginGlyph(plugin: HarnessPluginModel): string {
+    const key = this.pluginKey(plugin.name);
+    const glyphs: Record<string, string> = {
+      files: "◭",
+      genui: "◫",
+      "gen-ui": "◫",
+      workflow: "⟲",
+      terminal: ">_",
+      memory: "◑",
+      modlens: "◎",
+      creator: "✦",
+      evals: "✓",
+      runners: "◉",
+      cost: "◔",
+      board: "▦",
+      dummy: "◇",
+      jira: "⌗",
+    };
+    return glyphs[key] ?? "◈";
+  }
+
+  pluginKey(name: string): string {
+    const tail = name.split("/").pop() ?? name;
+    return tail.replace(/^harness-/, "");
+  }
+
+  /** Live contribution slots owned by one plugin. */  slotsFor(pluginName: HarnessPluginModel): string[] {
+    const key = this.pluginKey(pluginName.name);
+    const slots = new Set<string>();
+    for (const group of this.contributionMap()) {
+      for (const entry of group.entries) {
+        if (!entry.pluginId) continue;
+        if (entry.pluginId === key || entry.pluginId === pluginName.name || entry.pluginId === pluginName.id) {
+          slots.add(entry.slot || group.root);
+        }
+      }
+    }
+    return [...slots].slice(0, 4);
+  }
+
+  descriptionKey(pluginName: HarnessPluginModel): string {
+    return `harness.plugins.description.${this.pluginKey(pluginName.name)}`;
+  }
 
   /**
    * @description Angular lifecycle hook that starts the initial load
@@ -261,7 +381,9 @@ export class PluginsPage implements OnInit {
         this.log.error("The with-ai skills could not be unlocked", asError(error));
         this.creatorError.set("unlock");
       }
-      const status = await this.api.creatorStatus().catch(() => null);
+      const status = await this.api
+        .creatorStatus({ quiet: true })
+        .catch(() => null);
       if (status) this.applyCreatorStatus(status);
     } finally {
       this.creatorUnlock?.clear();
@@ -300,6 +422,8 @@ export class PluginsPage implements OnInit {
         this.api.plugins(),
         this.api.skills(),
       ]);
+      const contributions = await this.api.uiContributions().catch(() => null);
+      this.contributions.set(contributions);
       const installed = new Set(
         plugins
           .filter((plugin) => plugin.enabled && !plugin.error)
@@ -351,14 +475,15 @@ export class PluginsPage implements OnInit {
             })
           : null,
       );
-      const creatorInstalled = plugins.some((plugin) =>
-        this.isCreatorName(plugin.name),
+      const creatorActive = plugins.some(
+        (plugin) =>
+          plugin.enabled && !plugin.error && this.isCreatorName(plugin.name),
       );
-      if (!creatorInstalled) {
+      if (!creatorActive) {
         this.clearCreator();
       } else {
         this.applyCreatorStatus(
-          await this.api.creatorStatus().catch(() => null),
+          await this.api.creatorStatus({ quiet: true }).catch(() => null),
         );
       }
       this.status.set("ready");
@@ -450,8 +575,9 @@ export class PluginsPage implements OnInit {
   }
 
   private hasPlugin(plugins: HarnessPluginModel[], needle: string): boolean {
-    return plugins.some(
-      (plugin) => plugin.name.includes(needle) && plugin.enabled,
+    return pluginSatisfies(
+      plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.name),
+      needle,
     );
   }
 
@@ -466,10 +592,5 @@ export class PluginsPage implements OnInit {
 
   private isCreatorName(name: string): boolean {
     return name.includes("harness-creator");
-  }
-
-  private pluginKey(name: string): string {
-    const tail = name.split("/").pop() ?? name;
-    return tail.replace(/^harness-/, "");
   }
 }

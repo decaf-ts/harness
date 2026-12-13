@@ -2,9 +2,19 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import { HarnessError } from "../../../../../core/errors";
-import { resolveHarnessApiBase } from "../../../services/harness-api.client";
+import {
+  HarnessApiClient,
+  resolveHarnessApiBase,
+} from "../../../services/harness-api.client";
 import type { InteractionSnapshotLike, JobEntry } from "./workflow-state";
 
+/**
+ * @description Job entry as returned by the harness workflow `/jobs` route.
+ * @summary Mirrors the server job view so the chat workflow surface can render
+ * running work without importing the server package.
+ * @interface WorkflowJobView
+ * @category Client
+ */
 export interface WorkflowJobView {
   id: string;
   kind: string;
@@ -17,6 +27,14 @@ export interface WorkflowJobView {
   exitCode?: number;
 }
 
+/**
+ * @description A pending question or approval interaction returned by the
+ * workflow `/interactions` route.
+ * @summary Carries the lifecycle status, the payload the agent asked about, the
+ * answer when resolved, and the expiry instant.
+ * @interface WorkflowInteractionView
+ * @category Client
+ */
 export interface WorkflowInteractionView {
   id: string;
   sessionId: string;
@@ -30,9 +48,18 @@ export interface WorkflowInteractionView {
   expiresAt?: number;
 }
 
+/**
+ * @description HTTP client for the workflow job and interaction routes.
+ * @summary Normalizes the server's job and interaction views for the chat
+ * surface (`jobs`, `interactions`), submits answers and cancellations, and wraps
+ * transport failures in a `HarnessError` carrying the HTTP status.
+ * @class HarnessWorkflowApi
+ * @category Client
+ */
 @Injectable({ providedIn: "root" })
 export class HarnessWorkflowApi {
   private readonly http = inject(HttpClient);
+  private readonly harnessApi = inject(HarnessApiClient);
   readonly baseUrl = resolveHarnessApiBase();
 
   async jobs(sessionId?: string): Promise<JobEntry[]> {
@@ -58,6 +85,9 @@ export class HarnessWorkflowApi {
 
   async interactions(sessionId?: string): Promise<InteractionSnapshotLike[]> {
     if (!sessionId) return [];
+    // `/terminal/interactions` belongs to the optional terminal plugin, so a
+    // disabled plugin must not issue the request at all (D-P6-A).
+    if (!(await this.harnessApi.isPluginEnabled("terminal"))) return [];
     const views = await this.request<WorkflowInteractionView[]>(
       "GET",
       `/terminal/interactions?sessionId=${encodeURIComponent(sessionId)}`

@@ -70,7 +70,17 @@ async function writePlugin(
 const factory = (plugin: {
   name: string;
 }): BundleContext =>
-  ({ plugin, effect: () => undefined }) as unknown as BundleContext;
+  ({
+    plugin,
+    tools: { register: () => () => undefined },
+    prompts: {
+      section: () => () => undefined,
+      addContext: () => () => undefined,
+      variable: () => () => undefined,
+    },
+    skills: { registerProvider: () => () => undefined },
+    effect: () => undefined,
+  }) as unknown as BundleContext;
 
 describe("harness plugin loader: allowlist snapshots and persisted enable/disable", () => {
   const reporter = installReporter("unit-plugin-toggle");

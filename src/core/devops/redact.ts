@@ -1,5 +1,4 @@
 /**
- * @module harness/core/devops/redact
  * @description Secret-safe helpers for branch coordination error/report text.
  * @summary Git errors and remote URLs can carry embedded credentials. These
  * helpers strip URL userinfo and any supplied secret values before text is put

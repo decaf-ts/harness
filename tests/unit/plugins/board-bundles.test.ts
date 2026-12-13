@@ -285,4 +285,47 @@ describe("M2 plugin bundles (unit)", () => {
       priority: "critical",
     });
   });
+
+  it("preserves prototype intake() when a class provider is registered", async () => {
+    const github = new GithubBoardSourceProvider({
+      async listIssues(): Promise<unknown[]> {
+        return [
+          { number: 9, title: "Prototype GitHub row", state: "open" },
+        ];
+      },
+    });
+    const jira = new JiraBoardSourceProvider({
+      async search(): Promise<unknown> {
+        return {
+          issues: [
+            {
+              key: "JIRA-PROTO",
+              fields: { summary: "Prototype Jira row" },
+            },
+          ],
+        };
+      },
+    });
+
+    // Class methods live on the prototype, so a shallow spread at registration
+    // would silently drop intake() and leave the stored provider uncallable.
+    expect(typeof github.intake).toBe("function");
+    expect(typeof jira.intake).toBe("function");
+
+    const disposeGithub = sources.register(github);
+    const disposeJira = sources.register(jira);
+
+    expect(typeof sources.get("github")?.intake).toBe("function");
+    expect(typeof sources.get("jira")?.intake).toBe("function");
+
+    expect(await sources.intake("github")).toMatchObject([
+      { externalId: "9", title: "Prototype GitHub row" },
+    ]);
+    expect(await sources.intake("jira")).toMatchObject([
+      { externalId: "JIRA-PROTO", title: "Prototype Jira row" },
+    ]);
+
+    disposeGithub();
+    disposeJira();
+  });
 });

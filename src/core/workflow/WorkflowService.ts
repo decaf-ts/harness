@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
+import { Observable } from "rxjs";
 import {
   ModelService,
   Service,
@@ -19,7 +20,13 @@ import {
   WorkflowValidationError,
   WorkflowVersionNotFoundError,
 } from "./errors";
-import { Workflow, WorkflowRun, WorkflowVersion } from "./models";
+import { Workflow, WorkflowRun, WorkflowRunEvent, WorkflowVersion } from "./models";
+import {
+  WORKFLOW_CANCEL_EVENT,
+  WORKFLOW_RUN_CHANNEL,
+  WORKFLOW_RUN_END_EVENT,
+  WORKFLOW_RUN_START_EVENT,
+} from "./events";
 import {
   executeWorkflow,
   type WorkflowAgentSelection,
@@ -37,6 +44,7 @@ import type {
   UpdateWorkflowRequest,
   WorkflowBlockResult,
   WorkflowDocument,
+  WorkflowRunEventView,
   WorkflowRunStatus,
   WorkflowRunView,
   WorkflowValidationIssue,
@@ -60,12 +68,91 @@ export interface WorkflowRunOverrides {
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
 }
 
+/**
+ * @description Outcome of a cancel request.
+ * @summary `cancelled` is `true` when this call drove the run to `cancelled`;
+ * it is `false` for an idempotent cancel of a run that was already terminal in
+ * another state. `status` is the run's resulting (or already-terminal) status.
+ * @interface WorkflowRunCancelResult
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunCancelResult {
+  runId: string;
+  cancelled: boolean;
+  status: WorkflowRunStatus;
+}
+
+/**
+ * @description In-process execution handle for a running workflow run.
+ * @summary Lets {@link WorkflowService.cancelRun} abort a run cooperatively and
+ * await its terminal write. Only live runs are registered; a terminal run has no
+ * entry and is cancelled through the persisted compare-and-swap instead.
+ * @interface ActiveWorkflowRun
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+interface ActiveWorkflowRun {
+  controller: AbortController;
+  cancelled: boolean;
+  reason?: string;
+  done: Promise<void>;
+  resolveDone: () => void;
+}
+
 const TERMINAL_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
   "succeeded",
   "failed",
   "blocked",
   "cancelled",
 ]);
+
+/**
+ * How long {@link WorkflowService.cancelRun} waits for a live execution to
+ * finish its cancellation before forcing the persisted terminal state. The
+ * signal is passed to the provider, so this is a safety net for a provider that
+ * ignores aborts rather than the normal path.
+ */
+const CANCEL_JOIN_TIMEOUT_MS = 15_000;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * @description Rebuild a canonical run event from a live EventBus payload.
+ * @summary The live payload flattens the event's `payload` alongside the event
+ * metadata for backward compatibility, so this restores the durable shape.
+ * @param {Record<string, any>} frame - the dispatched live payload.
+ * @returns {WorkflowRunEventView | undefined} the event, or `undefined` when the
+ * payload is not a workflow event.
+ * @function runEventFromLive
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+function runEventFromLive(
+  frame: Record<string, any> | undefined
+): WorkflowRunEventView | undefined {
+  if (!frame || typeof frame !== "object") return undefined;
+  if (
+    typeof frame.runId !== "string" ||
+    typeof frame.type !== "string" ||
+    typeof frame.seq !== "number"
+  ) {
+    return undefined;
+  }
+  return {
+    runId: frame.runId,
+    workflowId: typeof frame.workflowId === "string" ? frame.workflowId : "",
+    seq: frame.seq,
+    type: frame.type,
+    ...(typeof frame.blockId === "string" ? { blockId: frame.blockId } : {}),
+    ...(typeof frame.status === "string" ? { status: frame.status } : {}),
+    payload:
+      frame.payload && typeof frame.payload === "object" ? frame.payload : {},
+    ts: typeof frame.ts === "number" ? frame.ts : Date.now(),
+  };
+}
 
 /**
  * Per-run resume serialisation shared by every {@link WorkflowService}
@@ -190,6 +277,13 @@ export class WorkflowService extends Service {
   private workflowRepo?: ModelService<Workflow>;
   private versionRepo?: ModelService<WorkflowVersion>;
   private runRepo?: ModelService<WorkflowRun>;
+  private runEventRepo?: ModelService<WorkflowRunEvent>;
+
+  private readonly activeRuns = new Map<string, ActiveWorkflowRun>();
+  private readonly eventWrites = new Map<string, Promise<void>>();
+  private readonly eventHistory = new Map<string, WorkflowRunEventView[]>();
+
+  private static readonly EVENT_HISTORY_LIMIT = 5000;
 
   constructor() {
     super();
@@ -221,6 +315,16 @@ export class WorkflowService extends Service {
       );
     }
     return this.runRepo;
+  }
+
+  private runEvents(): ModelService<WorkflowRunEvent> {
+    if (!this.runEventRepo) {
+      this.runEventRepo = ModelService.forModel<
+        WorkflowRunEvent,
+        ModelService<WorkflowRunEvent>
+      >(WorkflowRunEvent);
+    }
+    return this.runEventRepo;
   }
 
   /**
@@ -459,7 +563,8 @@ export class WorkflowService extends Service {
    * @param {RunWorkflowRequest} [request] - run input, variables, and overrides.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
-   * @returns {Promise<WorkflowRunView>} the resulting run.
+   * @returns {Promise<WorkflowRunView>} the resulting run, or the freshly
+   * created `running` run when `request.wait === false`.
    * @category Workflow
    */
   async run(
@@ -500,7 +605,26 @@ export class WorkflowService extends Service {
       updatedAt: now,
     });
     const created = await this.runs().create(row, ...args);
-    return this.execute(created, request, overrides, {}, ...args);
+    const active = this.beginRun(created.id);
+    try {
+      await this.recordRunStart(created, ...args);
+    } catch (error) {
+      this.endRun(created.id, active);
+      throw error;
+    }
+    const execution = this.execute(
+      created,
+      request,
+      overrides,
+      {},
+      active,
+      ...args
+    ).finally(() => this.endRun(created.id, active));
+    if (request.wait === false) {
+      void execution.catch(() => undefined);
+      return this.runView(created);
+    }
+    return execution;
   }
 
   /**
@@ -596,7 +720,21 @@ export class WorkflowService extends Service {
         throw error;
       }
       const approvals = { [nodeId]: decision };
-      return this.execute(running, {}, overrides, approvals, ...args);
+      const active = this.beginRun(key);
+      try {
+        await this.recordRunStart(running, ...args);
+      } catch (error) {
+        this.endRun(key, active);
+        throw error;
+      }
+      return this.execute(
+        running,
+        {},
+        overrides,
+        approvals,
+        active,
+        ...args
+      ).finally(() => this.endRun(key, active));
     });
   }
 
@@ -666,11 +804,514 @@ export class WorkflowService extends Service {
       .map((row) => this.runView(row));
   }
 
+  /**
+   * @description List the persisted lifecycle events of a run.
+   * @summary Returns the append-only event log ordered by ascending `seq`,
+   * optionally only events after a cursor. This is the replay source for
+   * {@link WorkflowService.streamRun} and the run-history view.
+   * @param {string} runId - the run id.
+   * @param {number} [after] - exclusive lower bound; omitted/`-1` returns all.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunEventView[]>} the ordered events.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @category Workflow
+   */
+  async listRunEvents(
+    runId: string,
+    after?: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunEventView[]> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    await this.runRow(key, ...args);
+    const lower =
+      typeof after === "number" && Number.isFinite(after) ? after : -1;
+    return this.collectRunEvents(key, lower, ...args);
+  }
+
+  /**
+   * @description Read a run's events from durable storage and memory after a cursor.
+   * @summary Merges the persisted rows with the bounded in-process history keyed
+   * by `seq`, so a row and its still-buffered live copy are de-duplicated, then
+   * returns ascending `seq` strictly greater than `lower`.
+   * @param {string} runId - the run id.
+   * @param {number} lower - exclusive lower-bound sequence.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunEventView[]>} the ordered events.
+   */
+  private async collectRunEvents(
+    runId: string,
+    lower: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunEventView[]> {
+    const rows = (await this.runEvents().select().execute(
+      ...args
+    )) as WorkflowRunEvent[];
+    const bySeq = new Map<number, WorkflowRunEventView>();
+    for (const row of rows) {
+      if (row.runId !== runId || row.seq <= lower) continue;
+      bySeq.set(row.seq, this.runEventView(row));
+    }
+    for (const event of this.eventHistory.get(runId) ?? []) {
+      if (event.seq <= lower || bySeq.has(event.seq)) continue;
+      bySeq.set(event.seq, event);
+    }
+    return [...bySeq.values()].sort((left, right) => left.seq - right.seq);
+  }
+
+  /**
+   * @description Stream a run's lifecycle events live, replaying history first.
+   * @summary Subscribes to the `workflow/run` channel first and buffers live
+   * frames while replaying the persisted event log after `after`, then flushes
+   * the buffer with a sequence-based dedupe. A client that returns with a cursor
+   * therefore resumes without loss or duplication. The stream completes on a
+   * terminal `workflow/run-end`; a paused `awaiting_human` run keeps the stream
+   * open so a later resume continues on the same subscription.
+   * @param {string} runId - the run id.
+   * @param {number} [after] - exclusive lower bound; omitted/`-1` replays all.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Observable<WorkflowRunEventView>} the event stream.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @category Workflow
+   */
+  streamRun(
+    runId: string,
+    after?: number,
+    ...args: MaybeContextualArg<any>
+  ): Observable<WorkflowRunEventView> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    const lower =
+      typeof after === "number" && Number.isFinite(after) ? after : -1;
+    return new Observable<WorkflowRunEventView>((subscriber) => {
+      const bus = tryService<EventBus>("harness-event-bus");
+      const seen = new Set<number>();
+      const buffered: WorkflowRunEventView[] = [];
+      let replaying = true;
+      let completed = false;
+      let closed = false;
+
+      const finish = (): void => {
+        if (completed) return;
+        completed = true;
+        subscriber.complete();
+      };
+
+      const send = (event: WorkflowRunEventView): void => {
+        if (closed || completed) return;
+        if (event.seq <= lower || seen.has(event.seq)) return;
+        seen.add(event.seq);
+        subscriber.next(event);
+        if (
+          event.type === WORKFLOW_RUN_END_EVENT &&
+          event.status !== undefined &&
+          TERMINAL_STATUSES.has(event.status as WorkflowRunStatus)
+        ) {
+          finish();
+        }
+      };
+
+      const live = bus
+        ? bus
+            .observable<Record<string, any>>(WORKFLOW_RUN_CHANNEL)
+            .subscribe({
+              next: (frame) => {
+                const event = runEventFromLive(frame);
+                if (!event || event.runId !== key) return;
+                if (replaying) {
+                  buffered.push(event);
+                  return;
+                }
+                send(event);
+              },
+              error: (error: unknown) => subscriber.error(error),
+            })
+        : { unsubscribe: () => undefined };
+
+      void this.collectRunEvents(key, lower, ...args)
+        .then(async (events) => {
+          if (closed) return;
+          for (const event of events) {
+            send(event);
+            if (completed) break;
+          }
+          replaying = false;
+          if (completed) return;
+          for (const event of buffered
+            .slice()
+            .sort((left, right) => left.seq - right.seq)) {
+            send(event);
+          }
+          buffered.length = 0;
+          if (completed) return;
+          try {
+            const row = await this.runRow(key, ...args);
+            if (closed) return;
+            if (TERMINAL_STATUSES.has(row.status)) finish();
+          } catch {
+            void 0;
+          }
+        })
+        .catch((error: unknown) => subscriber.error(error));
+
+      return () => {
+        closed = true;
+        live.unsubscribe();
+      };
+    });
+  }
+
+  /**
+   * @description Cancel a workflow run and drive it to a terminal `cancelled`.
+   * @summary A live run is aborted cooperatively (the signal is passed into the
+   * executor and its LLM calls) and the call waits briefly for the execution to
+   * persist its terminal state before forcing it if the provider ignored the
+   * abort. A run that is not live is cancelled through the persisted
+   * compare-and-swap under the per-run lock, so cancel races with resume
+   * deterministically. Cancelling an already-terminal run is idempotent and
+   * reports the existing status.
+   * @param {string} runId - the run id.
+   * @param {string} [reason] - optional human-readable cancellation reason.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunCancelResult>} the resulting state.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @category Workflow
+   */
+  async cancelRun(
+    runId: string,
+    reason?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunCancelResult> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    const detail =
+      optionalText(reason, "reason", 500) ?? "Cancelled by the control surface";
+    const active = this.activeRuns.get(key);
+    if (active) {
+      active.cancelled = true;
+      active.reason = detail;
+      if (!active.controller.signal.aborted) {
+        active.controller.abort(detail);
+      }
+      await Promise.race([active.done, delay(CANCEL_JOIN_TIMEOUT_MS)]);
+      const current = await this.runRow(key, ...args).catch(() => undefined);
+      if (current && !TERMINAL_STATUSES.has(current.status)) {
+        await this.forceCancelRun(current, detail, ...args);
+      }
+      return { runId: key, cancelled: true, status: "cancelled" };
+    }
+
+    const observed = await this.runRow(key, ...args);
+    if (TERMINAL_STATUSES.has(observed.status)) {
+      return {
+        runId: key,
+        cancelled: observed.status === "cancelled",
+        status: observed.status,
+      };
+    }
+    await this.withRunLock(key, async () => {
+      const current = await this.runRow(key, ...args);
+      if (TERMINAL_STATUSES.has(current.status)) return;
+      await this.forceCancelRun(current, detail, ...args);
+    });
+    const settled = await this.runRow(key, ...args);
+    return {
+      runId: key,
+      cancelled: settled.status === "cancelled",
+      status: settled.status,
+    };
+  }
+
+  /**
+   * @description Register a live run's abort controller and completion promise.
+   * @summary Only live runs are tracked; {@link WorkflowService.cancelRun} uses
+   * the handle to abort the executor cooperatively and await its terminal write.
+   * @param {string} runId - the run id.
+   * @returns {ActiveWorkflowRun} the in-process execution handle.
+   */
+  private beginRun(runId: string): ActiveWorkflowRun {
+    const controller = new AbortController();
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const active: ActiveWorkflowRun = {
+      controller,
+      cancelled: false,
+      done,
+      resolveDone,
+    };
+    this.activeRuns.set(runId, active);
+    return active;
+  }
+
+  /**
+   * @description Release a live run's execution handle.
+   * @summary Resolves the handle's completion promise and unregisters it when it
+   * is still the current handle for the run.
+   * @param {string} runId - the run id.
+   * @param {ActiveWorkflowRun} active - the handle to release.
+   */
+  private endRun(runId: string, active: ActiveWorkflowRun): void {
+    active.resolveDone();
+    if (this.activeRuns.get(runId) === active) this.activeRuns.delete(runId);
+  }
+
+  /**
+   * @description Highest persisted or in-memory sequence recorded for a run.
+   * @summary Allocates the next monotonic `seq` by scanning the durable rows and
+   * the bounded in-process history, returning `-1` when the run has no events.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<number>} the highest sequence, or `-1` when empty.
+   */
+  private async maxRunEventSeq(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number> {
+    const rows = (await this.runEvents().select().execute(
+      ...args
+    )) as WorkflowRunEvent[];
+    let max = rows
+      .filter((row) => row.runId === runId)
+      .reduce((current, row) => (row.seq > current ? row.seq : current), -1);
+    for (const event of this.eventHistory.get(runId) ?? []) {
+      if (event.seq > max) max = event.seq;
+    }
+    return max;
+  }
+
+  /**
+   * @description Build a durable run-event view at the given sequence.
+   * @summary Lifts `blockId` (or `nodeId`) and `status` out of the payload into
+   * the envelope while preserving the full payload for replay.
+   * @param {WorkflowRun} run - the owning run.
+   * @param {number} seq - the event sequence.
+   * @param {string} type - the `workflow/*` event type.
+   * @param {Record<string, any>} payload - event-specific event detail.
+   * @returns {WorkflowRunEventView} the event view.
+   */
+  private buildRunEvent(
+    run: WorkflowRun,
+    seq: number,
+    type: string,
+    payload: Record<string, any>
+  ): WorkflowRunEventView {
+    const blockId =
+      typeof payload.blockId === "string"
+        ? payload.blockId
+        : typeof payload.nodeId === "string"
+          ? payload.nodeId
+          : undefined;
+    const status =
+      typeof payload.status === "string" ? payload.status : undefined;
+    return {
+      runId: run.id,
+      workflowId: run.workflowId,
+      seq,
+      type,
+      ...(blockId ? { blockId } : {}),
+      ...(status ? { status } : {}),
+      payload,
+      ts: Date.now(),
+    };
+  }
+
+  /**
+   * @description Publish one event live and append it to durable storage.
+   * @summary Records the event in the bounded in-process history (so replay
+   * works before the row is flushed), dispatches the flattened payload on
+   * `workflow/run` for backward compatibility, then serialises the append per
+   * run so persisted writes preserve sequence order.
+   * @param {EventBus} [bus] - the live event bus, when available.
+   * @param {WorkflowRunEventView} event - the event to publish.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   */
+  private publishRunEvent(
+    bus: EventBus | undefined,
+    event: WorkflowRunEventView,
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const history = this.eventHistory.get(event.runId) ?? [];
+    history.push(event);
+    if (history.length > WorkflowService.EVENT_HISTORY_LIMIT) {
+      history.splice(0, history.length - WorkflowService.EVENT_HISTORY_LIMIT);
+    }
+    this.eventHistory.set(event.runId, history);
+    const flat = { ...event.payload, ...event };
+    if (bus) {
+      void bus.dispatch(WORKFLOW_RUN_CHANNEL, flat).catch(() => undefined);
+    }
+    const persist = async (): Promise<void> => {
+      await this.runEvents().create(
+        new WorkflowRunEvent({
+          id: `${event.runId}:${event.seq}`,
+          runId: event.runId,
+          workflowId: event.workflowId,
+          seq: event.seq,
+          type: event.type,
+          ...(event.blockId ? { blockId: event.blockId } : {}),
+          ...(event.status ? { status: event.status } : {}),
+          event,
+          createdAt: event.ts,
+        }),
+        ...args
+      );
+    };
+    const previous = this.eventWrites.get(event.runId) ?? Promise.resolve();
+    const tail = previous.then(persist).catch(() => undefined);
+    this.eventWrites.set(event.runId, tail);
+  }
+
+  /**
+   * @description Await every queued event write for a run.
+   * @summary Drains the per-run write chain added by
+   * {@link WorkflowService.publishRunEvent}, following it if new writes were
+   * chained while waiting, so a terminal state is durable before the caller
+   * returns.
+   * @param {string} runId - the run id.
+   * @returns {Promise<void>} resolves once the chain is empty.
+   */
+  private async flushRunEvents(runId: string): Promise<void> {
+    for (;;) {
+      const pending = this.eventWrites.get(runId);
+      if (!pending) return;
+      await pending.catch(() => undefined);
+      if (this.eventWrites.get(runId) === pending) {
+        this.eventWrites.delete(runId);
+        return;
+      }
+    }
+  }
+
+  /**
+   * @description Persist a terminal `cancelled` state for a run.
+   * @summary Uses the adapter version compare-and-swap so a cancel racing a
+   * resume resolves deterministically; on a lost race it appends cancel events
+   * only when the winning state is already `cancelled`.
+   * @param {WorkflowRun} run - the run to cancel.
+   * @param {string} reason - the human-readable cancellation reason.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once the cancellation is persisted.
+   */
+  private async forceCancelRun(
+    run: WorkflowRun,
+    reason: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const observedVersion = normalizeVersion(run.version);
+    const cancelled = new WorkflowRun({
+      ...run,
+      status: "cancelled",
+      error: reason,
+      pendingNodeId: undefined,
+      pendingOptions: undefined,
+      version: observedVersion + 1,
+      updatedAt: Date.now(),
+      finishedAt: Date.now(),
+    });
+    let persisted: WorkflowRun;
+    try {
+      persisted = await updateIfVersion(
+        this.runs(),
+        cancelled,
+        observedVersion,
+        ...args
+      );
+    } catch (error) {
+      if (isVersionConflict(error)) {
+        const current = await this.runRow(run.id, ...args);
+        if (current.status === "cancelled") {
+          await this.appendCancelledEvents(current, reason, ...args);
+        }
+        return;
+      }
+      throw error;
+    }
+    await this.appendCancelledEvents(persisted, reason, ...args);
+  }
+
+  /**
+   * @description Append the terminal cancel/end events for a cancelled run.
+   * @summary Allocates the next sequence, emits `workflow/cancel` and a terminal
+   * `workflow/run-end`, then awaits their durable flush.
+   * @param {WorkflowRun} run - the cancelled run.
+   * @param {string} reason - the human-readable cancellation reason.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once both events are flushed.
+   */
+  private async appendCancelledEvents(
+    run: WorkflowRun,
+    reason: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const bus = tryService<EventBus>("harness-event-bus");
+    let seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
+    const emit = (type: string, payload: Record<string, any>): void => {
+      this.publishRunEvent(bus, this.buildRunEvent(run, seq++, type, payload), ...args);
+    };
+    emit(WORKFLOW_CANCEL_EVENT, { reason });
+    emit(WORKFLOW_RUN_END_EVENT, { status: "cancelled", error: reason });
+    await this.flushRunEvents(run.id);
+  }
+
+  /**
+   * @description Project a persisted run-event row back to the public view.
+   * @summary Prefers the stored `event` copy and re-stamps the row's identity
+   * fields; falls back to an empty payload for a row that predates the copy.
+   * @param {WorkflowRunEvent} row - the persisted event row.
+   * @returns {WorkflowRunEventView} the public event view.
+   */
+  private runEventView(row: WorkflowRunEvent): WorkflowRunEventView {
+    if (row.event && typeof row.event === "object") {
+      return {
+        ...row.event,
+        runId: row.runId,
+        workflowId: row.workflowId,
+        seq: row.seq,
+        type: row.type,
+      };
+    }
+    return {
+      runId: row.runId,
+      workflowId: row.workflowId,
+      seq: row.seq,
+      type: row.type,
+      ...(row.blockId ? { blockId: row.blockId } : {}),
+      ...(row.status ? { status: row.status } : {}),
+      payload: {},
+      ts: row.createdAt,
+    };
+  }
+
+  /**
+   * @description Append and flush the `workflow/run-start` event for a run.
+   * @param {WorkflowRun} run - the run that just started or resumed.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once the start event is durable.
+   */
+  private async recordRunStart(
+    run: WorkflowRun,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const bus = tryService<EventBus>("harness-event-bus");
+    const seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
+    this.publishRunEvent(
+      bus,
+      this.buildRunEvent(run, seq, WORKFLOW_RUN_START_EVENT, {
+        status: run.status,
+      }),
+      ...args
+    );
+    await this.flushRunEvents(run.id);
+  }
+
   private async execute(
     run: WorkflowRun,
     request: RunWorkflowRequest,
     overrides: WorkflowRunOverrides,
     approvals: Record<string, string>,
+    active: ActiveWorkflowRun | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     const llm = overrides.llm ?? (await this.defaultLlm());
@@ -698,19 +1339,15 @@ export class WorkflowService extends Service {
       ((agentId: string) =>
         resolvedAgents.get(agentId) ?? agentService?.resolveAgent?.(agentId));
     const bus = tryService<EventBus>("harness-event-bus");
+    let seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
     const emit = (type: string, payload: Record<string, any>): void => {
-      if (!bus) return;
-      void bus
-        .dispatch("workflow/run", {
-          type,
-          runId: run.id,
-          workflowId: run.workflowId,
-          ...payload,
-        })
-        .catch(() => undefined);
+      this.publishRunEvent(
+        bus,
+        this.buildRunEvent(run, seq++, type, payload),
+        ...args
+      );
     };
 
-    emit("workflow/run-start", { status: run.status });
     let execution: WorkflowExecutionResult;
     try {
       execution = await executeWorkflow(run.document, {
@@ -727,30 +1364,44 @@ export class WorkflowService extends Service {
         cost,
         commands: overrides.commands,
         resolveAgent,
+        signal: active?.controller.signal,
         emit,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const aborted = !!active?.cancelled || !!active?.controller.signal.aborted;
+      const status: WorkflowRunStatus = aborted ? "cancelled" : "failed";
+      const detail = aborted
+        ? active?.reason ?? "Workflow cancelled"
+        : message;
       const failed = new WorkflowRun({
         ...run,
-        status: "failed",
-        error: message,
+        status,
+        error: detail,
         updatedAt: Date.now(),
         finishedAt: Date.now(),
       });
       await this.runs().update(failed, ...args);
-      emit("workflow/run-end", { status: "failed", error: message });
+      emit(WORKFLOW_RUN_END_EVENT, {
+        status,
+        error: detail,
+      });
+      await this.flushRunEvents(run.id);
       throw error instanceof HarnessError ? error : new WorkflowRunError(message);
     }
 
-    const finished = TERMINAL_STATUSES.has(execution.status);
+    const cancelled = !!active?.cancelled;
+    const status: WorkflowRunStatus = cancelled ? "cancelled" : execution.status;
+    const finished = TERMINAL_STATUSES.has(status);
     const next = new WorkflowRun({
       ...run,
-      status: execution.status,
+      status,
       output: execution.output,
-      pendingNodeId: execution.pendingNodeId,
-      pendingOptions: execution.pendingOptions,
-      error: execution.error,
+      pendingNodeId: cancelled ? undefined : execution.pendingNodeId,
+      pendingOptions: cancelled ? undefined : execution.pendingOptions,
+      error: cancelled
+        ? active?.reason ?? execution.error ?? "Workflow cancelled"
+        : execution.error,
       state: execution.state,
       blockResults: Object.values(execution.state.results).map((result) => ({
         nodeId: result.nodeId,
@@ -768,10 +1419,12 @@ export class WorkflowService extends Service {
       ...(finished ? { finishedAt: Date.now() } : {}),
     });
     await this.runs().update(next, ...args);
-    emit("workflow/run-end", {
+    emit(WORKFLOW_RUN_END_EVENT, {
       status: next.status,
       totalCost: next.totalCost,
+      ...(next.error ? { error: next.error } : {}),
     });
+    await this.flushRunEvents(run.id);
     return this.runView(next);
   }
 

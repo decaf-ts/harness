@@ -21,6 +21,7 @@
 //   HARNESS_STATIC_PORT static client origin allowed by CORS (default 4314)
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -66,8 +67,10 @@ process.env.PERSISTENCE__ADAPTER = "ram";
 process.env.LOGGING__LEVEL = process.env.LOGGING__LEVEL ?? "warn";
 // Allow the static client origin to call this API cross-origin.
 process.env.HARNESS__CORS__ORIGINS = `http://127.0.0.1:${STATIC_PORT}`;
-process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-creator";
-process.env.PLUGINS__ENABLED__1 = "@decaf-ts/harness-dummy";
+// Isolate plugin enable/disable state from the shared `~/.decaf-harness` patch
+// written by other runs, which would otherwise override the allowlist below.
+process.env.HARNESS__HOME =
+  process.env.DUMMY_HARNESS_HOME ?? join(tmpdir(), `harness-dummy-home-${PORT}`);
 if (key) {
   process.env.CREATOR__WITH_AI__KEY = key;
 } else {
@@ -80,7 +83,11 @@ const { startHarnessServer } = await import(
   pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
 );
 
-const server = await startHarnessServer();
+// Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env
+// proxy reports `length: 0`, so the option is the reliable channel.
+const server = await startHarnessServer({
+  enabledPlugins: ["@decaf-ts/harness-creator", "@decaf-ts/harness-dummy"],
+});
 
 async function gate() {
   const ping = await fetch(`${BASE}/dummy/ping`);

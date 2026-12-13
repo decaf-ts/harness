@@ -55,6 +55,22 @@ export class Task extends Model {
   @column()
   assignee?: string;
 
+  @prop()
+  @column()
+  agentProfileId?: string;
+
+  @prop()
+  @column()
+  workflowId?: string;
+
+  @prop()
+  @column()
+  sessionId?: string;
+
+  @prop()
+  @column()
+  runId?: string;
+
   @required()
   @column()
   source!: TaskSource;

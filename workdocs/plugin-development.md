@@ -162,6 +162,8 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
 @panel({
   id: "notes.settings",
   slot: "sidebar",
+  title: "Notes",
+  description: "Configure notes storage and synchronization.",
   order: 60,
   weight: 1,
   width: "md",
@@ -181,6 +183,11 @@ export class NotesSettings {
 
 The loader's v2 scan finds `@panel` on the class and registers a
 `PanelContribution`. No imperative call is needed.
+
+Every contribution — decorator or bundle — must declare a human
+`title`/`label` and a `description`. The engine auto-renders all of them in the
+plugin README; a contribution without a description is kept and marked
+explicitly, never dropped.
 
 ### 2. Bundle (preferred for tools, services, routes, events)
 
@@ -233,11 +240,38 @@ containment mechanism on disable/uninstall.
 | `contributions` | optional server-plane `ContributionRegistry`. |
 | `effect(disposer)` | collect a reversible effect. |
 | `registerModel(Model)` | flavour a persisted model before the Nest module is built. |
-| `registerController(controller)` | mount a plugin Nest controller before the Nest module is built. |
+| `registerController(controller)` | mount a plugin Nest controller before the Nest module is built; disabling the plugin makes its routes answer `404` on the next request. |
+| `registerRoute(descriptor)` | mount a plain `{ method, path, handler }` HTTP route before the framework router; it can be added or removed at runtime, and disabling the plugin makes it answer `404`. |
 | `enableSse()` | mount the SSE bridge for plugins that stream frames. |
 | `registerPanel/Page/FlowStep/Theme/LocaleNamespace(contribution)` | register a declarative contribution imperatively. |
 | `registerLlmProvider(contribution)` | register an LLM provider with `LlmSelector` and the catalog. |
 | `registerService(key, service)` | register a plugin-provided service value. |
+
+Every surface registered through `ctx` is attributed to the owning plugin id
+inside the engine (tools, skills, prompt sections/contexts/variables, services,
+controllers, routes, models, and event handlers, in addition to the declarative
+contributions). This attribution is what feeds the generated plugin README, so
+no plugin needs to describe its own surfaces twice.
+
+**HTTP route auth and reserved prefixes.** `registerRoute` and
+`registerController` are both served by `PluginHttpRegistry`
+(`src/plugins/PluginHttpRegistry.ts`), which runs before the Nest router. The
+harness owns `/host`, `/sse`, and `/events`: an exact reserved root is rejected
+at registration (`PluginRouteError`, `400`), and a route under a reserved prefix
+is authenticated by the middleware because the REST guard exempts `/host` and
+the stream guard owns `/sse`/`/events`. Accepted credentials are a bearer
+`HARNESS__AUTH__TOKEN` or `HARNESS__HOST__TOKEN`; on a reserved path the desktop
+secret (`x-harness-desktop-secret`, from `HARNESS__HOST__DESKTOP_SECRET` /
+`HARNESS__HOST__DESKTOP__SECRET`) is also accepted. With no token configured
+and a loopback bind, non-reserved routes are open, but a reserved path requires
+the desktop secret as soon as one is configured; a non-loopback bind without a
+token rejects every plugin route with `401`. A browser CORS preflight (`OPTIONS`
+with no registered route) passes through to CORS, while an explicit plugin
+`options` route is a real handler and must authenticate. Disabling a plugin
+makes its runtime route and gated controller answer `404` on the next request
+without a restart, and the controller gate matches paths case-insensitively so
+a mixed-case prefix cannot bypass it. Push the disposer returned by either
+method through `ctx.effect(...)`.
 
 ## Extension points
 
@@ -248,7 +282,7 @@ containment mechanism on disable/uninstall.
 | Events | `ctx.bus.register(channel, mode, handler)`; dispose via `ctx.effect`. |
 | Session event types | `sessionEventTypes.register(definition)`; set `messageRole`/`messageField` to make it message-producing. |
 | Persisted models + REST | `ctx.registerModel(Model)` before the Nest module is built; `for-nest` generates the routes. |
-| Controllers / routes | `ctx.registerController(Controller)` before the Nest module is built. |
+| Controllers / routes | `ctx.registerController(Controller)` before the Nest module is built, or `ctx.registerRoute({ method, path, handler })` for a runtime route; both answer `404` while the owning plugin is disabled (see [HTTP route auth and reserved prefixes](#bundlecontext)). |
 | Skill providers | Implement `discover`/`load` (optional `save`/`watch`) and `ctx.skills.registerProvider(...)`. |
 | LLM providers | `@llmProvider({ id, models })` on a service class, or `ctx.registerLlmProvider(...)`. |
 | UI panels/pages/flows | `@panel`/`@page`/`@flow` decorators or `ctx.registerPanel`/`Page`/`FlowStep`. |
@@ -362,19 +396,48 @@ different plugins partition by `pluginId`, so two plugins can ship the same
 `kind:id` without either disappearing. See `PARITY.md` §4.3 for the exact
 precedence and known gaps.
 
-## Plugin detail and contribution map
+## Plugin detail and the generated contribution catalogue
 
 The Installed tab's per-plugin detail panel is driven entirely by the plugin
 package, with no extra wiring. `GET /plugins/:id/detail` (keyed by package name)
 reads the package's own `README.md` and `CHANGELOG.md` as bounded text (256 KiB,
 truncated with a flag), reads the manifest's declared `capabilities`, redacts
 the manifest description, README, CHANGELOG, and any load error through the
-shared redaction helper, and lists every contribution the plugin owns in the
-live catalog as a flattened
-`{ kind, id, label?, path?, slot?, order? }` view. The client renders the README
-through a safe markdown subset (never raw HTML) and groups the contributions by
-kind, so ship documentation in the package and declare capabilities in the
-manifest rather than building a bespoke detail view.
+shared redaction helper.
+
+The engine also enumerates **everything the plugin currently registers** and
+composes a generated `## What this plugin adds` section after the package
+README. The catalogue is live-state only: a disabled or uninstalled plugin
+returns an empty catalogue, so there are never stale entries. Entries are
+grouped by surface (panels, pages, flows, themes, locales, generators, commands,
+settings tabs, widgets, tools, skills, prompts, agents, services, controllers,
+routes, models, event handlers, LLM providers) and each carries:
+
+```ts
+{
+  surface: string;      // e.g. "tool", "panel", "event-handler"
+  id: string;           // stable contribution id / tool name / route
+  label: string;        // human title, label, or deterministic fallback
+  description: string;  // prose, or an explicit missing-description marker
+  location: string;     // route path, slot, command/tool/skill name, API path
+  type: string;         // surface-specific subtype
+}
+```
+
+Ownership is recorded automatically through the plugin-scoped
+`BundleContext`/`ContributionRegistry` seam for tools, skills, prompts,
+services, controllers, routes, models, event handlers, and open contributions
+(commands, settings tabs, widgets), so a plugin does not maintain a duplicate
+list anywhere. The returned `catalogue` array and the generated `readme` /
+`generatedReadme` markdown share one normalized shape, and every text field is
+secret-redacted and size-bounded.
+
+**Author rule:** every contribution must declare a human `title`/`label` and a
+`description`. New first-party contributions must set both. Legacy
+contributions that omit a description still appear, but the engine records the
+explicit `No description provided by the plugin.` marker instead of dropping
+them. Do **not** hand-maintain a contribution list in the package README — the
+engine renders it.
 
 ## Lifecycle
 

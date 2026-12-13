@@ -1,5 +1,4 @@
 /**
- * @module harness/core/task
  * @description Board/task domain types for the M2 harness backend.
  * @summary Defines the canonical task status machine, priorities, task sources,
  * and the request/view shapes exchanged by the task, board, and graph HTTP
@@ -116,11 +115,22 @@ export interface DecomposeRequest {
 export interface UpdateTaskRequest {
   title?: string;
   description?: string;
+  /** Target project for the patch; omitted leaves the current assignment unchanged. */
+  projectId?: string;
   priority?: TaskPriority;
   assignee?: string;
   status?: TaskStatus;
   branch?: string;
 }
+
+/**
+ * @description Where a task is routed to run.
+ * @summary `agent` starts an agentic run for an agent profile, `workflow`
+ * starts a workflow run, and `chat` creates or links a conversation seeded
+ * with the task context. `null` means the task is unassigned.
+ * @typedef {('agent'|'workflow'|'chat')} TaskRouteTarget
+ */
+export type TaskRouteTarget = "agent" | "workflow" | "chat";
 
 /**
  * @description Plain task projection returned by the API.
@@ -135,6 +145,14 @@ export interface TaskView {
   projectId?: string;
   parentId?: string;
   assignee?: string;
+  /** Agent profile the task is routed to, when assigned to an agent. */
+  agentProfileId?: string;
+  /** Workflow the task is routed to, when assigned to a workflow. */
+  workflowId?: string;
+  /** Conversation linked to the task, when routed to chat. */
+  sessionId?: string;
+  /** Run id started by the last agent/workflow route, when known. */
+  runId?: string;
   source: TaskSource;
   externalId?: string;
   externalUrl?: string;
@@ -143,6 +161,70 @@ export interface TaskView {
   createdAt: number;
   updatedAt: number;
 }
+
+/**
+ * @description Mutable routing fields persisted on a task.
+ * @summary `null` clears the field; `undefined` leaves it unchanged. Route
+ * assignments are written through the routing service so cross-service refs
+ * are validated before they are stored.
+ * @interface SetTaskRouteRequest
+ */
+export interface SetTaskRouteRequest {
+  agentProfileId?: string | null;
+  workflowId?: string | null;
+  sessionId?: string | null;
+  runId?: string | null;
+}
+
+/**
+ * @description Request to route a task to an agent, workflow, or chat.
+ * @summary The discriminant `target` selects the payload fields that apply.
+ * `force` starts a fresh run even when the task is already routed to the same
+ * target (the default is idempotent and returns the existing link).
+ * @interface RouteTaskRequest
+ */
+export interface RouteTaskRequest {
+  target: TaskRouteTarget;
+  /** Agent profile id, required when `target` is `agent`. */
+  agentProfileId?: string;
+  /** Workflow id, required when `target` is `workflow`. */
+  workflowId?: string;
+  /** Prompt override for an agent route; defaults to the task context. */
+  prompt?: string;
+  /** Input override for a workflow route; defaults to the task context. */
+  input?: string;
+  /** Workflow variables passed to the run. */
+  variables?: Record<string, unknown>;
+  /** Provider override for a workflow route. */
+  provider?: string;
+  /** Model override for a workflow or chat route. */
+  model?: string;
+  /** Session title override for a chat route. */
+  title?: string;
+  /** Start a fresh run when the task is already routed to the same target. */
+  force?: boolean;
+  /** Await an agent/workflow run to completion before returning. */
+  wait?: boolean;
+}
+
+/**
+ * @description Result of routing a task.
+ * @summary Reports the persisted link plus the started run or created session
+ * projections. `status` is `linked` when an existing route was reused.
+ * @interface TaskRouteView
+ */
+export interface TaskRouteView {
+  taskId: string;
+  target: TaskRouteTarget;
+  status: "routed" | "linked";
+  agentProfileId?: string;
+  workflowId?: string;
+  runId?: string;
+  sessionId?: string;
+  runStatus?: string;
+  route: TaskView;
+}
+
 
 /**
  * @description A board column and the tasks it contains.
@@ -209,6 +291,10 @@ export interface TaskGraphNode {
   title: string;
   status: TaskStatus;
   parentId?: string;
+  /** Priority of the task, when the projection includes it. */
+  priority?: TaskPriority;
+  /** Assigned agent or person for the task, when known. */
+  assignee?: string;
 }
 
 /**

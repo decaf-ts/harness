@@ -45,9 +45,34 @@ export function contribute(
 export const USAGE_PAGE_ID = "usage";
 
 /**
+ * @description Usage-widget descriptors contributed by the cost plugin
+ * @summary Open `usageWidget` contributions the client collects through
+ * `byKind.usageWidget` to render extra breakdowns on the Usage & Cost screen.
+ * @const USAGE_WIDGET_CONTRIBUTIONS
+ * @category Cost
+ */
+export const USAGE_WIDGET_CONTRIBUTIONS: PluginContributionLike[] = [
+  {
+    kind: "usageWidget",
+    id: "usage.by-model",
+    label: "Spend by model",
+    description: "Cost and token totals grouped by provider model.",
+    order: 10,
+  },
+  {
+    kind: "usageWidget",
+    id: "usage.by-agent",
+    label: "Spend by agent",
+    description: "Cost and token totals grouped by agent or persona.",
+    order: 20,
+  },
+];
+
+/**
  * @description Plugin bundle that contributes the usage and cost page
  * @summary Registers a `page` contribution (`id: "usage"`, path `/usage`)
- * rendered by the `HarnessUsagePage` component.
+ * rendered by the `HarnessUsagePage` component plus the `usageWidget`
+ * registry entries the same screen renders.
  * @const costBundle
  * @category Cost
  */
@@ -59,9 +84,13 @@ export const costBundle: HarnessBundle = {
       id: USAGE_PAGE_ID,
       path: "/usage",
       title: "Usage & Cost",
+      description: "Token usage and spend breakdown across models and agents.",
       component: "HarnessUsagePage",
       order: 40,
     });
+    for (const widget of USAGE_WIDGET_CONTRIBUTIONS) {
+      contribute(ctx, widget);
+    }
   },
 };
 

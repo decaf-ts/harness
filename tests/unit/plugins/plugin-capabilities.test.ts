@@ -7,6 +7,7 @@ import { ContributionRegistry } from "../../../src/plugins/contributions/Contrib
 import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
 import { ProbeTool, removeDir } from "../core/tools/support";
 import {
+  REGISTER_COMMAND_BUNDLE,
   REGISTER_PANEL_BUNDLE,
   REGISTER_PROBE_TOOL_BUNDLE,
   createPluginRoot,
@@ -65,6 +66,12 @@ describe("plugin capability enforcement (F4)", () => {
           tools,
           probeTool: new ProbeTool(toolName, () => "capability tool ok"),
           registry: {} as any,
+          prompts: {
+            section: () => () => undefined,
+            addContext: () => () => undefined,
+            variable: () => () => undefined,
+          },
+          skills: { registerProvider: () => () => undefined },
         }) as unknown as BundleContext
     );
 
@@ -91,6 +98,14 @@ describe("plugin capability enforcement (F4)", () => {
     await writeBundlePlugin(root, "cap-panels-tools-denied", {
       plugin: v2Manifest("cap-panels-tools-denied", ["panels"]),
       bundleSource: REGISTER_PROBE_TOOL_BUNDLE,
+    });
+    await writeBundlePlugin(root, "cap-panels-command-denied", {
+      plugin: v2Manifest("cap-panels-command-denied", ["panels"]),
+      bundleSource: REGISTER_COMMAND_BUNDLE,
+    });
+    await writeBundlePlugin(root, "cap-commands-allow", {
+      plugin: v2Manifest("cap-commands-allow", ["commands"]),
+      bundleSource: REGISTER_COMMAND_BUNDLE,
     });
     await writeBundlePlugin(root, "cap-tools-allow", {
       plugin: v2Manifest("cap-tools-allow", ["tools"]),
@@ -177,6 +192,34 @@ describe("plugin capability enforcement (F4)", () => {
         .catalog()
         .panels.some((panel) => panel.id === "cap-panel")
     ).toBe(false);
+  });
+
+  it("denies registerCommand when a v2 plugin only declares panels", async () => {
+    await expect(
+      loader.activate("cap-panels-command-denied")
+    ).rejects.toBeInstanceOf(PluginLoadError);
+    expect(
+      loader.commands
+        .entries()
+        .some((entry) => entry.id === "cap.command")
+    ).toBe(false);
+    expect(
+      loader.commands.handlerFor("cap.command", "cap-panels-command-denied")
+    ).toBeUndefined();
+
+    const status = (await loader.status()).find(
+      (entry) => entry.name === "cap-panels-command-denied"
+    );
+    expect(status?.enabled).toBe(false);
+    expect(status?.error).toMatch(/capabilit/i);
+  });
+
+  it("allows registerCommand when the commands capability is declared", async () => {
+    const status = await loader.activate("cap-commands-allow");
+    expect(status.enabled).toBe(true);
+    expect(
+      typeof loader.commands.handlerFor("cap.command", "cap-commands-allow")
+    ).toBe("function");
   });
 
   it("keeps legacy v1 bundle manifests working with full grants", async () => {

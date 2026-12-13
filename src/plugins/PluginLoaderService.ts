@@ -50,6 +50,7 @@ import {
   createPluginContext,
 } from "./contributions/context";
 import { ContributionRegistry } from "./contributions/ContributionRegistry";
+import { CommandRegistry } from "./commands/CommandRegistry";
 import {
   capabilitiesForManifest,
   restrictBundleContext,
@@ -281,6 +282,7 @@ export class PluginLoaderService extends Service {
   >();
   private readonly installSources = new Map<string, string>();
   private contributions = new ContributionRegistry();
+  private readonly commandHandlers = new CommandRegistry();
   private contextFactory?: BundleContextFactory;
   private initialized = false;
 
@@ -290,6 +292,16 @@ export class PluginLoaderService extends Service {
 
   get contributionRegistry(): ContributionRegistry {
     return this.contributions;
+  }
+
+  /**
+   * @description Registry of executable plugin command handlers
+   * @summary Shared with the dispatcher and stamped per plugin by
+   * {@link createPluginContext}; disabling a plugin unwinds its handlers.
+   * @return {CommandRegistry} the live command handler registry.
+   */
+  get commands(): CommandRegistry {
+    return this.commandHandlers;
   }
 
   /**
@@ -495,7 +507,8 @@ export class PluginLoaderService extends Service {
     const fullContext = createPluginContext(
       { ...factory(entry.plugin), effect: collect },
       this.contributions,
-      pluginId
+      pluginId,
+      this.commandHandlers
     );
     const capabilities = capabilitiesForManifest(entry.plugin.manifest);
     const context = capabilities
@@ -613,6 +626,25 @@ export class PluginLoaderService extends Service {
     const disabled = new Set(this.config.disabled ?? []);
     if (disabled.has(plugin)) return false;
     return new Set(this.config.enabled ?? []).has(plugin);
+  }
+
+  /**
+   * @description Live activation state of a managed plugin
+   * @summary Reads the in-memory loader entry rather than re-scanning disk, so
+   * an HTTP gate can decide synchronously whether a plugin's routes should
+   * answer. Returns `undefined` for names the loader does not manage, such as
+   * the built-in harness profile, which callers treat as "not gated".
+   * @param {string} name - the plugin package name.
+   * @return {boolean | undefined} `true` when active, `false` when installed but
+   * disabled, `undefined` when unmanaged.
+   * @method
+   */
+  isEnabled(name: string): boolean | undefined {
+    const plugin = name.trim();
+    if (!plugin) return undefined;
+    const entry = this.installed.get(plugin);
+    if (!entry) return undefined;
+    return entry.enabled === true;
   }
 
   /**
@@ -849,6 +881,7 @@ export class PluginLoaderService extends Service {
         ? this.toStatus(updated)
         : {
             name: plugin.name,
+            id: plugin.manifest.id ?? plugin.name,
             version: plugin.version,
             directory: plugin.directory,
             bundles: [...plugin.manifest.bundles],
@@ -1242,6 +1275,7 @@ export class PluginLoaderService extends Service {
   private toStatus(entry: LoadedPlugin): PluginStatus {
     return {
       name: entry.plugin.name,
+      id: entry.plugin.manifest.id ?? entry.plugin.name,
       version: entry.plugin.version,
       directory: entry.plugin.directory,
       bundles: entry.bundles.length
@@ -1259,6 +1293,9 @@ export class PluginLoaderService extends Service {
   ): Promise<InstalledPlugin[]> {
     const root = resolve(rawRoot);
     const directories: string[] = [];
+    for (const directory of this.config.pluginDirs ?? []) {
+      directories.push(resolve(directory));
+    }
     let entries;
     try {
       entries = await readdir(root, { withFileTypes: true });
@@ -1291,11 +1328,8 @@ export class PluginLoaderService extends Service {
         directories.push(candidate);
       }
     }
-    for (const directory of this.config.pluginDirs ?? []) {
-      directories.push(resolve(directory));
-    }
     const plugins: InstalledPlugin[] = [];
-    for (const directory of directories) {
+    for (const directory of [...new Set(directories)]) {
       const plugin = await this.readPackage(directory, log);
       if (plugin) plugins.push(plugin);
     }

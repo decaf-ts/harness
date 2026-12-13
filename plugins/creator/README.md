@@ -137,7 +137,7 @@ So if you can, if this project in any way. either by learning something or simpl
 
 ## License
 
-This project is released under the license detailed in [LICENSE.md](./LICENSE.md).
+This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE.md).
 
 By developers, for developers...
 

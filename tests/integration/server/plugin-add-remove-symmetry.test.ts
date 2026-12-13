@@ -1,0 +1,443 @@
+import "reflect-metadata";
+import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  installReporter,
+  newReport,
+  removeDir,
+  sleep,
+  submitReport,
+} from "../../unit/core/tools/support";
+import {
+  postJson,
+  request,
+  serverUrl,
+} from "./server-support";
+import { bootHarnessFromLib, libService } from "./terminal-server-support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-symmetry-home-"));
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+
+for (const key of Object.keys(process.env)) {
+  if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
+}
+
+jest.setTimeout(240000);
+
+interface RealPlugin {
+  name: string;
+  id: string;
+  directory: string;
+  capabilities: string[];
+}
+
+/**
+ * Enumerates every real workspace plugin package under `plugins/*`.
+ *
+ * The regression is intentionally data-driven: a newly added plugin package
+ * must be covered by add/remove symmetry without editing this test.
+ */
+function realPlugins(): RealPlugin[] {
+  const root = join(process.cwd(), "plugins");
+  const plugins: RealPlugin[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const directory = join(root, entry.name);
+    const pkg = JSON.parse(
+      readFileSync(join(directory, "package.json"), "utf8")
+    ) as {
+      name?: string;
+      decaf?: { plugin?: { id?: string; capabilities?: string[] } };
+    };
+    const manifest = pkg.decaf?.plugin;
+    if (!pkg.name || !manifest) continue;
+    plugins.push({
+      name: pkg.name,
+      id: manifest.id ?? pkg.name,
+      directory,
+      capabilities: manifest.capabilities ?? [],
+    });
+  }
+  return plugins.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+interface CatalogBody {
+  catalogRevision: number;
+  panels: Array<Record<string, any>>;
+  pages: Array<Record<string, any>>;
+  flow: Array<Record<string, any>>;
+  theme: Array<Record<string, any>>;
+  locales: Array<Record<string, any>>;
+  generators: Array<Record<string, any>>;
+  byKind: Record<string, Array<Record<string, any>>>;
+  llmProviders: Array<Record<string, any>>;
+}
+
+function sortValue(value: any): any {
+  if (Array.isArray(value)) return value.map(sortValue);
+  if (value && typeof value === "object") {
+    return Object.keys(value)
+      .sort()
+      .reduce<Record<string, any>>((accumulator, key) => {
+        accumulator[key] = sortValue(value[key]);
+        return accumulator;
+      }, {});
+  }
+  return value;
+}
+
+/**
+ * Flattens a catalog snapshot into the same `${pluginId}:${kind}:${id}` keys the
+ * contribution registry uses for its revision deltas, plus the provider key.
+ */
+function flattenCatalog(catalog: CatalogBody): Map<string, string> {
+  const entries = new Map<string, string>();
+  const add = (kind: string, rows: Array<Record<string, any>> | undefined) => {
+    for (const row of rows ?? []) {
+      entries.set(
+        `${row.pluginId ?? ""}:${kind}:${row.id}`,
+        JSON.stringify(sortValue(row))
+      );
+    }
+  };
+  add("panel", catalog.panels);
+  add("page", catalog.pages);
+  add("flow", catalog.flow);
+  add("theme", catalog.theme);
+  add("locale", catalog.locales);
+  add("generator", catalog.generators);
+  for (const [kind, rows] of Object.entries(catalog.byKind ?? {})) {
+    add(kind, rows);
+  }
+  for (const provider of catalog.llmProviders ?? []) {
+    entries.set(`llm-provider:${provider.id}`, JSON.stringify(sortValue(provider)));
+  }
+  return entries;
+}
+
+/** Content-only signature: deliberately excludes `catalogRevision`. */
+function contentSignature(catalog: CatalogBody): string {
+  return [...flattenCatalog(catalog).entries()]
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join("\n");
+}
+
+function differences(
+  before: Map<string, string>,
+  after: Map<string, string>
+): string[] {
+  return [...after.entries()]
+    .filter(([key, value]) => !before.has(key) || before.get(key) !== value)
+    .map(([key]) => key)
+    .sort();
+}
+
+interface CatalogChange {
+  id: string;
+  rev: number;
+  ids: { added: string[]; updated: string[]; removed: string[] };
+  ts: number;
+}
+
+async function readCatalog(baseUrl: string): Promise<CatalogBody> {
+  const response = await request<CatalogBody>(
+    `${baseUrl}/plugins/ui-contributions`
+  );
+  if (response.status !== 200) {
+    throw new Error(
+      `GET /plugins/ui-contributions returned ${response.status}: ${response.text}`
+    );
+  }
+  return response.body;
+}
+
+function unionIds(changes: CatalogChange[], bucket: keyof CatalogChange["ids"]): string[] {
+  return [...new Set(changes.flatMap((change) => change.ids[bucket]))].sort();
+}
+
+describe("harness server integration: plugin add/remove catalog symmetry", () => {
+  const reporter = installReporter("integration-server-plugin-add-remove-symmetry");
+  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
+  let baseUrl = "";
+  const changes: CatalogChange[] = [];
+  let disposeCatalogListener: (() => void) | undefined;
+
+  beforeAll(async () => {
+    server = await bootHarnessFromLib({
+      persistence: { adapter: "ram", alias: "saa-3537-plugin-symmetry" },
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [],
+    });
+    baseUrl = serverUrl(server);
+    const bus = await libService<Record<string, any>>("harness-event-bus");
+    disposeCatalogListener = bus.register(
+      "plugin.catalog",
+      "emit",
+      (payload: CatalogChange) => {
+        changes.push(payload);
+      }
+    );
+  });
+
+  afterAll(async () => {
+    disposeCatalogListener?.();
+    await server?.close();
+    await removeDir(workspaceRoot);
+    await removeDir(harnessHome);
+  });
+
+  void itReportsOnFailure(
+    "STEP 1 - every real plugins/* package is discovered and reports its manifest id",
+    async () => {
+      const report = newReport();
+      const plugins = realPlugins();
+      report.assertToBeGreaterThan(0, plugins.length, "real plugin packages found");
+
+      const statuses = await request<Array<Record<string, any>>>(
+        `${baseUrl}/plugins`
+      );
+      report.assertToBe(200, statuses.status, "GET /plugins status");
+      report.assertToBe(
+        true,
+        Array.isArray(statuses.body),
+        "GET /plugins returns an array"
+      );
+
+      for (const plugin of plugins) {
+        const status = statuses.body.find(
+          (entry) => entry.name === plugin.name
+        );
+        report.assertToBeDefined(
+          status,
+          `plugin ${plugin.name} is discovered`
+        );
+        report.assertToBe(
+          plugin.id,
+          status?.id,
+          `plugin ${plugin.name} reports manifest id`
+        );
+        report.assertToBe(
+          false,
+          status?.enabled,
+          `plugin ${plugin.name} starts disabled`
+        );
+      }
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { plugins: plugins.map((plugin) => plugin.name) },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions",
+    async () => {
+      const report = newReport();
+      const plugins = realPlugins();
+
+      for (const plugin of plugins) {
+        const before = await readCatalog(baseUrl);
+        const beforeSignature = contentSignature(before);
+        const beforeEntries = flattenCatalog(before);
+        changes.length = 0;
+
+        const enabled = await postJson<Record<string, any>>(
+          `${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/enable`
+        );
+        report.assertToBe(
+          201,
+          enabled.status,
+          `enable ${plugin.name} status (${enabled.text})`
+        );
+        report.assertToBe(
+          true,
+          enabled.body?.enabled,
+          `enable ${plugin.name} reports enabled`
+        );
+        report.assertToBe(
+          plugin.id,
+          enabled.body?.id,
+          `enable ${plugin.name} returns manifest id`
+        );
+        report.assertToBe(
+          undefined,
+          enabled.body?.error,
+          `enable ${plugin.name} has no error`
+        );
+
+        const after = await readCatalog(baseUrl);
+        const afterEntries = flattenCatalog(after);
+        const addedKeys = differences(beforeEntries, afterEntries);
+        const expectedContribution = addedKeys.length > 0;
+        await sleep(25);
+        const enabledChanges = [...changes];
+
+        if (expectedContribution) {
+          report.assertToBeGreaterThan(
+            before.catalogRevision,
+            after.catalogRevision,
+            `enable ${plugin.name} bumps catalogRevision`
+          );
+          report.assertToEqual(
+            addedKeys,
+            unionIds(changes, "added"),
+            `enable ${plugin.name} delta shape matches added entries`
+          );
+          for (const key of addedKeys) {
+            const entry = [...afterEntries.keys()].includes(key)
+              ? afterEntries.get(key)
+              : undefined;
+            report.assertToBeDefined(
+              entry,
+              `enable ${plugin.name} contributes ${key}`
+            );
+            report.assertToContain(
+              key,
+              `${plugin.id}:`,
+              `enable ${plugin.name} contribution ${key} is owned by ${plugin.id}`
+            );
+          }
+          const notModified = await request(
+            `${baseUrl}/plugins/ui-contributions?rev=${after.catalogRevision}`
+          );
+          report.assertToBe(
+            304,
+            notModified.status,
+            `GET ui-contributions?rev is 304 for unchanged revision after enabling ${plugin.name}`
+          );
+        } else {
+          report.assertToBe(
+            before.catalogRevision,
+            after.catalogRevision,
+            `enable ${plugin.name} adds no UI catalog entries (backend-only)`
+          );
+          report.assertToEqual(
+            [],
+            unionIds(enabledChanges, "added"),
+            `enable ${plugin.name} publishes no catalog additions`
+          );
+        }
+
+        changes.length = 0;
+        const disabled = await postJson<Record<string, any>>(
+          `${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`
+        );
+        report.assertToBe(
+          201,
+          disabled.status,
+          `disable ${plugin.name} status (${disabled.text})`
+        );
+        report.assertToBe(
+          false,
+          disabled.body?.enabled,
+          `disable ${plugin.name} reports disabled`
+        );
+
+        await sleep(25);
+        const final = await readCatalog(baseUrl);
+        const finalEntries = flattenCatalog(final);
+        const removedKeys = differences(finalEntries, afterEntries);
+        const disabledChanges = [...changes];
+
+        if (expectedContribution) {
+          report.assertToBeGreaterThan(
+            after.catalogRevision,
+            final.catalogRevision,
+            `disable ${plugin.name} bumps catalogRevision`
+          );
+          report.assertToEqual(
+            addedKeys,
+            removedKeys,
+            `disable ${plugin.name} removes exactly the entries enable added`
+          );
+          report.assertToEqual(
+            addedKeys,
+            unionIds(disabledChanges, "removed"),
+            `disable ${plugin.name} delta shape matches removed entries`
+          );
+          for (const key of addedKeys) {
+            report.assertToBe(
+              false,
+              finalEntries.has(key),
+              `disable ${plugin.name} removed ${key} from the catalog`
+            );
+          }
+          const revalidated = await request<CatalogBody>(
+            `${baseUrl}/plugins/ui-contributions?rev=${after.catalogRevision}`
+          );
+          report.assertToBe(
+            200,
+            revalidated.status,
+            `stale ?rev after disabling ${plugin.name} returns the catalog`
+          );
+          const revalidatedEntries = flattenCatalog(revalidated.body);
+          for (const key of addedKeys) {
+            report.assertToBe(
+              false,
+              revalidatedEntries.has(key),
+              `stale ?rev response omits removed ${key} for ${plugin.name}`
+            );
+          }
+        } else {
+          report.assertToEqual(
+            [],
+            unionIds(disabledChanges, "removed"),
+            `disable ${plugin.name} publishes no catalog removals`
+          );
+        }
+
+        report.assertToBe(
+          beforeSignature,
+          contentSignature(final),
+          `catalog content for ${plugin.name} returns to the pre-enable snapshot`
+        );
+        report.assertToBe(
+          beforeSignature,
+          contentSignature(before),
+          `pre-enable snapshot for ${plugin.name} is stable`
+        );
+      }
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { plugins: plugins.map((plugin) => plugin.name) },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 3 - the catalog is back to its empty backend-only baseline after every toggle",
+    async () => {
+      const report = newReport();
+      const catalog = await readCatalog(baseUrl);
+      report.assertToEqual({}, catalog.byKind, "no pluggable byKind buckets remain");
+      report.assertToEqual([], catalog.panels, "no panels remain");
+      report.assertToEqual([], catalog.pages, "no pages remain");
+      report.assertToEqual([], catalog.theme, "no themes remain");
+      report.assertToEqual([], catalog.locales, "no locales remain");
+      report.assertToEqual([], catalog.flow, "no flow contributions remain");
+      report.assertToEqual([], catalog.generators, "no generators remain");
+      report.assertToEqual(
+        ["openai"],
+        catalog.llmProviders.map((provider) => provider.id),
+        "only the built-in openai provider remains"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { catalogRevision: catalog.catalogRevision },
+      });
+    }
+  );
+});

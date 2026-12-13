@@ -27,6 +27,7 @@ import type {
   LlmToolCall,
   LlmUsage,
 } from "../llm/LlmService";
+import type { LlmCredentialScope } from "../credentials";
 import {
   ToolRegistry,
 } from "../tools/ToolRegistry";
@@ -84,7 +85,27 @@ export interface AgentTurnOptions {
    * @type {string}
    */
   agentId?: string;
+  /**
+   * @description Project whose scope should select the LLM credential.
+   * @summary When set, the turn's provider credential reference is resolved
+   * against the project → workspace → organization binding chain for each
+   * request; when absent the process-wide default-org credential is used.
+   * @type {string}
+   */
   projectId?: string;
+  /**
+   * @description Explicit workspace override for LLM credential resolution.
+   * @summary Normally derived from the project's assigned workspace; set it to
+   * consult a workspace directly.
+   * @type {string}
+   */
+  workspaceId?: string;
+  /**
+   * @description Tenant id for LLM credential resolution.
+   * @summary Defaults to the single-organization id when omitted.
+   * @type {string}
+   */
+  organizationId?: string;
   taskId?: string;
   runId?: string;
   /**
@@ -524,6 +545,7 @@ export class AgentLoopService extends Service {
       role: "primary",
     };
     const runId = options.runId ?? turnId;
+    const credentialScope = this.credentialScopeOf(options);
     let usedSelection: LlmSelection | undefined;
     const maxSteps = options.maxSteps ?? this.maxSteps;
     const events: SessionEvent[] = [];
@@ -599,6 +621,7 @@ export class AgentLoopService extends Service {
           messages: history,
           tools: assembly.tools,
           signal: options.signal,
+          ...(credentialScope ? { credentialScope } : {}),
         };
         const preStep = await this.bus.dispatch<StepPrePayload>(
           "agent/pre-step",
@@ -661,6 +684,7 @@ export class AgentLoopService extends Service {
           ...prepared,
           model: prepared?.model ?? model.model,
           signal: options.signal,
+          ...(credentialScope ? { credentialScope } : {}),
         };
 
         try {
@@ -863,6 +887,29 @@ export class AgentLoopService extends Service {
       return value.length > 0 ? { model: value } : undefined;
     }
     return value.model ? value : undefined;
+  }
+
+  /**
+   * @description Build the credential scope for a turn from its overrides.
+   * @summary Copies only the scope fields the caller supplied, so an omitted
+   * `organizationId` still defaults to the single organization inside the
+   * resolver. Returns `undefined` when no scope was requested, which keeps the
+   * process-wide default-org credential in effect.
+   * @param {AgentTurnOptions} options - the turn's overrides.
+   * @returns {LlmCredentialScope | undefined} the request scope, or
+   * `undefined` when the turn carries none.
+   * @private
+   */
+  private credentialScopeOf(
+    options: AgentTurnOptions
+  ): LlmCredentialScope | undefined {
+    const { organizationId, projectId, workspaceId } = options;
+    if (!organizationId && !projectId && !workspaceId) return undefined;
+    return {
+      ...(organizationId ? { organizationId } : {}),
+      ...(projectId ? { projectId } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
+    };
   }
 
   private async resolveLlm(

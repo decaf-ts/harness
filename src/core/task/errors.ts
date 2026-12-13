@@ -47,6 +47,31 @@ export class TaskCycleError extends TaskError {
 }
 
 /**
+ * @description Error raised for a malformed task routing request.
+ * @class TaskRoutingError
+ * @extends TaskError
+ */
+export class TaskRoutingError extends TaskError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, 400);
+  }
+}
+
+/**
+ * @description Error raised when a routing reference cannot be resolved.
+ * @summary A route that names an unknown agent profile, workflow, or session is
+ * rejected before anything is persisted, so a task never carries a dangling
+ * ref.
+ * @class TaskRouteReferenceError
+ * @extends TaskError
+ */
+export class TaskRouteReferenceError extends TaskError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, 422);
+  }
+}
+
+/**
  * @description Error raised for malformed board-source intake.
  * @class BoardSourceError
  * @extends TaskError

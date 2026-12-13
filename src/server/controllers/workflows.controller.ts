@@ -4,13 +4,17 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
   Query,
+  Sse,
 } from "@nestjs/common";
+import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
+import { map, type Observable } from "rxjs";
 import { WorkflowService } from "../../core/workflow/WorkflowService";
 import type {
   CreateWorkflowRequest,
@@ -19,6 +23,7 @@ import type {
   UpdateWorkflowRequest,
   WorkflowDocument,
 } from "../../core/workflow/types";
+import { parseAfter, resolveCursor } from "../events/frames";
 
 function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
@@ -85,6 +90,55 @@ export class WorkflowController {
   }
 
   /**
+   * @description List the persisted lifecycle events of a run.
+   * @summary Returns the append-only run event log ordered by ascending `seq`,
+   * optionally only events after a cursor. This backs run-history replay in the
+   * UI and the QA live matrix.
+   * @param {string} runId - the run id.
+   * @param {string} [after] - exclusive lower-bound sequence cursor.
+   * @return {Promise<WorkflowRunEventView[]>} the ordered events.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Get("runs/:runId/events")
+  runEvents(
+    @Param("runId") runId: string,
+    @Query("after") after?: string
+  ) {
+    return workflows().listRunEvents(runId, parseAfter(after), this.context);
+  }
+
+  /**
+   * @description Stream a run's lifecycle events, replaying history first.
+   * @summary Subscribes to the live `workflow/run` channel and replays the
+   * persisted event log after the `after` cursor (an SSE `Last-Event-ID` is also
+   * accepted), then follows live traffic with sequence deduplication. The stream
+   * completes on a terminal `workflow/run-end`.
+   * @param {string} runId - the run id.
+   * @param {string} [after] - explicit cursor query value.
+   * @return {Observable<MessageEvent>} the event stream.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Sse("runs/:runId/stream")
+  streamRun(
+    @Param("runId") runId: string,
+    @Query("after") after?: string,
+    @Headers("last-event-id") lastEventId?: string
+  ): Observable<MessageEvent> {
+    const cursor = resolveCursor(after, lastEventId);
+    return workflows()
+      .streamRun(runId, cursor, this.context)
+      .pipe(
+        map((event) => ({
+          id: `${event.runId}:${event.seq}`,
+          type: event.type,
+          data: event,
+        }))
+      );
+  }
+
+  /**
    * @description Resume a run paused at a human gate.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} body - the gate decision.
@@ -98,6 +152,25 @@ export class WorkflowController {
     @Body() body: ResumeWorkflowRunRequest
   ) {
     return workflows().resume(runId, body, {}, this.context);
+  }
+
+  /**
+   * @description Cancel a workflow run.
+   * @summary Drives the run to a deterministic terminal `cancelled` state. A
+   * live run is aborted cooperatively (including its in-flight LLM call) and the
+   * request waits for the terminal write; an already-terminal run is idempotent.
+   * @param {string} runId - the run id.
+   * @param {object} body - optional `{ reason }`.
+   * @return {Promise<WorkflowRunCancelResult>} the resulting state.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Post("runs/:runId/cancel")
+  cancelRun(
+    @Param("runId") runId: string,
+    @Body() body: { reason?: string } = {}
+  ) {
+    return workflows().cancelRun(runId, body?.reason, this.context);
   }
 
   /**

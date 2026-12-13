@@ -21,6 +21,7 @@ import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher
 import type { SkillRegistryService } from "../core/skills/SkillRegistryService";
 import type { ToolRegistry } from "../core/tools/ToolRegistry";
 import type { PluginLoaderService } from "./PluginLoaderService";
+import type { CommandRegistration } from "./commands/types";
 import type { ContributionRegistry } from "./contributions/ContributionRegistry";
 
 /**
@@ -35,9 +36,27 @@ export interface HarnessServerSurface {
   /**
    * Adds a Nest controller class to the server module. The module is created
    * after plugin activation, so every controller registered here participates
-   * in the generated HTTP surface.
+   * in the generated HTTP surface. A controller mounted this way is gated by
+   * the live plugin state: disabling the plugin makes its routes answer `404`
+   * on the next request without a restart.
    */
   registerController?(controller: any): () => void;
+  /**
+   * Adds a plain HTTP route that is mounted before the framework router and
+   * can be added or removed while the server is running. The returned disposer
+   * removes the route immediately, so disabling the owning plugin makes the
+   * path answer `404` without a restart. This is the runtime-feature surface:
+   * it does not depend on the Nest module graph being built at boot.
+   */
+  registerRoute?(route: {
+    method?: string | readonly string[];
+    path: string;
+    handler: (
+      request: any,
+      response: any,
+      next: (error?: unknown) => void
+    ) => void | Promise<void>;
+  }): () => void;
 }
 
 /**
@@ -92,11 +111,21 @@ export interface BundleContext extends HarnessServerSurface {
     contribution: LocaleNamespaceContribution
   ): () => void;
   /**
-   * Registers an LLM provider contribution with the selector and the catalog.
+   * @description Registers an LLM provider contribution with the selector and the catalog.
    */
   registerLlmProvider?(
     contribution: LlmProviderContribution
   ): () => void;
+  /**
+   * @description Registers the executable half of a `command` contribution.
+   * @summary The command metadata (id/label/description/pluginId) is declared
+   * by a `command` contribution and read from the shared catalogue; this only
+   * supplies the handler. The loader stamps the owning plugin and collects the
+   * disposer, so a disabled plugin's command is no longer runnable.
+   * @param {CommandRegistration} registration The command id and run function.
+   * @returns {function(): void} Callback that unregisters the handler.
+   */
+  registerCommand?(registration: CommandRegistration): () => void;
   /**
    * Collects a reversible effect for the current bundle registration.
    */
@@ -196,6 +225,8 @@ export type PluginTrustModel = typeof PLUGIN_TRUST_MODEL;
  */
 export interface PluginStatus {
   readonly name: string;
+  /** Stable manifest id (`decaf.plugin.id`), falling back to the package name. */
+  readonly id: string;
   readonly version: string;
   readonly directory: string;
   readonly bundles: ReadonlyArray<string>;

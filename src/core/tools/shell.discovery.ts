@@ -2,7 +2,6 @@
  * Shell discovery for the shell seam. Resolves the executable and argv shape
  * for the platform shell, honoring an explicit override, so the persistent
  * bash tool and any future shell adapter share one deterministic probe.
- * @module shell/discovery
  */
 import { basename, delimiter, isAbsolute, join, win32 } from "node:path";
 import {
