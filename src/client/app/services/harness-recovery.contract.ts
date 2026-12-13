@@ -39,3 +39,16 @@ export const HARNESS_RECOVERY_DESCRIPTOR = {
     selectionLimit: 10,
   },
 } as const satisfies HarnessRecoveryDescriptor;
+
+/**
+ * @description Browser-safe recovery plugin id mirror
+ * @summary Same `session-auto-resume` id as `HARNESS_RECOVERY_PLUGIN_ID` from
+ * `@decaf-ts/for-angular/harness-ui`, exposed without that barrel's Angular UI
+ * runtime side effects. The recovery service probes this value, so importing it
+ * from here keeps the runtime gate pinned to the descriptor even when the
+ * for-angular barrel's value export is unavailable.
+ * @const HARNESS_RECOVERY_PLUGIN_ID
+ * @type {string}
+ */
+export const HARNESS_RECOVERY_PLUGIN_ID: string =
+  HARNESS_RECOVERY_DESCRIPTOR.pluginId;

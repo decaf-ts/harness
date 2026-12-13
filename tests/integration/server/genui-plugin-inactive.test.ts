@@ -13,6 +13,7 @@ import { postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   GENUI_PLUGIN,
+  genuiPluginVersion,
   libPrompts,
   libService,
   libSkills,
@@ -57,7 +58,7 @@ describe("harness server integration: genui plugin stays inactive without the al
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === GENUI_PLUGIN);
       report.assertToBeDefined(plugin, "genui plugin discovered");
-      report.assertToBe("0.2.0", plugin?.version, "genui manifest version");
+      report.assertToBe(genuiPluginVersion(), plugin?.version, "genui manifest version");
 
       const status = (await server.loader.status()).find(
         (entry) => entry.name === GENUI_PLUGIN

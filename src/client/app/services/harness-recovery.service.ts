@@ -1,13 +1,13 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
 import {
-  HARNESS_RECOVERY_PLUGIN_ID,
   recoveryHasWork,
   recoveryUndecidedItems,
   type SessionAutoResumeDecision,
   type SessionAutoResumeItem,
   type SessionAutoResumeView,
 } from "@decaf-ts/for-angular/harness-ui";
+import { HARNESS_RECOVERY_PLUGIN_ID } from "./harness-recovery.contract";
 import { asError } from "../utils/errors";
 import {
   HarnessApiClient,

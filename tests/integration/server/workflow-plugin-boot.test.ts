@@ -19,6 +19,7 @@ import {
   type LibToolRegistry,
   WORKFLOW_PLUGIN,
   workflowPluginDirectory,
+  workflowPluginVersion,
 } from "./workflow-server-support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-boot-"));
@@ -60,7 +61,7 @@ describe("harness server integration: workflow plugin activation, skills, tools 
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === WORKFLOW_PLUGIN);
       report.assertToBeDefined(plugin, "workflow plugin discovered");
-      report.assertToBe("0.3.0", plugin?.version, "workflow plugin version");
+      report.assertToBe(workflowPluginVersion(), plugin?.version, "workflow plugin version");
       report.assertToBe(
         workflowPluginDirectory(),
         plugin?.directory,

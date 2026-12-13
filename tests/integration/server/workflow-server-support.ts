@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import {
@@ -13,6 +13,20 @@ export const WORKFLOW_PLUGIN = "@decaf-ts/harness-workflow";
 
 export function workflowPluginDirectory(): string {
   return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-workflow"));
+}
+
+/**
+ * Reads the installed workflow plugin's manifest version from its `package.json`.
+ *
+ * The loader surfaces `package.json#version` verbatim, so deriving the expected
+ * value from the same file keeps this suite green across plugin releases
+ * instead of pinning a literal that must be bumped by hand.
+ */
+export function workflowPluginVersion(): string {
+  const pkg = JSON.parse(
+    readFileSync(join(workflowPluginDirectory(), "package.json"), "utf8")
+  ) as { version?: string };
+  return pkg.version ?? "0.0.0";
 }
 
 export function workflowSkillsRoot(...segments: string[]): string {

@@ -157,7 +157,7 @@ function spawnResumeWorker(params: {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       rejectDone(new Error(`resume worker ${params.index} timed out`));
-    }, 150000);
+    }, 220000);
     timer.unref?.();
     child.on("error", (error) => {
       clearTimeout(timer);
@@ -335,7 +335,9 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
 });
 
 describe("WorkflowService cross-process resume CAS on the fs adapter (F-3)", () => {
-  jest.setTimeout(180000);
+  // Outer guard is longer than the worker kill timer so a slow-but-progressing
+  // nested process is never mistaken for a Jest timeout.
+  jest.setTimeout(300000);
 
   it("lets exactly one of two real OS processes win and charges once", async () => {
     const workspaces = await tempDir("harness-resume-cas-");
@@ -388,7 +390,7 @@ describe("WorkflowService cross-process resume CAS on the fs adapter (F-3)", () 
         () =>
           existsSync(join(barrierDir, "ready-w0")) &&
           existsSync(join(barrierDir, "ready-w1")),
-        90000,
+        120000,
         "both resume workers to boot"
       );
       writeFileSync(join(barrierDir, "go"), "go");

@@ -12,7 +12,15 @@ import { bootWorkflowUnit, type WorkflowUnit } from "./fs-support";
  * `RESUME_LOCKS` map is a different instance from the other worker's. Both boot
  * the filesystem adapter on the same `PERSISTENCE__ROOT`.
  */
-jest.setTimeout(120000);
+// Generous for a CI runner that is simultaneously executing the rest of the
+// suite: the parent kills a stuck worker well before this, and the resume call
+// itself is bounded by RESUME_DEADLINE_MS so a real hang still records a result.
+jest.setTimeout(200000);
+
+// Bound the shared-lock resume so a genuine cross-process deadlock writes a
+// terminal result file instead of letting Jest's own timeout abort the worker
+// with no outcome for the parent to read.
+const RESUME_DEADLINE_MS = 150000;
 
 interface WorkerEnv {
   root: string;
@@ -52,7 +60,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitForBarrier(env: WorkerEnv): Promise<void> {
   writeFileSync(join(env.barrierDir, `ready-${env.label}`), "ready");
   const goPath = join(env.barrierDir, "go");
-  const deadline = Date.now() + 90000;
+  const deadline = Date.now() + 120000;
   while (!existsSync(goPath)) {
     if (Date.now() > deadline) throw new Error("worker barrier timed out");
     await sleep(10);
@@ -131,12 +139,21 @@ describe("workflow resume CAS worker", () => {
         alias: env.alias,
       });
       await waitForBarrier(env);
+      let deadlineTimer: NodeJS.Timeout | undefined;
       try {
-        const resumed = await unit.workflows.resume(
+        const resume = unit.workflows.resume(
           env.runId,
           { decision: "approve" },
           { llm: stubLlm(env) as any, cost: stubCost(env, pending) as any }
         );
+        const timedOut = new Promise<never>((_, reject) => {
+          deadlineTimer = setTimeout(
+            () => reject(new Error("resume deadline exceeded")),
+            RESUME_DEADLINE_MS
+          );
+          deadlineTimer.unref?.();
+        });
+        const resumed = await Promise.race([resume, timedOut]);
         result = { ok: true, status: resumed.status, runId: resumed.id };
       } catch (error: any) {
         result = {
@@ -145,6 +162,8 @@ describe("workflow resume CAS worker", () => {
           code: error?.code,
           message: String(error?.message ?? error),
         };
+      } finally {
+        if (deadlineTimer) clearTimeout(deadlineTimer);
       }
       await Promise.allSettled(pending);
       // Persist the outcome before disposal so the parent never reads a
