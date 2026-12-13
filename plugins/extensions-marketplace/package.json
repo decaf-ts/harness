@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-extensions-marketplace",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Harness extensions marketplace: curated catalog of installable first-party plugins and the Extensions page",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -54,7 +54,7 @@
     "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/logging": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.7.0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
   },

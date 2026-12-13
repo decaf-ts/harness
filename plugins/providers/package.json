@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-providers",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Harness AI model provider screen and model-provider contributions",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -50,7 +50,7 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/ui-decorators": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.7.0",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {

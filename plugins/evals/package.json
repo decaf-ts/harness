@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-evals",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Harness eval-plane screens (suites, runs, results, prompt evaluation)",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -50,7 +50,7 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/ui-decorators": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.7.0",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {

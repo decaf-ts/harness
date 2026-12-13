@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-board-jira",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Jira board-source plugin for the decaf harness board",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -50,10 +50,10 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/ui-decorators": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.7.0",
     "reflect-metadata": "^0.2.2",
     "@decaf-ts/core": "^1.1.0",
-    "@decaf-ts/integrations": "^1.5.1"
+    "@decaf-ts/integrations": "^1.7.0"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",

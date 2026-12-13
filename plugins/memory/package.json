@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-memory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -121,7 +121,7 @@
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/logging": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.4.0",
+    "@decaf-ts/ui-decorators": "^1.7.0",
     "reflect-metadata": "^0.2.2"
   },
   "engines": {
