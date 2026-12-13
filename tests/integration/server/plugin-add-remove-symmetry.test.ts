@@ -78,6 +78,7 @@ interface CatalogBody {
   generators: Array<Record<string, any>>;
   byKind: Record<string, Array<Record<string, any>>>;
   llmProviders: Array<Record<string, any>>;
+  surfaces: Array<Record<string, any>>;
 }
 
 function sortValue(value: any): any {
@@ -118,6 +119,16 @@ function flattenCatalog(catalog: CatalogBody): Map<string, string> {
   }
   for (const provider of catalog.llmProviders ?? []) {
     entries.set(`llm-provider:${provider.id}`, JSON.stringify(sortValue(provider)));
+  }
+  // Non-UI surfaces (controllers, models, event handlers, tools, services, ...)
+  // share the same revisioned catalog and publish the same `plugin.catalog`
+  // deltas, keyed as `${pluginId}:${surface}:${id}`. Flatten them with their
+  // own surface name so the event delta and the catalog diff stay comparable.
+  for (const row of catalog.surfaces ?? []) {
+    entries.set(
+      `${row.pluginId ?? ""}:${row.surface}:${row.id}`,
+      JSON.stringify(sortValue(row))
+    );
   }
   return entries;
 }
@@ -161,6 +172,23 @@ async function readCatalog(baseUrl: string): Promise<CatalogBody> {
 
 function unionIds(changes: CatalogChange[], bucket: keyof CatalogChange["ids"]): string[] {
   return [...new Set(changes.flatMap((change) => change.ids[bucket]))].sort();
+}
+
+/**
+ * Reads the catalog until two consecutive reads report the same
+ * `catalogRevision`. Skill-backed surfaces are registered after the bundle
+ * returns (their providers scan the filesystem), so a single immediate read can
+ * capture a partially-populated snapshot whose revision still moves.
+ */
+async function readStableCatalog(baseUrl: string): Promise<CatalogBody> {
+  let current = await readCatalog(baseUrl);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await sleep(25);
+    const next = await readCatalog(baseUrl);
+    if (next.catalogRevision === current.catalogRevision) return next;
+    current = next;
+  }
+  return current;
 }
 
 describe("harness server integration: plugin add/remove catalog symmetry", () => {
@@ -277,11 +305,10 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           `enable ${plugin.name} has no error`
         );
 
-        const after = await readCatalog(baseUrl);
+        const after = await readStableCatalog(baseUrl);
         const afterEntries = flattenCatalog(after);
         const addedKeys = differences(beforeEntries, afterEntries);
         const expectedContribution = addedKeys.length > 0;
-        await sleep(25);
         const enabledChanges = [...changes];
 
         if (expectedContribution) {
@@ -345,8 +372,7 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           `disable ${plugin.name} reports disabled`
         );
 
-        await sleep(25);
-        const final = await readCatalog(baseUrl);
+        const final = await readStableCatalog(baseUrl);
         const finalEntries = flattenCatalog(final);
         const removedKeys = differences(finalEntries, afterEntries);
         const disabledChanges = [...changes];

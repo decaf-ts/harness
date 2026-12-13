@@ -663,7 +663,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "The root's persona and delegate list drive the whole team run.",
       action: "Choose Guide Director as the root.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=hierarchy-root]",
         value: "Guide Director",
       } as unknown as TutorialActionDetection,
@@ -698,7 +698,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "The child list is what the orchestrator is allowed to delegate to.",
       action: "Choose Guide Researcher.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=hierarchy-add-agent]",
         value: "Guide Researcher",
       } as unknown as TutorialActionDetection,
@@ -864,7 +864,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "The orchestrator decides who to delegate to; choosing it is the first act of a run.",
       action: "Choose Guide Director.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=agentic-orchestrator]",
         value: "Guide Director",
       } as unknown as TutorialActionDetection,
@@ -1255,7 +1255,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "A project without a workspace cannot run code or hold files.",
       action: "Choose Guide Workspace.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=project-workspace-picker-select]",
         value: "Guide Workspace",
       } as unknown as TutorialActionDetection,
@@ -1376,7 +1376,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "The workspace selector scopes the whole bindings panel.",
       action: "Choose Guide Workspace.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=integration-bindings-workspace-select]",
         value: "Guide Workspace",
       } as unknown as TutorialActionDetection,
@@ -1432,7 +1432,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "Empty and inherited states must both be visible; a blank panel is not the same as a zero-binding scope.",
       action: "Choose Empty Workspace.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=integration-bindings-workspace-select]",
         value: "Empty Workspace",
       } as unknown as TutorialActionDetection,
@@ -1505,7 +1505,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "A task is only worked once it is routed to an executor.",
       action: "Choose Guide Director in the drawer.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=board-drawer-agent-select]",
         value: "Guide Director",
       } as unknown as TutorialActionDetection,
@@ -1540,7 +1540,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "Some tasks need a deterministic graph, not an autonomous agent.",
       action: "Choose Guide LLM workflow.",
       detect: {
-        type: "select",
+        type: "input",
         selector: "[data-testid=board-drawer-workflow-select]",
         value: "Guide LLM workflow",
       } as unknown as TutorialActionDetection,
@@ -1606,7 +1606,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "Slash commands are the in-conversation entry point to plugin features.",
       action: 'Type "/" to open the palette.',
       detect: {
-        type: "type",
+        type: "input",
         selector: "textarea.chat-composer__input",
       } as unknown as TutorialActionDetection,
       value: "/",
@@ -1911,7 +1911,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       why: "Supplying consent is an explicit action, and the secret must not leak into logs, storage or screenshots.",
       action: "Type the with-ai key into the field (never logged) and submit the unlock form.",
       detect: {
-        type: "secret",
+        type: "input",
         selector: "#harness-creator-key",
       } as unknown as TutorialActionDetection,
       value: "$WITH_AI_KEY",

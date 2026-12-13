@@ -77,7 +77,7 @@ describe("audit and inbox generated-route suppression (F1)", () => {
     );
   });
 
-  it("generates no CRUD controller for AuditEntry or InboxItem while still generating an exposed control model", () => {
+  it("generates no CRUD controller for the append-only Session log, AuditEntry, or InboxItem", () => {
     const module = createHarnessServerModule({
       decaf: {
         conf: [[RamAdapter, { user: "harness" }, ALIAS]],
@@ -96,16 +96,20 @@ describe("audit and inbox generated-route suppression (F1)", () => {
     );
     const names = generated.map((controller) => controller.name);
 
-    expect(names).toContain("DynamicSessionController");
+    // Session is an append-only server log: the generated CRUD surface is
+    // suppressed in favour of the hand-written /sessions controller, so no
+    // registered model in this fixture yields a generated controller.
+    expect(names).not.toContain("DynamicSessionController");
     expect(names).not.toContain("DynamicAuditEntryController");
     expect(names).not.toContain("DynamicInboxItemController");
+    expect(names).toEqual([]);
 
     const paths = routePaths(generated);
     expect(paths).not.toContain("harness-audit-entries");
     expect(paths).not.toContain("harness-inbox-items");
   });
 
-  it("still mounts the hand-written /audit and /inbox controllers", () => {
+  it("still mounts the hand-written /sessions, /audit, and /inbox controllers", () => {
     const module = createHarnessServerModule({
       decaf: {
         conf: [[RamAdapter, { user: "harness" }, ALIAS]],
@@ -122,6 +126,7 @@ describe("audit and inbox generated-route suppression (F1)", () => {
     const topLevel = (module.controllers ?? []) as GeneratedController[];
     const paths = routePaths(topLevel);
 
+    expect(paths).toContain("sessions");
     expect(paths).toContain("audit");
     expect(paths).toContain("inbox");
   });

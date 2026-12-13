@@ -10,11 +10,7 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
-import {
-  postJson,
-  request,
-  serverUrl,
-} from "./server-support";
+import { request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
@@ -140,25 +136,35 @@ describe("harness server integration: terminal plugin discovery, activation and 
         "ask_user_question tool registered"
       );
 
-      const createdInteraction = await postJson<Record<string, any>>(
-        `${baseUrl}/harness-terminal-interactions`,
-        {
-          id: "model-route-interaction",
-          sessionId: "model-route-session",
-          kind: "question",
-          status: "pending",
-          payload: { questions: [{ question: "route check" }] },
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        }
+      const surface = await request<Array<Record<string, any>>>(
+        `${baseUrl}/terminal/interactions`
       );
-      report.assertToBe(
-        201,
-        createdInteraction.status,
-        "plugin model create route present"
+      report.assertToBe(200, surface.status, "terminal surface route reachable");
+      report.assertToEqual([], surface.body, "no pending interactions at boot");
+
+      // TerminalInteraction is a plugin state model: its generated CRUD surface
+      // is intentionally suppressed in favour of the bundle service (which owns
+      // id generation, session-event append, and pending-waiter registration)
+      // and the hand-written /terminal surface. Create through the service, then
+      // read the persisted row back through the hand-written read route.
+      const interactions = await libService<Record<string, any>>(
+        "harness-terminal-interactions"
+      );
+      report.assertToBeDefined(
+        interactions?.create,
+        "harness-terminal-interactions service resolved"
+      );
+      const createdInteraction = await interactions.create({
+        sessionId: "model-route-session",
+        kind: "question",
+        payload: { questions: [{ question: "route check" }] },
+      });
+      report.assertToBeDefined(
+        createdInteraction?.id,
+        "plugin interaction created through the bundle service"
       );
       const readInteraction = await request<Record<string, any>>(
-        `${baseUrl}/harness-terminal-interactions/model-route-interaction`
+        `${baseUrl}/terminal/interactions/${createdInteraction.id}`
       );
       report.assertToBe(
         200,
@@ -170,12 +176,6 @@ describe("harness server integration: terminal plugin discovery, activation and 
         readInteraction.body.kind,
         "plugin model row kind"
       );
-
-      const surface = await request<Array<Record<string, any>>>(
-        `${baseUrl}/terminal/interactions`
-      );
-      report.assertToBe(200, surface.status, "terminal surface route reachable");
-      report.assertToEqual([], surface.body, "no pending interactions at boot");
 
       await submitReport(reporter, report, {
         status: 200,
