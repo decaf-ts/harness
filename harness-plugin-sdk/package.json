@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-plugin-sdk",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -116,8 +116,8 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^1.7.0",
-    "@decaf-ts/ui-decorators": "^1.7.0"
+    "@decaf-ts/integrations": "^1.8.0",
+    "@decaf-ts/ui-decorators": "^1.8.0"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",
