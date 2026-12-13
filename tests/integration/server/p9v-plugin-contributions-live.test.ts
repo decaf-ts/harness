@@ -75,6 +75,12 @@ const PROVIDER_URL = readSecret(".provider");
 const API_KEY = readSecret(".apiKey");
 const WITH_AI_KEY = readSecret(".with-ai");
 const LLM_LIVE = Boolean(PROVIDER_URL && API_KEY);
+// The gated creator skill subset only exists after a real `.with-ai` unlock.
+// A standalone CI checkout has the encrypted payload but no key, so the
+// unlock-dependent `skillSet` rows skip with a recorded reason instead of
+// asserting against the locked five-skill catalogue. When the real key is
+// present the full `minSkills` assertion still runs.
+const CREATOR_UNLOCK_AVAILABLE = Boolean(WITH_AI_KEY);
 
 process.env.HARNESS__HOME = HARNESS_HOME;
 process.env.PERSISTENCE__ADAPTER = "ram";
@@ -132,6 +138,7 @@ interface RowResult {
   use: string;
   disabled: string;
   absent: boolean | "n/a";
+  skipped?: boolean;
 }
 
 const results: RowResult[] = [];
@@ -673,6 +680,7 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
             creatorUnlocked,
             totalRows: results.length,
             usedRows: results.filter((row) => row.used).length,
+            skippedRows: results.filter((row) => row.skipped === true).length,
             absentRows: results.filter((row) => row.absent === true).length,
             rows: results,
             failures,
@@ -692,6 +700,31 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
     for (const row of P9V_ROWS) {
       try {
         const detail = await pluginDetail(row.plugin);
+        const unlockDependent =
+          row.probe?.type === "skillSet" && row.probe.unlock === true;
+        if (unlockDependent && !CREATOR_UNLOCK_AVAILABLE) {
+          results.push({
+            rowId: row.id,
+            plugin: row.plugin,
+            kind: row.kind,
+            name: row.name,
+            expected: (row.expect ?? []).map(
+              (expectation) => `${expectation.surface}:${expectation.id}`
+            ),
+            enabled: detail.enabled,
+            used: false,
+            evidence:
+              "skipped: no real .with-ai key in this checkout, so the gated creator subset stays locked",
+            use: `skillSet:${row.id}`,
+            disabled: "skipped",
+            absent: "n/a",
+            skipped: true,
+          });
+          if (!detail.enabled) {
+            failures.push({ rowId: row.id, reason: "plugin not enabled" });
+          }
+          continue;
+        }
         const outcome = await useRow(row, detail, registries, uiCatalog);
         const entry: RowResult = {
           rowId: row.id,

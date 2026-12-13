@@ -16,7 +16,7 @@
  */
 import "@angular/compiler";
 import "reflect-metadata";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { PluginContribution } from "@decaf-ts/ui-decorators/plugin";
 import {
@@ -28,6 +28,14 @@ import {
 } from "../plugins/support";
 
 const HARNESS_ROOT = resolve(__dirname, "../../../..");
+// The component source lives in the sibling `for-angular` checkout of the
+// decaf-ts umbrella. A standalone harness-only checkout has no sibling, so the
+// one test that reads the component source skips cleanly instead of ENOENT.
+const SIBLING_PROJECT_SETTINGS = resolve(
+  HARNESS_ROOT,
+  "../for-angular/src/harness-ui/projects/harness-project-settings.component.ts"
+);
+const HAS_SIBLING_FOR_ANGULAR = existsSync(SIBLING_PROJECT_SETTINGS);
 
 function read(relative: string): string {
   return readFileSync(resolve(HARNESS_ROOT, relative), "utf8").replace(/\s+/g, " ");
@@ -123,22 +131,25 @@ describe("settingsSection mount contract", () => {
     expect(appConfig).toContain("} from \"@decaf-ts/for-angular/harness-ui\";");
   });
 
-  it("surfaces the stable project-settings test ids", () => {
-    const projectSettings = read(
-      "../for-angular/src/harness-ui/projects/harness-project-settings.component.ts"
-    );
+  (HAS_SIBLING_FOR_ANGULAR ? it : it.skip)(
+    "surfaces the stable project-settings test ids",
+    () => {
+      const projectSettings = read(
+        "../for-angular/src/harness-ui/projects/harness-project-settings.component.ts"
+      );
 
-    for (const testId of [
-      "settings-project-select",
-      "settings-edit",
-      "settings-save",
-      "settings-workspace-confirm",
-      "settings-workspace-confirm-button",
-      "settings-workspace-confirm-cancel",
-    ]) {
-      expect(projectSettings).toContain(`data-testid="${testId}"`);
+      for (const testId of [
+        "settings-project-select",
+        "settings-edit",
+        "settings-save",
+        "settings-workspace-confirm",
+        "settings-workspace-confirm-button",
+        "settings-workspace-confirm-cancel",
+      ]) {
+        expect(projectSettings).toContain(`data-testid="${testId}"`);
+      }
     }
-  });
+  );
 });
 
 describe("settingsSection pre-fix regression guard", () => {
