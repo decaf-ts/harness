@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Client-server AI harness built on decaf-ts",
   "type": "module",
   "workspaces": [
