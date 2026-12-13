@@ -246,7 +246,8 @@
     "@decaf-ts/utils": "$@decaf-ts/utils",
     "dpdm": {
       "glob": "^14.0.7",
-      "minimatch": "^11.0.10"
+      "minimatch": "^11.0.10",
+      "typescript": "$typescript"
     },
     "eslint": {
       "minimatch": "^11.0.10"
