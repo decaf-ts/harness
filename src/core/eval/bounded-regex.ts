@@ -62,6 +62,7 @@ import("node:worker_threads").then(({ parentPort }) => {
  */
 interface WorkerReply {
   id: number;
+  ready?: boolean;
   matched?: boolean;
   timedOut?: boolean;
   error?: string;
@@ -83,6 +84,7 @@ interface WorkerReply {
  */
 export class BoundedRegexExecutor {
   private worker?: Worker;
+  private workerReady?: Promise<void>;
   private nextId = 0;
   private tail: Promise<void> = Promise.resolve();
 
@@ -114,16 +116,51 @@ export class BoundedRegexExecutor {
     const worker = new Worker(REGEX_WORKER_SOURCE, { eval: true });
     worker.unref();
     this.worker = worker;
+    // Worker startup (isolate + inline module evaluation) is not part of the
+    // per-test regex budget. Under a loaded test runner a cold thread can take
+    // longer than the budget to come up, which must not read as a catastrophic
+    // pattern. Resolve readiness from the worker's handshake before the timer
+    // starts; the caller still bounds startup through this rejection path.
+    this.workerReady = new Promise<void>((resolveReady, rejectReady) => {
+      const cleanup = (): void => {
+        worker.off("message", onReady);
+        worker.off("error", onError);
+        worker.off("exit", onExit);
+      };
+      const onReady = (reply: WorkerReply): void => {
+        if (reply && reply.id === 0 && reply.ready === true) {
+          cleanup();
+          resolveReady();
+        }
+      };
+      const onError = (error: Error): void => {
+        cleanup();
+        rejectReady(error);
+      };
+      const onExit = (code: number): void => {
+        cleanup();
+        rejectReady(new Error(`regex worker exited with code ${code}`));
+      };
+      worker.on("message", onReady);
+      worker.on("error", onError);
+      worker.on("exit", onExit);
+    });
+    // The executor is serialized via `tail`, so an unconsumed readiness
+    // rejection between calls must not surface as an unhandled rejection.
+    this.workerReady.catch(() => undefined);
     return worker;
   }
 
   private dropWorker(worker: Worker): void {
-    if (this.worker === worker) this.worker = undefined;
+    if (this.worker === worker) {
+      this.worker = undefined;
+      this.workerReady = undefined;
+    }
     worker.removeAllListeners();
     void worker.terminate().catch(() => undefined);
   }
 
-  private executeOne(
+  private async executeOne(
     pattern: string,
     text: string,
     timeoutMs: number
@@ -134,12 +171,24 @@ export class BoundedRegexExecutor {
     try {
       worker = this.ensureWorker();
     } catch (error: unknown) {
-      return Promise.resolve({
+      return {
         matched: false,
         timedOut: false,
         error: error instanceof Error ? error.message : String(error),
         elapsedMs: elapsed(),
-      });
+      };
+    }
+
+    try {
+      await this.workerReady;
+    } catch (error: unknown) {
+      this.dropWorker(worker);
+      return {
+        matched: false,
+        timedOut: false,
+        error: error instanceof Error ? error.message : String(error),
+        elapsedMs: elapsed(),
+      };
     }
 
     const id = (this.nextId += 1);
