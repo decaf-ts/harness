@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import {
@@ -11,7 +12,7 @@ export { bootHarnessFromLib, libService, type LibToolRegistry };
 export const FILES_PLUGIN = "@decaf-ts/harness-files";
 
 export function filesPluginDirectory(): string {
-  return join(process.cwd(), "node_modules", "@decaf-ts", "harness-files");
+  return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-files"));
 }
 
 export interface LibEventBus {

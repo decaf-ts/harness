@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -102,12 +102,14 @@ describe("harness server integration: terminal plugin discovery, activation and 
       const plugin = discovered.find((entry) => entry.name === TERMINAL_PLUGIN);
       report.assertToBeDefined(plugin, "terminal plugin discovered");
       report.assertToBe(
-        "0.1.0",
+        "0.2.0",
         plugin?.version,
         "terminal plugin manifest version"
       );
       report.assertToBe(
-        join(process.cwd(), "node_modules", "@decaf-ts", "harness-terminal"),
+        realpathSync(
+          join(process.cwd(), "node_modules", "@decaf-ts", "harness-terminal")
+        ),
         plugin?.directory,
         "terminal plugin discovered through the workspace symlink"
       );

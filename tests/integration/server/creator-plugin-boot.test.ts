@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -36,11 +36,8 @@ for (const name of AMBIENT_KEY_ENVS) delete process.env[name];
 jest.setTimeout(60000);
 
 const CREATOR_PLUGIN = "@decaf-ts/harness-creator";
-const CREATOR_PLUGIN_DIRECTORY = join(
-  process.cwd(),
-  "node_modules",
-  "@decaf-ts",
-  "harness-creator"
+const CREATOR_PLUGIN_DIRECTORY = realpathSync(
+  join(process.cwd(), "node_modules", "@decaf-ts", "harness-creator")
 );
 const CREATOR_PACKAGE_ROOT = join(process.cwd(), "plugins", "creator");
 const CREATOR_SKILLS_DIRECTORY = join(CREATOR_PACKAGE_ROOT, "skills", "creator");

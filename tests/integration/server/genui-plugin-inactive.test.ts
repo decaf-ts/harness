@@ -57,7 +57,7 @@ describe("harness server integration: genui plugin stays inactive without the al
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === GENUI_PLUGIN);
       report.assertToBeDefined(plugin, "genui plugin discovered");
-      report.assertToBe("0.1.0", plugin?.version, "genui manifest version");
+      report.assertToBe("0.2.0", plugin?.version, "genui manifest version");
 
       const status = (await server.loader.status()).find(
         (entry) => entry.name === GENUI_PLUGIN

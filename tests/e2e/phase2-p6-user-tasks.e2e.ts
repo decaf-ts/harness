@@ -9,7 +9,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   mockHarnessApi,
-  HARNESS_API_BASE,
   type HarnessApiMock,
 } from "./harness-api-mock";
 

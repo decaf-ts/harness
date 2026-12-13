@@ -1291,9 +1291,9 @@ export async function bootstrapHarnessServer(
     pluginAuth
   );
   const extraControllers: Array<any> = [];
-  let runtimeControllerMount:
-    | ((pluginName: string, controller: any) => () => void)
-    | undefined;
+  const runtimeControllerMount: {
+    mount?: (pluginName: string, controller: any) => () => void;
+  } = {};
   const contextFor = (plugin: InstalledPlugin): BundleContext => ({
     plugin,
     context,
@@ -1319,8 +1319,8 @@ export async function bootstrapHarnessServer(
       };
     },
     registerController: (controller: any) => {
-      if (runtimeControllerMount) {
-        return runtimeControllerMount(plugin.name, controller);
+      if (runtimeControllerMount.mount) {
+        return runtimeControllerMount.mount(plugin.name, controller);
       }
       extraControllers.push(controller);
       pluginHttp.registerController(plugin.name, controller);
@@ -1459,7 +1459,7 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  runtimeControllerMount = (pluginName, controller) =>
+  runtimeControllerMount.mount = (pluginName, controller) =>
     pluginHttp.mountController(pluginName, controller);
   app.enableShutdownHooks();
 

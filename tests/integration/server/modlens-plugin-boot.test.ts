@@ -62,7 +62,7 @@ describe("harness server integration: modlens plugin discovery and registration"
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === MODLENS_PLUGIN);
       report.assertToBeDefined(plugin, "modlens plugin discovered");
-      report.assertToBe("0.1.0", plugin?.version, "modlens version");
+      report.assertToBe("0.2.0", plugin?.version, "modlens version");
       report.assertToBe(
         modlensPluginDirectory(),
         plugin?.directory,

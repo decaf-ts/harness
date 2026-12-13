@@ -74,7 +74,7 @@ describe("harness server integration: memory plugin discovery, registrations and
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === MEMORY_PLUGIN);
       report.assertToBeDefined(plugin, "memory plugin discovered");
-      report.assertToBe("0.1.0", plugin?.version, "memory version");
+      report.assertToBe("0.2.0", plugin?.version, "memory version");
       report.assertToBe(
         memoryPluginDirectory(),
         plugin?.directory,

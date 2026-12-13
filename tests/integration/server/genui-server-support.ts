@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import {
@@ -11,7 +12,7 @@ export { bootHarnessFromLib, libService, type LibToolRegistry };
 export const GENUI_PLUGIN = "@decaf-ts/harness-genui";
 
 export function genuiPluginDirectory(): string {
-  return join(process.cwd(), "node_modules", "@decaf-ts", "harness-genui");
+  return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-genui"));
 }
 
 export interface LibSessionsService {

@@ -91,7 +91,7 @@ describe("harness server integration: files plugin activation, search, settings 
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === FILES_PLUGIN);
       report.assertToBeDefined(plugin, "files plugin discovered");
-      report.assertToBe("0.1.0", plugin?.version, "files plugin version");
+      report.assertToBe("0.2.0", plugin?.version, "files plugin version");
       report.assertToBe(
         filesPluginDirectory(),
         plugin?.directory,

@@ -106,8 +106,8 @@ async function driveRow(
   meta: RowMeta,
   body: (snap: () => Promise<void>) => Promise<string>,
 ): Promise<void> {
-  let status: RowStatus = "fail";
-  let reason = "";
+  let status: RowStatus;
+  let reason: string;
   let captured = false;
 
   const file = resolve(EVIDENCE_DIR, `${meta.rowId}-${meta.slug}.png`);

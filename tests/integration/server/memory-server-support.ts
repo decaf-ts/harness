@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,7 +13,7 @@ export { bootHarnessFromLib, libService, type LibToolRegistry };
 export const MEMORY_PLUGIN = "@decaf-ts/harness-memory";
 
 export function memoryPluginDirectory(): string {
-  return join(process.cwd(), "node_modules", "@decaf-ts", "harness-memory");
+  return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-memory"));
 }
 
 export interface LibMemoryService {

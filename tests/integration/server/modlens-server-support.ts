@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import {
@@ -14,7 +15,7 @@ export const MODLENS_SKILL = "modlens";
 export const MODLENS_PROMPT_SECTION = "modlens:vision-bridge";
 
 export function modlensPluginDirectory(): string {
-  return join(process.cwd(), "node_modules", "@decaf-ts", "harness-modlens");
+  return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-modlens"));
 }
 
 export interface LibPromptService {
