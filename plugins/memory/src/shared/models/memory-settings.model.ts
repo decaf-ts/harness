@@ -124,6 +124,22 @@ export class MemorySettings extends Model {
   })
   skillsEnabled: boolean = MemoryEnvironment.memory.skills.enabled;
 
+  /** Whether the memory-backed skill evolution surface (rename/merge) is enabled. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Skill evolution",
+    type: "boolean",
+  })
+  skillsEvolution: boolean = MemoryEnvironment.memory.skills.evolution;
+
+  /** Optional filesystem root exposed as the custom skill layer. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Custom skill root",
+    type: "text",
+  })
+  skillsCustomRoot: string = MemoryEnvironment.memory.skills.customRoot ?? "";
+
   /** Maximum characters of eagerly projected memory. */
   @prop()
   @uielement("ngx-decaf-crud-field", {

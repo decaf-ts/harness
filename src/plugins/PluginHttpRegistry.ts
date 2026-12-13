@@ -52,13 +52,20 @@ const HOST_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
  * module graph at boot; it is mounted by {@link PluginHttpRegistry} before the
  * framework router and can be added or removed while the server is running.
  * Removing it makes the path answer `404` on the next request.
+ *
+ * A path may contain `:name` segments and a trailing `*` wildcard; those are
+ * mounted as a dynamic matcher and the handler receives the decoded captures
+ * on `request.params`.
  * @interface PluginRouteDescriptor
  * @category Plugins
  */
 export interface PluginRouteDescriptor {
   /** HTTP method or methods; defaults to `get`. */
   method?: string | ReadonlyArray<string>;
-  /** Absolute request path, for example `/runtime-feature/ping`. */
+  /**
+   * Absolute request path, for example `/runtime-feature/ping`, `/sessions/:id/rewind`
+   * (`:id` captures one segment), or `/assets/*` (captures the rest).
+   */
   path: string;
   /** Handler receiving the raw request and response. */
   handler: PluginRouteHandler;
@@ -68,6 +75,16 @@ interface MountedRoute {
   key: string;
   method: string;
   path: string;
+  pluginName: string;
+  handler: PluginRouteHandler;
+}
+
+interface MountedDynamicRoute {
+  key: string;
+  method: string;
+  path: string;
+  regexp: RegExp;
+  keys: string[];
   pluginName: string;
   handler: PluginRouteHandler;
 }
@@ -410,6 +427,7 @@ function tokensMatch(provided: string, expected: string): boolean {
  */
 export class PluginHttpRegistry {
   private readonly routes = new Map<string, MountedRoute>();
+  private readonly dynamicRoutes: MountedDynamicRoute[] = [];
   private readonly gates: ControllerGate[] = [];
   private readonly registeredControllers = new Set<unknown>();
   private readonly mountedControllers = new Map<unknown, MountedController>();
@@ -426,6 +444,11 @@ export class PluginHttpRegistry {
 
   /**
    * @description Register a plain runtime HTTP route.
+   * @summary A static path uses the exact-match table; a path containing
+   * `:param` or `*` segments is compiled into a matcher and served only while
+   * its owning plugin is enabled, so a runtime feature can add or remove a
+   * dynamic route without a restart. The returned disposer removes it from both
+   * tables.
    * @param {string} pluginName - owning plugin package name.
    * @param {PluginRouteDescriptor} descriptor - route method(s), path, handler.
    * @return {function(): void} a disposer that removes the route immediately.
@@ -445,21 +468,39 @@ export class PluginHttpRegistry {
     }
     const path = normalizeReservedPrefix(normalized);
     const methods = normalizeMethods(descriptor.method);
+    // A route with `:param` or `*` segments is mounted as a compiled matcher so
+    // a runtime feature can expose one dynamic path without a restart. Plain
+    // paths keep the exact-match fast path.
+    const dynamic = path.includes(":") || path.includes("*");
+    const compiled = dynamic ? compileRoutePath(path) : undefined;
     const keys: string[] = [];
     for (const method of methods) {
       const key = `${method} ${path}`;
-      this.routes.set(key, {
-        key,
-        method,
-        path,
-        pluginName,
-        handler: descriptor.handler,
-      });
+      if (compiled) {
+        this.dynamicRoutes.push({
+          key,
+          method,
+          path,
+          regexp: compiled.regexp,
+          keys: compiled.keys,
+          pluginName,
+          handler: descriptor.handler,
+        });
+      } else {
+        this.routes.set(key, {
+          key,
+          method,
+          path,
+          pluginName,
+          handler: descriptor.handler,
+        });
+      }
       keys.push(key);
     }
     log.debug(`Mounted plugin route "${path}"`, {
       plugin: pluginName,
       methods,
+      dynamic,
     });
     let disposed = false;
     return () => {
@@ -469,6 +510,12 @@ export class PluginHttpRegistry {
         const mounted = this.routes.get(key);
         if (mounted && mounted.pluginName === pluginName) {
           this.routes.delete(key);
+        }
+        for (let index = this.dynamicRoutes.length - 1; index >= 0; index -= 1) {
+          const entry = this.dynamicRoutes[index];
+          if (entry.key === key && entry.pluginName === pluginName) {
+            this.dynamicRoutes.splice(index, 1);
+          }
         }
       }
       log.debug(`Unmounted plugin route "${path}"`, {
@@ -531,6 +578,47 @@ export class PluginHttpRegistry {
         routes: routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
       });
     };
+  }
+
+  /**
+   * @description Match a request against the dynamic route table
+   * @summary Tries each compiled route in registration order, respecting the
+   * `all` method and the `HEAD`-as-`GET` fallback, and decodes `:param`
+   * captures into a params object (a malformed escape keeps the raw value).
+   * @param {string} method - the lowercased request method.
+   * @param {string} path - the normalized request path.
+   * @return {object | undefined} the matched route with its params, or undefined.
+   * @method
+   * @memberOf PluginHttpRegistry
+   */
+  private findDynamicRoute(
+    method: string,
+    path: string
+  ):
+    | { route: MountedDynamicRoute; params: Record<string, string> }
+    | undefined {
+    for (const route of this.dynamicRoutes) {
+      if (
+        route.method !== "all" &&
+        route.method !== method &&
+        !(method === "head" && route.method === "get")
+      ) {
+        continue;
+      }
+      const match = route.regexp.exec(path);
+      if (!match) continue;
+      const params: Record<string, string> = {};
+      route.keys.forEach((key, index) => {
+        const raw = match[index + 1] ?? "";
+        try {
+          params[key] = decodeURIComponent(raw);
+        } catch {
+          params[key] = raw;
+        }
+      });
+      return { route, params };
+    }
+    return undefined;
   }
 
   private findControllerRoute(
@@ -641,10 +729,17 @@ export class PluginHttpRegistry {
     const path = normalizePath(request?.url ?? request?.path ?? "/");
     const method = String(request?.method ?? "GET").toLowerCase();
     const route = this.routes.get(`${method} ${path}`);
-    const controllerMatch = route
+    const dynamicMatch = route
       ? undefined
-      : this.findControllerRoute(method, path);
-    const handled = route !== undefined || controllerMatch !== undefined;
+      : this.findDynamicRoute(method, path);
+    const controllerMatch =
+      route || dynamicMatch
+        ? undefined
+        : this.findControllerRoute(method, path);
+    const handled =
+      route !== undefined ||
+      dynamicMatch !== undefined ||
+      controllerMatch !== undefined;
     const reserved = isReservedPath(path);
 
     // The REST guard intentionally exempts `/host` (and the stream guard owns
@@ -671,6 +766,23 @@ export class PluginHttpRegistry {
       if (this.enabledOf(route.pluginName) === true) {
         try {
           const result = route.handler(request, response, next);
+          if (result && typeof (result as Promise<void>).catch === "function") {
+            (result as Promise<void>).catch(next);
+          }
+        } catch (error: unknown) {
+          next(error);
+        }
+        return;
+      }
+      this.notFound(response);
+      return;
+    }
+
+    if (dynamicMatch) {
+      if (this.enabledOf(dynamicMatch.route.pluginName) === true) {
+        request.params = { ...(request.params ?? {}), ...dynamicMatch.params };
+        try {
+          const result = dynamicMatch.route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
             (result as Promise<void>).catch(next);
           }

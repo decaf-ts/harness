@@ -1,5 +1,6 @@
 export * from "./config";
 export * from "./contracts";
+export * from "./poteto-checkpoint";
 export * from "./context";
 export * from "./errors";
 export * from "./roles/role-manifest";

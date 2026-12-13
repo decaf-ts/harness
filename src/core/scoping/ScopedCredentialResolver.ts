@@ -110,6 +110,22 @@ export class EnvironmentSecretStore implements CredentialReferenceStore {
   }
 }
 
+function assertProviderBinding(
+  binding: { provider?: string },
+  name: string,
+  providerId?: string
+): void {
+  if (!providerId) return;
+  const bound =
+    typeof binding.provider === "string" ? binding.provider.trim() : "";
+  if (bound && bound.toLowerCase() !== providerId.toLowerCase()) {
+    throw new ScopeError(
+      "BINDING_INVALID",
+      `Credential "${name}" is bound to a different provider`
+    );
+  }
+}
+
 function credentialToken(name: string): string {
   return `\${credential:${name}}`;
 }
@@ -173,6 +189,41 @@ export class ScopedCredentialResolver implements LlmCredentialResolver {
   }
 
   /**
+   * @description Resolve references for one provider.
+   * @summary A binding whose `provider` is set may only be used by that
+   * provider; a mismatch fails closed instead of borrowing another provider's
+   * credential.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   * @throws {ScopeError} `BINDING_INVALID` when a binding belongs to another
+   * provider, `BINDING_NOT_FOUND` when the key has no binding in scope.
+   */
+  async resolveForProvider(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string> {
+    return this.resolveValue(value, options, false, providerId);
+  }
+
+  /**
+   * @description Resolve references for one provider, forcing a refresh.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
+  async refreshForProvider(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string> {
+    return this.resolveValue(value, options, true, providerId);
+  }
+
+  /**
    * @description Resolve references, forcing the underlying store to refresh
    * each secret.
    * @param {string} value - value that may contain credential references.
@@ -188,7 +239,8 @@ export class ScopedCredentialResolver implements LlmCredentialResolver {
   private async resolveValue(
     value: string,
     options: unknown,
-    force: boolean
+    force: boolean,
+    providerId?: string
   ): Promise<string> {
     if (typeof value !== "string") return value;
     const references = extractCredentialReferences(value);
@@ -196,6 +248,7 @@ export class ScopedCredentialResolver implements LlmCredentialResolver {
     let resolved = value;
     for (const name of references) {
       const effective = await this.source.resolveCredential(this.scope, name);
+      assertProviderBinding(effective.binding, name, providerId);
       const secretRef = secretReferenceValue(effective.binding.secretRef);
       const secret =
         force && typeof this.secrets.refresh === "function"
@@ -318,6 +371,36 @@ export class PerRequestScopedCredentialResolver
   }
 
   /**
+   * @description Resolve references for one provider with the default scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  async resolveForProvider(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string> {
+    return this.run(value, undefined, options, false, providerId);
+  }
+
+  /**
+   * @description Resolve references for one provider, forcing a refresh.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
+  async refreshForProvider(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string> {
+    return this.run(value, undefined, options, true, providerId);
+  }
+
+  /**
    * @description Resolve references with the default scope, refreshing secrets.
    * @param {string} value - value that may contain credential references.
    * @param {unknown} [options] - provider-specific resolution options.
@@ -357,25 +440,51 @@ export class PerRequestScopedCredentialResolver
     return this.run(value, scope, options, true);
   }
 
+  /**
+   * @description Resolve references for one provider under a request scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  async resolveScopedForProvider(
+    value: string,
+    scope: LlmCredentialScope,
+    providerId: string,
+    options?: unknown
+  ): Promise<string> {
+    return this.run(value, scope, options, false, providerId);
+  }
+
   private async run(
     value: string,
     scope: LlmCredentialScope | undefined,
     options: unknown,
-    force: boolean
+    force: boolean,
+    providerId?: string
   ): Promise<string> {
-    if (!scope) return this.fallbackResolve(value, options, force);
+    if (!scope) return this.fallbackResolve(value, options, force, providerId);
     const resolver = new ScopedCredentialResolver(
       this.source,
       this.secrets,
       { ...this.defaultScope, ...scope }
     );
     try {
+      if (providerId) {
+        if (force && typeof resolver.refreshForProvider === "function") {
+          return await resolver.refreshForProvider(value, providerId, options);
+        }
+        if (typeof resolver.resolveForProvider === "function") {
+          return await resolver.resolveForProvider(value, providerId, options);
+        }
+      }
       return force && typeof resolver.refresh === "function"
         ? await resolver.refresh(value, options)
         : await resolver.resolve(value, options);
     } catch (error: unknown) {
       if (isUnknownScope(error) && this.canFallback(scope)) {
-        return this.fallbackResolve(value, options, force);
+        return this.fallbackResolve(value, options, force, providerId);
       }
       throw error;
     }
@@ -403,8 +512,17 @@ export class PerRequestScopedCredentialResolver
   private async fallbackResolve(
     value: string,
     options: unknown,
-    force: boolean
+    force: boolean,
+    providerId?: string
   ): Promise<string> {
+    if (providerId) {
+      if (force && typeof this.fallback.refreshForProvider === "function") {
+        return this.fallback.refreshForProvider(value, providerId, options);
+      }
+      if (typeof this.fallback.resolveForProvider === "function") {
+        return this.fallback.resolveForProvider(value, providerId, options);
+      }
+    }
     if (force && typeof this.fallback.refresh === "function") {
       return this.fallback.refresh(value, options);
     }

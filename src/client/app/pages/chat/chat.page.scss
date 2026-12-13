@@ -409,3 +409,22 @@
     display: none;
   }
 }
+
+/* Inline D3 recovery card: pinned above the transcript, full row width. */
+.harness-chat-page__recovery {
+  display: block;
+  margin: 8px 12px 0;
+}
+
+/* Rewind confirm dialog is mounted outside the graph theme scope, so give it
+   the chat page's own token palette instead of relying on inherited --gx-*
+   (undefined here = transparent danger button: white text on white). */
+ngx-decaf-harness-rewind-confirm {
+  --gx-surface: var(--dsw-alias-bg-layer-1, #fff);
+  --gx-surface-soft: var(--dsw-alias-interactive-bg-hover, #f8fafc);
+  --gx-border-soft: var(--dsw-alias-border-l3, #e2e8f0);
+  --gx-text-strong: var(--dsw-alias-label-primary, #0f172a);
+  --gx-text-muted: var(--dsw-alias-label-secondary, #475569);
+  --gx-danger-fg: var(--dsw-alias-state-error-primary, #b91c1c);
+  --gx-teal-focus-strong: var(--dsw-alias-state-business-primary, #0f766e);
+}

@@ -247,6 +247,35 @@ function packageEntryModule(manifest: Record<string, any>): string | undefined {
   return pick((exportsField as Record<string, unknown>)["."]);
 }
 
+function isCommonJsHost(): boolean {
+  return (
+    typeof module !== "undefined" &&
+    typeof (module as { exports?: unknown }).exports !== "undefined"
+  );
+}
+
+function resolveCommonJsPluginEntry(
+  esmEntry: string,
+  require: ReturnType<typeof createRequire>
+): string | undefined {
+  const match = /^(.*)[\\/]lib[\\/]esm[\\/](.+)\.js$/.exec(esmEntry);
+  if (!match) return undefined;
+  const candidate = join(match[1], "lib", "cjs", `${match[2]}.cjs`);
+  try {
+    return require.resolve(candidate);
+  } catch {
+    return undefined;
+  }
+}
+
+function requirePluginModule(
+  resolved: string,
+  require: ReturnType<typeof createRequire>
+): Readonly<Record<string, unknown>> {
+  delete require.cache[resolved];
+  return require(resolved) as Readonly<Record<string, unknown>>;
+}
+
 /**
  * @description Discovers and mounts harness plugin packages
  * @summary A harness plugin is an npm package whose `package.json` declares
@@ -1528,6 +1557,7 @@ export class PluginLoaderService extends Service {
         `Plugin "${plugin.name}" declares neither a bundle entrypoint nor a scannable entry module`
       );
     }
+    const commonJsHost = isCommonJsHost();
     for (const entry of modules) {
       let resolved: string;
       try {
@@ -1539,15 +1569,20 @@ export class PluginLoaderService extends Service {
           }`
         );
       }
+      const cjsEntry = commonJsHost
+        ? resolveCommonJsPluginEntry(resolved, require)
+        : undefined;
       let namespace: Readonly<Record<string, unknown>>;
       try {
-        namespace = await this.loader.loadModule(
-          await this.cacheBustedModuleSpecifier(
-            resolved,
-            plugin.version,
-            require
-          )
-        );
+        namespace = cjsEntry
+          ? requirePluginModule(cjsEntry, require)
+          : await this.loader.loadModule(
+              await this.cacheBustedModuleSpecifier(
+                resolved,
+                plugin.version,
+                require
+              )
+            );
       } catch (error) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" failed to import: ${

@@ -15,12 +15,12 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
 
 /**
  * @description Persisted workflow preferences
- * @summary Holds the global poteto default and the optional budget target the
- * upstream role file kept beside its routes. Poteto per-session overrides are
- * durable session events, not rows in this table. Additive
- * `@uimodel`/`@uielement` metadata lets the workflow surface render the row
- * through the shared decaf model renderer without changing persistence
- * semantics.
+ * @summary Holds the global poteto default, the poteto checkpoint cadence, the
+ * subagent model restriction and the optional budget target the upstream role
+ * file kept beside its routes. Poteto per-session overrides are durable session
+ * events, not rows in this table. Additive `@uimodel`/`@uielement` metadata lets
+ * the workflow surface render the row through the shared decaf model renderer
+ * without changing persistence semantics.
  * @param {ModelArg<WorkflowPreferences>} [data] - optional initial values.
  * @class WorkflowPreferences
  * @extends Model
@@ -66,6 +66,38 @@ export class WorkflowPreferences extends Model {
     type: "text",
   })
   budget?: string;
+
+  /** Whether child delegation may only use routes configured in the role catalog. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.restrictSubagentModels.label",
+    type: "boolean",
+  })
+  restrictSubagentModels?: boolean;
+
+  /** Poteto checkpoint trigger threshold as a share of the context window. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.checkpointContextPercent.label",
+    type: "number",
+  })
+  checkpointContextPercent?: number;
+
+  /** User turns after which the first poteto checkpoint fires. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.checkpointTriggerTurns.label",
+    type: "number",
+  })
+  checkpointTriggerTurns?: number;
+
+  /** User turns between poteto checkpoint reminders after the first one. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.workflow.preferences.checkpointRepeatTurns.label",
+    type: "number",
+  })
+  checkpointRepeatTurns?: number;
 
   /** Last update timestamp in epoch milliseconds. */
   @prop()

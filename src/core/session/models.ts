@@ -125,6 +125,26 @@ export class Session extends Model {
     label: "harness.session.status.label",
   })
   status!: SessionStatus;
+
+  /**
+   * Source session this session was forked from, when it is a child.
+   */
+  @prop()
+  parentSessionId?: string;
+
+  /**
+   * How the session was created; a normal session is unset, while a fork uses
+   * `"fork"` and a rewind uses `"rewind"`.
+   */
+  @prop()
+  origin?: string;
+
+  /**
+   * Number of events copied from the parent before the child's live writes;
+   * also the `seq` of the child's `session/end-seed` boundary.
+   */
+  @prop()
+  inheritedEventCount?: number;
 }
 
 /**
@@ -280,6 +300,15 @@ const BUILTIN_SESSION_EVENT_TYPES: SessionEventTypeDefinition[] = [
   {
     type: "request/context",
     description: "The resolved request route metadata",
+  },
+  {
+    type: "session/end-seed",
+    description:
+      "Marks the end of a session's inherited seed prefix and the start of its live writes",
+  },
+  {
+    type: "session/rewind",
+    description: "A session was rewound into a new forked session",
   },
   {
     type: "skills/catalog-update",

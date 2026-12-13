@@ -12,6 +12,11 @@ import type {
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from "@decaf-ts/for-angular/terminal";
+import type {
+  SessionAutoResumeDecision,
+  SessionAutoResumeView,
+} from "@decaf-ts/for-angular/harness-ui";
+import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
 import { HarnessError } from "../../../core/errors";
@@ -26,6 +31,57 @@ export interface HarnessSession {
   updatedAt: string | Date;
   model: string;
   status: string;
+}
+
+/** Request body for `POST /sessions/:id/rewind` (P1-2). */
+export interface HarnessRewindRequest {
+  /** Durable id of the `user/message` event to retract. */
+  retractedUserMessageId: string;
+}
+
+/** Normalized result of `POST /sessions/:id/rewind` (P1-2). */
+export interface HarnessRewindResult {
+  /** Source session the rewind forked from. */
+  sourceSessionId: string;
+  /** Child session that continues in the source's place. */
+  childSessionId: string;
+  /** Whether the source archive committed. */
+  sourceArchived: boolean;
+  /** Child row when the server returned it. */
+  child?: HarnessSession;
+}
+
+/**
+ * Normalize a rewind response across the backend contract variants.
+ * @summary The rewind plugin returns the Decaf fork result (`childSessionId`),
+ * while the upstream contract names the child `newSessionId`. Accept both so a
+ * small contract drift does not strand the UI.
+ * @param {Record<string, any>} raw - the JSON response body.
+ * @param {string} sourceSessionId - the source session id.
+ * @return {HarnessRewindResult} the normalized result.
+ * @function normalizeRewindResult
+ */
+function normalizeRewindResult(
+  raw: Record<string, any> | null | undefined,
+  sourceSessionId: string,
+): HarnessRewindResult {
+  const body = raw ?? {};
+  const childSessionId = String(
+    body["childSessionId"] ??
+      body["newSessionId"] ??
+      body["session"]?.sessionId ??
+      "",
+  );
+  const child =
+    body["session"] && typeof body["session"] === "object"
+      ? (body["session"] as HarnessSession)
+      : undefined;
+  return {
+    sourceSessionId: String(body["sourceSessionId"] ?? sourceSessionId),
+    childSessionId,
+    sourceArchived: Boolean(body["sourceArchived"] ?? true),
+    ...(child ? { child } : {}),
+  };
 }
 
 /** Aggregate cost totals returned by `GET /ai/cost/totals`. */
@@ -575,6 +631,35 @@ export interface HarnessEventStream {
   ready: Promise<void>;
 }
 
+/**
+ * Callbacks for the session-auto-resume live recovery-view stream.
+ * @summary The plugin publishes whole `SessionAutoResumeView` frames, so a
+ * missed frame is recoverable from the next one; the caller should render each
+ * frame as the current view and keep the last one on error.
+ * @interface HarnessRecoveryStreamHandlers
+ */
+export interface HarnessRecoveryStreamHandlers {
+  /** Receives each whole recovery view the plugin publishes. */
+  onView(view: SessionAutoResumeView): void;
+  /** Receives a mapped transport error; the stream may still close afterwards. */
+  onError(error: unknown): void;
+  /** Called when the stream closes normally or after an error. */
+  onClose?(): void;
+}
+
+/**
+ * Build the plugin-relative recovery route from the mirrored descriptor.
+ * @summary `viewPath` is empty, so the view route is the bare prefix. Keeping
+ * this here means the client follows the descriptor instead of a literal path.
+ * @param {string} subPath - the descriptor's relative view/decide/stream path.
+ * @return {string} the absolute API path below the API base.
+ * @function recoveryRoutePath
+ */
+function recoveryRoutePath(subPath: string): string {
+  const base = `/${HARNESS_RECOVERY_DESCRIPTOR.route}`;
+  return subPath ? `${base}/${subPath}` : base;
+}
+
 const DEFAULT_API_BASE = "http://127.0.0.1:3080";
 
 /** Resolve the harness server base URL from the window or the build default. */
@@ -703,6 +788,119 @@ export class HarnessApiClient {
     await this.request<unknown>("POST", `/sessions/${encodeURIComponent(sessionId)}/messages`, {
       content,
     });
+  }
+
+  /**
+   * Rewind a session before one of its sent messages (P1-2).
+   * @summary Calls the rewind plugin's `POST /sessions/:id/rewind` contract. It
+   * forks the source at the completed turn boundary before the retracted
+   * message, archives the source, and returns the child session that continues
+   * in its place. When the rewind plugin is disabled the route is unmounted and
+   * this call surfaces the server's 404 as a mapped error.
+   * @param {string} sessionId - the source session id.
+   * @param {HarnessRewindRequest} request - the retracted user message id.
+   * @return {Promise<HarnessRewindResult>} the normalized child result.
+   * @method
+   */
+  async rewindSession(
+    sessionId: string,
+    request: HarnessRewindRequest,
+  ): Promise<HarnessRewindResult> {
+    const raw = await this.request<Record<string, any>>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/rewind`,
+      request,
+    );
+    return normalizeRewindResult(raw, sessionId);
+  }
+
+  /**
+   * Read the session auto-resume recovery view (P1-3 / D3).
+   * @summary Calls the `session-auto-resume` plugin's `GET /session-auto-resume`
+   * route using the mirrored `HARNESS_RECOVERY_DESCRIPTOR` (the empty
+   * `viewPath` makes the route the bare prefix). When the plugin is disabled the
+   * route is unmounted, so callers probe `isPluginEnabled`
+   * (`HARNESS_RECOVERY_PLUGIN_ID`) first and never reach this method; a direct
+   * call then fails with the client's mapped error.
+   * @return {Promise<SessionAutoResumeView>} this run's candidates and earlier reports.
+   * @method
+   */
+  async autoResumeView(): Promise<SessionAutoResumeView> {
+    return this.request<SessionAutoResumeView>(
+      "GET",
+      recoveryRoutePath(HARNESS_RECOVERY_DESCRIPTOR.viewPath),
+    );
+  }
+
+  /**
+   * Apply one session auto-resume decision.
+   * @summary `POST /session-auto-resume/decide` (built from
+   * `HARNESS_RECOVERY_DESCRIPTOR.decidePath`) with `{ resume?, dismiss?,
+   * acknowledge? }`. The plugin returns the next view; ids that are not in the
+   * matching state — or earlier-run ids that are unknown — are ignored
+   * server-side, so the returned view is authoritative.
+   * @param {SessionAutoResumeDecision} decision - resume/dismiss/acknowledge ids.
+   * @return {Promise<SessionAutoResumeView>} the view after the decision.
+   * @method
+   */
+  async autoResumeDecide(
+    decision: SessionAutoResumeDecision,
+  ): Promise<SessionAutoResumeView> {
+    return this.request<SessionAutoResumeView>(
+      "POST",
+      recoveryRoutePath(HARNESS_RECOVERY_DESCRIPTOR.decidePath),
+      decision,
+    );
+  }
+
+  /**
+   * Open the plugin's live recovery-view stream (`GET /session-auto-resume/stream`).
+   * @summary Builds the URL from `HARNESS_RECOVERY_DESCRIPTOR.streamPath` and
+   * the client base, then consumes the plugin's SSE controller, which emits
+   * whole `SessionAutoResumeView` frames — a missed frame is recoverable from
+   * the next one. Callers fetch {@link autoResumeView} once first, then follow
+   * this stream for progress. The returned `controller` aborts the stream; the
+   * `ready` promise settles once connected (or rejects on the first transport
+   * error).
+   * @param {HarnessRecoveryStreamHandlers} handlers - view, error, and close callbacks.
+   * @return {HarnessEventStream} the started stream and its ready promise.
+   * @method
+   */
+  startRecoveryStream(
+    handlers: HarnessRecoveryStreamHandlers,
+  ): HarnessEventStream {
+    const controller = new AbortController();
+    const url = `${this.baseUrl}${recoveryRoutePath(
+      HARNESS_RECOVERY_DESCRIPTOR.streamPath,
+    )}`;
+    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
+    const ready = new Promise<void>((resolve, reject) => {
+      settle = {
+        resolve: () => {
+          if (!settle) return;
+          settle = null;
+          resolve();
+        },
+        reject: (error) => {
+          if (!settle) return;
+          settle = null;
+          reject(error);
+        },
+      };
+    });
+    void this.consumeStream(
+      url,
+      controller,
+      {
+        onFrame: (frame) =>
+          handlers.onView(frame.data as unknown as SessionAutoResumeView),
+        onError: handlers.onError,
+        onClose: handlers.onClose,
+      },
+      () => settle?.resolve(),
+      (error) => settle?.reject(error),
+    );
+    return { controller, ready };
   }
 
   /**

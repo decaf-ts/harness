@@ -49,6 +49,14 @@ export interface GenuiLayoutHints {
   disabledReason?: string
 }
 
+/**
+ * @description Any node the GenUI renderer can draw
+ * @summary Discriminated union over the whitelisted node `type`s; each member
+ * carries the payload for that control. The server guard validates the shape,
+ * so this union is the render-side contract.
+ * @typedef {Object} GenuiNode
+ * @category Plugins
+ */
 export type GenuiNode = (
   | GenuiText
   | GenuiRow
@@ -96,6 +104,7 @@ export type GenuiNode = (
   | GenuiCopy
   | GenuiMermaid
   | GenuiSvg
+  | GenuiVisual
   | GenuiScene3D
   | GenuiMap
   | GenuiTimeline
@@ -1012,6 +1021,27 @@ export interface GenuiSvg {
   code: string
   title?: string
   height?: number
+}
+
+/**
+ * Self-contained HTML visual — inline CSS, SVG or script — rendered inside an
+ * isolated, sandboxed browsing context. The fragment is confined to a frame
+ * carrying `sandbox="allow-scripts"` under a strict no-network content-security
+ * policy, so it can draw but has no reach into the host DOM, cookies, storage or
+ * network; treat its markup as untrusted output. `html` is bounded by
+ * `GENUI_LIMITS.maxCode` (12,000 characters) — repair drops an oversized
+ * or blank fragment and validation reports the reason instead of truncating a
+ * half-drawn document.
+ */
+export interface GenuiVisual {
+  type: 'visual'
+  /**
+   * Self-contained HTML fragment (inline CSS/SVG/JavaScript). Must be non-empty
+   * and no longer than `GENUI_LIMITS.maxCode` (12,000 characters).
+   */
+  html: string
+  /** Optional caption shown above the sandboxed frame. */
+  title?: string
 }
 
 /** Mermaid diagram: flowchart/sequence/class/gantt source rendered lazily. */

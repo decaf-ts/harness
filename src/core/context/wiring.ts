@@ -6,12 +6,18 @@ import {
   type SystemPromptService,
 } from "../prompt/SystemPromptService";
 import type { SessionLogService } from "../session/SessionLogService";
+import type { LlmRequest } from "../llm/LlmService";
 import {
   FileReferenceLoader,
 } from "./file-references";
 import {
   InstructionContextLoader,
 } from "./instructions";
+import {
+  LatestReminderService,
+  LATEST_REMINDER_REQUEST_CHANNEL,
+  registerLatestReminderEventType,
+} from "./latest-reminder";
 import { TimeContextService } from "./time-context";
 import type {
   FileReferenceLoadOptions,
@@ -33,21 +39,71 @@ export interface ContextWiringTarget {
   effect(disposer: () => void): void;
 }
 
+/**
+ * @description Options for {@link registerContextLoaders}
+ * @summary Selects which context loaders are wired and supplies their
+ * configuration. Every `enable*` flag defaults to `true`; pass `false` to skip
+ * that loader. `workspaceRoot` is required and scopes instruction discovery and
+ * file-reference resolution.
+ * @interface ContextLoaderWiringOptions
+ * @category Context
+ */
 export interface ContextLoaderWiringOptions {
+  /** Workspace root scoping instruction and file-reference discovery. */
   workspaceRoot: string;
+  /** Working directory used for instruction precedence; defaults to the root. */
   cwd?: string;
+  /** Extra instruction loading options (workspace/cwd are supplied here). */
   instruction?: Omit<InstructionLoadOptions, "workspaceRoot" | "cwd">;
+  /** Extra file-reference loading options (workspaceRoot is supplied here). */
   fileReferences?: Omit<FileReferenceLoadOptions, "workspaceRoot">;
+  /** IANA time zone used by the time and latest-reminder contexts. */
   timeZone?: string;
+  /** Default locale/language for the latest-reminder line. */
+  language?: string;
+  /** Whether to load and register instruction sections. */
   enableInstructions?: boolean;
+  /** Whether to register the `agent/pre-step` time-context section. */
   enableTimeContext?: boolean;
+  /** Whether to register the file-reference guidance context. */
   enableFileReferenceContext?: boolean;
+  /** Whether to register the `agent/request` latest-reminder handler. */
+  enableLatestReminder?: boolean;
+  /**
+   * Latest-reminder overrides. Fields here win over the shared `language` /
+   * `timeZone`; `enabled: false` disables reminder recording, while
+   * {@link enableLatestReminder} controls whether the handler is registered at
+   * all.
+   */
+  latestReminder?: {
+    /** Locale/language for the reminder line. */
+    language?: string;
+    /** IANA time zone for the reminder date/weekday. */
+    timeZone?: string;
+    /** Platform label to record; defaults to `process.platform`. */
+    platform?: string;
+    /** Whether reminder recording is enabled. */
+    enabled?: boolean;
+  };
 }
 
+/**
+ * @description Context loaders registered by {@link registerContextLoaders}
+ * @summary Returns the live loader instances so callers can inspect resolved
+ * configuration or prime caches; each loader is also wired through the target
+ * effect/registrations.
+ * @interface RegisteredContextLoaders
+ * @category Context
+ */
 export interface RegisteredContextLoaders {
+  /** Loaded instruction sections. */
   instructions: InstructionContextLoader;
+  /** File-reference resolver. */
   fileReferences: FileReferenceLoader;
+  /** Time-context service backing the `agent/pre-step` section. */
   time: TimeContextService;
+  /** Latest-reminder service backing the `agent/request` handler. */
+  latestReminder: LatestReminderService;
 }
 
 interface StepPrePayload {
@@ -56,6 +112,19 @@ interface StepPrePayload {
   [key: string]: any;
 }
 
+/**
+ * @description Wire the instruction, file-reference, time, and latest-reminder
+ * context loaders into a bundle target
+ * @summary Loads instruction sections and file-reference guidance, then
+ * registers the time-context `agent/pre-step` section and the latest-reminder
+ * `agent/request` handler as reversible effects. `enableInstructions` and
+ * `enableFileReferenceContext` can switch off the prompt-context effects.
+ * @param {ContextWiringTarget} target - the prompts/context/effect surface to wire.
+ * @param {ContextLoaderWiringOptions} options - workspace, cwd, and per-loader overrides.
+ * @return {Promise<RegisteredContextLoaders>} the constructed loaders for later use.
+ * @function registerContextLoaders
+ * @category Context
+ */
 export async function registerContextLoaders(
   target: ContextWiringTarget,
   options: ContextLoaderWiringOptions
@@ -133,5 +202,41 @@ export async function registerContextLoaders(
     );
   }
 
-  return { instructions, fileReferences, time };
+  const latestReminder = new LatestReminderService({
+    sessions: target.sessions,
+    language: options.latestReminder?.language ?? options.language,
+    timeZone: options.latestReminder?.timeZone ?? options.timeZone,
+    platform: options.latestReminder?.platform,
+    enabled: options.latestReminder?.enabled,
+  });
+  if (
+    options.enableLatestReminder !== false &&
+    options.latestReminder?.enabled !== false
+  ) {
+    target.effect(registerLatestReminderEventType());
+    const handler = async (request: LlmRequest): Promise<LlmRequest> => {
+      const sessionId = request?.sessionId;
+      if (!sessionId) return request;
+      try {
+        const message = await latestReminder.prepare(sessionId, request);
+        if (!message) return request;
+        return {
+          ...request,
+          messages: [...(request.messages ?? []), message],
+        };
+      } catch {
+        return request;
+      }
+    };
+    target.effect(
+      target.bus.register(
+        LATEST_REMINDER_REQUEST_CHANNEL,
+        "serial",
+        handler,
+        target.context
+      )
+    );
+  }
+
+  return { instructions, fileReferences, time, latestReminder };
 }

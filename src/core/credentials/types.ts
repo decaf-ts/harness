@@ -65,4 +65,43 @@ export interface LlmCredentialResolver {
     scope: LlmCredentialScope,
     options?: unknown
   ): Promise<string>;
+  /**
+   * Resolve references for one provider, rejecting a binding scoped to a
+   * different provider.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  resolveForProvider?(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string>;
+  /**
+   * Resolve references for one provider, forcing a secret refresh.
+   * @param {string} value - value that may contain credential references.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references re-resolved.
+   */
+  refreshForProvider?(
+    value: string,
+    providerId: string,
+    options?: unknown
+  ): Promise<string>;
+  /**
+   * Resolve references for one provider under an explicit request scope.
+   * @param {string} value - value that may contain credential references.
+   * @param {LlmCredentialScope} scope - project/workspace/organization scope.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {unknown} [options] - provider-specific resolution options.
+   * @returns {Promise<string>} the value with references substituted.
+   */
+  resolveScopedForProvider?(
+    value: string,
+    scope: LlmCredentialScope,
+    providerId: string,
+    options?: unknown
+  ): Promise<string>;
 }

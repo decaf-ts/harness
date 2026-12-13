@@ -269,7 +269,7 @@ describe("integration: sandboxed filesystem and shell session", () => {
             "-e",
             "process.stderr.write('sandbox: permission denied');process.exit(1)",
           ],
-          enforcement: "partial",
+          enforcement: "full",
           denialSignatures: ["permission denied"],
           runnerFailureRules: [],
         };
@@ -287,7 +287,7 @@ describe("integration: sandboxed filesystem and shell session", () => {
     expect(result[0].isError).toBe(false);
     expect(result[0].meta?.code).toBe(1);
     expect(result[0].meta?.sandbox).toBe("workspace-write");
-    expect(result[0].meta?.sandboxEnforcement).toBe("partial");
+    expect(result[0].meta?.sandboxEnforcement).toBe("full");
     expect(result[0].meta?.sandboxDenied).toBe(true);
     expect(result[0].content).toContain("permission denied");
     expect(result[0].content).toContain(

@@ -1,0 +1,310 @@
+import "reflect-metadata";
+import {
+  PROVIDER_TEST_ALLOWLIST_ENV,
+  PROVIDER_TEST_TIMEOUT_MS,
+  providerModelsEndpoint,
+  providerTestAllowlist,
+  testProviderConnection,
+  validateProviderBaseUrl,
+} from "../../src/services/connection-test";
+import {
+  ProviderEgressError,
+  ProviderValidationError,
+} from "../../src/errors";
+
+interface CapturedCall {
+  url: string;
+  init: RequestInit;
+}
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {}
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+function captureFetch(
+  handler: (url: string, init: RequestInit) => Promise<Response>
+): { fetchImpl: typeof fetch; calls: CapturedCall[] } {
+  const calls: CapturedCall[] = [];
+  const fetchImpl = (async (input: any, init: RequestInit = {}) => {
+    const url = typeof input === "string" ? input : String(input);
+    calls.push({ url, init });
+    return handler(url, init);
+  }) as unknown as typeof fetch;
+  return { fetchImpl, calls };
+}
+
+const PUBLIC_BASE = "https://93.184.216.34/v1";
+
+describe("connection-test base URL and endpoint derivation", () => {
+  it.each([
+    ["plain http", "http://93.184.216.34/v1"],
+    ["embedded credentials", "https://user:pass@93.184.216.34/v1"],
+    ["query string", "https://93.184.216.34/v1?key=1"],
+    ["fragment", "https://93.184.216.34/v1#frag"],
+    ["invalid", "not-a-url"],
+    ["empty", ""],
+  ])("rejects an invalid provider base URL (%s)", (_label, value) => {
+    expect(() => validateProviderBaseUrl(value)).toThrow(
+      ProviderValidationError
+    );
+  });
+
+  it("accepts a clean https base URL", () => {
+    expect(validateProviderBaseUrl(PUBLIC_BASE).toString()).toBe(
+      `${PUBLIC_BASE}`
+    );
+  });
+
+  it("derives only the /models path from the stored base", () => {
+    expect(providerModelsEndpoint(validateProviderBaseUrl(PUBLIC_BASE)).toString()).toBe(
+      `${PUBLIC_BASE}/models`
+    );
+    expect(
+      providerModelsEndpoint(
+        validateProviderBaseUrl("https://93.184.216.34/api/openai/v1/")
+      ).toString()
+    ).toBe("https://93.184.216.34/api/openai/v1/models");
+  });
+
+  it("parses the operator allowlist defensively", () => {
+    expect(providerTestAllowlist({} as NodeJS.ProcessEnv)).toEqual([]);
+    expect(
+      providerTestAllowlist({
+        [PROVIDER_TEST_ALLOWLIST_ENV]: " localhost, 127.0.0.1 , [::1],localhost, ",
+      } as unknown as NodeJS.ProcessEnv)
+    ).toEqual(["localhost", "127.0.0.1", "::1"]);
+  });
+
+  it("exposes the documented 8 second timeout default", () => {
+    expect(PROVIDER_TEST_TIMEOUT_MS).toBe(8_000);
+  });
+});
+
+describe("connection-test egress negatives", () => {
+  it.each([
+    ["loopback v4", "https://127.0.0.1/v1"],
+    ["loopback v6", "https://[::1]/v1"],
+    ["localhost", "https://localhost/v1"],
+    ["rfc1918 10/8", "https://10.1.2.3/v1"],
+    ["rfc1918 172.16/12", "https://172.16.5.5/v1"],
+    ["rfc1918 192.168/16", "https://192.168.0.5/v1"],
+    ["link-local", "https://169.254.10.10/v1"],
+    ["metadata address", "https://169.254.169.254/latest/meta-data"],
+    ["metadata hostname", "https://metadata.google.internal/v1"],
+  ])("blocks a %s target by default without a request", async (_label, baseUrl) => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+
+    await expect(
+      testProviderConnection({ providerId: "p", baseUrl, fetchImpl, env: {} as NodeJS.ProcessEnv })
+    ).rejects.toBeInstanceOf(ProviderEgressError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects a plain http target before any egress check", async () => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+    await expect(
+      testProviderConnection({
+        providerId: "p",
+        baseUrl: "http://93.184.216.34/v1",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("permits an explicit loopback dev endpoint from the operator allowlist", async () => {
+    const { fetchImpl, calls } = captureFetch(async () =>
+      jsonResponse({ data: [{ id: "m1" }] })
+    );
+
+    const result = await testProviderConnection({
+      providerId: "dev",
+      baseUrl: "https://127.0.0.1:8443/v1",
+      fetchImpl,
+      env: {
+        [PROVIDER_TEST_ALLOWLIST_ENV]: "127.0.0.1",
+      } as unknown as NodeJS.ProcessEnv,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      status: 200,
+      models: 1,
+      url: "https://127.0.0.1:8443/v1/models",
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://127.0.0.1:8443/v1/models");
+    expect(calls[0].init.method).toBe("GET");
+    expect((calls[0].init.headers as Record<string, string>).accept).toBe(
+      "application/json"
+    );
+    expect((calls[0].init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+
+  it("refuses redirects so no other host is reached", async () => {
+    const { fetchImpl, calls } = captureFetch(async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://169.254.169.254/latest/meta-data" },
+      })
+    );
+
+    const result = await testProviderConnection({
+      providerId: "p",
+      baseUrl: PUBLIC_BASE,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/redirect/i);
+    expect(result.status).toBeUndefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("requests only the stored base URL plus the derived /models path", async () => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({ data: [] }));
+
+    const result = await testProviderConnection({
+      providerId: "p",
+      baseUrl: "https://93.184.216.34/api/openai/v1/",
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.url).toBe("https://93.184.216.34/api/openai/v1/models");
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://93.184.216.34/api/openai/v1/models",
+    ]);
+  });
+
+  it("bounds a hanging request with the abort timeout", async () => {
+    const fetchImpl = ((_url: string, init: RequestInit = {}) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal as AbortSignal | undefined;
+        const abort = () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        };
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort, { once: true });
+      })) as unknown as typeof fetch;
+
+    const result = await testProviderConnection({
+      providerId: "slow",
+      baseUrl: PUBLIC_BASE,
+      timeoutMs: 1_000,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.timedOut).toBe(true);
+    expect(result.reason).toContain("timed out after 1000ms");
+  });
+
+  it("reports success with status, latency, and model count", async () => {
+    const { fetchImpl } = captureFetch(async () =>
+      jsonResponse({ data: [{ id: "a" }, { id: "b" }] })
+    );
+
+    const result = await testProviderConnection({
+      providerId: "p",
+      baseUrl: PUBLIC_BASE,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(200);
+    expect(result.models).toBe(2);
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(result.url).toBe(`${PUBLIC_BASE}/models`);
+  });
+});
+
+describe("connection-test credential handling", () => {
+  it.each([401, 403])(
+    "returns a secret-safe failure for status %i",
+    async (status) => {
+      const { fetchImpl, calls } = captureFetch(async () =>
+        jsonResponse({ error: "denied" }, status)
+      );
+
+      const result = await testProviderConnection({
+        providerId: "p",
+        baseUrl: PUBLIC_BASE,
+        credentialRef: "${credential:PROVIDER_TEST_KEY}",
+        resolveCredential: async () => "sk-live-SECRET",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.status).toBe(status);
+      expect(result.reason).toContain("rejected");
+      expect(JSON.stringify(result)).not.toContain("sk-live-SECRET");
+      expect((calls[0].init.headers as Record<string, string>).authorization).toBe(
+        "Bearer sk-live-SECRET"
+      );
+    }
+  );
+
+  it("returns a secret-safe failure for a 5xx response", async () => {
+    const { fetchImpl } = captureFetch(async () =>
+      jsonResponse({ error: "boom" }, 500)
+    );
+
+    const result = await testProviderConnection({
+      providerId: "p",
+      baseUrl: PUBLIC_BASE,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe(500);
+    expect(result.reason).toContain("500");
+  });
+
+  it("rejects raw key material as a credential reference", async () => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+
+    await expect(
+      testProviderConnection({
+        providerId: "p",
+        baseUrl: PUBLIC_BASE,
+        credentialRef: "sk-live-raw",
+        resolveCredential: async () => "sk-live-raw",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("fails closed when the credential reference resolves to nothing", async () => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+
+    await expect(
+      testProviderConnection({
+        providerId: "p",
+        baseUrl: PUBLIC_BASE,
+        credentialRef: "${credential:PROVIDER_TEST_KEY}",
+        resolveCredential: async () => "",
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      })
+    ).rejects.toBeInstanceOf(ProviderEgressError);
+    expect(calls).toHaveLength(0);
+  });
+});

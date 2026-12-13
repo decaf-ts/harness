@@ -17,6 +17,11 @@ const config = {
     "^@nestjs/(core|common|platform-express)$":
       "<rootDir>/node_modules/@nestjs/$1",
   },
+  // `--preserve-symlinks` also splits the Decaf metadata core when a workspace
+  // package carries a `node_modules` symlink, so a `@pk()` decorated model and
+  // the repository that reads it land in different `Metadata` stores. Pin the
+  // four metadata packages to the harness copy (see the resolver for detail).
+  resolver: "<rootDir>/jest.decaf-resolver.cjs",
   testEnvironment: "node",
   // Angular client suites import zone.js, which patches Node globals for the
   // rest of the process. Run them last in every worker so a suite that depends

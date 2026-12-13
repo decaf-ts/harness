@@ -6,6 +6,7 @@ import {
   signal,
 } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
+import { SESSION_ACTIVITY_KIND } from "@decaf-ts/ui-decorators/plugin";
 import type {
   FlowPhase,
   FlowStepContribution,
@@ -13,6 +14,7 @@ import type {
   PageContribution,
   PanelContribution,
   PluginContribution,
+  SessionActivityContribution,
   ThemeContribution,
 } from "@decaf-ts/ui-decorators/plugin";
 import type {
@@ -332,6 +334,48 @@ export class ContributionRegistry implements OnDestroy {
     return ordered(sections).map((contribution) =>
       this.resolve(contribution),
     );
+  }
+
+  /**
+   * @description Resolves enabled `session-activity` contributions.
+   * @summary The additive D6/P3-3 kind is an open kind, so its entries live in
+   * the catalog's `byKind` map and in local build-time registrations. A
+   * disabled plugin simply stops publishing its entry, so the result is empty
+   * and the Session panel renders no Activities group; there is no placeholder.
+   * Entries are keyed by `pluginId:id` (a local registration overrides a
+   * catalog entry with the same key) and ordered by `order` then key.
+   * @return {SessionActivityContribution[]} ordered activity contributions.
+   * @method
+   */
+  sessionActivities(): SessionActivityContribution[] {
+    const catalog = this.catalogSignal();
+    const merged = new Map<string, SessionActivityContribution>();
+    const add = (entry: unknown): void => {
+      if (!entry || typeof entry !== "object") return;
+      const contribution = entry as SessionActivityContribution;
+      if (
+        contribution.kind !== SESSION_ACTIVITY_KIND ||
+        typeof contribution.id !== "string"
+      ) {
+        return;
+      }
+      const key = `${contribution.pluginId ?? "local"}:${contribution.id}`;
+      merged.set(key, contribution);
+    };
+    for (const entry of catalog.byKind?.[SESSION_ACTIVITY_KIND] ?? []) {
+      add(entry);
+    }
+    for (const entry of this.localSignal()) {
+      add(entry.contribution);
+    }
+    return [...merged.values()].sort((left, right) => {
+      const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
+      const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
+      if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+      const leftKey = `${left.pluginId ?? "local"}:${left.id}`;
+      const rightKey = `${right.pluginId ?? "local"}:${right.id}`;
+      return leftKey.localeCompare(rightKey);
+    });
   }
 
   /**

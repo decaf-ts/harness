@@ -11,3 +11,5 @@ export * from "./defaults";
 export * from "./errors";
 export * from "./models/memory-entry.model";
 export * from "./models/memory-settings.model";
+export * from "./models/memory-skill-alias.model";
+export * from "./models/memory-skill-version.model";

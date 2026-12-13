@@ -232,6 +232,21 @@ export class SessionsApiService extends Service {
     return this.llm.ready ? this.llm.modelName : undefined;
   }
 
+  /**
+   * @description Run one queued agent turn with a cancellable signal
+   * @summary Registers a per-turn `AbortController` with the session log so a
+   * rewind can abort the source's running work, passes its `signal` to the
+   * agent loop, and releases the controller when the turn settles. A failure
+   * is recorded on the session and logged instead of escaping the queue.
+   * @param {string} sessionId - the session running the turn.
+   * @param {string} content - the user input.
+   * @param {string | undefined} model - the selected model, when resolved.
+   * @param {object} log - the scoped logger.
+   * @param {unknown} ctx - the request context, when present.
+   * @return {Promise<void>} resolves when the turn settles.
+   * @method
+   * @memberOf SessionsApiService
+   */
   private async runTurn(
     sessionId: string,
     content: string,
@@ -239,11 +254,15 @@ export class SessionsApiService extends Service {
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
   ): Promise<void> {
+    // Register the turn's abort controller so a rewind can stop the source's
+    // running work. Cancellation is idempotent and rids the registry on settle.
+    const controller = new AbortController();
+    const release = this.sessions.beginTurn(sessionId, controller);
     try {
       await this.agents.runTurn(
         sessionId,
         content,
-        model ? { model } : {},
+        { ...(model ? { model } : {}), signal: controller.signal },
         ...(ctx ? [ctx as any] : [])
       );
     } catch (error) {
@@ -254,6 +273,8 @@ export class SessionsApiService extends Service {
       );
       this.failures.set(sessionId, failure.message);
       log.error(`Agent turn failed for session "${sessionId}"`, failure);
+    } finally {
+      release();
     }
   }
 }

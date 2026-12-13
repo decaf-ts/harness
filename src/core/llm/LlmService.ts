@@ -165,6 +165,14 @@ export interface LlmRequest {
   topLogprobs?: number;
   includeReasoningContent?: boolean;
   fim?: LlmFimRequest;
+  /**
+   * @description Harness-internal session-routing metadata
+   * @summary Set by `AgentLoopService` on `agent/request` so context handlers
+   * (time context, latest reminder, and similar) can resolve the owning session.
+   * It is routing metadata only and is never serialized to the provider.
+   * @type {string}
+   */
+  sessionId?: string;
   extra?: Record<string, any>;
   /**
    * @description Request/organization scope for credential resolution.
@@ -259,6 +267,7 @@ export interface LlmServiceConfig {
   fimPath?: string;
   responses?: LlmOfflineResponse[];
   credentialResolver?: LlmCredentialResolver;
+  credentialProvider?: string;
 }
 
 /**
@@ -503,6 +512,17 @@ export function findLlmConfig(
   return args.find(isLlmConfigLike) as LlmServiceConfig | undefined;
 }
 
+function resolveReferenceForProvider(
+  resolver: LlmCredentialResolver,
+  value: string,
+  providerId?: string
+): Promise<string> {
+  if (providerId && typeof resolver.resolveForProvider === "function") {
+    return resolver.resolveForProvider(value, providerId);
+  }
+  return resolver.resolve(value);
+}
+
 /**
  * @description Resolve a provider configuration from explicit values and the environment
  * @summary Applies a fixed precedence per field: the explicit configuration,
@@ -560,6 +580,7 @@ export function resolveLlmConfig(
     responses: explicit?.responses,
     credentialResolver:
       explicit?.credentialResolver ?? getDefaultLlmCredentialResolver(),
+    credentialProvider: explicit?.credentialProvider,
   };
 }
 
@@ -1628,7 +1649,11 @@ export abstract class BaseLlmService extends ClientBasedService<
     }
     let resolved: string;
     try {
-      resolved = await resolver.resolve(source);
+      resolved = await resolveReferenceForProvider(
+        resolver,
+        source,
+        config.credentialProvider
+      );
     } catch (error: unknown) {
       if (isUnboundCredential(error)) {
         // Defer to per-request resolution. A multi-tenant binding may be created
@@ -1693,17 +1718,35 @@ export abstract class BaseLlmService extends ClientBasedService<
     }
     let resolved: string;
     try {
+      const providerId = this.config.credentialProvider;
       if (scope) {
-        if (typeof resolver.resolveScoped !== "function") {
+        if (
+          providerId &&
+          typeof resolver.resolveScopedForProvider === "function"
+        ) {
+          resolved = await resolver.resolveScopedForProvider(
+            this.credentialReference,
+            scope,
+            providerId
+          );
+        } else if (typeof resolver.resolveScoped === "function") {
+          resolved = await resolver.resolveScoped(
+            this.credentialReference,
+            scope
+          );
+        } else {
           throw new LlmCredentialError(
             "CREDENTIAL_RESOLVER_MISSING",
             `LLM provider "${this.config.provider}" cannot resolve a request-scoped credential: the resolver has no scoped path`,
             { reference: this.credentialReference }
           );
         }
-        resolved = await resolver.resolveScoped(this.credentialReference, scope);
       } else {
-        resolved = await resolver.resolve(this.credentialReference);
+        resolved = await resolveReferenceForProvider(
+          resolver,
+          this.credentialReference,
+          providerId
+        );
       }
     } catch (error: unknown) {
       if (error instanceof LlmCredentialError) throw error;
@@ -1731,9 +1774,15 @@ export abstract class BaseLlmService extends ClientBasedService<
     const resolver = this.credentialResolver;
     const source = this.credentialReference;
     if (!resolver || !source) return false;
-    const resolved = resolver.refresh
-      ? await resolver.refresh(source)
-      : await resolver.resolve(source);
+    const providerId = this.config.credentialProvider;
+    const resolved =
+      providerId && typeof resolver.refreshForProvider === "function"
+        ? await resolver.refreshForProvider(source, providerId)
+        : resolver.refresh
+          ? await resolver.refresh(source)
+          : providerId && typeof resolver.resolveForProvider === "function"
+            ? await resolver.resolveForProvider(source, providerId)
+            : await resolver.resolve(source);
     if (typeof resolved !== "string" || resolved.trim().length === 0) {
       throw new LlmCredentialError(
         "CREDENTIAL_REFERENCE_UNRESOLVED",

@@ -5,7 +5,13 @@ export * from "./models";
 export {
   WorkspaceRegistry,
   WORKSPACE_REGISTRY_CHANNEL,
+  WORKSPACE_SESSION_ACTIVITY_CHANNEL,
+  WORKSPACE_SESSION_STOP_CHANNEL,
+  WORKSPACE_SESSION_ARCHIVED_CHANNEL,
+  WORKSPACE_SESSION_UNARCHIVING_CHANNEL,
   DEFAULT_WORKSPACE_REGISTRY_CONFIG,
+  type WorkspaceActivityPayload,
+  type WorkspaceSessionRequest,
 } from "./WorkspaceRegistry";
 export { WorkspaceDirectoryPicker } from "./WorkspaceDirectoryPicker";
 export { WorkspaceFiles } from "./WorkspaceFiles";

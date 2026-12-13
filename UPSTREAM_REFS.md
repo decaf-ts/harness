@@ -27,6 +27,15 @@ the harness change that reconciles it (see
 - **Port status:** reference for the entire port — `PARITY.md` §1–§3 record the
   upstream→decaf transformation; `upstream/deepseek/AGENTS.md` states the
   reference-only rule for this tree.
+- **Ported module reference — `packages/util/bwrap`:** the
+  `@deepseek-ai/dsh-util-bwrap` package (`0.3.0-alpha.1`) is pinned by **this
+  repository checkout** at `741a7ae1a55f760398cf93ae3fd9dbd97cb07e90`; it is a
+  package inside `upstream/deepseek`, not a separately vendored repository.
+  Ported → `plugins/sandbox-bwrap/` (`@decaf-ts/harness-sandbox-bwrap`); parity
+  map in `PARITY.md` §2 (P2-5). Its `sandbox-local` runner chain
+  (`bwrap`, `landlock`, `seatbelt`, `windows-acl`) is reference-only — only the
+  `bwrap` runner is ported. This note records the reference only and changes no
+  version.
 
 ### `upstream/plugins/sidebar`
 
@@ -66,15 +75,20 @@ the harness change that reconciles it (see
 - **Pinned commit:** `4f191704406ae1d5b13c9c1edb5f4a1db4bfc92f`
 - **HEAD subject:** chore(skills): 升级 domain-modeling 固定版本 (#113)
   (2026-12-11) — `dsh-pstack@0.6.0-rc.3`
+- **Local checkout state:** the reference-only, git-ignored
+  `upstream/plugins/workflow` working tree is intentionally stale at
+  `0eb27b04fa46efb9bd6503f56ce14743c2d0d736` as of 2026-12-13; it was not
+  modified or re-vendored, and the pinned commit above remains the parity
+  reference (`SAA-4410`).
 - **Port status:** ported → `plugins/workflow/`
   (`@decaf-ts/harness-workflow`); parity map in `PARITY.md` §4.1.
 
 ### `upstream/plugins/terminal`
 
 - **Origin:** https://github.com/ccch1mneyyy/dsh-TUI
-- **Pinned commit:** `1d543e01ff062bc9fee9d041a385bd8d2f99a914`
-- **HEAD subject:** fix(startup): resolve post-merge CI regressions in spinner, skill catalog, scroll anchor, and host setup (#2202)
-  (2026-12-10) — `@deepseek-harness-tui/dsh-tui@0.20.2`
+- **Pinned commit:** `ab1c84876da78f1b40d1022b423884cd11478c32`
+- **HEAD subject:** fix(update): sync declared bundle patch files during global launcher alignment (#2220)
+  (2026-12-13) — `@deepseek-harness-tui/dsh-tui@0.21.1`
 - **Port status:** ported → `plugins/terminal/`
   (`@decaf-ts/harness-terminal`); parity map in `PARITY.md` §4.1.
 
@@ -95,6 +109,64 @@ the harness change that reconciles it (see
   parity map in `PARITY.md` §4.1.
 
 ## Refresh record
+
+### 2026-12-13 — SAA-4410 / SAA-4356 (P3-4 workflow bundled-skill reconciliation)
+
+P3-4 of the DECAF-895 first-wave port (parent `SAA-4356`): reconcile the ported
+`plugins/workflow/skills/` content against the already-pinned upstream
+`4f191704` (`dsh-pstack@0.6.0-rc.3`) and close the bundled-skill parity gap
+recorded in `PARITY.md` §4.1/§7. No backend/shared `src` change.
+
+- `retro` removed from the vendored bundled set — `skills/vendored/retro/**`
+  deleted and its `skills-lock.json` entry dropped, matching upstream change
+  #109 (`refactor!: simplify docs-drift and remove retro`).
+- `domain-modeling` pin moved
+  `64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390` →
+  `de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e` (upstream #113).
+- Every other vendored entry and the mandated `make-bot-ui` /
+  `statechart/scripts/test` drops are unchanged.
+- **Local reference checkout note:** `upstream/plugins/workflow` is a
+  reference-only, git-ignored tree and is intentionally stale at
+  `0eb27b04fa46efb9bd6503f56ce14743c2d0d736`; it was **not** modified or
+  re-vendored. The manifest pin (`4f191704`) remains the parity reference.
+- No `src/**`, package, build, or release input changed; no version bump,
+  publish, tag, branch, PR, or commit.
+
+| Repository | Manifest pin | Local checkout | Upstream version | Skills reconciled |
+|:--|:--|:--|:--|:--|
+| `upstream/plugins/workflow` | `4f191704406ae1d5b13c9c1edb5f4a1db4bfc92f` | `0eb27b04fa46efb9bd6503f56ce14743c2d0d736` (stale, unmodified) | `dsh-pstack@0.6.0-rc.3` | `retro` removed; `domain-modeling` → `de544d8d` |
+
+### 2026-12-13 — SAA-4368 (P3-8 pin-only refresh: terminal, modlens)
+
+P3-8 of the DECAF-895 first-wave port (parent `SAA-4350`, plan revision
+`7fef50e8`): re-resolve the `terminal` and `modlens` reference pins **only** —
+no product change and no version bump. Both remote HEADs were re-resolved with
+`git ls-remote <origin> HEAD` at execution time.
+
+- `upstream/plugins/terminal` moved `1d543e01` (`0.20.2`) → `ab1c8487`
+  (`0.21.1`, 9 commits). Re-vendored as a fresh checkout at the new hash (never
+  edited in place), origin unchanged, and left clean
+  (`git -C upstream/plugins/terminal status --porcelain` empty). The delta is
+  the upstream launcher/update plumbing, the Ink chat/settings UI, the optional
+  timeline and exec-host bundle projections, an i18n sweep, and the upstream
+  kernel move to DSH `0.3.0-rc.1`. The audited ported-capability files
+  (`src/dsh-adapter/approvals.ts`, `src/dsh-adapter/providerGuard.ts`,
+  `src/dsh-adapter/question-wait-notice.ts`) are **unchanged**, so the ported
+  `TerminalQuestionsService` / `TerminalApprovalService` /
+  `TerminalSurfaceService` surface is unaffected — classified **pin-only**, no
+  `plugins/terminal` source change.
+- `upstream/plugins/modlens` re-resolved to `1eb7a85c` (`3.28.1`) — unchanged
+  from the manifest pin. The tree is clean; no re-vendor needed.
+
+| Repository | Manifest pin before | New pin | Upstream version | Ahead | State |
+|:--|:--|:--|:--|:--|:--|
+| `upstream/plugins/terminal` | `1d543e01ff062bc9fee9d041a385bd8d2f99a914` | `ab1c84876da78f1b40d1022b423884cd11478c32` | `@deepseek-harness-tui/dsh-tui@0.21.1` | 9 commits | clean |
+| `upstream/plugins/modlens` | `1eb7a85cc7c38980a0619301e2519062baa8d4b9` | `1eb7a85cc7c38980a0619301e2519062baa8d4b9` (unchanged) | `@liustack/modlens@3.28.1` | 0 | clean |
+
+Both touched trees end modification-free and the pins match the checkouts'
+`rev-parse HEAD`. `PARITY.md` §5 pin note and §7 mirror were updated in the same
+change. No `src/**`, `plugins/**`, package, build, or release input changed; no
+version bump, publish, tag, branch, PR, or commit.
 
 ### 2026-12-11 — SAA-3756 (upstream reference pull + port review)
 

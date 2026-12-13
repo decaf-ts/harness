@@ -117,7 +117,10 @@ src/
   core/        framework-free runtime shared by server and client
     events/    EventBus (five dispatch modes), live observables
     registry/  HarnessRegistry capability locator
-    session/   Session/SessionEvent models, append-only SessionLogService
+    session/   Session/SessionEvent models, append-only SessionLogService,
+               State Map (stateMap.ts), projection publication
+               (projectionRegistry.ts), provider-owned SessionDataService
+               (sessionData.ts), forks, compaction, titles, query, checkpoints
     llm/       BaseLlmService, DeepSeek, Mock, provider selection
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
@@ -149,6 +152,11 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - Durable session events are append-only: the log never updates or deletes an
   event row. Live notifications ride the EventBus; the server republishes
   `session/*` and `agent/*` over SSE.
+- Session state and projections are registered folds over that log. `append`
+  drives registered states and publishes projection changes before the
+  `session/event` dispatch; see `src/core/session/stateMap.ts`,
+  `projectionRegistry.ts`, and `sessionData.ts`, and the invariants in
+  `src/core/AGENTS.md`.
 - Test tree is `tests/unit` / `tests/integration` with `.test.ts` suffixes.
 
 ## Commands

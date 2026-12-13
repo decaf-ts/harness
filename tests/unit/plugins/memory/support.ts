@@ -38,6 +38,8 @@ const MEMORY_SERVICE_KEYS = [
   "harness-memory-snapshots",
   "harness-memory-strategies",
   "harness-memory-views",
+  "harness-memory-skill-ledger",
+  "harness-memory-skill-lifecycle",
   MEMORY_MODEL_SERVICE,
 ] as const;
 
@@ -63,15 +65,27 @@ export function resetMemoryModelService(): void {
   const registry = Injectables.getRegistry() as unknown as {
     cache: Record<symbol, { instance?: unknown }>;
   };
-  const entry = registry.cache[Symbol.for(MEMORY_MODEL_SERVICE)];
-  if (entry) entry.instance = undefined;
+  for (const service of [
+    MEMORY_MODEL_SERVICE,
+    "MemorySkillVersionService",
+    "MemorySkillAliasService",
+  ]) {
+    const entry = registry.cache[Symbol.for(service)];
+    if (entry) entry.instance = undefined;
+  }
   const repositories = (Repository as unknown as {
     _cache: Record<string, unknown>;
   })._cache;
+  const tables = [
+    "harness_memory_entries",
+    "harness_memory_skill_versions",
+    "harness_memory_skill_aliases",
+  ];
   for (const key of Object.keys(repositories)) {
     if (
-      key === "harness_memory_entries" ||
-      key.startsWith("harness_memory_entries_")
+      tables.some(
+        (table) => key === table || key.startsWith(`${table}_`)
+      )
     ) {
       delete repositories[key];
     }

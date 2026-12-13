@@ -29,6 +29,7 @@ import {
   SPAWN_PROVIDER_NAME,
   SUBAGENT_DESCRIPTOR_VERSION,
   type SubagentChildRecord,
+  type SubagentContinueRequest,
   type SubagentDescriptor,
   type SubagentProvider,
   type SubagentRunResult,
@@ -101,6 +102,17 @@ function responseText(response?: LlmResponse): string {
     .join("");
 }
 
+/**
+ * @description Spawns, forks, continues, and controls subagent child sessions
+ * @summary Owns the subagent provider registry and the durable child
+ * descriptors. `spawn` and `fork` create one child session per call with a
+ * depth cap; `continue` resumes an existing continuable child without creating
+ * a duplicate; `cancel` aborts an in-flight child turn. Every turn runs through
+ * `AgentLoopService` and appends the durable `subagent/*` events.
+ * @class SubagentService
+ * @extends Service
+ * @category Subagent
+ */
 @service("harness-subagents")
 export class SubagentService extends Service {
   @service("harness-sessions")
@@ -417,6 +429,182 @@ export class SubagentService extends Service {
         .catch(() => undefined);
       throw new SubagentError(
         `Subagent child "${childSessionId}" failed: ${message}`,
+        "CHILD_FAILED"
+      );
+    } finally {
+      this.active.delete(childSessionId);
+      detach?.();
+    }
+  }
+
+  /**
+   * @description Continue an existing subagent child with another turn
+   * @summary Validates that the target session is a known subagent child whose
+   * provider declares `continuable`, then runs a fresh turn in that same child
+   * session and records `subagent/end` with `continued: true`. It never spawns
+   * or forks a duplicate child. Omitted model/LLM/steps fall back to the child's
+   * recorded model and the service defaults. A child that is already running a
+   * turn fails with `CHILD_BUSY` (HTTP 409); an unknown or non-child session
+   * fails with `INVALID_REQUEST`, and a non-continuable provider with
+   * `UNSUPPORTED_CAPABILITY`.
+   * @param {SubagentContinueRequest} request - the child id, prompt, and turn overrides.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<SubagentRunResult>} the settled child turn result.
+   * @category Subagent
+   */
+  async continue(
+    request: SubagentContinueRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SubagentRunResult> {
+    const { log } = (await this.logCtx(args, "continue", true)).for(
+      this.continue
+    );
+    const childSessionId = nonEmpty(request?.childSessionId);
+    if (!childSessionId) {
+      throw new SubagentError(
+        "A subagent continuation requires a child session id",
+        "INVALID_REQUEST"
+      );
+    }
+    const prompt = nonEmpty(request.prompt);
+    if (!prompt) {
+      throw new SubagentError(
+        "A subagent continuation requires a non-empty prompt",
+        "INVALID_REQUEST"
+      );
+    }
+    let descriptor;
+    try {
+      descriptor = await this.descriptorOf(childSessionId, ...args);
+    } catch {
+      descriptor = undefined;
+    }
+    if (!descriptor) {
+      throw new SubagentError(
+        `Session "${childSessionId}" is not a continuable subagent child`,
+        "INVALID_REQUEST"
+      );
+    }
+    const provider = this.getProvider(descriptor.provider);
+    if (!provider) {
+      throw new SubagentError(
+        `No subagent provider registered for "${descriptor.provider}"`,
+        "NO_PROVIDER"
+      );
+    }
+    if (provider.continuable !== true) {
+      throw new SubagentError(
+        `Subagent provider "${provider.name}" does not declare continuable children`,
+        "UNSUPPORTED_CAPABILITY"
+      );
+    }
+    if (this.active.has(childSessionId)) {
+      throw new SubagentError(
+        `Subagent "${childSessionId}" already has a turn in progress`,
+        "CHILD_BUSY"
+      );
+    }
+
+    let childModel = modelIdOf(request.model);
+    let childExists = false;
+    const controller = new AbortController();
+    const detach = this.linkSignal(request.signal, controller);
+    this.active.set(childSessionId, {
+      controller,
+      parentSessionId: descriptor.parentSessionId,
+      detach,
+    });
+
+    log.info(`Continuing ${provider.name} subagent child`, {
+      childSessionId,
+      parentSessionId: descriptor.parentSessionId,
+      depth: descriptor.depth,
+    });
+
+    try {
+      try {
+        const child = await this.sessionLog.getSession(
+          childSessionId,
+          ...args
+        );
+        childModel = childModel ?? nonEmpty(child.model);
+        childExists = true;
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new SubagentError(
+          `Subagent child "${childSessionId}" does not exist: ${message}`,
+          "INVALID_REQUEST"
+        );
+      }
+
+      const options: AgentTurnOptions = { signal: controller.signal };
+      if (request.model !== undefined) options.model = request.model;
+      else if (childModel) options.model = childModel;
+      if (request.llm) options.llm = request.llm;
+      else if (this.llmRef) options.llm = this.llmRef;
+      const maxSteps = request.maxSteps ?? this.maxStepsRef;
+      if (maxSteps !== undefined) options.maxSteps = maxSteps;
+      if (request.systemPrompt !== undefined) {
+        options.systemPrompt = request.systemPrompt;
+      }
+      if (request.toolNames !== undefined) options.toolNames = request.toolNames;
+
+      const turn = await this.agentLoop.runTurn(
+        childSessionId,
+        prompt,
+        options,
+        ...args
+      );
+      const content = responseText(turn.response);
+      await this.sessionLog
+        .append(
+          childSessionId,
+          SUBAGENT_END_EVENT_TYPE,
+          {
+            finishReason: turn.finishReason,
+            steps: turn.steps,
+            cancelled: turn.cancelled,
+            continued: true,
+          },
+          ...args
+        )
+        .catch(() => undefined);
+      log.info(`Settled continued subagent child "${childSessionId}"`, {
+        finishReason: turn.finishReason,
+        cancelled: turn.cancelled,
+      });
+      return {
+        childSessionId,
+        parentSessionId: descriptor.parentSessionId,
+        provider: provider.name,
+        depth: descriptor.depth,
+        label: descriptor.label,
+        finishReason: turn.finishReason,
+        steps: turn.steps,
+        cancelled: turn.cancelled,
+        content,
+      };
+    } catch (error: unknown) {
+      if (error instanceof SubagentError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (childExists) {
+        await this.sessionLog
+          .append(
+            childSessionId,
+            SUBAGENT_END_EVENT_TYPE,
+            {
+              finishReason: "error",
+              steps: 0,
+              cancelled: controller.signal.aborted,
+              continued: true,
+              error: message,
+            },
+            ...args
+          )
+          .catch(() => undefined);
+      }
+      throw new SubagentError(
+        `Subagent child "${childSessionId}" continuation failed: ${message}`,
         "CHILD_FAILED"
       );
     } finally {

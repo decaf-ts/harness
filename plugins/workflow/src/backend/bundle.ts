@@ -13,6 +13,7 @@ import { WorkflowPreferences } from "../shared/models/workflow-preferences.model
 import { WorkflowPotetoMode } from "../shared/models/workflow-poteto-mode.model";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { WorkflowCatalogueService } from "./services/WorkflowCatalogueService";
+import { WorkflowPotetoCheckpointService } from "./services/WorkflowPotetoCheckpointService";
 import { WorkflowPotetoService } from "./services/WorkflowPotetoService";
 import { WorkflowPreferencesService } from "./services/WorkflowPreferencesService";
 import { WorkflowReasoningService } from "./services/WorkflowReasoningService";
@@ -32,6 +33,7 @@ void WorkflowRoleService;
 void WorkflowCatalogueService;
 void WorkflowSubagentService;
 void WorkflowPotetoService;
+void WorkflowPotetoCheckpointService;
 void WorkflowReadonlyService;
 void WorkflowReasoningService;
 

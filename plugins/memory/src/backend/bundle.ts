@@ -15,10 +15,16 @@ import {
   MEMORY_SNAPSHOT_GUIDANCE,
 } from "../shared/defaults";
 import { MemoryEntry } from "../shared/models/memory-entry.model";
+import { MemorySkillAlias } from "../shared/models/memory-skill-alias.model";
+import { MemorySkillVersion } from "../shared/models/memory-skill-version.model";
 import { createLocalProviderDefinition } from "./providers/local";
+import { MemoryCustomSkillRootProvider } from "./skill/MemoryCustomSkillRootProvider";
 import { MemorySkillProvider } from "./skill/MemorySkillProvider";
+import { MemorySkillController } from "./http/MemorySkillController";
 import { LayeredMemoryService } from "./services/LayeredMemoryService";
 import { MemoryProviderRegistryService } from "./services/MemoryProviderRegistryService";
+import { MemorySkillLedgerService } from "./services/MemorySkillLedgerService";
+import { MemorySkillLifecycleService } from "./services/MemorySkillLifecycleService";
 import { MemorySnapshotService } from "./services/MemorySnapshotService";
 import { MemoryStrategyService } from "./services/MemoryStrategyService";
 import { MemoryViewService } from "./services/MemoryViewService";
@@ -27,6 +33,8 @@ import { MemoryViewRouteTool } from "./tools/view-route.tool";
 
 void LayeredMemoryService;
 void MemoryProviderRegistryService;
+void MemorySkillLedgerService;
+void MemorySkillLifecycleService;
 void MemorySnapshotService;
 void MemoryStrategyService;
 void MemoryViewService;
@@ -64,7 +72,7 @@ const VIEW_SECTION = "mnemon:view";
 
 /**
  * @description Join non-empty prompt sections into a system prompt
- * @param {MemoryPromptAssembly["sections"]} sections - sections to join.
+ * @param {Object} sections - sections to join.
  * @returns {string} the joined system prompt.
  */
 function renderSections(
@@ -81,7 +89,7 @@ function renderSections(
  * @summary Strips previous memory sections so a re-run of `agent/pre-step` in the
  * same turn cannot duplicate strategy, snapshot, or View text.
  * @param {MemoryPromptAssembly} assembly - incoming assembly.
- * @returns {MemoryPromptAssembly["sections"]} sections without memory-owned entries.
+ * @returns {Object} sections without memory-owned entries.
  */
 function withoutMemorySections(
   assembly: MemoryPromptAssembly
@@ -140,6 +148,10 @@ export const memoryBundle: MemoryHarnessBundle = {
     );
 
     ctx.effect(ctx.registerModel(MemoryEntry));
+    if (config.skills.enabled) {
+      ctx.effect(ctx.registerModel(MemorySkillVersion));
+      ctx.effect(ctx.registerModel(MemorySkillAlias));
+    }
     ctx.effect(
       providers.registerProvider(createLocalProviderDefinition(memory))
     );
@@ -313,6 +325,26 @@ export const memoryBundle: MemoryHarnessBundle = {
           ctx.context
         )
       );
+      const customRoot = (config.skills.customRoot ?? "").trim();
+      if (customRoot !== "") {
+        try {
+          ctx.effect(
+            ctx.skills.registerProvider(
+              new MemoryCustomSkillRootProvider({ root: customRoot }),
+              ctx.context
+            )
+          );
+        } catch (error: unknown) {
+          log.warn(
+            `The memory custom skill root is unavailable; continuing without it: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      }
+      if (ctx.registerController) {
+        ctx.effect(ctx.registerController(MemorySkillController));
+      }
     }
 
     log.info("Registered memory harness bundle", {

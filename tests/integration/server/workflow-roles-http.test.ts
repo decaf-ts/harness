@@ -301,6 +301,12 @@ describe("harness server integration: workflow roles service, HTTP surface and p
     expect(readBack.status).toBe(200);
     expect(readBack.body).toEqual({
       potetoDefault: true,
+      restrictSubagentModels: false,
+      checkpoint: {
+        contextPercent: 50,
+        triggerTurns: 10,
+        repeatTurns: 10,
+      },
       updatedAt: expect.any(Number),
     });
     expect(cleared.status).toBe(200);
@@ -323,6 +329,12 @@ describe("harness server integration: workflow roles service, HTTP surface and p
     expect(readBack.status).toBe(200);
     expect(readBack.body).toEqual({
       potetoDefault: true,
+      restrictSubagentModels: false,
+      checkpoint: {
+        contextPercent: 50,
+        triggerTurns: 10,
+        repeatTurns: 10,
+      },
       updatedAt: expect.any(Number),
     });
     expect(clearedSnapshot.budget).toBeUndefined();

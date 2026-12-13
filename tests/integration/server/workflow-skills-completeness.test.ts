@@ -40,9 +40,9 @@ const BUNDLED_TREES = [
  * fail this suite, so the expected count cannot be derived only from the
  * filesystem (which would shrink together with the catalog).
  */
-const BUNDLED_SKILL_COUNT = 69;
+const BUNDLED_SKILL_COUNT = 68;
 
-const REMOVED_SKILLS = ["make-bot-ui", "agent-browser"] as const;
+const REMOVED_SKILLS = ["make-bot-ui", "agent-browser", "retro"] as const;
 
 const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -121,7 +121,7 @@ describe("harness server integration: workflow skill catalog completeness", () =
   });
 
   void itReportsOnFailure(
-    "STEP 1 - the catalog is exactly the 69 workflow bundled SKILL.md entries and the removed skills stay gone",
+    "STEP 1 - the catalog is exactly the 68 workflow bundled SKILL.md entries and the removed skills stay gone",
     async () => {
       const report = newReport();
       const skills = await libService<{

@@ -11,7 +11,6 @@ import {
   assertDescendant,
   collectDescendants,
   requireString,
-  responseText,
   type SubagentToolDependencies,
 } from "./subagent.shared";
 
@@ -275,18 +274,17 @@ export class SubagentMessageTool extends Tool {
       );
     }
 
-    const turn = await agents.runTurn(
-      targetSessionId,
-      message,
+    const turn = await subagents.continue(
       {
+        childSessionId: targetSessionId,
+        prompt: message,
         ...(context?.signal ? { signal: context.signal } : {}),
         ...(llm ? { llm } : {}),
       },
       ...ctxArgs
     );
-    const content = responseText(turn.response);
     return {
-      content: content || "(the child produced no text)",
+      content: turn.content || "(the child produced no text)",
       meta: {
         childSessionId: targetSessionId,
         finishReason: turn.finishReason,

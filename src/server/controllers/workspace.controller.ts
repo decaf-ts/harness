@@ -77,6 +77,19 @@ export class WorkspaceController {
   }
 
   /**
+   * @description Read the current bounded session-indexing status
+   * @summary `GET /workspaces/index` returns {@link WorkspaceIndexStatus}:
+   * the effective `indexConcurrency`/`indexLimit`, and the `indexed`,
+   * `pending`, `inFlight`, `complete` counts of the current or last run. A
+   * server booted without a session store reports zero counts.
+   * @return {Promise<object>} the live `WorkspaceIndexStatus`.
+   */
+  @Get("index")
+  indexStatus() {
+    return this.workspaces.indexStatus();
+  }
+
+  /**
    * @description SSE stream: emits the baseline, then live registry follow frames.
    */
   @Sse("stream")
@@ -136,11 +149,24 @@ export class WorkspaceController {
   }
 
   /**
-   * @description Archive a session in the workspace registry.
+   * @description Archive a session in the workspace registry
+   * @summary `POST /workspaces/sessions/:sessionId/archive` accepts an optional
+   * `{ "stopActivity": true }` body. Without it a session that a provider
+   * reports active is refused with a 409 `WORKSPACE_SESSION_ACTIVE`; with it the
+   * archive is written and the providers are then asked to stop the session's
+   * running work.
+   * @param {string} sessionId - the session to archive.
+   * @param {object} [body] - optional archive choices; `stopActivity` requests
+   * stopping the session's running work.
    */
   @Post("sessions/:sessionId/archive")
-  archiveSession(@Param("sessionId") sessionId: string) {
-    return this.workspaces.archiveSession(sessionId);
+  archiveSession(
+    @Param("sessionId") sessionId: string,
+    @Body() body: { stopActivity?: boolean } = {}
+  ) {
+    return this.workspaces.archiveSession(sessionId, {
+      stopActivity: body?.stopActivity === true,
+    });
   }
 
   /**
@@ -165,6 +191,60 @@ export class WorkspaceController {
   @Post("sessions/:sessionId/unpin")
   unpinSession(@Param("sessionId") sessionId: string) {
     return this.workspaces.unpinSession(sessionId);
+  }
+
+  /**
+   * @description Read one workspace's activity descriptor
+   * @summary `GET /workspaces/:id/activity` returns the active sessions, the
+   * archived sessions of the workspace, and the bounded-index status; 404 when
+   * the workspace is unknown.
+   * @param {string} id - the workspace id.
+   */
+  @Get(":id/activity")
+  async activity(@Param("id") id: string) {
+    const activity = await this.workspaces.activity(id);
+    if (!activity) {
+      throw new HarnessError(
+        `Workspace "${id}" was not found`,
+        "NotFoundError",
+        404
+      );
+    }
+    return activity;
+  }
+
+  /**
+   * @description Run one bounded indexing pass over a workspace's sessions
+   * @summary `POST /workspaces/:id/index` resolves the workspace's sessions
+   * through the session store, capped at `indexLimit` with at most
+   * `indexConcurrency` resolutions in flight, and returns the settled
+   * {@link WorkspaceIndexStatus}.
+   * @param {string} id - the workspace to index.
+   */
+  @Post(":id/index")
+  indexWorkspace(@Param("id") id: string) {
+    return this.workspaces.indexWorkspace(id);
+  }
+
+  /**
+   * @description Archive every unarchived session of a workspace
+   * @summary `POST /workspaces/:id/sessions/archive` archives all candidates in
+   * one durable write and returns {@link WorkspaceArchiveAllValue}; it writes
+   * nothing and answers 409 when any candidate is active, and 404 when the
+   * workspace is unknown.
+   * @param {string} id - the workspace whose sessions to archive.
+   */
+  @Post(":id/sessions/archive")
+  async archiveAllSessions(@Param("id") id: string) {
+    const value = await this.workspaces.archiveAllSessions(id);
+    if (!value) {
+      throw new HarnessError(
+        `Workspace "${id}" was not found`,
+        "NotFoundError",
+        404
+      );
+    }
+    return value;
   }
 
   /**

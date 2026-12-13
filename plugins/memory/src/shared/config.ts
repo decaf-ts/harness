@@ -87,6 +87,10 @@ export interface MemoryEnvironmentShape {
     skills: {
       /** Register the memory-backed skill provider. */
       enabled: boolean;
+      /** Allow the memory-backed skill evolution surface (rename/merge). */
+      evolution: boolean;
+      /** Optional filesystem root exposed as the custom skill layer. */
+      customRoot: string;
     };
   };
 }
@@ -145,6 +149,8 @@ export const MemoryEnvironment = Environment.accumulate<MemoryEnvironmentShape>(
     },
     skills: {
       enabled: true,
+      evolution: true,
+      customRoot: "",
     },
   },
 });

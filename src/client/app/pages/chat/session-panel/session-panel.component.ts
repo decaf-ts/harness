@@ -11,6 +11,12 @@ import {
 import { Logging } from "@decaf-ts/logging";
 import { AgentTranslateFallbackPipe } from "@decaf-ts/for-angular/agent";
 import type { DswSessionStatus } from "@decaf-ts/for-angular/agent";
+import {
+  HarnessSessionActivitiesComponent,
+  projectSessionActivitySections,
+  type HarnessSessionActivitySection,
+} from "@decaf-ts/for-angular/harness-ui";
+import { ContributionRegistry } from "../../../plugins/contribution-registry";
 import { SessionStatsFold } from "../../../../../core/session/projections";
 import type { SessionStatsProjection } from "../../../../../core/session/projections";
 import {
@@ -60,11 +66,16 @@ let sessionPanelSequence = 0;
   selector: "ngx-harness-session-panel",
   templateUrl: "./session-panel.component.html",
   styleUrls: ["./session-panel.component.scss"],
-  imports: [AgentTranslateFallbackPipe, HarnessTrajectoryComponent],
+  imports: [
+    AgentTranslateFallbackPipe,
+    HarnessSessionActivitiesComponent,
+    HarnessTrajectoryComponent,
+  ],
   standalone: true,
 })
 export class HarnessSessionPanelComponent {
   private readonly api = inject(HarnessApiClient);
+  private readonly contributions = inject(ContributionRegistry);
   private readonly log = Logging.for("HarnessSessionPanel");
 
   /** Session whose log is projected; no stream is opened while null. */
@@ -87,6 +98,8 @@ export class HarnessSessionPanelComponent {
   readonly loading = signal(false);
   /** Last stream error message, when the stream failed. */
   readonly error = signal<string | null>(null);
+  /** Enabled `session-activity` sections projected for this session. */
+  readonly activitySections = signal<HarnessSessionActivitySection[]>([]);
 
   private fold: SessionStatsFold | null = null;
   private seen = new Set<number>();
@@ -132,6 +145,15 @@ export class HarnessSessionPanelComponent {
   });
 
   constructor() {
+    effect(() => {
+      this.activitySections.set(
+        projectSessionActivitySections(
+          this.contributions.sessionActivities(),
+          this.sessionId() ?? undefined,
+        ),
+      );
+    });
+
     effect((onCleanup) => {
       const sessionId = this.sessionId();
       if (!sessionId) {

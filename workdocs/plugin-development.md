@@ -289,6 +289,7 @@ method through `ctx.effect(...)`.
 | Themes | Register a `ThemeContribution` as data (`@theme` for compatibility, or `ctx.registerTheme`); the visuals live in CSS (see [Theming](#theming-data--css)). |
 | Locales | `@locale` decorator or `ctx.registerLocaleNamespace`. |
 | Services | decaf `@service("key")` on the class, or `ctx.registerService(key, value)`. |
+| Message actions | Register a `message-action` contribution (`MESSAGE_ACTION_KIND`) with `messageActionKindDefinition()`; the host renders it in the per-message overflow menu and emits the selected action. See [`user-guide/rewind.md`](./user-guide/rewind.md#message-action-contribution-contract-plugin-authors). |
 | Assets | Resolve `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` references through `PluginAssetResolver`. |
 
 ## Theming: data + CSS

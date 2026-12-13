@@ -20,6 +20,7 @@ import {
   AgentChatComponent,
   ChatAttachmentInputComponent,
   ChatSlashCommandsComponent,
+  type AgentChatMessageActionEvent,
   type AgentChatSlashCommand,
 } from "@decaf-ts/for-angular/agent";
 import {
@@ -32,11 +33,19 @@ import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal
 import {
   HarnessDecisionsComponent,
   HarnessPlanTableComponent,
+  HarnessRecoveryCardComponent,
+  HarnessRewindConfirmComponent,
   type HarnessDecision,
   type HarnessPlanStep,
 } from "@decaf-ts/for-angular/harness-ui";
+import {
+  MESSAGE_ACTION_KIND,
+  type MessageActionContribution,
+} from "@decaf-ts/ui-decorators/plugin";
+import { HarnessError } from "../../../../core/errors";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { CostTotals } from "../../services/harness-api.client";
+import { HarnessRecoveryService } from "../../services/harness-recovery.service";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
 import { planStepsFromEvents } from "./chat-plan";
@@ -118,6 +127,14 @@ interface ChatCommandResult {
   at: number;
 }
 
+/** A retract confirmation the page is currently asking the user to accept. */
+interface PendingRewind {
+  /** Id of the message being retracted in the current transcript. */
+  messageId: string;
+  /** Short preview of the retracted message text. */
+  preview: string;
+}
+
 /**
  * @description Conversation route of the harness client
  * @summary Composes the session header, the for-angular agent chat, and the
@@ -148,6 +165,8 @@ interface ChatCommandResult {
     HarnessDeliverableListComponent,
     HarnessDecisionsComponent,
     HarnessPlanTableComponent,
+    HarnessRecoveryCardComponent,
+    HarnessRewindConfirmComponent,
     CurrencyPipe,
   ],
   standalone: true,
@@ -157,6 +176,14 @@ export class ChatPage implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(HarnessApiClient);
   private readonly log = Logging.for("HarnessChatPage");
+  /**
+   * @description Shared session auto-resume state
+   * @summary Backs the inline recovery card. The same root service powers the
+   * sidebar **Recoverable** group, so the card and the group share one fetch and
+   * one live stream, and a disabled `session-auto-resume` plugin yields no card.
+   * @type {HarnessRecoveryService}
+   */
+  readonly recovery = inject(HarnessRecoveryService);
 
   /**
    * @description Current session identifier
@@ -266,6 +293,58 @@ export class ChatPage implements OnInit {
    * @type {Signal<CostTotals | null>}
    */
   readonly sessionCost = signal<CostTotals | null>(null);
+
+  /**
+   * @description Whether the `rewind` plugin is enabled
+   * @summary Resolved from the plugin catalog once on load. `false` while the
+   * probe runs, when the plugin is disabled or uninstalled, and when the probe
+   * fails. The per-message retract action is absent whenever this is `false`,
+   * so a disabled plugin leaves no ghost action.
+   * @type {Signal<boolean>}
+   */
+  readonly rewindEnabled = signal<boolean>(false);
+
+  /**
+   * @description Retract action contributed to the chat message action bar
+   * @summary Empty while the rewind plugin is disabled. When enabled, the
+   * additive `message-action` contribution targets user messages and opens the
+   * confirmation dialog before the page calls the rewind route.
+   * @type {Signal<MessageActionContribution[]>}
+   */
+  readonly retractMessageActions = computed<MessageActionContribution[]>(() =>
+    this.rewindEnabled()
+      ? [
+          {
+            kind: MESSAGE_ACTION_KIND,
+            id: "rewind",
+            order: 900,
+            title: "rewind.action",
+            label: "Retract this message",
+            description:
+              "Forks the conversation before this message and archives the source session",
+            data: {
+              action: "retract",
+              roles: ["user"],
+              icon: "refresh",
+              destructive: true,
+              confirm: {
+                title: "rewind.confirm.title",
+                body: "rewind.confirm.body",
+              },
+            },
+          },
+        ]
+      : [],
+  );
+
+  /** Pending retract confirmation, or `null` when the dialog is closed. */
+  readonly pendingRewind = signal<PendingRewind | null>(null);
+
+  /** Whether a rewind request is in flight. */
+  readonly rewindBusy = signal<boolean>(false);
+
+  /** Last rewind error text, or `null`. */
+  readonly rewindError = signal<string | null>(null);
 
   /**
    * @description Slash-command catalog offered by the composer palette
@@ -406,8 +485,10 @@ export class ChatPage implements OnInit {
       }
     });
     void this.detectFilesSurface();
+    void this.detectRewindPlugin();
     void this.loadSkills();
     void this.loadCommands();
+    void this.recovery.ensureStarted();
   }
 
   /**
@@ -456,6 +537,19 @@ export class ChatPage implements OnInit {
    */
   stop(): void {
     void this.chat()?.cancel();
+  }
+
+  /**
+   * @description Handle a contributed message action from the chat action bar
+   * @summary Only the rewind plugin's `retract` action is wired on the chat
+   * page; unknown actions are ignored so a future contributor never triggers an
+   * accidental navigation.
+   * @param {AgentChatMessageActionEvent} event - the selected action.
+   * @returns {void}
+   * @method
+   */
+  onChatMessageAction(event: AgentChatMessageActionEvent): void {
+    this.requestRewind(event);
   }
 
   /**
@@ -741,6 +835,108 @@ export class ChatPage implements OnInit {
     } catch {
       this.filesSurface.set(false);
     }
+  }
+
+  /**
+   * Resolve whether the rewind plugin is enabled so the retract action is only
+   * contributed while its route exists. `isPluginEnabled` already resolves
+   * `false` on a failed probe, which keeps the action absent on error.
+   */
+  private async detectRewindPlugin(): Promise<void> {
+    this.rewindEnabled.set(await this.api.isPluginEnabled("rewind"));
+  }
+
+  /** Open the retract confirmation for a selected message action. */
+  private requestRewind(event: AgentChatMessageActionEvent): void {
+    if (event.actionId !== "rewind") return;
+    const message = (this.chat()?.messages() ?? []).find(
+      (candidate) => candidate.id === event.messageId,
+    );
+    const text = (message?.content ?? "").trim().replace(/\s+/g, " ");
+    this.rewindError.set(null);
+    this.pendingRewind.set({
+      messageId: event.messageId,
+      preview: text.length > 200 ? `${text.slice(0, 197)}...` : text,
+    });
+  }
+
+  /** Close the retract confirmation without calling the rewind route. */
+  cancelRewind(): void {
+    if (this.rewindBusy()) return;
+    this.pendingRewind.set(null);
+    this.rewindError.set(null);
+  }
+
+  /**
+   * Confirm a retract: stop a running turn, resolve the durable user-message id,
+   * call `POST /sessions/:id/rewind`, and open the resulting child session.
+   */
+  async confirmRewind(): Promise<void> {
+    const pending = this.pendingRewind();
+    const sessionId = this.sessionId();
+    if (!pending || !sessionId || this.rewindBusy()) return;
+    this.rewindBusy.set(true);
+    this.rewindError.set(null);
+    try {
+      const chat = this.chat();
+      if (chat?.running()) await chat.cancel();
+      const retractedUserMessageId = await this.resolveRetractedUserMessageId(
+        sessionId,
+        pending.messageId,
+      );
+      const result = await this.api.rewindSession(sessionId, {
+        retractedUserMessageId,
+      });
+      if (!result.childSessionId) {
+        throw new HarnessError(
+          "The rewind response did not include a child session id",
+          "RewindError",
+          502,
+        );
+      }
+      this.pendingRewind.set(null);
+      await this.router.navigate(["/chat", result.childSessionId]);
+    } catch (error) {
+      this.rewindError.set(asError(error).message);
+    } finally {
+      this.rewindBusy.set(false);
+    }
+  }
+
+  /**
+   * Resolve the durable `user/message` payload id the rewind route expects.
+   * @summary Live SDK messages carry a client id that is not the durable event
+   * id, so map the retracted message by its ordinal among transcript user
+   * messages to the same ordinal in the durable log. Restored transcripts
+   * already carry `event.id`; both paths converge on the payload id the fork
+   * primitive matches.
+   */
+  private async resolveRetractedUserMessageId(
+    sessionId: string,
+    messageId: string,
+  ): Promise<string> {
+    const events = await this.api.history(sessionId);
+    const userEvents = events.filter((event) => event.type === "user/message");
+    const transcriptUsers = (this.chat()?.messages() ?? []).filter(
+      (message) => message.role === "user",
+    );
+    const index = transcriptUsers.findIndex(
+      (message) => message.id === messageId,
+    );
+    const event = index >= 0 ? userEvents[index] : undefined;
+    const payloadId = event?.payload?.["id"];
+    if (typeof payloadId === "string" && payloadId.length > 0) return payloadId;
+    if (event) return event.id;
+    const matched = userEvents.find(
+      (candidate) =>
+        candidate.payload?.["id"] === messageId ||
+        candidate.id === messageId,
+    );
+    if (matched) {
+      const id = matched.payload?.["id"];
+      return typeof id === "string" && id.length > 0 ? id : matched.id;
+    }
+    return messageId;
   }
 
   private async createSession(): Promise<void> {

@@ -49,19 +49,10 @@
       "via": "."
     },
     "domain-modeling": {
-      "commit": "64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390",
+      "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
       "computedHash": "0309daaa3e5520b6a1d9c8496bb20284c478748148910730294311ee5690e364",
-      "ref": "64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390",
+      "ref": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github",
-      "via": "."
-    },
-    "retro": {
-      "commit": "64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390",
-      "computedHash": "b8a9784599cae6ee8fcb214ae02ed857a1b36503ea1bc82bbe9fd8c149a87aaf",
-      "ref": "64dedfb8f9e7fa11ecdac4d0a3d11f26feabb390",
-      "skillPath": "skills/engineering/retro/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github",
       "via": "."

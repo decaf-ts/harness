@@ -111,8 +111,13 @@ import {
 import { HarnessError } from "../../core/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
+import { TurnTrackingService } from "../../core/session/turnTracking";
 import type { HarnessBundle, BundleContext } from "../types";
 import { resolveHarnessSourceRoot } from "./source";
+
+// Registered here so the service key is available to plugins that recover
+// interrupted turns without importing harness internals.
+void TurnTrackingService;
 
 /**
  * @description Workspace root the built-in tools are confined to
@@ -188,6 +193,31 @@ function workspaceRootsFromEnv(): string[] {
     indexed.push(value);
   }
   return indexed;
+}
+
+/**
+ * @description Read one bounded-index boot setting from the environment
+ * @summary `HARNESS__WORKSPACES__INDEX_CONCURRENCY` and
+ * `HARNESS__WORKSPACES__INDEX_LIMIT` must each be a positive integer. An unset
+ * or empty variable leaves the registry default in place; any other value makes
+ * boot fail with a `ConfigurationError` (400) instead of silently clamping.
+ * @param {string} name - the environment variable name.
+ * @return {number | undefined} the parsed value, or `undefined` when unset.
+ * @function workspaceIndexSetting
+ * @category Plugins
+ */
+function workspaceIndexSetting(name: string): number | undefined {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim().length === 0) return undefined;
+  const value = Number(raw.trim());
+  if (!Number.isInteger(value) || value < 1) {
+    throw new HarnessError(
+      `Invalid ${name} "${raw}"; expected a positive integer`,
+      "ConfigurationError",
+      400
+    );
+  }
+  return value;
 }
 
 function resolveWorkspaceAllowedRoots(workspaceRoot: string): string[] {
@@ -721,11 +751,19 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const workspaces = Service.get<WorkspaceRegistry>(
       "harness-workspace-registry"
     );
+    const indexConcurrency = workspaceIndexSetting(
+      "HARNESS__WORKSPACES__INDEX_CONCURRENCY"
+    );
+    const indexLimit = workspaceIndexSetting(
+      "HARNESS__WORKSPACES__INDEX_LIMIT"
+    );
     await workspaces.initialize(
       { bus: ctx.bus, sessions: ctx.sessions },
       {
         alias: ctx.sessions.adapterAlias,
         allowedRoots: resolveWorkspaceAllowedRoots(workspaceRoot),
+        ...(indexConcurrency === undefined ? {} : { indexConcurrency }),
+        ...(indexLimit === undefined ? {} : { indexLimit }),
       },
       ctx.context
     );

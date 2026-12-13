@@ -101,22 +101,42 @@ is dropped (§3).
 | `client/connection`, `client/store` | `src/client/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12). Reopening a session loads the transcript from the durable log (`harness-session-transcript.ts`), re-reading it while a turn is unfinished |
 | `ui-theme` dsw design system | `src/client/theme/` — copied `--dsw-*` token SCSS; `ThemeService` applies `body[data-ds-dark-theme]`, `html` `color-scheme`, `data-ds-theme-source`, and a presenter-owned `meta[name="theme-color"]` for the core palette, plus plugin theme stylesheets | Copy, never import (plan §0.10/§5.1); runtime color-scheme selection matches upstream `ThemePresenter` (`ui-layout/src/client/theme-presenter.ts`), and plugin `@theme` stylesheets are loaded as `<link data-plugin data-theme>` by the engine (plan §10.1) |
 | `context/*` request contexts (agent-instructions, file-reference, time-context, …) | `src/core/context/` — `instructions.ts`, `file-references.ts`, `time-context.ts`, `prompt-snapshot.ts`, `precedence.ts`, `wiring.ts` | Context loaders feed `SystemPromptService` sections with a fixed precedence; `telemetry`-only contexts remain dropped |
+| `context/latest-reminder` (`@deepseek-ai/dsh-latest-reminder`) | `src/core/context/latest-reminder.ts` — `LatestReminderService`, `registerLatestReminderEventType`; wired by `registerContextLoaders` (`wiring.ts`) on the dedicated `agent/request-context` channel (dispatched after `agent/request`, so a `waterfall` `agent/request` handler coexists) | Opt-in durable reminder line for the newest user message: date, weekday, platform and language, appended once per `(session, message)` as a `context/latest-reminder` system-role event and re-projected into the request as a `system`-role message. Language from `HARNESS__LATEST_REMINDER__LANGUAGE` or the `latestReminder` wiring options; zone/platform overridable; idempotent across restarts by hydrating recorded ids from history |
 | `workspace/workspace` | `src/core/workspace/` — `WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`; `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspace registry + bounded file browse/pick surface; per-session working directory also lives in `src/core/session/working-directory.ts` |
 | `interaction/tool-ask-user` | `src/core/interaction/` — `InteractionService`, `PermissionPresetService`, `tools.ts` | Ask-user/permission interactions are a core service plus the tool guard `ask` mode (plan §3.6/§3.8) |
 | `plan/plan-mode`, `goal`, `schedule`, `preset` | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Ported in Phases 4.4–4.7: logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, and the per-agent preset registry |
-| `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | `src/core/session/` — `SessionQueryService.ts`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts` | Session title/query/projection/stats, semantic checkpoints and the durable working-directory event are ported; `session-telemetry(-otel)` and `session-turn-outline` remain dropped |
+| `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | `src/core/session/` — `SessionQueryService.ts`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts` | Session title/query/projection/stats, semantic checkpoints and the durable working-directory event are ported; the projection/State-Map seam is `stateMap.ts` + `projectionRegistry.ts` + `sessionData.ts` (§2.1); `session-telemetry(-otel)` and `session-turn-outline` remain dropped |
+| `core/session-data`, `session/session-projection`, `session/session-projection-cache`, `session/session-data-persisted` | `src/core/session/stateMap.ts`, `projectionRegistry.ts`, `sessionData.ts`; `SessionLogService.sessionData` | Decaf-native State Map, projection drive/publication, and provider-owned session data seam; no line-for-line port (§2.1) |
+| `session/fork`, `session/rewind` (retract the last user message and fork the completed work before it) | `src/core/session/fork.ts` — `findRewindBoundary`, `SESSION_END_SEED_EVENT`, `SESSION_REWIND_EVENT`; `SessionLogService.forkSession`/`forkBeforeMessage`; `plugins/rewind` (`@decaf-ts/harness-rewind`) — `POST /sessions/:id/rewind` | Inclusive completed-turn fork: the child copies the prefix, records `parentSessionId`/`origin`/`inheritedEventCount`, and gets a `session/end-seed` boundary; the source stays readable, is archived, and records `session/rewind`. The plugin is idempotent per `(session, retracted message)`, cancels running source turns, and is absent when disabled |
 | `attachment/*` (attachment service/store/normalize/projection) | `src/core/attachment/` — `AttachmentService` (`harness-attachments`), `AttachmentStore`, `normalize.ts`, `projection.ts`; `src/server/controllers/attachments.controller.ts` | Durable content-addressed attachments, upload route, image normalization and request projection (Phase 5.1) |
 | `deliverables` (`present` tool + workspace-change ledger) | `src/core/deliverables/` — `DeliverableService`, `ledger.ts`, `normalize.ts`, `projection.ts` | `present` tool, Deliverable model and workspace-change ledger (Phase 5.2) |
 | `document` (`office-kit`, `tool-document`, `skill-office`) | `plugins/office` (`@decaf-ts/harness-office`) | Three model-facing Office tools (`office_render`/`office_convert`/`office_recalculate`) over a sandboxed external engine; upstream native bindings replaced by a pluggable sandbox runner (Phase 5.3) |
 | `storage`, `spill` | `src/core/attachment/AttachmentStore.ts`, `src/core/tools/SpillStore.ts`, `src/core/tools/SpillPolicy.ts` | Content-addressed storage plus the token-budgeted spill store/retrieval policy |
 | `sandbox`, `subprocess`, `jobs` | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts` + `src/server/controllers/jobs.controller.ts` | Sandbox seam/policy, managed subprocess seam, and the background-job registry with HTTP observation (Phases 2.1–2.10) |
+| `util/bwrap` + the `sandbox-local` runner chain (`SANDBOX_RUNNERS`: `bwrap`, `landlock`, `seatbelt`, `windows-acl`) | `plugins/sandbox-bwrap` (`@decaf-ts/harness-sandbox-bwrap`) — `BwrapSandboxProvider`, `bwrapProfileArgs`/`bwrapRunnerArgv`, denial/failure classification; core `SandboxPolicyService.registerProvider(...)` seam (`src/core/tools/SandboxPolicy.ts`) | P2-5 port of the Bubblewrap runner only. The plugin registers one `bwrap` provider through the reversible `registerProvider` seam and is **disabled by default** (allowlist activation); `landlock`/`seatbelt`/`windows-acl` are not ported. Profile construction mirrors upstream `util/bwrap` (read-only host root, fresh `/dev`, private PID `/proc`, `--die-with-parent`; `workspace-write` adds tmpfs `/tmp` plus writable binds). With the plugin disabled or absent the core policy stays **logical-only** (`loadLogicalOnlySandboxProvider`, `enforcement: partial`) and never claims OS enforcement. The runner confines the filesystem only — it is not a network sandbox |
 | `mcp`, `lsp` | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts` | MCP tool bridge and the LSP navigation tool (Phase 3.5/3.6) |
 | `subagent`, `team` | `src/core/subagent/`, `src/core/team/` | Subagent service (spawn/fork, depth caps) and the agent-team task DAG (Phases 3.1–3.3) |
+| `subagent-continuable-provider` (continuable child mode + continue-a-child) | `src/core/subagent/` — `SubagentProvider.continuable`, `SubagentService.continue(...)`, `SubagentContinueRequest`, `SubagentErrorCode.CHILD_BUSY` | Continues an existing child session in place with another turn instead of spawning a duplicate: validates the target is a child of a `continuable` provider (`spawn`/`fork` both declare it), reuses the recorded child model, appends `subagent/end` with `continued: true`, and rejects a busy child with `CHILD_BUSY` (HTTP 409) and a non-continuable provider with `UNSUPPORTED_CAPABILITY` |
 | `compaction` | `src/core/session/CompactionService.ts`, `src/core/session/BasicCompactionService.ts`; `src/core/llm/TokenMeterService.ts` | Token meter, compaction contract and basic summarizer, LLM retry (Phases 1.1–1.5) |
 | `credentials` | `src/core/credentials/` — `CredentialReference`, `types.ts`; `src/server/auth/remote-method.guard.ts` | Credential references plus the remote-method authorization guard; `identity`/`account` and `telemetry` remain dropped |
 | `acp`, `sdk` | `src/acp/` (`protocol/server/client`), `src/sdk/` (`protocol/server/client`) | ACP bridge and the public SDK surface (Phases 5.4+) |
+| `bundle/sdk-preset` (`packages/bundle/sdk-preset`, Web preset roster copied for the SDK) | `src/core/preset/builtins.ts` (`WEB_PRESETS`, `WEB_PRESET_IDS`) + `src/sdk/server.ts` (`HarnessSdkPresetRuntime`, `composeAgentPreset`) | The SDK profile registers the Web-equivalent preset roster (standard, chat, ptc, minimal, cordis), so an SDK host exposes the same preset ids as the Web bundle. Selection comes from `HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, or `SdkStdioOptions.preset`; the composed id is pinned per session through the `sdk/session-preset` event and echoed in `InitializeResult.preset`/`SessionPromptResult.preset` |
 | `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` + `apps/cli`, `src/client/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
 | `session-query` | `src/core/session/SessionQueryService.ts` | Query/filter/trace service with a projection cache and stats |
+
+### 2.1 Session data, State Map and projections (P3-1, SAA-4358)
+
+The upstream `0.3.0-alpha.1` session-data/projection seams are reimplemented in
+Decaf rather than moved line for line. The upstream pins in §7 are unchanged;
+this subsection is the decaf-native equivalent map.
+
+| Upstream concept | decaf equivalent | Contract preserved |
+|:--|:--|:--|
+| `session-state-map` | `src/core/session/stateMap.ts` — `SessionStateRegistry`, `SessionStateDefinition`, `SessionStateRegistration`, `SessionStateSnapshot` | One cell per key and data view, lazily built from the log then advanced one event at a time; reference-counted registrations; `init(header, inheritedEventCount)` seeds a fork child with its copied cut. `stateVersion` and `stateSchema` describe the checkpoint row and must be declared together (`SESSION_STATE_INVALID_PERSISTED_FORM`); a live key cannot change version (`SESSION_STATE_VERSION_CONFLICT`); a fold never skips a seq (`SESSION_STATE_LOG_GAP`); a released key keeps its last cell readable with `meta.registered: false`. |
+| `session-projection-publication` | `src/core/session/projectionRegistry.ts` — `SessionProjectionRegistry.publish`, `SessionProjectionChange`, `SessionProjectionEventChange`, `summaryKeys` | One frame per driven event, only when the event is the view tail; `seq` is the log watermark, so a batch publishes once at its last member with final values. A client-visible unit publishes on its first driven event; a wire's `viewSchema` validates every published value; `Object.is` on the raw view suppresses no-op frames. |
+| `session-projection-stopped-units` | `SessionStateRegistry` failure cells plus `SessionProjectionRegistry.publish`/`getProjections` | A throwing `apply` stops only that key at the accepted prefix and surfaces through `meta[key].error` and the snapshot's first `error`; stopped units publish nothing while other units keep driving. |
+| `session-data-package`, `session-construction-data` | `src/core/session/sessionData.ts` (`SessionDataService`, `SessionDataView`, `SessionDataSource`) behind `SessionLogService.sessionData` | Internal seams Decaf owns directly: the data service loads through the log service's own persistence, caches one view per session, includes the driven event at the tail, and invalidates on fork. No line-port of the upstream package; the `Session`/`SessionEvent` decorated models stay the construction vocabulary. |
+| `projection-cache-cached-snapshot-options` | **Not applicable** | Decaf has no projection-cache read facade: `decodeStateRows`/`restoreStateRows` accept only rows whose `ver` matches the registered `stateVersion` and whose `val` passes `stateSchema`, so there is no cached-snapshot option surface to mirror. |
 
 ### Session event vocabulary
 
@@ -139,6 +159,7 @@ registry):
 | `model/selection` | derived model-selection snapshot on `Agent` (`LlmSelector` env resolution) — not a session event type | — |
 | `approval/asked`, `approval/decided`, `approval/policy` | plugin session events `terminal/question` / `terminal/approval` / `terminal/answer` / `terminal/decision` plus the guard pipeline (§4.1) | — |
 | `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed` | Registered decaf session event types / service emissions (`session/titles.ts`, `session/checkpoints.ts`, `core/llm/LlmRetryPolicy.ts`) | Ported with their upstream areas (§2 rows) |
+| — (decaf-only; upstream marks a rewind child with `SessionOrigin: "rewind"` plus `session/end-seed`) | `session/rewind` | trace-only — appended to the source, it records the child id, retracted `user/message`, inclusive boundary, and archive outcome so a retried rewind replays the same result (§2 rewind row) |
 | Upstream event groups now ported: `compaction/*`, `goal/*`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `deliverables/presented` | Emitted by the corresponding `src/core/**` service and its event definitions (`core/session/compaction.ts`, `core/events/job-events.ts`, `core/events/interaction-events.ts`, `core/subagent/events.ts`, `core/plan/`, `core/schedule/`, `core/goal/`, `core/team/`, `plugins/workflow`, `core/tools/SandboxPolicy.ts`, `core/workspace/`, `core/preset/`, `core/deliverables/`) | Ported in the phases named in §2 |
 | `feedback/*`, `hook/*`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `command/*`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
 
@@ -271,7 +292,7 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
 | `workspaces`, `command-trees`, `settings-sections`, `scenes`, `plugin-host`, `extensions` | **Dropped** | Not required by the audit inventory; the decaf harness owns those seams where needed. |
 | Ink screens/components/themes, self-updater (A-1), Windows installer/notify helper, migration adapters (A-4), Claude/Codex backends, usage stats, branding, IDE channel | **Dropped** | Out of the audited capability surface; the decaf UI is for-angular and the harness owns its LLM seam. |
 
-### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.6.0-rc.2
+### workflow (`@decaf-ts/harness-workflow`) — dsh-pstack 0.6.0-rc.3
 
 - Audit: `SAA-1886`, verdict **CLEAN with one mandatory exclusion**, audited
   commit `0d26fc4c`; capability-surface port only. Re-pinned 2026-12-05
@@ -287,6 +308,13 @@ absorbed by the harness client shell (`src/client/`), so nothing in `src/` or
   unchanged and `plugins/workflow/skills/` now mirrors `0eb27b04` (the mandated
   `make-bot-ui` and `statechart/scripts/test` drops are preserved). The
   backend/shared `src` audit (`SAA-1886`) is unaffected.
+- Reconciled 2026-12-13 (`SAA-4410` / `SAA-4356`, P3-4) to the already-pinned
+  `4f191704` (`0.6.0-rc.3`): `retro` is removed from the vendored bundled set and
+  the `domain-modeling` pin moved `64dedfb8` → `de544d8d` (upstream #109/#113).
+  The ported backend/shared code surface is unchanged, and the previously
+  recorded bundled-skill parity gap (skill content behind the upstream pin) is
+  now **closed**; see §7. The reference checkout under `upstream/plugins/workflow`
+  is intentionally stale at `0eb27b0` and was not modified.
 - Source: `plugins/workflow/`; package `@decaf-ts/harness-workflow`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
@@ -758,7 +786,12 @@ ordering or cross-plugin override because neither is implemented.
   in the same change, and `git -C upstream/<repo> status --porcelain` empty for
   every repo. Current `upstream/deepseek` pin: commit
   `741a7ae1a55f760398cf93ae3fd9dbd97cb07e90` (`0.3.0-alpha.1`); the seven
-  plugin pins moved on 2026-12-11 and are recorded in `UPSTREAM_REFS.md`.
+  plugin pins moved on 2026-12-11 and are recorded in `UPSTREAM_REFS.md`, and
+  `terminal` was re-pinned on 2026-12-13 (`1d543e01` → `ab1c8487`, `0.21.1`,
+  pin-only, SAA-4368). The `workflow` manifest pin is `4f191704`
+  (`0.6.0-rc.3`); its reference checkout is intentionally stale at `0eb27b0`
+  and was not modified, while the ported bundled skills were reconciled to the
+  manifest pin (SAA-4410/`SAA-4356`, §4.1/§7).
 - Upstream is never a runtime, build, or publish input; the user deletes it
   after delivery at their discretion.
 
@@ -791,6 +824,41 @@ ported capability, and what was done. `files` did not move. The refresh
 re-resolved every remote HEAD and re-vendored `gen-ui`, `memory`, `modlens`, and
 `sidebar` as fresh checkouts; `deepseek`, `terminal`, and `workflow` were
 verified at their new HEAD.
+
+### Workflow bundled-skill reconciliation — `retro` removed, `domain-modeling` re-pinned (SAA-4410/SAA-4356, 2026-12-13)
+
+**Outcome: bundled-skill content only; no decaf source change; the recorded
+bundled-skill parity gap is closed.** P3-4 of the DECAF-895 first-wave port.
+The ported `plugins/workflow/skills/` content was reconciled to the already
+manifest-pinned upstream `4f191704` (`dsh-pstack@0.6.0-rc.3`):
+
+- `retro` is removed from the vendored bundled set (`skills/vendored/retro/**`
+  deleted and its `skills-lock.json` entry dropped), matching upstream #109.
+- The `domain-modeling` pin moves `64dedfb8` → `de544d8d`, matching upstream
+  #113.
+- Every other vendored entry and the mandated `make-bot-ui` /
+  `statechart/scripts/test` drops are unchanged; the audited backend/shared
+  `src` surface (`SAA-1886`) is unchanged.
+
+The reference checkout under `upstream/plugins/workflow` is intentionally stale
+at `0eb27b0` and was not modified; the manifest pin in `UPSTREAM_REFS.md`
+remains the parity reference. No package, build, or release input changed.
+
+### Pin-only plugin refresh — terminal `1d543e01` → `ab1c8487`, modlens unchanged (SAA-4368, 2026-12-13)
+
+**Outcome: pin-only; no decaf source change.** P3-8 of the DECAF-895 first-wave
+port. Both remote HEADs were re-resolved with `git ls-remote <origin> HEAD`;
+`terminal` moved 9 commits (`0.20.2` → `0.21.1`) and was re-vendored as a fresh
+checkout at `ab1c8487` (clean), while `modlens` re-resolved to its existing
+`1eb7a85c` (`3.28.1`) pin and needed no re-vendor. The `terminal` delta is the
+upstream launcher/update plumbing, Ink chat/settings UI, optional timeline and
+exec-host bundle projections, an i18n sweep, and the upstream kernel move to
+DSH `0.3.0-rc.1`; the audited ported-capability files
+(`src/dsh-adapter/approvals.ts`, `providerGuard.ts`, `question-wait-notice.ts`)
+are unchanged, so the `TerminalQuestionsService` / `TerminalApprovalService` /
+`TerminalSurfaceService` surface is unaffected (§4.1). Old→new pins are in
+`UPSTREAM_REFS.md` (2026-12-13 entry). No `plugins/**` source, package, build,
+or release input changed.
 
 ### Upstream reference pull — deepseek `841f76d3` → `741a7ae1` plus every plugin pin (SAA-3756, 2026-12-11)
 

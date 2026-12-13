@@ -1,4 +1,16 @@
 import { HarnessError } from "../errors";
+import {
+  assertSandboxEnforced,
+  classifySandboxConfinedRun,
+  describeSandboxEnforcement,
+  sandboxDenialMarker,
+  type SandboxConfinedArgvLike,
+  type SandboxEnforcement,
+  type SandboxExecutionPolicy,
+  type SandboxMode,
+  type SandboxModelContext,
+  type SandboxPolicyResolver,
+} from "./SandboxPolicy";
 import type { ToolExecutionContext, ToolOutput } from "./Tool";
 
 export interface SubprocessRunRequest {
@@ -22,6 +34,14 @@ export interface SubprocessRunOutput {
   stderrTotalBytes: number;
 }
 
+/**
+ * @description Completed run with exit status and sandbox classification
+ * @summary Extends the captured output with the exit code/signal, optional
+ * ownership and pid metadata, and the resolved sandbox mode, enforcement, and
+ * denial flag when a sandbox resolver is wired in.
+ * @interface SubprocessRunResult
+ * @category Tools
+ */
 export interface SubprocessRunResult extends SubprocessRunOutput {
   exitCode: number | null;
   signal: NodeJS.Signals | null;
@@ -29,20 +49,46 @@ export interface SubprocessRunResult extends SubprocessRunOutput {
   owner?: string;
   pid?: number;
   durationMs?: number;
+  /** Resolved sandbox mode when a sandbox resolver is wired in. */
+  sandboxMode?: SandboxMode;
+  /** OS enforcement level reported by the runner. */
+  sandboxEnforcement?: SandboxEnforcement;
+  /** Whether the runner reported an OS denial. */
+  sandboxDenied?: boolean;
 }
 
 export interface SubprocessRunner {
   run(request: SubprocessRunRequest): Promise<SubprocessRunResult>;
 }
 
+/**
+ * @description Construction options for {@link SubprocessService}
+ * @summary Supplies the runner plus optional owner, timeout/grace, output cap,
+ * and the sandbox resolver applied to every argv before it runs.
+ * @interface SubprocessServiceOptions
+ * @category Tools
+ */
 export interface SubprocessServiceOptions {
   runner: SubprocessRunner;
   owner?: string;
   timeoutMs?: number;
   graceMs?: number;
   maxOutputBytes?: number;
+  /**
+   * @description Optional sandbox resolver. When present, every argv is
+   * confined through the resolved logical policy before the runner starts and
+   * the runner's stderr is classified for OS denials and runner failures.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
+/**
+ * @description Per-call overrides for {@link SubprocessService.run}
+ * @summary Optional owner, working directory, environment, timeout/grace,
+ * output cap, stdin input, and the tool name recorded with the confinement.
+ * @interface SubprocessExecutionOptions
+ * @category Tools
+ */
 export interface SubprocessExecutionOptions {
   owner?: string;
   cwd?: string;
@@ -51,6 +97,8 @@ export interface SubprocessExecutionOptions {
   graceMs?: number;
   maxOutputBytes?: number;
   input?: string;
+  /** Tool name recorded with the confinement, for policy auditing. */
+  toolName?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -101,12 +149,21 @@ function isStructuredFailure(error: unknown): boolean {
   );
 }
 
+/**
+ * @description Run subprocesses through a pluggable runner with sandboxing
+ * @summary Applies timeout, grace, and output caps, confines argv through the
+ * optional sandbox resolver before starting, and classifies the runner's stderr
+ * into denial/runner-failure verdicts on non-zero exits.
+ * @class SubprocessService
+ * @category Tools
+ */
 export class SubprocessService {
   private readonly runner: SubprocessRunner;
   private readonly owner?: string;
   private readonly timeoutMs?: number;
   private readonly graceMs?: number;
   private readonly maxOutputBytes?: number;
+  private readonly sandbox?: SandboxPolicyResolver;
 
   constructor(options: SubprocessServiceOptions) {
     if (!options || typeof options.runner?.run !== "function") {
@@ -122,6 +179,7 @@ export class SubprocessService {
       options.maxOutputBytes,
       "maxOutputBytes"
     );
+    this.sandbox = options.sandbox;
   }
 
   async run(
@@ -136,8 +194,33 @@ export class SubprocessService {
         "subprocess owner must be a non-empty string (sessionId or explicit owner)"
       );
     }
+    const sandboxRequest: SandboxModelContext = {
+      sessionId: context.sessionId,
+      workspaceRoot: context.workspaceRoot,
+      workingDirectory: context.workingDirectory,
+    };
+    let policy: SandboxExecutionPolicy | undefined;
+    let confined: SandboxConfinedArgvLike | undefined;
+    let spawnArgv = resolvedArgv;
+    if (this.sandbox) {
+      policy = this.sandbox.resolve(sandboxRequest);
+      if (!this.sandbox.confine) {
+        throw new HarnessError(
+          "sandbox confinement is not wired for the subprocess service; refusing to run unconfined",
+          "SANDBOX_UNAVAILABLE",
+          503
+        );
+      }
+      confined = await this.sandbox.confine(spawnArgv, sandboxRequest, {
+        toolName: options.toolName,
+        signal: context.signal,
+        record: false,
+      });
+      assertSandboxEnforced(policy, confined);
+      spawnArgv = confined.argv;
+    }
     const request: SubprocessRunRequest = {
-      argv: resolvedArgv,
+      argv: spawnArgv,
       owner,
       cwd: options.cwd ?? context.workingDirectory ?? context.workspaceRoot,
       ...(options.env ? { env: options.env } : {}),
@@ -161,7 +244,27 @@ export class SubprocessService {
     if (maxOutputBytes !== undefined) request.maxOutputBytes = maxOutputBytes;
 
     try {
-      return await this.runner.run(request);
+      const result = await this.runner.run(request);
+      const verdict = classifySandboxConfinedRun(
+        result.exitCode,
+        result.stderr,
+        confined
+      );
+      if (verdict.runnerFailure !== undefined) {
+        throw new HarnessError(
+          `sandbox runner failed before executing "${resolvedArgv[0]}": ${verdict.runnerFailure}`,
+          "SANDBOX_RUNNER_FAILED",
+          502
+        );
+      }
+      return {
+        ...result,
+        ...(policy === undefined ? {} : { sandboxMode: policy.mode }),
+        ...(confined === undefined
+          ? {}
+          : { sandboxEnforcement: confined.enforcement }),
+        ...(confined === undefined ? {} : { sandboxDenied: verdict.denied }),
+      };
     } catch (error) {
       if (isStructuredFailure(error)) throw error;
       const detail = error instanceof Error ? error.message : String(error);
@@ -184,9 +287,20 @@ export class SubprocessService {
       `$ ${resolvedArgv.join(" ")}`,
       `exit code: ${result.exitCode === null ? "none" : result.exitCode}`,
     ];
+    if (result.sandboxMode) {
+      sections.push(
+        `sandbox: ${result.sandboxMode} (${describeSandboxEnforcement(
+          result.sandboxMode,
+          result.sandboxEnforcement
+        )})`
+      );
+    }
     if (result.signal) sections.push(`signal: ${result.signal}`);
     if (result.stdout) sections.push(`stdout:\n${result.stdout}`);
     if (result.stderr) sections.push(`stderr:\n${result.stderr}`);
+    if (result.sandboxDenied && result.sandboxMode) {
+      sections.push(sandboxDenialMarker(result.sandboxMode));
+    }
     if (result.stdoutTruncated) {
       sections.push("stdout truncated by the bounded output ring");
     }
@@ -205,6 +319,15 @@ export class SubprocessService {
         stderrTruncated: result.stderrTruncated,
         stdoutTotalBytes: result.stdoutTotalBytes,
         stderrTotalBytes: result.stderrTotalBytes,
+        ...(result.sandboxMode === undefined
+          ? {}
+          : { sandbox: result.sandboxMode }),
+        ...(result.sandboxEnforcement === undefined
+          ? {}
+          : { sandboxEnforcement: result.sandboxEnforcement }),
+        ...(result.sandboxDenied === undefined
+          ? {}
+          : { sandboxDenied: result.sandboxDenied }),
       },
     };
   }

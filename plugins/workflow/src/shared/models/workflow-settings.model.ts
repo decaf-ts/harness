@@ -18,9 +18,10 @@ export const WORKFLOW_SETTINGS_PANEL_ID = "workflow.settings";
  * @description Read-only projection of the active workflow configuration
  * @summary A non-persisted, config-backed settings model. Its values mirror
  * {@link WorkflowEnvironment} so the shared decaf model renderer can show the
- * active skill, model, role, subagent, poteto, read-only and surface gates
- * through the plugin's `workflow.settings` panel. Editing happens through
- * `WORKFLOW__...` environment variables; the model carries no write path.
+ * active skill, model, role, subagent (including the model restriction), poteto
+ * (including the checkpoint cadence), read-only and surface gates through the
+ * plugin's `workflow.settings` panel. Editing happens through `WORKFLOW__...`
+ * environment variables; the model carries no write path.
  * @param {ModelArg<WorkflowSettings>} [data] - optional initial field values.
  * @class WorkflowSettings
  * @extends Model
@@ -131,6 +132,42 @@ export class WorkflowSettings extends Model {
     type: "boolean",
   })
   potetoDefault: boolean = WorkflowEnvironment.workflow.poteto.defaultEnabled;
+
+  /** Whether child routes must be declared in the role catalog. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Restrict subagent models",
+    type: "boolean",
+  })
+  restrictSubagentModels: boolean =
+    WorkflowEnvironment.workflow.subagent.restrictModels;
+
+  /** Context-window share that starts a poteto checkpoint cycle. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Checkpoint context percent",
+    type: "number",
+  })
+  checkpointContextPercent: number =
+    WorkflowEnvironment.workflow.poteto.checkpoint.contextPercent;
+
+  /** User turns after which the first poteto checkpoint fires. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Checkpoint trigger turns",
+    type: "number",
+  })
+  checkpointTriggerTurns: number =
+    WorkflowEnvironment.workflow.poteto.checkpoint.triggerTurns;
+
+  /** User turns between poteto checkpoint reminders. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Checkpoint repeat turns",
+    type: "number",
+  })
+  checkpointRepeatTurns: number =
+    WorkflowEnvironment.workflow.poteto.checkpoint.repeatTurns;
 
   /** Whether read-only session enforcement is installed. */
   @prop()

@@ -11,7 +11,10 @@ code lives here and server-only adapters are loaded lazily.
 | `events/EventBus.ts` | Decaf service `harness-event-bus`. Cordis-compatible `emit`, `parallel`, `serial`, `waterfall`, `bail` dispatch; reversible `register(...)` disposers; `observable(event)` live stream; `clear()` test/shutdown unwind. |
 | `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents` via explicit reversible registrations or the service-key convention; publishes `registry/capability-registered`. |
 | `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
-| `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq`, fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast. |
+| `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq`, fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast; exposes `sessionData` plus state/projection registration and read methods, and drives registered folds before dispatch. |
+| `session/stateMap.ts` | `SessionStateRegistry`, the incremental State Map. One cell per registered key and data view, lazily folded then advanced one event at a time; reference-counted key registration, stop-at-prefix `apply` failures with `meta.error`, `SESSION_STATE_VERSION_CONFLICT`/`SESSION_STATE_LOG_GAP`/`SESSION_STATE_INVALID_PERSISTED_FORM`, released-key frozen reads, and `stateVersion`+`stateSchema` checkpoint row decode/restore. |
+| `session/projectionRegistry.ts` | `SessionProjectionRegistry`, the publication layer over the State Map. Wraps each fold with an optional client-facing wire and publishes one frame per driven event at the log watermark; first driven event publishes, host-only units never publish, stopped units publish nothing, `summaryKeys()` selects summary units. |
+| `session/sessionData.ts` | Provider-owned `SessionDataService` seam: `SessionDataSource` load/fork, cached `SessionDataView` per session (sorting, watermark, tail include, `inheritedEventCount` fork seeding), registration, drive-before-dispatch, `getState`/`getStates`/`getProjections`, and `invalidate`. |
 | `llm/LlmService.ts` | LLM seam. `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` owns the provider client and streams OpenAI-compatible chat/completions chunks; message/stream vocabulary, usage, finish reasons, tool calls, logprobs, FIM, and `LlmEnvironment` config resolution live here. Live frames publish on `llm/stream`. |
 | `llm/DeepSeekLlmService.ts` | Decaf service `harness-llm-deepseek`. Real HTTP SSE client for the DeepSeek OpenAI-compatible endpoint with `reasoning_content`, prefix completion, logprobs, and `/beta/completions` FIM; the API key is read from the environment and never logged. |
 | `llm/MockLlmService.ts` | Decaf service `harness-llm-mock`. Deterministic offline provider (a product feature, not a test double) backed by a scripted client; `enqueue(...)` adds offline responses. |
@@ -80,6 +83,28 @@ values only.
   their own types via `sessionEventTypes.register(...)`.
 - fs is the default adapter (`./harness/.harness/data`); `initialize({ adapter:
   "ram", alias })` gives tests isolated in-memory persistence.
+- State registration/fold contract: a registered fold is a pure `init` plus a
+  pure `apply` that returns the same reference when nothing changes. The State
+  Map holds one cell per key and data view, builds it lazily from the log, then
+  advances it one event at a time; registration is reference-counted, and keys
+  sharing a key share the first definition. `stateVersion` and `stateSchema`
+  describe the optional checkpoint row and must be declared together.
+- Stop-at-prefix: an `apply` that throws stops only that key at the accepted
+  prefix and reports `meta.error` (with the thrown value as `error`); the other
+  keys keep folding. A missing intermediate seq raises
+  `SESSION_STATE_LOG_GAP` instead of skipping the hole. A released key keeps its
+  last cell readable with `meta.registered: false` until it registers again and
+  refolds from `init`.
+- Publication watermark: projections publish only for the event at the view's
+  tail (`event.seq === view.seq - 1`), so one frame is emitted per driven event
+  and a batch publishes once at its last member with the batch's final values;
+  the frame `seq` is that log watermark. A client-visible unit publishes on its
+  first driven event, host-only units (no wire) never publish, and stopped units
+  publish nothing.
+- Append drives before dispatch: `append` persists the event, then drives every
+  registered state/projection through `sessionData` when any registration
+  exists, and only then dispatches `session/event`. A drive failure is logged and
+  does not prevent the broadcast or lose the durable event.
 
 ## Tool pipeline invariants
 

@@ -52,6 +52,7 @@ Current mode: full. For these tasks SHOULD prefer the smallest suitable componen
 - comparing options or trade-offs by shared dimensions -> table / choices; before/after visual differences -> compare.
 - explaining trends, shares, or relationships across numbers -> chart / echart / table; a single number does not need a component.
 - understanding ordering, branches, or structure -> steps / diagram / mermaid.
+- custom layout, graphics, or operation -> visual (self-contained HTML/SVG/JS), e.g. a ticket, interface preview, or small tool.
 - filtering, selecting, or calculating -> input / select / choices plus a result component.
 Plain explanations and short lists stay prose; use components only when comparison, relationships, or interaction help. There is no component quota and information is shown once. MUST obey an explicit request for plain text. card MAY be used as a container.
 Emitting a fence does not change the repository; do not read source files, write files, or start a server for it. Do so only when the user asks to develop or debug.
@@ -97,6 +98,7 @@ export const GENUI_QUICK_REFERENCE = [
     .map((type) => `\`${type}\``)
     .join(" · "),
   "- chart: kind (bars/line/donut), data [{label,value}]; table: columns + rows; callout: content, tone (info/success/warning/error).",
+  "- visual: html (self-contained HTML with inline CSS, SVG or JavaScript), optional title; renders in an isolated sandboxed frame.",
   "- stat: label + value; keyvalue: pairs [{key,value}]; steps: steps [{title}]; file-tree: items [{name,type}] (file/dir).",
   "- schedule / gantt: axis {start,end} (optional on gantt; HH:mm, or YYYY-MM-DD / YYYY-MM-DD HH:mm on gantt), rows [{label,start,end,progress?,milestone?}] or [{group,items,axis?}].",
   "- x-post / linkedin-post: author {name}, plus posts [{text}] or text for a social post preview.",

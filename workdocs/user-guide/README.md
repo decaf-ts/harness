@@ -16,6 +16,11 @@ from a **live run** (real harness backend + live DeepSeek).
 | [`images/`](./images/) | Copies of the latest annotated screenshots used by the guide and `run-guide.mts`. |
 | [`run-guide.mts`](./run-guide.mts) | Headless companion: walks the storyboard engine, validates the image manifest, and smoke-tests the built shell. |
 | [`user-guide.md`](./user-guide.md) | Long-form prose companion (screens, knobs, plugin matrix, known gaps). |
+| [`rewind.md`](./rewind.md) | Rewind/retract quick reference: enabling `@decaf-ts/harness-rewind`, the per-message action, confirmation copy, disabled state, HTTP contract, and the `message-action` contribution contract. |
+| [`auto-resume.md`](./auto-resume.md) | Auto-resume quick reference: enabling `@decaf-ts/harness-session-auto-resume`, the `resume\|ask\|off` policies and `settleMs` crash-loop protection, the sidebar **Recoverable** group and inline recovery card, disabled behavior, and the HTTP contract. |
+| [`latest-reminder-subagent-sdk-preset.md`](./latest-reminder-subagent-sdk-preset.md) | Maintainer reference for the latest-reminder config (`HARNESS__LATEST_REMINDER__LANGUAGE` / `timeZone` / `registerContextLoaders` options), `SubagentService.continue(...)` vs spawn/fork and the `continuable` capability, and selecting an SDK preset (`HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, recorded per session). |
+| [`workspace-activity.md`](./workspace-activity.md) | Workspace activity, archive and bounded indexing quick reference: reading `activity` from `GET /workspaces`, the `running`/`waiting`/`idle` states, the 409 → `stopActivity` retry, archive-all, the `indexConcurrency`/`indexLimit` bounds and `index` status, the provider channels, and the no-session-store degradation. |
+| [`session-activities.md`](./session-activities.md) | Session panel **Activities** quick reference: the additive `session-activity` contribution kind and why `apiVersion` stays 2, the open `Contribution` envelope (`id`, `title`/`label`, `order`, `data.sessionId`, `data.uncounted`, `data.items[]`, statuses, optional `detail`/`time`/`weight`), ordering and `pluginId:id` dedupe, the empty/disabled no-render behaviour, and the testids. |
 | [`verification.md`](./verification.md) | Historical verification log. |
 
 ## Recorder command

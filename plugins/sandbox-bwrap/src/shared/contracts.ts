@@ -1,0 +1,310 @@
+/**
+ * @module harness-sandbox-bwrap/shared/contracts
+ * @summary Pure data contracts and Bubblewrap profile/classification helpers
+ * for the `sandbox-bwrap` harness plugin. This module is import-safe for both
+ * the backend provider and unit tests; it never spawns a process and never
+ * touches the filesystem.
+ * @category Plugins
+ */
+
+/**
+ * @description Sandbox modes shared with the harness logical policy
+ * @summary `danger-full-access` is passed through unchanged; the two confined
+ * modes are expressed as Bubblewrap mounts.
+ * @typedef {string} SandboxBwrapMode
+ * @category Plugins
+ */
+export type SandboxBwrapMode =
+  | "read-only"
+  | "workspace-write"
+  | "danger-full-access";
+
+/**
+ * @description Resolved logical sandbox policy handed to the runner
+ * @summary Structural mirror of the harness `SandboxExecutionPolicy` so the
+ * plugin does not import the harness runtime.
+ * @interface SandboxBwrapPolicy
+ * @category Plugins
+ */
+export interface SandboxBwrapPolicy {
+  mode: SandboxBwrapMode;
+  workspaceRoot: string;
+  additionalWritableRoots?: ReadonlyArray<string>;
+  sessionId?: string;
+}
+
+/**
+ * @description One runner-failure rule
+ * @summary A non-zero exit whose stderr matches a fatal signature (outside
+ * the allowed exit codes and informational lines) means the Bubblewrap wrapper
+ * failed before the command ran.
+ * @interface SandboxBwrapRunnerFailureRule
+ * @category Plugins
+ */
+export interface SandboxBwrapRunnerFailureRule {
+  allowedExitCodes?: readonly number[];
+  fatalSignatures: ReadonlyArray<string>;
+  /**
+   * @description Signatures that only match when they lead a stderr line.
+   * Used for the `bwrap: ` wrapper diagnostic so a real command failure that
+   * merely mentions the wrapper is not masked as a runner failure.
+   */
+  leadingSignatures?: ReadonlyArray<string>;
+  informationalLines?: ReadonlyArray<string>;
+}
+
+/**
+ * @description Confined argv plus the signatures used to classify its exit
+ * @summary Mirrors the harness `SandboxConfinedArgvLike` contract.
+ * @interface SandboxBwrapConfinedArgv
+ * @category Plugins
+ */
+export interface SandboxBwrapConfinedArgv {
+  argv: string[];
+  /** `full` for confined modes; `none` for the `danger-full-access` pass-through. */
+  enforcement: "full" | "partial" | "none";
+  denialSignatures: ReadonlyArray<string>;
+  runnerFailureRules: readonly SandboxBwrapRunnerFailureRule[];
+}
+
+/**
+ * @description Structural runner provider contract consumed by the core seam
+ * @summary Matches `SandboxProviderLike` in `harness/src/core/tools/SandboxPolicy.ts`.
+ * @interface SandboxBwrapProviderContract
+ * @category Plugins
+ */
+export interface SandboxBwrapProviderContract {
+  confine(
+    argv: ReadonlyArray<string>,
+    policy: SandboxBwrapPolicy,
+    signal?: AbortSignal
+  ): Promise<SandboxBwrapConfinedArgv>;
+  dispose?(): void;
+}
+
+/**
+ * @description Options for a reversible runner registration
+ * @interface SandboxBwrapRegistrationOptions
+ * @category Plugins
+ */
+export interface SandboxBwrapRegistrationOptions {
+  id?: string;
+  priority?: number;
+}
+
+/**
+ * @description Structural view of the core sandbox policy service the plugin extends
+ * @summary The plugin registers its provider through this seam; the core
+ * service owns policy resolution and session recording.
+ * @interface SandboxBwrapPolicyServiceContract
+ * @category Plugins
+ */
+export interface SandboxBwrapPolicyServiceContract {
+  registerProvider(
+    provider: SandboxBwrapProviderContract,
+    options?: SandboxBwrapRegistrationOptions
+  ): () => void;
+}
+
+/**
+ * @description Bundle context slice the plugin consumes
+ * @summary Only `effect` is required; the loader supplies the reversible
+ * collector. `registerService` is optional and used to advertise the runner in
+ * the plugin catalog when the host exposes it.
+ * @interface SandboxBwrapBundleContext
+ * @category Plugins
+ */
+export interface SandboxBwrapBundleContext {
+  effect(disposer: () => void): void;
+  registerService?(key: string, service: unknown): () => void;
+}
+
+/**
+ * @description Harness bundle manifest entry point
+ * @interface SandboxBwrapHarnessBundle
+ * @category Plugins
+ */
+export interface SandboxBwrapHarnessBundle {
+  readonly name: string;
+  register(ctx: SandboxBwrapBundleContext): void | Promise<void>;
+}
+
+/**
+ * @description The Bubblewrap executable, resolved through `PATH`
+ * @const BWRAP_PROGRAM
+ * @category Plugins
+ */
+export const BWRAP_PROGRAM = "bwrap";
+
+/**
+ * @description Case-insensitive stderr substrings that mean an operation was denied
+ * @summary Bubblewrap's read-only binds surface `EROFS` text; LSM/seccomp and
+ * permission checks surface `EACCES`/`EPERM` as `permission denied` or
+ * `operation not permitted`.
+ * @const BWRAP_DENIAL_SIGNATURES
+ * @category Plugins
+ */
+export const BWRAP_DENIAL_SIGNATURES: ReadonlyArray<string> = [
+  "read-only file system",
+  "permission denied",
+  "operation not permitted",
+];
+
+/**
+ * @description Runner-failure rules for Bubblewrap itself
+ * @summary Bubblewrap does not reserve an exit status for its own failures, so
+ * the rule matches the fatal `bwrap: ` diagnostic only when it leads a stderr
+ * line. A real command failure that merely contains `bwrap: ` mid-line is not
+ * masked as a runner failure.
+ * @const BWRAP_RUNNER_FAILURE_RULES
+ * @category Plugins
+ */
+export const BWRAP_RUNNER_FAILURE_RULES: readonly SandboxBwrapRunnerFailureRule[] =
+  [{ fatalSignatures: [], leadingSignatures: ["bwrap: "] }];
+
+/**
+ * @description Whether a mode requests OS confinement
+ * @param {SandboxBwrapMode} mode - the resolved mode.
+ * @return {boolean} true for `read-only` and `workspace-write`.
+ * @function isConfinedBwrapMode
+ * @category Plugins
+ */
+export function isConfinedBwrapMode(
+  mode: SandboxBwrapMode
+): mode is Exclude<SandboxBwrapMode, "danger-full-access"> {
+  return mode === "read-only" || mode === "workspace-write";
+}
+
+function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
+  if (policy.mode !== "workspace-write") return [];
+  return [
+    ...new Set(
+      [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])].filter(
+        (root): root is string => typeof root === "string" && root.length > 0
+      )
+    ),
+  ];
+}
+
+/**
+ * @description Build the Bubblewrap profile arguments for one policy
+ * @summary A read-only host root, a fresh `/dev`, a private PID namespace with
+ * `/proc`, and `--die-with-parent` form the base profile. `workspace-write`
+ * adds an ephemeral `/tmp` and one writable bind per canonical workspace root.
+ * Callers must pass canonical, existing root paths.
+ * @param {SandboxBwrapPolicy} policy - the resolved logical policy.
+ * @return {string[]} profile arguments before the trailing `--` and command argv.
+ * @function bwrapProfileArgs
+ * @category Plugins
+ * @example
+ * ```typescript
+ * const args = bwrapProfileArgs({ mode: "read-only", workspaceRoot: "/repo" });
+ * // ["--ro-bind", "/", "/", "--dev", "/dev", ...]
+ * ```
+ */
+export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
+  const args = [
+    "--ro-bind",
+    "/",
+    "/",
+    "--dev",
+    "/dev",
+    "--unshare-pid",
+    "--proc",
+    "/proc",
+    "--die-with-parent",
+  ];
+  if (policy.mode === "workspace-write") {
+    args.push("--tmpfs", "/tmp");
+    for (const root of writableRootsOf(policy)) {
+      args.push("--bind", root, root);
+    }
+  }
+  return args;
+}
+
+/**
+ * @description Build the full Bubblewrap runner invocation for one policy
+ * @param {SandboxBwrapPolicy} policy - the resolved logical policy.
+ * @return {string[]} the `bwrap` program and profile arguments, before the
+ * trailing `--` separator and command argv.
+ * @function bwrapRunnerArgv
+ * @category Plugins
+ */
+export function bwrapRunnerArgv(policy: SandboxBwrapPolicy): string[] {
+  return [BWRAP_PROGRAM, ...bwrapProfileArgs(policy)];
+}
+
+/**
+ * @description Classify a Bubblewrap stderr as a runner failure
+ * @summary Returns the matching fatal line when the wrapper failed before the
+ * command ran; otherwise `undefined`.
+ * @param {number | null} exitCode - the process exit code.
+ * @param {string} stderr - captured standard error.
+ * @param {SandboxBwrapRunnerFailureRule[]} rules - failure rules.
+ * @return {string | undefined} the fatal stderr line, when matched.
+ * @function classifyBwrapRunnerFailure
+ * @category Plugins
+ */
+export function classifyBwrapRunnerFailure(
+  exitCode: number | null,
+  stderr: string,
+  rules: readonly SandboxBwrapRunnerFailureRule[] = BWRAP_RUNNER_FAILURE_RULES
+): string | undefined {
+  if (exitCode === null || exitCode === 0) return undefined;
+  const lines = stderr.split(/\r?\n/);
+  for (const rule of rules) {
+    if (
+      rule.allowedExitCodes !== undefined &&
+      !rule.allowedExitCodes.includes(exitCode)
+    ) {
+      continue;
+    }
+    const informational = new Set(
+      (rule.informationalLines ?? []).map((line) => line.toLowerCase())
+    );
+    const fatal = rule.fatalSignatures
+      .map((signature) => signature.trim().toLowerCase())
+      .filter((signature) => signature.length > 0);
+    const leading = (rule.leadingSignatures ?? [])
+      .map((signature) => signature.trim().toLowerCase())
+      .filter((signature) => signature.length > 0);
+    for (const line of lines) {
+      const lowered = line.toLowerCase();
+      if (informational.has(lowered)) continue;
+      if (
+        fatal.some((signature) => lowered.includes(signature)) ||
+        leading.some((signature) => lowered.trimStart().startsWith(signature))
+      ) {
+        return line;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * @description Classify a Bubblewrap stderr as an OS denial
+ * @summary Returns true when a non-zero exit's stderr matches a denial
+ * signature and does not first match a runner-failure rule.
+ * @param {number | null} exitCode - the process exit code.
+ * @param {string} stderr - captured standard error.
+ * @param {SandboxBwrapRunnerFailureRule[]} [rules] - failure rules.
+ * @return {boolean} true when the operation was denied by the sandbox.
+ * @function classifyBwrapDenial
+ * @category Plugins
+ */
+export function classifyBwrapDenial(
+  exitCode: number | null,
+  stderr: string,
+  rules: readonly SandboxBwrapRunnerFailureRule[] = BWRAP_RUNNER_FAILURE_RULES
+): boolean {
+  if (exitCode === null || exitCode === 0) return false;
+  if (classifyBwrapRunnerFailure(exitCode, stderr, rules) !== undefined) {
+    return false;
+  }
+  const lowered = stderr.toLowerCase();
+  return BWRAP_DENIAL_SIGNATURES.some((signature) =>
+    lowered.includes(signature.toLowerCase())
+  );
+}

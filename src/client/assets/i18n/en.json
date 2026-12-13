@@ -1,4 +1,72 @@
 {
+  "rewind": {
+    "action": "Retract this message",
+    "actionDescription": "Forks the conversation before this message and archives the source session",
+    "confirm": {
+      "title": "Retract this message?",
+      "body": "This forks the conversation before the message and archives the source session.",
+      "forkAt": {
+        "label": "Fork at",
+        "value": "The completed turn boundary before this message"
+      },
+      "child": {
+        "label": "Child",
+        "value": "A new session opens in place"
+      },
+      "source": {
+        "label": "Source",
+        "value": "Archived but still readable"
+      },
+      "running": {
+        "label": "Running turn",
+        "value": "Cancelled before the fork"
+      },
+      "confirm": "Retract and continue",
+      "cancel": "Cancel"
+    },
+    "error": "The message could not be retracted"
+  },
+  "resume": {
+    "card": {
+      "title": "Some sessions were interrupted",
+      "subtitlePrefix": "Auto-resume is paused",
+      "subtitleSuffix": "Choose what to do — nothing runs until you decide.",
+      "crashLoop": "A crash loop stopped auto-resume. Choose whether to retry.",
+      "more": "more sessions need a decision"
+    },
+    "policy": {
+      "label": "policy",
+      "value": {
+        "resume": "resume",
+        "ask": "ask",
+        "off": "off"
+      }
+    },
+    "recoverable": {
+      "label": "Recoverable",
+      "badge": "interrupted"
+    },
+    "row": {
+      "resume": "Resume",
+      "dismiss": "Dismiss",
+      "clear": "Dismiss",
+      "crashLoopNote": "auto-resume paused",
+      "status": {
+        "awaiting-decision": "interrupted turn",
+        "queued": "Queued",
+        "resuming": "Resuming…",
+        "resumed": "Resumed",
+        "failed": "Could not resume"
+      }
+    },
+    "resumeAll": "Resume all",
+    "dismissAll": "Dismiss all",
+    "earlier": {
+      "title": "Earlier recovery runs",
+      "count": "sessions",
+      "acknowledge": "Acknowledge"
+    }
+  },
   "harness": {
     "ai": {
       "budget": {

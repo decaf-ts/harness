@@ -24,6 +24,16 @@ function isInheritable(event: SessionEvent): boolean {
   );
 }
 
+/**
+ * @description Inheritable slice of a parent session history
+ * @summary Returns the events up to and including the last `turn/end`, dropping
+ * non-inheritable event types so a forked subagent starts from a completed turn.
+ * @param {SessionEvent[]} history - the parent session event history.
+ * @return {SessionEvent[]} the inheritable completed-turn prefix, or `[]` when
+ * no turn has ended.
+ * @function completedTurnPrefix
+ * @category Subagent
+ */
 export function completedTurnPrefix(
   history: readonly SessionEvent[]
 ): SessionEvent[] {
@@ -46,10 +56,19 @@ function toSeedEvent(event: SessionEvent): SubagentSeedEvent {
   return { type: event.type, payload: { ...payload } };
 }
 
+/**
+ * @description Subagent provider that forks the parent's completed-turn context
+ * @summary Seeds the child with the parent's inheritable events up to the last
+ * `turn/end`, so the child continues with full conversation context. Advertises
+ * the fork capabilities and a continuable context.
+ * @class ForkSubagentProvider
+ * @category Subagent
+ */
 export class ForkSubagentProvider implements SubagentProvider {
   readonly name: string;
   readonly context = "fork" as const;
   readonly inheritsParentContext = true;
+  readonly continuable = true;
   readonly capabilities = FORK_CAPABILITIES;
 
   constructor(name: string = FORK_PROVIDER_NAME) {

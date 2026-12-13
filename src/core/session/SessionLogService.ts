@@ -24,12 +24,31 @@ import {
 } from "../events/EventBus";
 import {
   deriveMessageFromEvent,
+  SESSION_STATUSES,
   Session,
   SessionEvent,
   sessionEventTypes,
   type LlmMessage,
   type SessionStatus,
 } from "./models";
+import {
+  SESSION_END_SEED_EVENT,
+  findRewindBoundary,
+  type ForkBeforeMessageInput,
+  type ForkSessionInput,
+  type ForkSessionResult,
+} from "./fork";
+import {
+  SessionDataService,
+  type SessionProjectionChangeListener,
+  type SessionProjectionDefinition,
+  type SessionProjectionEventChangeListener,
+  type SessionProjectionSnapshot,
+  type SessionStateEntry,
+  type SessionStateKeySelection,
+  type SessionStateRegistration,
+  type SessionStateSnapshot,
+} from "./sessionData";
 
 /**
  * @description Adapter kinds the session log can persist through
@@ -71,14 +90,27 @@ export const DEFAULT_SESSION_LOG_CONFIG: Required<SessionLogConfig> = {
 
 /**
  * @description Input accepted when opening a new session
+ * @summary Fields are optional; a plain session leaves the lineage fields
+ * unset, while a fork or rewind child records `parentSessionId`, `origin`, and
+ * `inheritedEventCount` so its inherited prefix is identifiable.
  * @interface CreateSessionInput
  * @category Session
  */
 export interface CreateSessionInput {
+  /** Pre-assigned session id; a random UUID is used when omitted. */
   sessionId?: string;
+  /** Session title. */
   title?: string;
+  /** Model id the session runs. */
   model?: string;
+  /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
+  /** Source session this session was forked from, when it is a child. */
+  parentSessionId?: string;
+  /** Creation origin, for example `"fork"` or `"rewind"`. */
+  origin?: string;
+  /** Number of events inherited from the parent before the child's live writes. */
+  inheritedEventCount?: number;
 }
 
 /**
@@ -144,9 +176,38 @@ export class SessionLogService extends Service {
    */
   private readonly lastSeq = new Map<string, number>();
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly turnControllers = new Map<string, Set<AbortController>>();
+  private dataService?: SessionDataService;
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Lazily created session-data service backed by this log
+   * @summary The returned {@link SessionDataService} loads headers through
+   * `requireSession` and events through the same `harness-sessions` persistence,
+   * so state folds and projections see exactly the durable log this service
+   * appends. `append` drives this service before broadcasting `session/event`,
+   * and registrations made here are shared by every caller of the getter.
+   * @return {SessionDataService} the process-wide data service for this log.
+   * @memberOf SessionLogService
+   */
+  get sessionData(): SessionDataService {
+    if (!this.dataService) {
+      this.dataService = new SessionDataService({
+        load: async (sessionId) => ({
+          session: await this.requireSession(sessionId),
+          events: (await this.events!
+            .select()
+            .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
+            .orderBy("seq", OrderDirection.ASC)
+            .execute()) as SessionEvent[],
+        }),
+        fork: (input: ForkSessionInput) => this.forkSession(input),
+      });
+    }
+    return this.dataService;
   }
 
   /**
@@ -245,7 +306,11 @@ export class SessionLogService extends Service {
    * sequence, persists the event as `${sessionId}:${seq}`, and publishes it live
    * on the `session/event` channel. Appends are serialized per session. After a
    * successful persist the in-memory {@link lastSeq} cache is advanced so later
-   * appends skip the tail query.
+   * appends skip the tail query. When any state or projection is registered, the
+   * event is driven through {@link sessionData} before the live
+   * `session/event` dispatch, so folds and projection listeners observe the event
+   * before external subscribers do; a drive failure is logged and never prevents
+   * the broadcast.
    * @param {string} sessionId - the owning session.
    * @param {string} type - the session event type.
    * @param {Record<string, any>} [payload] - the event payload.
@@ -305,6 +370,17 @@ export class SessionLogService extends Service {
       );
     }
     log.info(`Appended session event "${event.id}"`);
+    if (this.dataService?.hasRegistrations()) {
+      try {
+        await this.dataService.drive(sessionId, event);
+      } catch (error) {
+        log.warn(
+          `Failed to drive session data for "${sessionId}": ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    }
     await this.bus.dispatch(SESSION_EVENT_CHANNEL, event, ...args);
     return event;
   }
@@ -403,6 +479,545 @@ export class SessionLogService extends Service {
       `Derived ${messages.length} message(s) from ${events.length} event(s) for session "${sessionId}"`
     );
     return messages;
+  }
+
+  /**
+   * @description Register an in-memory state fold on the session data layer
+   * @summary Convenience delegation to {@link sessionData}; the fold advances on
+   * every later `append` for every open session. The returned disposer is
+   * idempotent.
+   * @template S The state value type produced by the fold.
+   * @param {SessionStateRegistration} registration - the state definition plus optional persisted form.
+   * @return {function(): void} an idempotent release disposer.
+   * @method
+   * @memberOf SessionLogService
+   */
+  registerState<S>(
+    registration: SessionStateRegistration<string, S>
+  ): () => void {
+    return this.sessionData.registerState(registration);
+  }
+
+  /**
+   * @description Register a client-visible projection on the session data layer
+   * @summary Convenience delegation to {@link sessionData}. A projection with a
+   * wire publishes changes on `append`; a host-only projection folds and
+   * checkpoints without publishing.
+   * @template S The state value type produced by the fold.
+   * @param {SessionProjectionDefinition} definition - the projection fold plus durable form and optional wire.
+   * @return {function(): void} an idempotent release disposer.
+   * @method
+   * @memberOf SessionLogService
+   */
+  registerProjection<S>(
+    definition: SessionProjectionDefinition<string, S>
+  ): () => void {
+    return this.sessionData.registerProjection(definition);
+  }
+
+  /**
+   * @description Subscribe to per-unit projection changes caused by appends
+   * @param {SessionProjectionChangeListener} listener - receives one change per changed unit.
+   * @return {function(): void} an idempotent unsubscribe disposer.
+   * @method
+   * @memberOf SessionLogService
+   */
+  onProjectionChanged(listener: SessionProjectionChangeListener): () => void {
+    return this.sessionData.onChanged(listener);
+  }
+
+  /**
+   * @description Subscribe to one combined projection change per driven event
+   * @param {SessionProjectionEventChangeListener} listener - receives the per-event batch.
+   * @return {function(): void} an idempotent unsubscribe disposer.
+   * @method
+   * @memberOf SessionLogService
+   */
+  onProjectionEventChanged(
+    listener: SessionProjectionEventChangeListener
+  ): () => void {
+    return this.sessionData.onEventChanged(listener);
+  }
+
+  /**
+   * @description Read one registered state for a session
+   * @summary Validates the id, ensures persistence is ready, then reads through
+   * {@link sessionData}, which folds the key to the log watermark first.
+   * @param {string} sessionId - the session to read.
+   * @param {string} key - the state key.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionStateEntry | undefined>} the value and metadata, or
+   * `undefined` when the key was never registered.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async getState(
+    sessionId: string,
+    key: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionStateEntry<unknown> | undefined> {
+    const { log } = (await this.logCtx(args, "getState", true)).for(
+      this.getState
+    );
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const entry = await this.sessionData.getState(sessionId, key);
+    log.debug(
+      `Read session state "${key}" for session "${sessionId}"${
+        entry ? "" : " (unregistered)"
+      }`
+    );
+    return entry;
+  }
+
+  /**
+   * @description Read several registered states for a session as one snapshot
+   * @param {string} sessionId - the session to read.
+   * @param {SessionStateKeySelection} [keys] - optional key filter; all registered keys when omitted.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionStateSnapshot>} the values, per-key metadata, and any first error.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async getStates(
+    sessionId: string,
+    keys?: SessionStateKeySelection,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionStateSnapshot> {
+    const { log } = (await this.logCtx(args, "getStates", true)).for(
+      this.getStates
+    );
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const snapshot = await this.sessionData.getStates(sessionId, keys);
+    log.debug(
+      `Read ${Object.keys(snapshot.states).length} session state(s) at seq ${snapshot.asOfSeq} for session "${sessionId}"`
+    );
+    return snapshot;
+  }
+
+  /**
+   * @description Read the client-visible projections for a session
+   * @summary Returns only client-visible units in `values`, with metadata for
+   * every registered unit, at the current log watermark.
+   * @param {string} sessionId - the session to read.
+   * @param {SessionStateKeySelection} [keys] - optional key filter; all registered keys when omitted.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionProjectionSnapshot>} client values, metadata, and any first error.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async getProjections(
+    sessionId: string,
+    keys?: SessionStateKeySelection,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionProjectionSnapshot> {
+    const { log } = (await this.logCtx(args, "getProjections", true)).for(
+      this.getProjections
+    );
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const snapshot = await this.sessionData.getProjections(sessionId, keys);
+    log.debug(
+      `Read ${Object.keys(snapshot.values).length} projection(s) at seq ${snapshot.asOfSeq} for session "${sessionId}"`
+    );
+    return snapshot;
+  }
+
+  /**
+   * @description Fork a session at an inclusive durable boundary
+   * @summary Copies the source prefix `[0..boundarySeq]` into a child, appends
+   * a `session/end-seed` boundary at the first live seq, and records child
+   * lineage (`parentSessionId`, `origin`, `inheritedEventCount`). The source
+   * log is never modified, so it stays readable. A caller that retries with an
+   * already-written `childSessionId` receives the existing child and any
+   * missing prefix/seed events are filled in, making a retry idempotent.
+   * @param {ForkSessionInput} input - source id, boundary, and optional child lineage.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<ForkSessionResult>} the child session plus fork diagnostics.
+   * @throws {HarnessError} `400` for an invalid source id or boundary, `409`
+   * when the boundary seq does not exist.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async forkSession(
+    input: ForkSessionInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ForkSessionResult> {
+    const { log } = (await this.logCtx(args, "forkSession", true)).for(
+      this.forkSession
+    );
+    const sourceSessionId = input?.sourceSessionId;
+    this.assertSessionId(sourceSessionId);
+    if (
+      !Number.isInteger(input?.boundarySeq) ||
+      input.boundarySeq < 0
+    ) {
+      throw new HarnessError(
+        "A fork boundary must be a non-negative integer sequence",
+        "SessionForkError",
+        400
+      );
+    }
+    await this.ensureReady();
+    const source = await this.requireSession(sourceSessionId, ...args);
+    const events = await this.history(sourceSessionId, ...args);
+    const boundaryEvent = events.find(
+      (event) => event.seq === input.boundarySeq
+    );
+    if (!boundaryEvent) {
+      throw new HarnessError(
+        `Session "${sourceSessionId}" has no event at seq ${input.boundarySeq}`,
+        "SessionForkError",
+        409
+      );
+    }
+    const prefix = events.filter((event) => event.seq <= input.boundarySeq);
+    const childId = input.childSessionId ?? crypto.randomUUID();
+    const existing = await this.readExistingSession(childId, ...args);
+    if (existing) {
+      const inheritedEventCount = existing.inheritedEventCount ?? prefix.length;
+      await this.completeForkPrefix(
+        childId,
+        prefix,
+        sourceSessionId,
+        input.boundarySeq,
+        ...args
+      );
+      log.info(
+        `Fork of session "${sourceSessionId}" reused child "${childId}"`
+      );
+      return {
+        session: existing,
+        childSessionId: existing.sessionId,
+        sourceSessionId,
+        boundarySeq: inheritedEventCount - 1,
+        inheritedEventCount,
+        seedSeq: inheritedEventCount,
+        reused: true,
+      };
+    }
+
+    let child: Session;
+    try {
+      child = await this.persistSession(
+        {
+          sessionId: childId,
+          title: input.title ?? source.title,
+          model: source.model,
+          status: "active",
+          parentSessionId: input.parentSessionId ?? sourceSessionId,
+          origin: input.origin ?? "fork",
+          inheritedEventCount: prefix.length,
+        },
+        ...args
+      );
+    } catch (error) {
+      // A concurrent creator may have won the id race; reuse its child.
+      const raced = await this.readExistingSession(childId, ...args);
+      if (!raced) throw error;
+      child = raced;
+    }
+
+    const seedSeq = prefix.length;
+    await this.completeForkPrefix(
+      childId,
+      prefix,
+      sourceSessionId,
+      input.boundarySeq,
+      ...args
+    );
+
+    log.info(
+      `Forked session "${sourceSessionId}" into "${childId}" at seq ${input.boundarySeq}`
+    );
+    return {
+      session: child,
+      childSessionId: childId,
+      sourceSessionId,
+      boundarySeq: input.boundarySeq,
+      inheritedEventCount: prefix.length,
+      seedSeq,
+      reused: false,
+    };
+  }
+
+  // Copy any missing prefix events and the seed boundary into a child. Safe to
+  // run on an existing fully-written child (a retry): present events are kept,
+  // missing ones are appended, and the sequence cache advances to the true tail.
+  private async completeForkPrefix(
+    childId: string,
+    prefix: SessionEvent[],
+    sourceSessionId: string,
+    boundarySeq: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const seedSeq = prefix.length;
+    await this.enqueue(childId, async () => {
+      const existing = (await this.events!.select()
+        .where(Condition.attr<SessionEvent>("sessionId").eq(childId))
+        .orderBy("seq", OrderDirection.ASC)
+        .execute(...args)) as SessionEvent[];
+      const present = new Set(existing.map((event) => event.seq));
+      for (let index = 0; index < prefix.length; index += 1) {
+        if (present.has(index)) continue;
+        const sourceEvent = prefix[index];
+        const copied = new SessionEvent({
+          id: `${childId}:${index}`,
+          sessionId: childId,
+          seq: index,
+          type: sourceEvent.type,
+          payload: structuredClone(sourceEvent.payload ?? {}),
+          ts: sourceEvent.ts,
+        });
+        try {
+          await this.events!.create(copied, ...args);
+        } catch (error) {
+          throw asHarnessError(
+            error,
+            `Failed to copy event ${sourceEvent.seq} into session "${childId}"`,
+            "SessionForkError"
+          );
+        }
+      }
+      if (!present.has(seedSeq)) {
+        const seed = new SessionEvent({
+          id: `${childId}:${seedSeq}`,
+          sessionId: childId,
+          seq: seedSeq,
+          type: SESSION_END_SEED_EVENT,
+          payload: {
+            inherited: true,
+            sourceSessionId,
+            boundarySeq,
+            inheritedEventCount: prefix.length,
+          },
+          ts: Date.now(),
+        });
+        try {
+          await this.events!.create(seed, ...args);
+        } catch (error) {
+          throw asHarnessError(
+            error,
+            `Failed to write the seed boundary for session "${childId}"`,
+            "SessionForkError"
+          );
+        }
+      }
+      const tail = Math.max(
+        seedSeq,
+        ...existing.map((event) => event.seq)
+      );
+      this.lastSeq.set(childId, tail);
+    });
+  }
+
+  /**
+   * @description Fork a session at the completed-turn boundary before a message
+   * @summary Resolves the inclusive boundary with {@link findRewindBoundary},
+   * delegates the copy to {@link forkSession} with `origin: "rewind"`, and, by
+   * default, aborts turns still running on the source once the copy exists so
+   * their work never continues in the archived source. Aborting twice is a
+   * no-op, and a reused child leaves the source turns running.
+   * @param {ForkBeforeMessageInput} input - source id, retracted message id, and lineage.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<ForkSessionResult>} the child session plus fork diagnostics.
+   * @throws {HarnessError} `400` for a missing source/message id, `409` when
+   * there is no completed turn before the message.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async forkBeforeMessage(
+    input: ForkBeforeMessageInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ForkSessionResult> {
+    const sourceSessionId = input?.sourceSessionId;
+    this.assertSessionId(sourceSessionId);
+    if (
+      !input?.retractedUserMessageId ||
+      typeof input.retractedUserMessageId !== "string"
+    ) {
+      throw new HarnessError(
+        "A rewind requires the retracted user message id",
+        "ValidationError",
+        400
+      );
+    }
+    await this.ensureReady();
+    const events = await this.history(sourceSessionId, ...args);
+    const boundarySeq = findRewindBoundary(
+      events,
+      input.retractedUserMessageId
+    );
+    if (boundarySeq === undefined) {
+      throw new HarnessError(
+        `Session "${sourceSessionId}" has no completed turn before message "${input.retractedUserMessageId}"`,
+        "SessionForkUnavailableError",
+        409
+      );
+    }
+    const result = await this.forkSession(
+      {
+        sourceSessionId,
+        boundarySeq,
+        childSessionId: input.childSessionId,
+        title: input.title,
+        origin: input.origin ?? "rewind",
+        metadata: input.metadata,
+      },
+      ...args
+    );
+    if (input.cancelSourceTurns !== false && !result.reused) {
+      this.cancelRunningTurns(sourceSessionId, "rewind");
+    }
+    return result;
+  }
+
+  /**
+   * @description Set a session's lifecycle status
+   * @summary Validates the status, preserves the session's lineage fields, and
+   * returns the unchanged session when the status already matches. A rewind
+   * uses this to archive the source after forking the child.
+   * @param {string} sessionId - the session to update.
+   * @param {SessionStatus} status - `"active"` or `"archived"`.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<Session>} the persisted session.
+   * @throws {HarnessError} `400` for an unknown status, `404` for an unknown id.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async updateSessionStatus(
+    sessionId: string,
+    status: SessionStatus,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "updateSessionStatus", true)).for(
+      this.updateSessionStatus
+    );
+    this.assertSessionId(sessionId);
+    if (!(SESSION_STATUSES as readonly string[]).includes(status)) {
+      throw new HarnessError(
+        `Unknown session status "${String(status)}"`,
+        "ValidationError",
+        400
+      );
+    }
+    await this.ensureReady();
+    const session = await this.requireSession(sessionId, ...args);
+    if (session.status === status) return session;
+    const updated = new Session({
+      sessionId: session.sessionId,
+      title: session.title,
+      createdAt: session.createdAt,
+      updatedAt: new Date(),
+      model: session.model,
+      status,
+      parentSessionId: session.parentSessionId,
+      origin: session.origin,
+      inheritedEventCount: session.inheritedEventCount,
+    });
+    try {
+      const persisted = await this.sessions!.update(updated, ...args);
+      this.knownSessions.set(sessionId, persisted);
+      log.info(`Session "${sessionId}" status set to "${status}"`);
+      return persisted;
+    } catch (error) {
+      throw asHarnessError(
+        error,
+        `Failed to set session "${sessionId}" status to "${status}"`,
+        "SessionUpdateError"
+      );
+    }
+  }
+
+  /**
+   * @description Register an in-flight turn's abort controller
+   * @summary Lets a rewind abort the source's running turn. The returned
+   * disposer unregisters the controller when the turn settles; calling it more
+   * than once is a no-op.
+   * @param {string} sessionId - the session running the turn.
+   * @param {AbortController} controller - the turn's controller.
+   * @return {function(): void} an idempotent release callback.
+   * @method
+   * @memberOf SessionLogService
+   */
+  beginTurn(sessionId: string, controller: AbortController): () => void {
+    this.assertSessionId(sessionId);
+    let controllers = this.turnControllers.get(sessionId);
+    if (!controllers) {
+      controllers = new Set<AbortController>();
+      this.turnControllers.set(sessionId, controllers);
+    }
+    controllers.add(controller);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const current = this.turnControllers.get(sessionId);
+      if (!current) return;
+      current.delete(controller);
+      if (current.size === 0) this.turnControllers.delete(sessionId);
+    };
+  }
+
+  /**
+   * @description Abort every turn currently running on a session
+   * @summary Best-effort: already-aborted controllers are skipped and an abort
+   * failure is ignored, so calling this twice or on a settled turn is a no-op.
+   * @param {string} sessionId - the session whose turns to abort.
+   * @param {unknown} [reason] - the `AbortController.abort` reason.
+   * @return {number} the number of controllers aborted by this call.
+   * @method
+   * @memberOf SessionLogService
+   */
+  cancelRunningTurns(sessionId: string, reason?: unknown): number {
+    this.assertSessionId(sessionId);
+    const controllers = this.turnControllers.get(sessionId);
+    if (!controllers || controllers.size === 0) return 0;
+    const pending = [...controllers];
+    this.turnControllers.delete(sessionId);
+    let aborted = 0;
+    for (const controller of pending) {
+      if (controller.signal.aborted) continue;
+      try {
+        controller.abort(reason);
+        aborted += 1;
+      } catch {
+        // Aborting is best-effort; an already-settled turn is a no-op.
+      }
+    }
+    return aborted;
+  }
+
+  /**
+   * @description Whether a session currently has a running turn
+   * @param {string} sessionId - the session to inspect.
+   * @return {boolean} true when at least one turn controller is registered.
+   * @method
+   * @memberOf SessionLogService
+   */
+  isTurnRunning(sessionId: string): boolean {
+    return (this.turnControllers.get(sessionId)?.size ?? 0) > 0;
+  }
+
+  private async readExistingSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session | undefined> {
+    const known = this.knownSessions.get(sessionId);
+    if (known) return known;
+    try {
+      const session = await this.sessions!.read(sessionId, ...args);
+      this.knownSessions.set(sessionId, session);
+      return session;
+    } catch (error) {
+      if (error instanceof NotFoundError) return undefined;
+      throw asHarnessError(
+        error,
+        `Failed to read session "${sessionId}"`,
+        "SessionReadError"
+      );
+    }
   }
 
   /**
@@ -514,6 +1129,8 @@ export class SessionLogService extends Service {
     this.initializing = undefined;
     this.knownSessions.clear();
     this.lastSeq.clear();
+    this.turnControllers.clear();
+    this.dataService?.invalidate();
   }
 
   private async persistSession(
@@ -529,6 +1146,9 @@ export class SessionLogService extends Service {
       updatedAt: now,
       model: input.model ?? "",
       status: input.status ?? "active",
+      parentSessionId: input.parentSessionId,
+      origin: input.origin,
+      inheritedEventCount: input.inheritedEventCount,
     });
     try {
       const created = await this.sessions!.create(session, ...args);

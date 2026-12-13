@@ -9,6 +9,7 @@ import {
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
 import {
+  assertSandboxEnforced,
   resolveConfiguredSandbox,
   type SandboxPolicyResolver,
 } from "../SandboxPolicy";
@@ -490,11 +491,16 @@ export class PersistentBashTool extends Tool {
           503
         );
       }
+      const policy = sandbox.resolve({
+        sessionId: owner,
+        workspaceRoot: this.workspaceRoot,
+      });
       const confined = await sandbox.confine(
         descriptor.interactiveArgv,
         { sessionId: owner, workspaceRoot: this.workspaceRoot },
         { toolName: this.name, signal: context.signal, record: false }
       );
+      assertSandboxEnforced(policy, confined);
       spawnArgv = [...confined.argv];
     }
     const spawned = await this.pty.spawn(owner, {

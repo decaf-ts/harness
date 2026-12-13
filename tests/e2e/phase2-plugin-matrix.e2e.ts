@@ -274,6 +274,11 @@ const SPECS: PluginSpec[] = [
     endpoint: { path: "/ai/providers", kind: "json", body: [] },
   },
   {
+    key: "rewind",
+    name: "@decaf-ts/harness-rewind",
+    contributions: [],
+  },
+  {
     key: "runners",
     name: "@decaf-ts/harness-runners",
     route: "/runners",
@@ -314,6 +319,16 @@ const SPECS: PluginSpec[] = [
         ],
       },
     },
+  },
+  {
+    key: "sandbox-bwrap",
+    name: "@decaf-ts/harness-sandbox-bwrap",
+    contributions: [],
+  },
+  {
+    key: "session-auto-resume",
+    name: "@decaf-ts/harness-session-auto-resume",
+    contributions: [],
   },
   {
     key: "studio-agents",

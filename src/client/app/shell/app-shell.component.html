@@ -138,6 +138,13 @@
       class="harness-context__sessions"
       [attr.aria-label]="'harness.nav.sessions' | translate"
     >
+      @if (recovery.enabled()) {
+        <ngx-decaf-harness-recoverable-group
+          class="harness-context__recoverable"
+          [items]="recovery.undecided()"
+          (openSession)="openRecoverable($event)"
+        />
+      }
       @for (group of sessionGroups(); track group.id) {
         <div class="harness-context__group">
           <p class="harness-context__group-label">

@@ -1,4 +1,72 @@
 {
+  "rewind": {
+    "action": "Reverter esta mensagem",
+    "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",
+    "confirm": {
+      "title": "Reverter esta mensagem?",
+      "body": "Isto cria uma bifurcação da conversa antes da mensagem e arquiva a sessão de origem.",
+      "forkAt": {
+        "label": "Bifurcar em",
+        "value": "O limite do turno concluído antes desta mensagem"
+      },
+      "child": {
+        "label": "Filho",
+        "value": "Uma nova sessão abre no lugar"
+      },
+      "source": {
+        "label": "Origem",
+        "value": "Arquivada, mas ainda legível"
+      },
+      "running": {
+        "label": "Turno em execução",
+        "value": "Cancelado antes da bifurcação"
+      },
+      "confirm": "Reverter e continuar",
+      "cancel": "Cancelar"
+    },
+    "error": "Não foi possível reverter a mensagem"
+  },
+  "resume": {
+    "card": {
+      "title": "Algumas sessões foram interrompidas",
+      "subtitlePrefix": "O retomar automático está pausado",
+      "subtitleSuffix": "Escolha o que fazer — nada é executado até decidir.",
+      "crashLoop": "Um ciclo de falhas parou o retomar automático. Escolha se quer tentar novamente.",
+      "more": "sessões precisam de uma decisão"
+    },
+    "policy": {
+      "label": "política",
+      "value": {
+        "resume": "retomar",
+        "ask": "perguntar",
+        "off": "desligado"
+      }
+    },
+    "recoverable": {
+      "label": "Recuperável",
+      "badge": "interrompida"
+    },
+    "row": {
+      "resume": "Retomar",
+      "dismiss": "Dispensar",
+      "clear": "Dispensar",
+      "crashLoopNote": "retomar automático pausado",
+      "status": {
+        "awaiting-decision": "turno interrompido",
+        "queued": "Em fila",
+        "resuming": "A retomar…",
+        "resumed": "Retomada",
+        "failed": "Não foi possível retomar"
+      }
+    },
+    "resumeAll": "Retomar tudo",
+    "dismissAll": "Dispensar tudo",
+    "earlier": {
+      "title": "Execuções de recuperação anteriores",
+      "count": "sessões",
+      "acknowledge": "Confirmar"
+    }
+  },
   "harness": {
     "ai": {
       "budget": {

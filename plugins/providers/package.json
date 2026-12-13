@@ -17,6 +17,17 @@
       },
       "default": "./lib/esm/index.js"
     },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend.d.mts",
+        "default": "./lib/esm/backend.js"
+      },
+      "require": {
+        "types": "./lib/types/backend.d.cts",
+        "default": "./lib/cjs/backend.cjs"
+      },
+      "default": "./lib/esm/backend.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -27,7 +38,12 @@
       "apiVersion": 2,
       "id": "providers",
       "capabilities": [
-        "panels"
+        "panels",
+        "models",
+        "services",
+        "controllers",
+        "events",
+        "llm"
       ],
       "entry": "./lib/esm/index.js"
     }
@@ -50,7 +66,14 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/integrations": "^1.7.0",
     "@decaf-ts/ui-decorators": "^1.7.0",
+    "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {

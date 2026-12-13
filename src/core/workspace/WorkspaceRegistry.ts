@@ -26,33 +26,118 @@ import {
   isSameOrInside,
   realpathNormalize,
 } from "./paths";
-import type {
-  WorkspaceAdapterKind,
-  WorkspaceArchiveValue,
-  WorkspaceBaseline,
-  WorkspaceCreateRequest,
-  WorkspaceCreateValue,
-  WorkspaceFollowFrame,
-  WorkspaceOrderValue,
-  WorkspacePinValue,
-  WorkspaceRegistryConfig,
-  WorkspaceRegistryDependencies,
-  WorkspaceValue,
-  WorkspaceView,
+import {
+  DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
+  DEFAULT_WORKSPACE_INDEX_LIMIT,
+  type WorkspaceActiveSessionView,
+  type WorkspaceActivityView,
+  type WorkspaceAdapterKind,
+  type WorkspaceArchiveAllValue,
+  type WorkspaceArchiveOptions,
+  type WorkspaceArchiveValue,
+  type WorkspaceBaseline,
+  type WorkspaceCreateRequest,
+  type WorkspaceCreateValue,
+  type WorkspaceFollowFrame,
+  type WorkspaceIndexStatus,
+  type WorkspaceOrderValue,
+  type WorkspacePinValue,
+  type WorkspaceRegistryConfig,
+  type WorkspaceRegistryDependencies,
+  type WorkspaceSessionActivity,
+  type WorkspaceValue,
+  type WorkspaceView,
 } from "./types";
 
 export const WORKSPACE_REGISTRY_CHANNEL = "workspace/registry";
 
+/**
+ * @description Waterfall channel a composition uses to report what still runs
+ * for a session
+ * @summary Handlers prepend their own {@link WorkspaceSessionActivity} entries
+ * to `next(payload)` and return the merged payload. The registry's default
+ * payload carries an empty list, so a composition without providers archives
+ * freely. A non-empty result refuses an archive without `stopActivity` and
+ * keeps an archive-all from writing anything.
+ * @constant
+ * @category Workspace
+ */
+export const WORKSPACE_SESSION_ACTIVITY_CHANNEL =
+  "workspace/session-activity";
+
+/**
+ * @description Parallel channel dispatched after a durable archive written with
+ * `stopActivity`, asking each provider to stop its own session work
+ * @summary Dispatched after the archive is persisted and is never awaited to
+ * settlement. A provider failure is logged and does not undo the archive.
+ * @constant
+ * @category Workspace
+ */
+export const WORKSPACE_SESSION_STOP_CHANNEL = "workspace/session-stop";
+
+/**
+ * @description Parallel channel admitted after durable archival so providers
+ * can register archive follow-up work they own and drain themselves
+ * @summary Dispatched once per newly archived session, both for a single
+ * archive and for archive-all. A failure is logged; it does not undo the
+ * archive.
+ * @constant
+ * @category Workspace
+ */
+export const WORKSPACE_SESSION_ARCHIVED_CHANNEL = "workspace/session-archived";
+
+/**
+ * @description Parallel channel dispatched before a session leaves the archive
+ * set
+ * @summary A rejection propagates and retains the archived state; the archive
+ * set is only rewritten after every provider admits the unarchive.
+ * @constant
+ * @category Workspace
+ */
+export const WORKSPACE_SESSION_UNARCHIVING_CHANNEL =
+  "workspace/session-unarchiving";
+
+/**
+ * @description Payload shared by the workspace session activity channels
+ * @property {string} sessionId - the session a provider is asked about.
+ * @category Workspace
+ */
+export interface WorkspaceSessionRequest {
+  sessionId: string;
+}
+
+/**
+ * @description Payload returned through the activity waterfall
+ * @summary Providers prepend their entries to `activity` and return the merged
+ * payload; the registry merges the result by `kind` and unions `items`.
+ * @property {WorkspaceSessionActivity[]} activity - active families reported so
+ * far.
+ * @category Workspace
+ */
+export interface WorkspaceActivityPayload extends WorkspaceSessionRequest {
+  activity: WorkspaceSessionActivity[];
+}
+
 const REGISTRY_STATE_ID = "workspace-registry";
 
+/**
+ * @description Default configuration for the workspace registry
+ * @summary Bounds indexing with {@link DEFAULT_WORKSPACE_INDEX_CONCURRENCY} and
+ * {@link DEFAULT_WORKSPACE_INDEX_LIMIT}; `initialize(...)` accepts overrides in
+ * {@link WorkspaceRegistryConfig}.
+ * @constant
+ * @category Workspace
+ */
 export const DEFAULT_WORKSPACE_REGISTRY_CONFIG = {
   adapter: "fs" as WorkspaceAdapterKind,
   root: "./harness/.harness/data",
   alias: "harness-workspace-registry",
   watch: false,
+  indexConcurrency: DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
+  indexLimit: DEFAULT_WORKSPACE_INDEX_LIMIT,
 };
 
-function defaultAllowedRoots(): readonly string[] {
+function defaultAllowedRoots(): ReadonlyArray<string> {
   return [resolve(process.cwd()), resolve(homedir()), resolve(tmpdir())];
 }
 
@@ -65,6 +150,46 @@ interface RegistrySnapshot {
   activeWorkspaceId?: string;
 }
 
+/** Result of one bounded session resolution. */
+interface WorkspaceIndexEntry {
+  sessionId: string;
+  title?: string;
+  model?: string;
+  updatedAt?: number;
+  missing: boolean;
+}
+
+/** Progress of one bounded indexing run. */
+interface WorkspaceIndexRun {
+  total: number;
+  indexed: number;
+  inFlight: number;
+  running: boolean;
+}
+
+function isArchiveOptions(value: unknown): value is WorkspaceArchiveOptions {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    Object.prototype.hasOwnProperty.call(value, "stopActivity")
+  );
+}
+
+function positiveInteger(
+  value: unknown,
+  fallback: number,
+  field: string
+): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new WorkspaceError(
+      "WORKSPACE_INVALID_INDEX",
+      `Workspace registry ${field} must be a positive integer`
+    );
+  }
+  return value;
+}
+
 class AdapterBoundModelService<
   M extends Model<boolean>
 > extends ModelService<M> {
@@ -74,13 +199,23 @@ class AdapterBoundModelService<
   }
 }
 
-function sameIds(left: readonly string[], right: readonly string[]): boolean {
+function sameIds(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
   return (
     left.length === right.length &&
     left.every((value, index) => value === right[index])
   );
 }
 
+/**
+ * @description Durable registry of workspaces, their allowed roots, and session
+ * activity/archive state
+ * @summary Persists workspace records through a model service, enforces the
+ * configured allowed-root and forbidden-root path policy, maintains a bounded,
+ * concurrency-limited file index, and routes session activity, stop, archive,
+ * and unarchive through the registry's waterfall/parallel channels.
+ * @class WorkspaceRegistry
+ * @category Workspace
+ */
 @service("harness-workspace-registry")
 export class WorkspaceRegistry extends Service {
   private config: WorkspaceRegistryConfig = {};
@@ -93,8 +228,11 @@ export class WorkspaceRegistry extends Service {
   private readonly entities = new Map<string, WorkspaceRecord>();
   private initializing?: Promise<void>;
   private mutationTail: Promise<void> = Promise.resolve();
-  private allowedRoots?: readonly string[];
+  private allowedRoots?: ReadonlyArray<string>;
   private resolvedAllowedRoots?: string[];
+  private readonly indexEntries = new Map<string, WorkspaceIndexEntry>();
+  private indexRun?: WorkspaceIndexRun;
+  private indexing?: Promise<WorkspaceIndexStatus>;
 
   constructor() {
     super();
@@ -116,8 +254,11 @@ export class WorkspaceRegistry extends Service {
       this.allowedRoots = config.allowedRoots;
       this.resolvedAllowedRoots = undefined;
     }
+    this.indexConcurrencyValue();
+    this.indexLimitValue();
     this.releasePersistence();
     await this.ensureReady();
+    this.ensureIndexStarted();
     log.debug(`Workspace registry ready on adapter "${this.adapterAlias ?? "none"}"`);
     return () => {
       void this.dispose();
@@ -216,10 +357,11 @@ export class WorkspaceRegistry extends Service {
     const { log } = this.logCtx(withHarnessContext(args), this.list);
     await this.ensureReady();
     const snapshot = this.requireSnapshot();
-    const items = snapshot.workspaceIds
-      .map((id) => this.entities.get(id))
-      .filter((record): record is WorkspaceRecord => record !== undefined)
-      .map((record) => this.view(record));
+    const items: WorkspaceView[] = [];
+    for (const id of snapshot.workspaceIds) {
+      const record = this.entities.get(id);
+      if (record) items.push(await this.viewWithActivity(record, ...args));
+    }
     log.debug(`Listed ${items.length} workspace(s)`);
     return items;
   }
@@ -236,7 +378,7 @@ export class WorkspaceRegistry extends Service {
         ? `Resolved workspace "${workspaceId}"`
         : `Workspace "${workspaceId}" was not found`
     );
-    return record ? this.view(record) : undefined;
+    return record ? this.viewWithActivity(record, ...args) : undefined;
   }
 
   async resolveByPath(
@@ -501,10 +643,38 @@ export class WorkspaceRegistry extends Service {
     });
   }
 
+  /**
+   * @description Archive one session in the registry
+   * @summary An already-archived session is a no-op that returns the current
+   * archive set. Otherwise the session must be known
+   * (`WORKSPACE_SESSION_UNKNOWN`, 404). Without
+   * {@link WorkspaceArchiveOptions.stopActivity}, every composed
+   * `workspace/session-activity` provider (plus the built-in `turn` family) is
+   * asked what still runs; a non-empty answer throws `WORKSPACE_SESSION_ACTIVE`
+   * (409) and writes nothing. The archive is persisted before any stop is
+   * requested: `stopActivity` cancels the session's turns, dispatches
+   * `workspace/session-stop`, and logs (without undoing the archive) any stop
+   * failure. Archive follow-up is then admitted on
+   * `workspace/session-archived`.
+   * @param {string} sessionId - the session to archive.
+   * @param {WorkspaceArchiveOptions | MaybeContextualArg} [optionsOrArg] -
+   * archive choices; when omitted, a contextual argument may take its place.
+   * @param {...MaybeContextualArg} rest - trailing contextual arguments.
+   * @return {Promise<WorkspaceArchiveValue>} the current registry archive set.
+   * @method
+   * @category Workspace
+   */
   async archiveSession(
     sessionId: string,
-    ...args: MaybeContextualArg<any>
+    optionsOrArg?: WorkspaceArchiveOptions | MaybeContextualArg<any>,
+    ...rest: MaybeContextualArg<any>[]
   ): Promise<WorkspaceArchiveValue> {
+    const options = isArchiveOptions(optionsOrArg) ? optionsOrArg : {};
+    const args = isArchiveOptions(optionsOrArg)
+      ? rest
+      : [optionsOrArg, ...rest].filter(
+          (value): value is MaybeContextualArg<any> => value !== undefined
+        );
     const { log } = this.logCtx(withHarnessContext(args), this.archiveSession);
     return this.enqueue(async () => {
       await this.ensureReady();
@@ -514,6 +684,17 @@ export class WorkspaceRegistry extends Service {
         return { archivedSessionIds: [...snapshot.archivedSessionIds] };
       }
       await this.assertSessionKnown(session);
+      if (options.stopActivity !== true) {
+        const activity = await this.collectActivity(session, ...args);
+        if (activity.length > 0) {
+          throw new WorkspaceError(
+            "WORKSPACE_SESSION_ACTIVE",
+            `Cannot archive session "${session}": the session is active (${activity
+              .map((entry) => entry.kind)
+              .join(", ")})`
+          );
+        }
+      }
       const archivedSessionIds = [...snapshot.archivedSessionIds, session];
       const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
         (id) => id !== session
@@ -527,8 +708,93 @@ export class WorkspaceRegistry extends Service {
       if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
         this.publish({ type: "pinned", pinnedSessionIds });
       }
+      if (options.stopActivity === true) {
+        await this.stopSessionActivity(session, ...args);
+      }
+      await this.admitArchiveFollowUp(session, ...args);
       log.debug(`Archived session "${session}"`);
       return { archivedSessionIds: [...archivedSessionIds] };
+    });
+  }
+
+  /**
+   * @description Archive every unarchived session a workspace accounts
+   * @summary One durable write archives all candidates and drops their pins;
+   * the workspace and its accounting slots stay unchanged so each session can
+   * be restored individually. Each candidate is asked once through the
+   * `workspace/session-activity` providers; when any is active the call throws
+   * `WORKSPACE_SESSION_ACTIVE` and writes nothing. Archive follow-up is
+   * admitted for every newly archived session.
+   * @param {string} workspaceId - the workspace whose sessions to archive.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<WorkspaceArchiveAllValue | undefined>} the archived ids, or
+   * `undefined` when the workspace is unknown.
+   * @method
+   * @category Workspace
+   */
+  async archiveAllSessions(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceArchiveAllValue | undefined> {
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.archiveAllSessions
+    );
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      const record = this.entities.get(workspaceId);
+      if (!record) return undefined;
+      const snapshot = this.requireSnapshot();
+      const archivedSet = new Set(snapshot.archivedSessionIds);
+      const candidates = record.sessionIds.filter((id) => !archivedSet.has(id));
+      if (candidates.length === 0) {
+        return {
+          workspaceId,
+          archivedSessionIds: [...snapshot.archivedSessionIds],
+          archived: [],
+        };
+      }
+      const active: Array<{
+        sessionId: string;
+        activity: WorkspaceSessionActivity[];
+      }> = [];
+      for (const sessionId of candidates) {
+        const activity = await this.collectActivity(sessionId, ...args);
+        if (activity.length > 0) active.push({ sessionId, activity });
+      }
+      if (active.length > 0) {
+        throw new WorkspaceError(
+          "WORKSPACE_SESSION_ACTIVE",
+          `Cannot archive the sessions of workspace "${workspaceId}": ${active.length} session(s) are active (${active
+            .map((entry) => entry.sessionId)
+            .join(", ")})`
+        );
+      }
+      const archivedSessionIds = [...snapshot.archivedSessionIds, ...candidates];
+      const added = new Set(candidates);
+      const pinnedSessionIds = snapshot.pinnedSessionIds.filter(
+        (id) => !added.has(id)
+      );
+      await this.persistSnapshot({
+        ...snapshot,
+        archivedSessionIds,
+        pinnedSessionIds,
+      });
+      this.publish({ type: "archived", archivedSessionIds });
+      if (pinnedSessionIds.length !== snapshot.pinnedSessionIds.length) {
+        this.publish({ type: "pinned", pinnedSessionIds });
+      }
+      for (const sessionId of candidates) {
+        await this.admitArchiveFollowUp(sessionId, ...args);
+      }
+      log.debug(
+        `Archived ${candidates.length} session(s) of workspace "${workspaceId}"`
+      );
+      return {
+        workspaceId,
+        archivedSessionIds: [...archivedSessionIds],
+        archived: [...candidates],
+      };
     });
   }
 
@@ -547,6 +813,7 @@ export class WorkspaceRegistry extends Service {
       if (!snapshot.archivedSessionIds.includes(session)) {
         return { archivedSessionIds: [...snapshot.archivedSessionIds] };
       }
+      await this.dispatchUnarchiving(session, ...args);
       const archivedSessionIds = snapshot.archivedSessionIds.filter(
         (id) => id !== session
       );
@@ -644,6 +911,81 @@ export class WorkspaceRegistry extends Service {
       pinnedSessionIds: [...snapshot.pinnedSessionIds],
       ...(active === undefined ? {} : { activeWorkspaceId: active }),
     };
+  }
+
+  /**
+   * @description Read the activity descriptor of one workspace
+   * @summary Returns the active sessions accounted to the workspace, the
+   * subset of the registry archive set the workspace accounts, and the current
+   * bounded-index status. Returns `undefined` when the workspace is unknown.
+   * @param {string} workspaceId - the workspace to describe.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<WorkspaceActivityView | undefined>} the descriptor, or
+   * `undefined` when the workspace is unknown or no session store is configured.
+   * @method
+   * @category Workspace
+   */
+  async activity(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceActivityView | undefined> {
+    await this.ensureReady();
+    const record = this.entities.get(workspaceId);
+    if (!record) return undefined;
+    return this.activityFor(record, ...args);
+  }
+
+  /**
+   * @description Run one bounded indexing pass over every workspace session
+   * @summary Resolves each distinct session id through the session store,
+   * indexed by the most recently created workspace order, capped at
+   * `indexLimit` and executed with at most `indexConcurrency` resolutions in
+   * flight. A repeated call while a run is active returns that run's status.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<WorkspaceIndexStatus>} the completed status.
+   * @method
+   * @category Workspace
+   */
+  async indexSessions(
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceIndexStatus> {
+    await this.ensureReady();
+    return this.startIndex(undefined, ...args);
+  }
+
+  /**
+   * @description Run one bounded indexing pass over one workspace's sessions
+   * @param {string} workspaceId - the workspace whose sessions to index.
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<WorkspaceIndexStatus>} the completed status.
+   * @method
+   * @category Workspace
+   */
+  async indexWorkspace(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceIndexStatus> {
+    const record = await this.requireWorkspace(workspaceId);
+    return this.startIndex(record.sessionIds, ...args);
+  }
+
+  /**
+   * @description Read the current bounded-index status
+   * @param {...MaybeContextualArg} args - contextual arguments for logging.
+   * @return {Promise<WorkspaceIndexStatus>} the live counts.
+   * @method
+   * @category Workspace
+   */
+  async indexStatus(
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceIndexStatus> {
+    const { log } = this.logCtx(withHarnessContext(args), this.indexStatus);
+    await this.ensureReady();
+    const status = this.computeIndexStatus();
+    log.debug(
+      `Workspace index ${status.indexed}/${status.indexLimit} (${status.inFlight} in flight)`
+    );
+    return status;
   }
 
   async requireWorkspace(workspaceId: string): Promise<WorkspaceRecord> {
@@ -998,6 +1340,421 @@ export class WorkspaceRegistry extends Service {
     };
   }
 
+  /**
+   * @description Attach the activity descriptor to one workspace view
+   * @summary Leaves the view untouched when the registry cannot describe
+   * sessions, so a bare registry emits no `activity` field at all.
+   * @private
+   */
+  private async viewWithActivity(
+    record: WorkspaceRecord,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceView> {
+    const view = this.view(record);
+    const activity = await this.activityFor(record, ...args);
+    return activity ? { ...view, activity } : view;
+  }
+
+  /**
+   * @description Build the activity descriptor of one workspace
+   * @summary Skips archived sessions, reports only sessions with provider
+   * activity or a running turn, marks `running` when the turn family or a live
+   * turn is present and `waiting` otherwise, and enriches each entry from the
+   * bounded index when it has already resolved the session. The `index` field
+   * is only attached when a session store is configured and the run has
+   * indexed, pending or in-flight work; without a session store or bus the
+   * whole descriptor is `undefined`.
+   * @private
+   */
+  private async activityFor(
+    record: WorkspaceRecord,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceActivityView | undefined> {
+    if (!this.deps.sessions && !this.deps.bus) return undefined;
+    this.ensureIndexStarted();
+    const snapshot = this.requireSnapshot();
+    const archived = new Set(snapshot.archivedSessionIds);
+    const activeSessions: WorkspaceActiveSessionView[] = [];
+    for (const sessionId of record.sessionIds) {
+      if (archived.has(sessionId)) continue;
+      const activity = await this.collectActivity(sessionId, ...args);
+      const running = this.isSessionTurnRunning(sessionId);
+      if (!running && activity.length === 0) continue;
+      const entry = this.indexEntries.get(sessionId);
+      activeSessions.push({
+        sessionId,
+        state:
+          running || activity.some((item) => item.kind === "turn")
+            ? "running"
+            : "waiting",
+        ...(entry?.title ? { title: entry.title } : {}),
+        ...(entry?.model ? { model: entry.model } : {}),
+        ...(entry?.updatedAt !== undefined
+          ? { updatedAt: entry.updatedAt }
+          : {}),
+        activity,
+      });
+    }
+    const activity: WorkspaceActivityView = {
+      activeSessions,
+      archivedSessionIds: record.sessionIds.filter((id) => archived.has(id)),
+    };
+    if (this.deps.sessions) {
+      const index = this.computeIndexStatus();
+      if (index.indexed > 0 || index.pending > 0 || index.inFlight > 0) {
+        activity.index = index;
+      }
+    }
+    return activity;
+  }
+
+  /**
+   * @description Collect every activity family a session reports
+   * @summary Seeds the built-in `turn` family from the session store, then runs
+   * the `workspace/session-activity` waterfall and merges entries by `kind`,
+   * unioning their `items` by id. Returns an empty list when nothing is active.
+   * @private
+   */
+  private async collectActivity(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceSessionActivity[]> {
+    const merged = new Map<string, WorkspaceSessionActivity>();
+    const remember = (entry: WorkspaceSessionActivity): void => {
+      if (!entry || typeof entry.kind !== "string" || entry.kind.length === 0) {
+        return;
+      }
+      const items = Array.isArray(entry.items)
+        ? entry.items.filter((item) => item && typeof item.id === "string")
+        : undefined;
+      const existing = merged.get(entry.kind);
+      if (!existing) {
+        merged.set(entry.kind, {
+          kind: entry.kind,
+          ...(items && items.length
+            ? { items: items.map((item) => ({ ...item })) }
+            : {}),
+        });
+        return;
+      }
+      if (!items || items.length === 0) return;
+      const known = existing.items ?? [];
+      for (const item of items) {
+        if (!known.some((candidate) => candidate.id === item.id)) {
+          known.push({ ...item });
+        }
+      }
+      existing.items = known;
+    };
+    for (const entry of this.builtinActivity(sessionId)) remember(entry);
+    const bus = this.deps.bus;
+    if (bus) {
+      const payload: WorkspaceActivityPayload = { sessionId, activity: [] };
+      const result = await bus.dispatch<WorkspaceActivityPayload>(
+        WORKSPACE_SESSION_ACTIVITY_CHANNEL,
+        payload,
+        ...args
+      );
+      const provided = Array.isArray(result?.activity) ? result.activity : [];
+      for (const entry of provided) remember(entry);
+    }
+    return [...merged.values()];
+  }
+
+  /**
+   * @description Built-in activity families derived from the session store
+   * @private
+   */
+  private builtinActivity(sessionId: string): WorkspaceSessionActivity[] {
+    return this.isSessionTurnRunning(sessionId) ? [{ kind: "turn" }] : [];
+  }
+
+  /**
+   * @description Whether the session store reports a running turn
+   * @private
+   */
+  private isSessionTurnRunning(sessionId: string): boolean {
+    return this.deps.sessions?.isTurnRunning
+      ? this.deps.sessions.isTurnRunning(sessionId)
+      : false;
+  }
+
+  /**
+   * @description Ask every provider to stop a session's running work
+   * @summary Cancels turns through the session store, then dispatches
+   * `workspace/session-stop`. Running work is not awaited to settlement and a
+   * provider failure is logged without undoing the archive.
+   * @private
+   */
+  private async stopSessionActivity(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.stopSessionActivity
+    );
+    try {
+      this.deps.sessions?.cancelRunningTurns?.(sessionId);
+    } catch (error: unknown) {
+      log.warn(
+        `Session "${sessionId}" archived, but cancelling its turns failed`,
+        error
+      );
+    }
+    const bus = this.deps.bus;
+    if (!bus) return;
+    try {
+      await bus.dispatch(
+        WORKSPACE_SESSION_STOP_CHANNEL,
+        { sessionId },
+        ...args
+      );
+    } catch (error: unknown) {
+      log.warn(
+        `Session "${sessionId}" archived, but a stop provider failed`,
+        error
+      );
+    }
+  }
+
+  /**
+   * @description Admit provider-owned archive follow-up work
+   * @summary Dispatches `workspace/session-archived`; a provider failure is
+   * logged and does not undo the archive.
+   * @private
+   */
+  private async admitArchiveFollowUp(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const bus = this.deps.bus;
+    if (!bus) return;
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.admitArchiveFollowUp
+    );
+    try {
+      await bus.dispatch(
+        WORKSPACE_SESSION_ARCHIVED_CHANNEL,
+        { sessionId },
+        ...args
+      );
+    } catch (error: unknown) {
+      log.warn(
+        `Session "${sessionId}" archived, but archive follow-up admission failed`,
+        error
+      );
+    }
+  }
+
+  /**
+   * @description Ask providers before a session leaves the archive set
+   * @summary Dispatches `workspace/session-unarchiving`; unlike archive
+   * follow-up, a rejection propagates and retains the archived state.
+   * @private
+   */
+  private async dispatchUnarchiving(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const bus = this.deps.bus;
+    if (!bus) return;
+    await bus.dispatch(
+      WORKSPACE_SESSION_UNARCHIVING_CHANNEL,
+      { sessionId },
+      ...args
+    );
+  }
+
+  /**
+   * @description Effective bounded-index concurrency
+   * @summary Validates the configured value and falls back to
+   * {@link DEFAULT_WORKSPACE_INDEX_CONCURRENCY}; a non-positive or non-integer
+   * value raises `WORKSPACE_INVALID_INDEX`.
+   * @private
+   */
+  private indexConcurrencyValue(): number {
+    return positiveInteger(
+      this.config.indexConcurrency,
+      DEFAULT_WORKSPACE_INDEX_CONCURRENCY,
+      "indexConcurrency"
+    );
+  }
+
+  /**
+   * @description Effective bounded-index limit
+   * @summary Validates the configured value and falls back to
+   * {@link DEFAULT_WORKSPACE_INDEX_LIMIT}; a non-positive or non-integer value
+   * raises `WORKSPACE_INVALID_INDEX`.
+   * @private
+   */
+  private indexLimitValue(): number {
+    return positiveInteger(
+      this.config.indexLimit,
+      DEFAULT_WORKSPACE_INDEX_LIMIT,
+      "indexLimit"
+    );
+  }
+
+  /**
+   * @description Distinct session ids across workspaces, in workspace order
+   * @summary First-seen order follows the registry workspace order, so the most
+   * recently created workspace is indexed first when the limit truncates the
+   * run.
+   * @private
+   */
+  private candidateSessions(): string[] {
+    const snapshot = this.snapshot;
+    if (!snapshot) return [];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const workspaceId of snapshot.workspaceIds) {
+      const record = this.entities.get(workspaceId);
+      if (!record) continue;
+      for (const sessionId of record.sessionIds) {
+        if (seen.has(sessionId)) continue;
+        seen.add(sessionId);
+        result.push(sessionId);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @description Current bounded-index status
+   * @summary Derives `pending` from the run's total minus finished and in-flight
+   * resolutions, and reports `complete` only when a run exists and is settled or
+   * there is nothing to index. A store-less registry still reports the
+   * configured limits with zero counts.
+   * @private
+   */
+  private computeIndexStatus(): WorkspaceIndexStatus {
+    const indexConcurrency = this.indexConcurrencyValue();
+    const indexLimit = this.indexLimitValue();
+    const total = Math.min(this.candidateSessions().length, indexLimit);
+    const run = this.indexRun;
+    const indexed = run ? Math.min(run.indexed, run.total) : 0;
+    const inFlight = run && run.running ? run.inFlight : 0;
+    const pending = Math.max(0, total - indexed - inFlight);
+    const complete = run ? !run.running && pending === 0 : total === 0;
+    return { indexConcurrency, indexLimit, indexed, pending, inFlight, complete };
+  }
+
+  /**
+   * @description Kick off one background index run when none is active
+   * @summary No-op without a session store; a start failure is swallowed so a
+   * read never rejects because indexing failed.
+   * @private
+   */
+  private ensureIndexStarted(): void {
+    if (this.indexing || this.indexRun?.running || !this.deps.sessions) return;
+    void this.startIndex().catch(() => undefined);
+  }
+
+  /**
+   * @description Start one index run, or reuse the run already in flight
+   * @summary A repeated call while a run is active returns that run's promise,
+   * so overlapping reads and explicit `indexWorkspace` calls share one pass.
+   * @private
+   */
+  private startIndex(
+    sessionIds?: ReadonlyArray<string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceIndexStatus> {
+    if (this.indexing) return this.indexing;
+    const run = this.runIndex(sessionIds, ...args).finally(() => {
+      if (this.indexing === run) this.indexing = undefined;
+    });
+    this.indexing = run;
+    return run;
+  }
+
+  /**
+   * @description Resolve one bounded batch of sessions through the store
+   * @summary De-duplicates the source ids, truncates to `indexLimit`, and runs
+   * at most `indexConcurrency` workers, each resolving one session at a time.
+   * A missing session and a store failure both record a `missing` entry and do
+   * not abort the run; only an unexpected store failure is logged. The settled
+   * status is published as an `index` follow frame.
+   * @private
+   */
+  private async runIndex(
+    sessionIds?: ReadonlyArray<string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkspaceIndexStatus> {
+    const { log } = this.logCtx(withHarnessContext(args), this.indexSessions);
+    if (!this.deps.sessions) {
+      this.indexRun = { total: 0, indexed: 0, inFlight: 0, running: false };
+      return this.computeIndexStatus();
+    }
+    const indexLimit = this.indexLimitValue();
+    const indexConcurrency = this.indexConcurrencyValue();
+    const source = sessionIds ? [...sessionIds] : this.candidateSessions();
+    const seen = new Set<string>();
+    const candidates = source
+      .filter((sessionId) => {
+        if (typeof sessionId !== "string" || sessionId.length === 0) {
+          return false;
+        }
+        if (seen.has(sessionId)) return false;
+        seen.add(sessionId);
+        return true;
+      })
+      .slice(0, indexLimit);
+    const run: WorkspaceIndexRun = {
+      total: candidates.length,
+      indexed: 0,
+      inFlight: 0,
+      running: true,
+    };
+    this.indexRun = run;
+    const queue = [...candidates];
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const sessionId = queue.shift();
+        if (sessionId === undefined) return;
+        run.inFlight += 1;
+        try {
+          const session = await this.deps.sessions!.getSession(sessionId);
+          this.indexEntries.set(sessionId, {
+            sessionId,
+            missing: false,
+            ...(typeof session.title === "string" && session.title.length
+              ? { title: session.title }
+              : {}),
+            ...(typeof session.model === "string" && session.model.length
+              ? { model: session.model }
+              : {}),
+            ...(session.updatedAt !== undefined &&
+            Number.isFinite(new Date(session.updatedAt).getTime())
+              ? { updatedAt: new Date(session.updatedAt).getTime() }
+              : {}),
+          });
+        } catch (error: unknown) {
+          if (!(error instanceof NotFoundError)) {
+            log.warn(`Could not index session "${sessionId}"`, error);
+          }
+          this.indexEntries.set(sessionId, { sessionId, missing: true });
+        } finally {
+          run.inFlight -= 1;
+          run.indexed += 1;
+        }
+      }
+    };
+    const workers: Promise<void>[] = [];
+    const width = Math.min(indexConcurrency, candidates.length);
+    for (let index = 0; index < width; index += 1) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+    run.running = false;
+    const status = this.computeIndexStatus();
+    this.publish({ type: "index", index: status });
+    log.debug(`Indexed ${run.indexed}/${run.total} workspace session(s)`);
+    return status;
+  }
+
   private publish(frame: WorkspaceFollowFrame): void {
     const bus = this.deps.bus;
     if (!bus) return;
@@ -1024,5 +1781,8 @@ export class WorkspaceRegistry extends Service {
     this.records = undefined;
     this.state = undefined;
     this.initializing = undefined;
+    this.indexEntries.clear();
+    this.indexRun = undefined;
+    this.indexing = undefined;
   }
 }

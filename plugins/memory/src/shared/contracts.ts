@@ -1322,6 +1322,12 @@ export interface MemoryBundleContext {
    * @returns {void}
    */
   effect(disposer: () => void): void;
+  /**
+   * @description Mount a plugin Nest controller before the module is built
+   * @param {any} controller - controller class.
+   * @returns {function(): void} a disposer.
+   */
+  registerController?(controller: any): () => void;
 }
 
 /**

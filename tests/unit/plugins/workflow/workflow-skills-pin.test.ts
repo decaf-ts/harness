@@ -16,7 +16,17 @@ const UPSTREAM_WORKFLOW = join(
   "plugins",
   "workflow"
 );
-const UPSTREAM_PIN = "0eb27b04fa46efb9bd6503f56ce14743c2d0d736";
+
+/**
+ * Pinned parity reference recorded in `UPSTREAM_REFS.md`. The local checkout is
+ * intentionally stale, so the pinned tree is read through read-only git object
+ * access (`ls-tree`/`show`) and the working tree is never modified.
+ */
+const UPSTREAM_PIN = "4f191704406ae1d5b13c9c1edb5f4a1db4bfc92f";
+/** The stale local checkout HEAD the working tree currently points at. */
+const STALE_LOCAL_HEAD = "0eb27b04fa46efb9bd6503f56ce14743c2d0d736";
+/** `domain-modeling` pin refreshed by upstream #113. */
+const DOMAIN_MODELING_PIN = "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e";
 
 // The pinned upstream checkout is a local-only reference tree: the standalone
 // harness CI checkout ships without `upstream/`. Run the pin/parity assertions
@@ -33,6 +43,16 @@ interface TreeDiff {
   different: string[];
 }
 
+function gitText(args: string[]): string {
+  return execFileSync("git", ["-C", UPSTREAM_WORKFLOW, ...args], {
+    encoding: "utf8",
+  });
+}
+
+function gitBytes(args: string[]): Buffer {
+  return execFileSync("git", ["-C", UPSTREAM_WORKFLOW, ...args]);
+}
+
 function filesUnder(root: string): string[] {
   const out: string[] = [];
   const visit = (directory: string): void => {
@@ -46,40 +66,45 @@ function filesUnder(root: string): string[] {
   return out.sort();
 }
 
+function pinnedFilesUnder(base: string): string[] {
+  return gitText(["ls-tree", "-r", "--name-only", UPSTREAM_PIN, "--", base])
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((line) => line.slice(base.length + 1))
+    .sort();
+}
+
+function dropped(path: string, drops: string[]): boolean {
+  return drops.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+  );
+}
+
 function treeDiff(
   actualRoot: string,
-  upstreamRoot: string,
+  pinnedBase: string,
   drops: string[] = []
 ): TreeDiff {
-  const dropped = (path: string): boolean =>
-    drops.some(
-      (prefix) => path === prefix || path.startsWith(`${prefix}/`)
-    );
-  const actualFiles = filesUnder(actualRoot).filter((path) => !dropped(path));
-  const upstreamFiles = filesUnder(upstreamRoot).filter((path) => !dropped(path));
-  const actual = new Map(actualFiles.map((path) => [path, path]));
-  const expected = new Map(upstreamFiles.map((path) => [path, path]));
+  const actualFiles = filesUnder(actualRoot).filter(
+    (path) => !dropped(path, drops)
+  );
+  const pinnedFiles = pinnedFilesUnder(pinnedBase).filter(
+    (path) => !dropped(path, drops)
+  );
+  const actual = new Set(actualFiles);
+  const expected = new Set(pinnedFiles);
 
-  const missing = upstreamFiles.filter((path) => !actual.has(path));
+  const missing = pinnedFiles.filter((path) => !actual.has(path));
   const unexpected = actualFiles.filter((path) => !expected.has(path));
-  const different = upstreamFiles.filter((path) => {
+  const different = pinnedFiles.filter((path) => {
     if (!actual.has(path)) return false;
-    const left = readFileSync(join(upstreamRoot, path));
-    const right = readFileSync(join(actualRoot, path));
-    return !left.equals(right);
+    const pinned = gitBytes(["show", `${UPSTREAM_PIN}:${pinnedBase}/${path}`]);
+    const local = readFileSync(join(actualRoot, path));
+    return !pinned.equals(local);
   });
 
   return { missing, unexpected, different };
-}
-
-function githubEntries(lock: {
-  skills?: Record<string, any>;
-}): Record<string, any> {
-  return Object.fromEntries(
-    Object.entries(lock.skills ?? {})
-      .filter(([, entry]) => entry?.sourceType === "github")
-      .sort(([left], [right]) => left.localeCompare(right))
-  );
 }
 
 // The SDK provider declares `layers`/`source` as `string`, while the core
@@ -89,26 +114,22 @@ const asSkillProvider = (provider: BundledSkillProvider): SkillProvider =>
   provider as unknown as SkillProvider;
 
 describePinned("workflow bundled skill pin and content parity", () => {
-  it("tracks the pinned upstream workflow checkout without local changes", () => {
+  it("keeps the local upstream checkout untouched and the pinned commit readable", () => {
     expect(existsSync(UPSTREAM_WORKFLOW)).toBe(true);
-    const head = execFileSync(
-      "git",
-      ["-C", UPSTREAM_WORKFLOW, "rev-parse", "HEAD"],
-      { encoding: "utf8" }
-    ).trim();
-    expect(head).toBe(UPSTREAM_PIN);
-    const dirty = execFileSync(
-      "git",
-      ["-C", UPSTREAM_WORKFLOW, "status", "--porcelain"],
-      { encoding: "utf8" }
-    ).trim();
+
+    const dirty = gitText(["status", "--porcelain"]).trim();
     expect(dirty).toBe("");
+
+    const head = gitText(["rev-parse", "HEAD"]).trim();
+    expect([STALE_LOCAL_HEAD, UPSTREAM_PIN]).toContain(head);
+
+    expect(gitText(["cat-file", "-t", UPSTREAM_PIN]).trim()).toBe("commit");
   });
 
   it("copies the pinned pstack tree byte-for-byte except the mandated drops", () => {
     const diff = treeDiff(
       join(BUNDLED_ROOT, "pstack", "skills"),
-      join(UPSTREAM_WORKFLOW, "native", "pstack", "skills"),
+      "native/pstack/skills",
       DROPPED_PREFIXES
     );
     expect(diff).toEqual({ missing: [], unexpected: [], different: [] });
@@ -120,26 +141,52 @@ describePinned("workflow bundled skill pin and content parity", () => {
     }
   });
 
-  it("copies the pinned vendored tree byte-for-byte", () => {
+  it("copies the pinned vendored tree byte-for-byte with retro removed", () => {
     const diff = treeDiff(
       join(BUNDLED_ROOT, "vendored"),
-      join(UPSTREAM_WORKFLOW, "skills", ".agents", "skills")
+      "skills/.agents/skills"
     );
     expect(diff).toEqual({ missing: [], unexpected: [], different: [] });
+    expect(existsSync(join(BUNDLED_ROOT, "vendored", "retro"))).toBe(false);
   });
 
-  it("matches the pinned lock's GitHub entries and catalogs every locked name", async () => {
+  it("matches the pinned lock's upstream entries with retro absent and the refreshed domain-modeling pin", async () => {
     const bundledLock = JSON.parse(
       readFileSync(join(BUNDLED_ROOT, "skills-lock.json"), "utf8")
     ) as { skills: Record<string, any> };
-    const upstreamLock = JSON.parse(
-      readFileSync(
-        join(UPSTREAM_WORKFLOW, "skills", "skills-lock.json"),
-        "utf8"
-      )
+    const pinnedLock = JSON.parse(
+      gitText(["show", `${UPSTREAM_PIN}:skills/skills-lock.json`])
     ) as { skills: Record<string, any> };
 
-    expect(githubEntries(bundledLock)).toEqual(githubEntries(upstreamLock));
+    // retro was dropped from the bundled lock and the pinned upstream lock.
+    expect(bundledLock.skills.retro).toBeUndefined();
+    expect(pinnedLock.skills.retro).toBeUndefined();
+
+    const domainModeling = bundledLock.skills["domain-modeling"];
+    expect(domainModeling).toMatchObject({
+      commit: DOMAIN_MODELING_PIN,
+      ref: DOMAIN_MODELING_PIN,
+      skillPath: pinnedLock.skills["domain-modeling"].skillPath,
+      source: pinnedLock.skills["domain-modeling"].source,
+      sourceType: "github",
+    });
+    expect(domainModeling.computedHash).toBe(
+      pinnedLock.skills["domain-modeling"].computedHash
+    );
+
+    // Every upstream GitHub entry must match the pinned lock. The
+    // `writing-for-agents` ref intentionally lags the pinned commit while its
+    // content hash is unchanged, so compare the content-defining fields.
+    for (const name of Object.keys(pinnedLock.skills)) {
+      if (pinnedLock.skills[name].sourceType !== "github") continue;
+      const bundled = bundledLock.skills[name];
+      expect(bundled).toBeDefined();
+      expect(bundled.computedHash).toBe(pinnedLock.skills[name].computedHash);
+      expect(bundled.skillPath).toBe(pinnedLock.skills[name].skillPath);
+      if (name !== "writing-for-agents") {
+        expect(bundled).toEqual(pinnedLock.skills[name]);
+      }
+    }
 
     const skills = new SkillRegistryService();
     const disposers = [
@@ -175,6 +222,8 @@ describePinned("workflow bundled skill pin and content parity", () => {
     try {
       const catalog = await skills.catalog();
       const catalogNames = new Set(catalog.map((entry) => entry.name));
+      expect(catalogNames.has("retro")).toBe(false);
+      expect(catalogNames.has("domain-modeling")).toBe(true);
       const locked = Object.keys(bundledLock.skills).sort();
       expect(locked.length).toBeGreaterThan(0);
       const uncatalogued = locked.filter((name) => !catalogNames.has(name));

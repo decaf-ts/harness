@@ -93,6 +93,7 @@ export class DeepSeekLlmService extends BaseLlmService {
       provider: "deepseek",
       model: resolved.model || DEFAULT_LLM_MODELS.deepseek,
       apiKey,
+      credentialProvider: explicit?.credentialProvider ?? resolved.credentialProvider,
     };
   }
 

@@ -578,3 +578,124 @@ describe("PluginHttpRegistry explicit OPTIONS route (SAA-3596 F6)", () => {
     expect(allowed.statusCode).toBe(204);
   });
 });
+
+describe("PluginHttpRegistry dynamic route descriptors (SAA-4384)", () => {
+  it("serves a :param route only while enabled, populates decoded params, and unregisters on dispose", () => {
+    let state: boolean | undefined = true;
+    const registry = new PluginHttpRegistry(() => state);
+    const seen: Array<Record<string, string>> = [];
+    const handler = jest.fn((request: any, response: FakeResponse) => {
+      seen.push(request.params);
+      response.statusCode = 200;
+      response.end(JSON.stringify(request.params));
+    });
+    const dispose = registry.registerRoute(CONTROLLER_PLUGIN, {
+      method: "post",
+      path: "/runtime/:id/action",
+      handler,
+    });
+
+    const enabled = request("/runtime/caf%C3%A9/action", "POST");
+    const enabledResponse = fakeResponse();
+    const enabledNext = jest.fn();
+    registry.middleware(enabled, enabledResponse, enabledNext);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(enabledNext).not.toHaveBeenCalled();
+    expect(seen[0]).toEqual({ id: "café" });
+    expect(enabled.params).toEqual({ id: "café" });
+    expect(enabledResponse.statusCode).toBe(200);
+    expect(enabledResponse.body).toBe(JSON.stringify({ id: "café" }));
+
+    // A disabled owning plugin answers 404 without invoking the handler.
+    state = false;
+    const disabled = fakeResponse();
+    const disabledNext = jest.fn();
+    registry.middleware(
+      request("/runtime/other/action", "POST"),
+      disabled,
+      disabledNext
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(disabledNext).not.toHaveBeenCalled();
+    expect(disabled.status).toHaveBeenCalledWith(404);
+    expect(disabled.statusCode).toBe(404);
+
+    // Re-enabling serves again with no re-registration.
+    state = true;
+    const reEnabled = fakeResponse();
+    const reEnabledNext = jest.fn();
+    registry.middleware(
+      request("/runtime/second/action", "POST"),
+      reEnabled,
+      reEnabledNext
+    );
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(reEnabledNext).not.toHaveBeenCalled();
+    expect(seen[1]).toEqual({ id: "second" });
+
+    // Disposing removes the matcher; the request falls through to the router.
+    dispose();
+    const removed = fakeResponse();
+    const removedNext = jest.fn();
+    registry.middleware(
+      request("/runtime/second/action", "POST"),
+      removed,
+      removedNext
+    );
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(removedNext).toHaveBeenCalledTimes(1);
+    expect(removed.status).not.toHaveBeenCalled();
+    expect(() => dispose()).not.toThrow();
+  });
+
+  it("keeps exact routes on the exact-match table while a wildcard route matches a tail", () => {
+    const registry = new PluginHttpRegistry(() => true);
+    const exactHandler = jest.fn((_request: any, response: FakeResponse) => {
+      response.statusCode = 200;
+      response.end("exact");
+    });
+    const wildcardHandler = jest.fn((_request: any, response: FakeResponse) => {
+      response.statusCode = 200;
+      response.end("wildcard");
+    });
+    registry.registerRoute(CONTROLLER_PLUGIN, {
+      method: "get",
+      path: "/runtime-feature/ping",
+      handler: exactHandler,
+    });
+    registry.registerRoute(CONTROLLER_PLUGIN, {
+      method: "get",
+      path: "/assets/*",
+      handler: wildcardHandler,
+    });
+
+    const exact = request("/runtime-feature/ping", "GET");
+    const exactResponse = fakeResponse();
+    const exactNext = jest.fn();
+    registry.middleware(exact, exactResponse, exactNext);
+    expect(exactHandler).toHaveBeenCalledTimes(1);
+    expect(wildcardHandler).not.toHaveBeenCalled();
+    expect(exactNext).not.toHaveBeenCalled();
+    expect(exact.params).toBeUndefined();
+
+    const wildcard = fakeResponse();
+    const wildcardNext = jest.fn();
+    registry.middleware(request("/assets/a/b.txt", "GET"), wildcard, wildcardNext);
+    expect(wildcardHandler).toHaveBeenCalledTimes(1);
+    expect(exactHandler).toHaveBeenCalledTimes(1);
+    expect(wildcardNext).not.toHaveBeenCalled();
+    expect(wildcard.statusCode).toBe(200);
+
+    // A deeper path is not an exact match and does not match the tail route.
+    const trailing = fakeResponse();
+    const trailingNext = jest.fn();
+    registry.middleware(
+      request("/runtime-feature/ping/extra", "GET"),
+      trailing,
+      trailingNext
+    );
+    expect(exactHandler).toHaveBeenCalledTimes(1);
+    expect(trailingNext).toHaveBeenCalledTimes(1);
+    expect(trailing.status).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,12 @@
 import { HarnessError } from "../errors";
 
+/**
+ * @description Reason codes carried by {@link WorkspaceError}
+ * @summary Stable codes the workspace registry and HTTP surface use to map a
+ * failure to a status; the inline comments flag the two 403 path-policy codes.
+ * @typedef {string} WorkspaceErrorReason
+ * @category Workspace
+ */
 export type WorkspaceErrorReason =
   | "WORKSPACE_INVALID_PATH"
   | "WORKSPACE_NOT_DIRECTORY"
@@ -21,6 +28,15 @@ export type WorkspaceErrorReason =
   | "WORKSPACE_MOVE_INVALID"
   | "WORKSPACE_SESSION_UNKNOWN"
   | "WORKSPACE_SESSION_ARCHIVED"
+  /**
+   * An archive request named a session that an activity provider reports as
+   * active, without `stopActivity` (409). Nothing was written.
+   */
+  | "WORKSPACE_SESSION_ACTIVE"
+  /**
+   * `indexConcurrency` or `indexLimit` was not a positive integer (400).
+   */
+  | "WORKSPACE_INVALID_INDEX"
   | "PICKER_INVALID_PATH"
   | "PICKER_UNREADABLE"
   | "PICKER_NOT_DIRECTORY"
@@ -40,6 +56,8 @@ const STATUS: Record<WorkspaceErrorReason, number> = {
   WORKSPACE_MOVE_INVALID: 400,
   WORKSPACE_SESSION_UNKNOWN: 404,
   WORKSPACE_SESSION_ARCHIVED: 409,
+  WORKSPACE_SESSION_ACTIVE: 409,
+  WORKSPACE_INVALID_INDEX: 400,
   PICKER_INVALID_PATH: 400,
   PICKER_UNREADABLE: 403,
   PICKER_NOT_DIRECTORY: 400,
@@ -48,6 +66,14 @@ const STATUS: Record<WorkspaceErrorReason, number> = {
   PICKER_CREATE_FAILED: 500,
 };
 
+/**
+ * @description Error raised by the workspace registry, picker, and files surface
+ * @summary Carries the machine-readable {@link WorkspaceErrorReason} and maps it
+ * to the HTTP status the server edge returns. `WORKSPACE_SESSION_ACTIVE` maps to
+ * 409 and `WORKSPACE_INVALID_INDEX` maps to 400.
+ * @class WorkspaceError
+ * @category Workspace
+ */
 export class WorkspaceError extends HarnessError {
   readonly reason: WorkspaceErrorReason;
 

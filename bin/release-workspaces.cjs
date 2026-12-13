@@ -55,6 +55,9 @@ const ORDER = [
   "@decaf-ts/harness-modlens",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
+  "@decaf-ts/harness-rewind",
+  "@decaf-ts/harness-session-auto-resume",
+  "@decaf-ts/harness-sandbox-bwrap",
 ];
 
 function run(command, argv, cwd = root, extraEnv = {}) {

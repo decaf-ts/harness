@@ -5,6 +5,9 @@ import { HarnessError } from "../../errors";
 import { isPathInside } from "./fs.tool";
 import { normalizeStringArray } from "../string-array";
 import {
+  assertSandboxEnforced,
+  classifySandboxConfinedRun,
+  describeSandboxEnforcement,
   resolveConfiguredSandbox,
   sandboxDenialMarker,
   type SandboxConfinedArgvLike,
@@ -148,49 +151,7 @@ interface ShellRunResult {
   truncated: boolean;
 }
 
-interface SandboxRunVerdict {
-  runnerFailure?: string;
-  denied: boolean;
-}
-
 const SANDBOX_SPAWN_CODES = new Set(["EACCES", "ENOENT"]);
-
-function classifySandboxRun(
-  exitCode: number | null,
-  stderr: string,
-  confined: SandboxConfinedArgvLike | undefined
-): SandboxRunVerdict {
-  if (!confined || exitCode === null || exitCode === 0) {
-    return { denied: false };
-  }
-  const lines = stderr.split(/\r?\n/);
-  for (const rule of confined.runnerFailureRules) {
-    if (
-      rule.allowedExitCodes !== undefined &&
-      !rule.allowedExitCodes.includes(exitCode)
-    ) {
-      continue;
-    }
-    const informational = new Set(
-      (rule.informationalLines ?? []).map((line) => line.toLowerCase())
-    );
-    const fatal = rule.fatalSignatures
-      .map((signature) => signature.trim().toLowerCase())
-      .filter((signature) => signature.length > 0);
-    for (const line of lines) {
-      const lowered = line.toLowerCase();
-      if (informational.has(lowered)) continue;
-      if (fatal.some((signature) => lowered.includes(signature))) {
-        return { denied: false, runnerFailure: line };
-      }
-    }
-  }
-  const lowered = stderr.toLowerCase();
-  const denied = confined.denialSignatures.some((signature) =>
-    lowered.includes(signature.toLowerCase())
-  );
-  return { denied };
-}
 
 function sandboxSpawnFailure(
   error: NodeJS.ErrnoException,
@@ -505,6 +466,7 @@ export class ShellTool extends Tool {
         },
         { toolName: this.name, signal: context.signal, record: false }
       );
+      assertSandboxEnforced(policy, confined);
       spawnArgv = confined.argv;
     }
     const run = await runProcess(
@@ -516,7 +478,7 @@ export class ShellTool extends Tool {
       context.signal,
       confined ? argv[0] : undefined
     );
-    const verdict = classifySandboxRun(run.code, run.stderr, confined);
+    const verdict = classifySandboxConfinedRun(run.code, run.stderr, confined);
     if (verdict.runnerFailure !== undefined) {
       throw new HarnessError(
         `sandbox runner failed before executing "${argv[0]}": ${verdict.runnerFailure}`,
@@ -528,7 +490,14 @@ export class ShellTool extends Tool {
       `$ ${argv.join(" ")}`,
       `exit code: ${run.code === null ? "none" : run.code}`,
     ];
-    if (policy) sections.push(`sandbox: ${policy.mode}`);
+    if (policy) {
+      sections.push(
+        `sandbox: ${policy.mode} (${describeSandboxEnforcement(
+          policy.mode,
+          confined?.enforcement
+        )})`
+      );
+    }
     if (run.signal) sections.push(`signal: ${run.signal}`);
     if (run.stdout) sections.push(`stdout:\n${run.stdout}`);
     if (run.stderr) sections.push(`stderr:\n${run.stderr}`);

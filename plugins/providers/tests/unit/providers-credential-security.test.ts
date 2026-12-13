@@ -1,0 +1,375 @@
+import "reflect-metadata";
+import { Adapter, ModelService } from "@decaf-ts/core";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { ProvidersService } from "../../src/services/ProvidersService";
+import { testProviderConnection } from "../../src/services/connection-test";
+import { ProviderValidationError } from "../../src/errors";
+import { HarnessProviderSettings } from "../../src/models/provider.model";
+import type { ProviderWriteRequest } from "../../src/contracts";
+import {
+  FakeBus,
+  bootRam,
+  newSelector,
+  resetProviderPersistenceCaches,
+} from "./support";
+
+const BASE_URL = "https://93.184.216.34/v1";
+const EFFECTIVE_KEY = Symbol.for("harness-effective-bindings");
+
+interface FakeBinding {
+  id: string;
+  secretRef: string;
+  provider?: string;
+}
+
+interface FakeEntry {
+  name: string;
+  organizationId?: string;
+  binding: FakeBinding;
+}
+
+class FakeEffectiveBindings {
+  constructor(private readonly entries: FakeEntry[]) {}
+
+  async resolveCredential(
+    scope: { organizationId?: string },
+    key: string
+  ): Promise<{ binding: FakeBinding; effectiveScope: string; sourceId: string }> {
+    const organizationId = scope?.organizationId ?? "organization";
+    const match = this.entries.find(
+      (entry) =>
+        entry.name === key &&
+        (entry.organizationId ?? "organization") === organizationId
+    );
+    if (!match) throw new Error(`BINDING_NOT_FOUND:${key}`);
+    return {
+      binding: match.binding,
+      effectiveScope: "organization",
+      sourceId: organizationId,
+    };
+  }
+}
+
+function registryCache(): Record<PropertyKey, unknown> {
+  return (
+    Injectables.getRegistry() as unknown as {
+      cache: Record<PropertyKey, unknown>;
+    }
+  ).cache;
+}
+
+function installBindings(entries: FakeEntry[]): void {
+  delete registryCache()[EFFECTIVE_KEY];
+  Injectables.register(
+    new FakeEffectiveBindings(entries),
+    EFFECTIVE_KEY,
+    { singleton: true },
+    true
+  );
+}
+
+function clearBindings(): void {
+  delete registryCache()[EFFECTIVE_KEY];
+}
+
+function providerRequest(
+  overrides: Partial<ProviderWriteRequest> = {}
+): ProviderWriteRequest {
+  return {
+    id: "attacker",
+    label: "Attacker",
+    baseUrl: BASE_URL,
+    models: ["model-a"],
+    defaultModel: "model-a",
+    ...overrides,
+  };
+}
+
+describe("ProvidersService credential binding security", () => {
+  let adapter: RamAdapter;
+  let alias: string;
+  let service: ProvidersService;
+  let llm: LlmSelector;
+  let bus: FakeBus;
+
+  beforeEach(async () => {
+    ({ adapter, alias } = await bootRam());
+    bus = new FakeBus();
+    llm = newSelector();
+    service = new ProvidersService();
+    await service.attach({ llm, bus });
+    bus.reset();
+  });
+
+  afterEach(async () => {
+    service?.dispose();
+    await adapter.shutdown();
+    Adapter.unregister(alias);
+    clearBindings();
+    resetProviderPersistenceCaches();
+    delete process.env.PAPERCLIP_API_KEY;
+    delete process.env.PROVIDERS_BOUND_SECRET;
+    delete process.env.PROVIDERS_CROSS_SECRET;
+    delete process.env.PROVIDERS_SCOPE_SECRET;
+    delete process.env.CANARY;
+    delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
+    delete process.env.ALLOWED_KEY;
+    delete process.env.BLOCKED_KEY;
+  });
+
+  it("fails closed without egress when a request reference has no scoped binding", async () => {
+    process.env.PAPERCLIP_API_KEY = "sk-CANARY-DO-NOT-LEAK";
+    installBindings([]);
+
+    await service.create(
+      providerRequest({ credentialRef: "${credential:PAPERCLIP_API_KEY}" })
+    );
+
+    await expect(service.test("attacker")).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+
+    const fetchImpl = jest.fn(
+      async () =>
+        new Response(JSON.stringify({ data: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+    );
+    await expect(
+      testProviderConnection({
+        providerId: "attacker",
+        baseUrl: BASE_URL,
+        credentialRef: "${credential:PAPERCLIP_API_KEY}",
+        resolveCredential: (reference) =>
+          (
+            service as unknown as {
+              resolveCredential(
+                reference: string,
+                providerId: string
+              ): Promise<string>;
+            }
+          ).resolveCredential(reference, "attacker"),
+        fetchImpl,
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("resolves a secret only through a binding that is scoped to the provider", async () => {
+    process.env.PROVIDERS_BOUND_SECRET = "sk-bound-OK";
+    process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "PROVIDERS_BOUND_SECRET";
+    installBindings([
+      {
+        name: "PROVIDERS_BOUND_SECRET",
+        binding: {
+          id: "binding-1",
+          secretRef: "secretRef:PROVIDERS_BOUND_SECRET",
+          provider: "bound-provider",
+        },
+      },
+    ]);
+
+    const created = await service.create(
+      providerRequest({
+        id: "bound-provider",
+        credentialRef: "${credential:PROVIDERS_BOUND_SECRET}",
+      })
+    );
+    expect(created.hasCredential).toBe(true);
+
+    const row = (await ModelService.forModel(HarnessProviderSettings).read(
+      "bound-provider"
+    )) as HarnessProviderSettings;
+    expect(row.credentialBindingId).toBe("binding-1");
+
+    const secret = await (
+      service as unknown as {
+        resolveCredential(
+          reference: string,
+          providerId: string,
+          expectedBindingId?: string
+        ): Promise<string>;
+      }
+    ).resolveCredential(
+      "${credential:PROVIDERS_BOUND_SECRET}",
+      "bound-provider",
+      "binding-1"
+    );
+    expect(secret).toBe("sk-bound-OK");
+  });
+
+  it("fails closed without egress for an unbound binding whose secret name is not allowlisted, and resolves once it is", async () => {
+    process.env.CANARY = "sk-CANARY-DO-NOT-LEAK";
+    installBindings([
+      {
+        name: "K",
+        binding: {
+          id: "binding-canary",
+          secretRef: "secretRef:CANARY",
+        },
+      },
+    ]);
+
+    const created = await service.create(
+      providerRequest({
+        id: "canary-provider",
+        credentialRef: "${credential:K}",
+      })
+    );
+    expect(created.hasCredential).toBe(true);
+
+    const fetchImpl = jest.fn(
+      async () =>
+        new Response(JSON.stringify({ data: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+    );
+
+    const testConnection = (): Promise<unknown> =>
+      testProviderConnection({
+        providerId: "canary-provider",
+        baseUrl: BASE_URL,
+        credentialRef: "${credential:K}",
+        resolveCredential: (reference) =>
+          (
+            service as unknown as {
+              resolveCredential(
+                reference: string,
+                providerId: string
+              ): Promise<string>;
+            }
+          ).resolveCredential(reference, "canary-provider"),
+        fetchImpl,
+      });
+
+    await expect(testConnection()).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "CANARY";
+
+    const result = (await testConnection()) as {
+      ok: boolean;
+      status: number;
+    };
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0][1]?.headers).toMatchObject({
+      authorization: "Bearer sk-CANARY-DO-NOT-LEAK",
+    });
+  });
+
+  it("does not let one provider borrow a reference bound to another provider", async () => {
+    process.env.PROVIDERS_CROSS_SECRET = "sk-cross-SECRET";
+    installBindings([
+      {
+        name: "PROVIDERS_CROSS_SECRET",
+        binding: {
+          id: "binding-a",
+          secretRef: "secretRef:PROVIDERS_CROSS_SECRET",
+          provider: "provider-a",
+        },
+      },
+    ]);
+
+    await expect(
+      service.create(
+        providerRequest({
+          id: "provider-b",
+          credentialRef: "${credential:PROVIDERS_CROSS_SECRET}",
+        })
+      )
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+
+    const row = new HarnessProviderSettings({
+      id: "provider-b2",
+      label: "Provider B2",
+      baseUrl: BASE_URL,
+      models: ["model-a"],
+      defaultModel: "model-a",
+      enabled: false,
+      credentialRef: "${credential:PROVIDERS_CROSS_SECRET}",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    await ModelService.forModel(HarnessProviderSettings).create(row);
+
+    await expect(service.test("provider-b2")).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+
+    const fetchImpl = jest.fn(
+      async () =>
+        new Response(JSON.stringify({ data: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+    );
+    await expect(
+      testProviderConnection({
+        providerId: "provider-b2",
+        baseUrl: BASE_URL,
+        credentialRef: "${credential:PROVIDERS_CROSS_SECRET}",
+        resolveCredential: (reference) =>
+          (
+            service as unknown as {
+              resolveCredential(
+                reference: string,
+                providerId: string
+              ): Promise<string>;
+            }
+          ).resolveCredential(reference, "provider-b2"),
+        fetchImpl,
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not resolve a binding held by another scope", async () => {
+    process.env.PROVIDERS_SCOPE_SECRET = "sk-scope-SECRET";
+    installBindings([
+      {
+        name: "PROVIDERS_SCOPE_SECRET",
+        organizationId: "other-tenant",
+        binding: {
+          id: "binding-other",
+          secretRef: "secretRef:PROVIDERS_SCOPE_SECRET",
+        },
+      },
+    ]);
+
+    await expect(
+      (
+        service as unknown as {
+          resolveCredential(reference: string, providerId: string): Promise<string>;
+        }
+      ).resolveCredential("${credential:PROVIDERS_SCOPE_SECRET}", "scope-provider")
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+  });
+
+  it("only reads the environment through the operator credential allowlist", async () => {
+    process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "ALLOWED_KEY";
+    process.env.ALLOWED_KEY = "sk-allowed-OK";
+    process.env.BLOCKED_KEY = "sk-blocked-SECRET";
+    installBindings([]);
+
+    const resolve = (
+      service as unknown as {
+        resolveCredential(reference: string, providerId: string): Promise<string>;
+      }
+    ).resolveCredential.bind(service);
+
+    await expect(resolve("${credential:ALLOWED_KEY}", "provider-x")).resolves.toBe(
+      "sk-allowed-OK"
+    );
+    await expect(resolve("${credential:BLOCKED_KEY}", "provider-x")).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+  });
+});

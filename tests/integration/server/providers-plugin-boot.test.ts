@@ -1,0 +1,313 @@
+import "reflect-metadata";
+import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  installReporter,
+  newReport,
+  removeDir,
+  submitReport,
+} from "../../unit/core/tools/support";
+import {
+  postJson,
+  putJson,
+  request,
+  serverUrl,
+} from "./server-support";
+import {
+  bootHarnessFromLib,
+  libLlm,
+  PROVIDERS_PLUGIN,
+  providersPluginDirectory,
+} from "./providers-server-support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-providers-ws-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-providers-home-"));
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+process.env.PROVIDERS_TEST_KEY = "sk-live-LEAK";
+
+for (const key of Object.keys(process.env)) {
+  if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
+  if (/^HARNESS__PROVIDERS__ALLOWED_HOSTS$/.test(key)) delete process.env[key];
+}
+
+jest.setTimeout(90000);
+
+interface ProviderView {
+  id: string;
+  models: string[];
+  defaultModel: string;
+  credentialRef?: string;
+  hasCredential: boolean;
+  enabled: boolean;
+  [key: string]: any;
+}
+
+interface DefaultView {
+  provider: string;
+  model: string;
+}
+
+const CUSTOM_PROVIDER = {
+  id: "custom-openai",
+  label: "Custom OpenAI-compatible",
+  baseUrl: "https://api.example.com/v1",
+  models: ["custom-a", "custom-b"],
+  defaultModel: "custom-a",
+  credentialRef: "${credential:PROVIDERS_TEST_KEY}",
+};
+
+describe("harness server integration: providers plugin boot, CRUD, selection, defaults", () => {
+  const reporter = installReporter("integration-server-providers-plugin-boot");
+  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    server = await bootHarnessFromLib({
+      persistence: { adapter: "ram", alias: "saa-4399-providers-boot" },
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [PROVIDERS_PLUGIN],
+    });
+    baseUrl = serverUrl(server);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    await removeDir(workspaceRoot);
+    await removeDir(harnessHome);
+  });
+
+  void itReportsOnFailure(
+    "STEP 1 - the loader activates the providers plugin and mounts /providers empty",
+    async () => {
+      const report = newReport();
+
+      const discovered = await server.loader.discover();
+      const plugin = discovered.find((entry) => entry.name === PROVIDERS_PLUGIN);
+      report.assertToBeDefined(plugin, "providers plugin discovered");
+      report.assertToBe(
+        providersPluginDirectory(),
+        plugin?.directory,
+        "providers plugin resolved through the workspace symlink"
+      );
+      report.assertToBe(2, plugin?.manifest.apiVersion, "manifest apiVersion 2");
+      report.assertToBe("providers", plugin?.manifest.id, "manifest id");
+
+      const status = (await server.loader.status()).find(
+        (entry) => entry.name === PROVIDERS_PLUGIN
+      );
+      report.assertToBe(true, status?.enabled, "providers plugin enabled");
+      report.assertToBe(undefined, status?.error, "providers plugin has no error");
+
+      const pages = server.contributions
+        .contributionsOfKind("page")
+        .map((entry) => entry.id);
+      report.assertToContain(pages, "providers", "providers page contribution");
+
+      const list = await request<ProviderView[]>(`${baseUrl}/providers`);
+      report.assertToBe(200, list.status, "GET /providers status");
+      report.assertToEqual([], list.body, "GET /providers starts empty");
+
+      await submitReport(reporter, report, {
+        status: list.status,
+        data: { plugin: status, pages },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - create lists the provider, redacts its key, and exposes it in /ai/providers",
+    async () => {
+      const report = newReport();
+
+      const created = await postJson<ProviderView>(
+        `${baseUrl}/providers`,
+        CUSTOM_PROVIDER
+      );
+      report.assertToBe(201, created.status, "POST /providers status");
+      report.assertToBe("custom-openai", created.body.id, "created id");
+      report.assertToBe(
+        "${credential:PROVIDERS_TEST_KEY}",
+        created.body.credentialRef,
+        "credential reference normalized"
+      );
+      report.assertToBe(true, created.body.hasCredential, "hasCredential true");
+
+      const list = await request<ProviderView[]>(`${baseUrl}/providers`);
+      report.assertToBe(200, list.status, "GET /providers status");
+      report.assertToContain(
+        list.body.map((entry) => entry.id),
+        "custom-openai",
+        "custom provider listed"
+      );
+      report.assertToBe(
+        false,
+        list.text.includes("sk-live-LEAK"),
+        "GET /providers does not leak the resolved key"
+      );
+
+      const ai = await request<ProviderView[]>(`${baseUrl}/ai/providers`);
+      report.assertToBe(200, ai.status, "GET /ai/providers status");
+      const custom = ai.body.find((entry) => entry.id === "custom-openai");
+      report.assertToBeDefined(custom, "custom provider in /ai/providers");
+      report.assertToEqual(
+        ["custom-a", "custom-b"],
+        custom?.models,
+        "custom provider models"
+      );
+      report.assertToBe(
+        false,
+        ai.text.includes("sk-live-LEAK"),
+        "GET /ai/providers does not leak the resolved key"
+      );
+
+      const rawCreate = await postJson(`${baseUrl}/providers`, {
+        ...CUSTOM_PROVIDER,
+        id: "raw-key-provider",
+        credentialRef: "sk-live-raw",
+      });
+      report.assertToBe(400, rawCreate.status, "raw key create is rejected");
+
+      const rawSettings = await putJson(
+        `${baseUrl}/providers/custom-openai/settings`,
+        { values: { apiKey: "sk-live-form" } }
+      );
+      report.assertToBe(400, rawSettings.status, "raw key settings is rejected");
+
+      const tokenSettings = await putJson<ProviderView>(
+        `${baseUrl}/providers/custom-openai/settings`,
+        {
+          values: {
+            apiKey: "${credential:PROVIDERS_TEST_KEY}",
+            model: "custom-b",
+          },
+        }
+      );
+      report.assertToBe(200, tokenSettings.status, "token settings accepted");
+      report.assertToBe(
+        "custom-b",
+        tokenSettings.body.defaultModel,
+        "settings model applied"
+      );
+
+      await submitReport(reporter, report, {
+        status: created.status,
+        data: { created: created.body, ai: ai.body },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 3 - the custom provider is selectable and the default selection round-trips",
+    async () => {
+      const report = newReport();
+      const llm = await libLlm();
+
+      const calls: string[] = [];
+      const fakeFetch = (async (input: any) => {
+        calls.push(String(input));
+        return new Response("data: [DONE]\n\n", {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }) as unknown as typeof fetch;
+
+      const descriptor = await llm.selectProvider("custom-openai", {
+        model: "custom-b",
+        fetch: fakeFetch,
+      });
+      report.assertToBe("custom-openai", descriptor.id, "selected descriptor id");
+      report.assertToEqual(
+        ["custom-a", "custom-b"],
+        descriptor.models,
+        "selected descriptor models"
+      );
+      report.assertToBe("custom-openai", llm.provider, "selector provider");
+      report.assertToBe("custom-b", llm.modelName, "selector model");
+      report.assertToBe(true, llm.ready, "selector is ready");
+      report.assertToBe(0, calls.length, "selectProvider issues no network call");
+
+      const set = await putJson<DefaultView>(`${baseUrl}/providers/default`, {
+        provider: "custom-openai",
+        model: "custom-b",
+      });
+      report.assertToBe(200, set.status, "PUT /providers/default status");
+      report.assertToBe("custom-openai", set.body.provider, "default provider");
+      report.assertToBe("custom-b", set.body.model, "default model");
+
+      const read = await request<DefaultView>(`${baseUrl}/providers/default`);
+      report.assertToBe(200, read.status, "GET /providers/default status");
+      report.assertToBe("custom-openai", read.body.provider, "default read back");
+      report.assertToBe("custom-b", read.body.model, "default model read back");
+      report.assertToEqual(
+        { provider: "custom-openai", model: "custom-b" },
+        llm.defaultSelectionSnapshot,
+        "selector applies the persisted default"
+      );
+
+      await submitReport(reporter, report, {
+        status: set.status,
+        data: { descriptor, default: read.body },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 4 - the test route refuses loopback and removal unregisters the provider",
+    async () => {
+      const report = newReport();
+      const llm = await libLlm();
+
+      const loopback = await postJson<ProviderView>(`${baseUrl}/providers`, {
+        id: "loopback-dev",
+        label: "Loopback dev",
+        baseUrl: "https://127.0.0.1:9/v1",
+        models: ["dev-model"],
+        defaultModel: "dev-model",
+      });
+      report.assertToBe(201, loopback.status, "loopback provider created");
+      const tested = await postJson(
+        `${baseUrl}/providers/loopback-dev/test`,
+        {}
+      );
+      report.assertToBe(403, tested.status, "loopback connection test blocked");
+      report.assertToBe(
+        false,
+        tested.text.includes("sk-live-LEAK"),
+        "connection-test failure is secret safe"
+      );
+      await request(`${baseUrl}/providers/loopback-dev`, { method: "DELETE" });
+
+      const removed = await request(
+        `${baseUrl}/providers/custom-openai`,
+        { method: "DELETE" }
+      );
+      report.assertToBe(200, removed.status, "DELETE /providers/:id status");
+
+      const ai = await request<ProviderView[]>(`${baseUrl}/ai/providers`);
+      report.assertToBe(
+        false,
+        ai.body.some((entry) => entry.id === "custom-openai"),
+        "removed provider no longer in /ai/providers"
+      );
+      report.assertToBe(
+        false,
+        llm.hasProvider("custom-openai"),
+        "removed provider unregistered from the selector"
+      );
+
+      await submitReport(reporter, report, {
+        status: removed.status,
+        data: { tested: tested.status, providers: ai.body },
+      });
+    }
+  );
+});

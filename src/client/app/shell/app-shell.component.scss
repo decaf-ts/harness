@@ -281,6 +281,11 @@
   margin-top: var(--dcf-alias-space-3, 12px);
 }
 
+.harness-context__recoverable {
+  display: block;
+  margin-bottom: var(--dcf-alias-space-3, 12px);
+}
+
 .harness-context__group-label {
   margin: 0 0 4px;
   color: var(--dcf-alias-text-tertiary);

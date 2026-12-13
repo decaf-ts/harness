@@ -28,6 +28,8 @@ export * from "./core/scoping/index";
 export * from "./core/board/index";
 export * from "./core/devops/index";
 export * from "./core/ai/index";
+export * from "./core/session/turnTracking";
+export * from "./core/session/sessionData";
 export * from "./core/cost/index";
 export * from "./core/workflow/index";
 export * from "./core/studio/index";

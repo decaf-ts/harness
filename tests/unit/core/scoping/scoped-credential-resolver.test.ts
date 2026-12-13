@@ -227,6 +227,28 @@ describe("ScopedCredentialResolver", () => {
     );
     expect((error as ScopeError).code).toBe(500);
   });
+
+  it("rejects a binding that is scoped to a different provider", async () => {
+    const scoped = binding("PROVIDER_KEY", "${credential:ENV_KEY}");
+    scoped.binding.provider = "provider-a";
+    const resolver = new ScopedCredentialResolver(
+      sourceFor({ PROVIDER_KEY: scoped }, []),
+      secretStore([])
+    );
+
+    const error = await resolver
+      .resolveForProvider("${credential:PROVIDER_KEY}", "provider-b")
+      .then(() => {
+        throw new Error("expected the resolver to reject, but it resolved");
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ScopeError);
+    expect((error as ScopeError).scopeCode).toBe("BINDING_INVALID");
+    await expect(
+      resolver.resolveForProvider("${credential:PROVIDER_KEY}", "provider-a")
+    ).resolves.toBe(SECRET);
+  });
 });
 
 const DEEPSEEK_PLACEHOLDER = "DEEPSEEK";

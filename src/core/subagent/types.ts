@@ -1,5 +1,6 @@
 import type { SessionEvent } from "../session/models";
 import type { AgentModelSelection } from "../agent/Agent";
+import type { LlmServiceLike } from "../agent/AgentLoopService";
 
 /**
  * Provider name for spawning a fresh-context subagent.
@@ -62,6 +63,13 @@ export interface SubagentProvider {
   readonly name: string;
   readonly context: SubagentContextMode;
   readonly inheritsParentContext: boolean;
+  /**
+   * Whether children created by this provider can be resumed with
+   * `SubagentService.continue(...)`. A provider that does not declare `true`
+   * rejects continuation with `UNSUPPORTED_CAPABILITY`; the built-in spawn and
+   * fork providers both declare `true`.
+   */
+  readonly continuable: boolean;
   readonly capabilities: SubagentCapabilities;
   prepare(
     context: SubagentPrepareContext
@@ -83,6 +91,35 @@ export interface SubagentStartRequest {
   systemPrompt?: string;
   maxSteps?: number;
   toolNames?: string[];
+}
+
+/**
+ * Request to continue an existing child session with another turn
+ * @summary Unlike `SubagentStartRequest`, this never creates a child: the
+ * target `childSessionId` must already be a subagent child whose provider
+ * declares `continuable`, and the same session is reused for the new turn.
+ * Omitted fields fall back to the child's recorded model and the service
+ * defaults.
+ * @interface SubagentContinueRequest
+ * @category Subagent
+ */
+export interface SubagentContinueRequest {
+  /** Id of the existing child session to continue. */
+  childSessionId: string;
+  /** Non-empty prompt for the continuation turn. */
+  prompt: string;
+  /** Model or selection override; defaults to the child session's model. */
+  model?: string | AgentModelSelection;
+  /** Abort signal cancelling the continuation turn. */
+  signal?: AbortSignal;
+  /** System prompt override for this turn. */
+  systemPrompt?: string;
+  /** Maximum agent steps for this turn; defaults to the service setting. */
+  maxSteps?: number;
+  /** Restrict the tools available for this turn. */
+  toolNames?: string[];
+  /** LLM override; defaults to the service-injected LLM. */
+  llm?: LlmServiceLike;
 }
 
 /**
@@ -121,7 +158,12 @@ export interface SubagentRunResult {
 }
 
 /**
- * Machine-routable subagent failure classes.
+ * @description Machine-routable subagent failure classes
+ * @summary Each code maps to one HTTP status in {@link SubagentError}; the
+ * codes let callers distinguish a bad request, a missing or duplicate provider,
+ * an unsupported provider capability, a busy child, and a failed child turn.
+ * @typedef {string} SubagentErrorCode
+ * @category Subagent
  */
 export type SubagentErrorCode =
   | "INVALID_REQUEST"
@@ -129,6 +171,8 @@ export type SubagentErrorCode =
   | "NO_PROVIDER"
   | "DUPLICATE_PROVIDER"
   | "UNSUPPORTED_CAPABILITY"
+  /** The child session already has a turn in progress; maps to HTTP 409. */
+  | "CHILD_BUSY"
   | "CHILD_FAILED";
 
 /**

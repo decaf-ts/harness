@@ -45,6 +45,12 @@ export interface InitializeParams {
   cwd?: string;
   provider?: string;
   model?: string;
+  /**
+   * Agent preset id to select for the runtime; must name one of the registered
+   * SDK presets (the Web-equivalent roster), otherwise the standard default is
+   * used.
+   */
+  preset?: string;
   clientInfo?: { name?: string; version?: string };
 }
 
@@ -54,6 +60,8 @@ export interface InitializeParams {
 export interface InitializeResult {
   serverInfo: SdkServerInfo;
   protocolVersion: string;
+  /** The preset id actually selected for the runtime; absent when presets are unavailable. */
+  preset?: string;
 }
 
 /**
@@ -86,6 +94,8 @@ export interface SessionPromptResult {
   text: string;
   steps: number;
   events: number;
+  /** Preset id the session composed for this turn; absent when presets are unavailable. */
+  preset?: string;
 }
 
 /**

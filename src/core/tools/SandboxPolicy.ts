@@ -7,41 +7,97 @@ import { SessionLogService } from "../session/SessionLogService";
 import { sessionEventTypes } from "../session/models";
 import type { ToolPostExecutionContext } from "./pipeline";
 
+/**
+ * @description Logical sandbox mode shared by the harness policy and tools
+ * @summary `read-only` and `workspace-write` must be OS-enforced by a runner;
+ * `danger-full-access` is an explicit pass-through.
+ * @typedef {string} SandboxMode
+ * @category Tools
+ */
 export type SandboxMode =
   | "read-only"
   | "workspace-write"
   | "danger-full-access";
 
-export const SANDBOX_MODES: readonly SandboxMode[] = [
+/**
+ * @description Every logical sandbox mode, in escalating access order
+ * @summary `read-only`, then `workspace-write`, then the explicit
+ * `danger-full-access` pass-through.
+ * @const SANDBOX_MODES
+ * @category Tools
+ */
+export const SANDBOX_MODES: ReadonlyArray<SandboxMode> = [
   "read-only",
   "workspace-write",
   "danger-full-access",
 ];
 
+/**
+ * @description Session event type for one resolved per-tool-call sandbox policy
+ * @summary Log-only and replayable; the payload is a
+ * {@link SandboxPolicyRecord}.
+ * @const SANDBOX_POLICY_EVENT_TYPE
+ * @category Tools
+ */
 export const SANDBOX_POLICY_EVENT_TYPE = "sandbox/policy";
+
+/**
+ * @description Session event type for a session sandbox-mode switch
+ * @summary The last event for a session is its active mode override.
+ * @const SANDBOX_MODE_EVENT_TYPE
+ * @category Tools
+ */
 export const SANDBOX_MODE_EVENT_TYPE = "sandbox/mode";
 
+/**
+ * @description Bundle-level sandbox policy configuration
+ * @summary Defaults the mode, workspace root, and extra writable roots applied
+ * by {@link SandboxPolicyService.configure}.
+ * @interface SandboxPolicyConfig
+ * @category Tools
+ */
 export interface SandboxPolicyConfig {
   defaultMode?: SandboxMode;
   workspaceRoot?: string;
-  additionalWritableRoots?: readonly string[];
+  additionalWritableRoots?: ReadonlyArray<string>;
 }
 
+/**
+ * @description Per-call sandbox hints supplied by a tool or the model
+ * @summary Feeds {@link SandboxPolicyService.resolve}: explicit fields take
+ * precedence over the session override and the configured defaults.
+ * @interface SandboxModelContext
+ * @category Tools
+ */
 export interface SandboxModelContext {
   sessionId?: string;
   workspaceRoot?: string;
   workingDirectory?: string;
   mode?: SandboxMode;
-  additionalWritableRoots?: readonly string[];
+  additionalWritableRoots?: ReadonlyArray<string>;
 }
 
+/**
+ * @description Resolved logical sandbox policy for one tool call
+ * @summary Passed to the runner provider's `confine`; `workspaceRoot` is always
+ * an absolute path.
+ * @interface SandboxExecutionPolicy
+ * @category Tools
+ */
 export interface SandboxExecutionPolicy {
   mode: SandboxMode;
   workspaceRoot: string;
-  additionalWritableRoots?: readonly string[];
+  additionalWritableRoots?: ReadonlyArray<string>;
   sessionId?: string;
 }
 
+/**
+ * @description Session-log payload recording one resolved tool-call policy
+ * @summary Extends {@link SandboxExecutionPolicy} with the session, call, tool,
+ * and timestamp metadata used for replay.
+ * @interface SandboxPolicyRecord
+ * @category Tools
+ */
 export interface SandboxPolicyRecord extends SandboxExecutionPolicy {
   sessionId: string;
   callId?: string;
@@ -49,30 +105,275 @@ export interface SandboxPolicyRecord extends SandboxExecutionPolicy {
   recordedAt: number;
 }
 
+/**
+ * @description Structural mirror of one runner-failure rule
+ * @summary A non-zero exit whose stderr matches a fatal signature (outside the
+ * allowed exit codes and informational lines) means the sandbox wrapper failed
+ * before the command ran.
+ * @interface SandboxRunnerFailureRuleLike
+ * @category Tools
+ */
 export interface SandboxRunnerFailureRuleLike {
-  allowedExitCodes?: readonly number[];
-  fatalSignatures: readonly string[];
-  informationalLines?: readonly string[];
+  allowedExitCodes?: ReadonlyArray<number>;
+  fatalSignatures: ReadonlyArray<string>;
+  /**
+   * @description Signatures that only count as a runner failure when they are
+   * the leading text of a stderr line. Used for wrapper diagnostics (for
+   * example `bwrap: `) so a real command failure that merely mentions the
+   * wrapper name is not masked as a runner failure.
+   */
+  leadingSignatures?: ReadonlyArray<string>;
+  informationalLines?: ReadonlyArray<string>;
 }
 
+/**
+ * @description OS enforcement reported by a sandbox runner
+ * @summary `full` means the OS enforced the confined mode. `partial` is a
+ * logical-only or best-effort layer. `none` is the `danger-full-access`
+ * pass-through. A confined mode must only run with `full`.
+ * @typedef {string} SandboxEnforcement
+ * @category Tools
+ */
+export type SandboxEnforcement = "full" | "partial" | "none";
+
+/**
+ * @description Confined argv plus the signatures used to classify its exit
+ * @summary Returned by a runner provider: the rewritten argv, the reported
+ * enforcement level, and the denial/runner-failure signatures.
+ * @interface SandboxConfinedArgvLike
+ * @category Tools
+ */
 export interface SandboxConfinedArgvLike {
   argv: string[];
-  enforcement: "full" | "partial";
-  denialSignatures: readonly string[];
-  runnerFailureRules: readonly SandboxRunnerFailureRuleLike[];
+  enforcement: SandboxEnforcement;
+  denialSignatures: ReadonlyArray<string>;
+  runnerFailureRules: ReadonlyArray<SandboxRunnerFailureRuleLike>;
 }
 
+/**
+ * @description Structural runner provider contract consumed by the core seam
+ * @summary A plugin supplies this to {@link SandboxPolicyService.registerProvider};
+ * `confine` rewrites argv for the confined mode and reports the enforcement it
+ * can actually apply.
+ * @interface SandboxProviderLike
+ * @category Tools
+ */
 export interface SandboxProviderLike {
   confine(
-    argv: readonly string[],
+    argv: ReadonlyArray<string>,
     policy: SandboxExecutionPolicy,
     signal?: AbortSignal
   ): Promise<SandboxConfinedArgvLike>;
   dispose?(): void;
 }
 
+/**
+ * @description Lazy loader for a {@link SandboxProviderLike}
+ * @summary Defers importing or constructing a runner until it is first needed.
+ * @typedef {function(): Promise<SandboxProviderLike>} SandboxProviderLoader
+ * @category Tools
+ */
 export type SandboxProviderLoader = () => Promise<SandboxProviderLike>;
 
+/**
+ * @description Options for a reversible OS sandbox runner registration
+ * @summary Plugins register a runner through
+ * {@link SandboxPolicyService.registerProvider}; the registration is a
+ * reversible effect and disappears when the owning plugin is disabled.
+ * @interface SandboxProviderRegistrationOptions
+ * @category Tools
+ */
+export interface SandboxProviderRegistrationOptions {
+  /**
+   * @description Stable registration id; registering the same id again
+   * replaces the previous registration.
+   */
+  id?: string;
+  /**
+   * @description Selection priority; higher wins, and ties keep the earliest
+   * registration. The packaged fallback is used only when nothing is
+   * registered.
+   */
+  priority?: number;
+}
+
+/**
+ * @description Classification of one confined process exit
+ * @summary Separates a sandbox denial (the OS refused the operation) from a
+ * runner failure (the sandbox wrapper itself failed before running the
+ * command). A runner failure must never be mistaken for a denial or for a
+ * normal non-zero exit.
+ * @interface SandboxRunVerdict
+ * @category Tools
+ */
+export interface SandboxRunVerdict {
+  denied: boolean;
+  runnerFailure?: string;
+}
+
+/**
+ * @description Logical-only sandbox provider
+ * @summary Returned when no OS runner is registered (for example, the
+ * `sandbox-bwrap` plugin is disabled). It preserves the pre-P2-5 behavior:
+ * the tool-level logical policy still guards paths and argv, but no OS
+ * enforcement is claimed. `enforcement` is reported as `partial` so a caller
+ * can tell this apart from a real OS-confined run.
+ * @const LOGICAL_ONLY_SANDBOX_PROVIDER
+ * @category Tools
+ */
+export const LOGICAL_ONLY_SANDBOX_PROVIDER: SandboxProviderLike = {
+  async confine(argv: ReadonlyArray<string>): Promise<SandboxConfinedArgvLike> {
+    return {
+      argv: [...argv],
+      enforcement: "partial",
+      denialSignatures: [],
+      runnerFailureRules: [],
+    };
+  },
+};
+
+/**
+ * @description Loader for the logical-only fallback provider
+ * @summary An OS runner is an opt-in plugin capability. With no plugin
+ * registered the policy stays logical instead of silently claiming OS
+ * confinement.
+ * @return {Promise<SandboxProviderLike>} the logical-only provider.
+ * @function loadLogicalOnlySandboxProvider
+ * @category Tools
+ */
+export async function loadLogicalOnlySandboxProvider(): Promise<SandboxProviderLike> {
+  return LOGICAL_ONLY_SANDBOX_PROVIDER;
+}
+
+/**
+ * @description Classify the result of a confined process run
+ * @summary A non-zero exit is a runner failure when stderr matches a
+ * runner-failure rule, otherwise a denial when stderr matches a denial
+ * signature. A zero exit or a missing confinement result is never a denial.
+ * @param {number | null} exitCode - the process exit code, or `null` when it
+ * ended on a signal.
+ * @param {string} stderr - the captured standard error.
+ * @param {SandboxConfinedArgvLike} [confined] - the confinement result that
+ * produced the argv, if any.
+ * @return {SandboxRunVerdict} the denial/runner-failure verdict.
+ * @function classifySandboxConfinedRun
+ * @category Tools
+ */
+export function classifySandboxConfinedRun(
+  exitCode: number | null,
+  stderr: string,
+  confined: SandboxConfinedArgvLike | undefined
+): SandboxRunVerdict {
+  if (!confined || exitCode === null || exitCode === 0) {
+    return { denied: false };
+  }
+  const lines = stderr.split(/\r?\n/);
+  for (const rule of confined.runnerFailureRules) {
+    if (
+      rule.allowedExitCodes !== undefined &&
+      !rule.allowedExitCodes.includes(exitCode)
+    ) {
+      continue;
+    }
+    const informational = new Set(
+      (rule.informationalLines ?? []).map((line) => line.toLowerCase())
+    );
+    const fatal = rule.fatalSignatures
+      .map((signature) => signature.trim().toLowerCase())
+      .filter((signature) => signature.length > 0);
+    const leading = (rule.leadingSignatures ?? [])
+      .map((signature) => signature.trim().toLowerCase())
+      .filter((signature) => signature.length > 0);
+    for (const line of lines) {
+      const lowered = line.toLowerCase();
+      if (informational.has(lowered)) continue;
+      if (
+        fatal.some((signature) => lowered.includes(signature)) ||
+        leading.some((signature) => lowered.trimStart().startsWith(signature))
+      ) {
+        return { denied: false, runnerFailure: line };
+      }
+    }
+  }
+  const lowered = stderr.toLowerCase();
+  const denied = confined.denialSignatures.some((signature) =>
+    lowered.includes(signature.toLowerCase())
+  );
+  return { denied };
+}
+
+/**
+ * @description Whether a sandbox mode requests OS confinement
+ * @summary `read-only` and `workspace-write` must be OS-enforced;
+ * `danger-full-access` is an explicit pass-through.
+ * @param {SandboxMode} mode - the resolved mode.
+ * @return {boolean} true for the confined modes.
+ * @function isConfinedSandboxMode
+ * @category Tools
+ */
+export function isConfinedSandboxMode(mode: SandboxMode): boolean {
+  return mode === "read-only" || mode === "workspace-write";
+}
+
+/**
+ * @description Fail closed when a confined mode is not OS-enforced
+ * @summary A confined mode (`read-only`/`workspace-write`) may only run when
+ * the selected provider reports `enforcement: "full"`. A logical-only or
+ * best-effort provider (`enforcement: "partial"`) must never run the command
+ * while the tool reports the mode as confined. `danger-full-access` is an
+ * explicit pass-through and is always allowed.
+ * @param {SandboxExecutionPolicy} policy - the resolved policy.
+ * @param {SandboxConfinedArgvLike} confined - the provider result.
+ * @throws {HarnessError} `SANDBOX_UNAVAILABLE` (503) when a confined mode is
+ * not fully OS-enforced.
+ * @function assertSandboxEnforced
+ * @category Tools
+ */
+export function assertSandboxEnforced(
+  policy: SandboxExecutionPolicy,
+  confined: SandboxConfinedArgvLike
+): void {
+  if (!isConfinedSandboxMode(policy.mode)) return;
+  if (confined.enforcement !== "full") {
+    const failure = new HarnessError(
+      `the sandbox runner reported "${confined.enforcement}" enforcement for the confined mode "${policy.mode}"; refusing to run the command unconfined`,
+      "SANDBOX_UNAVAILABLE",
+      503
+    ) as HarnessError & { sandboxCode?: string };
+    failure.sandboxCode = "SANDBOX_UNAVAILABLE";
+    throw failure;
+  }
+}
+
+/**
+ * @description Describe the actual enforcement for model-facing output
+ * @summary The content says what actually happened, never claiming OS
+ * confinement that was not applied.
+ * @param {SandboxMode} mode - the resolved mode.
+ * @param {SandboxEnforcement} [enforcement] - the provider-reported level.
+ * @return {string} `os-enforced`, `logical-only`, `passthrough`, or
+ * `unverified`.
+ * @function describeSandboxEnforcement
+ * @category Tools
+ */
+export function describeSandboxEnforcement(
+  mode: SandboxMode,
+  enforcement?: SandboxEnforcement
+): string {
+  if (mode === "danger-full-access") return "passthrough";
+  if (enforcement === "full") return "os-enforced";
+  if (enforcement === "partial") return "logical-only";
+  if (enforcement === "none") return "not-enforced";
+  return "unverified";
+}
+
+/**
+ * @description Options for one {@link SandboxPolicyService.confine} call
+ * @summary Carries the per-call identifiers, abort signal, and whether the
+ * resolved policy is appended to the session log.
+ * @interface SandboxConfineOptions
+ * @category Tools
+ */
 export interface SandboxConfineOptions {
   callId?: string;
   toolName?: string;
@@ -96,7 +397,7 @@ export interface SandboxConfineOptions {
 export interface SandboxPolicyResolver {
   resolve(request?: SandboxModelContext, ...args: any[]): SandboxExecutionPolicy;
   confine?(
-    argv: readonly string[],
+    argv: ReadonlyArray<string>,
     request?: SandboxModelContext,
     options?: SandboxConfineOptions,
     ...args: any[]
@@ -142,6 +443,16 @@ export function resolveConfiguredSandbox(
 
 let eventTypesRegistered = false;
 
+/**
+ * @description Register the sandbox session event types
+ * @summary Registers {@link SANDBOX_POLICY_EVENT_TYPE} and
+ * {@link SANDBOX_MODE_EVENT_TYPE} on a session event-type registry, defaulting
+ * to the shared `sessionEventTypes` singleton.
+ * @param {object} [registry] - the registry to register on.
+ * @return {function(): void} a disposer that removes both registrations.
+ * @function registerSandboxPolicyEventType
+ * @category Tools
+ */
 export function registerSandboxPolicyEventType(
   registry: typeof sessionEventTypes = sessionEventTypes
 ): () => void {
@@ -162,10 +473,18 @@ export function registerSandboxPolicyEventType(
   };
 }
 
+/**
+ * @description Narrow an unknown value to a {@link SandboxMode}
+ * @summary Type guard over {@link SANDBOX_MODES}.
+ * @param {unknown} value - the value to inspect.
+ * @return {boolean} true when `value` is a known sandbox mode.
+ * @function isSandboxMode
+ * @category Tools
+ */
 export function isSandboxMode(value: unknown): value is SandboxMode {
   return (
     typeof value === "string" &&
-    (SANDBOX_MODES as readonly string[]).includes(value)
+    (SANDBOX_MODES as ReadonlyArray<string>).includes(value)
   );
 }
 
@@ -188,8 +507,8 @@ function assertNonEmptyPath(path: unknown, subject: string): string {
 }
 
 function normalizeAdditionalRoots(
-  roots: readonly string[] | undefined
-): readonly string[] | undefined {
+  roots: ReadonlyArray<string> | undefined
+): ReadonlyArray<string> | undefined {
   if (roots === undefined || roots.length === 0) return undefined;
   const normalized: string[] = [];
   for (const root of roots) {
@@ -200,6 +519,19 @@ function normalizeAdditionalRoots(
   return Object.freeze([...new Set(normalized)]);
 }
 
+/**
+ * @description Load the packaged sandbox provider from `@decaf-ts/integrations`
+ * @summary Retained for embedders and tests that explicitly want the packaged
+ * `LocalSandboxProvider`; it is no longer the default. The service defaults to
+ * {@link loadLogicalOnlySandboxProvider} so an unconfigured deployment never
+ * claims OS confinement, and an OS runner is supplied only by a registered
+ * plugin (for example `sandbox-bwrap`).
+ * @return {Promise<SandboxProviderLike>} the packaged provider instance.
+ * @throws {HarnessError} `SANDBOX_UNAVAILABLE` (503) when the module cannot be
+ * imported or does not export `LocalSandboxProvider`.
+ * @function loadPackagedSandboxProvider
+ * @category Tools
+ */
 export async function loadPackagedSandboxProvider(): Promise<SandboxProviderLike> {
   const specifier: string = "@decaf-ts/integrations";
   let module: Record<string, unknown>;
@@ -224,6 +556,29 @@ export async function loadPackagedSandboxProvider(): Promise<SandboxProviderLike
   return new (Constructor as new () => SandboxProviderLike)();
 }
 
+/**
+ * @description One reversible OS sandbox runner registration
+ * @interface RegisteredSandboxProvider
+ * @category Tools
+ */
+interface RegisteredSandboxProvider {
+  id: string;
+  priority: number;
+  sequence: number;
+  loader: SandboxProviderLoader;
+  promise?: Promise<SandboxProviderLike>;
+}
+
+/**
+ * @description Resolve the effective sandbox policy and confine tool calls
+ * @summary Owns the configured defaults and per-session mode overrides, records
+ * each resolved policy to the session log, and selects the active OS runner
+ * from plugin registrations. With no runner registered it falls back to
+ * {@link LOGICAL_ONLY_SANDBOX_PROVIDER}, so an unconfigured deployment never
+ * claims OS confinement.
+ * @class SandboxPolicyService
+ * @category Tools
+ */
 @service("harness-sandbox-policy")
 export class SandboxPolicyService extends Service {
   @service("harness-sessions")
@@ -238,9 +593,16 @@ export class SandboxPolicyService extends Service {
   private readonly modeOverrides = new Map<string, SandboxMode>();
   private providerLoader: SandboxProviderLoader;
   private providerPromise: Promise<SandboxProviderLike> | undefined;
+  private readonly registeredProviders = new Map<
+    string,
+    RegisteredSandboxProvider
+  >();
+  private providerSequence = 0;
   private configured = false;
 
-  constructor(providerLoader: SandboxProviderLoader = loadPackagedSandboxProvider) {
+  constructor(
+    providerLoader: SandboxProviderLoader = loadLogicalOnlySandboxProvider
+  ) {
     super();
     this.providerLoader = providerLoader;
     if (!eventTypesRegistered) registerSandboxPolicyEventType();
@@ -441,7 +803,89 @@ export class SandboxPolicyService extends Service {
     this.providerPromise = undefined;
   }
 
+  /**
+   * @description Register an OS sandbox runner provider reversibly
+   * @summary This is the plugin seam: a runner plugin (for example
+   * `sandbox-bwrap`) registers its provider here from inside `ctx.effect`, so
+   * disabling the plugin removes the runner and the policy falls back to
+   * logical-only. The highest-priority registration wins; registering the
+   * same id again replaces the previous registration. The returned disposer is
+   * idempotent and removes only its own registration.
+   * @param {SandboxProviderLike | SandboxProviderLoader} provider - a provider
+   * instance or a lazily-invoked loader.
+   * @param {SandboxProviderRegistrationOptions} [options] - stable id and
+   * priority.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {function(): void} a disposer that unregisters the provider.
+   * @method registerProvider
+   * @memberOf SandboxPolicyService
+   */
+  registerProvider(
+    provider: SandboxProviderLike | SandboxProviderLoader,
+    options: SandboxProviderRegistrationOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    const { log } = this.logCtx(
+      withHarnessContext(args),
+      this.registerProvider
+    );
+    const loader: SandboxProviderLoader =
+      typeof provider === "function"
+        ? (provider as SandboxProviderLoader)
+        : async () => provider;
+    const id = options.id ?? `sandbox-provider-${++this.providerSequence}`;
+    const existing = this.registeredProviders.get(id);
+    if (existing) {
+      this.registeredProviders.delete(id);
+      void this.disposeRegistration(existing);
+    }
+    const registration: RegisteredSandboxProvider = {
+      id,
+      priority: options.priority ?? 0,
+      sequence: ++this.providerSequence,
+      loader,
+    };
+    this.registeredProviders.set(id, registration);
+    log.info("Registered sandbox runner provider", {
+      id,
+      priority: registration.priority,
+    });
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.registeredProviders.get(id) === registration) {
+        this.registeredProviders.delete(id);
+      }
+      void this.disposeRegistration(registration);
+    };
+  }
+
+  private async disposeRegistration(
+    registration: RegisteredSandboxProvider
+  ): Promise<void> {
+    const pending = registration.promise;
+    registration.promise = undefined;
+    if (!pending) return;
+    try {
+      const provider = await pending;
+      provider.dispose?.();
+    } catch {
+      // A provider that never loaded has nothing to dispose.
+    }
+  }
+
   private async provider(): Promise<SandboxProviderLike> {
+    if (this.registeredProviders.size > 0) {
+      const [selected] = [...this.registeredProviders.values()].sort(
+        (left, right) =>
+          right.priority - left.priority || left.sequence - right.sequence
+      );
+      if (!selected.promise) {
+        selected.promise = selected.loader();
+      }
+      return selected.promise;
+    }
     if (!this.providerPromise) {
       this.providerPromise = this.providerLoader();
     }
@@ -449,7 +893,7 @@ export class SandboxPolicyService extends Service {
   }
 
   async confine(
-    argv: readonly string[],
+    argv: ReadonlyArray<string>,
     request: SandboxModelContext = {},
     options: SandboxConfineOptions = {},
     ...args: MaybeContextualArg<any>
@@ -457,6 +901,7 @@ export class SandboxPolicyService extends Service {
     const policy = this.resolve(request, ...args);
     const provider = await this.provider();
     const confined = await provider.confine(argv, policy, options.signal);
+    assertSandboxEnforced(policy, confined);
     if (policy.sessionId !== undefined && options.record !== false) {
       await this.record(
         policy.sessionId,
@@ -471,6 +916,13 @@ export class SandboxPolicyService extends Service {
   async dispose(): Promise<void> {
     const pending = this.providerPromise;
     this.providerPromise = undefined;
+    const registrations = [...this.registeredProviders.values()];
+    this.registeredProviders.clear();
+    await Promise.all(
+      registrations.map((registration) =>
+        this.disposeRegistration(registration)
+      )
+    );
     if (!pending) return;
     try {
       const provider = await pending;

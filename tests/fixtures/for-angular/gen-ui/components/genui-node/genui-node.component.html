@@ -755,6 +755,10 @@
           <ngx-decaf-genui-mermaid [code]="n().code" />
         }
 
+        @case ("visual") {
+          <ngx-decaf-genui-visual [html]="n().html" [title]="n().title ?? null" />
+        }
+
         @case ("plot") {
           <ngx-decaf-genui-plot [node]="node()" />
         }

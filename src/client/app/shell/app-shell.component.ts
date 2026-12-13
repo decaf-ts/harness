@@ -22,6 +22,7 @@ import {
   HarnessBreadcrumbComponent,
   HarnessCommandPaletteComponent,
   HarnessRailComponent,
+  HarnessRecoverableGroupComponent,
   HarnessShellComponent,
   activeDestinationId,
   buildHarnessRailItems,
@@ -42,6 +43,7 @@ import {
 import { DecafSlotComponent } from "../plugins/decaf-slot.component";
 import { ContributionRegistry } from "../plugins/contribution-registry";
 import { HarnessChatInspector } from "../pages/chat/chat-inspector.component";
+import { HarnessRecoveryService } from "../services/harness-recovery.service";
 import { pluginSatisfies } from "../plugins/plugin-route.guard";
 import { DecafDesktopOverlayComponent } from "../plugins/decaf-desktop-overlay.component";
 import { ThemeService } from "../plugins/theme.service";
@@ -88,6 +90,7 @@ const ROUTING_DESTINATION: HarnessDestination = {
     HarnessBreadcrumbComponent,
     HarnessCommandPaletteComponent,
     HarnessRailComponent,
+    HarnessRecoverableGroupComponent,
     HarnessShellComponent,
     HarnessChatInspector,
   ],
@@ -100,6 +103,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly themes = inject(ThemeService);
   private readonly contributions = inject(ContributionRegistry);
   private readonly log = Logging.for("HarnessAppShell");
+  /**
+   * @description Shared session auto-resume state
+   * @summary Backs the sidebar **Recoverable** group. The plugin gate lives here
+   * so a disabled `session-auto-resume` plugin contributes no group and no
+   * placeholder.
+   * @type {HarnessRecoveryService}
+   */
+  readonly recovery = inject(HarnessRecoveryService);
   private registrySubscription?: () => void;
   private narrowViewport?: MediaQueryList;
   private readonly onViewportChange = (event: MediaQueryListEvent): void => {
@@ -401,15 +412,18 @@ export class AppShellComponent implements OnInit, OnDestroy {
         this.currentUrl.set(event.urlAfterRedirects);
         void this.refreshSessions();
         void this.refreshPlugins();
+        void this.recovery.refresh();
       });
     void this.refreshSessions();
     void this.refreshPlugins();
+    void this.recovery.ensureStarted();
   }
 
   ngOnDestroy(): void {
     this.narrowViewport?.removeEventListener("change", this.onViewportChange);
     this.localeSubscription?.unsubscribe();
     this.registrySubscription?.();
+    this.recovery.dispose();
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this.onKeydown);
     }
@@ -442,6 +456,20 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   openPlugins(): void {
     void this.router.navigate(["/plugins"]);
+  }
+
+  /**
+   * @description Open an interrupted session from the **Recoverable** group
+   * @summary The group is the always-present primary entry for D3, so opening a
+   * row navigates to that conversation; any resume decision is still the user's
+   * to make in the inline card.
+   * @param {string} sessionId - the interrupted session id.
+   * @returns {void}
+   * @method
+   */
+  openRecoverable(sessionId: string): void {
+    if (!sessionId) return;
+    void this.router.navigate(["/chat", sessionId]);
   }
 
   toggleLanguage(): void {

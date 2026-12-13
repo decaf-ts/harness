@@ -30,6 +30,7 @@ import {
 } from "../../shared/defaults";
 import {
   asMemoryError,
+  MemoryConflictError,
   MemoryNotFoundError,
   MemoryValidationError,
 } from "../../shared/errors";
@@ -549,6 +550,123 @@ export class LayeredMemoryService extends Service {
   }
 
   /**
+   * @description Find a skill by name across the persisted layers
+   * @summary Checks `project` first, then `cross-session`, and returns the first
+   * match. A name that exists in both layers resolves to the project copy; the
+   * lifecycle service still rejects cross-layer duplicates before renaming.
+   * @param {string} name - kebab-case skill name.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments forwarded to persistence.
+   * @returns {Promise<MemoryRecord | undefined>} the matching skill, or `undefined`.
+   */
+  async skillEntry(
+    name: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<MemoryRecord | undefined> {
+    const skillName = requireSkillName(name);
+    for (const layer of ["project", "cross-session"] as const) {
+      const entry = (await this.skillEntries(layer, ...args)).find(
+        (candidate) => candidate.name === skillName
+      );
+      if (entry) return entry;
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Rename an existing skill in place within one persisted layer
+   * @summary Serialized with other writes. Locates the skill in `project` first,
+   * then `cross-session`, rejects a name collision in that layer, and bumps the
+   * revision. Does not touch the version ledger; callers pair it with
+   * {@link MemorySkillLedgerService} to migrate history and aliases.
+   * @param {string} name - current skill name.
+   * @param {string} newName - requested new name.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments forwarded to persistence.
+   * @returns {Promise<{previous: MemoryRecord, record: MemoryRecord}>} the pre- and post-rename records.
+   * @throws {MemoryValidationError} when the names are equal or invalid.
+   * @throws {MemoryConflictError} when the new name already exists in the layer.
+   * @throws {MemoryNotFoundError} when the skill does not exist in either layer.
+   */
+  async renameSkillEntry(
+    name: string,
+    newName: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ previous: MemoryRecord; record: MemoryRecord }> {
+    const { log } = (await this.logCtx(args, "renameSkillEntry", true)).for(
+      this.renameSkillEntry
+    );
+    const skillName = requireSkillName(name);
+    const nextName = requireSkillName(newName);
+    if (skillName === nextName) {
+      throw new MemoryValidationError(
+        `Skill "${skillName}" already has that name`
+      );
+    }
+    return this.serialize(async () => {
+      for (const layer of ["project", "cross-session"] as const) {
+        const rows = await this.persisted(layer, ...args);
+        const existing = rows.find(
+          (entry) => entry.kind === "skill" && entry.name === skillName
+        );
+        if (!existing) continue;
+        if (
+          rows.some(
+            (entry) => entry.kind === "skill" && entry.name === nextName
+          )
+        ) {
+          throw new MemoryConflictError(
+            `A ${layer} skill named "${nextName}" already exists`
+          );
+        }
+        const updated = await this.repo().update(
+          new MemoryEntry({
+            ...existing,
+            name: nextName,
+            revision: existing.revision + 1,
+            updatedAt: Date.now(),
+          }),
+          ...args
+        );
+        log.info(`Renamed ${layer} skill "${skillName}" to "${nextName}"`, {
+          id: updated.id,
+        });
+        return { previous: toRecord(existing), record: toRecord(updated) };
+      }
+      throw new MemoryNotFoundError(`Unknown skill "${skillName}"`);
+    });
+  }
+
+  /**
+   * @description Remove a skill from its persisted layer
+   * @summary Serialized with other writes. Searches `project` then
+   * `cross-session` and deletes the first match. Returns `undefined` when the
+   * skill does not exist, so removal is idempotent for the merge path.
+   * @param {string} name - kebab-case skill name.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments forwarded to persistence.
+   * @returns {Promise<MemoryRecord | undefined>} the removed record, or `undefined`.
+   */
+  async removeSkillEntry(
+    name: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<MemoryRecord | undefined> {
+    const { log } = (await this.logCtx(args, "removeSkillEntry", true)).for(
+      this.removeSkillEntry
+    );
+    const skillName = requireSkillName(name);
+    return this.serialize(async () => {
+      for (const layer of ["project", "cross-session"] as const) {
+        const existing = (await this.persisted(layer, ...args)).find(
+          (entry) => entry.kind === "skill" && entry.name === skillName
+        );
+        if (!existing) continue;
+        await this.repo().delete(existing.id, ...args);
+        log.info(`Removed ${layer} skill "${skillName}"`, { id: existing.id });
+        return toRecord(existing);
+      }
+      return undefined;
+    });
+  }
+
+  /**
    * @description Drop all working-memory records for a session
    * @param {string} sessionId - session whose working memory is cleared.
    * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
@@ -735,7 +853,7 @@ export class LayeredMemoryService extends Service {
    * revision; persisted records are updated through the model service with an
    * incremented revision. Unspecified patch fields are preserved.
    * @param {MemoryRecord} record - record to update.
-   * @param {{ content?: string, importance?: MemoryImportance, branches?: string[] }} patch - fields to change.
+   * @param {Object} patch - the fields to change (content, importance, branches).
    * @param {string} [sessionId] - session id required for working memory.
    * @param {...MaybeContextualArg<any>} args - contextual arguments forwarded to persistence.
    * @returns {Promise<MemoryRecord>} the updated record.

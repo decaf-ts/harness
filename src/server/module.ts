@@ -276,6 +276,8 @@ export function createHarnessServerModule(
     InboxItem: false as const,
     FilesSettings: false as const,
     MemoryEntry: false as const,
+    MemorySkillVersion: false as const,
+    MemorySkillAlias: false as const,
     TerminalInteraction: false as const,
     WorkflowRoleConfiguration: false as const,
     WorkflowPreferences: false as const,

@@ -9,6 +9,7 @@ import {
 } from "../Tool";
 import { isPathInside } from "./fs.tool";
 import {
+  assertSandboxEnforced,
   resolveConfiguredSandbox,
   type SandboxExecutionPolicy,
   type SandboxPolicyResolver,
@@ -300,6 +301,7 @@ export class PtyTool extends Tool {
         },
         { toolName: this.name, signal: context.signal, record: false }
       );
+      assertSandboxEnforced(policy, confined);
       spawnArgv = [...confined.argv];
     }
     const session = await this.pty.spawn(owner, {

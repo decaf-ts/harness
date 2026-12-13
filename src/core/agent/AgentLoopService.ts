@@ -11,6 +11,7 @@ import type { SessionEvent } from "../session/models";
 import type { LlmMessage } from "../session/models";
 import { HarnessError, SessionNotFoundError } from "../errors";
 import { withHarnessContext } from "../context";
+import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
 import {
   SystemPromptService,
   type PromptAssembly,
@@ -620,6 +621,7 @@ export class AgentLoopService extends Service {
           model: model.model,
           messages: history,
           tools: assembly.tools,
+          sessionId,
           signal: options.signal,
           ...(credentialScope ? { credentialScope } : {}),
         };
@@ -680,9 +682,15 @@ export class AgentLoopService extends Service {
           effective.request,
           ...args
         );
+        const contextual = await this.bus.dispatch<LlmRequest>(
+          LATEST_REMINDER_REQUEST_CHANNEL,
+          prepared,
+          ...args
+        );
         request = {
-          ...prepared,
-          model: prepared?.model ?? model.model,
+          ...contextual,
+          model: contextual?.model ?? model.model,
+          sessionId,
           signal: options.signal,
           ...(credentialScope ? { credentialScope } : {}),
         };

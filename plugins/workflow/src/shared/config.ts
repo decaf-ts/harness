@@ -46,6 +46,8 @@ export interface WorkflowEnvironmentShape {
       enabled: boolean;
       /** Maximum delegation depth; children with a deeper path are rejected. */
       maxDepth: number;
+      /** When true, child routes must be declared in the role catalog. */
+      restrictModels: boolean;
     };
     /** Poteto workflow toggle and prompt section. */
     poteto: {
@@ -53,6 +55,15 @@ export interface WorkflowEnvironmentShape {
       enabled: boolean;
       /** Default for sessions without an explicit switch. */
       defaultEnabled: boolean;
+      /** Checkpoint reminder cadence defaults. */
+      checkpoint: {
+        /** Context-window occupancy percentage that starts a checkpoint cycle. */
+        contextPercent: number;
+        /** User turns after which the first checkpoint fires without pressure. */
+        triggerTurns: number;
+        /** User turns between reminders after the first checkpoint. */
+        repeatTurns: number;
+      };
     };
     /** Read-only session posture. */
     readonly: {
@@ -111,10 +122,16 @@ export const WorkflowEnvironment =
       subagent: {
         enabled: true,
         maxDepth: 2,
+        restrictModels: false,
       },
       poteto: {
         enabled: true,
         defaultEnabled: false,
+        checkpoint: {
+          contextPercent: 50,
+          triggerTurns: 10,
+          repeatTurns: 10,
+        },
       },
       readonly: {
         enabled: true,

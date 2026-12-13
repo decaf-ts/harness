@@ -72,8 +72,11 @@ describe("workflow bundled skill providers over the shipped plugin skills", () =
     expect(SKILL_NAME_PATTERN.test("poteto-mode")).toBe(true);
     expect(names).toContain("poteto-mode");
     expect(names).toContain("decision-write");
-    expect(names).toContain("retro");
+    expect(names).not.toContain("retro");
     expect(names).not.toContain("make-bot-ui");
+    await expect(
+      stat(join(skillsRoot, "vendored", "retro"))
+    ).rejects.toBeTruthy();
     await expect(
       stat(join(skillsRoot, "pstack", "skills", "make-bot-ui"))
     ).rejects.toBeTruthy();
@@ -87,7 +90,7 @@ describe("workflow bundled skill providers over the shipped plugin skills", () =
     const pstack = catalog.find((skill) => skill.name === "poteto-mode");
     expect(pstack?.path).toContain(join("skills", "pstack", "skills"));
 
-    const vendored = catalog.find((skill) => skill.name === "retro");
+    const vendored = catalog.find((skill) => skill.name === "domain-modeling");
     expect(vendored?.path).toContain(join("skills", "vendored"));
   });
 

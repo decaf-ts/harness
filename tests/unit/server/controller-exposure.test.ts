@@ -97,6 +97,8 @@ const DENIED_BY_DEFAULT = [
   "InboxItem",
   "FilesSettings",
   "MemoryEntry",
+  "MemorySkillVersion",
+  "MemorySkillAlias",
   "TerminalInteraction",
   "WorkflowRoleConfiguration",
   "WorkflowPreferences",

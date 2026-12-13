@@ -9,6 +9,20 @@
 
   <decaf-slot slot="chat-region" class="harness-chat-page__chat-region" />
 
+  @if (recovery.enabled() && recovery.hasWork()) {
+    <ngx-decaf-harness-recovery-card
+      class="harness-chat-page__recovery"
+      [view]="recovery.view()"
+      [busy]="recovery.busy()"
+      [error]="recovery.error()"
+      (resumeRequested)="recovery.resume($event)"
+      (dismissRequested)="recovery.dismiss($event)"
+      (resumeAllRequested)="recovery.resumeAll()"
+      (dismissAllRequested)="recovery.dismissAll()"
+      (acknowledgeRequested)="recovery.acknowledge($event)"
+    />
+  }
+
   <div class="harness-chat-page__conversation">
     <div class="harness-chat-page__toolbar">
       <button
@@ -51,8 +65,10 @@
           [sessionId]="id"
           [showHistory]="false"
           [showKnowledgeBase]="false"
+          [messageActions]="retractMessageActions()"
           headerTitleKey="harness.chat.title"
           headerTitleFallback="Decaf Harness"
+          (messageAction)="onChatMessageAction($event)"
         >
           @if (decisions().length || planSteps().length) {
             <div agentChatTrailing class="harness-chat-page__trailing">
@@ -204,4 +220,14 @@
       />
     </ngx-decaf-dsw-composer-shell>
   }
+
+  <ngx-decaf-harness-rewind-confirm
+    [open]="pendingRewind() !== null"
+    [busy]="rewindBusy()"
+    [running]="chat()?.running() ?? false"
+    [error]="rewindError()"
+    [messagePreview]="pendingRewind()?.preview ?? ''"
+    (accept)="confirmRewind()"
+    (dismiss)="cancelRewind()"
+  />
 </section>

@@ -14,8 +14,10 @@ import {
   WorkflowReadonlyError,
   WorkflowValidationError,
 } from "../../shared/errors";
+import { WorkflowPreferencesService } from "./WorkflowPreferencesService";
 import { WorkflowReadonlyService } from "./WorkflowReadonlyService";
 import { WorkflowReasoningService } from "./WorkflowReasoningService";
+import { WorkflowRoleService } from "./WorkflowRoleService";
 
 /**
  * @description Child kinds the subagent tool can brief
@@ -166,6 +168,12 @@ export class WorkflowSubagentService extends Service {
   @service("harness-workflow-reasoning")
   protected reasoning!: WorkflowReasoningService;
 
+  @service("harness-workflow-preferences")
+  protected preferences!: WorkflowPreferencesService;
+
+  @service("harness-workflow-roles")
+  protected roles!: WorkflowRoleService;
+
   private readonly controllers = new Map<string, AbortController>();
   private readonly links = new Map<string, { parent: string; depth: number }>();
 
@@ -211,7 +219,7 @@ export class WorkflowSubagentService extends Service {
         `Read-only session "${parentSessionId}" cannot delegate to a child`
       );
     }
-    const route = await this.resolveRoute(parsed, ...context);
+    const route = await this.resolveRoute(parentSessionId, parsed, ...context);
     const cap = WorkflowEnvironment.workflow.subagent.maxDepth;
     const parentDepth = this.links.get(parentSessionId)?.depth ?? 0;
     const depth = parentDepth + 1;
@@ -478,7 +486,49 @@ export class WorkflowSubagentService extends Service {
     };
   }
 
+  /**
+   * @description Whether child routes must be declared in the role catalog
+   * @param {string} sessionId - the delegating session.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<boolean>} true when the model restriction is active.
+   * @category Plugins
+   */
+  async restrictsSubagentModels(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (typeof sessionId !== "string" || sessionId.trim() === "") return false;
+    if (!this.preferences) return false;
+    const { log } = (await this.logCtx(
+      args,
+      "restrictsSubagentModels",
+      true
+    )).for(this.restrictsSubagentModels);
+    try {
+      const preferences = await this.preferences.get(...args);
+      return preferences.restrictSubagentModels === true;
+    } catch (error: unknown) {
+      log.warn("Failed to read the subagent model restriction; allowing the route", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  }
+
+  /**
+   * @description Resolve the provider/model route for a delegation request
+   * @summary Inherits the active harness route when the request omits a
+   * provider, rejects a provider other than the active one, and — when the
+   * model restriction is active — rejects a route that is not declared in the
+   * role catalog.
+   * @param {string} parentSessionId - the delegating session, used to read the restriction.
+   * @param {WorkflowDelegationRequest} request - the requested route.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<{provider: string, model: string}>} the resolved route.
+   * @throws {WorkflowValidationError} when the provider is not active or the route is not configured under the restriction.
+   */
   private async resolveRoute(
+    parentSessionId: string,
     request: WorkflowDelegationRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<{ provider: string; model: string }> {
@@ -490,7 +540,45 @@ export class WorkflowSubagentService extends Service {
         `provider "${request.provider}" is not the active harness provider "${active.provider}"`
       );
     }
-    return { provider: request.provider, model: request.model as string };
+    const route = {
+      provider: request.provider,
+      model: request.model as string,
+    };
+    if (await this.restrictsSubagentModels(parentSessionId, ...args)) {
+      const configured = await this.configuredRoutes(...args);
+      const allowed = configured.some(
+        (candidate) =>
+          candidate.provider === route.provider &&
+          candidate.model === route.model
+      );
+      if (!allowed) {
+        throw new WorkflowValidationError(
+          `Model "${route.model}" from provider "${route.provider}" is not configured in pstack_roles. Choose a configured route or omit provider and model to inherit the parent route.`
+        );
+      }
+    }
+    return route;
+  }
+
+  /**
+   * @description Collect every route configured across the role catalog
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<Object[]>} the configured routes.
+   * @throws {WorkflowError} when the role snapshot cannot be read.
+   */
+  private async configuredRoutes(
+    ...args: MaybeContextualArg<any>
+  ): Promise<Array<{ provider?: string; model?: string }>> {
+    if (!this.roles) return [];
+    try {
+      const snapshot = await this.roles.snapshot(...args);
+      return snapshot.roles.flatMap((role) => role.routes);
+    } catch (error: unknown) {
+      throw asWorkflowError(
+        error,
+        "Failed to read the configured role routes"
+      );
+    }
   }
 
   private briefFor(agent: WorkflowAgentKind): { systemPrompt?: string } {

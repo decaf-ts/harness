@@ -7,6 +7,26 @@ import type { SessionLogService } from "../session/SessionLogService";
 export type WorkspaceAdapterKind = "fs" | "ram";
 
 /**
+ * @description Default maximum session resolutions in flight while indexing
+ * @summary Used when {@link WorkspaceRegistryConfig.indexConcurrency} is unset.
+ * Each worker resolves one session through the session store at a time, so the
+ * effective in-flight count is never higher than this value.
+ * @constant
+ * @category Workspace
+ */
+export const DEFAULT_WORKSPACE_INDEX_CONCURRENCY = 4;
+
+/**
+ * @description Default maximum number of sessions one bounded index run covers
+ * @summary Used when {@link WorkspaceRegistryConfig.indexLimit} is unset. A run
+ * resolves at most this many distinct session ids and reports the rest as
+ * pending; a later run picks the remaining sessions up.
+ * @constant
+ * @category Workspace
+ */
+export const DEFAULT_WORKSPACE_INDEX_LIMIT = 200;
+
+/**
  * Kind of entry returned by a directory listing.
  */
 export type WorkspaceDirectoryEntryType = "file" | "directory" | "other";
@@ -30,6 +50,142 @@ export interface WorkspaceView {
   sessionIds: string[];
   createdAt: string;
   updatedAt: string;
+  /**
+   * Additive activity descriptor consumed by the workspace page. Omitted
+   * entirely when neither a session store nor an event bus is configured, so a
+   * bare registry exposes no activity surface (no ghost card or tag).
+   */
+  activity?: WorkspaceActivityView;
+}
+
+/**
+ * @description Coarse display state of one workspace session
+ * @summary `running` means a turn or other provider activity is executing,
+ * `waiting` means the session is active but blocked on something else (a queued
+ * job, a pending schedule, an idle subagent family), and `idle` marks a session
+ * the workspace still accounts but which no provider currently reports.
+ * @category Workspace
+ */
+export type WorkspaceSessionActivityState = "running" | "waiting" | "idle";
+
+/**
+ * @description One identity inside an activity family (for example one subagent
+ * id)
+ * @property {string} id - stable identity the provider reports.
+ * @property {string} [label] - optional human label for the identity.
+ * @category Workspace
+ */
+export interface WorkspaceSessionActivityItem {
+  id: string;
+  label?: string;
+}
+
+/**
+ * @description One reason a session counts as active for archive admission
+ * @summary Mirrors the `workspace/session-activity` provider vocabulary: `kind`
+ * is a family (`turn`, `job`, `subagent`, `schedule`, ...) and `items` lists
+ * per-item identities when the family has them. A provider may report the same
+ * `kind` more than once; the registry merges entries by `kind` and unions their
+ * `items`. The built-in `turn` family is always reported when the session log
+ * says a turn is running, even without a provider.
+ * @property {string} kind - activity family name.
+ * @property {WorkspaceSessionActivityItem[]} [items] - per-item identities
+ * inside the family.
+ * @category Workspace
+ */
+export interface WorkspaceSessionActivity {
+  kind: string;
+  items?: WorkspaceSessionActivityItem[];
+}
+
+/**
+ * @description One active session of a workspace, as reported by the activity
+ * descriptor
+ * @property {string} sessionId - the session the entry describes.
+ * @property {string} [title] - title resolved by the bounded index, when known.
+ * @property {WorkspaceSessionActivityState} state - coarse display state.
+ * @property {string} [agent] - agent the session belongs to, when known.
+ * @property {string} [model] - model recorded for the session, when known.
+ * @property {number} [updatedAt] - epoch milliseconds of the last session
+ * update, when known.
+ * @property {WorkspaceSessionActivity[]} [activity] - every active family
+ * reported for the session.
+ * @category Workspace
+ */
+export interface WorkspaceActiveSessionView {
+  sessionId: string;
+  title?: string;
+  state: WorkspaceSessionActivityState;
+  agent?: string;
+  model?: string;
+  updatedAt?: number;
+  activity?: WorkspaceSessionActivity[];
+}
+
+/**
+ * @description Bounded workspace session-indexing progress and limits
+ * @summary A run resolves at most `indexLimit` distinct session ids with at
+ * most `indexConcurrency` resolutions in flight. `indexed` counts sessions the
+ * current or last run finished, `pending` counts sessions inside the limit that
+ * have not started, and `inFlight` counts resolutions currently running.
+ * `complete` is true when the run has no work left. A registry without a session
+ * store reports no status at all rather than a synthetic empty one.
+ * @property {number} indexConcurrency - maximum session resolutions in flight.
+ * @property {number} indexLimit - maximum sessions one index run covers.
+ * @property {number} indexed - sessions resolved by the current/last run.
+ * @property {number} pending - sessions still waiting inside the limit.
+ * @property {number} inFlight - resolutions currently running.
+ * @property {boolean} complete - true when no work remains for the run.
+ * @category Workspace
+ */
+export interface WorkspaceIndexStatus {
+  indexConcurrency: number;
+  indexLimit: number;
+  indexed: number;
+  pending: number;
+  inFlight: number;
+  complete: boolean;
+}
+
+/**
+ * @description Optional workspace activity descriptor returned to the workspace
+ * page
+ * @summary Everything is optional so a registry without a session store emits
+ * no activity surface at all (no ghost card or tag). When the registry is
+ * composed with a session store or bus, the descriptor reports the active
+ * sessions, the subset of the registry archive set the workspace accounts, and
+ * (with a session store) the bounded-index status. The descriptor is omitted
+ * entirely when neither dependency is configured.
+ * @property {WorkspaceActiveSessionView[]} [activeSessions] - sessions the
+ * workspace accounts that a provider reports active.
+ * @property {string[]} [archivedSessionIds] - archived sessions of this
+ * workspace.
+ * @property {WorkspaceIndexStatus} [index] - bounded-index progress, present
+ * only once a run has work or has indexed something.
+ * @category Workspace
+ */
+export interface WorkspaceActivityView {
+  activeSessions?: WorkspaceActiveSessionView[];
+  archivedSessionIds?: string[];
+  index?: WorkspaceIndexStatus;
+}
+
+/**
+ * @description Caller choices for {@link WorkspaceRegistry.archiveSession}
+ * @summary Also accepted by {@link WorkspaceRegistry.archiveAllSessions}, which
+ * always refuses an active set because it has no `stopActivity` option.
+ * @category Workspace
+ */
+export interface WorkspaceArchiveOptions {
+  /**
+   * Ask the composed providers to stop the session's running work instead of
+   * refusing the archive because of it. The archive is written first, then the
+   * stops are requested; running work is never awaited to settlement, and a
+   * provider failure is logged without undoing the archive. Without this flag
+   * an archive whose activity providers report anything throws
+   * `WORKSPACE_SESSION_ACTIVE` (409) and writes nothing.
+   */
+  stopActivity?: boolean;
 }
 
 /**
@@ -44,7 +200,13 @@ export interface WorkspaceBaseline {
 }
 
 /**
- * One frame in the workspace follow stream.
+ * @description One frame in the workspace follow stream
+ * @summary `baseline` seeds a new subscriber, `upsert`/`remove`/`order` keep the
+ * workspace list current, `archived`/`pinned` publish the session sets, `index`
+ * carries a bounded-index status update, and `active` publishes the selected
+ * workspace. Clients ignore a frame type they do not know, so new frames are
+ * additive.
+ * @category Workspace
  */
 export type WorkspaceFollowFrame =
   | { type: "baseline"; value: WorkspaceBaseline }
@@ -53,6 +215,11 @@ export type WorkspaceFollowFrame =
   | { type: "order"; workspaceIds: string[] }
   | { type: "archived"; archivedSessionIds: string[] }
   | { type: "pinned"; pinnedSessionIds: string[] }
+  /**
+   * Bounded-index status after a run settles. Not emitted when no session store
+   * is configured, because no run happens.
+   */
+  | { type: "index"; index: WorkspaceIndexStatus }
   | { type: "active"; workspaceId?: string };
 
 /**
@@ -104,6 +271,23 @@ export interface WorkspaceArchiveValue {
  */
 export interface WorkspacePinValue {
   pinnedSessionIds: string[];
+}
+
+/**
+ * @description Result of archiving every unarchived session of one workspace
+ * @summary One durable write archives every candidate and drops their pins, but
+ * leaves the workspace and its accounting slots intact so each session can be
+ * restored individually. The call writes nothing and throws
+ * `WORKSPACE_SESSION_ACTIVE` (409) when any candidate is reported active.
+ * @property {string} workspaceId - the workspace whose sessions were archived.
+ * @property {string[]} archivedSessionIds - the registry-global archive set.
+ * @property {string[]} archived - the ids newly archived by this call.
+ * @category Workspace
+ */
+export interface WorkspaceArchiveAllValue {
+  workspaceId: string;
+  archivedSessionIds: string[];
+  archived: string[];
 }
 
 /**
@@ -194,14 +378,41 @@ export interface WorkspaceRegistryConfig {
   alias?: string;
   watch?: boolean;
   allowedRoots?: readonly string[];
+  /**
+   * Maximum session resolutions (`getSession`) in flight while the registry
+   * indexes a workspace's sessions. Defaults to
+   * {@link DEFAULT_WORKSPACE_INDEX_CONCURRENCY}. Must be a positive integer;
+   * any other value raises `WORKSPACE_INVALID_INDEX` (400) at initialization.
+   * At the server edge this is supplied from
+   * `HARNESS__WORKSPACES__INDEX_CONCURRENCY`.
+   */
+  indexConcurrency?: number;
+  /**
+   * Maximum number of sessions one bounded index run covers. Defaults to
+   * {@link DEFAULT_WORKSPACE_INDEX_LIMIT}. Must be a positive integer; any other
+   * value raises `WORKSPACE_INVALID_INDEX` (400) at initialization. At the
+   * server edge this is supplied from `HARNESS__WORKSPACES__INDEX_LIMIT`.
+   */
+  indexLimit?: number;
 }
 
 /**
- * Injected dependencies for the workspace registry.
+ * @description Injected dependencies for the workspace registry
+ * @summary `bus` carries the workspace follow frames and the
+ * `workspace/session-*` provider channels. `sessions` supplies the session store
+ * the activity descriptor and bounded index read from: `getSession` resolves a
+ * session, `isTurnRunning` reports the built-in `turn` activity family, and
+ * `cancelRunningTurns` backs `stopActivity`. Without `sessions` the registry
+ * reports no index and omits the activity descriptor on each workspace; without
+ * either dependency the descriptor is omitted entirely (no ghost surface).
+ * @category Workspace
  */
 export interface WorkspaceRegistryDependencies {
   bus?: Pick<EventBus, "dispatch">;
-  sessions?: Pick<SessionLogService, "getSession">;
+  sessions?: Pick<
+    SessionLogService,
+    "getSession" | "isTurnRunning" | "cancelRunningTurns"
+  >;
 }
 
 /**

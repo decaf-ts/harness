@@ -20,7 +20,9 @@ import {
 } from "./LlmService";
 import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
+import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../errors";
+import { containsCredentialReference } from "../credentials";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
@@ -31,6 +33,36 @@ import {
 interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;
   create?: () => BaseLlmService;
+}
+
+/**
+ * @description Runtime override applied to a registered provider
+ * @summary The providers plugin persists these values with its own model and
+ * replays them on boot. `apiKeyReference` must be a credential reference token
+ * (`${credential:...}`) and is never a resolved secret. Overrides win over
+ * environment defaults but lose to explicit per-call configuration.
+ * @interface LlmProviderOverride
+ * @category Llm
+ */
+export interface LlmProviderOverride {
+  baseUrl?: string;
+  defaultModel?: string;
+  apiKeyReference?: string;
+  credentialProvider?: string;
+}
+
+/**
+ * @description Persistence seam for the default provider/model selection
+ * @summary Implemented by the providers plugin so the selector can load a
+ * persisted default on boot and save explicit writes without owning storage.
+ * @interface LlmDefaultSelectionStore
+ * @category Llm
+ */
+export interface LlmDefaultSelectionStore {
+  load(): Promise<{ provider: string; model: string } | undefined>;
+  save(
+    selection: { provider: string; model: string } | undefined
+  ): Promise<void>;
 }
 
 function builtinProviders(): RegisteredProvider[] {
@@ -56,13 +88,18 @@ function builtinProviders(): RegisteredProvider[] {
   ];
 }
 
-function publicDescriptor(entry: RegisteredProvider): LlmProviderDescriptor {
+function publicDescriptor(
+  entry: RegisteredProvider,
+  override?: LlmProviderOverride
+): LlmProviderDescriptor {
+  const baseUrl = override?.baseUrl ?? entry.baseUrl;
+  const defaultModel = override?.defaultModel ?? entry.defaultModel;
   return {
     id: entry.id,
     models: [...entry.models],
     ...(entry.label ? { label: entry.label } : {}),
-    ...(entry.defaultModel ? { defaultModel: entry.defaultModel } : {}),
-    ...(entry.baseUrl ? { baseUrl: entry.baseUrl } : {}),
+    ...(defaultModel ? { defaultModel } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
     ...(typeof entry.order === "number" ? { order: entry.order } : {}),
     ...(entry.pluginId ? { pluginId: entry.pluginId } : {}),
     ...(entry.settings ? { settings: entry.settings } : {}),
@@ -70,7 +107,8 @@ function publicDescriptor(entry: RegisteredProvider): LlmProviderDescriptor {
 }
 
 function orderedProviders(
-  entries: Iterable<RegisteredProvider>
+  entries: Iterable<RegisteredProvider>,
+  overrides: ReadonlyMap<string, LlmProviderOverride> = new Map()
 ): LlmProviderDescriptor[] {
   return [...entries]
     .sort((left, right) => {
@@ -79,7 +117,7 @@ function orderedProviders(
       if (leftOrder !== rightOrder) return leftOrder - rightOrder;
       return left.id.localeCompare(right.id);
     })
-    .map(publicDescriptor);
+    .map((entry) => publicDescriptor(entry, overrides.get(entry.id)));
 }
 
 
@@ -99,7 +137,9 @@ export class LlmSelector extends ClientBasedService<
   LlmServiceConfig
 > {
   private readonly providersById = new Map<string, RegisteredProvider>();
+  private readonly providerOverrides = new Map<string, LlmProviderOverride>();
   private defaultSelection?: { provider: string; model: string };
+  private defaultSelectionStore?: LlmDefaultSelectionStore;
 
   /**
    * @description Create the selector; no provider is bound until `boot`/`initialize`
@@ -121,6 +161,158 @@ export class LlmSelector extends ClientBasedService<
    * @return {function(): void} an idempotent disposer restoring the prior entry.
    */
   registerProvider(contribution: LlmProviderContribution): () => void {
+    const entry = this.normalizeContribution(contribution);
+    const previous = this.providersById.get(entry.id);
+    this.providersById.set(entry.id, entry);
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.providersById.get(entry.id) !== entry) return;
+      if (previous) this.providersById.set(entry.id, previous);
+      else this.providersById.delete(entry.id);
+    };
+  }
+
+  /**
+   * @description Register a new provider, rejecting a duplicate id
+   * @summary Validated add path used by user-managed providers. The returned
+   * disposer removes only this registration.
+   * @param {LlmProviderContribution} contribution - the provider contribution.
+   * @return {function(): void} an idempotent disposer.
+   * @throws {LlmServiceError} when the descriptor is invalid or the id exists.
+   * @method
+   */
+  addProvider(contribution: LlmProviderContribution): () => void {
+    const entry = this.normalizeContribution(contribution);
+    if (this.providersById.has(entry.id)) {
+      throw new LlmServiceError(
+        `LLM provider "${entry.id}" is already registered`
+      );
+    }
+    return this.registerProvider(contribution);
+  }
+
+  /**
+   * @description Replace an existing provider descriptor
+   * @summary Validated replace path used when persisted provider settings change.
+   * @param {LlmProviderContribution} contribution - the replacement descriptor.
+   * @return {function(): void} an idempotent disposer restoring the prior entry.
+   * @throws {LlmServiceError} when the descriptor is invalid or the id is unknown.
+   * @method
+   */
+  replaceProvider(contribution: LlmProviderContribution): () => void {
+    const entry = this.normalizeContribution(contribution);
+    if (!this.providersById.has(entry.id)) {
+      throw new LlmServiceError(
+        `Cannot replace unknown LLM provider "${entry.id}"`
+      );
+    }
+    return this.registerProvider(contribution);
+  }
+
+  /**
+   * @description Remove a contributed provider
+   * @summary Built-in `deepseek`/`mock` providers cannot be removed. Any
+   * override recorded for the provider is cleared with it.
+   * @param {string} providerId - the provider to remove.
+   * @return {void}
+   * @throws {LlmServiceError} when the provider is unknown or built in.
+   * @method
+   */
+  removeProvider(providerId: string): void {
+    const id = (providerId ?? "").trim();
+    const current = this.providersById.get(id);
+    if (!current) {
+      throw new LlmServiceError(`Unknown LLM provider "${id}"`);
+    }
+    if (id === "deepseek" || id === "mock" || current.create) {
+      throw new LlmServiceError(
+        `The built-in LLM provider "${id}" cannot be removed`
+      );
+    }
+    this.providersById.delete(id);
+    this.providerOverrides.delete(id);
+  }
+
+  /**
+   * @description Record a runtime override for a registered provider
+   * @summary Overrides are persisted by the providers plugin and replayed on
+   * boot. `baseUrl` must be an https URL and `apiKeyReference` must be a
+   * credential reference; key material is never accepted here.
+   * @param {string} providerId - the provider to override.
+   * @param {LlmProviderOverride} override - the values to apply.
+   * @return {void}
+   * @throws {LlmServiceError} when the provider is unknown or a value is invalid.
+   * @method
+   */
+  setProviderOverride(
+    providerId: string,
+    override: LlmProviderOverride
+  ): void {
+    const id = (providerId ?? "").trim();
+    if (!this.providersById.has(id)) {
+      throw new LlmServiceError(`Unknown LLM provider "${id}"`);
+    }
+    const next: LlmProviderOverride = { ...override };
+    if (typeof next.baseUrl === "string") {
+      next.baseUrl = this.validateOverrideBaseUrl(next.baseUrl);
+    }
+    if (typeof next.defaultModel === "string") {
+      const model = next.defaultModel.trim();
+      if (!model) {
+        throw new LlmServiceError(
+          `A provider override for "${id}" requires a non-empty default model`
+        );
+      }
+      next.defaultModel = model;
+    }
+    if (typeof next.apiKeyReference === "string") {
+      const reference = next.apiKeyReference.trim();
+      if (!containsCredentialReference(reference)) {
+        throw new LlmServiceError(
+          `A provider override for "${id}" only accepts a \${credential:...} reference, never key material`
+        );
+      }
+      next.apiKeyReference = reference;
+    }
+    this.providerOverrides.set(id, next);
+  }
+
+  /**
+   * @description Clear a provider override
+   * @param {string} providerId - the provider whose override is cleared.
+   * @return {void}
+   * @method
+   */
+  clearProviderOverride(providerId: string): void {
+    this.providerOverrides.delete((providerId ?? "").trim());
+  }
+
+  private validateOverrideBaseUrl(value: string): string {
+    const trimmed = value.trim();
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      throw new LlmServiceError(
+        `Provider base URL "${trimmed}" is not a valid URL`
+      );
+    }
+    if (url.protocol !== "https:") {
+      throw new LlmServiceError("Provider base URLs must use https");
+    }
+    if (url.username || url.password) {
+      throw new LlmServiceError(
+        "Provider base URLs must not embed credentials"
+      );
+    }
+    return trimmed;
+  }
+
+  private normalizeContribution(
+    contribution: LlmProviderContribution
+  ): RegisteredProvider {
     const id =
       typeof contribution?.id === "string" ? contribution.id.trim() : "";
     if (!id) {
@@ -157,8 +349,7 @@ export class LlmSelector extends ClientBasedService<
         `LLM provider contribution "${id}" has an invalid service constructor`
       );
     }
-    const previous = this.providersById.get(id);
-    const entry: RegisteredProvider = {
+    return {
       id,
       models: [...new Set(models)],
       ...(contribution.label ? { label: contribution.label } : {}),
@@ -173,15 +364,6 @@ export class LlmSelector extends ClientBasedService<
       ...(contribution.settings ? { settings: contribution.settings } : {}),
       ...(contribution.service ? { service: contribution.service } : {}),
     };
-    this.providersById.set(id, entry);
-    let disposed = false;
-    return () => {
-      if (disposed) return;
-      disposed = true;
-      if (this.providersById.get(id) !== entry) return;
-      if (previous) this.providersById.set(id, previous);
-      else this.providersById.delete(id);
-    };
   }
 
   /**
@@ -191,7 +373,30 @@ export class LlmSelector extends ClientBasedService<
    * @return {LlmProviderDescriptor[]} the available provider descriptors.
    */
   providers(): LlmProviderDescriptor[] {
-    return orderedProviders(this.providersById.values());
+    return orderedProviders(this.providersById.values(), this.providerOverrides);
+  }
+
+  /**
+   * @description Whether a provider id is registered
+   * @param {string} providerId - the provider id.
+   * @return {boolean} true when the provider exists in the catalog.
+   * @method
+   */
+  hasProvider(providerId: string): boolean {
+    return this.providersById.has((providerId ?? "").trim());
+  }
+
+  /**
+   * @description Read one public provider descriptor
+   * @param {string} providerId - the provider id.
+   * @return {LlmProviderDescriptor | undefined} the descriptor, if registered.
+   * @method
+   */
+  providerDescriptor(providerId: string): LlmProviderDescriptor | undefined {
+    const entry = this.providersById.get((providerId ?? "").trim());
+    return entry
+      ? publicDescriptor(entry, this.providerOverrides.get(entry.id))
+      : undefined;
   }
 
   /**
@@ -244,8 +449,13 @@ export class LlmSelector extends ClientBasedService<
         400
       );
     }
+    const override = this.providerOverrides.get(providerId);
     const modelId =
-      model || registered.defaultModel || registered.models[0] || "";
+      model ||
+      override?.defaultModel ||
+      registered.defaultModel ||
+      registered.models[0] ||
+      "";
     if (!modelId) {
       throw new HarnessError(
         `The default model for provider "${providerId}" is empty`,
@@ -273,6 +483,66 @@ export class LlmSelector extends ClientBasedService<
     | { provider: string; model: string }
     | undefined {
     return this.defaultSelection ? { ...this.defaultSelection } : undefined;
+  }
+
+  /**
+   * @description Install the persisted default-selection store
+   * @summary The providers plugin supplies a model-backed store so boot can
+   * load the saved default and explicit writes can survive restart. Passing
+   * `undefined` detaches persistence.
+   * @param {LlmDefaultSelectionStore} [store] - the store to install.
+   * @return {void}
+   * @method
+   */
+  setDefaultSelectionStore(store?: LlmDefaultSelectionStore): void {
+    this.defaultSelectionStore = store;
+  }
+
+  /**
+   * @description Load and validate the persisted default selection
+   * @summary Called after every provider is registered so a persisted default
+   * that names a user-managed provider resolves correctly. An invalid or
+   * missing stored selection leaves the default unset.
+   * @return {Promise<Object>} the
+   * applied selection, or `undefined` when no valid default is set.
+   * @method
+   */
+  async loadDefaultSelection(): Promise<
+    { provider: string; model: string } | undefined
+  > {
+    const store = this.defaultSelectionStore;
+    if (!store) return this.defaultSelectionSnapshot;
+    const stored = await store.load();
+    if (!stored || !stored.provider || !stored.model) {
+      return this.defaultSelectionSnapshot;
+    }
+    try {
+      this.setDefaultSelection(stored);
+    } catch {
+      this.defaultSelection = undefined;
+    }
+    return this.defaultSelectionSnapshot;
+  }
+
+  /**
+   * @description Apply a default selection and persist it
+   * @summary Validates the selection exactly like
+   * {@link LlmSelector.setDefaultSelection}, then saves the normalized result
+   * through the installed store before resolving.
+   * @param {Object} [selection] - provider and/or
+   * model to persist; omitted clears the default.
+   * @return {Promise<Object>} the
+   * persisted selection, or `undefined` when cleared.
+   * @method
+   */
+  async applyDefaultSelection(selection?: {
+    provider?: string;
+    model?: string;
+  }): Promise<{ provider: string; model: string } | undefined> {
+    this.setDefaultSelection(selection);
+    const snapshot = this.defaultSelectionSnapshot;
+    await this.defaultSelectionStore?.save(snapshot);
+    return snapshot;
   }
 
   /**
@@ -310,6 +580,7 @@ export class LlmSelector extends ClientBasedService<
       if (!registered) continue;
       const model = (
         attempt.model ??
+        this.providerOverrides.get(provider)?.defaultModel ??
         registered.defaultModel ??
         registered.models[0] ??
         ""
@@ -321,7 +592,11 @@ export class LlmSelector extends ClientBasedService<
     const registered = this.providersById.get(configuredProvider);
     return {
       provider: configuredProvider,
-      model: registered?.defaultModel ?? registered?.models[0] ?? "",
+      model:
+        this.providerOverrides.get(configuredProvider)?.defaultModel ??
+        registered?.defaultModel ??
+        registered?.models[0] ??
+        "",
       source: "provider-default",
     };
   }
@@ -368,10 +643,15 @@ export class LlmSelector extends ClientBasedService<
     const provider: LlmProvider =
       explicit?.provider ?? resolveConfiguredLlmProvider();
     const registered = this.providersById.get(provider);
-    const config = {
-      ...resolveLlmConfig(provider, explicit),
+    const config = this.applyProviderOverride(
       provider,
-    };
+      registered,
+      {
+        ...resolveLlmConfig(provider, explicit),
+        provider,
+      },
+      explicit
+    );
     if (!config.baseUrl) {
       config.baseUrl = registered?.baseUrl ?? "";
     }
@@ -426,17 +706,24 @@ export class LlmSelector extends ClientBasedService<
         );
       }
     }
-    const config: LlmServiceConfig = {
-      ...resolveLlmConfig(providerId, {
-        provider: providerId,
-        ...options,
-      } as LlmServiceConfig),
+    const explicit = {
       provider: providerId,
-    };
+      ...options,
+    } as LlmServiceConfig;
+    const config: LlmServiceConfig = this.applyProviderOverride(
+      providerId,
+      registered,
+      {
+        ...resolveLlmConfig(providerId, explicit),
+        provider: providerId,
+      },
+      explicit
+    );
     if (!config.baseUrl) config.baseUrl = registered.baseUrl ?? "";
     if (!config.model) {
       config.model =
         options.model ??
+        this.providerOverrides.get(providerId)?.defaultModel ??
         registered.defaultModel ??
         registered.models[0] ??
         "";
@@ -446,7 +733,36 @@ export class LlmSelector extends ClientBasedService<
       provider: providerId,
       model: config.model,
     });
-    return publicDescriptor(registered);
+    return publicDescriptor(
+      registered,
+      this.providerOverrides.get(providerId)
+    );
+  }
+
+  private applyProviderOverride(
+    providerId: string,
+    registered: RegisteredProvider | undefined,
+    config: LlmServiceConfig,
+    explicit?: Partial<LlmServiceConfig>
+  ): LlmServiceConfig {
+    const override = this.providerOverrides.get(providerId);
+    if (!override) return config;
+    const next: LlmServiceConfig = { ...config };
+    if (override.baseUrl && !explicit?.baseUrl) {
+      next.baseUrl = override.baseUrl;
+    }
+    if (override.apiKeyReference && !explicit?.apiKey) {
+      next.apiKey = override.apiKeyReference;
+      next.credentialProvider =
+        override.credentialProvider ?? providerId;
+    }
+    if (override.defaultModel && !explicit?.model) {
+      next.model = override.defaultModel;
+    }
+    if (!next.baseUrl && registered?.baseUrl) {
+      next.baseUrl = registered.baseUrl;
+    }
+    return next;
   }
 
   private createProviderService(
@@ -462,6 +778,12 @@ export class LlmSelector extends ClientBasedService<
     }
     if (provider === "mock") return new MockLlmService();
     if (provider === "deepseek") return new DeepSeekLlmService();
+    if (registered) {
+      // User-managed providers register descriptor-only; the generic service
+      // consumes the provider id, base URL, model, and credential reference
+      // from the resolved config.
+      return new OpenAiCompatibleLlmService();
+    }
     log.warn(
       `LLM provider "${provider}" has no service implementation; available providers: ${this.providers()
         .map((entry) => entry.id)

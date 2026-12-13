@@ -1,0 +1,149 @@
+import "reflect-metadata";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+} from "@nestjs/common";
+import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Service } from "@decaf-ts/core";
+import type {
+  ProviderConnectionTestResult,
+  ProviderDefaultView,
+  ProviderRemovalResult,
+  ProviderSettingsSave,
+  ProviderSettingsView,
+  ProviderUpdateRequest,
+  ProviderWriteRequest,
+} from "../contracts";
+import { ProviderValidationError } from "../errors";
+import { ProvidersService } from "../services/ProvidersService";
+
+function providers(): ProvidersService {
+  return Service.get<ProvidersService>("harness-providers");
+}
+
+/**
+ * @description REST surface for user-managed LLM providers
+ * @summary Mounted at `/providers` only while the providers plugin is enabled;
+ * disabling the plugin unmounts the controller so every route answers `404`.
+ * Responses never contain a resolved key: provider rows expose only a
+ * credential reference token. `GET /ai/providers` remains the combined built-in
+ * plus custom catalog read model.
+ * @class ProvidersController
+ * @category Providers
+ */
+@Controller("providers")
+export class ProvidersController {
+  constructor(private readonly context: DecafRequestContext) {}
+
+  /**
+   * @description List persisted custom providers
+   * @return {Promise<ProviderSettingsView[]>} the custom provider views.
+   */
+  @Get()
+  list(): Promise<ProviderSettingsView[]> {
+    return providers().list(this.context);
+  }
+
+  /**
+   * @description Read the persisted default selection
+   * @return {Promise<ProviderDefaultView | undefined>} the default, if set.
+   */
+  @Get("default")
+  getDefault(): Promise<ProviderDefaultView | undefined> {
+    return providers().getDefault(this.context);
+  }
+
+  /**
+   * @description Persist a validated default provider/model
+   * @param {Object} body - the provider and optional model.
+   * @return {Promise<ProviderDefaultView>} the persisted default.
+   * @throws {ProviderValidationError} when the provider or model is invalid.
+   */
+  @Put("default")
+  setDefault(
+    @Body() body: { provider?: string; model?: string }
+  ): Promise<ProviderDefaultView> {
+    const provider =
+      body && typeof body.provider === "string" ? body.provider : "";
+    if (!provider.trim()) {
+      throw new ProviderValidationError("A provider id is required");
+    }
+    return providers().setDefault(provider, body?.model, this.context);
+  }
+
+  /**
+   * @description Add a custom provider
+   * @param {ProviderWriteRequest} body - the provider descriptor.
+   * @return {Promise<ProviderSettingsView>} the created provider.
+   */
+  @Post()
+  create(@Body() body: ProviderWriteRequest): Promise<ProviderSettingsView> {
+    return providers().create(body, this.context);
+  }
+
+  /**
+   * @description Read one custom provider
+   * @param {string} id - the provider id.
+   * @return {Promise<ProviderSettingsView>} the provider view.
+   */
+  @Get(":id")
+  get(@Param("id") id: string): Promise<ProviderSettingsView> {
+    return providers().get(id, this.context);
+  }
+
+  /**
+   * @description Update a custom provider
+   * @param {string} id - the provider id.
+   * @param {ProviderUpdateRequest} body - the fields to replace.
+   * @return {Promise<ProviderSettingsView>} the updated provider.
+   */
+  @Put(":id")
+  update(
+    @Param("id") id: string,
+    @Body() body: ProviderUpdateRequest
+  ): Promise<ProviderSettingsView> {
+    return providers().update(id, body, this.context);
+  }
+
+  /**
+   * @description Persist a settings-form save
+   * @param {string} id - the provider id.
+   * @param {ProviderSettingsSave} body - the provider id and field values.
+   * @return {Promise<ProviderSettingsView>} the updated provider.
+   */
+  @Put(":id/settings")
+  saveSettings(
+    @Param("id") id: string,
+    @Body() body: ProviderSettingsSave
+  ): Promise<ProviderSettingsView> {
+    return providers().saveSettings(
+      { providerId: id, values: body?.values ?? {} },
+      this.context
+    );
+  }
+
+  /**
+   * @description Remove a custom provider
+   * @param {string} id - the provider id.
+   * @return {Promise<ProviderRemovalResult>} deletion result and pinned sessions.
+   */
+  @Delete(":id")
+  remove(@Param("id") id: string): Promise<ProviderRemovalResult> {
+    return providers().remove(id, this.context);
+  }
+
+  /**
+   * @description Run the SSRF-guarded connection test
+   * @param {string} id - the provider id.
+   * @return {Promise<ProviderConnectionTestResult>} the secret-safe result.
+   */
+  @Post(":id/test")
+  test(@Param("id") id: string): Promise<ProviderConnectionTestResult> {
+    return providers().test(id, this.context);
+  }
+}

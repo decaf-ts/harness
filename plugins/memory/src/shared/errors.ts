@@ -116,6 +116,50 @@ export class MemoryConflictError extends MemoryError {
 }
 
 /**
+ * @description Raised when a skill-evolution operation is disabled
+ * @summary Carries status code `403`; thrown by the lifecycle service when
+ * `memory.skills.evolution` is off, so the rename and merge surface stays closed
+ * by configuration rather than by a missing route.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class MemorySkillEvolutionError
+ * @extends MemoryError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { MemorySkillEvolutionError } from "@decaf-ts/harness-memory";
+ *
+ * throw new MemorySkillEvolutionError("Memory skill evolution is disabled by configuration");
+ * ```
+ */
+export class MemorySkillEvolutionError extends MemoryError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "MemorySkillEvolutionError", 403);
+  }
+}
+
+/**
+ * @description Raised when a preview confirmation is missing or stale
+ * @summary Carries status code `409`. A rename or merge requires the token
+ * returned by its preview (or `confirmed: true`); a token that no longer matches
+ * the current state means the skill changed between preview and commit.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class MemorySkillConfirmationError
+ * @extends MemoryError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { MemorySkillConfirmationError } from "@decaf-ts/harness-memory";
+ *
+ * throw new MemorySkillConfirmationError("The skill changed since the preview; preview again before confirming");
+ * ```
+ */
+export class MemorySkillConfirmationError extends MemoryError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "MemorySkillConfirmationError", 409);
+  }
+}
+
+/**
  * @description Wrap an arbitrary failure in a memory `BaseError`
  * @summary Returns memory-aware errors unchanged and wraps anything else in a
  * {@link MemoryError}, preserving the original message as detail. Use it at

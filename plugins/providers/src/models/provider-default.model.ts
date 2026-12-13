@@ -1,0 +1,48 @@
+import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
+import {
+  Model,
+  type ModelArg,
+  model,
+  required,
+} from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+
+/**
+ * @description Identifier of the singleton default-selection row
+ * @const PROVIDER_DEFAULT_ID
+ * @category Providers
+ */
+export const PROVIDER_DEFAULT_ID = "default";
+
+/**
+ * @description Persisted default provider/model selection
+ * @summary A settings-scoped default validated against the registered provider
+ * catalog. In-session overrides never write this row.
+ * @class HarnessProviderDefault
+ * @extends Model
+ * @category Providers
+ */
+@table("harness_provider_defaults")
+@model()
+export class HarnessProviderDefault extends Model {
+  constructor(data?: ModelArg<HarnessProviderDefault>) {
+    super(data);
+  }
+
+  /** Fixed singleton id; always {@link PROVIDER_DEFAULT_ID}. */
+  @pk()
+  id!: string;
+
+  /** Default provider id. */
+  @required()
+  provider!: string;
+
+  /** Default model id. */
+  @required()
+  model!: string;
+
+  /** Last-update timestamp in epoch milliseconds. */
+  @prop()
+  updatedAt!: number;
+}

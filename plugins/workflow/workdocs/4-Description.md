@@ -26,7 +26,7 @@ through loader v2; the imperative registrations remain in `workflowBundle`.
 | Subagent (one child per call, explicit model route, agent kinds, `maxDepth`, interrupt) | `pstack_subagent` / `pstack_interrupt` + `WorkflowSubagentService` (`harness-workflow-subagents`). Each call creates one durable child session and runs one turn through the harness `AgentLoopService`. Provider must name the active harness provider; `reasoning_effort` is recorded but not applied by the current turn seam. |
 | Presets (`cordis.patch.yml` → `dsh-pstack/preset` rows) | `WORKFLOW_AGENT_PRESETS` (`poteto-agent`, `comment-sicko`, `readonly`) registered by the bundle and surfaced through `GET /workflow/presets`; the subagent service applies the matching brief, tool set, and read-only posture. |
 | `pstack-readonly` (real sandbox mode) | `WorkflowReadonlyService` (`harness-workflow-readonly`) marks a session read-only, narrows the tool schema offered to the child, and installs a `tools/pre-execute` bail guard that denies `fs_write`, `shell`, and configured write tools with `READONLY_MODE`. Delegation tools are excluded from a read-only child's toolset. |
-| `pstack-poteto-toggle` + settings/projection | `WorkflowPotetoService` (`harness-workflow-poteto`) with a persisted global default (`WorkflowPreferences`), explicit per-session switches recorded as durable `workflow/poteto/mode` events, a session-scoped system-prompt section that injects the bundled `poteto-mode` skill, and `GET/POST /workflow/sessions/:id/poteto`. |
+| `pstack-poteto-toggle` + settings/projection | `WorkflowPotetoService` (`harness-workflow-poteto`) with a persisted global default (`WorkflowPreferences`), explicit per-session switches persisted in a `WorkflowPotetoMode` sidecar row keyed by the durable session id (so a switch survives a restart) with a durable `workflow/poteto/mode` event kept for audit, a session-scoped system-prompt section that injects the bundled `poteto-mode` skill, and `GET/POST /workflow/sessions/:id/poteto`. |
 
 The reusable web component decision: the harness UI is for-angular, and this
 port needed no generic reusable component. The poteto toggle and role editor are
@@ -68,8 +68,12 @@ Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
 | `WORKFLOW__ROLES__ENABLED` | `true` | Register `pstack_roles` and the role service. |
 | `WORKFLOW__SUBAGENT__ENABLED` | `true` | Register the delegation tools and service. |
 | `WORKFLOW__SUBAGENT__MAX_DEPTH` | `2` | Delegation depth cap. |
+| `WORKFLOW__SUBAGENT__RESTRICT_MODELS` | `false` | Require child routes to be declared in the role catalog. |
 | `WORKFLOW__POTETO__ENABLED` | `true` | Register the poteto settings surface and prompt section. |
 | `WORKFLOW__POTETO__DEFAULT_ENABLED` | `false` | Default for sessions without an explicit switch. |
+| `WORKFLOW__POTETO__CHECKPOINT__CONTEXT_PERCENT` | `50` | Context-window share that starts a checkpoint cycle. |
+| `WORKFLOW__POTETO__CHECKPOINT__TRIGGER_TURNS` | `10` | Turns after which the first checkpoint fires without pressure. |
+| `WORKFLOW__POTETO__CHECKPOINT__REPEAT_TURNS` | `10` | Turns between reminders after the first checkpoint. |
 | `WORKFLOW__READONLY__ENABLED` | `true` | Install the read-only tool guard. |
 | `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names, comma-separated. |
 | `WORKFLOW__SURFACE__ENABLED` | `true` | Mount `/workflow`. |
@@ -80,11 +84,51 @@ Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
 - `GET /workflow/roles` — role manifest with configured routes and served
   effort annotations.
 - `PUT /workflow/roles/:role` — body `{ "routes": [{ "provider": "…", "model": "…", "reasoningEffort"?: "…" }] }`.
-- `GET /workflow/settings` / `PUT /workflow/settings` — `potetoDefault` and
-  optional `budget`.
+- `GET /workflow/settings` / `PUT /workflow/settings` — partial update of
+  `potetoDefault`, `budget`, `restrictSubagentModels`, and `checkpoint`
+  (`contextPercent`, `triggerTurns`, `repeatTurns`).
 - `GET /workflow/presets` — the three child presets.
 - `GET /workflow/sessions/:sessionId/poteto` — session poteto state.
 - `POST /workflow/sessions/:sessionId/poteto` — body `{ "enabled": true|false }`.
+- `GET /workflow/sessions/:sessionId/checkpoint` — current checkpoint status, or
+  `{ status: null }` when the session has not been observed.
+- `POST /workflow/sessions/:sessionId/checkpoint/observe` — body
+  `{ "turn": n, "pressureTokens"?: n, "contextWindow"?: n }`; advances the state
+  machine and reports `remind`.
+- `POST /workflow/sessions/:sessionId/checkpoint/reset` — body `{ "turn": n }`;
+  restarts the checkpoint epoch after a compaction.
+
+## Poteto checkpoint and config consistency
+
+The checkpoint cadence lives in the persisted `WorkflowPreferences` row (with
+`WORKFLOW__POTETO__CHECKPOINT__*` as the seed for a new row) and is served by
+`WorkflowPotetoCheckpointService`:
+
+- State is kept per session in memory. The first observation seeds the epoch
+  `triggerTurns` back, so a session that joins mid-conversation still reaches its
+  first checkpoint on schedule.
+- A checkpoint is due when context pressure reaches `contextPercent` of the
+  window or `triggerTurns` elapse since the epoch start; afterwards it repeats
+  every `repeatTurns`. `POST .../checkpoint/observe` reports `remind` for the
+  current turn.
+- `POST .../checkpoint/reset` starts a fresh epoch and waits for the next
+  context-usage reading, so the first post-compaction turn does not re-arm on
+  stale pressure.
+
+**Config write serialization.** `WorkflowPreferencesService.update` runs inside
+`withWorkflowConfigLock`, which combines an in-process queue with an exclusive
+lock file under the OS temp directory. Concurrent read-modify-write cycles — in
+one process or across server processes — cannot interleave, and a lock older
+than the stale window is reclaimed; an acquired lock is always removed in a
+`finally`.
+
+**Subagent model restriction.** When `restrictSubagentModels` (or
+`WORKFLOW__SUBAGENT__RESTRICT_MODELS`) is on, a child delegation route must match
+a route declared in the role catalog (`pstack_roles`); an unconfigured route is
+rejected before the child session is created. Omitting `provider`/`model`
+inherits the parent route and is always allowed. The check is best-effort: a
+preferences read failure logs a warning and allows the route rather than
+blocking delegation.
 
 ## Build
 

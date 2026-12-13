@@ -101,7 +101,7 @@ describe("harness server integration: workflow plugin activation, skills, tools 
   );
 
   void itReportsOnFailure(
-    "STEP 2 - the bundled skills catalogue serves authored, generated and vendored trees without make-bot-ui",
+    "STEP 2 - the bundled skills catalogue serves authored, generated and vendored trees without retro or make-bot-ui",
     async () => {
       const report = newReport();
       const skills = await libService<{
@@ -113,7 +113,7 @@ describe("harness server integration: workflow plugin activation, skills, tools 
       const names = catalog.map((entry) => entry.name);
       report.assertToBe(true, names.includes("poteto-mode"), "poteto-mode present");
       report.assertToBe(true, names.includes("decision-write"), "decision-write present");
-      report.assertToBe(true, names.includes("retro"), "retro present");
+      report.assertToBe(false, names.includes("retro"), "retro removed");
       report.assertToBe(false, names.includes("make-bot-ui"), "make-bot-ui excluded");
 
       const authored = catalog.find((entry) => entry.name === "decision-write");
@@ -128,11 +128,13 @@ describe("harness server integration: workflow plugin activation, skills, tools 
         join("skills", "pstack", "skills"),
         "poteto-mode comes from the generated tree"
       );
-      const vendored = catalog.find((entry) => entry.name === "retro");
+      const vendored = catalog.find(
+        (entry) => entry.name === "domain-modeling"
+      );
       report.assertToContain(
         String(vendored?.path),
         join("skills", "vendored"),
-        "retro comes from the vendored tree"
+        "domain-modeling comes from the vendored tree"
       );
 
       const loaded = await skills.load("poteto-mode");
@@ -149,7 +151,8 @@ describe("harness server integration: workflow plugin activation, skills, tools 
           count: catalog.length,
           decisionWrite: authored,
           potetoMode: generated,
-          retro: vendored,
+          vendored,
+          retroPresent: names.includes("retro"),
         },
       });
     }
