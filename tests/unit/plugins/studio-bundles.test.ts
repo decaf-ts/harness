@@ -81,6 +81,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
     const pages = contributions.contributionsOfKind("page");
     expect(ids(pages)).toEqual([
       "studio.agents",
+      "studio.hierarchy",
       "studio.team-run",
       "studio.workflows",
     ]);
@@ -153,6 +154,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
 
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
       "studio.agents",
+      "studio.hierarchy",
       "studio.team-run",
     ]);
     expect(ids(contributions.contributionsOfKind("inspectorTab"))).toEqual([
@@ -177,6 +179,7 @@ describe("M4 Studio plugin bundles (unit)", () => {
     studioAgentsBundle.register(ctx);
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
       "studio.agents",
+      "studio.hierarchy",
       "studio.team-run",
     ]);
 
