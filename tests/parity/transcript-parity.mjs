@@ -4,8 +4,11 @@
  * Phase-8 per-plugin transcript parity gate.
  *
  * For every first-party plugin the fixture names a vendored upstream session
- * snapshot (`upstream/deepseek/snapshots/web/<snapshot>/session.v4.jsonl`) that
- * exercises the plugin's surface. The gate:
+ * snapshot
+ * (`tests/parity/fixtures/upstream/deepseek/snapshots/web/<snapshot>/session.v4.jsonl`,
+ * a tracked copy of the pinned upstream `<snapshot>/session.v4.jsonl`) that
+ * exercises the plugin's surface. Vendoring keeps the gate hermetic in a clean
+ * checkout; see `tests/parity/fixtures/upstream/deepseek/README.md`. The gate:
  *
  *   1. reads the upstream durable log and normalizes every message-producing
  *      event (`user/system/developer/assistant/message`, `tool/result`) into the
