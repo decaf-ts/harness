@@ -74,13 +74,13 @@ jobs:
         working-directory: ${{ env.HARNESS_DIR }}
         run: npx playwright install --with-deps chromium
 
-      - name: Build harness library
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: npm run build
-
       - name: Build plugin packages
         working-directory: ${{ env.HARNESS_DIR }}
         run: npm run build:plugins
+
+      - name: Build harness library
+        working-directory: ${{ env.HARNESS_DIR }}
+        run: npm run build
 
       - name: Ensure Angular builder exists
         working-directory: ${{ env.HARNESS_DIR }}/src/client

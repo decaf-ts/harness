@@ -8,12 +8,14 @@ ENV WORKDIR="harness"
 
 COPY . $WORKDIR/
 
+WORKDIR $WORKDIR
+
 # Install the dependencies from package-lock.json
 # Make the workfolder available to the the 'node' user. The `node` user is built in the Node image.
 RUN --mount=type=secret,id=TOKEN TOKEN=$(cat /run/secrets/TOKEN) npm ci && npm cache clean --force
 
 # Build the harness core/server and every plugin workspace (`lib/` outputs).
-RUN npm run build && npm run build:plugins && chown -R node:node .
+RUN npm run build:plugins && npm run build && chown -R node:node .
 
 FROM node:${NODE_VERSION:-24}-alpine AS production
 
