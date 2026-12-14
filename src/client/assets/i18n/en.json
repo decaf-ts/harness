@@ -417,6 +417,12 @@
       "updated": "Plugin state updated.",
       "failed": "The plugin state could not be updated.",
       "detail": {
+        "contribution": {
+          "intro": "Everything this plugin adds while enabled, grouped by the surface it extends.",
+          "noDescription": "This contribution does not declare a description yet.",
+          "surface": "Surface",
+          "where": "Where"
+        },
         "open": "Details",
         "close": "Close details",
         "loading": "Loading plugin details…",

@@ -248,6 +248,62 @@ describe("PluginDetailPanelComponent README catalogue (SAA-3621)", () => {
     expect(panel.catalogue()).toHaveLength(0);
   });
 
+  it("groups contributions by a human-readable surface label (SAA-4568)", async () => {
+    const { panel } = createPanel(async () =>
+      detail({
+        contributions: [
+          {
+            kind: "page",
+            id: "skill.deploy.page",
+            label: "Deploy page",
+            description: "Opens the deploy pipeline",
+            location: "/deploy",
+          },
+          { kind: "custom-surface", id: "custom.thing" },
+        ],
+      }),
+    );
+    panel.reload();
+    await tick();
+
+    const labels = Object.fromEntries(
+      panel.groups().map((group) => [group.kind, group.label]),
+    );
+    expect(labels["page"]).toBe("Pages");
+    expect(labels["custom-surface"]).toBe("Custom Surface");
+    expect(panel.groups()[0].items).toHaveLength(1);
+  });
+
+  it("pins the descriptive contribution DOM contract (SAA-4568)", () => {
+    const source = readFileSync(
+      resolve(
+        HARNESS_ROOT,
+        "src/client/app/pages/plugins/plugin-detail-panel.component.ts",
+      ),
+      "utf8",
+    );
+    const template = source.replace(/\s+/g, " ");
+
+    // Each contribution is one labelled card with a stable test id.
+    expect(template).toContain('data-testid="plugin-contribution"');
+    // Human-readable surface heading replaces the raw kind.
+    expect(template).toContain("{{ group.label }}");
+    // Label or id, plus the raw id, the description fallback, and where/surface.
+    expect(template).toContain("{{ item.label ?? item.id }}");
+    expect(template).toContain("plugin-detail__contribution-code");
+    expect(template).toContain(
+      'item.description || ("harness.plugins.detail.contribution.noDescription" | translate)',
+    );
+    expect(template).toContain("harness.plugins.detail.contribution.where");
+    expect(template).toContain("harness.plugins.detail.contribution.surface");
+    expect(template).toContain("item.location || item.path || item.slot");
+    // The README catalogue entry carries a friendly surface chip.
+    expect(template).toContain("plugin-detail__catalogue-entry-surface");
+    expect(template).toMatch(
+      /plugin-detail__catalogue-entry-surface[^}]*\}\}\s*<\/span>/,
+    );
+  });
+
   it("pins the README catalogue DOM contract and a bounded scroll region in the template", () => {
     const source = readFileSync(
       resolve(

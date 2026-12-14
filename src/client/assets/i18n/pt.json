@@ -417,6 +417,12 @@
       "updated": "Estado da extensão atualizado.",
       "failed": "Não foi possível atualizar o estado da extensão.",
       "detail": {
+        "contribution": {
+          "intro": "Tudo o que este plugin acrescenta enquanto está ativo, agrupado pela superfície que estende.",
+          "noDescription": "Esta contribuição ainda não declara uma descrição.",
+          "surface": "Superfície",
+          "where": "Onde"
+        },
         "open": "Detalhes",
         "close": "Fechar detalhes",
         "loading": "A carregar detalhes do plugin…",

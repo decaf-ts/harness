@@ -20,6 +20,14 @@ import {
 import { asError } from "../../utils/errors";
 import { SafeMarkdownComponent } from "./safe-markdown.component";
 
+/**
+ * @description Tabs available in the plugin detail panel.
+ * @summary `readme` (default), `contributions`, `info`, `permissions`,
+ * `changelog`, `versions`, and `logs`.
+ * @typedef {('readme'|'contributions'|'info'|'permissions'|'changelog'|'versions'|'logs')} DetailTab
+ * @category Client
+ * @memberOf module:harness
+ */
 type DetailTab =
   | "readme"
   | "contributions"
@@ -29,17 +37,48 @@ type DetailTab =
   | "versions"
   | "logs";
 
+/**
+ * @description Contribution items bucketed by contribution kind.
+ * @summary `label` is the human-readable surface name (for example `Panels`)
+ * derived by {@link surfaceLabel}; `items` are sorted by id within the group.
+ * @interface ContributionGroup
+ * @category Client
+ * @memberOf module:harness
+ */
 interface ContributionGroup {
+  /** Raw contribution kind (for example `panel` or `settings-tab`). */
   readonly kind: string;
+  /** Human-readable surface label shown to the reader. */
+  readonly label: string;
+  /** Contributions of this kind, sorted by id. */
   readonly items: readonly HarnessPluginContributionView[];
 }
 
+/**
+ * @description Catalogue entries bucketed by the surface they appear on.
+ * @summary `label` is the human-readable surface name; `items` keep catalogue
+ * order and are filtered by the README catalogue search box.
+ * @interface CatalogueGroup
+ * @category Client
+ * @memberOf module:harness
+ */
 interface CatalogueGroup {
+  /** Raw catalogue surface id (for example `panel` or `page`). */
   readonly surface: string;
+  /** Human-readable surface label shown to the reader. */
   readonly label: string;
+  /** Catalogue entries on this surface. */
   readonly items: readonly HarnessPluginCatalogueEntry[];
 }
 
+/**
+ * @description Known contribution/catalogue surface ids mapped to display names.
+ * @summary Falls back to {@link humanizeSurface} for ids not listed here, so a
+ * new plugin surface still renders a readable heading.
+ * @const {Record<string, string>}
+ * @category Client
+ * @memberOf module:harness
+ */
 const SURFACE_LABELS: Record<string, string> = {
   panel: "Panels",
   page: "Pages",
@@ -66,6 +105,16 @@ const SURFACE_LABELS: Record<string, string> = {
   "llm-provider": "LLM providers",
 };
 
+/**
+ * @description Turn a machine surface id into a title-cased label.
+ * @summary Splits on `.`, `_`, `:`, `/`, and `-`, inserts a space at
+ * lower-to-upper camel-case boundaries, and capitalizes each word.
+ * @param {string} surface - the raw surface id.
+ * @return {string} the humanized label, or the original id when it has no words.
+ * @function humanizeSurface
+ * @category Client
+ * @memberOf module:harness
+ */
 function humanizeSurface(surface: string): string {
   const spaced = surface
     .replace(/[._:/-]+/g, " ")
@@ -78,6 +127,14 @@ function humanizeSurface(surface: string): string {
     .join(" ");
 }
 
+/**
+ * @description Display label for a contribution or catalogue surface.
+ * @param {string} surface - the raw surface id.
+ * @return {string} the mapped label when known, else {@link humanizeSurface}.
+ * @function surfaceLabel
+ * @category Client
+ * @memberOf module:harness
+ */
 function surfaceLabel(surface: string): string {
   return SURFACE_LABELS[surface] ?? humanizeSurface(surface);
 }
@@ -86,10 +143,13 @@ function surfaceLabel(surface: string): string {
  * @description Per-plugin README, contribution map, and metadata panel
  * @summary Loads `GET /plugins/:id/detail` for the selected installed plugin
  * and renders its README through {@link SafeMarkdownComponent} (safe markdown
- * subset, no raw HTML), a contribution map grouped by kind, and an info tab
- * with capabilities, bundles, versions, trust model, and any load error. The
- * panel owns its own loading/error/empty states and reloads when the input
- * plugin name changes.
+ * subset, no raw HTML), a contribution map grouped by human-readable surface
+ * with per-group counts, and an info tab with capabilities, bundles, versions,
+ * trust model, and any load error. Each contribution item shows its label, id,
+ * description (with a localized fallback), its "where" location/path/slot, and
+ * its surface. The README also renders a searchable catalogue grouped by
+ * surface where each entry carries a surface chip. The panel owns its own
+ * loading/error/empty states and reloads when the input plugin name changes.
  * @class PluginDetailPanelComponent
  * @category Client
  */
@@ -294,6 +354,7 @@ function surfaceLabel(surface: string): string {
                             >
                               <div class="plugin-detail__catalogue-entry-head">
                                 <span class="plugin-detail__catalogue-entry-label">{{ entry.label }}</span>
+                                <span class="plugin-detail__catalogue-entry-surface">{{ group.label }}</span>
                                 <code class="plugin-detail__catalogue-entry-id">{{ entry.id }}</code>
                               </div>
                               <p class="plugin-detail__catalogue-entry-description">{{ entry.description }}</p>
@@ -319,26 +380,40 @@ function surfaceLabel(surface: string): string {
             }
             @case ("contributions") {
               @if (groups().length > 0) {
+                <p class="plugin-detail__note">
+                  {{ "harness.plugins.detail.contribution.intro" | translate }}
+                </p>
                 <ul class="plugin-detail__tree">
                   @for (group of groups(); track group.kind) {
                     <li class="plugin-detail__group">
-                      <span class="plugin-detail__group-kind">{{ group.kind }}</span>
+                      <h3 class="plugin-detail__group-kind">
+                        {{ group.label }}
+                        <span class="plugin-detail__badge">{{ group.items.length }}</span>
+                      </h3>
                       <ul class="plugin-detail__group-items">
                         @for (item of group.items; track item.kind + ':' + item.id) {
-                          <li class="plugin-detail__contribution">
-                            <span class="plugin-detail__contribution-id">{{ item.label ?? item.id }}</span>
-                            @if (item.description) {
-                              <span class="plugin-detail__contribution-description">{{ item.description }}</span>
+                          <li class="plugin-detail__contribution" data-testid="plugin-contribution">
+                            <div class="plugin-detail__contribution-head">
+                              <span class="plugin-detail__contribution-id">{{ item.label ?? item.id }}</span>
+                              <code class="plugin-detail__contribution-code">{{ item.id }}</code>
+                            </div>
+                            <p class="plugin-detail__contribution-description">
+                              {{ item.description || ("harness.plugins.detail.contribution.noDescription" | translate) }}
+                            </p>
+                            @if (item.location || item.path || item.slot) {
+                              <p class="plugin-detail__contribution-meta">
+                                <span class="plugin-detail__contribution-meta-label">
+                                  {{ "harness.plugins.detail.contribution.where" | translate }}
+                                </span>
+                                <span>{{ item.location || item.path || item.slot }}</span>
+                              </p>
                             }
-                            @if (item.location) {
-                              <span class="plugin-detail__contribution-meta">{{ item.location }}</span>
-                            }
-                            @if (item.path) {
-                              <span class="plugin-detail__contribution-meta">{{ item.path }}</span>
-                            }
-                            @if (item.slot) {
-                              <span class="plugin-detail__contribution-meta">{{ item.slot }}</span>
-                            }
+                            <p class="plugin-detail__contribution-meta">
+                              <span class="plugin-detail__contribution-meta-label">
+                                {{ "harness.plugins.detail.contribution.surface" | translate }}
+                              </span>
+                              <span>{{ group.label }}</span>
+                            </p>
                           </li>
                         }
                       </ul>
@@ -579,26 +654,64 @@ function surfaceLabel(surface: string): string {
       .plugin-detail__group-items { list-style: none; margin: 0; padding: 0; }
       .plugin-detail__group { margin: 0 0 0.75rem; }
       .plugin-detail__group-kind {
-        display: inline-block;
-        font-size: 0.6875rem;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--dsw-alias-label-secondary, #6b7280);
-        margin-bottom: 0.25rem;
+        margin: 0 0 0.35rem;
       }
       .plugin-detail__contribution {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.4rem;
-        align-items: baseline;
-        padding: 0.3rem 0.5rem;
+        flex-direction: column;
+        gap: 0.3rem;
+        padding: 0.45rem 0.6rem;
+        border: 1px solid var(--dcf-alias-border-default);
         border-radius: 6px;
         background: var(--dcf-alias-surface-layer-1);
-        margin-bottom: 0.25rem;
+        margin-bottom: 0.35rem;
       }
-      .plugin-detail__contribution-id { font-size: 0.8125rem; font-weight: 500; }
-      .plugin-detail__contribution-description { flex-basis: 100%; font-size: 0.75rem; color: var(--dsw-alias-label-primary, #374151); }
-      .plugin-detail__contribution-meta { font-size: 0.75rem; color: var(--dsw-alias-label-secondary, #6b7280); }
+      .plugin-detail__contribution-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.4rem;
+      }
+      .plugin-detail__contribution-id { font-size: 0.8125rem; font-weight: 600; }
+      .plugin-detail__contribution-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.6875rem;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+        overflow-wrap: anywhere;
+      }
+      .plugin-detail__contribution-description {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: var(--dsw-alias-label-primary, #374151);
+      }
+      .plugin-detail__contribution-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin: 0;
+        font-size: 0.6875rem;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+      }
+      .plugin-detail__contribution-meta-label {
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .plugin-detail__catalogue-entry-surface {
+        padding: 0.05rem 0.35rem;
+        border-radius: 999px;
+        background: var(--dcf-alias-surface-layer-2);
+        font-size: 0.6875rem;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+      }
       .plugin-detail__catalogue { margin-top: 1.25rem; }
       .plugin-detail__catalogue-header {
         display: flex;
@@ -722,18 +835,30 @@ export class PluginDetailPanelComponent implements OnChanges {
   private readonly api = inject(HarnessApiClient);
   private readonly log = Logging.for("HarnessPluginDetailPanel");
 
+  /** Name of the installed plugin whose detail is shown. */
   @Input({ required: true }) pluginName = "";
+  /** Emits when the user closes the detail panel. */
   @Output() readonly closed = new EventEmitter<void>();
 
+  /** Active detail tab. */
   readonly tab = signal<DetailTab>("readme");
+  /** Load state for the detail request. */
   readonly status = signal<"loading" | "ready" | "error">("loading");
+  /** Loaded plugin detail, or `null` before it arrives. */
   readonly detail = signal<HarnessPluginDetail | null>(null);
+  /** Current README catalogue search query. */
   readonly catalogueQuery = signal("");
 
+  /** Catalogue entries from the detail payload (empty until loaded). */
   readonly catalogue = computed<readonly HarnessPluginCatalogueEntry[]>(
     () => this.detail()?.catalogue ?? [],
   );
 
+  /**
+   * README markdown shown on the readme tab.
+   * @summary Prefers `packageReadme`; otherwise trims the plugin README at the
+   * `## What this plugin adds` marker so the catalogue section is not repeated.
+   */
   readonly documentation = computed(() => {
     const value = this.detail();
     if (!value) return "";
@@ -746,6 +871,11 @@ export class PluginDetailPanelComponent implements OnChanges {
     return readme;
   });
 
+  /**
+   * Catalogue entries matching {@link catalogueQuery}.
+   * @summary Case-insensitive match across label, description, location, id,
+   * and surface; returns every entry when the query is blank.
+   */
   readonly filteredCatalogue = computed<readonly HarnessPluginCatalogueEntry[]>(() => {
     const query = this.catalogueQuery().trim().toLowerCase();
     const entries = this.catalogue();
@@ -757,6 +887,7 @@ export class PluginDetailPanelComponent implements OnChanges {
     );
   });
 
+  /** Filtered catalogue bucketed by surface, in catalogue order. */
   readonly catalogueGroups = computed<CatalogueGroup[]>(() => {
     const map = new Map<string, HarnessPluginCatalogueEntry[]>();
     for (const entry of this.filteredCatalogue()) {
@@ -771,6 +902,11 @@ export class PluginDetailPanelComponent implements OnChanges {
     }));
   });
 
+  /**
+   * Contributions grouped by kind.
+   * @summary Groups are sorted by kind and each group's items by id; every
+   * label is resolved through {@link surfaceLabel}.
+   */
   readonly groups = computed<ContributionGroup[]>(() => {
     const value = this.detail();
     if (!value) return [];
@@ -784,6 +920,7 @@ export class PluginDetailPanelComponent implements OnChanges {
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([kind, items]) => ({
         kind,
+        label: surfaceLabel(kind),
         items: [...items].sort((left, right) => left.id.localeCompare(right.id)),
       }));
   });
@@ -832,6 +969,12 @@ export class PluginDetailPanelComponent implements OnChanges {
       });
   }
 
+  /**
+   * @description Update the README catalogue search query
+   * @param {string} value - the new query; `null`/`undefined` becomes an empty string.
+   * @return {void}
+   * @method
+   */
   setCatalogueQuery(value: string): void {
     this.catalogueQuery.set(value ?? "");
   }
