@@ -2,6 +2,7 @@ import "reflect-metadata";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
 import "../core/session/SessionLogService";
+import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
 import "../core/interaction/PermissionPresetService";
 import "../core/prompt/SystemPromptService";
@@ -24,6 +25,7 @@ import "../core/scoping/CredentialBindingService";
 import "../core/scoping/IntegrationBindingService";
 import "../core/scoping/EffectiveBindingResolver";
 import "../core/scoping/ScopedCredentialResolver";
+import "../core/credentials/secretStore";
 import "../core/studio/AgentProfileService";
 import "../core/hierarchy/AgentHierarchyService";
 import "../core/agentic/AgenticRunService";
@@ -32,8 +34,19 @@ import "../core/workflow/WorkflowService";
 import "../core/workspace/WorkspaceDirectoryPicker";
 import "../core/workspace/WorkspaceFiles";
 import "../core/workspace/WorkspaceRegistry";
-import { join } from "node:path";
-import { readdir, readFile, stat } from "node:fs/promises";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  parse as parsePath,
+  relative,
+  sep,
+} from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { resolve as resolvePath } from "node:path";
+import { homedir } from "node:os";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { INestApplication } from "@nestjs/common";
@@ -57,10 +70,14 @@ import { EventBus } from "../core/events/EventBus";
 import { HarnessError, asHarnessError } from "../core/errors";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
+import {
+  HarnessCredentialStore,
+  HarnessSecretStore,
+} from "../core/credentials/secretStore";
 import { EffectiveBindingResolver } from "../core/scoping/EffectiveBindingResolver";
 import {
-  environmentPerRequestScopedCredentialResolver,
-  environmentScopedCredentialResolver,
+  perRequestScopedCredentialResolver,
+  scopedCredentialResolver,
 } from "../core/scoping/ScopedCredentialResolver";
 import { DEFAULT_ORGANIZATION_ID } from "../core/scoping/models";
 import { SystemPromptService } from "../core/prompt/SystemPromptService";
@@ -146,6 +163,21 @@ export interface HarnessBootstrapOptions {
   enabledPlugins?: string[];
   disabledPlugins?: string[];
   patchPath?: string | false;
+  /**
+   * Delete the persistence root before boot, only when this option is
+   * explicitly set; `HARNESS__RESET_DATA` alone never triggers a reset. The
+   * target must resolve, through `realpath` (using the nearest existing
+   * ancestor for a path that does not exist yet), inside a valid allowed root
+   * derived from `HARNESS__HOME` or `<cwd>/.harness`. Allowed-root candidates
+   * are validated symlink-free across their entire path and dropped when they
+   * are `/`, home or an ancestor of home, cwd or an ancestor of cwd, or
+   * shallow; the guard fails closed when no valid allowed root remains. `/`,
+   * the home directory or an ancestor of it, the working directory or an
+   * ancestor of it, shallow paths, and symlinked targets are refused; only real
+   * resolved paths are compared, and the resolved path is what gets removed.
+   * Ignored for the RAM adapter.
+   */
+  resetData?: boolean;
   controllerExposure?: Record<string, boolean | string[]>;
   // Application arguments handed to the harness. The launcher parses only its
   // own harness flags and every unrecognized argument is left untouched in the
@@ -181,6 +213,15 @@ export interface ResolvedHarnessBootConfig {
   enabledPlugins: string[];
   disabledPlugins: string[];
   patchPath?: string | false;
+  /**
+   * Whether the explicit reset option or flag deletes the persistence root
+   * before boot; `HARNESS__RESET_DATA` alone never enables it. The destructive
+   * delete uses the same symlink-free allow-root guard as the option: the
+   * target and allowed-root candidates are resolved and validated before any
+   * delete, the guard fails closed when no valid allowed root remains, and the
+   * resolved path is removed.
+   */
+  resetData: boolean;
   agentDefaultModel?: AgentDefaultModelConfig;
   /** Arguments the harness did not recognize, handed to the application. */
   rest: string[];
@@ -207,6 +248,16 @@ export interface HarnessCommandLineOptions {
     root?: string;
   };
   workspaceRoot?: string;
+  /**
+   * Set only by the explicit `--reset-data`/`--clean-data` flag;
+   * `HARNESS__RESET_DATA` alone does not trigger a reset. The reset target is
+   * validated through `realpath` against symlink-free allowed-root candidates
+   * derived from the resolved harness home and `<cwd>/.harness`; `/`, home or
+   * an ancestor of home, cwd or an ancestor of cwd, shallow paths, and
+   * symlinked targets are refused, and the guard fails closed when no valid
+   * allowed root remains.
+   */
+  resetData?: boolean;
   agentDefaultModel?: {
     provider?: string;
     model?: string;
@@ -368,6 +419,11 @@ export function parseHarnessCommandLine(
         index = taken.next;
         break;
       }
+      case "--reset-data":
+      case "--clean-data":
+        options.resetData = true;
+        index += 1;
+        break;
       case "--agent-default-provider":
       case "--default-provider": {
         const taken = takeValue(argv, index, flag);
@@ -424,6 +480,12 @@ export function formatHarnessCommandLineHelp(): string {
     "  --persistence-adapter <fs|ram> persistence adapter",
     "  --persistence-root <dir>       persistence root",
     "  --workspace-root <dir>         workspace root",
+    "  --reset-data                   delete the persistence root before boot",
+    "                                 (only this flag/option resets; the target",
+    "                                 must resolve under the harness home or",
+    "                                 <cwd>/.harness; symlinked targets and",
+    "                                 symlinked ancestors escaping the allowed",
+    "                                 roots are refused)",
     "  --agent-default-provider <id>  default model provider",
     "  --agent-default-model <id>     default model id",
     "  -h, --help                     show this help",
@@ -966,8 +1028,11 @@ function normalizeDefaultModelConfig(
  * @summary Applies the explicit > command line > environment > default
  * precedence, validates the profile name, port, host, persistence adapter, and
  * agent default model shape, and returns the pass-through command-line
- * arguments. An invalid value raises `ConfigurationError` instead of falling
- * back silently.
+ * arguments. When `resetData` is explicitly enabled for a non-RAM adapter, the
+ * target is validated with `assertSafeResetTarget` (realpath resolution of the
+ * target and symlink-free allowed-root candidates, refusing unsafe, shallow, or
+ * symlinked targets and failing closed when no valid allowed root remains). An
+ * invalid value raises `ConfigurationError` instead of falling back silently.
  * @param {HarnessBootstrapOptions} [options] - bootstrap overrides and command line.
  * @return {ResolvedHarnessBootConfig} the normalized boot configuration.
  * @throws {HarnessError} named `ConfigurationError` for an invalid boot value.
@@ -1040,13 +1105,19 @@ export function resolveHarnessBootConfig(
     harnessHomePath("harness.patch.json")
   );
 
+  const resolvedRoot = root ?? resolvePersistenceRoot();
+  const resetData = Boolean(firstDefined(options.resetData, cli.resetData));
+  if (resetData && adapter !== "ram") {
+    assertSafeResetTarget(resolvedRoot);
+  }
+
   return {
     profile,
     port,
     host,
     persistence: {
       adapter,
-      root: root ?? resolvePersistenceRoot(),
+      root: resolvedRoot,
       alias: alias as string,
       watch: Boolean(watch),
     },
@@ -1062,6 +1133,7 @@ export function resolveHarnessBootConfig(
       cli.disabledPlugins
     ),
     patchPath,
+    resetData,
     agentDefaultModel: normalizeDefaultModelConfig(
       firstDefined(options.agentDefaultModel, cli.agentDefaultModel)
     ),
@@ -1129,6 +1201,211 @@ async function applyAgentDefaultModelConfig(
 }
 
 /**
+ * @description Report whether a resolved path is equal to or inside a parent.
+ * @param {string} child - candidate path to test.
+ * @param {string} parent - root path that may contain `child`.
+ * @returns {boolean} `true` when `child` equals `parent` or lies beneath it.
+ * @function isPathWithin
+ * @private
+ */
+function isPathWithin(child: string, parent: string): boolean {
+  const rel = relative(parent, child);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+/**
+ * @description Resolve the configured harness home directory.
+ * @summary Reads `HARNESS__HOME`, defaults to `~/.decaf-harness`, expands a
+ * leading `~`, and returns an absolute path used as one allowed reset root.
+ * @returns {string} the absolute harness home path.
+ * @function harnessHomeFromEnv
+ * @private
+ */
+function harnessHomeFromEnv(): string {
+  const configured = process.env.HARNESS__HOME?.trim() || "~/.decaf-harness";
+  const expanded = configured.startsWith("~")
+    ? join(homedir(), configured.replace(/^~\/?/, ""))
+    : configured;
+  return resolvePath(expanded);
+}
+
+/**
+ * @description Resolve a path through realpath while tolerating a missing tail.
+ * @summary Existing symlinks anywhere in the path are resolved with
+ * `realpathSync`; when the target does not exist yet, resolution begins at the
+ * nearest existing ancestor and re-appends the missing path segments. This
+ * allows the reset guard to compare only real resolved paths and remove the
+ * resolved target.
+ * @param {string} input - absolute or relative path to resolve.
+ * @returns {string} the real absolute path, or the best-effort absolute path
+ * when no ancestor resolves.
+ * @private
+ */
+function realPathAllowingMissing(input: string): string {
+  const absolute = resolvePath(input);
+  const missing: string[] = [];
+  let cursor = absolute;
+  for (;;) {
+    try {
+      const real = realpathSync(cursor);
+      return missing.length ? join(real, ...missing.reverse()) : real;
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
+      const parent = dirname(cursor);
+      if (parent === cursor) return absolute;
+      missing.push(basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+/**
+ * @description Resolve a path to its real absolute form only when no path
+ * component is a symbolic link.
+ * @summary Walks every segment of the normalized absolute path with `lstat`,
+ * rejecting the path when any existing component is a symbolic link. A missing
+ * tail returns the absolute path unchanged; otherwise the resolved `realpath`
+ * is accepted only when it equals the normalized absolute path. Returns
+ * `undefined` on a symlink, a resolution mismatch, or any filesystem error
+ * other than `ENOENT`.
+ * @param {string} input - absolute or relative path to validate.
+ * @returns {(string|undefined)} the symlink-free real path, or `undefined`
+ * when validation fails.
+ * @private
+ */
+function symlinkFreeRealPath(input: string): string | undefined {
+  const absolute = resolvePath(input);
+  const root = parsePath(absolute).root;
+  const segments = absolute.slice(root.length).split(sep).filter(Boolean);
+  let cursor = root;
+  for (const segment of segments) {
+    cursor = join(cursor, segment);
+    try {
+      const stat = lstatSync(cursor);
+      if (stat.isSymbolicLink()) return undefined;
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return absolute;
+      }
+      return undefined;
+    }
+  }
+  try {
+    const resolved = realpathSync(absolute);
+    return resolved === absolute ? resolved : undefined;
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return absolute;
+    return undefined;
+  }
+}
+
+/**
+ * @description Guard a destructive persistence reset against unsafe targets.
+ * @summary Resolves the target and the allowed-root candidates (`HARNESS__HOME`
+ * and `<cwd>/.harness`) and compares only real resolved paths. Refuses `/`, the
+ * home directory, the working directory or any ancestor of it, shallow paths,
+ * symlinked targets, the resolved filesystem root, and any target resolving to
+ * the home directory or an ancestor of it or to the working directory or an
+ * ancestor of it. Allowed-root candidates are validated symlink-free across
+ * their entire path; candidates that are `/`, home or an ancestor of home, cwd
+ * or an ancestor of cwd, or shallow are dropped before validation, and
+ * resolved candidates repeating those exclusions are dropped as well. The
+ * guard fails closed when no valid allowed root remains, refusing any target
+ * not contained in a remaining allowed root.
+ * @param {string} root - configured persistence root to reset.
+ * @returns {string} the resolved real target path to remove.
+ * @throws {HarnessError} `ConfigurationError` (400) when the target is refused.
+ * @function assertSafeResetTarget
+ * @private
+ */
+function assertSafeResetTarget(root: string): string {
+  const target = resolvePath(root);
+  const cwd = resolvePath(process.cwd());
+  const home = resolvePath(homedir());
+  const filesystemRoot = resolvePath("/");
+  const refuse = (reason: string): never => {
+    throw new HarnessError(
+      `Refusing to reset persistence root "${root}": ${reason}`,
+      "ConfigurationError",
+      400
+    );
+  };
+  if (target === filesystemRoot) refuse("it is the filesystem root");
+  if (target === home) refuse("it is the home directory");
+  if (isPathWithin(cwd, target)) {
+    refuse("it is the working directory or an ancestor of it");
+  }
+  let targetStat;
+  try {
+    targetStat = lstatSync(target);
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
+    targetStat = undefined;
+  }
+  if (targetStat?.isSymbolicLink()) refuse("it is a symbolic link");
+  const resolved = realPathAllowingMissing(target);
+  const realCwd = realPathAllowingMissing(cwd);
+  const realHome = realPathAllowingMissing(home);
+  if (resolved === filesystemRoot) {
+    refuse("it resolves to the filesystem root");
+  }
+  if (resolved === realHome || isPathWithin(realHome, resolved)) {
+    refuse("it resolves to the home directory or an ancestor of it");
+  }
+  if (isPathWithin(realCwd, resolved)) {
+    refuse("it resolves to the working directory or an ancestor of it");
+  }
+  if (resolved.split(sep).filter(Boolean).length < 2) {
+    refuse("it resolves to a shallow system path");
+  }
+  const allowedRoots: string[] = [];
+  for (const candidate of [
+    harnessHomeFromEnv(),
+    resolvePath(cwd, ".harness"),
+  ]) {
+    const normalizedCandidate = resolvePath(candidate);
+    if (normalizedCandidate === filesystemRoot) continue;
+    if (
+      normalizedCandidate === realHome ||
+      isPathWithin(realHome, normalizedCandidate)
+    ) {
+      continue;
+    }
+    if (
+      normalizedCandidate === realCwd ||
+      isPathWithin(realCwd, normalizedCandidate)
+    ) {
+      continue;
+    }
+    if (normalizedCandidate.split(sep).filter(Boolean).length < 2) continue;
+    const resolvedCandidate = symlinkFreeRealPath(normalizedCandidate);
+    if (!resolvedCandidate) continue;
+    if (resolvedCandidate === filesystemRoot) continue;
+    if (
+      resolvedCandidate === realHome ||
+      isPathWithin(realHome, resolvedCandidate)
+    ) {
+      continue;
+    }
+    if (
+      resolvedCandidate === realCwd ||
+      isPathWithin(realCwd, resolvedCandidate)
+    ) {
+      continue;
+    }
+    if (resolvedCandidate.split(sep).filter(Boolean).length < 2) continue;
+    allowedRoots.push(resolvedCandidate);
+  }
+  const allowed = allowedRoots.some((base) => isPathWithin(resolved, base));
+  if (!allowed) {
+    refuse(
+      "it is outside the harness home and the default <cwd>/.harness data directory"
+    );
+  }
+  return resolved;
+}
+
+/**
  * @description Boot the harness server
  * @summary Orders boot exactly as the plan requires: the configured
  * persistence adapter is constructed and initialized first, then registered
@@ -1142,7 +1419,10 @@ async function applyAgentDefaultModelConfig(
  * When the server is bound to a non-loopback host without
  * `HARNESS__AUTH__TOKEN`, boot logs a warning because
  * {@link createRestAuthGuard} and {@link createStreamAuthGuard} will then
- * reject every REST request and live event stream.
+ * reject every REST request and live event stream. When `resetData` is set,
+ * boot re-runs the symlink-free allow-root guard (refusing unsafe, shallow, or
+ * symlinked targets and failing closed when no valid allowed root remains) and
+ * removes only the resolved target.
  * @param {HarnessBootstrapOptions} [options] - bootstrap overrides.
  * @return {Promise<HarnessServer>} the booted server (not yet listening).
  * @function bootstrapHarnessServer
@@ -1168,6 +1448,16 @@ export async function bootstrapHarnessServer(
   const alias = config.persistence.alias;
   const watch = config.persistence.watch;
   const defaultModels = new AgentDefaultModelRegistry();
+
+  if (config.resetData) {
+    if (adapterKind === "ram") {
+      log.info("Skipping --reset-data because the RAM adapter holds no files");
+    } else {
+      const target = assertSafeResetTarget(root);
+      await rm(target, { recursive: true, force: true });
+      log.info("Reset harness persistence root before boot", { root: target });
+    }
+  }
 
   const conf =
     adapterKind === "ram"
@@ -1222,14 +1512,18 @@ export async function bootstrapHarnessServer(
     "harness-effective-bindings"
   );
   const defaultScope = { organizationId: DEFAULT_ORGANIZATION_ID };
-  const defaultOrgResolver = environmentScopedCredentialResolver(
+  const secretStore = Service.get<HarnessSecretStore>("harness-secret-store");
+  const credentialStore = new HarnessCredentialStore(secretStore);
+  const defaultOrgResolver = scopedCredentialResolver(
     effectiveBindings,
+    credentialStore,
     defaultScope
   );
   setDefaultLlmCredentialResolver(
-    environmentPerRequestScopedCredentialResolver(
+    perRequestScopedCredentialResolver(
       effectiveBindings,
       defaultOrgResolver,
+      credentialStore,
       defaultScope
     )
   );
@@ -1306,6 +1600,7 @@ export async function bootstrapHarnessServer(
     skillCatalog,
     agents,
     llm,
+    secrets: secretStore,
     plugins: loader,
     registerModel: (model) => registerAdapterModel(adapter.alias, model),
     effect: () => undefined,

@@ -108,6 +108,7 @@ const DENIED_BY_DEFAULT = [
   "EvalRun",
   "EvalCaseResult",
   "PromptEvalRun",
+  "Secret",
   "CredentialBinding",
   "IntegrationBinding",
   "Attachment",
@@ -126,6 +127,17 @@ describe("generated CRUD exposure defaults", () => {
     for (const model of DENIED_BY_DEFAULT) {
       expect(mockCapturedModuleOptions?.controllerExposure[model]).toBe(false);
     }
+  });
+
+  it("suppresses generated Secret CRUD by default", () => {
+    mockCapturedModuleOptions = undefined;
+
+    createHarnessServerModule({
+      decaf: {} as any,
+      flavour: "test",
+    });
+
+    expect(mockCapturedModuleOptions?.controllerExposure.Secret).toBe(false);
   });
 
   it("lets a caller override a default except the pinned Attachment entry", () => {

@@ -23,6 +23,10 @@ import {
   validateKey,
   validateSecretRef,
 } from "./scope";
+import {
+  isReservedProviderSecretName,
+  providerSecretName,
+} from "./providerSecretNamespace";
 
 /**
  * @description Persistence and validation for credential bindings.
@@ -113,6 +117,13 @@ export class CredentialBindingService extends Service {
 
   /**
    * @description Create a credential binding inside one scope.
+   * @summary A `secretRef` in the reserved `HARNESS_PROVIDER_*` provider
+   * credential namespace is accepted only when `provider` is non-empty and
+   * derives that exact
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` owner name
+   * as lossless uppercase hex of its UTF-8 bytes (no punctuation normalization
+   * or character collapsing); otherwise the create is rejected with
+   * `BINDING_REFERENCE_INVALID`.
    * @param {string} scopeType - `organization`, `project`, or `workspace`.
    * @param {(string|undefined)} scopeId - identifier at that level; optional
    * only for organization scope.
@@ -121,7 +132,8 @@ export class CredentialBindingService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<CredentialBindingView>} the created binding.
    * @throws {ScopeError} when validation fails, the scope target is missing, or
-   * the key already exists in the scope.
+   * the key already exists in the scope; `BINDING_REFERENCE_INVALID` when a
+   * reserved provider-namespace secret is not owned by `provider`.
    */
   async create(
     scopeType: string,
@@ -149,6 +161,9 @@ export class CredentialBindingService extends Service {
       2000
     );
     if (description) assertNoRawSecretValue(description, "description");
+    const secretRef = validateSecretRef(request.secretRef);
+    const provider = optionalScopeText(request.provider, "provider", 120);
+    this.assertProviderSecretOwnership(secretRef, provider);
     const now = Date.now();
     const row = new CredentialBinding({
       id: randomUUID(),
@@ -156,8 +171,8 @@ export class CredentialBindingService extends Service {
       scopeId: scope.scopeId,
       organizationId: scope.organizationId,
       key,
-      secretRef: validateSecretRef(request.secretRef),
-      provider: optionalScopeText(request.provider, "provider", 120),
+      secretRef,
+      provider,
       description,
       createdAt: now,
       updatedAt: now,
@@ -168,7 +183,13 @@ export class CredentialBindingService extends Service {
   /**
    * @description Patch a credential binding's mutable fields.
    * @summary Omitted fields keep their current value; the binding's scope
-   * never changes.
+   * never changes. The resulting `secretRef`/`provider` pair must still satisfy
+   * the provider credential namespace rule: a `HARNESS_PROVIDER_*` secretRef is
+   * accepted only when `provider` is non-empty and derives that exact
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` owner name
+   * as lossless uppercase hex of its UTF-8 bytes (no punctuation normalization
+   * or character collapsing), otherwise the update is rejected with
+   * `BINDING_REFERENCE_INVALID`.
    * @param {string} id - binding id.
    * @param {UpdateCredentialBindingRequest} patch - fields to replace.
    * @param {string} [organizationId] - tenant id; defaults to
@@ -177,7 +198,9 @@ export class CredentialBindingService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<CredentialBindingView>} the updated binding.
    * @throws {ScopeError} when the binding is missing, belongs to another
-   * organization, a new key conflicts, or a supplied value is invalid.
+   * organization, a new key conflicts, or a supplied value is invalid;
+   * `BINDING_REFERENCE_INVALID` when a reserved provider-namespace secret is
+   * not owned by `provider`.
    */
   async update(
     id: string,
@@ -205,17 +228,20 @@ export class CredentialBindingService extends Service {
         ? current.description
         : optionalScopeText(patch.description, "description", 2000);
     if (description) assertNoRawSecretValue(description, "description");
+    const secretRef =
+      patch.secretRef === undefined
+        ? current.secretRef
+        : validateSecretRef(patch.secretRef);
+    const provider =
+      patch.provider === undefined
+        ? current.provider
+        : optionalScopeText(patch.provider, "provider", 120);
+    this.assertProviderSecretOwnership(secretRef, provider);
     const next = new CredentialBinding({
       ...current,
       key,
-      secretRef:
-        patch.secretRef === undefined
-          ? current.secretRef
-          : validateSecretRef(patch.secretRef),
-      provider:
-        patch.provider === undefined
-          ? current.provider
-          : optionalScopeText(patch.provider, "provider", 120),
+      secretRef,
+      provider,
       description,
       updatedAt: Date.now(),
     });
@@ -339,6 +365,40 @@ export class CredentialBindingService extends Service {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
+  }
+
+  /**
+   * @description Enforce provider ownership of reserved provider secrets.
+   * @summary A secret whose name starts with `HARNESS_PROVIDER_` may be bound
+   * only when `provider` is non-empty and derives that exact
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` owner name
+   * as lossless uppercase hex of its UTF-8 bytes; an unset, blank, or any other
+   * provider id is rejected so one provider cannot claim another provider's
+   * credential.
+   * @param {string} secretRef - secret reference token (`secretRef:NAME` or
+   * `${credential:NAME}`).
+   * @param {(string|undefined)} provider - provider id expected to own the secret.
+   * @returns {void}
+   * @throws {ScopeError} `BINDING_REFERENCE_INVALID` when the secret is in the
+   * reserved provider namespace and not owned by `provider`.
+   * @private
+   */
+  private assertProviderSecretOwnership(
+    secretRef: string,
+    provider: string | undefined
+  ): void {
+    const trimmed = secretRef.trim();
+    const name = /^secretRef:/i.test(trimmed)
+      ? trimmed.slice("secretRef:".length).trim()
+      : trimmed.replace(/^\$\{credential:/i, "").replace(/\}$/, "").trim();
+    if (!isReservedProviderSecretName(name)) return;
+    const owner = provider?.trim();
+    if (!owner || name.trim() !== providerSecretName(owner)) {
+      throw new ScopeError(
+        "BINDING_REFERENCE_INVALID",
+        `Secret "${name}" is in the reserved provider credential namespace and can only be bound to its owning provider`
+      );
+    }
   }
 
   private inScope(

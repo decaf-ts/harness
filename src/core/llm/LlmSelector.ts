@@ -561,41 +561,62 @@ export class LlmSelector extends ClientBasedService<
     const configuredProvider = this.ready
       ? this.config.provider
       : resolveConfiguredLlmProvider();
+    const activeProvider = this.ready ? this.config.provider : undefined;
+    const activeModel = this.ready
+      ? (this.config.model ?? this.client.modelName ?? "").trim()
+      : "";
     const attempts: Array<{
       provider?: string;
       model?: string;
       source: "explicit" | "default";
-    }> = [
-      { ...requested, source: "explicit" },
-      { ...this.defaultSelection, source: "default" },
-    ];
+    }> = [];
+    if (requested && (requested.provider || requested.model)) {
+      attempts.push({ ...requested, source: "explicit" });
+    }
+    attempts.push(
+      this.defaultSelection
+        ? { ...this.defaultSelection, source: "default" }
+        : { source: "default" }
+    );
     for (const attempt of attempts) {
-      const provider = (
-        attempt.provider ??
-        this.defaultSelection?.provider ??
-        configuredProvider
-      ).trim();
+      const provider = (attempt.provider ?? configuredProvider).trim();
       if (!provider) continue;
       const registered = this.providersById.get(provider);
       if (!registered) continue;
+      const useActiveModel =
+        !attempt.model && activeModel.length > 0 && provider === activeProvider;
       const model = (
         attempt.model ??
+        (useActiveModel ? activeModel : undefined) ??
         this.providerOverrides.get(provider)?.defaultModel ??
         registered.defaultModel ??
         registered.models[0] ??
         ""
       ).trim();
       if (!model) continue;
-      if (this.defaultSelectionProblem(provider, model)) continue;
+      const matchesActiveModel =
+        activeModel.length > 0 &&
+        provider === activeProvider &&
+        model === activeModel;
+      if (
+        !useActiveModel &&
+        !matchesActiveModel &&
+        this.defaultSelectionProblem(provider, model)
+      ) {
+        continue;
+      }
       return { provider, model, source: attempt.source };
     }
     const registered = this.providersById.get(configuredProvider);
+    const fallbackActiveModel =
+      configuredProvider === activeProvider ? activeModel : "";
     return {
       provider: configuredProvider,
       model:
-        this.providerOverrides.get(configuredProvider)?.defaultModel ??
-        registered?.defaultModel ??
-        registered?.models[0] ??
+        fallbackActiveModel ||
+        this.providerOverrides.get(configuredProvider)?.defaultModel ||
+        registered?.defaultModel ||
+        registered?.models[0] ||
         "",
       source: "provider-default",
     };

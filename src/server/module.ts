@@ -22,6 +22,7 @@ import {
 import { Settings } from "./models/settings.model";
 import { SkillRecord } from "./models/skill-record.model";
 import { Attachment } from "../core/attachment/models";
+import { Secret } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";
 import { Project } from "../core/project/models";
 import {
@@ -106,8 +107,9 @@ function requireService<T>(key: string, label: string): T {
 /**
  * @description Models exposed through generated REST routes
  * @summary `Session` and `SessionEvent` are the core log; `Settings` and
- * `SkillRecord` are the server read models. Plugin bundles add their own models
- * before this list is consumed by the Nest module factory.
+ * `SkillRecord` are the server read models; `Secret` is the encrypted secret
+ * store model. Plugin bundles add their own models before this list is consumed
+ * by the Nest module factory.
  * @const HARNESS_SERVER_MODELS
  * @category Server
  */
@@ -117,6 +119,7 @@ export const HARNESS_SERVER_MODELS = [
   Settings,
   SkillRecord,
   Attachment,
+  Secret,
   Task,
   TaskDependency,
   Project,
@@ -164,7 +167,10 @@ export interface HarnessServerModuleOptions {
  * @description Harness Nest application module
  * @summary The dynamic module returned by {@link createHarnessServerModule}
  * always uses this class as its `module` token so callers can create a Nest
- * application from the result.
+ * application from the result. Generated model routes follow the secure
+ * defaults from {@link createHarnessServerModule}, which suppress direct CRUD
+ * for `Secret` along with the other server-owned and invariant-bearing models
+ * unless a caller overrides the default.
  * @class HarnessServerModule
  * @category Server
  */
@@ -221,7 +227,8 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * `Session`/`SessionEvent` (append-only log), `TaskDependency` (cycle and
  * dedup validation in `TaskService.setDependencies`), `Project` (unique key,
  * workspace existence, server timestamps), `Settings`/`SkillRecord` (server
- * read models with merge/catalog semantics), `Task`, `AgentProfile`,
+ * read models with merge/catalog semantics), `Secret` (encrypted secret store;
+ * generated CRUD and statement routes are suppressed), `Task`, `AgentProfile`,
  * `AgentProfileVersion`, `AgentHierarchy`, `AgentHierarchyNode`, `Workflow`,
  * `WorkflowVersion`, `WorkflowRun`, `WorkflowRunEvent`, `EvalSuite`,
  * `EvalCase`, `EvalRun`, `EvalCaseResult`, `PromptEvalRun`,
@@ -287,6 +294,7 @@ export function createHarnessServerModule(
     EvalRun: false as const,
     EvalCaseResult: false as const,
     PromptEvalRun: false as const,
+    Secret: false as const,
     CredentialBinding: false as const,
     IntegrationBinding: false as const,
     ...(options.controllerExposure ?? {}),

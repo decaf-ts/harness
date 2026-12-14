@@ -13,6 +13,7 @@ import type {
 import type { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { EventBus } from "../core/events/EventBus";
 import type { LlmProviderContribution } from "../core/llm/decorators";
+import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
@@ -79,6 +80,8 @@ export interface BundleContext extends HarnessServerSurface {
   readonly skillCatalog?: SkillCatalogPublisher;
   readonly agents: AgentLoopService;
   readonly llm: LlmSelector;
+  /** Encrypted provider credential store, when the server wired one. */
+  readonly secrets?: ProviderSecretStoreLike;
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;

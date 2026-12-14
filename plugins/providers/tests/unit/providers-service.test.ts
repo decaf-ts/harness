@@ -147,12 +147,27 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     ["starts with a digit", "1provider"],
     ["starts with a hyphen", "-provider"],
     ["path separator", "ab/cd"],
-    ["dot", "ab.cd"],
     ["space", "ab cd"],
   ])("rejects an invalid provider id (%s)", async (_label, id) => {
     await expect(service.create(request({ id }))).rejects.toBeInstanceOf(
       ProviderValidationError
     );
+  });
+
+  it("accepts an interior-dot provider id such as pdm.ai", async () => {
+    const created = await service.create(
+      request({
+        id: "pdm.ai",
+        label: "pdm.ai",
+        baseUrl: "https://router.ai.pdmfc.com/v1",
+        models: ["pdm-flash"],
+        defaultModel: "pdm-flash",
+      })
+    );
+    expect(created.id).toBe("pdm.ai");
+    expect(created.baseUrl).toBe("https://router.ai.pdmfc.com/v1");
+    expect(llm.hasProvider("pdm.ai")).toBe(true);
+    expect((await service.get("pdm.ai")).id).toBe("pdm.ai");
   });
 
   it("normalizes an id to lowercase", async () => {
@@ -390,12 +405,10 @@ describe("ProvidersService secret redaction", () => {
     expect(saved.defaultModel).toBe("model-b");
   });
 
-  // KNOWN DEFECT: ProvidersService.saveSettings maps an empty apiKey to an
-  // undefined credentialRef, but Repository.update merges the stored row and
-  // drops undefined fields before the write, so the old reference is retained.
-  // The README documents "an empty apiKey clears the reference".
-  it.failing(
-    "KNOWN DEFECT - an empty apiKey clears the stored credential reference",
+  // saveSettings maps an empty apiKey to a cleared credential reference, so the
+  // stored value is no longer retained after the SAA-4577 remediation.
+  it(
+    "an empty apiKey clears the stored credential reference",
     async () => {
       await service.create(request({ credentialRef: "${credential:FORM_KEY}" }));
 

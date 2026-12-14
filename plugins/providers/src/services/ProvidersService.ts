@@ -20,6 +20,7 @@ import type {
   ProviderPinnedSession,
   ProviderRemovalResult,
   ProviderSettingsSave,
+  ProviderSecretStoreLike,
   ProviderSettingsView,
   ProviderUpdateRequest,
   ProviderWriteRequest,
@@ -52,7 +53,7 @@ import { testProviderConnection } from "./connection-test";
 const DEFAULT_ORGANIZATION_ID = "organization";
 /** Reserved built-in provider ids that cannot be user-managed. */
 const RESERVED_PROVIDER_IDS = new Set(["deepseek", "mock"]);
-const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9_-]{1,62}$/;
+const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 const SECRET_REF_PREFIX = "secretRef:";
 /**
  * Operator allowlist of environment-sourced credential names. Request-supplied
@@ -74,6 +75,22 @@ function credentialName(secretRef: string): string {
   const token = /^\$\{credential:([^}]*)\}$/i.exec(trimmed);
   if (token) return token[1].trim();
   return trimmed;
+}
+
+function isReservedProviderSecretName(name: string): boolean {
+  return (
+    typeof name === "string" && /^HARNESS_PROVIDER_/i.test(name.trim())
+  );
+}
+
+function providerSecretName(providerId: string): string {
+  const id = typeof providerId === "string" ? providerId.trim() : "";
+  if (!id) return "";
+  let encoded = "";
+  for (const byte of new TextEncoder().encode(id)) {
+    encoded += byte.toString(16).padStart(2, "0").toUpperCase();
+  }
+  return `HARNESS_PROVIDER_${encoded}_API_KEY`;
 }
 
 function envCredentialAllowlist(
@@ -114,6 +131,8 @@ export interface ProvidersAttachOptions {
   llm?: LlmSelectorLike;
   bus?: EventBusLike;
   sessions?: SessionLogLike;
+  /** Encrypted secret store used to provision raw provider API keys. */
+  secrets?: ProviderSecretStoreLike;
   registerLlmProvider?: (
     contribution: ProviderContributionLike
   ) => () => void;
@@ -206,9 +225,16 @@ function coerceOrder(value: unknown): number | undefined {
  * @summary Decaf service `harness-providers`. Owns the custom-provider rows,
  * registers enabled rows with `LlmSelector` (and the contribution catalog),
  * persists the default provider/model selection, and runs the SSRF-guarded
- * connection test. Only credential references are persisted; resolved key
- * material is confined to the outbound LLM or connection-test call and is
- * never returned in a view, event, or log.
+ * connection test. A raw `apiKey` accepted on write is delegated to the
+ * encrypted secret store; only the resulting reference is persisted, and
+ * resolved key material stays confined to the outbound LLM or connection-test
+ * call and is never returned in a view, event, or log. A request-supplied
+ * `credentialRef` must resolve to a scoped credential binding owned by this
+ * provider or to an operator-allowlisted environment name; an unbound
+ * reference fails closed. Provider-owned secrets use the reserved
+ * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name derived
+ * losslessly from the provider id's UTF-8 bytes as uppercase hex, so
+ * punctuation is encoded rather than collapsed.
  * @class ProvidersService
  * @extends Service
  * @category Providers
@@ -246,9 +272,11 @@ export class ProvidersService extends Service {
 
   /**
    * @description Bind runtime dependencies and replay persisted providers
-   * @summary Installs the default-selection persistence store, registers every
-   * enabled custom provider with the selector/catalog, then loads the persisted
-   * default. Called once by the plugin bundle; `dispose()` unwinds it.
+   * @summary Installs the default-selection persistence store, retains the
+   * encrypted secret store dependency for credential provisioning, registers
+   * every enabled custom provider with the selector/catalog, then loads and,
+   * when possible, activates the persisted default. Called once by the plugin
+   * bundle; `dispose()` unwinds it.
    * @param {ProvidersAttachOptions} deps - the runtime dependencies.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<void>}
@@ -277,7 +305,20 @@ export class ProvidersService extends Service {
         );
       }
     }
-    await this.deps.llm?.loadDefaultSelection?.();
+    const selection = await this.deps.llm?.loadDefaultSelection?.();
+    if (selection) {
+      try {
+        await this.deps.llm?.selectProvider?.(selection.provider, {
+          model: selection.model,
+        });
+      } catch (error: unknown) {
+        log.warn(
+          `Persisted default provider "${selection.provider}" could not be activated: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    }
     log.info("Attached providers plugin", {
       customProviders: rows.length,
       enabled: rows.filter((row) => row.enabled).length,
@@ -353,11 +394,26 @@ export class ProvidersService extends Service {
 
   /**
    * @description Add a custom provider
-   * @summary Validates the descriptor, rejects built-in/duplicate ids and raw
-   * key material, persists the row, and registers it when enabled.
+   * @summary Validates the descriptor, rejects built-in/duplicate ids, and
+   * persists the row. A raw `apiKey` is provisioned into the encrypted secret
+   * store, a scoped organization binding is created or refreshed, and only its
+   * credential reference is stored. An `apiKey` carrying a `${credential:NAME}`
+   * or `secretRef:NAME` token is treated as that credential reference and bound
+   * without storing key material; supplying both `apiKey` and `credentialRef`
+   * is rejected. A request-supplied `credentialRef` must resolve to a scoped
+   * credential binding for this provider (or an allowlisted environment name),
+   * otherwise it is rejected as unbound. Provider-owned secrets use the
+   * reserved `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY`
+   * name derived losslessly from the provider id's UTF-8 bytes as uppercase
+   * hex, and a `credentialName` cannot rename or claim another provider's
+   * secret. A provider id may contain dots in addition to lowercase letters,
+   * digits, hyphens, and underscores.
    * @param {ProviderWriteRequest} request - the provider descriptor.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<ProviderSettingsView>} the created provider.
+   * @throws {ProviderValidationError} when the descriptor or credential is invalid.
+   * @throws {ProviderConflictError} when the id is reserved or already used, or
+   * a provider secret name is already bound to another provider.
    * @method
    */
   async create(
@@ -383,11 +439,22 @@ export class ProvidersService extends Service {
       request.defaultModel,
       models
     );
-    const credentialRef = normalizeCredentialReference(request.credentialRef);
-    const credentialBindingId = await this.bindProviderCredential(
-      credentialRef,
-      id
+    if (request.apiKey && request.credentialRef) {
+      throw new ProviderValidationError(
+        "Supply either credentialRef or apiKey, not both"
+      );
+    }
+    const provisioned = await this.provisionCredential(
+      id,
+      request.apiKey,
+      request.credentialName
     );
+    const credentialRef =
+      provisioned?.credentialRef ??
+      normalizeCredentialReference(request.credentialRef);
+    const credentialBindingId =
+      provisioned?.credentialBindingId ??
+      (await this.bindProviderCredential(credentialRef, id));
     const row = new HarnessProviderSettings({
       id,
       label:
@@ -420,13 +487,39 @@ export class ProvidersService extends Service {
 
   /**
    * @description Update a custom provider
-   * @summary Merges only the supplied fields, revalidates the descriptor,
-   * re-registers the provider when enabled, and clears a now-invalid persisted
-   * default.
+   * @summary Merges only the supplied fields, revalidates the descriptor, and
+   * resolves credential changes before the row is persisted, so a rejected
+   * patch leaves the stored row, secret, and binding unchanged. Supplying both
+   * `apiKey` and `credentialRef` is rejected. An `apiKey` carrying a
+   * `${credential:NAME}` or `secretRef:NAME` token is treated as that credential
+   * reference and bound like `credentialRef`; any other non-empty `apiKey` is
+   * provisioned (or rotated) in the encrypted secret store under the provider's
+   * derived reserved secret name and bound. A request-supplied `credentialRef`
+   * must resolve to a scoped credential binding owned by this provider (or an
+   * allowlisted environment name), otherwise it is rejected as unbound; token
+   * references in `apiKey` and `credentialRef` are checked and bound before the
+   * existing credential is replaced. When the provider previously had a
+   * credential reference and that reference changes or is cleared, cleanup runs
+   * after the update succeeds and passes the updated row as the kept
+   * credential: only the provider's exact derived reserved secret name
+   * (`providerSecretName(row.id)`) is deleted, and it is retained when still
+   * referenced by the kept replacement credential or its binding. The old
+   * binding is deleted before the secret when its id differs from the kept
+   * binding id; a binding reused by the replacement is kept. The provider is
+   * re-registered when enabled, and a now-invalid persisted default is cleared.
+   * Provider-owned secrets use the
+   * reserved `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY`
+   * name derived losslessly from the provider id's UTF-8 bytes as uppercase
+   * hex, and a `credentialName` cannot rename or claim another provider's
+   * secret.
    * @param {string} providerId - the provider to update.
    * @param {ProviderUpdateRequest} patch - the fields to replace.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<ProviderSettingsView>} the updated provider.
+   * @throws {ProviderValidationError} when the patch or credential is invalid,
+   * including an unbound, foreign-owned, or foreign-provider token reference.
+   * @throws {ProviderConflictError} when a provider secret name is already
+   * bound to another provider.
    * @method
    */
   async update(
@@ -447,14 +540,36 @@ export class ProvidersService extends Service {
       "defaultModel" in patch ? patch.defaultModel : current.defaultModel,
       models
     );
+    if (patch.apiKey && patch.credentialRef) {
+      throw new ProviderValidationError(
+        "Supply either credentialRef or apiKey, not both"
+      );
+    }
+    const provisioned = await this.provisionCredential(
+      current.id,
+      patch.apiKey,
+      patch.credentialName
+    );
     const credentialRef =
-      "credentialRef" in patch
+      provisioned?.credentialRef ??
+      ("credentialRef" in patch
         ? normalizeCredentialReference(patch.credentialRef)
-        : current.credentialRef;
+        : current.credentialRef);
     const credentialBindingId =
-      "credentialRef" in patch
+      provisioned?.credentialBindingId ??
+      (provisioned || "credentialRef" in patch
         ? await this.bindProviderCredential(credentialRef, current.id)
-        : current.credentialBindingId;
+        : current.credentialBindingId);
+    const refChanged = credentialRef !== current.credentialRef;
+    const persistedRef =
+      credentialRef === undefined
+        ? current.credentialRef
+          ? ""
+          : undefined
+        : credentialRef;
+    const persistedBindingId = refChanged
+      ? credentialBindingId ?? ""
+      : credentialBindingId;
     const next = new HarnessProviderSettings({
       id: current.id,
       label:
@@ -475,12 +590,15 @@ export class ProvidersService extends Service {
         "order" in patch
           ? coerceOrder(patch.order)
           : current.order,
-      credentialRef,
-      credentialBindingId,
+      credentialRef: persistedRef,
+      credentialBindingId: persistedBindingId,
       createdAt: current.createdAt,
       updatedAt: Date.now(),
     });
     const updated = await this.repo().update(next, ...args);
+    if (current.credentialRef && credentialRef !== current.credentialRef) {
+      await this.deleteProviderCredential(current, updated);
+    }
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
     await this.alignDefaultSelection(updated);
@@ -499,8 +617,9 @@ export class ProvidersService extends Service {
 
   /**
    * @description Remove a custom provider
-   * @summary Deletes the row, unregisters the provider, clears a default that
-   * pointed at it, and returns the sessions whose model was pinned to it.
+   * @summary Deletes any provider-owned secret and credential binding, deletes
+   * the row, unregisters the provider, clears a default that pointed at it, and
+   * returns the sessions whose model was pinned to it.
    * @param {string} providerId - the provider to remove.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<ProviderRemovalResult>} deletion result plus pinned sessions.
@@ -513,6 +632,7 @@ export class ProvidersService extends Service {
     const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
     const current = await this.requireRow(providerId, ...args);
     const sessionsPinned = await this.pinnedSessions(current, ...args);
+    await this.deleteProviderCredential(current);
     await this.repo().delete(current.id, ...args);
     this.unregister(current.id);
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
@@ -540,11 +660,22 @@ export class ProvidersService extends Service {
   /**
    * @description Persist a settings-form save for a user-managed provider
    * @summary Maps `model`/`apiKey` UI fields to `defaultModel`/`credentialRef`.
-   * A raw API key is never persisted: the payload must already be a credential
-   * reference.
+   * A `credential:NAME` token is stored as the reference; a raw key (or a
+   * `secretRef:NAME` token) is routed through `update`, which provisions raw
+   * keys into the encrypted secret store and binds token references, while an
+   * empty or omitted key clears the credential. A stored `credentialRef` must
+   * resolve to a scoped binding for this provider or an allowlisted environment
+   * name, or it is rejected as unbound; a `credentialName` applies only to raw
+   * key material and is reserved to the provider's
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` secret name
+   * (lossless uppercase hex of the provider id's UTF-8 bytes) and cannot
+   * rename or claim another provider's secret.
    * @param {ProviderSettingsSave} save - the provider id and form values.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<ProviderSettingsView>} the updated provider.
+   * @throws {ProviderValidationError} when the save or a field is invalid.
+   * @throws {ProviderConflictError} when a provider secret name is already
+   * bound to another provider.
    * @method
    */
   async saveSettings(
@@ -570,15 +701,20 @@ export class ProvidersService extends Service {
     if ("credentialRef" in values) {
       patch.credentialRef = values.credentialRef as string;
     }
+    if ("credentialName" in values && typeof values.credentialName === "string") {
+      patch.credentialName = values.credentialName;
+    }
     if ("apiKey" in values) {
       const apiKey = values.apiKey;
       if (apiKey === undefined || apiKey === null || apiKey === "") {
         patch.credentialRef = undefined;
       } else if (typeof apiKey === "string" && isCredentialToken(apiKey)) {
         patch.credentialRef = apiKey;
+      } else if (typeof apiKey === "string" && apiKey.trim().length > 0) {
+        patch.apiKey = apiKey;
       } else {
         throw new ProviderValidationError(
-          "API keys must be stored through the scoped credentials surface; supply a ${credential:NAME} reference instead of a raw key"
+          "A provider API key must be a non-empty string or a ${credential:NAME} reference"
         );
       }
     }
@@ -588,7 +724,9 @@ export class ProvidersService extends Service {
   /**
    * @description Persist and apply a validated default provider/model
    * @summary The selection is validated against the registered catalog, then
-   * saved through the selector's persistence store so it survives restart.
+   * saved through the selector's persistence store so it survives restart, and
+   * the selector is asked to activate it. A failed activation is logged but
+   * does not discard the saved default.
    * @param {string} provider - the provider id.
    * @param {string} [model] - the model id; defaults to the provider default.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -627,6 +765,7 @@ export class ProvidersService extends Service {
           "The default selection could not be resolved"
         );
       }
+      await this.activateDefault(applied.provider, applied.model, log);
       return this.defaultView(applied.provider, applied.model, Date.now());
     }
     this.deps.llm?.setDefaultSelection({
@@ -640,6 +779,7 @@ export class ProvidersService extends Service {
       );
     }
     await this.writeDefaultSelection(snapshot);
+    await this.activateDefault(snapshot.provider, snapshot.model, log);
     log.info("Set default LLM provider", { provider: providerId });
     await this.emit(PROVIDER_DEFAULT_CHANGED_EVENT, {
       provider: snapshot.provider,
@@ -740,6 +880,32 @@ export class ProvidersService extends Service {
     this.deps.llm?.clearProviderOverride?.(providerId);
   }
 
+  /**
+   * @description Ask the selector to activate the persisted default selection.
+   * @summary Activation failure is logged as a warning instead of failing the
+   * saved default operation.
+   * @param {string} provider - provider id to activate.
+   * @param {string} model - model id to activate.
+   * @param {Object} log - logger carrying a `warn(message)` method.
+   * @returns {Promise<void>} resolves after activation or warning.
+   * @private
+   */
+  private async activateDefault(
+    provider: string,
+    model: string,
+    log: { warn: (message: string) => void }
+  ): Promise<void> {
+    try {
+      await this.deps.llm?.selectProvider?.(provider, { model });
+    } catch (error: unknown) {
+      log.warn(
+        `Default provider "${provider}" was saved but could not be activated: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
   private async alignDefaultSelection(
     provider: HarnessProviderSettings
   ): Promise<void> {
@@ -777,7 +943,7 @@ export class ProvidersService extends Service {
     const id = typeof value === "string" ? value.trim().toLowerCase() : "";
     if (!PROVIDER_ID_PATTERN.test(id)) {
       throw new ProviderValidationError(
-        "A provider id must start with a letter and contain only lowercase letters, digits, hyphens, or underscores (2-63 characters)"
+        "A provider id must start with a letter and contain only lowercase letters, digits, dots, hyphens, or underscores (2-63 characters)"
       );
     }
     return id;
@@ -961,6 +1127,11 @@ export class ProvidersService extends Service {
   private credentialStore(): CredentialReferenceStore {
     return {
       retrieve: async <T = string>(name: string): Promise<T> => {
+        if (!envCredentialAllowlist().has(name)) {
+          throw new ProviderValidationError(
+            `Credential "${name}" is not an operator-allowlisted environment credential`
+          );
+        }
         const value = process.env[name];
         if (typeof value !== "string" || value.length === 0) {
           throw new ProviderValidationError(
@@ -972,15 +1143,38 @@ export class ProvidersService extends Service {
     };
   }
 
+  /**
+   * @description Resolve one credential name for a provider at request time.
+   * @summary Enforces the provider credential namespace check as defense in
+   * depth: a `HARNESS_PROVIDER_*` name is accepted only when `providerId` is
+   * non-empty and the name equals the
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name derived
+   * losslessly from `providerId`'s UTF-8 bytes as uppercase hex (no punctuation
+   * normalization). An effective binding must also belong to this provider (and
+   * still match `expectedBindingId` when supplied) and any secret reference it
+   * resolves through is checked against the same namespace rule. Stored
+   * provider secrets are tried before the operator environment allowlist; an
+   * unbound name that is not allowlisted fails closed.
+   * @param {string} name - credential key or reserved provider secret name.
+   * @param {string} providerId - provider requesting the credential.
+   * @param {CredentialResolver} resolver - environment reference resolver.
+   * @param {string} [expectedBindingId] - binding id captured when the provider was saved.
+   * @returns {Promise<string>} the resolved secret value.
+   * @throws {ProviderValidationError} when the reserved namespace ownership
+   * check fails, the binding belongs to another provider or changed, or the
+   * secret cannot be resolved.
+   * @private
+   */
   private async resolveCredentialName(
     name: string,
     providerId: string,
     resolver: CredentialResolver,
     expectedBindingId?: string
   ): Promise<string> {
+    this.assertProviderSecretNamespace(name, providerId);
     const effective = this.effectiveBindings();
+    let binding: EffectiveCredentialBindingLike | undefined;
     if (effective) {
-      let binding: EffectiveCredentialBindingLike | undefined;
       try {
         binding = await effective.resolveCredential(
           { organizationId: DEFAULT_ORGANIZATION_ID },
@@ -989,36 +1183,39 @@ export class ProvidersService extends Service {
       } catch {
         binding = undefined;
       }
-      if (binding) {
-        this.assertBindingProvider(binding, name, providerId);
-        if (
-          expectedBindingId &&
-          binding.binding?.id &&
-          binding.binding.id !== expectedBindingId
-        ) {
-          throw new ProviderValidationError(
-            `Credential "${name}" is no longer bound to this provider`
-          );
-        }
-        const secretRef = binding.binding?.secretRef;
-        if (typeof secretRef !== "string" || !secretRef.trim()) {
-          throw new ProviderValidationError(
-            `Credential "${name}" has no resolvable secret reference`
-          );
-        }
-        const secretName = credentialName(secretRef);
-        if (!envCredentialAllowlist().has(secretName)) {
-          throw new ProviderValidationError(
-            `Credential "${name}" resolves through environment secret "${secretName}", which is not in the operator allowlist`
-          );
-        }
-        try {
-          return await resolver.resolve(credentialToken(secretName));
-        } catch {
-          throw new ProviderValidationError(
-            `Credential "${name}" could not be resolved`
-          );
-        }
+    }
+    if (binding) {
+      this.assertBindingProvider(binding, name, providerId);
+      if (
+        expectedBindingId &&
+        binding.binding?.id &&
+        binding.binding.id !== expectedBindingId
+      ) {
+        throw new ProviderValidationError(
+          `Credential "${name}" is no longer bound to this provider`
+        );
+      }
+      const secretRef = binding.binding?.secretRef;
+      if (typeof secretRef !== "string" || !secretRef.trim()) {
+        throw new ProviderValidationError(
+          `Credential "${name}" has no resolvable secret reference`
+        );
+      }
+      const secretName = credentialName(secretRef);
+      this.assertProviderSecretNamespace(secretName, providerId);
+      const secretValue = await this.readStoredSecret(secretName);
+      if (secretValue !== undefined) return secretValue;
+      if (!envCredentialAllowlist().has(secretName)) {
+        throw new ProviderValidationError(
+          `Credential "${name}" resolves through environment secret "${secretName}", which is not in the operator allowlist`
+        );
+      }
+      try {
+        return await resolver.resolve(credentialToken(secretName));
+      } catch {
+        throw new ProviderValidationError(
+          `Credential "${name}" could not be resolved`
+        );
       }
     }
     if (envCredentialAllowlist().has(name)) {
@@ -1042,6 +1239,20 @@ export class ProvidersService extends Service {
       typeof binding.binding?.provider === "string"
         ? binding.binding.provider.trim()
         : "";
+    const secretRef = binding.binding?.secretRef;
+    const boundSecretName =
+      typeof secretRef === "string" ? credentialName(secretRef) : "";
+    if (
+      isReservedProviderSecretName(name) ||
+      isReservedProviderSecretName(boundSecretName)
+    ) {
+      if (!bound || bound !== providerId) {
+        throw new ProviderValidationError(
+          `Credential "${name}" is bound to a different provider`
+        );
+      }
+      return;
+    }
     if (bound && bound.toLowerCase() !== providerId.toLowerCase()) {
       throw new ProviderValidationError(
         `Credential "${name}" is bound to a different provider`
@@ -1049,6 +1260,310 @@ export class ProvidersService extends Service {
     }
   }
 
+  /**
+   * @description Enforce provider ownership of reserved provider secrets.
+   * @summary A name in the reserved `HARNESS_PROVIDER_*` namespace is accepted
+   * only when `providerId` is non-empty and the name equals the
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name derived
+   * from it by losslessly encoding the UTF-8 bytes as uppercase hex (no
+   * punctuation normalization).
+   * @param {string} name - credential secret name.
+   * @param {string} providerId - provider expected to own the secret.
+   * @returns {void}
+   * @throws {ProviderValidationError} when the name is in the reserved
+   * namespace and is not owned by `providerId`.
+   * @private
+   */
+  private assertProviderSecretNamespace(
+    name: string,
+    providerId: string
+  ): void {
+    if (!isReservedProviderSecretName(name)) return;
+    const expected = providerSecretName(providerId);
+    if (!expected || name.trim() !== expected) {
+      throw new ProviderValidationError(
+        `Credential "${name}" is in the reserved provider credential namespace and is not owned by provider "${providerId}"`
+      );
+    }
+  }
+
+  /**
+   * @description Derive and validate the reserved secret name for a provider.
+   * @summary Returns the lossless
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name derived
+   * from `providerId`'s UTF-8 bytes as uppercase hex. A blank `requested` name
+   * uses the derived name; an explicit name is accepted only when it equals the
+   * derived name. The provider id must be non-empty, and an explicit name may
+   * contain only letters, digits, hyphens, or underscores up to 255 characters.
+   * @param {string} providerId - provider that owns the credential.
+   * @param {unknown} [requested] - optional caller-supplied secret name.
+   * @returns {string} the derived provider secret name.
+   * @throws {ProviderValidationError} when the provider id is empty, the
+   * requested name has invalid characters or length, or it does not equal the
+   * derived name.
+   * @private
+   */
+  private credentialSecretName(
+    providerId: string,
+    requested?: unknown
+  ): string {
+    const derived = providerSecretName(providerId);
+    if (!derived) {
+      throw new ProviderValidationError(
+        "A provider credential requires a non-empty provider id"
+      );
+    }
+    const explicit = typeof requested === "string" ? requested.trim() : "";
+    if (!explicit) return derived;
+    if (!/^[A-Za-z0-9_-]+$/.test(explicit) || explicit.length > 255) {
+      throw new ProviderValidationError(
+        "A credential name may only contain letters, digits, hyphens, or underscores"
+      );
+    }
+    if (explicit !== derived) {
+      throw new ProviderValidationError(
+        `Provider credentials use the reserved secret name "${derived}"; a caller-supplied credentialName cannot rename or claim another provider's secret`
+      );
+    }
+    return derived;
+  }
+
+  /**
+   * @description Read a non-empty provider secret from the encrypted store.
+   * @summary Returns `undefined` when no secret store is wired, the secret is
+   * absent or empty, or the store lookup fails.
+   * @param {string} name - secret name to read.
+   * @returns {Promise<(string|undefined)>} the stored value, when available.
+   * @private
+   */
+  private async readStoredSecret(name: string): Promise<string | undefined> {
+    if (!this.deps.secrets) return undefined;
+    try {
+      if (!(await this.deps.secrets.exists(name))) return undefined;
+      const value = await this.deps.secrets.retrieve(name);
+      return typeof value === "string" && value.length > 0 ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * @description Locate the optional scoped credential-binding service.
+   * @summary Returns the structural CRUD surface when the harness registered
+   * `harness-credential-bindings`, otherwise `undefined`.
+   * @returns {Object|undefined} the binding-service surface, when available.
+   * @private
+   */
+  private credentialBindings():
+    | {
+        list: (
+          scopeType: string,
+          scopeId: string | undefined,
+          organizationId?: string
+        ) => Promise<
+          Array<{ id: string; key: string; provider?: string; secretRef?: string }>
+        >;
+        get: (
+          id: string,
+          organizationId?: string
+        ) => Promise<{ id: string; key: string; provider?: string; secretRef?: string }>;
+        create: (
+          scopeType: string,
+          scopeId: string | undefined,
+          request: Record<string, unknown>
+        ) => Promise<{ id: string }>;
+        update: (
+          id: string,
+          patch: Record<string, unknown>,
+          organizationId?: string
+        ) => Promise<{ id: string }>;
+        delete: (
+          id: string,
+          organizationId?: string
+        ) => Promise<{ deleted: true }>;
+      }
+    | undefined {
+    try {
+      return Service.get("harness-credential-bindings") as unknown as {
+        list: (
+          scopeType: string,
+          scopeId: string | undefined,
+          organizationId?: string
+        ) => Promise<
+          Array<{ id: string; key: string; provider?: string; secretRef?: string }>
+        >;
+        get: (
+          id: string,
+          organizationId?: string
+        ) => Promise<{ id: string; key: string; provider?: string; secretRef?: string }>;
+        create: (
+          scopeType: string,
+          scopeId: string | undefined,
+          request: Record<string, unknown>
+        ) => Promise<{ id: string }>;
+        update: (
+          id: string,
+          patch: Record<string, unknown>,
+          organizationId?: string
+        ) => Promise<{ id: string }>;
+        delete: (
+          id: string,
+          organizationId?: string
+        ) => Promise<{ deleted: true }>;
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * @description Read the trimmed provider owner from a binding row.
+   * @param {Object} binding - binding row carrying an optional `provider` id.
+   * @returns {string} the trimmed provider id, or an empty string.
+   * @private
+   */
+  private bindingProviderOf(binding: {
+    provider?: string;
+  }): string {
+    return typeof binding.provider === "string" ? binding.provider.trim() : "";
+  }
+
+  /**
+   * @description Create or refresh the organization binding for a provider secret.
+   * @summary Reuses an existing binding with the same key when it is unowned or
+   * owned by this provider, refuses a binding owned by another provider, and
+   * otherwise creates an organization-scope binding with `secretRef` and
+   * `provider` set.
+   * @param {string} providerId - provider that owns the secret.
+   * @param {string} secretName - reserved provider secret name.
+   * @returns {Promise<(string|undefined)>} the binding id, when created or updated.
+   * @throws {ProviderValidationError} when the credential store is unavailable
+   * or binding creation fails.
+   * @throws {ProviderConflictError} when the secret name is already bound to a
+   * different provider.
+   * @private
+   */
+  private async ensureProviderBinding(
+    providerId: string,
+    secretName: string
+  ): Promise<string | undefined> {
+    const bindings = this.credentialBindings();
+    if (!bindings) {
+      throw new ProviderValidationError(
+        "The scoped credential store is not available in this server"
+      );
+    }
+    const secretRef = `secretRef:${secretName}`;
+    try {
+      const rows = await bindings.list(
+        "organization",
+        undefined,
+        DEFAULT_ORGANIZATION_ID
+      );
+      const existing = rows.find(
+        (row) => row.key.toLowerCase() === secretName.toLowerCase()
+      );
+      if (existing) {
+        const bound = this.bindingProviderOf(existing);
+        if (bound && bound !== providerId) {
+          throw new ProviderConflictError(
+            `Secret name "${secretName}" is already bound to a different provider`
+          );
+        }
+        const updated = await bindings.update(
+          existing.id,
+          { secretRef, provider: providerId },
+          DEFAULT_ORGANIZATION_ID
+        );
+        return updated.id;
+      }
+      const created = await bindings.create("organization", undefined, {
+        key: secretName,
+        secretRef,
+        provider: providerId,
+        organizationId: DEFAULT_ORGANIZATION_ID,
+      });
+      return created.id;
+    } catch (error: unknown) {
+      if (error instanceof ProviderConflictError) throw error;
+      throw new ProviderValidationError(
+        `The provider credential binding could not be created: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  /**
+   * @description Turn a write-time `apiKey` into a stored credential reference.
+   * @summary A `${credential:NAME}` or `secretRef:NAME` token is normalized to a
+   * credential token without storing key material. Any other non-empty value is
+   * saved in the encrypted store under the provider's derived reserved secret
+   * name, after ensuring its organization binding, and returned with that
+   * binding id. Blank or absent values return `undefined`.
+   * @param {string} providerId - provider that owns the credential.
+   * @param {unknown} apiKey - raw key or credential token supplied on write.
+   * @param {unknown} credentialName - optional caller-supplied secret name for
+   * raw key material.
+   * @returns {Promise<(Object|undefined)>} the normalized credential reference
+   * and optional binding id, or `undefined` when no key was supplied.
+   * @throws {ProviderValidationError} when the secret store is unavailable or
+   * the requested secret name is invalid.
+   * @throws {ProviderConflictError} when the reserved secret name is already
+   * bound to another provider.
+   * @private
+   */
+  private async provisionCredential(
+    providerId: string,
+    apiKey: unknown,
+    credentialName: unknown
+  ): Promise<
+    { credentialRef: string; credentialBindingId?: string } | undefined
+  > {
+    if (apiKey === undefined || apiKey === null) return undefined;
+    const value = String(apiKey).trim();
+    if (!value) return undefined;
+    if (isCredentialToken(value) || /^secretRef:/i.test(value)) {
+      return { credentialRef: normalizeCredentialReference(value)! };
+    }
+    if (!this.deps.secrets) {
+      throw new ProviderValidationError(
+        "The provider credential store is not available in this server"
+      );
+    }
+    const name = this.credentialSecretName(providerId, credentialName);
+    const credentialBindingId = await this.ensureProviderBinding(
+      providerId,
+      name
+    );
+    await this.deps.secrets.store(name, value);
+    return {
+      credentialRef: credentialToken(name),
+      ...(credentialBindingId ? { credentialBindingId } : {}),
+    };
+  }
+
+  /**
+   * @description Validate and bind the credential reference stored on a provider.
+   * @summary Extracts every credential reference, enforces the reserved
+   * `HARNESS_PROVIDER_*` provider credential namespace ownership rule as
+   * defense in depth (the name must equal the
+   * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name derived
+   * losslessly from `providerId`'s UTF-8 bytes as uppercase hex), and checks
+   * that any effective binding belongs to this provider, including the secret
+   * reference that binding resolves to. Reserved-namespace names require a
+   * non-empty binding provider exactly equal to `providerId`, with no fallback
+   * for legacy empty-provider rows. References handled only by the operator
+   * environment allowlist return `undefined`.
+   * @param {(string|undefined)} reference - credential reference or template.
+   * @param {string} providerId - provider that owns the credential.
+   * @returns {Promise<(string|undefined)>} the bound credential binding id, or
+   * `undefined` when no binding exists.
+   * @throws {ProviderValidationError} when a reference uses the reserved
+   * provider namespace but is not owned by `providerId`, belongs to another
+   * provider, or is unbound and not allowlisted.
+   * @private
+   */
   private async bindProviderCredential(
     reference: string | undefined,
     providerId: string
@@ -1057,18 +1572,146 @@ export class ProvidersService extends Service {
     const references = extractCredentialReferences(reference);
     if (!references.length) return undefined;
     const effective = this.effectiveBindings();
-    if (!effective) return undefined;
-    let binding: EffectiveCredentialBindingLike;
-    try {
-      binding = await effective.resolveCredential(
-        { organizationId: DEFAULT_ORGANIZATION_ID },
-        references[0]
-      );
-    } catch {
-      return undefined;
+    if (effective) {
+      for (const name of references) {
+        this.assertProviderSecretNamespace(name, providerId);
+        let binding: EffectiveCredentialBindingLike | undefined;
+        try {
+          binding = await effective.resolveCredential(
+            { organizationId: DEFAULT_ORGANIZATION_ID },
+            name
+          );
+        } catch {
+          binding = undefined;
+        }
+        if (!binding) continue;
+        this.assertBindingProvider(binding, name, providerId);
+        const secretRef = binding.binding?.secretRef;
+        if (typeof secretRef === "string" && secretRef.trim()) {
+          this.assertProviderSecretNamespace(
+            credentialName(secretRef),
+            providerId
+          );
+        }
+        return binding.binding?.id;
+      }
     }
-    this.assertBindingProvider(binding, references[0], providerId);
-    return binding.binding?.id;
+    for (const name of references) {
+      if (envCredentialAllowlist().has(name)) continue;
+      if (this.deps.secrets) {
+        throw new ProviderValidationError(
+          `Credential "${name}" has no binding for provider "${providerId}"; provision it through apiKey onboarding or the operator environment allowlist`
+        );
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Delete provider-owned secret material and its old binding.
+   * @summary Collects all secret names from the row's `credentialRef` and its
+   * bound binding, and collects retained names from an optional `keep`
+   * replacement's `credentialRef` and bound binding. Only the provider's exact
+   * derived reserved secret name (`providerSecretName(row.id)`) is deleted from
+   * the encrypted store, and only when it is not among the retained names; any
+   * other candidate name is ignored. When the row's binding id differs from the
+   * kept binding id, the old binding is deleted before the secret, and a
+   * binding reused by the kept credential is not deleted. Missing secrets or
+   * bindings are ignored so provider removal and credential rotation are not
+   * blocked.
+   * @param {Object} row - provider row carrying optional `credentialRef` and
+   * `credentialBindingId` to clean up.
+   * @param {Object} [keep] - replacement credential whose secret names and
+   * binding must survive the cleanup.
+   * @param {string} [keep.credentialRef] - replacement credential reference
+   * whose secret names are retained.
+   * @param {string} [keep.credentialBindingId] - replacement binding id kept
+   * (not deleted) whose bound `secretRef` name is also retained.
+   * @returns {Promise<void>} resolves once cleanup completes.
+   * @private
+   */
+  private async deleteProviderCredential(
+    row: {
+      id: string;
+      credentialRef?: string;
+      credentialBindingId?: string;
+    },
+    keep?: {
+      credentialRef?: string;
+      credentialBindingId?: string;
+    }
+  ): Promise<void> {
+    const reservedName = providerSecretName(row.id);
+    const bindings = this.credentialBindings();
+    const keepNames = new Set<string>();
+    const keepBindingId =
+      typeof keep?.credentialBindingId === "string" &&
+      keep.credentialBindingId.trim()
+        ? keep.credentialBindingId
+        : undefined;
+    if (keep?.credentialRef) {
+      for (const name of extractCredentialReferences(keep.credentialRef)) {
+        keepNames.add(name);
+      }
+    }
+    if (keepBindingId && bindings) {
+      try {
+        const keepBinding = await bindings.get(
+          keepBindingId,
+          DEFAULT_ORGANIZATION_ID
+        );
+        if (
+          typeof keepBinding.secretRef === "string" &&
+          keepBinding.secretRef.trim()
+        ) {
+          keepNames.add(credentialName(keepBinding.secretRef));
+        }
+      } catch (error: unknown) {
+        if (!isNotFound(error)) throw error;
+      }
+    }
+    const names = new Set<string>();
+    if (row.credentialRef) {
+      for (const name of extractCredentialReferences(row.credentialRef)) {
+        names.add(name);
+      }
+    }
+    const oldBindingId =
+      typeof row.credentialBindingId === "string" &&
+      row.credentialBindingId.trim()
+        ? row.credentialBindingId
+        : undefined;
+    if (oldBindingId && bindings) {
+      try {
+        const binding = await bindings.get(
+          oldBindingId,
+          DEFAULT_ORGANIZATION_ID
+        );
+        if (typeof binding.secretRef === "string" && binding.secretRef.trim()) {
+          names.add(credentialName(binding.secretRef));
+        }
+      } catch (error: unknown) {
+        if (!isNotFound(error)) throw error;
+      }
+    }
+    if (oldBindingId && bindings && oldBindingId !== keepBindingId) {
+      try {
+        await bindings.delete(oldBindingId, DEFAULT_ORGANIZATION_ID);
+      } catch (error: unknown) {
+        if (!isNotFound(error)) throw error;
+      }
+    }
+    if (this.deps.secrets && reservedName) {
+      for (const name of names) {
+        if (name !== reservedName) continue;
+        if (keepNames.has(name)) continue;
+        try {
+          await this.deps.secrets.delete(name);
+        } catch {
+          // a missing stored secret must not block provider/credential removal
+        }
+      }
+    }
   }
 
   private effectiveBindings(): EffectiveBindingsLike | undefined {

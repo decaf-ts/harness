@@ -35,6 +35,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env[ORG_SECRET_ENV] = ORG_SECRET;
 process.env[PROJECT_SECRET_ENV] = PROJECT_SECRET;
+process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = `${ORG_SECRET_ENV},${PROJECT_SECRET_ENV}`;
 
 for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];

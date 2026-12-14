@@ -119,6 +119,37 @@ export class Session extends Model {
   })
   model!: string;
 
+  /**
+   * Provider id the session's model runs on. Sessions created from the
+   * persisted default record both fields so a turn can select the same
+   * provider after a restart.
+   */
+  @prop()
+  provider?: string;
+
+  /**
+   * Context project for the session, when the session belongs to one.
+   * A session is scoped to a project, a workspace, or nothing.
+   */
+  @prop()
+  @column()
+  projectId?: string;
+
+  /**
+   * Context workspace for the session, when the session belongs to one.
+   * Mutually exclusive with {@link projectId}.
+   */
+  @prop()
+  @column()
+  workspaceId?: string;
+
+  /**
+   * Session-specific settings. Persisted only when the session actually has
+   * settings; a normal session leaves this unset.
+   */
+  @prop()
+  settings?: Record<string, any>;
+
   @required()
   @column()
   @uielement("ngx-decaf-crud-field", {

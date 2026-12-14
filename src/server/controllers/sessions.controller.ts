@@ -26,7 +26,10 @@ import {
   SessionsApiService,
   type CreateSessionBody,
   type EnqueuedMessage,
+  type SessionContextView,
+  type SetSessionContextBody,
 } from "../services/SessionsApiService";
+import type { SessionGraphSignal } from "../../core/session/graphInvolvement";
 import { CommandDispatcherService } from "../services/CommandDispatcherService";
 import type {
   CommandDispatchRequest,
@@ -75,15 +78,87 @@ export class SessionsController {
   }
 
   /**
-   * @description Read one session
+   * @description Read one session with its graph-involvement signal
+   * @summary The response carries the session fields plus a `graph` signal so a
+   * client can decide from a single read whether to render the graph panel.
    * @param {string} id - the session id.
-   * @return {Promise<Session>} the persisted session.
+   * @return {Promise<Session>} the persisted session; the response also carries
+   * a `graph` signal field.
+   * @throws {SessionNotFoundError} when the session does not exist.
    * @method
    * @memberOf SessionsController
    */
   @Get(":id")
-  get(@Param("id") id: string): Promise<Session> {
-    return this.sessions.get(id, this.context);
+  get(
+    @Param("id") id: string
+  ): Promise<Session & { graph?: SessionGraphSignal }> {
+    return this.sessions.getWithGraph(id, this.context);
+  }
+
+  /**
+   * @description Read a session's project/workspace context
+   * @param {string} id - the session id.
+   * @return {Promise<SessionContextView>} the persisted scope.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/context")
+  getContext(@Param("id") id: string): Promise<SessionContextView> {
+    return this.sessions.getContext(id, this.context);
+  }
+
+  /**
+   * @description Replace a session's project/workspace context
+   * @summary Applies the supplied context fields to the current context; a
+   * `null` or empty field clears that scope component, and switching scope
+   * kinds requires clearing the previous field in the same request.
+   * @param {string} id - the session id.
+   * @param {SetSessionContextBody} body - the context fields; null/empty clears.
+   * @return {Promise<SessionContextView>} the persisted scope.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/context")
+  setContext(
+    @Param("id") id: string,
+    @Body() body: SetSessionContextBody = {}
+  ): Promise<SessionContextView> {
+    return this.sessions.setContext(id, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Persist session-specific settings
+   * @param {string} id - the session id.
+   * @param {Object} body - body carrying optional `settings`; omit `settings`,
+   * pass `{}`, or pass `null` to clear stored settings.
+   * @return {Promise<Session>} the updated session.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/settings")
+  setSettings(
+    @Param("id") id: string,
+    @Body() body: { settings?: Record<string, any> | null } = {}
+  ): Promise<Session> {
+    return this.sessions.setSettings(id, body?.settings, this.context);
+  }
+
+  /**
+   * @description Read the graph-involvement signal for a session
+   * @summary Reports whether workflows, agent teams, or task-graph work are
+   * involved so a normal session can hide the graph panel.
+   * @param {string} id - the session id.
+   * @return {Promise<SessionGraphSignal>} the graph signal.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/graph")
+  graph(@Param("id") id: string): Promise<SessionGraphSignal> {
+    return this.sessions.graphSignal(id, this.context);
   }
 
   /**

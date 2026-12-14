@@ -103,6 +103,14 @@ export interface CreateSessionInput {
   title?: string;
   /** Model id the session runs. */
   model?: string;
+  /** Provider id backing {@link model}. */
+  provider?: string;
+  /** Context project the session belongs to, when scoped to a project. */
+  projectId?: string;
+  /** Context workspace the session belongs to, when scoped to a workspace. */
+  workspaceId?: string;
+  /** Session-specific settings; omitted when the session has none. */
+  settings?: Record<string, any>;
   /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
   /** Source session this session was forked from, when it is a child. */
@@ -111,6 +119,30 @@ export interface CreateSessionInput {
   origin?: string;
   /** Number of events inherited from the parent before the child's live writes. */
   inheritedEventCount?: number;
+}
+
+/**
+ * @description Mutable session fields persisted through {@link SessionLogService.updateSession}
+ * @summary Only the listed fields are replaced; an omitted field keeps its
+ * stored value. Context fields are cleared by passing an empty value.
+ * @interface UpdateSessionInput
+ * @category Session
+ */
+export interface UpdateSessionInput {
+  /** Replacement session title. */
+  title?: string;
+  /** Replacement model id the session runs. */
+  model?: string;
+  /** Replacement provider id backing {@link model}. */
+  provider?: string;
+  /** Replacement context project id; pass an empty string to clear it. */
+  projectId?: string;
+  /** Replacement context workspace id; pass an empty string to clear it. */
+  workspaceId?: string;
+  /** Replacement settings object, or `null` to remove stored settings. */
+  settings?: Record<string, any> | null;
+  /** Replacement lifecycle status. */
+  status?: SessionStatus;
 }
 
 /**
@@ -298,6 +330,71 @@ export class SessionLogService extends Service {
     ).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
     log.debug(`Listed ${sessions.length} harness session(s)`);
     return sessions;
+  }
+
+  /**
+   * @description Replace mutable session fields
+   * @summary Persists the merged row with merge-on-update disabled so a
+   * cleared context or settings value is durably removed instead of being
+   * merged back from the stored row. The in-memory session cache is refreshed
+   * on success.
+   * @param {string} sessionId - the session to update.
+   * @param {UpdateSessionInput} patch - the fields to replace.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<Session>} the updated session.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async updateSession(
+    sessionId: string,
+    patch: UpdateSessionInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "updateSession", true)).for(
+      this.updateSession
+    );
+    await this.ensureReady();
+    this.assertSessionId(sessionId);
+    const current = await this.requireSession(sessionId, ...args);
+    if (!patch || typeof patch !== "object") {
+      throw new HarnessError("A session update request is required");
+    }
+    const next = new Session({
+      ...current,
+      title: patch.title === undefined ? current.title : patch.title,
+      model: patch.model === undefined ? current.model : patch.model,
+      provider:
+        patch.provider === undefined ? current.provider : patch.provider,
+      projectId:
+        patch.projectId === undefined ? current.projectId : patch.projectId,
+      workspaceId:
+        patch.workspaceId === undefined
+          ? current.workspaceId
+          : patch.workspaceId,
+      settings:
+        patch.settings === undefined
+          ? current.settings
+          : patch.settings === null
+            ? undefined
+            : patch.settings,
+      status: patch.status === undefined ? current.status : patch.status,
+      updatedAt: new Date(),
+    });
+    try {
+      const updated = await this.sessions!.repo
+        .override({ mergeForUpdate: false })
+        .update(next, ...args);
+      this.knownSessions.set(updated.sessionId, updated);
+      log.debug(`Updated harness session "${sessionId}"`);
+      return updated as Session;
+    } catch (error: unknown) {
+      throw asHarnessError(
+        error,
+        `Failed to update session "${sessionId}"`,
+        "SessionUpdateError"
+      );
+    }
   }
 
   /**
@@ -1145,6 +1242,10 @@ export class SessionLogService extends Service {
       createdAt: now,
       updatedAt: now,
       model: input.model ?? "",
+      provider: input.provider,
+      projectId: input.projectId,
+      workspaceId: input.workspaceId,
+      settings: input.settings,
       status: input.status ?? "active",
       parentSessionId: input.parentSessionId,
       origin: input.origin,

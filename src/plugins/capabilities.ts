@@ -73,6 +73,7 @@ const KEY_CAPABILITIES: Readonly<
   skillCatalog: ["skills"],
   sessions: ["services"],
   agents: ["services"],
+  secrets: ["services"],
   llm: ["llm", "services"],
   plugins: ["services"],
   registry: ["panels", "services"],

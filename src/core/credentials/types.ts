@@ -1,4 +1,41 @@
 /**
+ * @description Structural secret-store surface handed to plugins
+ * @summary The providers plugin creates and resolves provider credentials
+ * through this seam without importing the harness package. Values are opaque
+ * strings; the implementation is responsible for encryption at rest.
+ * @interface ProviderSecretStoreLike
+ * @category Credentials
+ * @memberOf module:harness
+ */
+export interface ProviderSecretStoreLike {
+  /**
+   * Store or replace a named secret.
+   * @param {string} name - the secret name.
+   * @param {string} value - the non-empty secret value.
+   * @returns {Promise<void>} resolves once the value is persisted.
+   */
+  store(name: string, value: string): Promise<void>;
+  /**
+   * Retrieve a named secret.
+   * @param {string} name - the secret name.
+   * @returns {Promise<string>} the stored value.
+   */
+  retrieve(name: string): Promise<string>;
+  /**
+   * Report whether a named secret exists.
+   * @param {string} name - the secret name.
+   * @returns {Promise<boolean>} true when the secret exists.
+   */
+  exists(name: string): Promise<boolean>;
+  /**
+   * Delete a named secret.
+   * @param {string} name - the secret name.
+   * @returns {Promise<void>} resolves when the secret is gone or was absent.
+   */
+  delete(name: string): Promise<void>;
+}
+
+/**
  * @description Explicit scope a request may carry for credential resolution.
  * @summary Mirrors the resource-scoping `BindingScope`: `projectId` and
  * `workspaceId` narrow the binding chain, while `organizationId` bounds the

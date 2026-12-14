@@ -234,6 +234,7 @@ containment mechanism on disable/uninstall.
 | `skillCatalog` | optional `SkillCatalogPublisher`. |
 | `agents` | turn/step loop. |
 | `llm` | LLM provider selector. |
+| `secrets` | Encrypted provider-credential store (`ProviderSecretStoreLike`: `store`, `retrieve`, `exists`, `delete`), gated by the `services` capability; lets a plugin provision, rotate, or delete provider API keys without receiving stored values back. |
 | `plugins` | optional live `PluginLoaderService`. |
 | `plugin` | `InstalledPlugin` identity. |
 | `pluginId` / `apiVersion` | manifest identity and negotiated API version. |

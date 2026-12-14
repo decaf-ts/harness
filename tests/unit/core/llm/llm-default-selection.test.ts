@@ -279,4 +279,133 @@ describe("LlmSelector: default model selection and fallback", () => {
       await submitReport(reporter, report, { status: 200, data: {} });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 7 - SAA-4601: resolveSelection uses the configured active model instead of the catalog default",
+    async () => {
+      const report = newReport();
+      const previousProvider = process.env.HARNESS__LLM__PROVIDER;
+      const previousModel = process.env.HARNESS__LLM__MODEL;
+      process.env.HARNESS__LLM__PROVIDER = "mock";
+      process.env.HARNESS__LLM__MODEL = "custom-env-model";
+      try {
+        const envSelector = new LlmSelector();
+        envSelector.setDefaultSelection();
+        await envSelector.boot();
+        report.assertToBe("mock", envSelector.provider, "env provider booted");
+        report.assertToBe(
+          "custom-env-model",
+          envSelector.modelName,
+          "modelName reports the env-configured model"
+        );
+        const envResolved = envSelector.resolveSelection();
+        report.assertToBe("mock", envResolved.provider, "env resolved provider");
+        report.assertToBe(
+          "custom-env-model",
+          envResolved.model,
+          "env resolved model is the configured model, not mock-model"
+        );
+        report.assertToBe(
+          "default",
+          envResolved.source,
+          "active configured model wins through the default attempt"
+        );
+        report.assertToBe(
+          "mock-model",
+          DEFAULT_LLM_MODELS.mock,
+          "catalog default remains mock-model"
+        );
+
+        const explicitSelector = new LlmSelector();
+        explicitSelector.setDefaultSelection();
+        await explicitSelector.boot({
+          provider: "mock",
+          baseUrl: "mock://llm",
+          model: "custom-env-model",
+        });
+        const explicitResolved = explicitSelector.resolveSelection();
+        report.assertToBe(
+          "custom-env-model",
+          explicitSelector.modelName,
+          "explicit boot config model is reported"
+        );
+        report.assertToBe(
+          "custom-env-model",
+          explicitResolved.model,
+          "explicit boot config model resolves"
+        );
+        report.assertToBe(
+          "mock",
+          explicitResolved.provider,
+          "explicit boot config provider resolves"
+        );
+        report.assertToContain(
+          String(
+            explicitSelector.defaultSelectionProblem(
+              "mock",
+              "custom-env-model"
+            ) ?? ""
+          ),
+          "not offered",
+          "custom-env-model is outside the registered mock catalog"
+        );
+      } finally {
+        if (previousProvider === undefined)
+          delete process.env.HARNESS__LLM__PROVIDER;
+        else process.env.HARNESS__LLM__PROVIDER = previousProvider;
+        if (previousModel === undefined) delete process.env.HARNESS__LLM__MODEL;
+        else process.env.HARNESS__LLM__MODEL = previousModel;
+        new LlmSelector().setDefaultSelection();
+      }
+
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 8 - SAA-4601: a deepseek-like custom model outside the catalog resolves to the active booted model",
+    async () => {
+      const report = newReport();
+      const selector = new LlmSelector();
+      selector.setDefaultSelection();
+      await selector.boot({
+        provider: "deepseek",
+        baseUrl: "http://127.0.0.1:1",
+        apiKey: "test-key",
+        model: "DeepSeek-V4.1-Flash",
+      });
+
+      report.assertToBe(
+        "deepseek",
+        selector.provider,
+        "deepseek provider booted without a network call"
+      );
+      report.assertToBe(
+        "DeepSeek-V4.1-Flash",
+        selector.modelName,
+        "custom deepseek model is the active model"
+      );
+      const problem = selector.defaultSelectionProblem(
+        "deepseek",
+        "DeepSeek-V4.1-Flash"
+      );
+      report.assertToContain(
+        String(problem ?? ""),
+        "not offered",
+        "DeepSeek-V4.1-Flash is outside the registered provider catalog"
+      );
+      const resolved = selector.resolveSelection();
+      report.assertToBe("deepseek", resolved.provider, "resolved provider");
+      report.assertToBe(
+        "DeepSeek-V4.1-Flash",
+        resolved.model,
+        "resolved model is the active custom model"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { resolved, problem },
+      });
+    }
+  );
 });

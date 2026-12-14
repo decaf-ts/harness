@@ -11,6 +11,12 @@ import { LlmSelector } from "../../core/llm/LlmSelector";
 import { HarnessError, asHarnessError } from "../../core/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
 import {
+  SessionGraphInvolvementService,
+  type SessionGraphSignal,
+} from "../../core/session/graphInvolvement";
+import type { ProjectService } from "../../core/project/ProjectService";
+import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
+import {
   Session,
   SessionEvent,
   type SessionStatus,
@@ -18,14 +24,64 @@ import {
 
 /**
  * @description Input accepted by `POST /sessions`
+ * @summary Every field is optional; omitted fields fall back to the resolved
+ * default model/provider and an unscoped session. `projectId` and
+ * `workspaceId` are mutually exclusive, and a supplied scope must exist.
  * @interface CreateSessionBody
  * @category Server
  */
 export interface CreateSessionBody {
+  /** Pre-assigned session id; a random id is generated when omitted. */
   sessionId?: string;
+  /** Session title. */
   title?: string;
+  /** Model id the session runs; defaults to the resolved default model. */
   model?: string;
+  /** Provider id backing {@link model}; defaults to the resolved provider. */
+  provider?: string;
+  /** Context project the session belongs to, when scoped to a project. */
+  projectId?: string;
+  /** Context workspace the session belongs to, when scoped to a workspace. */
+  workspaceId?: string;
+  /** Session-specific settings; omitted when the session has none. */
+  settings?: Record<string, any>;
+  /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
+}
+
+/**
+ * @description Context fields of a session
+ * @summary `scope` is the discriminant: a session belongs to one project, one
+ * workspace, or neither, and only the matching id is returned.
+ * @interface SessionContextView
+ * @category Server
+ */
+export interface SessionContextView {
+  /** Session the context belongs to. */
+  sessionId: string;
+  /** Which context kind the session has: `project`, `workspace`, or `none`. */
+  scope: "project" | "workspace" | "none";
+  /** Project id when {@link scope} is `project`. */
+  projectId?: string;
+  /** Workspace id when {@link scope} is `workspace`. */
+  workspaceId?: string;
+}
+
+/**
+ * @description Request accepted by `POST /sessions/:id/context`
+ * @summary A session is scoped to a project, a workspace, or nothing; supply at
+ * most one non-empty field. A `null` or empty value clears that part of the
+ * scope, and a supplied id must reference an existing record. When switching
+ * from one scope kind to the other, clear the previous field in the same
+ * request so both are not set at once.
+ * @interface SetSessionContextBody
+ * @category Server
+ */
+export interface SetSessionContextBody {
+  /** Project to scope the session to, or `null`/empty to clear it. */
+  projectId?: string | null;
+  /** Workspace to scope the session to, or `null`/empty to clear it. */
+  workspaceId?: string | null;
 }
 
 /**
@@ -60,6 +116,9 @@ export class SessionsApiService extends Service {
   @service("harness-llm")
   protected llm!: LlmSelector;
 
+  @service("harness-session-graph")
+  protected graphSignalService!: SessionGraphInvolvementService;
+
   private readonly queues = new Map<string, Promise<void>>();
   private readonly failures = new Map<string, string>();
 
@@ -68,10 +127,86 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Look up the project service used to validate project scopes.
+   * @returns {ProjectService} the registered project service.
+   * @private
+   */
+  private projects(): ProjectService {
+    return Service.get<ProjectService>("harness-projects");
+  }
+
+  /**
+   * @description Look up the workspace registry used to validate workspace scopes.
+   * @returns {WorkspaceRegistry} the registered workspace registry.
+   * @private
+   */
+  private workspaces(): WorkspaceRegistry {
+    return Service.get<WorkspaceRegistry>("harness-workspace-registry");
+  }
+
+  /**
+   * @description Validate and normalize a session's project/workspace context
+   * @summary A session is scoped to a project, a workspace, or nothing; both at
+   * once is rejected. A supplied project or workspace must exist.
+   * @param {SetSessionContextBody} context - the requested context.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<Object>} the normalized context with optional
+   * `projectId` and `workspaceId`.
+   * @throws {HarnessError} `ValidationError` when both scopes are supplied, or
+   * `NotFoundError` when a supplied workspace does not exist; project lookup
+   * errors propagate unchanged.
+   * @method
+   */
+  async resolveContext(
+    context: SetSessionContextBody,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ projectId?: string; workspaceId?: string }> {
+    if (!context || typeof context !== "object") {
+      throw new HarnessError("A session context is required", "ValidationError", 400);
+    }
+    const projectId =
+      typeof context.projectId === "string" && context.projectId.trim().length
+        ? context.projectId.trim()
+        : undefined;
+    const workspaceId =
+      typeof context.workspaceId === "string" &&
+      context.workspaceId.trim().length
+        ? context.workspaceId.trim()
+        : undefined;
+    if (projectId && workspaceId) {
+      throw new HarnessError(
+        "A session is scoped to a project, a workspace, or nothing; it cannot have both",
+        "ValidationError",
+        400
+      );
+    }
+    if (projectId) await this.projects().get(projectId, ...args);
+    if (workspaceId) {
+      const workspace = await this.workspaces().get(workspaceId, ...args);
+      if (!workspace) {
+        throw new HarnessError(
+          `Workspace "${workspaceId}" was not found`,
+          "NotFoundError",
+          404
+        );
+      }
+    }
+    return {
+      ...(projectId ? { projectId } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
+    };
+  }
+
+  /**
    * @description Create a durable session
+   * @summary Validates the optional project/workspace scope, resolves the
+   * requested or active default model and provider through the LLM selector,
+   * persists them on the session, and best-effort attaches a workspace-scoped
+   * session to its workspace.
    * @param {CreateSessionBody} input - optional session attributes.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<Session>} the persisted session.
+   * @throws {Error} when both scopes are supplied or a scope target does not exist.
    * @method
    * @memberOf SessionsApiService
    */
@@ -80,19 +215,201 @@ export class SessionsApiService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<Session> {
     const { log } = (await this.logCtx(args, "create", true)).for(this.create);
-    const model =
-      input.model && input.model.length > 0
-        ? input.model
-        : this.defaultModel();
+    const context = await this.resolveContext(
+      {
+        projectId: input.projectId,
+        workspaceId: input.workspaceId,
+      },
+      ...args
+    );
+    const resolved = this.llm.resolveSelection({
+      ...(input.provider ? { provider: input.provider } : {}),
+      ...(input.model ? { model: input.model } : {}),
+    });
+    const model = input.model && input.model.length > 0 ? input.model : resolved.model;
+    const provider =
+      input.provider && input.provider.length > 0
+        ? input.provider
+        : resolved.provider;
     const session = await this.sessions.createSession(
       {
         ...input,
         model,
+        provider,
+        ...context,
       },
       ...args
     );
+    if (session.workspaceId) {
+      try {
+        await this.workspaces().attachSession(
+          session.workspaceId,
+          session.sessionId,
+          ...args
+        );
+      } catch (error: unknown) {
+        log.warn(
+          `Session "${session.sessionId}" was created but could not be attached to workspace "${session.workspaceId}"`,
+          error
+        );
+      }
+    }
     log.info(`Created harness session "${session.sessionId}"`);
     return session;
+  }
+
+  /**
+   * @description Read the persisted context of one session
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionContextView>} the scope discriminant and ids.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   */
+  async getContext(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionContextView> {
+    const session = await this.get(sessionId, ...args);
+    return this.contextView(session);
+  }
+
+  /**
+   * @description Replace the project/workspace context of one session
+   * @summary Applies supplied context fields to the current context, validates
+   * the resulting scope, persists it with cleared fields removed, and
+   * best-effort attaches the session to a workspace scope. Switch scope kinds by
+   * clearing the previous field in the same request.
+   * @param {string} sessionId - the session to update.
+   * @param {SetSessionContextBody} body - the fields to set; null/empty clears.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionContextView>} the persisted context.
+   * @throws {HarnessError} when neither field is supplied or the scope is invalid.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   */
+  async setContext(
+    sessionId: string,
+    body: SetSessionContextBody,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionContextView> {
+    const current = await this.get(sessionId, ...args);
+    if (!body || typeof body !== "object") {
+      throw new HarnessError("A session context is required", "ValidationError", 400);
+    }
+    const hasProject = Object.prototype.hasOwnProperty.call(body, "projectId");
+    const hasWorkspace = Object.prototype.hasOwnProperty.call(body, "workspaceId");
+    if (!hasProject && !hasWorkspace) {
+      throw new HarnessError(
+        "Pass projectId or workspaceId to change the session context",
+        "ValidationError",
+        400
+      );
+    }
+    const requested: SetSessionContextBody = {
+      projectId: hasProject ? body.projectId : current.projectId,
+      workspaceId: hasWorkspace ? body.workspaceId : current.workspaceId,
+    };
+    const context = await this.resolveContext(requested, ...args);
+    const updated = await this.sessions.updateSession(
+      sessionId,
+      {
+        projectId: context.projectId ?? "",
+        workspaceId: context.workspaceId ?? "",
+      },
+      ...args
+    );
+    if (updated.workspaceId) {
+      try {
+        await this.workspaces().attachSession(
+          updated.workspaceId,
+          updated.sessionId,
+          ...args
+        );
+      } catch {
+        // the context write is the source of truth; attachment is best effort
+      }
+    }
+    return this.contextView(updated);
+  }
+
+  /**
+   * @description Persist session-specific settings
+   * @summary Stores an object settings map, or clears the stored settings when
+   * `settings` is `null` or `undefined`; arrays and non-object values are
+   * rejected.
+   * @param {string} sessionId - the session to update.
+   * @param {(Record<string, any>|null|undefined)} settings - the settings to
+   * store, or `null`/`undefined` to clear.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<Session>} the updated session.
+   * @throws {HarnessError} when `settings` is an array or non-object value.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   */
+  async setSettings(
+    sessionId: string,
+    settings: Record<string, any> | null | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    if (
+      settings !== undefined &&
+      settings !== null &&
+      (typeof settings !== "object" || Array.isArray(settings))
+    ) {
+      throw new HarnessError(
+        "Session settings must be an object",
+        "ValidationError",
+        400
+      );
+    }
+    return this.sessions.updateSession(
+      sessionId,
+      { settings: (settings ?? null) as Record<string, any> | null },
+      ...args
+    );
+  }
+
+  /**
+   * @description Read the server-side graph-involvement signal of a session
+   * @param {string} sessionId - the session to inspect.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionGraphSignal>} the signal used to gate the graph panel.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   */
+  async graphSignal(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionGraphSignal> {
+    await this.get(sessionId, ...args);
+    return this.graphSignalService.inspect(sessionId, ...args);
+  }
+
+  /**
+   * @description Project a persisted session row into its context view.
+   * @summary Returns the scope discriminant and only the matching id; a row
+   * with neither context field yields `scope: "none"`.
+   * @param {Session} session - persisted session row.
+   * @returns {SessionContextView} the typed context view.
+   * @private
+   */
+  private contextView(session: Session): SessionContextView {
+    if (session.projectId) {
+      return {
+        sessionId: session.sessionId,
+        scope: "project",
+        projectId: session.projectId,
+      };
+    }
+    if (session.workspaceId) {
+      return {
+        sessionId: session.sessionId,
+        scope: "workspace",
+        workspaceId: session.workspaceId,
+      };
+    }
+    return { sessionId: session.sessionId, scope: "none" };
   }
 
   /**
@@ -133,6 +450,27 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Read one session together with its graph-involvement signal
+   * @summary The dedicated `GET /sessions/:id/graph` route exposes the signal
+   * for polling clients; this combined view lets a client decide whether to
+   * render the graph panel from the normal session read.
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<Session>} the session; the result carries an added `graph`
+   * signal property.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   */
+  async getWithGraph(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session & { graph: SessionGraphSignal }> {
+    const session = await this.get(sessionId, ...args);
+    const graph = await this.graphSignalService.inspect(sessionId, ...args);
+    return Object.assign(new Session(session), { graph });
+  }
+
+  /**
    * @description Read the durable events of a session
    * @param {string} sessionId - the session to read.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
@@ -153,9 +491,11 @@ export class SessionsApiService extends Service {
   /**
    * @description Enqueue a user message and start an agent turn
    * @summary The message is committed by the agent loop (as `user/message`), so
-   * this method only validates and schedules. Turns run one at a time per
-   * session; failures are logged and recorded instead of escaping the HTTP
-   * request.
+   * this method only validates and schedules. Before queuing, the session's
+   * persisted provider/model routing hint is resolved through the LLM selector
+   * and updated when stale, so a restarted session uses the active default.
+   * Turns run one at a time per session; failures are logged and recorded
+   * instead of escaping the HTTP request.
    * @param {string} sessionId - the target session.
    * @param {string} content - the user input.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
@@ -182,15 +522,36 @@ export class SessionsApiService extends Service {
       );
     }
     const session = await this.sessions.getSession(sessionId, ...args);
-    const model =
-      session.model && session.model.length > 0
-        ? session.model
-        : this.defaultModel();
+    const resolved = this.llm.resolveSelection({
+      ...(session.provider ? { provider: session.provider } : {}),
+      ...(session.model ? { model: session.model } : {}),
+    });
+    const selection = {
+      provider: resolved.provider,
+      model:
+        session.model && session.model.length > 0
+          ? session.model
+          : resolved.model,
+    };
+    if (
+      selection.provider !== session.provider ||
+      selection.model !== session.model
+    ) {
+      try {
+        await this.sessions.updateSession(
+          sessionId,
+          { provider: selection.provider, model: selection.model },
+          ...args
+        );
+      } catch {
+        // a stale routing hint must not fail the turn
+      }
+    }
     this.failures.delete(sessionId);
     const previous = this.queues.get(sessionId) ?? Promise.resolve();
     const turn = previous.then(
-      () => this.runTurn(sessionId, content, model, log, ctx),
-      () => this.runTurn(sessionId, content, model, log, ctx)
+      () => this.runTurn(sessionId, content, selection, log, ctx),
+      () => this.runTurn(sessionId, content, selection, log, ctx)
     );
     const tail = turn.then(
       () => undefined,
@@ -228,10 +589,6 @@ export class SessionsApiService extends Service {
     return this.failures.get(sessionId);
   }
 
-  private defaultModel(): string | undefined {
-    return this.llm.ready ? this.llm.modelName : undefined;
-  }
-
   /**
    * @description Run one queued agent turn with a cancellable signal
    * @summary Registers a per-turn `AbortController` with the session log so a
@@ -240,7 +597,7 @@ export class SessionsApiService extends Service {
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
-   * @param {string | undefined} model - the selected model, when resolved.
+   * @param {Object} selection - the resolved `{provider, model}` selection.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
    * @return {Promise<void>} resolves when the turn settles.
@@ -250,7 +607,7 @@ export class SessionsApiService extends Service {
   private async runTurn(
     sessionId: string,
     content: string,
-    model: string | undefined,
+    selection: { provider: string; model: string },
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
   ): Promise<void> {
@@ -262,7 +619,10 @@ export class SessionsApiService extends Service {
       await this.agents.runTurn(
         sessionId,
         content,
-        { ...(model ? { model } : {}), signal: controller.signal },
+        {
+          model: { provider: selection.provider, model: selection.model },
+          signal: controller.signal,
+        },
         ...(ctx ? [ctx as any] : [])
       );
     } catch (error) {

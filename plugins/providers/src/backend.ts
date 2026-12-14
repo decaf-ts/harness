@@ -49,6 +49,7 @@ export async function registerProvidersBackend(
       llm: backend.llm,
       ...(backend.bus ? { bus: backend.bus } : {}),
       ...(backend.sessions ? { sessions: backend.sessions } : {}),
+      ...(backend.secrets ? { secrets: backend.secrets } : {}),
       ...(typeof backend.registerLlmProvider === "function"
         ? { registerLlmProvider: backend.registerLlmProvider.bind(backend) }
         : {}),

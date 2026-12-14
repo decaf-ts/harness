@@ -126,6 +126,28 @@ The `harness.tools` subgroup defaults:
 
 The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
 
+### Provider credential environment
+
+These environment variables configure the encrypted provider-credential store
+and its operator escapes; they are read directly by the credentials layer rather
+than through `Environment.accumulate`.
+
+| Variable | Purpose |
+|:--|:--|
+| `HARNESS__SECRETS__KEY_SECRET` | Master key for encrypted provider credentials; must be at least 16 characters. When unset, the harness uses (or generates) the key file below |
+| `HARNESS__SECRETS__KEY_SECRET_FILE` | Override the generated master-key file path (default `${HARNESS__HOME:-~/.decaf-harness}/provider-secrets.key`) |
+| `HARNESS__SECRETS__KEY_ID` | Key identifier passed to the underlying `ModelSecretService` (default `harness-provider`) |
+| `HARNESS__PROVIDERS__ENV_CREDENTIALS` | Comma-separated allowlist of environment-variable names the credential resolver may fall back to when the encrypted store has no entry. Empty by default: unlisted environment keys are never read for provider credentials |
+| `HARNESS__PROVIDERS__ALLOWED_HOSTS` | Comma-separated dev-host allowlist for provider connection tests (for example a local test endpoint); provider requests cannot widen it |
+
+The generated key file is a fresh 32-byte key created with `O_CREAT | O_EXCL |
+O_NOFOLLOW` at mode `0600` inside a real, user-owned `0700` directory. An
+existing key file that is a symlink, not a regular file, not owned by the current
+user, or group/other-readable (for example `0644`) is refused instead of used,
+and a generated key is never silently replaced. Secret values are never logged
+or returned: API responses, views, and persisted provider rows carry only a
+`${credential:...}` reference (plus `hasCredential` where applicable).
+
 Example — run against the deterministic mock provider on RAM persistence:
 
 ```bash
@@ -167,15 +189,47 @@ Boot order, exactly as implemented in `bootstrap.ts`:
 
 One server per process: decaf's persistence boot is process-wide, so a second bootstrap in the same process reuses the first adapter. `server.close()` unwinds plugin and bundle effects and shuts the app down.
 
+### First run, persistence, and reset
+
+A fresh persistence root starts empty: there are no prepopulated projects,
+workspaces, or sessions. Projects, workspaces, sessions (including scope and
+settings), provider configuration and defaults, and encrypted provider
+credentials persist under the configured `persistence.root`
+(`PERSISTENCE__ROOT`, default `./.harness/data`) and reload after a restart. A
+normal boot never deletes `./.harness/data` or any existing user data.
+
+To explicitly wipe the persistence root before boot, pass `--reset-data` (alias
+`--clean-data`) through the bootstrap `commandLine` or set `resetData: true`:
+
+```js
+await startHarnessServer({ commandLine: ["--reset-data"] });
+// or: await startHarnessServer({ resetData: true });
+```
+
+Only the explicit flag or option resets: `HARNESS__RESET_DATA` alone never
+triggers a reset. The CLI `serve`/`web` commands do not expose a reset flag; use
+the bootstrap option or `commandLine` above. The reset is skipped for the RAM
+adapter. Before deleting anything, the target is resolved through `realpath`
+(using the nearest existing ancestor for a path that does not exist yet) and
+validated against symlink-free allowed roots derived from `HARNESS__HOME`
+(default `~/.decaf-harness`) and `<cwd>/.harness`: `/`, the home directory or
+an ancestor of it, the working directory or an ancestor of it, shallow paths,
+symlinked targets, and targets outside a valid allowed root are refused; the
+guard fails closed when no valid allowed root remains. Only the resolved target
+is removed.
+
 ## HTTP and SSE surface
 
 With the default `web` profile the server exposes:
 
 | Route | Method | Purpose |
 |:--|:--|:--|
-| `/sessions` | `POST` | Create (or return the existing) durable session |
+| `/sessions` | `POST` | Create (or return the existing) durable session; optional `title`, `model`, `provider`, `projectId`, `workspaceId`, `settings` |
 | `/sessions` | `GET` | List sessions, newest first |
-| `/sessions/:id` | `GET` | Session details |
+| `/sessions/:id` | `GET` | Session details (including persisted `provider`, `projectId`, `workspaceId`, `settings`, and the `graph` involvement signal) |
+| `/sessions/:id/context` | `GET` / `POST` | Read or replace the session's project/workspace scope (`{ projectId?, workspaceId? }`) |
+| `/sessions/:id/settings` | `POST` | Replace or clear the session's own settings (`{ settings }` or `{ settings: null }`; an empty body clears) |
+| `/sessions/:id/graph` | `GET` | Server-computed graph-involvement signal for the session |
 | `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
 | `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body); returns immediately while the turn runs in the background |
 | `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
@@ -245,6 +299,62 @@ the `/creator/*` routes exist only while the creator plugin is enabled and its
 console mounts (see [the creator plugin](#shipped-plugin-decaf-ts-harness-creator-creator-console)).
 
 Under the `base` profile the SSE routes are not mounted (404); the SSE bridge itself answers `503` (`SseDisabledError`) when used without the web surface enabled. SSE frames are `{ id, type, data }`; the server republishes the `session/*` and `agent/*` event-bus channels, and the agent turn channels (`turn/*`, `step/*`, message/tool/llm streams).
+
+### Session scope, settings, and graph involvement
+
+`POST /sessions` accepts optional `title`, `model`, `provider`, `projectId`,
+`workspaceId`, and `settings`. `projectId` and `workspaceId` are mutually
+exclusive (both in one request is `400`) and a supplied scope must already
+exist (`404` otherwise). With neither scope the session is unscoped and runs on
+the resolved default provider/model; a session created without an explicit
+`model`/`provider` records the default active at creation, and on later
+messages a stale persisted selection is refreshed to the active default.
+
+`GET /sessions/:id/context` returns `{ sessionId, scope, projectId?,
+workspaceId? }` where `scope` is `"project"`, `"workspace"`, or `"none"`.
+`POST /sessions/:id/context` applies the supplied fields to the current scope:
+pass at least one of `projectId`/`workspaceId`, `null` or an empty string clears
+that component, and switching from a project scope to a workspace scope is done
+in one request by clearing the old field and setting the new one. Supplying
+both a non-empty project id and workspace id is `400`; missing scopes are `404`.
+
+`POST /sessions/:id/settings` replaces the session's settings with `{ "settings":
+{...} }`; an empty body, omitted `settings`, or `{ "settings": null }` clears
+them. Arrays and other non-object values are `400`.
+
+```bash
+# create a session scoped to an existing project
+curl -sS -X POST http://127.0.0.1:PORT/sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Investigate build","projectId":"PROJECT_ID"}'
+
+# switch it to an existing workspace in one request
+curl -sS -X POST http://127.0.0.1:PORT/sessions/SESSION_ID/context \
+  -H 'Content-Type: application/json' \
+  -d '{"projectId":null,"workspaceId":"WORKSPACE_ID"}'
+
+# set (or clear) session-specific settings
+curl -sS -X POST http://127.0.0.1:PORT/sessions/SESSION_ID/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"settings":{"temperature":0.2}}'
+curl -sS -X POST http://127.0.0.1:PORT/sessions/SESSION_ID/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"settings":null}'
+
+# inspect graph involvement
+curl -sS http://127.0.0.1:PORT/sessions/SESSION_ID/graph
+```
+
+The graph signal is computed read-only from the append-only session log and
+board tasks, and is also included as `graph` on `GET /sessions/:id`:
+`{ sessionId, involved, workflows, agentTeams, tasks, reasons, taskIds,
+workflowIds, teamIds }`. `workflows` turns on for workflow tool calls/events or
+tasks naming a workflow, `agentTeams` for agent-team tool calls/events, and
+`tasks` for board tasks whose `sessionId` names this session; `reasons` reports
+causes such as `tool:team_create`, `event:workflow/run`, or `task:session`, and
+the id arrays identify what caused it. A normal conversation reports
+`involved: false`; the client hides the graph panel and graph inspector tab
+unless `involved` is true.
 
 ### Board intake and project scoping
 
@@ -548,7 +658,7 @@ export const bundles = [bundle];
 
 - `effect(disposer)` — collect a reversible effect; disabling the bundle unwinds them in reverse order;
 - `registerModel(model)` — register a persisted model with the active adapter so the server generates its REST routes (models must register before the Nest module is built);
-- the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`;
+- the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`, and `secrets` (the encrypted provider-credential store, `ProviderSecretStoreLike`, exposed when the manifest declares the `services` capability and used to store, rotate, test existence of, and delete provider API keys);
 - optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates, and `registerController(controller)` mounts a plugin Nest controller before the Nest module is built.
 
 Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`); tool, prompt, and event effects apply or unwind immediately, while model routes exist only for models registered before boot.
@@ -1323,16 +1433,123 @@ and a `settings` field list. Secret-typed settings never carry a default or
 placeholder; store a secret as a `credential:` reference (resolved by the
 credentials layer), never as a plain setting value.
 
+### Onboarding a custom provider (`pdm.ai` example)
+
+The `providers` plugin mounts the `/providers` REST surface (only while the
+plugin is enabled) and the Providers screen. User-managed provider ids are
+2–63 characters long, start with a lowercase letter, contain only lowercase
+letters, digits, dots, hyphens, or underscores, and are lowercased — dots are
+allowed, so `pdm.ai` is valid; the built-in ids (`deepseek`, `openai`, `mock`,
+or any already-registered id) cannot be user-managed. A `baseUrl` must be an
+`https://` origin with no embedded credentials, query string, or fragment.
+
+Worked example — onboard `pdm.ai` against its OpenAI-compatible router at
+`https://router.ai.pdmfc.com/v1`. Use a model id exposed by that router for
+`MODEL_ID_FROM_PDM_AI` and your own key for `REPLACE_WITH_PDM_AI_API_KEY`;
+never commit or paste a real key into docs or logs:
+
+```bash
+export HARNESS__SECRETS__KEY_SECRET="$(openssl rand -base64 32)" # or accept the generated key file
+export HARNESS__LLM__PROVIDER=mock # deterministic boot provider; pdm.ai becomes the persisted default below
+PLUGINS__ENABLED__0=@decaf-ts/harness-providers \
+  node bin/harness.cjs web
+
+curl -sS -X POST http://127.0.0.1:PORT/providers \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "id": "pdm.ai",
+    "label": "pdm.ai",
+    "baseUrl": "https://router.ai.pdmfc.com/v1",
+    "models": ["MODEL_ID_FROM_PDM_AI"],
+    "defaultModel": "MODEL_ID_FROM_PDM_AI",
+    "apiKey": "REPLACE_WITH_PDM_AI_API_KEY"
+  }'
+
+curl -sS -X PUT http://127.0.0.1:PORT/providers/default \
+  -H 'Content-Type: application/json' \
+  -d '{"provider":"pdm.ai","model":"MODEL_ID_FROM_PDM_AI"}'
+
+curl -sS -X POST http://127.0.0.1:PORT/providers/pdm.ai/test
+```
+
+The provider response persists only a reference and a credential-state flag,
+for example `"credentialRef": "${credential:HARNESS_PROVIDER_70646D2E6169_API_KEY}"`
+and `"hasCredential": true` — never the submitted key. The reserved secret name
+is `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY`: the middle
+segment is the provider id's UTF-8 bytes as uppercase hex, with no punctuation
+normalization (dots, hyphens, and underscores stay distinct), so `pdm.ai`
+derives `HARNESS_PROVIDER_70646D2E6169_API_KEY`. A `credentialName` supplied
+with raw key material must equal that derived name; a caller cannot rename or
+claim another provider's secret, and raw key material is rejected as a name.
+Provider-owned bindings are also checked on every resolution, so another
+provider cannot borrow the namespace.
+
+Credential handling through the write paths (`POST /providers`,
+`PUT /providers/:id`, `PUT /providers/:id/settings`):
+
+- Raw `apiKey` is accepted on write only; it is encrypted via the harness
+  secret store through `BundleContext.secrets` and stored under the provider's
+  reserved name, with an organization credential binding owned by that
+  provider. A non-empty `apiKey` on update rotates the stored secret; a
+  rejected patch leaves the existing row, secret, and binding unchanged.
+- Supplying both `apiKey` and `credentialRef` is rejected (`400`). An `apiKey`
+  containing a `${credential:NAME}` or `secretRef:NAME` token is treated as a
+  reference and bound instead of stored as key material. A supplied
+  `credentialRef` must resolve to a scoped binding owned by this provider or to
+  a name in `HARNESS__PROVIDERS__ENV_CREDENTIALS`, or it fails closed.
+- `PUT /providers/:id/settings` takes `{ "values": { ... } }` (optionally
+  `model`/`defaultModel`, `label`, `baseUrl`, `models`, `enabled`, then
+  `apiKey`). An empty `apiKey` clears the credential; on `PUT /providers/:id`,
+  `credentialRef: null` or `""` also clears it. Clearing deletes the
+  provider-owned secret and binding after the update succeeds.
+- `DELETE /providers/:id` removes the row, secret, and binding, clears a
+  persisted default that pointed at the provider, and returns
+  `{ deleted: true, providerId, sessionsPinned }`; sessions pinned to the
+  removed provider are reported, not silently reassigned. Disabling a provider
+  (`enabled: false`) or disabling the plugin keeps the persisted row and
+  credential.
+- `PUT /providers/default` validates `{ provider, model? }` against the
+  registered catalog, persists the selection, and replays it on boot; new
+  sessions without an explicit `model`/`provider` use the resolved default.
+  Disabling a provider or dropping its selected model clears an invalid
+  persisted default.
+- `POST /providers/:id/test` calls only the stored base URL plus `/models`
+  (https only, no redirects, 8 s timeout) through the central egress policy,
+  which blocks private, loopback, link-local, and metadata targets unless the
+  host is operator-allowlisted in `HARNESS__PROVIDERS__ALLOWED_HOSTS`. The
+  result reports `{ ok, providerId, url, status?, latencyMs, models?, reason?,
+  timedOut? }` and never returns the key or the raw provider body.
+
+| Route | Method | Purpose |
+|:--|:--|:--|
+| `/providers` | `GET` / `POST` | List persisted custom providers / add one (with optional `apiKey`, `credentialRef`, or `credentialName`) |
+| `/providers/default` | `GET` / `PUT` | Read / set the persisted default provider and model (`{ provider, model? }`) |
+| `/providers/:id` | `GET` / `PUT` / `DELETE` | Read, partially update, or remove one custom provider |
+| `/providers/:id/settings` | `PUT` | Settings-form save (`{ values: {...} }`); empty `apiKey` clears the credential |
+| `/providers/:id/test` | `POST` | Run the SSRF-guarded, secret-safe connection test |
+
+`GET /ai/providers` remains the combined built-in plus custom provider catalog
+read model. Generated `/secrets` CRUD and statement routes are suppressed by
+default (`controllerExposure.Secret = false` in `src/server/module.ts`), so
+stored API keys are not exposed through generic model routes; manage them
+through the routes above and credential bindings, which return reference tokens
+only.
+
 ### Per-request LLM credentials
 
 A provider can take its key from the scoped credential-binding hierarchy instead
 of one fixed secret. Configure the provider key as a `${credential:KEY}`
 reference, for example `HARNESS__LLM__API_KEY=${credential:OPENAI_API_KEY}`, and
-store the actual value where the secret store can read it: the bundled
-environment store reads the name from `process.env`, so `${credential:OPENAI_API_KEY}`
-reads `OPENAI_API_KEY`. The binding's `secretRef` is a reference token
-(`secretRef:NAME` or `${credential:NAME}`), never the secret itself; every view
-and response echoes the token only.
+store the actual value where the secret store can read it. Resolution tries the
+encrypted provider secret store first; only a not-found result falls back to
+`process.env`, and only when the name is listed in
+`HARNESS__PROVIDERS__ENV_CREDENTIALS` (comma-separated). Any other store error
+is re-thrown unchanged, and a missing name that is not allowlisted fails closed
+with a `ConfigurationError` instead of reading the environment. To keep an
+operator-managed environment key working, list it explicitly, for example
+`HARNESS__PROVIDERS__ENV_CREDENTIALS=OPENAI_API_KEY`. The binding's `secretRef`
+is a reference token (`secretRef:NAME` or `${credential:NAME}`), never the
+secret itself; every view and response echoes the token only.
 
 At boot the reference is resolved once against the default organization
 (`DEFAULT_ORGANIZATION_ID`, `organization`). If no binding or secret exists yet

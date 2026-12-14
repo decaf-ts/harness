@@ -77,8 +77,20 @@ export interface ProviderSettingsView {
 
 /**
  * @description Request to add or replace a custom provider
- * @summary `credentialRef`, when supplied, must be a reference token. Raw key
- * material is rejected: secrets belong to the scoped credentials surface.
+ * @summary `credentialRef`, when supplied, must be a reference token that
+ * resolves to a scoped credential binding for this provider or to an
+ * operator-allowlisted environment name; an unbound reference fails closed. A
+ * raw `apiKey` is accepted on write only and is stored encrypted by the
+ * harness; the provider row keeps just the resulting reference, never the key.
+ * An `apiKey` carrying a `${credential:NAME}` or `secretRef:NAME` token is
+ * treated as that credential reference and bound instead of being stored as
+ * raw key material. Supplying both `apiKey` and `credentialRef` is rejected.
+ * `credentialName` applies only when `apiKey` is raw key material and is
+ * reserved to the provider's derived
+ * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` secret name
+ * (lossless uppercase hex of the provider id's UTF-8 bytes): a caller cannot
+ * rename or claim another provider's secret, and raw key material is rejected
+ * as a name.
  * @interface ProviderWriteRequest
  * @category Providers
  */
@@ -91,10 +103,73 @@ export interface ProviderWriteRequest {
   enabled?: boolean;
   order?: number;
   credentialRef?: string;
+  /**
+   * Raw API key accepted only on write; stored encrypted, never returned. A
+   * `${credential:NAME}` or `secretRef:NAME` token is treated as a credential
+   * reference and bound instead of being stored as key material.
+   */
+  apiKey?: string;
+  /**
+   * Secret name for raw {@link apiKey} material, reserved to the provider's
+   * derived `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name
+   * (lossless uppercase hex of the provider id's UTF-8 bytes); any other name
+   * (including raw key material) is rejected. Ignored when `apiKey` is a
+   * credential token.
+   */
+  credentialName?: string;
+}
+
+/**
+ * @description Structural encrypted credential store supplied by the harness
+ * @summary The providers plugin persists a raw API key through this seam and
+ * receives only a secret name back, never the value.
+ * @interface ProviderSecretStoreLike
+ * @category Providers
+ */
+export interface ProviderSecretStoreLike {
+  /**
+   * Store or replace a named secret.
+   * @param {string} name - the secret name.
+   * @param {string} value - the secret value.
+   * @returns {Promise<void>} resolves once the value is persisted.
+   */
+  store(name: string, value: string): Promise<void>;
+  /**
+   * Retrieve a named secret.
+   * @param {string} name - the secret name.
+   * @returns {Promise<string>} the stored value.
+   */
+  retrieve(name: string): Promise<string>;
+  /**
+   * Report whether a named secret exists.
+   * @param {string} name - the secret name.
+   * @returns {Promise<boolean>} true when the secret exists.
+   */
+  exists(name: string): Promise<boolean>;
+  /**
+   * Delete a named secret.
+   * @param {string} name - the secret name.
+   * @returns {Promise<void>} resolves when the secret is gone or was absent.
+   */
+  delete(name: string): Promise<void>;
 }
 
 /**
  * @description Partial update request for a custom provider
+ * @summary Only the supplied fields change. A supplied `credentialRef` must
+ * resolve to a scoped credential binding for this provider or to an
+ * operator-allowlisted environment name; an unbound reference fails closed.
+ * An `apiKey` carrying a `${credential:NAME}` or `secretRef:NAME` token is
+ * treated as that credential reference and bound; any other non-empty value is
+ * stored encrypted as raw key material. Supplying both `apiKey` and
+ * `credentialRef` is rejected. Credential validation runs before the row is
+ * persisted, so a rejected reference leaves the stored credential unchanged.
+ * `credentialName` applies only when `apiKey` is raw key material and is
+ * reserved to the provider's derived
+ * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` secret name
+ * (lossless uppercase hex of the provider id's UTF-8 bytes): a caller cannot
+ * rename or claim another provider's secret, and raw key material is rejected
+ * as a name.
  * @interface ProviderUpdateRequest
  * @category Providers
  */
@@ -106,12 +181,35 @@ export interface ProviderUpdateRequest {
   enabled?: boolean;
   order?: number;
   credentialRef?: string;
+  /**
+   * Raw API key accepted only on write; stored encrypted, never returned. A
+   * `${credential:NAME}` or `secretRef:NAME` token is treated as a credential
+   * reference and bound instead of being stored as key material.
+   */
+  apiKey?: string;
+  /**
+   * Secret name for raw {@link apiKey} material, reserved to the provider's
+   * derived `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name
+   * (lossless uppercase hex of the provider id's UTF-8 bytes); any other name
+   * (including raw key material) is rejected. Ignored when `apiKey` is a
+   * credential token.
+   */
+  credentialName?: string;
 }
 
 /**
  * @description Settings-form save payload emitted by the providers page
- * @summary `values` is the raw field map; the backend maps `apiKey` to a
- * credential reference only when it already is one and rejects raw keys.
+ * @summary `values` is the raw field map; a `credential:NAME` token is stored
+ * as the reference, while a raw `apiKey` is provisioned into the encrypted
+ * secret store and only its generated reference is persisted. An empty or
+ * omitted `apiKey` clears the credential. A supplied `credentialRef` must
+ * resolve to a scoped binding for this provider or an allowlisted environment
+ * name, or it fails closed. A `credentialName` applies only to raw key
+ * material and is reserved to the provider's derived
+ * `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` secret name
+ * (lossless uppercase hex of the provider id's UTF-8 bytes); a caller cannot
+ * rename or claim another provider's secret, and raw key material is rejected
+ * as a name.
  * @interface ProviderSettingsSave
  * @category Providers
  */
@@ -288,6 +386,8 @@ export interface ProvidersBundleContext extends HarnessBundleContext {
   readonly bus?: EventBusLike;
   readonly llm?: LlmSelectorLike;
   readonly sessions?: SessionLogLike;
+  /** Encrypted secret store used to provision raw provider credentials. */
+  readonly secrets?: ProviderSecretStoreLike;
   readonly registerPage?: (contribution: PluginContributionLike) => () => void;
   registerModel?(model: unknown): () => void;
   registerController?(controller: unknown): () => void;
