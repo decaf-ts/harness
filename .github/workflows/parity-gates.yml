@@ -92,10 +92,86 @@ jobs:
       - name: Build Angular client
         working-directory: ${{ env.HARNESS_DIR }}/src/client
         run: |
+          # Angular 21.2.x (@angular/build esbuild) leaks esbuild service refs
+          # when sibling components share an identical inline stylesheet: the
+          # stylesheet cache is not atomic, so concurrent bundling creates
+          # contexts that are never disposed and the esbuild service child keeps
+          # the CLI process alive forever *after* the bundle is written. The
+          # build itself succeeds; only the process exit hangs.
+          #
+          # Run the build, wait for Angular's own terminal status line, then
+          # reap just the leaked esbuild service inside this build's process
+          # tree so the CLI can drain and exit with its real status. We never
+          # override the exit code or force success: a genuine failure reports
+          # `Application bundle generation failed`, exits non-zero, and leaves
+          # no bundle, and the artifact assertion below fails the step.
+          set +e
+          set -u
+
           if [ -x ../../for-angular/node_modules/.bin/ng ]; then
-            NODE_PATH=../../for-angular/node_modules ../../for-angular/node_modules/.bin/ng build --configuration development
+            export NODE_PATH=../../for-angular/node_modules
+            NG=(../../for-angular/node_modules/.bin/ng)
           else
-            npx ng build --configuration development
+            NG=(npx ng)
+          fi
+
+          LOG="$(mktemp)"
+          "${NG[@]}" build --configuration development >"$LOG" 2>&1 &
+          NG_PID=$!
+
+          descendants() {
+            local parent="$1" child
+            for child in $(pgrep -P "$parent" 2>/dev/null); do
+              echo "$child"
+              descendants "$child"
+            done
+          }
+
+          # Wait for the build to reach a terminal state (success, failure, or
+          # the CLI exiting on its own if a future Angular closes the service).
+          terminal=""
+          for _ in $(seq 1 600); do
+            if grep -q 'Application bundle generation complete' "$LOG" 2>/dev/null; then
+              terminal=complete; break
+            fi
+            if grep -q 'Application bundle generation failed' "$LOG" 2>/dev/null; then
+              terminal=failed; break
+            fi
+            if ! kill -0 "$NG_PID" 2>/dev/null; then
+              terminal=exited; break
+            fi
+            sleep 1
+          done
+
+          # Reap only esbuild service processes spawned by this build.
+          for pid in $(descendants "$NG_PID"); do
+            if tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'esbuild --service'; then
+              kill -TERM "$pid" 2>/dev/null || true
+            fi
+          done
+
+          # Give the CLI a bounded window to observe the service exit and drain.
+          for _ in $(seq 1 60); do
+            kill -0 "$NG_PID" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$NG_PID" 2>/dev/null; then
+            echo "::error::ng build did not exit after the bundle was produced (terminal=${terminal:-none})"
+            for pid in $(descendants "$NG_PID"); do kill -KILL "$pid" 2>/dev/null || true; done
+            kill -KILL "$NG_PID" 2>/dev/null || true
+            wait "$NG_PID" 2>/dev/null || true
+            cat "$LOG"
+            exit 1
+          fi
+          wait "$NG_PID"; rc=$?
+
+          cat "$LOG"
+          if [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+          if [ ! -f ../../dist/client/browser/main.js ]; then
+            echo "::error::Angular client build produced no dist/client/browser/main.js (terminal=${terminal:-none})"
+            exit 1
           fi
 
       - name: Transcript parity (per plugin, with negative proof)
