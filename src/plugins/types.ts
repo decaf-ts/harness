@@ -192,6 +192,19 @@ export interface HarnessPluginPackageManifest {
 }
 
 /**
+ * @description How a plugin package was loaded
+ * @summary `source` means the plugin's own compiled package folder was loaded
+ * in place (for example a built `plugins/<name>` folder in a checkout).
+ * `npm` means it was loaded from an npm-installed module tree: a
+ * `node_modules` directory or the configured install root. A harness
+ * "workspace" (a folder an agent can browse) is unrelated to npm workspaces;
+ * this mode only describes plugin package resolution.
+ * @typedef PluginLoadingMode
+ * @category Plugins
+ */
+export type PluginLoadingMode = "source" | "npm";
+
+/**
  * @description An installed plugin discovered on disk
  * @interface InstalledPlugin
  * @category Plugins
@@ -201,6 +214,8 @@ export interface InstalledPlugin {
   readonly version: string;
   readonly directory: string;
   readonly manifest: HarnessPluginManifest;
+  /** Whether the package was loaded in place from source or from an npm module tree. */
+  readonly loadingMode?: PluginLoadingMode;
 }
 
 /**
@@ -235,6 +250,8 @@ export interface PluginStatus {
   readonly bundles: ReadonlyArray<string>;
   readonly enabled: boolean;
   readonly trustModel: PluginTrustModel;
+  /** How the plugin package was loaded: in-place source or npm module. */
+  readonly loadingMode?: PluginLoadingMode;
   readonly error?: string;
 }
 

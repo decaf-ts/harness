@@ -24,17 +24,21 @@ import {
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-providers-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-providers-home-"));
+const dataRoot = mkdtempSync(join(tmpdir(), "harness-providers-data-"));
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 process.env.PROVIDERS_TEST_KEY = "sk-live-LEAK";
+process.env.PROVIDERS_UNLISTED_KEY = "sk-live-UNLISTED";
 
 for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
   if (/^HARNESS__PROVIDERS__ALLOWED_HOSTS$/.test(key)) delete process.env[key];
+  if (/^HARNESS__PROVIDERS__ENV_CREDENTIALS$/.test(key)) delete process.env[key];
 }
+process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "PROVIDERS_TEST_KEY";
 
 jest.setTimeout(90000);
 
@@ -69,7 +73,11 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
 
   beforeAll(async () => {
     server = await bootHarnessFromLib({
-      persistence: { adapter: "ram", alias: "saa-4399-providers-boot" },
+      persistence: {
+        adapter: "fs",
+        root: dataRoot,
+        alias: "saa-4399-providers-boot",
+      },
       port: 0,
       host: "127.0.0.1",
       patchPath: false,
@@ -83,6 +91,7 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
     await server?.close();
     await removeDir(workspaceRoot);
     await removeDir(harnessHome);
+    await removeDir(dataRoot);
   });
 
   void itReportsOnFailure(
@@ -176,11 +185,69 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
       });
       report.assertToBe(400, rawCreate.status, "raw key create is rejected");
 
-      const rawSettings = await putJson(
+      const unlistedCreate = await postJson(`${baseUrl}/providers`, {
+        ...CUSTOM_PROVIDER,
+        id: "unlisted-env-provider",
+        credentialRef: "${credential:PROVIDERS_UNLISTED_KEY}",
+      });
+      report.assertToBe(
+        400,
+        unlistedCreate.status,
+        "unlisted environment credential is rejected"
+      );
+      report.assertToBe(
+        false,
+        unlistedCreate.text.includes("sk-live-UNLISTED"),
+        "unlisted environment credential rejection does not leak the secret"
+      );
+
+      const rawSettings = await putJson<ProviderView>(
         `${baseUrl}/providers/custom-openai/settings`,
         { values: { apiKey: "sk-live-form" } }
       );
-      report.assertToBe(400, rawSettings.status, "raw key settings is rejected");
+      report.assertToBe(200, rawSettings.status, "raw apiKey settings onboarded");
+      report.assertToBe(
+        true,
+        rawSettings.body.hasCredential,
+        "onboarded settings has a credential"
+      );
+      report.assertToBe(
+        "${credential:HARNESS_PROVIDER_637573746F6D2D6F70656E6169_API_KEY}",
+        rawSettings.body.credentialRef,
+        "onboarded raw key is stored behind the reserved provider reference"
+      );
+      report.assertToBe(
+        false,
+        rawSettings.text.includes("sk-live-form"),
+        "onboarded settings response does not leak the raw key"
+      );
+
+      const afterOnboard = await request<ProviderView[]>(`${baseUrl}/providers`);
+      report.assertToBe(
+        false,
+        afterOnboard.text.includes("sk-live-form"),
+        "GET /providers does not leak the onboarded raw key"
+      );
+
+      const rawRefSettings = await putJson(
+        `${baseUrl}/providers/custom-openai/settings`,
+        { values: { credentialRef: "sk-live-form-raw" } }
+      );
+      report.assertToBe(
+        400,
+        rawRefSettings.status,
+        "raw credentialRef settings is rejected"
+      );
+
+      const unlistedSettings = await putJson(
+        `${baseUrl}/providers/custom-openai/settings`,
+        { values: { apiKey: "${credential:PROVIDERS_UNLISTED_KEY}" } }
+      );
+      report.assertToBe(
+        400,
+        unlistedSettings.status,
+        "unlisted environment credential settings is rejected"
+      );
 
       const tokenSettings = await putJson<ProviderView>(
         `${baseUrl}/providers/custom-openai/settings`,
@@ -196,6 +263,16 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
         "custom-b",
         tokenSettings.body.defaultModel,
         "settings model applied"
+      );
+      report.assertToBe(
+        "${credential:PROVIDERS_TEST_KEY}",
+        tokenSettings.body.credentialRef,
+        "allowlisted environment credential restored"
+      );
+      report.assertToBe(
+        false,
+        tokenSettings.text.includes("sk-live-LEAK"),
+        "token settings response does not leak the resolved key"
       );
 
       await submitReport(reporter, report, {

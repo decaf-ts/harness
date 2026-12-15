@@ -57,7 +57,7 @@ import {
   Service,
   type Adapter,
 } from "@decaf-ts/core";
-import { FilesystemAdapter } from "@decaf-ts/core/fs";
+import { HarnessFilesystemAdapter } from "../core/persistence/HarnessFilesystemAdapter";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import {
   DecafCoreModule,
@@ -159,6 +159,10 @@ export interface HarnessBootstrapOptions {
     watch?: boolean;
   };
   pluginRoots?: string[];
+  /** Compiled-source roots whose children are built plugin packages. */
+  pluginSourceRoots?: string[];
+  /** Plugin loading strategy: `source`, `npm`, or `auto` (default). */
+  pluginLoadingMode?: "source" | "npm" | "auto";
   pluginDirs?: string[];
   enabledPlugins?: string[];
   disabledPlugins?: string[];
@@ -210,6 +214,8 @@ export interface ResolvedHarnessBootConfig {
     watch: boolean;
   };
   pluginRoots?: string[];
+  pluginSourceRoots?: string[];
+  pluginLoadingMode: "source" | "npm" | "auto";
   enabledPlugins: string[];
   disabledPlugins: string[];
   patchPath?: string | false;
@@ -990,6 +996,18 @@ function uniqueNames(values: Array<string | undefined>): string[] {
   return out;
 }
 
+function normalizePluginLoadingMode(
+  value: unknown
+): "source" | "npm" | "auto" {
+  const mode = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (mode === "source" || mode === "npm" || mode === "auto") return mode;
+  throw commandLineError(
+    `Unknown plugin loading mode "${String(
+      value
+    )}"; expected source, npm, or auto`
+  );
+}
+
 function mergePluginNames(
   explicit: string[] | undefined,
   fromEnv: string[],
@@ -1122,6 +1140,10 @@ export function resolveHarnessBootConfig(
       watch: Boolean(watch),
     },
     pluginRoots: firstDefined(options.pluginRoots, cli.pluginRoots),
+    pluginSourceRoots: options.pluginSourceRoots,
+    pluginLoadingMode: normalizePluginLoadingMode(
+      firstDefined(options.pluginLoadingMode, env.plugins.mode, "auto")
+    ),
     enabledPlugins: mergePluginNames(
       options.enabledPlugins,
       envStringArray(env.plugins.enabled),
@@ -1463,7 +1485,8 @@ export async function bootstrapHarnessServer(
     adapterKind === "ram"
       ? { user: "harness" }
       : { user: "harness", rootDir: root, watch };
-  const AdapterClass = adapterKind === "ram" ? RamAdapter : FilesystemAdapter;
+  const AdapterClass =
+    adapterKind === "ram" ? RamAdapter : HarnessFilesystemAdapter;
   const decaf: DecafModuleOptions = {
     conf: [[AdapterClass, conf, alias]],
     alias,
@@ -1652,14 +1675,31 @@ export async function bootstrapHarnessServer(
     ]);
   const patchPath =
     config.patchPath === false ? undefined : config.patchPath;
-  const localPluginDirs =
-    options.pluginDirs === undefined
-      ? await localWorkspacePluginDirs(join(process.cwd(), "plugins"))
-      : [];
+  const loadingMode = config.pluginLoadingMode;
+  // Compiled-source plugins are the harness `plugins/*` folders: each is a
+  // built plugin package loaded in place. This is NOT the same thing as an npm
+  // workspace (the `workspaces` field in package.json) nor a harness workspace
+  // (a folder on disk an agent can browse). Loading them in place is what lets
+  // the harness run without npm-workspace symlinks.
+  const compiledPluginDirs =
+    loadingMode === "npm"
+      ? []
+      : options.pluginDirs === undefined
+        ? await compiledSourcePluginDirs(join(process.cwd(), "plugins"))
+        : [];
+  const sourceRoots =
+    loadingMode === "npm"
+      ? []
+      : unique([
+          ...envStringArray(env.plugins.sourceRoots),
+          ...(config.pluginSourceRoots ?? []),
+        ]);
   loader.initialize(
     {
       roots,
-      pluginDirs: unique([...localPluginDirs, ...(options.pluginDirs ?? [])]),
+      sourceRoots,
+      loadingMode,
+      pluginDirs: unique([...compiledPluginDirs, ...(options.pluginDirs ?? [])]),
       enabled: config.enabledPlugins,
       disabled: config.disabledPlugins,
       adapterAlias: adapter.alias,
@@ -1852,7 +1892,18 @@ function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
 }
 
-async function localWorkspacePluginDirs(root: string): Promise<string[]> {
+/**
+ * @description Discover built plugin packages to load from compiled source in place
+ * @summary Scans a folder whose children are plugin packages (the harness
+ * `plugins/*` build output) and returns the children that declare a
+ * `decaf.plugin` manifest with an already-built entrypoint. This is the
+ * compiled-source loading path and is deliberately named for plugin packages,
+ * not "workspaces": a harness workspace is a folder on disk that an agent can
+ * browse, and it has nothing to do with npm workspaces or this discovery.
+ * @param {string} root - folder containing built plugin package folders.
+ * @return {Promise<string[]>} directories that can load in place.
+ */
+async function compiledSourcePluginDirs(root: string): Promise<string[]> {
   let entries;
   try {
     entries = await readdir(root, { withFileTypes: true });

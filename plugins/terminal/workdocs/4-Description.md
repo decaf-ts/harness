@@ -24,24 +24,28 @@ consumer contract.
 
 ## Activation (allowlist-gated)
 
-The plugin is workspace-registered under `harness/plugins/*`. It activates only
-through the harness allowlist; discovery alone never activates it:
+The plugin is a `plugins/*` npm-workspace package. It activates only through the
+harness allowlist; discovery alone never activates it:
 
 ```bash
-# from harness/ — build the plugin bundle first
+# from harness/ — build the plugin first
+npm run build
 npm run build:plugins
 
-# then boot the server with the plugin allowlisted
-PLUGINS__ROOTS__0="$PWD/node_modules" \
+# then boot the web server with the plugin allowlisted
 PLUGINS__ENABLED__0=@decaf-ts/harness-terminal \
 HARNESS__GUARD=ask \
-node server.mjs
+node bin/harness.cjs web
+
+# or boot every built plugin from compiled source in place
+npm run mmpm
 ```
 
-Discovery reads the configured `plugins.roots` (`PLUGINS__ROOTS__0`, …) plus
-`process.cwd()/node_modules` and `~/.decaf-harness/plugins`; the harness
-workspace symlinks this package into its own `node_modules`, so the default
-root already finds it. Operators can also toggle the plugin live through
+The default `source` loading mode reads the built package from
+`plugins/terminal` in place; `PLUGINS__MODE=npm` loads npm-installed modules
+instead and `PLUGINS__MODE=auto` resolves to `source` when source roots are
+configured. See [plugin loading modes](../../workdocs/plugin-loading-modes.md).
+Operators can also toggle the plugin live through
 `POST /plugins/:id/enable` and `POST /plugins/:id/disable` — the tool, approval
 handler, and controller effects unwind in reverse, while model REST routes only
 exist for models registered before boot.
@@ -79,8 +83,8 @@ npm run build:plugins   # from harness/
 
 The package is an npm workspace member under `harness/plugins/*`. Its
 `package.json` declares the v2 `decaf.plugin` manifest
-(`apiVersion: 2`, `id: "terminal"`, `entry: "./dist/index.js"`); the command
-above compiles `src/` into that `dist/` entrypoint. At boot the harness
+(`apiVersion: 2`, `id: "terminal"`, `entry: "./lib/esm/index.js"`); the command
+above compiles `src/` into that ESM entrypoint. At boot the harness
 `PluginLoaderService` imports the entry, scans it for the decorated
 `terminal.settings` contribution and the `terminal` bundle, and registers them
 after the built-in profile bundles — but only when the package name is

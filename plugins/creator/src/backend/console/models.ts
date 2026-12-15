@@ -46,6 +46,9 @@ import type {
 @table("harness_creator_requests")
 @model()
 export class CreatorRequest extends Model {
+  static readonly description =
+    "Persisted creator request aggregate tracking its plan, preview, approval, and apply state.";
+
   /**
    * @description Builds a creator request model.
    * @param {ModelArg<CreatorRequest>} [data] Initial field values.
@@ -152,6 +155,9 @@ export class CreatorRequest extends Model {
 @table("harness_creator_audit")
 @model()
 export class CreatorAuditEvent extends Model {
+  static readonly description =
+    "Persisted audit event recorded for each creator request stage.";
+
   /**
    * @description Builds a creator audit event model.
    * @param {ModelArg<CreatorAuditEvent>} [data] Initial field values.

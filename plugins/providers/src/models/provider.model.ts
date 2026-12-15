@@ -22,6 +22,9 @@ import { prop } from "@decaf-ts/decoration";
 @table("harness_provider_settings")
 @model()
 export class HarnessProviderSettings extends Model {
+  static readonly description =
+    "Persisted user-managed LLM provider configuration.";
+
   constructor(data?: ModelArg<HarnessProviderSettings>) {
     super(data);
   }

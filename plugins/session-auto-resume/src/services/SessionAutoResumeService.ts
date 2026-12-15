@@ -345,7 +345,11 @@ export class SessionAutoResumeService extends Service {
       SESSION_EVENT_CHANNEL,
       "emit",
       (event: SessionEventLike) => this.handleEvent(event),
-      ...subscribeArgs
+      ...subscribeArgs,
+      {
+        description:
+          "Tracks session turn start and end events to maintain crash-recovery markers.",
+      }
     );
     try {
       this.detachTracking = deps.turnTracking.attach(

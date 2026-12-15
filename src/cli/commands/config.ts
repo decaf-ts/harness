@@ -64,7 +64,9 @@ export function configSnapshot(): ConfigSnapshot {
       style: env.logging.style,
     },
     plugins: {
+      mode: env.plugins.mode,
       roots: envStringArray(env.plugins.roots),
+      sourceRoots: envStringArray(env.plugins.sourceRoots),
       enabled: envStringArray(env.plugins.enabled),
       disabled: envStringArray(env.plugins.disabled),
       registries: envStringArray(env.plugins.registries),

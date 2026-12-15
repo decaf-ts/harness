@@ -35,19 +35,27 @@ exposed as HTTP/settings surfaces for the existing client to consume; no
 
 ## Activation (allowlist-gated)
 
-The package is workspace-registered under `harness/plugins/*`. Discovery alone
-never activates it:
+The package is a `plugins/*` npm-workspace package. Discovery alone never
+activates it:
 
 ```bash
-# from harness/ — build the plugin bundle first
+# from harness/ — build the plugin first
+npm run build
 npm run build:plugins
 
-# then boot the server with the plugin allowlisted
-PLUGINS__ROOTS__0="$PWD/node_modules" \
+# then boot the web server with the plugin allowlisted
 PLUGINS__ENABLED__0=@decaf-ts/harness-workflow \
 HARNESS__GUARD=ask \
-node server.mjs
+node bin/harness.cjs web
+
+# or boot every built plugin from compiled source in place
+npm run mmpm
 ```
+
+The default `source` loading mode reads the built package from
+`plugins/workflow` in place; `PLUGINS__MODE=npm` loads npm-installed modules
+instead and `PLUGINS__MODE=auto` resolves to `source` when source roots are
+configured. See [plugin loading modes](../../workdocs/plugin-loading-modes.md).
 
 `plugins.disabled` wins over the allowlist. Operators can toggle the plugin live
 through `POST /plugins/:id/enable` and `POST /plugins/:id/disable`; the skill
@@ -137,8 +145,8 @@ npm run build:plugins   # from harness/
 ```
 
 The package declares a v2 manifest
-`decaf.plugin = { apiVersion: 2, id: "workflow", entry: "./dist/index.js" }`;
-the loader scans `dist/index.js` for decorated contributions and the exported
+`decaf.plugin = { apiVersion: 2, id: "workflow", entry: "./lib/esm/index.js" }`;
+the loader scans `lib/esm/index.js` for decorated contributions and the exported
 `workflowBundle`, and resolves it after the built-in profile bundles, but only
 when the package name is allowlisted.
 

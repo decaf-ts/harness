@@ -62,6 +62,8 @@ export const genuiBundle: GenuiHarnessBundle = {
         ctx.prompts.section(
           {
             name: GENUI_FENCE_SECTION,
+            description:
+              "Teaches the model how and when to render reply UI with the dsh-ui fence.",
             order: GENUI_PROMPT_ORDER,
             interpolate: false,
             text:
@@ -78,6 +80,8 @@ export const genuiBundle: GenuiHarnessBundle = {
         ctx.prompts.section(
           {
             name: GENUI_REFERENCE_SECTION,
+            description:
+              "Provides the fallback GenUI component vocabulary and field quick reference.",
             order: GENUI_PROMPT_ORDER + 1,
             interpolate: false,
             text: GENUI_QUICK_REFERENCE,
@@ -118,7 +122,11 @@ export const genuiBundle: GenuiHarnessBundle = {
               );
             }
           },
-          ctx.context
+          ctx.context,
+          {
+            description:
+              "Checks finished turns for invalid dsh-ui fences and enqueues a repair turn when needed.",
+          }
         )
       );
     }

@@ -39,6 +39,9 @@ import type {
 @table("harness_audit_entries")
 @model()
 export class AuditEntry extends Model {
+  static readonly description =
+    "Persisted append-only audit entry projected from core harness events.";
+
   constructor(data?: ModelArg<AuditEntry>) {
     super(data);
   }

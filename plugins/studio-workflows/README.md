@@ -1,0 +1,69 @@
+# @decaf-ts/harness-studio-workflows
+
+Studio workflow canvas for the decaf harness. The plugin adds the page where a
+person composes, inspects, and runs mixed-block workflows, plus the block
+inspector tab.
+
+## What it does
+
+The workflow canvas is the authoring surface for the workflow engine. Blocks can
+mix agent, tool, and control steps; the canvas scrolls, adds nodes, and selects a
+block for inspection. The workflow engine, run persistence, and streaming live
+in `src/core/workflow` and the workflow capability plugin, not in this package.
+
+## What it contributes
+
+- **Workflows page** at `/studio/workflows` — the workflow canvas for composing
+  and running mixed blocks.
+- **Block inspector tab** — inspect and configure the selected workflow block
+  (`scope: ["workflow"]`).
+
+The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
+this package registers at runtime; this README covers intent and usage.
+
+## Configuration
+
+The plugin reads no environment variables. Workflow runs, roles, subagents, and
+presets are configured through the workflow capability plugin and core
+workflow services.
+
+## Enable and disable
+
+The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
+manifest. Build it, then allowlist it at boot:
+
+```bash
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-studio-workflows node bin/harness.cjs web
+```
+
+The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
+read from `plugins/studio-workflows` in place and needs no npm-workspace
+symlink. `PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the
+plugin removes the canvas and inspector tab; persisted workflow definitions and
+runs stay in core. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
+[plugin catalog](../../workdocs/plugin-catalog.md).
+
+## Prerequisites
+
+- A server boot with the core workflow engine.
+- The `@decaf-ts/harness-workflow` capability plugin for roles, subagents,
+  presets, and bundled skills used by a run.
+- The package built before boot, or an equivalent npm-installed copy.
+
+## Troubleshooting
+
+- **The canvas is missing** — the plugin is not enabled. Add its package name to
+  `PLUGINS__ENABLED__N` and reboot, or enable it from Extensions.
+- **A run fails immediately** — check the workflow capability plugin and the
+  selected provider; the canvas only authors and starts the run.
+- **Nothing scrolls or no add affordance appears** — reload after enabling the
+  plugin so the client contribution catalog is current.

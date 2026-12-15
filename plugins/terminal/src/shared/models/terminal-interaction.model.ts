@@ -87,6 +87,9 @@ export type TerminalInteractionStatus =
 @uimodel("ngx-decaf-crud-form", { class: "dsw-terminal-interaction-model" })
 @model()
 export class TerminalInteraction extends Model {
+  static readonly description =
+    "Persisted question or approval interaction pending in the terminal surface.";
+
   constructor(data?: ModelArg<TerminalInteraction>) {
     super(data);
   }

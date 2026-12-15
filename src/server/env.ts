@@ -84,7 +84,18 @@ export interface HarnessServerEnvironmentShape {
     style: boolean;
   };
   plugins: {
+    /**
+     * Plugin loading mode. `source` loads plugins from their compiled package
+     * folders in place, `npm` loads them from npm-installed modules, and
+     * `auto` derives the mode from the configured source roots. Creator mode
+     * is only available in `source` mode. A harness workspace (a folder an
+     * agent can browse) is unrelated to npm workspaces; this mode only
+     * describes how plugin packages are resolved.
+     */
+    mode: "source" | "npm" | "auto";
     roots: string[];
+    /** Compiled-source roots whose children are built plugin packages. */
+    sourceRoots: string[];
     enabled: string[];
     disabled: string[];
     registries: string[];
@@ -139,7 +150,9 @@ export const HarnessServerEnvironment =
       style: false,
     },
     plugins: {
+      mode: "auto",
       roots: [],
+      sourceRoots: [],
       enabled: [],
       disabled: [],
       registries: [],

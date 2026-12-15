@@ -451,7 +451,8 @@ export class AuditProjectionService extends Service {
     this.defaultContext = deps.context;
     const bind = (
       channel: string,
-      classify: (payload: unknown) => AuditDraft | undefined
+      classify: (payload: unknown) => AuditDraft | undefined,
+      description: string
     ) => {
       try {
         const dispose = deps.bus.register(
@@ -467,7 +468,8 @@ export class AuditProjectionService extends Service {
               });
             }
           },
-          deps.context
+          deps.context,
+          { description }
         );
         this.disposers.push(dispose);
       } catch (error: unknown) {
@@ -477,16 +479,56 @@ export class AuditProjectionService extends Service {
       }
     };
 
-    bind(SESSION_EVENT_CHANNEL, draftFromSessionEvent);
-    bind(WORKFLOW_RUN_CHANNEL, draftFromWorkflowRun);
-    bind(TEAM_TASK_CHANGE_CHANNEL, draftFromTeamTaskChange);
-    bind(PLUGIN_CATALOG_CHANNEL, draftFromPluginCatalog);
-    bind(WORKSPACE_REGISTRY_CHANNEL, draftFromWorkspaceRegistry);
-    bind(AI_FALLBACK_CHANNEL, draftFromAiFallback);
-    bind(PERMISSION_PRESET_CHANNEL, draftFromPermissionPreset);
-    bind(SKILLS_CHANGE_CHANNEL, draftFromSkillsChange);
-    bind(SYSTEM_PROMPT_CHANGE_CHANNEL, () => draftFromSystemPromptChange());
-    bind(GOAL_CHANGED_CHANNEL, draftFromGoalChanged);
+    bind(
+      SESSION_EVENT_CHANNEL,
+      draftFromSessionEvent,
+      "Projects durable session events into the append-only audit trail."
+    );
+    bind(
+      WORKFLOW_RUN_CHANNEL,
+      draftFromWorkflowRun,
+      "Projects workflow run frames into the append-only audit trail."
+    );
+    bind(
+      TEAM_TASK_CHANGE_CHANNEL,
+      draftFromTeamTaskChange,
+      "Projects team task changes into the append-only audit trail."
+    );
+    bind(
+      PLUGIN_CATALOG_CHANNEL,
+      draftFromPluginCatalog,
+      "Records plugin catalog revisions in the audit trail."
+    );
+    bind(
+      WORKSPACE_REGISTRY_CHANNEL,
+      draftFromWorkspaceRegistry,
+      "Records workspace registry changes in the audit trail."
+    );
+    bind(
+      AI_FALLBACK_CHANNEL,
+      draftFromAiFallback,
+      "Records AI provider fallback events in the audit trail."
+    );
+    bind(
+      PERMISSION_PRESET_CHANNEL,
+      draftFromPermissionPreset,
+      "Records permission preset changes in the audit trail."
+    );
+    bind(
+      SKILLS_CHANGE_CHANNEL,
+      draftFromSkillsChange,
+      "Records skill catalog changes in the audit trail."
+    );
+    bind(
+      SYSTEM_PROMPT_CHANGE_CHANNEL,
+      () => draftFromSystemPromptChange(),
+      "Records system prompt changes in the audit trail."
+    );
+    bind(
+      GOAL_CHANGED_CHANNEL,
+      draftFromGoalChanged,
+      "Records goal changes in the audit trail."
+    );
     log.info("Audit projection attached", {
       channels: this.disposers.length,
     });

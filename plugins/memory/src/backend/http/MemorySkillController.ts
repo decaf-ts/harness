@@ -26,6 +26,9 @@ function lifecycle(): MemorySkillLifecycleService {
  */
 @Controller("memory")
 export class MemorySkillController {
+  static readonly description =
+    "Serves memory-backed skill lifecycle endpoints for listing, renaming, and merging skills.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

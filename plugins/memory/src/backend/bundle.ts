@@ -183,6 +183,8 @@ export const memoryBundle: MemoryHarnessBundle = {
         ctx.prompts.section(
           {
             name: SNAPSHOT_SECTION,
+            description:
+              "Explains that memory snapshots are complete chronological projections and how to interpret them.",
             order: 140,
             interpolate: false,
             text: MEMORY_SNAPSHOT_GUIDANCE,
@@ -196,6 +198,8 @@ export const memoryBundle: MemoryHarnessBundle = {
         ctx.prompts.section(
           {
             name: ROUTING_SECTION,
+            description:
+              "Guides the model to use only memory routes and actions offered by the current Mnemon View.",
             order: 150,
             interpolate: false,
             text: MEMORY_ROUTING_GUIDANCE,
@@ -305,7 +309,11 @@ export const memoryBundle: MemoryHarnessBundle = {
           "agent/pre-step",
           "waterfall",
           handler,
-          ctx.context
+          ctx.context,
+          {
+            description:
+              "Assembles the memory snapshot and View into the agent system prompt before each step.",
+          }
         )
       );
     }

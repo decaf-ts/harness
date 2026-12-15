@@ -43,6 +43,9 @@ function eventBus(): EventBusLike {
  */
 @Controller(SESSION_AUTO_RESUME_ROUTE)
 export class SessionAutoResumeController {
+  static readonly description =
+    "Serves the auto-resume recovery view, decision, and live SSE frame endpoints.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

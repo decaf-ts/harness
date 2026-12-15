@@ -80,12 +80,14 @@ function bootCreator(
     patchPath: false,
     pluginRoots,
     // `pluginRoots` is authoritative here. The bootstrap otherwise always
-    // prepends the built workspace `plugins/*` packages via
-    // `localWorkspacePluginDirs`, which makes the real creator plugin win
-    // discovery over the synthetic CI fixture root regardless of root order.
-    // Disabling that scan keeps the fixture package (with its own synthetic
-    // encrypted payload) the single creator candidate, so the suite exercises
-    // the same decrypt -> register -> status path in a harness-only checkout.
+    // prepends the built workspace `plugins/*` packages as compiled-source
+    // candidates, which would make the real creator plugin win discovery over
+    // the synthetic CI fixture root regardless of root order. Treating only
+    // our roots as compiled-source roots keeps the fixture package (with its
+    // own synthetic encrypted payload) as the single creator candidate while
+    // running in the source loading mode creator mode requires.
+    pluginLoadingMode: "source",
+    pluginSourceRoots: pluginRoots,
     pluginDirs: [],
     enabledPlugins: [CREATOR_PLUGIN],
     ...overrides,

@@ -45,6 +45,8 @@ export interface GenuiEventBus {
 export interface GenuiPromptSection {
   /** Unique section name. */
   name: string;
+  /** Description of what this section contributes to the prompt. */
+  description?: string;
   /** Finite sort key; lower renders earlier. */
   order: number;
   /** Static text or a synchronous provider. */

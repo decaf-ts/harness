@@ -8,6 +8,26 @@ This is a standalone harness plugin (`decaf.plugin` v2, id `office`) and
 a `plugins/*` npm workspace. It is absent-safe: when it is not installed or not
 allowlisted the harness registers no office tool and boot is unchanged.
 
+## Enable
+
+Build the plugin, then allowlist it at boot. The default `source` loading mode
+auto-discovers the built package under `plugins/office` in place:
+
+```bash
+# from harness/
+npm run build
+npm --prefix plugins/office run build
+
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-office node bin/harness.cjs web
+```
+
+`PLUGINS__MODE=npm` loads npm-installed modules instead. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md).
+
 ## Tools
 
 | Tool | Purpose |
@@ -30,8 +50,8 @@ npm --prefix plugins/office run build
 ```
 
 Exit tests live in the harness `tests/**` tree. See `AGENTS.md` for the tool
-contract, the injectable `OfficeSandboxRunner` fixture interface, the
-`pluginDirs` integration recipe, and every `office.*` environment setting.
+contract, the injectable `OfficeSandboxRunner` fixture interface, and every
+`office.*` environment setting.
 
 ## License
 

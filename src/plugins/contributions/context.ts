@@ -278,8 +278,11 @@ function createPluginEventBus(
     Map<(payload: unknown) => void, PluginDisposable>
   >();
   const adapter = {
-    register: (event: string, mode: any, handler: any, ...args: any[]) =>
-      bus.register(event, mode, handler, ...args),
+    register: (event: string, mode: any, handler: any, ...args: any[]) => {
+      const forwarded = [...args];
+      if (surfaceMetadata(forwarded[forwarded.length - 1])) forwarded.pop();
+      return bus.register(event, mode, handler, ...forwarded);
+    },
     dispatch: (event: string, payload: any, ...args: any[]) => {
       assertPluginChannel(event, pluginId);
       return bus.dispatch(event, payload, ...args);
@@ -436,6 +439,36 @@ function nameOf(value: unknown, fallback: string): string {
   return text(candidate?.name) ?? text(candidate?.id) ?? fallback;
 }
 
+interface PluginSurfaceMetadata {
+  readonly description?: string;
+  readonly label?: string;
+  readonly location?: string;
+  readonly order?: number;
+}
+
+const SURFACE_METADATA_KEYS = new Set([
+  "description",
+  "label",
+  "location",
+  "order",
+]);
+
+function surfaceMetadata(value: unknown): PluginSurfaceMetadata | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  if (Object.getPrototypeOf(value) !== Object.prototype) return undefined;
+  const keys = Object.keys(value);
+  if (!keys.length) return undefined;
+  return keys.every((key) => SURFACE_METADATA_KEYS.has(key))
+    ? (value as PluginSurfaceMetadata)
+    : undefined;
+}
+
+function lastSurfaceMetadata(args: unknown[]): PluginSurfaceMetadata | undefined {
+  return args.length ? surfaceMetadata(args[args.length - 1]) : undefined;
+}
+
 function describeRegistration(
   value: unknown,
   surface: string,
@@ -555,14 +588,25 @@ export function createPluginContext(
   const bus = recordMethods(
     createPluginEventBus(base.bus, pluginId),
     {
-      register: (event: unknown, mode: unknown) => {
+      register: (
+        event: unknown,
+        mode: unknown,
+        _handler: unknown,
+        ...args: unknown[]
+      ) => {
         const id = typeof event === "string" && event ? event : "event";
+        const metadata = lastSurfaceMetadata(args);
+        const description = text(metadata?.description);
         return {
           surface: "event-handler",
           id: `${id}:${typeof mode === "string" ? mode : "emit"}`,
-          label: id,
-          location: id,
+          label: text(metadata?.label) ?? id,
+          ...(description ? { description } : {}),
+          location: text(metadata?.location) ?? id,
           type: "event-handler",
+          ...(typeof metadata?.order === "number"
+            ? { order: metadata.order }
+            : {}),
         };
       },
     },
@@ -764,17 +808,26 @@ export function createPluginContext(
           },
         }
       : {}),
-    registerService<T = unknown>(key: string, service: T): PluginDisposable {
+    registerService<T = unknown>(
+      key: string,
+      service: T,
+      metadata: PluginSurfaceMetadata = {}
+    ): PluginDisposable {
       services.set(key, service);
       const dispose = () => {
         if (services.get(key) === service) services.delete(key);
       };
+      const description = text(metadata.description);
       recordSurface({
         surface: "service",
         id: key,
-        label: key,
-        location: key,
+        label: text(metadata.label) ?? key,
+        ...(description ? { description } : {}),
+        location: text(metadata.location) ?? key,
         type: "service",
+        ...(typeof metadata.order === "number"
+          ? { order: metadata.order }
+          : {}),
       });
       return collectEffect(dispose);
     },

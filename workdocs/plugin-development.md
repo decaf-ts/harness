@@ -42,11 +42,38 @@ Version 2 is the standard manifest:
 | `dependsOn` | no | Dependency ranges. Recorded but **not** used for ordering or activation gating. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The shipped plugins under `plugins/*` are working v2 examples: the six parity
-capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`,
-`modlens`), the standalone backend-only `office` plugin, and the merged
-`creator` skill plugin. All capability plugins use `apiVersion: 2` and
-`entry: "./lib/esm/index.js"`; `creator` uses `entry: "./dist/index.js"`.
+The 26 shipped packages under `plugins/*` are working v2 examples. They split
+into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
+`memory`, `modlens`), the merged `creator` skill plugin, the backend-only
+`office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
+`workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
+`extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
+session plugins (`providers`, `rewind`, `session-auto-resume`, `sandbox-bwrap`),
+and the `dummy` acceptance demo. All use `apiVersion: 2`; the capability plugins
+point at `entry: "./lib/esm/index.js"` while `creator` builds to
+`entry: "./dist/index.js"`. For what each package adds and how to enable it, see
+the [plugin catalog](./plugin-catalog.md).
+
+## Loading modes and activation
+
+The loader is not tied to npm workspaces. `PLUGINS__MODE` selects how packages
+are resolved:
+
+- `source` imports the built package from `plugins/<name>` in place, so a plain
+  checkout works after `npm run build && npm run build:plugins`.
+- `npm` imports npm-installed modules from a configured `plugins.roots` root
+  (default `process.cwd()/node_modules`) or the install root.
+- `auto` (default) resolves to `source` when compiled-source roots or plugin
+  directories are configured, otherwise `npm`.
+
+Activation is still allowlist-only in every mode: add the package name to
+`PLUGINS__ENABLED__<n>`, and remember `plugins.disabled` wins. `npm run mmpm`
+boots every built plugin from source with a clean data directory, which is the
+fastest way to exercise the whole catalog. Creator mode is available only in
+`source` mode; in `npm` mode its bundle is skipped at boot and an explicit
+enable raises `PluginLoadError`. Read
+[plugin loading modes](./plugin-loading-modes.md) for the full matrix and the
+creator-gating rules.
 
 ## Authoring SDK
 
@@ -451,6 +478,27 @@ explicit `No description provided by the plugin.` marker instead of dropping
 them. Do **not** hand-maintain a contribution list in the package README — the
 engine renders it.
 
+The `description` is what a person reads in the Installed tab, so make it
+explain the outcome, not the identifier. Compare:
+
+```ts
+// Weak: restates the id and tells the reader nothing.
+@tool({ name: "files_search", description: "Search files." })
+
+// Strong: names the boundary, the result, and what the model never receives.
+@tool({
+  name: "files_search",
+  description:
+    "Find workspace paths by exact or regex file name, returning only path " +
+    "and kind; file content is never read or sent to the model.",
+})
+```
+
+The same rule applies to panels, pages, tools, skills, settings tabs, and
+widgets. A package README should explain the package's purpose, configuration,
+and usage; the generated catalogue supplies the exhaustive contribution list.
+Use [the plugin catalog](./plugin-catalog.md) for the cross-package view.
+
 ## Lifecycle
 
 1. **Discover.** The loader scans configured roots and reads manifests.
@@ -503,10 +551,19 @@ vm-based runner — plugins run in-process.
 - `src/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
   trust model, and testing rules.
 - `harness-plugin-sdk/src/**` — SDK source and examples.
+- [Plugin catalog](./plugin-catalog.md) — every first-party package and what it
+  adds.
+- [Plugin loading modes](./plugin-loading-modes.md) — `source`/`npm`/`auto`,
+  creator gating, and `mmpm`.
 - `plugins/terminal`, `plugins/workflow`, `plugins/files`, `plugins/gen-ui`,
-  `plugins/memory`, `plugins/modlens` — shipped parity capability plugin
-  packages.
+  `plugins/memory`, `plugins/modlens` — the parity capability packages.
 - `plugins/office` — standalone backend-only Office document tools plugin.
 - `plugins/creator` — merged creator skill plugin.
-- `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit` — the
-  extension surfaces (curated catalog, attention inbox, append-only audit).
+- `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit` — curated
+  catalog, attention inbox, and append-only audit.
+- `plugins/board*`, `plugins/projects`, `plugins/workspaces`, `plugins/cost`,
+  `plugins/runners`, `plugins/studio-*`, `plugins/evals` — extension and
+  AI-plane surfaces.
+- `plugins/providers`, `plugins/rewind`, `plugins/session-auto-resume`,
+  `plugins/sandbox-bwrap` — providers, rewind, restart recovery, and OS
+  sandboxing.

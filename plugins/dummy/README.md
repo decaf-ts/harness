@@ -21,6 +21,18 @@ the approved plugin standard:
 and id `dummy`. The host validates the manifest before activation and
 fails closed on unknown capabilities, duplicate ids, or bad dependencies.
 
+## Run in the harness
+
+    # from harness/
+    npm run build
+    npm run build:plugins
+    PLUGINS__ENABLED__0=@decaf-ts/harness-dummy node bin/harness.cjs web
+
+    # or boot every built plugin from compiled source in place
+    npm run mmpm
+
+The plugin is allowlist-gated: discovery alone never activates it.
+
 ## Develop
 
     npm install

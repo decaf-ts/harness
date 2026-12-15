@@ -26,6 +26,9 @@ import { prop } from "@decaf-ts/decoration";
 @table("harness_memory_skill_aliases")
 @model()
 export class MemorySkillAlias extends Model {
+  static readonly description =
+    "Persisted alias mapping a retired memory skill name to its surviving skill.";
+
   constructor(data?: ModelArg<MemorySkillAlias>) {
     super(data);
   }

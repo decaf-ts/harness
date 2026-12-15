@@ -43,6 +43,9 @@ export type MemorySkillVersionReason =
 @table("harness_memory_skill_versions")
 @model()
 export class MemorySkillVersion extends Model {
+  static readonly description =
+    "Persisted version history of a memory-backed skill body.";
+
   constructor(data?: ModelArg<MemorySkillVersion>) {
     super(data);
   }

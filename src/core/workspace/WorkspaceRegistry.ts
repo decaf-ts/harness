@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import { randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -1160,6 +1161,7 @@ export class WorkspaceRegistry extends Service {
       this.ownsAdapter = true;
     }
     await adapter.initialize();
+    if (adapter.flavour === "fs") rehydrateAdapterDates(adapter);
     this.adapter = adapter;
 
     const recordRepository = Repository.forModel<
@@ -1195,9 +1197,11 @@ export class WorkspaceRegistry extends Service {
       return adapter;
     }
     const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
-    const adapter = new FilesystemAdapter(
-      { user: "harness", rootDir: root, watch },
-      alias
+    const adapter = rehydrateAdapterDates(
+      new FilesystemAdapter(
+        { user: "harness", rootDir: root, watch },
+        alias
+      )
     );
     await adapter.initialize();
     return adapter;

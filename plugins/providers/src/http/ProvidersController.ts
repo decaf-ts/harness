@@ -38,6 +38,9 @@ function providers(): ProvidersService {
  */
 @Controller("providers")
 export class ProvidersController {
+  static readonly description =
+    "Serves user-managed LLM provider CRUD, default selection, and connection-test endpoints.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

@@ -13,15 +13,24 @@ harness-internal plugin package.
 
 ## Activation
 
-The package is a `plugins/*` npm workspace and ships a
-`decaf.plugin.bundles` manifest (`./dist/bundle.js`). Activation is
-allowlist-only:
+The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
+manifest (`./lib/esm/index.js`, manifest id `files`). Activation is
+allowlist-only. The default `source` loading mode reads the built package from
+`plugins/files` in place, so no npm-workspace symlink is required:
 
 ```bash
-PLUGINS__ENABLED__0=@decaf-ts/harness-files
-HARNESS__TOOLS__WORKSPACE_ROOT=/path/to/workspace
-npm --workspace @decaf-ts/harness-files run build
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-files \
+HARNESS__TOOLS__WORKSPACE_ROOT=/path/to/workspace \
+node bin/harness.cjs web
 ```
+
+`PLUGINS__MODE=npm` switches the loader to npm-installed modules instead; see
+[plugin loading modes](../../workdocs/plugin-loading-modes.md).
 
 ## Services and HTTP surface
 

@@ -150,6 +150,7 @@ export interface RewindWorkspaceRegistry {
 export interface RewindRouteDescriptor {
   method?: string | readonly string[];
   path: string;
+  description?: string;
   handler: (
     request: any,
     response: any,

@@ -49,6 +49,9 @@ function unlockService(): CreatorUnlockService {
  */
 @Controller("creator")
 export class CreatorController {
+  static readonly description =
+    "Exposes the creator unlock status, unlock, and lock endpoints under /creator.";
+
   /**
    * @description Read the key-free unlock status
    * @return {CreatorStatus} the current status.

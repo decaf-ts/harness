@@ -11,6 +11,9 @@ interface DummyHttpResponse {
 
 @Controller("dummy")
 export class DummyController {
+  static readonly description =
+    "Serves the dummy plugin ping endpoint at GET /dummy/ping.";
+
   @Get("ping")
   ping(@Res() res: DummyHttpResponse): void {
     res.setHeader?.("content-type", "text/plain; charset=utf-8");

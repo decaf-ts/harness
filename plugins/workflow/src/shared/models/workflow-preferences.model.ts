@@ -39,6 +39,9 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
 @uimodel("ngx-decaf-crud-form", { class: "dsw-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {
+  static readonly description =
+    "Persisted workflow preferences singleton.";
+
   constructor(data?: ModelArg<WorkflowPreferences>) {
     super(data);
   }

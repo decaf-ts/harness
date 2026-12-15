@@ -151,6 +151,8 @@ export class RewindController {
     return {
       method: "post",
       path: "/sessions/:id/rewind",
+      description:
+        "Forks a session at a retracted user message into a new child session and archives the source.",
       handler: (request, response) => this.handle(request, response),
     };
   }

@@ -66,11 +66,13 @@ and validates them. The e2e suites for those live in
 
 ## Gaps carried forward
 
-- **D-P5 (still open):** the dependency tree is symlink-free — `npm run
-  check:deps` reports `zero package symlinks; one physical copy each of 44
-  @decaf-ts package(s)` — but a clean boot from **published registry** packages
-  is not proven until the ordered releases in SAA-4286 land (stale registry
-  artifacts / unpublished `harness-evals`).
+- **D-P5 (still open):** the start gate is workspace-aware — `npm run
+  check:deps` reports `27 workspace link(s) allowed; one physical copy each of
+  50 @decaf-ts runtime package(s)` (plus nested copies under the dev-only
+  `@decaf-ts/cli` ignored) — but a clean boot from **published registry**
+  packages is not proven until the ordered releases in SAA-4286 land (stale
+  registry artifacts / unpublished `harness-evals`). `npm run
+  check:deps:strict` is the zero-symlink gate for a published install.
 - **Graph:** `/graph` mounts the real `GraphCanvas` task DAG; the former board
   fallback is gone (live guide steps 15–21 and UI-103).
 - **Evals:** guide captures use seeded fixtures, not a live provider run.

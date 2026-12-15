@@ -69,6 +69,8 @@ export const modlensBundle: ModlensHarnessBundle = {
         ctx.prompts.section(
           {
             name: MODLENS_PROMPT_SECTION,
+            description:
+              "Instructs the model to call modlens_read_image when a message references an image.",
             order: MODLENS_PROMPT_ORDER,
             interpolate: false,
             text: MODLENS_PROMPT_GUIDANCE,

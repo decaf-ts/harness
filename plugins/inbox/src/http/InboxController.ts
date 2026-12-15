@@ -141,6 +141,9 @@ function parseLimit(value?: string): number | undefined {
  */
 @Controller("inbox")
 export class InboxController {
+  static readonly description =
+    "Serves the inbox REST API for listing, reading, and updating inbox items.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

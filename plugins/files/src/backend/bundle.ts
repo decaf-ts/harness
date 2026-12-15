@@ -130,7 +130,10 @@ export const filesBundle: FilesHarnessBundle = {
         }
       };
       ctx.effect(
-        ctx.bus.register("agent/request", "serial", handler, ctx.context)
+        ctx.bus.register("agent/request", "serial", handler, ctx.context, {
+          description:
+            "Rewrites @path mentions in agent requests into existence-only workspace references.",
+        })
       );
     }
 

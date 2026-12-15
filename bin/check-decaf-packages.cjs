@@ -2,30 +2,56 @@
 "use strict";
 
 /**
- * Guard the installed dependency tree for the zero-symlink start path.
+ * Guard the installed dependency tree against module-duplicating layouts.
  *
- * `npm run start` must run from published npm packages. The runtime rule is:
- * every @decaf-ts library (including the first-party `@decaf-ts/harness-*`
- * plugin packages and `@decaf-ts/harness-plugin-sdk`) must be a single physical
- * package installed from the registry, never a workspace symlink and never a
- * second nested copy. A symlinked or duplicated `@decaf-ts/ui-decorators`
- * surfaces at boot as "Library already @decaf-ts/ui-decorators registered with
- * version ...".
+ * The runtime rule is: every @decaf-ts library the harness process loads must be
+ * a single physical package. Two copies of a decorated library in one process
+ * surface at boot as "Library already @decaf-ts/<name> registered with version
+ * ...", so both the workspace links npm creates and any stray nested copy are
+ * reported here instead of failing somewhere inside decoration registration.
+ *
+ * Two modes:
+ *
+ * - start mode (default, run by `prestart`): this repository is an npm
+ *   workspace checkout, so npm links the `@decaf-ts/harness-*` workspace
+ *   packages into `node_modules`. Those links are allowed when they resolve
+ *   inside a declared workspace, and nested copies inside an expressly dev-only
+ *   tool package (`DEV_ONLY_PACKAGES`, never imported by the server) are
+ *   ignored. Any other symlink and any duplicate physical copy of a runtime
+ *   package still fails.
+ *
+ * - strict mode (`--strict` or `CHECK_DEPS_STRICT=1`): the published-install
+ *   gate. Every @decaf-ts package must be a physical registry install with no
+ *   workspace links and exactly one copy. Run it against a tarball/consumer
+ *   install, not this working tree.
  *
  * `.bin/*` entries are executable shims npm always creates; they are not module
- * resolution and are the only symlinks this guard ignores. Every other symlink
- * under `node_modules` fails the check.
+ * resolution and are the only symlinks ignored in both modes.
  */
 
 const { lstatSync, readdirSync, readFileSync, realpathSync, existsSync } =
   require("node:fs");
-const { join, relative, resolve, basename } = require("node:path");
+const { join, relative, resolve, sep } = require("node:path");
+
+const strict =
+  process.argv.includes("--strict") || process.env.CHECK_DEPS_STRICT === "1";
+
+/**
+ * Packages whose dependency graph is isolated dev tooling, never imported by
+ * the harness process, so their nested copies are not runtime duplicates.
+ * `@decaf-ts/cli` arrives through the creator workspace's `@decaf-ts/with-ai`
+ * devDependency and pins the previous decaf line (`decoration ^0.20`,
+ * `logging ^0.30`), which npm nests beside the runtime `1.0.0` installs.
+ */
+const DEV_ONLY_PACKAGES = new Set(["@decaf-ts/cli"]);
 
 const root = resolve(__dirname, "..");
 const nodeModules = join(root, "node_modules");
 
 const packages = new Map();
+const devOnlyCopies = new Map();
 const straySymlinks = [];
+const workspaceLinks = [];
 const duplicates = [];
 
 function readManifest(dir) {
@@ -36,51 +62,93 @@ function readManifest(dir) {
   }
 }
 
-function recordPackage(dir, symlink) {
+/** Resolve the package roots declared by the root `workspaces` field. */
+function readWorkspaceDirs() {
+  const manifest = readManifest(root);
+  const patterns = Array.isArray(manifest?.workspaces)
+    ? manifest.workspaces
+    : [];
+  const dirs = new Set();
+  for (const pattern of patterns) {
+    const segments = pattern.split("/");
+    const star = segments.indexOf("*");
+    if (star === -1) {
+      dirs.add(resolve(root, pattern));
+      continue;
+    }
+    if (star !== segments.length - 1) continue;
+    const base = resolve(root, ...segments.slice(0, -1));
+    let entries;
+    try {
+      entries = readdirSync(base, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) dirs.add(join(base, entry.name));
+    }
+  }
+  return [...dirs].map((dir) => {
+    try {
+      return realpathSync(dir);
+    } catch {
+      return dir;
+    }
+  });
+}
+
+const workspaceDirs = readWorkspaceDirs();
+
+function isWorkspaceTarget(physical) {
+  return workspaceDirs.some(
+    (dir) => physical === dir || physical.startsWith(dir + sep)
+  );
+}
+
+function noteSymlink(dir, name, physical) {
+  const entry = {
+    name,
+    path: relative(root, dir),
+    target: physical ? relative(root, physical) : "<unresolvable>",
+  };
+  if (!strict && physical && isWorkspaceTarget(physical)) {
+    workspaceLinks.push(entry);
+    return;
+  }
+  straySymlinks.push(entry);
+}
+
+function recordPackage(dir, symlink, devOnly) {
   const manifest = readManifest(dir);
-  if (!manifest || typeof manifest.name !== "string") return;
+  const name =
+    manifest && typeof manifest.name === "string" ? manifest.name : undefined;
   let physical;
   try {
     physical = realpathSync(dir);
   } catch {
-    return;
+    physical = undefined;
   }
-  if (manifest.name.startsWith("@decaf-ts/")) {
-    const bucket = packages.get(manifest.name) ?? new Map();
-    const existing = bucket.get(physical);
-    if (existing) {
-      existing.locations.add(relative(root, dir));
+  if (name && physical && name.startsWith("@decaf-ts/")) {
+    const location = relative(root, dir);
+    if (devOnly) {
+      const bucket = devOnlyCopies.get(name) ?? new Set();
+      bucket.add(`${manifest.version} -> ${relative(root, physical)}`);
+      devOnlyCopies.set(name, bucket);
     } else {
-      bucket.set(physical, {
-        version: manifest.version,
-        locations: new Set([relative(root, dir)]),
-      });
+      const bucket = packages.get(name) ?? new Map();
+      const existing = bucket.get(physical);
+      if (existing) {
+        existing.locations.add(location);
+      } else {
+        bucket.set(physical, {
+          version: manifest.version,
+          locations: new Set([location]),
+        });
+      }
+      packages.set(name, bucket);
     }
-    packages.set(manifest.name, bucket);
   }
-  if (symlink) {
-    let target = "";
-    try {
-      target = realpathSync(dir);
-    } catch {
-      target = "<unresolvable>";
-    }
-    straySymlinks.push({
-      name: manifest.name,
-      path: relative(root, dir),
-      target: relative(root, target),
-    });
-  }
-}
-
-function noteStraySymlink(fullPath) {
-  let target;
-  try {
-    target = relative(root, realpathSync(fullPath));
-  } catch {
-    target = "<unresolvable>";
-  }
-  straySymlinks.push({ name: undefined, path: relative(root, fullPath), target });
+  if (symlink) noteSymlink(dir, name, physical);
 }
 
 /**
@@ -88,7 +156,7 @@ function noteStraySymlink(fullPath) {
  * `@decaf-ts/*` package (by physical realpath, for duplicate detection) and
  * every symlink that is not an executable `.bin` shim.
  */
-function walkModules(dir) {
+function walkModules(dir, devOnly) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -110,9 +178,15 @@ function walkModules(dir) {
 
     if (stat.isSymbolicLink()) {
       if (entry.name.startsWith("@decaf-ts/") || dir.includes("@decaf-ts")) {
-        recordPackage(full, true);
+        recordPackage(full, true, devOnly);
       } else {
-        noteStraySymlink(full);
+        let physical;
+        try {
+          physical = realpathSync(full);
+        } catch {
+          physical = undefined;
+        }
+        noteSymlink(full, undefined, physical);
       }
       continue;
     }
@@ -135,7 +209,14 @@ function walkModules(dir) {
           continue;
         }
         if (!pkgStat.isDirectory() && !pkgStat.isSymbolicLink()) continue;
-        recordPackage(pkgPath, pkgStat.isSymbolicLink());
+        const manifest = readManifest(pkgPath);
+        const nestedDevOnly =
+          devOnly ||
+          (!strict &&
+            !!manifest &&
+            typeof manifest.name === "string" &&
+            DEV_ONLY_PACKAGES.has(manifest.name));
+        recordPackage(pkgPath, pkgStat.isSymbolicLink(), devOnly);
         let real = pkgPath;
         if (pkgStat.isSymbolicLink()) {
           try {
@@ -145,13 +226,13 @@ function walkModules(dir) {
           }
         }
         const nested = join(real, "node_modules");
-        if (existsSync(nested)) walkModules(nested);
+        if (existsSync(nested)) walkModules(nested, nestedDevOnly);
       }
       continue;
     }
 
     const nested = join(full, "node_modules");
-    if (existsSync(nested)) walkModules(nested);
+    if (existsSync(nested)) walkModules(nested, devOnly);
   }
 }
 
@@ -162,7 +243,7 @@ if (!existsSync(nodeModules)) {
   process.exit(1);
 }
 
-walkModules(nodeModules);
+walkModules(nodeModules, false);
 
 for (const [name, copies] of packages) {
   if (copies.size > 1) {
@@ -179,8 +260,11 @@ const problems = [];
 for (const entry of straySymlinks) {
   const label = entry.name ? `${entry.name} (` : "";
   const close = entry.name ? ")" : "";
+  const hint = strict
+    ? "install the npm package physically (no workspace or linked packages)"
+    : "link it from a declared workspace or install the npm package physically";
   problems.push(
-    `symlink ${label}${entry.path}${close} -> ${entry.target}; install the npm package physically (no workspace or linked packages)`
+    `symlink ${label}${entry.path}${close} -> ${entry.target}; ${hint}`
   );
 }
 problems.push(...duplicates);
@@ -200,16 +284,27 @@ const packageCount = [...packages.keys()].length;
 
 if (problems.length) {
   process.stderr.write(
-    `check-decaf-packages: dependency tree is not zero-symlink / deduplicated:\n${problems
+    `check-decaf-packages: dependency tree is not ${strict ? "zero-symlink / " : ""}deduplicated:\n${problems
       .map((problem) => `  - ${problem}`)
       .join("\n")}\n`
   );
   process.stderr.write(
-    "check-decaf-packages: run `npm ci` from the registry at the repository root (no workspaces, no local @decaf-ts links) before starting.\n"
+    strict
+      ? "check-decaf-packages: run `npm ci` from the registry at the repository root (no workspaces, no local @decaf-ts links) before starting.\n"
+      : "check-decaf-packages: start mode allows this repository's own workspace links; remove the duplicates above, or run `npm run check:deps:strict` to validate a published install.\n"
   );
   process.exitCode = 1;
 } else {
+  const devOnlyCount = [...devOnlyCopies.values()].reduce(
+    (total, bucket) => total + bucket.size,
+    0
+  );
+  const devOnlyNote = devOnlyCount
+    ? `; ignored ${devOnlyCount} dev-only nested copy(ies) under ${[...DEV_ONLY_PACKAGES].join(", ")}`
+    : "";
   process.stdout.write(
-    `check-decaf-packages: zero package symlinks; one physical copy each of ${packageCount} @decaf-ts package(s)\n`
+    strict
+      ? `check-decaf-packages: zero package symlinks; one physical copy each of ${packageCount} @decaf-ts package(s)\n`
+      : `check-decaf-packages: ${workspaceLinks.length} workspace link(s) allowed; one physical copy each of ${packageCount} @decaf-ts runtime package(s)${devOnlyNote}\n`
   );
 }

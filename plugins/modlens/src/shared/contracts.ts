@@ -505,6 +505,8 @@ export interface ModlensSkillProviderContract {
 export interface ModlensPromptSection {
   /** Section name. */
   name: string;
+  /** Description of what this section contributes to the prompt. */
+  description?: string;
   /** Ordering position. */
   order: number;
   /** Section text. */

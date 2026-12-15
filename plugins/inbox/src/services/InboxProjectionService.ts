@@ -325,7 +325,11 @@ export class InboxProjectionService extends Service {
   attach(deps: InboxProjectionDeps): void {
     this.detach();
     this.defaultContext = deps.context;
-    const bind = (channel: string, handler: (payload: unknown) => Promise<void>) => {
+    const bind = (
+      channel: string,
+      handler: (payload: unknown) => Promise<void>,
+      description: string
+    ) => {
       try {
         const dispose = deps.bus.register(
           channel,
@@ -339,7 +343,8 @@ export class InboxProjectionService extends Service {
               });
             }
           },
-          deps.context
+          deps.context,
+          { description }
         );
         this.disposers.push(dispose);
       } catch (error: unknown) {
@@ -349,20 +354,32 @@ export class InboxProjectionService extends Service {
       }
     };
 
-    bind(SESSION_EVENT_CHANNEL, async (payload) => {
-      const draft = draftFromSessionEvent(payload);
-      if (draft) await this.ingest(draft);
-      const ref = resolvedRefFromSessionEvent(payload);
-      if (ref) await this.resolveRef(ref);
-    });
-    bind(WORKFLOW_RUN_CHANNEL, async (payload) => {
-      const draft = draftFromWorkflowRun(payload);
-      if (draft) await this.ingest(draft);
-    });
-    bind(TEAM_TASK_CHANGE_CHANNEL, async (payload) => {
-      const draft = draftFromTeamTaskChange(payload);
-      if (draft) await this.ingest(draft);
-    });
+    bind(
+      SESSION_EVENT_CHANNEL,
+      async (payload) => {
+        const draft = draftFromSessionEvent(payload);
+        if (draft) await this.ingest(draft);
+        const ref = resolvedRefFromSessionEvent(payload);
+        if (ref) await this.resolveRef(ref);
+      },
+      "Projects session questions and approvals into inbox items and marks resolved items read."
+    );
+    bind(
+      WORKFLOW_RUN_CHANNEL,
+      async (payload) => {
+        const draft = draftFromWorkflowRun(payload);
+        if (draft) await this.ingest(draft);
+      },
+      "Projects workflow run frames into inbox items."
+    );
+    bind(
+      TEAM_TASK_CHANGE_CHANNEL,
+      async (payload) => {
+        const draft = draftFromTeamTaskChange(payload);
+        if (draft) await this.ingest(draft);
+      },
+      "Projects pending and completed team tasks into inbox items."
+    );
     log.info("Inbox projection attached", {
       channels: this.disposers.length,
     });

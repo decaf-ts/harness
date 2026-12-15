@@ -79,6 +79,8 @@ export function createCreatorSkillProvider(
 ): BundledSkillProvider {
   return createBundledSkillProvider({
     name: CREATOR_SKILL_PROVIDER_NAME,
+    description:
+      "Bundled provider for the five first-party creator skills.",
     root,
     rank,
   });
@@ -99,6 +101,8 @@ export function createDecafSkillProvider(
 ): BundledSkillProvider {
   return createBundledSkillProvider({
     name: DECAF_SKILL_PROVIDER_NAME,
+    description:
+      "Bundled provider for the optional gated decaf-ts skill subset.",
     root,
     rank,
   });

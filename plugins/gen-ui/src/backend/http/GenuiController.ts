@@ -49,6 +49,9 @@ interface GenuiHttpResponse {
  */
 @Controller("genui")
 export class GenuiController {
+  static readonly description =
+    "Serves GenUI action intake and lazy engine asset routes under /genui.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

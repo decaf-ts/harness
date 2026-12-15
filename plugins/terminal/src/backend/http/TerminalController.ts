@@ -97,6 +97,9 @@ function numberQuery(
  */
 @Controller("terminal")
 export class TerminalController {
+  static readonly description =
+    "Serves pending terminal interactions and persistent PTY session endpoints under /terminal.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

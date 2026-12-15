@@ -163,10 +163,12 @@ new-session chat prefilled with the default provider/model.
 | Chat with optional plugins disabled | ![Chat, disabled plugins](images/boot-chat-disabled-plugins.png) |
 
 > **Gap — published-registry boot (D-P5 is still open).** `npm run start` boots
-> the configured working tree, and the dependency graph is now symlink-free:
-> `npm run check:deps` reports `check-decaf-packages: zero package symlinks; one
-> physical copy each of 44 @decaf-ts package(s)`. The remaining gap is not the
-> local layout but the published artifacts — a clean boot from **published
+> the configured workspace checkout, and the start gate is workspace-aware:
+> `npm run check:deps` reports `27 workspace link(s) allowed; one physical copy
+> each of 50 @decaf-ts runtime package(s); ignored 2 dev-only nested copy(ies)
+> under @decaf-ts/cli` — no duplicate runtime package. The strict
+> published-install check (`npm run check:deps:strict`) still requires a
+> registry install with no workspace links, and a clean boot from **published
 > registry** packages still depends on the ordered CI release plan in SAA-4286
 > (stale registry artifacts and the unpublished `harness-evals`). The boot
 > chapter is therefore "configured-system boot", not "published-packages boot",

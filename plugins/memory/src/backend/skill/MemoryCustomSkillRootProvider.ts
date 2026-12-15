@@ -144,6 +144,8 @@ export const MEMORY_CUSTOM_SKILL_PROVIDER_NAME = "memory-custom-skills";
  */
 export class MemoryCustomSkillRootProvider implements MemorySkillProviderContract {
   readonly name: string;
+  readonly description =
+    "Provider exposing skills from configured read-only filesystem roots.";
   readonly layers: readonly string[] = ["custom"];
 
   constructor(private readonly config: MemoryCustomSkillRootProviderConfig) {

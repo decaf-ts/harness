@@ -19,10 +19,20 @@ the recorded source event remain durable for the next enable.
 
 ## Use this package
 
-Enable the package in the harness plugin allowlist:
+Build the workspace and boot the harness with the package allowlisted. The
+default `source` loading mode reads the built package from `plugins/rewind` in
+place; `npm run mmpm` boots every built plugin:
 
 ```bash
-PLUGINS__ENABLED__0=@decaf-ts/harness-rewind
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-rewind node bin/harness.cjs web
+
+# or boot every built plugin
+npm run mmpm
 ```
 
 The plugin declares the `services`, `controllers`, and `events` capabilities.

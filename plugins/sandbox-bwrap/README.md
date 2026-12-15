@@ -24,17 +24,23 @@ is in the boot allowlist and the package is discoverable:
 
 ```bash
 # from harness/
+npm run build
 npm run build:plugins
 
 PLUGINS__ENABLED__0=@decaf-ts/harness-sandbox-bwrap \
 HARNESS__SANDBOX__MODE=workspace-write \
 node bin/harness.cjs web
+
+# or boot every built plugin from compiled source in place
+npm run mmpm
 ```
 
 - `PLUGINS__ENABLED__N` is the boot allowlist; the loader compares package
   names. `plugins.disabled` wins over `plugins.enabled`.
-- Discovery reads the configured `plugins.roots` (`PLUGINS__ROOTS__N`, …) plus
-  `process.cwd()/node_modules` and `~/.decaf-harness/plugins`.
+- The default `source` loading mode reads the built package from
+  `plugins/sandbox-bwrap` in place; `PLUGINS__MODE=npm` scans
+  `plugins.roots` (`PLUGINS__ROOTS__N`, …) and `~/.decaf-harness/plugins`
+  instead. See [plugin loading modes](../../workdocs/plugin-loading-modes.md).
 - `HARNESS__SANDBOX__MODE` is the deployment default resolved by the core base
   bundle (`read-only` when unset). The plugin itself reads no environment
   variables; it confines whatever resolved policy the core service hands it.

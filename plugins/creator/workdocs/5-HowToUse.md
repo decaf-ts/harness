@@ -1,17 +1,30 @@
 ### How to Use
 
-`@decaf-ts/harness-creator` is a creator-mode plugin for the decaf harness. It is an npm
-workspace under `plugins/*` and is discovered through the allowlist-gated
+`@decaf-ts/harness-creator` is a creator-mode plugin for the decaf harness. It
+is a `plugins/*` npm-workspace package discovered through the allowlist-gated
 plugin loader.
 
 ```bash
 # from harness/
+npm run build
 npm run build:plugins
 
-PLUGINS__ROOTS__0="$PWD/node_modules" \
-PLUGINS__ENABLED__0=@decaf-ts/harness-creator \
-node server.mjs
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot with the creator plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-creator node bin/harness.cjs web
+
+# the dev shortcut also unlocks the gated decaf subset from ./.with-ai
+npm run start:creator
 ```
+
+Creator mode is only available in `source` loading mode, because creator
+scaffolding works against plugin source folders. In `PLUGINS__MODE=npm` the
+creator bundle is skipped at boot with an informational log and boot does not
+fail; an explicit `enable("@decaf-ts/harness-creator")` in npm mode raises a
+clear `PluginLoadError`. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) for the matrix.
 
 The package registers the five first-party creator skills and the creator theme
 at boot (rank 50) and, after an unlock, the gated decaf-ts skill subset

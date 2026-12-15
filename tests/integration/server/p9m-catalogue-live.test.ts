@@ -53,6 +53,8 @@ interface CatalogueEntry {
   type: string;
 }
 
+const MISSING_DESCRIPTION = "No description provided by the plugin.";
+
 interface DetailBody {
   name: string;
   id: string;
@@ -319,6 +321,9 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
         const where = `${plugin.name} ${entry.surface}:${entry.id}`;
         if (!entry.label?.trim()) throw new Error(`${where} has an empty label`);
         if (!entry.description?.trim()) throw new Error(`${where} has an empty description`);
+        if (entry.description.trim() === MISSING_DESCRIPTION) {
+          throw new Error(`${where} still has the placeholder description`);
+        }
         if (!entry.location?.trim()) throw new Error(`${where} has an empty location`);
         if (!entry.type?.trim()) throw new Error(`${where} has an empty type`);
         byId.set(`${entry.surface}:${entry.id}`, entry);

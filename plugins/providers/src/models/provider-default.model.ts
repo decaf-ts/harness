@@ -26,6 +26,9 @@ export const PROVIDER_DEFAULT_ID = "default";
 @table("harness_provider_defaults")
 @model()
 export class HarnessProviderDefault extends Model {
+  static readonly description =
+    "Persisted default LLM provider and model selection.";
+
   constructor(data?: ModelArg<HarnessProviderDefault>) {
     super(data);
   }

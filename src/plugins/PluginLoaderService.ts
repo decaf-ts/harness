@@ -62,6 +62,7 @@ import {
   type HarnessBundle,
   type HarnessPluginPackageManifest,
   type InstalledPlugin,
+  type PluginLoadingMode,
   type PluginStatus,
   type ResolvedBundle,
 } from "./types";
@@ -74,10 +75,31 @@ import {
  * @category Plugins
  */
 export interface PluginLoaderConfig {
-  /** Extra directories scanned for installed plugin packages. */
+  /**
+   * npm-module roots scanned for installed plugin packages. Each child (and
+   * each `@scope/name` child) is a `node_modules`-shaped plugin directory.
+   */
   roots?: string[];
-  /** Individual plugin package directories scanned in addition to `roots`. */
+  /**
+   * Compiled-source roots scanned for plugin packages loaded in place. Each
+   * child is a built plugin package folder (for example the harness
+   * `plugins/*` folders). These are NOT npm workspaces: a harness workspace is
+   * a folder on disk that an agent can browse, while these roots only describe
+   * where compiled plugin packages live.
+   */
+  sourceRoots?: string[];
+  /**
+   * Individual plugin package directories scanned in addition to `roots`.
+   * These are always treated as compiled-source packages.
+   */
   pluginDirs?: string[];
+  /**
+   * How plugins are loaded: `source` from compiled packages in place, `npm`
+   * from npm-installed modules, or `auto` to derive the mode from the
+   * configured source roots/directories. The resolved mode gates creator mode,
+   * which is only available in `source` mode.
+   */
+  loadingMode?: PluginLoadingMode | "auto";
   /** Allowlist of package names that may activate during `activateAll()`. */
   enabled?: string[];
   /** Kill-switch of package names that never activate, even when allowlisted. */
@@ -114,6 +136,12 @@ export interface PluginInstallOptions {
   registry?: string;
   /** Directory that receives the package; defaults to the configured install root. */
   root?: string;
+  /**
+   * Register a local directory in place instead of copying it into the
+   * `node_modules`-shaped install root. Requires a local `file:`/path spec.
+   * The directory becomes a discovered compiled-source plugin package.
+   */
+  inPlace?: boolean;
 }
 
 /**
@@ -147,6 +175,14 @@ const MANIFEST_FIELD = "decaf.plugin";
 const execFileAsync = promisify(execFile);
 const DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS = 120_000;
 
+/**
+ * Creator mode is only available when plugins load from compiled source in
+ * place. The npm-module loading mode must boot without it and without a boot
+ * error.
+ */
+const CREATOR_PLUGIN_NAME = "@decaf-ts/harness-creator";
+const CREATOR_PLUGIN_ID = "creator";
+
 const NPM_PACKAGE_NAME_PATTERN =
   /^(?:@[a-z0-9-*~][a-z0-9-*._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 
@@ -178,6 +214,19 @@ function isInsideRoot(root: string, target: string): boolean {
     relationship.length === 0 ||
     (!relationship.startsWith("..") && !isAbsolute(relationship))
   );
+}
+
+function uniquePaths(values: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    const resolved = resolve(value);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+    result.push(resolved);
+  }
+  return result;
 }
 
 function redactRegistryUrl(value: string): string {
@@ -314,6 +363,7 @@ export class PluginLoaderService extends Service {
   private readonly commandHandlers = new CommandRegistry();
   private contextFactory?: BundleContextFactory;
   private initialized = false;
+  private resolvedLoadingMode: PluginLoadingMode = "npm";
 
   constructor() {
     super();
@@ -358,13 +408,28 @@ export class PluginLoaderService extends Service {
     };
     if (config.contributions) this.contributions = config.contributions;
     this.contextFactory = factory;
+    this.resolvedLoadingMode = this.resolveLoadingMode();
     this.initialized = true;
     log.info("Configured harness plugin loader", {
-      roots: this.roots(),
+      loadingMode: this.resolvedLoadingMode,
+      sourceRoots: this.sourceRoots(),
+      npmRoots: this.roots(),
       enabled: this.config.enabled ?? [],
       disabled: this.config.disabled ?? [],
       trustModel: PLUGIN_TRUST_MODEL,
     });
+  }
+
+  /**
+   * @description Resolved plugin loading mode
+   * @summary `source` when plugins load from compiled package folders in
+   * place, `npm` when they load from npm-installed modules. Creator mode is
+   * only available in `source` mode.
+   * @return {PluginLoadingMode} the resolved loading mode.
+   * @method
+   */
+  get loadingMode(): PluginLoadingMode {
+    return this.resolvedLoadingMode;
   }
 
   /**
@@ -385,16 +450,30 @@ export class PluginLoaderService extends Service {
       this.discover
     );
     const found = new Map<string, InstalledPlugin>();
+    const consider = (plugin: InstalledPlugin): void => {
+      if (found.has(plugin.name)) {
+        log.debug(
+          `Ignoring duplicate plugin "${plugin.name}" at ${plugin.directory}`
+        );
+        return;
+      }
+      found.set(plugin.name, plugin);
+    };
+    // Compiled-source packages are discovered first so an in-place build wins
+    // over an npm-installed copy of the same package. This is what makes the
+    // source path first-class and removes any dependency on npm workspaces.
+    for (const root of this.sourceRoots()) {
+      for (const candidate of await this.scanRoot(root, "source", log)) {
+        consider(candidate);
+      }
+    }
+    for (const directory of this.config.pluginDirs ?? []) {
+      const plugin = await this.readPackage(resolve(directory), "source", log);
+      if (plugin) consider(plugin);
+    }
     for (const root of this.roots()) {
-      const candidates = await this.scanRoot(root, log);
-      for (const candidate of candidates) {
-        if (found.has(candidate.name)) {
-          log.debug(
-            `Ignoring duplicate plugin "${candidate.name}" at ${candidate.directory}`
-          );
-          continue;
-        }
-        found.set(candidate.name, candidate);
+      for (const candidate of await this.scanRoot(root, "npm", log)) {
+        consider(candidate);
       }
     }
     for (const plugin of found.values()) {
@@ -471,7 +550,15 @@ export class PluginLoaderService extends Service {
             plugin: plugin.name,
             version: plugin.version,
             directory: plugin.directory,
+            loadingMode: this.resolvedLoadingMode,
           }
+        );
+        continue;
+      }
+      if (this.isCreatorPlugin(plugin) && !this.creatorModeAvailable()) {
+        // Never fail boot: npm-module mode simply has no creator mode.
+        log.info(
+          `Creator mode is unavailable in ${this.resolvedLoadingMode} loading mode; skipping plugin "${plugin.name}"`
         );
         continue;
       }
@@ -509,6 +596,12 @@ export class PluginLoaderService extends Service {
     this.assertInitialized();
     const entry = await this.entry(name, ...args);
     if (entry.enabled) return this.toStatus(entry);
+    if (this.isCreatorPlugin(entry.plugin) && !this.creatorModeAvailable()) {
+      throw new PluginLoadError(
+        `Creator mode is only available when plugins load from compiled source ` +
+          `(loading mode "${this.resolvedLoadingMode}"); enable it in source mode or install the harness from source`
+      );
+    }
     const factory = this.contextFactory;
     if (!factory) {
       throw new PluginLoadError(
@@ -684,13 +777,20 @@ export class PluginLoaderService extends Service {
   configSnapshot(): {
     enabled: string[];
     disabled: string[];
+    loadingMode: PluginLoadingMode;
     roots: string[];
+    sourceRoots: string[];
     registries: string[];
   } {
     return {
       enabled: [...(this.config.enabled ?? [])],
       disabled: [...(this.config.disabled ?? [])],
+      loadingMode: this.resolvedLoadingMode,
       roots: this.roots(),
+      sourceRoots: [
+        ...this.sourceRoots(),
+        ...uniquePaths(this.config.pluginDirs ?? []),
+      ],
       registries: [...(this.config.registries ?? [])],
     };
   }
@@ -788,6 +888,9 @@ export class PluginLoaderService extends Service {
     const { log } = (await this.logCtx(args, "install", true)).for(
       this.install
     );
+    if (options.inPlace) {
+      return this.installInPlace(spec, args, log);
+    }
     const root = resolve(options.root ?? this.installRoot());
     const plugin = await this.installPackage(spec, root, false, options, log);
     this.installSources.set(plugin.name, spec);
@@ -807,6 +910,72 @@ export class PluginLoaderService extends Service {
       version: plugin.version,
       directory: plugin.directory,
       trustModel: PLUGIN_TRUST_MODEL,
+    });
+    return this.toStatus(this.installed.get(plugin.name)!);
+  }
+
+  /**
+   * @description Register a compiled-source plugin directory in place
+   * @summary The first-class "compiled source" install path: the local package
+   * folder is validated and added to the loader's source directories without
+   * copying it into a `node_modules`-shaped staging tree. This is what lets the
+   * harness load plugins from the folders they are built in and removes the
+   * npm-workspaces requirement. Installation never activates the plugin.
+   * @param {string} spec - local `file:`/path directory to register.
+   * @param {MaybeContextualArg[]} args - optional decaf context arguments.
+   * @param {object} log - scoped logger.
+   * @return {Promise<PluginStatus>} the registered plugin status (disabled).
+   */
+  private async installInPlace(
+    spec: string,
+    args: MaybeContextualArg<any>[],
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+    }
+  ): Promise<PluginStatus> {
+    if (!this.isLocalSpec(spec)) {
+      throw new PluginLoadError(
+        `In-place installs require a local plugin directory; "${spec}" is an npm spec`
+      );
+    }
+    const directory = resolve(spec.replace(/^file:/, ""));
+    const plugin = await this.readPackage(directory, "source", log);
+    if (!plugin) {
+      throw new PluginLoadError(
+        `Local plugin source "${directory}" has no ${MANIFEST_FIELD} manifest`
+      );
+    }
+    const existing = this.installed.get(plugin.name);
+    if (existing && resolve(existing.plugin.directory) !== directory) {
+      throw new PluginLoadError(
+        `Plugin "${plugin.name}" is already registered from "${existing.plugin.directory}"; remove it before registering "${directory}"`
+      );
+    }
+    this.config.pluginDirs = uniquePaths([
+      ...(this.config.pluginDirs ?? []),
+      directory,
+    ]);
+    if (!this.config.loadingMode || this.config.loadingMode === "auto") {
+      this.resolvedLoadingMode = this.resolveLoadingMode();
+    }
+    this.installSources.set(plugin.name, directory);
+    await this.discover(...args);
+    if (!this.installed.has(plugin.name)) {
+      this.installed.set(plugin.name, {
+        plugin,
+        bundles: [],
+        contributions: [],
+        definitions: [],
+        llmProviders: [],
+        disposers: [],
+        enabled: false,
+      });
+    }
+    log.info(`Registered in-place source plugin "${plugin.name}"`, {
+      version: plugin.version,
+      directory: plugin.directory,
+      loadingMode: "source",
     });
     return this.toStatus(this.installed.get(plugin.name)!);
   }
@@ -968,6 +1137,13 @@ export class PluginLoaderService extends Service {
     return statuses;
   }
 
+  /**
+   * @description npm-module roots scanned for installed plugin packages
+   * @summary Defaults to `process.cwd()/node_modules` plus the install root.
+   * These are ordinary npm module trees, not harness workspaces and not npm
+   * workspace definitions.
+   * @return {string[]} the npm-module roots.
+   */
   private roots(): string[] {
     const roots = [...(this.config.roots ?? [])];
     if (roots.length === 0) {
@@ -978,6 +1154,43 @@ export class PluginLoaderService extends Service {
       roots.push(installRoot);
     }
     return roots;
+  }
+
+  /**
+   * @description Compiled-source package roots scanned in place
+   * @summary These are plugin package folders (for example the harness
+   * `plugins/*` build outputs). They do not depend on npm workspaces and are
+   * never copied into a `node_modules`-shaped staging directory.
+   * @return {string[]} the compiled-source roots.
+   */
+  private sourceRoots(): string[] {
+    return uniquePaths(this.config.sourceRoots ?? []);
+  }
+
+  private resolveLoadingMode(): PluginLoadingMode {
+    const configured = this.config.loadingMode;
+    if (configured === "source" || configured === "npm") return configured;
+    if ((this.config.sourceRoots?.length ?? 0) > 0) return "source";
+    if ((this.config.pluginDirs?.length ?? 0) > 0) return "source";
+    return "npm";
+  }
+
+  /**
+   * @description Whether creator mode can be offered
+   * @summary Creator mode is only available when plugins load from compiled
+   * source in place. In npm-module mode it is unavailable and must never fail
+   * boot.
+   * @return {boolean} true when creator mode is available.
+   */
+  private creatorModeAvailable(): boolean {
+    return this.resolvedLoadingMode === "source";
+  }
+
+  private isCreatorPlugin(plugin: InstalledPlugin): boolean {
+    return (
+      plugin.manifest.id === CREATOR_PLUGIN_ID ||
+      plugin.name === CREATOR_PLUGIN_NAME
+    );
   }
 
   private installRoot(): string {
@@ -1090,7 +1303,7 @@ export class PluginLoaderService extends Service {
       let localSource: string | undefined;
       if (this.isLocalSpec(spec)) {
         localSource = resolve(spec.replace(/^file:/, ""));
-        const candidate = await this.readPackage(localSource, log);
+        const candidate = await this.readPackage(localSource, "source", log);
         if (!candidate) {
           throw new PluginLoadError(
             `Local plugin source "${localSource}" has no ${MANIFEST_FIELD} manifest`
@@ -1120,7 +1333,7 @@ export class PluginLoaderService extends Service {
       } else {
         await this.runNpmInstall(spec, staging, options, log);
       }
-      const stagedPlugin = await this.readPackage(staged, log);
+      const stagedPlugin = await this.readPackage(staged, "npm", log);
       if (!stagedPlugin) {
         throw new PluginLoadError(
           `Package "${spec}" does not declare a valid ${MANIFEST_FIELD} manifest`
@@ -1140,7 +1353,7 @@ export class PluginLoaderService extends Service {
         if (backup) await rename(target, backup);
         await rename(staged, target);
         moved = true;
-        const installed = await this.readPackage(target, log);
+        const installed = await this.readPackage(target, "npm", log);
         if (!installed) {
           throw new PluginLoadError(
             `Installed package "${stagedPlugin.name}" failed manifest re-validation`
@@ -1312,19 +1525,20 @@ export class PluginLoaderService extends Service {
         : [...entry.plugin.manifest.bundles],
       enabled: entry.enabled,
       trustModel: PLUGIN_TRUST_MODEL,
+      ...(entry.plugin.loadingMode
+        ? { loadingMode: entry.plugin.loadingMode }
+        : {}),
       ...(entry.error ? { error: entry.error } : {}),
     };
   }
 
   private async scanRoot(
     rawRoot: string,
+    loadingMode: PluginLoadingMode,
     log: { debug: (message: string) => void; warn: (message: string) => void }
   ): Promise<InstalledPlugin[]> {
     const root = resolve(rawRoot);
     const directories: string[] = [];
-    for (const directory of this.config.pluginDirs ?? []) {
-      directories.push(resolve(directory));
-    }
     let entries;
     try {
       entries = await readdir(root, { withFileTypes: true });
@@ -1359,7 +1573,7 @@ export class PluginLoaderService extends Service {
     }
     const plugins: InstalledPlugin[] = [];
     for (const directory of [...new Set(directories)]) {
-      const plugin = await this.readPackage(directory, log);
+      const plugin = await this.readPackage(directory, loadingMode, log);
       if (plugin) plugins.push(plugin);
     }
     return plugins;
@@ -1389,7 +1603,8 @@ export class PluginLoaderService extends Service {
 
   private async readPackage(
     directory: string,
-    log: { debug: (message: string) => void }
+    loadingMode: PluginLoadingMode,
+    log: { debug: (message: string, meta?: any) => void }
   ): Promise<InstalledPlugin | undefined> {
     let manifest: HarnessPluginPackageManifest;
     try {
@@ -1446,11 +1661,12 @@ export class PluginLoaderService extends Service {
         return undefined;
       }
     }
-    log.debug(`Discovered harness plugin "${name}"`);
+    log.debug(`Discovered harness plugin "${name}"`, { loadingMode });
     return {
       name,
       version: typeof raw.version === "string" ? raw.version : "0.0.0",
       directory,
+      loadingMode,
       manifest: {
         bundles,
         ...(apiVersion !== undefined ? { apiVersion } : {}),

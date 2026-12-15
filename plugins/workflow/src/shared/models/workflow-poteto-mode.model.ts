@@ -17,6 +17,9 @@ import { prop } from "@decaf-ts/decoration";
 @table("harness_workflow_poteto_modes")
 @model()
 export class WorkflowPotetoMode extends Model {
+  static readonly description =
+    "Durable per-session poteto workflow mode selection.";
+
   constructor(data?: ModelArg<WorkflowPotetoMode>) {
     super(data);
   }

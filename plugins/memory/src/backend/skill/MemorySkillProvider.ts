@@ -91,6 +91,9 @@ function describe(record: MemoryRecord): string {
 export class MemorySkillProvider implements MemorySkillProviderContract {
   /** Provider name published to the skill registry. */
   readonly name = MEMORY_SKILL_PROVIDER_NAME;
+  /** Description surfaced in the plugin catalogue. */
+  readonly description =
+    "Provider exposing skills stored in the project and cross-session memory layers.";
   /** Catalog layers this provider serves. */
   readonly layers = ["project", "user"] as const;
 

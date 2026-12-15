@@ -51,6 +51,9 @@ import type {
 @uimodel("ngx-decaf-crud-form", { class: "dsw-memory-entry-model" })
 @model()
 export class MemoryEntry extends Model {
+  static readonly description =
+    "Persisted memory entry stored in the project or cross-session memory layer.";
+
   constructor(data?: ModelArg<MemoryEntry>) {
     super(data);
   }

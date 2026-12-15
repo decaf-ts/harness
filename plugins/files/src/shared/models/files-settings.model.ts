@@ -65,6 +65,9 @@ export const FILES_SETTINGS_ID = "files";
 @uimodel("ngx-decaf-crud-form", { class: "dsw-files-settings-model" })
 @model()
 export class FilesSettings extends Model {
+  static readonly description =
+    "Persisted files plugin settings for workspace search, @path mentions, and the file surface.";
+
   constructor(data?: ModelArg<FilesSettings>) {
     super(data);
   }

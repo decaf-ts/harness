@@ -25,7 +25,7 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 
 ## Architecture and plugin development
 
-- [`workdocs/architecture.md`](./workdocs/architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
-- [`workdocs/plugin-development.md`](./workdocs/plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
+- [`workdocs/architecture.md`](./architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
+- [`workdocs/plugin-development.md`](./plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
 
 Code-adjacent references: `PARITY.md` §4.3 (validated extension surfaces and precedence) and `src/{core,server,client,plugins}/AGENTS.md`.

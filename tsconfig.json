@@ -59,7 +59,13 @@
     /* Module Resolution Options */
     "moduleResolution": "bundler" /* Build targets override this when NodeNext validation is required. */,
     // "baseUrl": "./",                             /* Base directory to resolve non-absolute module names. */
-    // "paths": {},                                 /* A series of entries which re-map imports to lookup locations relative to the 'baseUrl'. */
+    "paths": {
+      "@decaf-ts/harness-plugin-sdk": ["./harness-plugin-sdk/lib/types/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/skills": ["./harness-plugin-sdk/lib/types/skills/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/shared": ["./harness-plugin-sdk/lib/types/shared/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/testing": ["./harness-plugin-sdk/lib/types/testing/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/backend": ["./harness-plugin-sdk/lib/types/backend.d.mts"]
+    }, /* Resolve the workspace plugin SDK to its built declarations instead of its compiled JS. */
     // "rootDirs": [],                              /* List of root folders whose combined content represents the structure of the project at runtime. */
     // "typeRoots": [],                             /* List of folders to include type definitions from. */
     "types": ["node", "jest"] /* Runtime and test globals used across the project. */,

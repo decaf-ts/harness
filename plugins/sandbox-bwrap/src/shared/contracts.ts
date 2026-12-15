@@ -116,7 +116,11 @@ export interface SandboxBwrapPolicyServiceContract {
  */
 export interface SandboxBwrapBundleContext {
   effect(disposer: () => void): void;
-  registerService?(key: string, service: unknown): () => void;
+  registerService?(
+    key: string,
+    service: unknown,
+    metadata?: { description?: string }
+  ): () => void;
 }
 
 /**

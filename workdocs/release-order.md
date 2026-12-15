@@ -295,16 +295,18 @@ Addendum to §4.4. Re-checked read-only at harness `95d9e01`; **nothing was publ
   name through each `package.json#decaf.plugin` (`apiVersion: 2`, `entry: ./lib/esm/index.js`).
 - The harness root manifest does **not** declare any of the six as a dependency. `workspaces` only
   links them in a source checkout; it has no effect on a consumer of the published tarball.
-- Discovery (`PluginLoaderService.roots()` / `scanRoot()`): when `plugins.roots` is empty the default
-  scan root is `process.cwd()/node_modules`; the install root `~/.decaf-harness/plugins` is always
-  added, and configured `plugins.roots` (`PLUGINS__ROOTS__*`) are scanned instead of the cwd default.
-  A package is discovered only when it sits directly (or as a scoped child) under one of those roots
-  and its `package.json` carries the `decaf.plugin` manifest.
+- Discovery (`PluginLoaderService`) is mode-dependent (`PLUGINS__MODE`). In `source` mode the loader
+  reads compiled packages from configured source roots (`PLUGINS__SOURCE_ROOTS__*`) or individual
+  plugin directories in place. In `npm` mode it scans `plugins.roots` (`PLUGINS__ROOTS__*`; default
+  `process.cwd()/node_modules`) plus the always-added install root `~/.decaf-harness/plugins`. `auto`
+  prefers source when source roots are configured and falls back to `npm`. A package is discovered
+  only when its `package.json` carries the `decaf.plugin` manifest.
 - Consequence: a plain `npm install @decaf-ts/harness` with no other step yields **no discoverable
   server plugin packages**, because none are placed under the consumer's `process.cwd()/node_modules`
-  or `~/.decaf-harness/plugins`. The client UI still ships under `dist/client`. The docs already
-  prescribe the workaround: `npm run build:plugins` then `PLUGINS__ROOTS__0="$PWD/node_modules"`
-  (README and `workdocs/5-HowToUse.md`).
+  or `~/.decaf-harness/plugins`. The client UI still ships under `dist/client`. A source checkout
+  instead builds the plugins and boots in `source` mode: `npm run build && npm run build:plugins`
+  then `node bin/harness.cjs web` (or `npm run mmpm` for every built plugin). See
+  `workdocs/plugin-loading-modes.md`.
 
 ### 8.2 Options and trade-offs
 

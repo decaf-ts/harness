@@ -66,6 +66,9 @@ function installedPlugins(): PluginStatusSource | undefined {
  */
 @Controller("marketplace")
 export class MarketplaceController {
+  static readonly description =
+    "Serves curated extensions marketplace catalogue endpoints under /marketplace.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

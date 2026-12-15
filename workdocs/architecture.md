@@ -25,7 +25,7 @@ source dependency points at it.
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition. |
 | Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, the plugin-backed extensions surfaces (marketplace, creator console, inbox, audit), the `AgentChatTransport` implementation, and the client contribution plane. |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader, the contribution catalog, built-in profile bundles, the six parity capability plugins, the standalone backend-only `office` plugin, and the single merged `creator` skill plugin as npm workspaces, and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
+| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 26 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
@@ -124,8 +124,12 @@ sequenceDiagram
 3. **Built-in bundles.** The selected profile (`base` or `web`) registers its
    bundles through the same `BundleContext` a plugin receives. Built-ins are not
    special-cased after this point.
-4. **Plugins.** The loader discovers packages, activates only allowlisted ids,
-   and registers each plugin's declarative and imperative contributions.
+4. **Plugins.** The loader discovers packages according to `PLUGINS__MODE`
+   (`source` reads built packages in `plugins/*` in place, `npm` reads installed
+   module trees, `auto` prefers source when source roots are configured),
+   activates only allowlisted ids, and registers each plugin's declarative and
+   imperative contributions. See
+   [plugin loading modes](./plugin-loading-modes.md).
 5. **Patch overlay.** `~/.decaf-harness/harness.patch.json` appends prompt
    sections, merges settings, and enables/disables plugins.
 6. **Nest.** `createHarnessServerModule` snapshots the flavoured models and
@@ -341,9 +345,12 @@ request context, persistence composition, and the SSE bridge.
   decorated by plugins get generated routes through `for-nest`'s
   `FromModelController`. The `PluginsController` `:id/detail` route reads the
   installed package's own `README.md`/`CHANGELOG.md` (bounded and truncated),
-  redacts the description, README, CHANGELOG, and load error, and lists the
-  contributions it owns in the live catalog; a `:id/ui/index.js` probe
-  answers an empty ES module for plugins that ship no client bundle.
+  redacts the description, README, CHANGELOG, and load error, and appends a
+  generated `## What this plugin adds` section listing the contributions the
+  plugin owns in the live catalog; a `:id/ui/index.js` probe answers an empty ES
+  module for plugins that ship no client bundle. The intent-level counterpart
+  is the [plugin catalog](./plugin-catalog.md); the authoring rules are in
+  [plugin development](./plugin-development.md#plugin-detail-and-the-generated-contribution-catalogue).
 - Plugin HTTP routes: `PluginHttpRegistry` (`src/plugins/PluginHttpRegistry.ts`)
   mounts `ctx.registerRoute` descriptors and gates plugin-owned controllers
   before the Nest router. The harness reserves `/host`, `/sse`, and `/events`:

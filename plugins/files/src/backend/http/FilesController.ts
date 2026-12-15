@@ -46,6 +46,9 @@ function openService(): FileOpenService {
  */
 @Controller("files")
 export class FilesController {
+  static readonly description =
+    "Serves the files REST API for workspace search, settings, and file opening.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

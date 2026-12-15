@@ -43,7 +43,8 @@
     }
   },
   "bin": {
-    "harness": "./bin/harness.cjs"
+    "harness": "./bin/harness.cjs",
+    "mmpm": "./bin/mmpm.cjs"
   },
   "main": "./lib/cjs/index.cjs",
   "module": "./lib/esm/index.js",
@@ -61,8 +62,11 @@
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
     "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
     "check:deps": "node ./bin/check-decaf-packages.cjs",
+    "check:deps:strict": "CHECK_DEPS_STRICT=1 node ./bin/check-decaf-packages.cjs",
     "prestart": "npm run check:deps",
     "start": "concurrently -k -n api,web \"HARNESS__CORS__ORIGINS=${HARNESS__CORS__ORIGINS:-http://127.0.0.1:4210,http://localhost:4210} node --env-file-if-exists=.env.local bin/harness.cjs web\" \"cd src/client && ng serve\"",
+    "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",
+    "mmpm": "node ./bin/mmpm.cjs",
     "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/files plugins/gen-ui plugins/inbox plugins/memory plugins/modlens plugins/office plugins/projects plugins/providers plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
     "build": "build-scripts --dev",
     "build:prod": "npm run build:plugins && build-scripts --prod",

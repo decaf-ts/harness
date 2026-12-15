@@ -49,6 +49,9 @@ function checkpointService(): WorkflowPotetoCheckpointService {
  */
 @Controller("workflow")
 export class WorkflowController {
+  static readonly description =
+    "Serves workflow model routes, roles, preferences, presets, and poteto checkpoint endpoints.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

@@ -1,26 +1,28 @@
 ### How to Use
 
-The package is a `plugins/*` npm workspace inside `@decaf-ts/harness`. Build it
-with the plugin build pipeline, then allowlist it when booting the server:
+The package is a `plugins/*` npm-workspace package inside `@decaf-ts/harness`.
+Build it with the plugin build pipeline, then allowlist it when booting the
+harness. The default `source` loading mode auto-discovers the built package under
+`plugins/office` in place, so no npm-workspace symlink and no `pluginDirs`
+override are needed:
 
 ```bash
+# from harness/
+npm run build
 npx tsc -p plugins/office/tsconfig.json --noEmit
 npm --prefix plugins/office run build
 
-PLUGINS__ENABLED__0=@decaf-ts/harness-office \
-PLUGINS__ROOTS__0="$PWD/node_modules" \
-node server.mjs
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-office node bin/harness.cjs web
 ```
 
-When loading from a source checkout instead of `node_modules`, pass the package
-directory through the loader's `pluginDirs` option:
-
-```ts
-bootHarnessFromLib({
-  pluginDirs: [`${process.cwd()}/plugins/office`],
-  enabledPlugins: ["@decaf-ts/harness-office"],
-});
-```
+`PLUGINS__MODE=npm` switches the loader to npm-installed modules instead. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) for the full
+matrix and the [plugin catalog](../../workdocs/plugin-catalog.md) for what every
+first-party plugin contributes.
 
 Once active, the model sees `office_render`, `office_convert` and
 `office_recalculate`. Configure limits and the engine through the `office.*`

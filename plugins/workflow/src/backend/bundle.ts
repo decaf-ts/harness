@@ -95,6 +95,7 @@ export const workflowBundle: WorkflowHarnessBundle = {
         providers.push(
           new BundledSkillProvider({
             name: "workflow-authored",
+            description: "Bundled provider for the authored workflow skills.",
             root: join(skillRoot, "authored"),
             rank: settings.skills.ranks.authored,
           })
@@ -104,6 +105,7 @@ export const workflowBundle: WorkflowHarnessBundle = {
         providers.push(
           new BundledSkillProvider({
             name: "workflow-pstack",
+            description: "Bundled provider for the pstack workflow skills.",
             root: join(skillRoot, "pstack", "skills"),
             rank: settings.skills.ranks.pstack,
           })
@@ -113,6 +115,8 @@ export const workflowBundle: WorkflowHarnessBundle = {
         providers.push(
           new BundledSkillProvider({
             name: "workflow-vendored",
+            description:
+              "Bundled provider for the vendored third-party workflow skills.",
             root: join(skillRoot, "vendored"),
             rank: settings.skills.ranks.vendored,
           })

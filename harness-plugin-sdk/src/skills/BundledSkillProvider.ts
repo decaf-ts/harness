@@ -84,6 +84,8 @@ export interface BundledSkillContent extends BundledSkillCandidate {
 export interface BundledSkillProviderContract {
   /** Provider name recorded in the harness skill catalog. */
   readonly name: string;
+  /** Optional description of the skills this provider exposes. */
+  readonly description?: string;
   /** Precedence layers this provider contributes to. */
   readonly layers: ReadonlyArray<BundledSkillLayer>;
   /** Lists the skills this provider exposes. */
@@ -104,6 +106,8 @@ export interface BundledSkillProviderContract {
 export interface BundledSkillProviderConfig {
   /** Provider name recorded in the harness skill catalog. */
   name: string;
+  /** Optional description of the skills this provider exposes. */
+  description?: string;
   /** Single skill root directory. */
   root?: string;
   /** One or more skill root directories, scanned in order. */
@@ -219,6 +223,8 @@ function matchesInclude(
 export class BundledSkillProvider implements BundledSkillProviderContract {
   /** Provider name recorded in the harness skill catalog. */
   readonly name: string;
+  /** Optional description of the skills this provider exposes. */
+  readonly description?: string;
   /** Precedence layers this provider contributes to. */
   readonly layers: ReadonlyArray<BundledSkillLayer>;
 
@@ -243,6 +249,7 @@ export class BundledSkillProvider implements BundledSkillProviderContract {
       );
     }
     this.name = config.name;
+    if (config.description) this.description = config.description;
     this.roots = roots;
     this.rank = config.rank ?? 250;
     this.layers = config.layers ?? ["custom"];

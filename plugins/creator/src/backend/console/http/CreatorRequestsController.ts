@@ -49,6 +49,9 @@ function pipeline(): CreatorPipelineService {
  */
 @Controller("creator")
 export class CreatorRequestsController {
+  static readonly description =
+    "Exposes the creator request pipeline: create, plan, preview, approve, apply, roll back, cancel, and audit.";
+
   /**
    * @description Lists creator requests newest first.
    * @return {Promise<CreatorRequestView[]>} the redacted request views.

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
@@ -310,6 +311,7 @@ export class AttachmentService extends Service {
       this.ownsAdapter = true;
     }
     await adapter.initialize();
+    if (adapter.flavour === "fs") rehydrateAdapterDates(adapter);
     this.adapter = adapter;
 
     const repository = Repository.forModel<Attachment, Repo<Attachment>>(
@@ -345,9 +347,11 @@ export class AttachmentService extends Service {
       return adapter;
     }
     const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
-    const adapter = new FilesystemAdapter(
-      { user: "harness", rootDir: root, watch },
-      alias
+    const adapter = rehydrateAdapterDates(
+      new FilesystemAdapter(
+        { user: "harness", rootDir: root, watch },
+        alias
+      )
     );
     await adapter.initialize();
     return adapter;

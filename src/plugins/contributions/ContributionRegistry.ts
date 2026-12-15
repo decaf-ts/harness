@@ -390,14 +390,20 @@ export class ContributionRegistry {
       );
     }
     const owner = options.pluginId ?? declaredPluginId;
-    const normalized = deriveSurface({
+    const derived = deriveSurface({
       ...entry,
       surface,
       id,
       ...(owner ? { pluginId: owner } : {}),
     });
-    const key = surfaceKey(normalized, owner);
+    const key = surfaceKey(derived, owner);
     const existing = this.surfaceEntries.get(key);
+    const normalized =
+      existing &&
+      !derived.description &&
+      existing.entry.description
+        ? { ...derived, description: existing.entry.description }
+        : derived;
     if (
       existing &&
       JSON.stringify(existing.entry) === JSON.stringify(normalized)

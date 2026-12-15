@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { rehydrateAdapterDates } from "../persistence/dateHydration";
 import {
   Adapter,
   Condition,
@@ -911,6 +912,7 @@ export class TeamTaskService extends Service {
       this.ownsAdapter = true;
     }
     await adapter.initialize();
+    if (adapter.flavour === "fs") rehydrateAdapterDates(adapter);
     this.adapter = adapter;
 
     const taskRepository = Repository.forModel<TeamTask, Repo<TeamTask>>(
@@ -935,13 +937,15 @@ export class TeamTaskService extends Service {
       return adapter;
     }
     const { FilesystemAdapter } = await import("@decaf-ts/core/fs");
-    const adapter = new FilesystemAdapter(
-      {
-        user: "harness",
-        rootDir: config.root,
-        watch: config.watch,
-      },
-      config.alias
+    const adapter = rehydrateAdapterDates(
+      new FilesystemAdapter(
+        {
+          user: "harness",
+          rootDir: config.root,
+          watch: config.watch,
+        },
+        config.alias
+      )
     );
     await adapter.initialize();
     return adapter;

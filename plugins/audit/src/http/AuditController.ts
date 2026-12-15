@@ -140,6 +140,9 @@ function parseLimit(value: string | undefined): number | undefined {
  */
 @Controller("audit")
 export class AuditController {
+  static readonly description =
+    "Serves the audit REST API for listing, counting, and reading append-only audit entries.";
+
   constructor(private readonly context: DecafRequestContext) {}
 
   /**

@@ -44,6 +44,9 @@ export const SESSION_AUTO_RESUME_STATE_ID = "global";
 @table("harness_session_auto_resume_state")
 @model()
 export class AutoResumeState extends Model {
+  static readonly description =
+    "Durable process-settle state used for auto-resume crash-loop protection.";
+
   constructor(data?: ModelArg<AutoResumeState>) {
     super(data);
   }
@@ -90,6 +93,9 @@ export class AutoResumeState extends Model {
 @table("harness_session_auto_resume_markers")
 @model()
 export class AutoResumeMarker extends Model {
+  static readonly description =
+    "Durable marker of a session whose latest turn was in progress at shutdown.";
+
   constructor(data?: ModelArg<AutoResumeMarker>) {
     super(data);
   }
@@ -133,6 +139,9 @@ export class AutoResumeMarker extends Model {
 @table("harness_session_auto_resume_runs")
 @model()
 export class AutoResumeRun extends Model {
+  static readonly description =
+    "Durable per-run report of resumed and failed sessions.";
+
   constructor(data?: ModelArg<AutoResumeRun>) {
     super(data);
   }

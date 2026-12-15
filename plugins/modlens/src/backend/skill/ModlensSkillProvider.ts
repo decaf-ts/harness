@@ -71,6 +71,8 @@ export class ModlensSkillProvider
   implements ModlensSkillProviderContract
 {
   readonly name = MODLENS_SKILL_PROVIDER_NAME;
+  readonly description =
+    "Bundled provider for the modlens skill covering image understanding through modlens_read_image.";
   private readonly path: string;
   private cached?: { description: string; body: string };
 

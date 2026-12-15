@@ -1,0 +1,63 @@
+# @decaf-ts/harness-projects
+
+Projects surface for the decaf harness. The plugin adds the page where a person
+creates, reviews, and manages projects and their workspace associations, plus
+the matching Projects section in settings.
+
+## What it does
+
+A project groups workspaces, sessions, and board work under one owner and one
+set of defaults. This plugin contributes the screens only: the `Project` model,
+its persistence, and the `/projects` controller live in harness core, so project
+data stays queryable even when the plugin is disabled.
+
+## What it contributes
+
+- **Projects page** at `/projects` — the project registry and the workspaces
+  associated with each project.
+- **Settings section** — a Projects section for project defaults and
+  configuration.
+
+The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
+this package registers at runtime; this README covers intent and usage.
+
+## Configuration
+
+The plugin reads no environment variables. Project defaults are stored through
+the core project model and the settings surface.
+
+## Enable and disable
+
+The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
+manifest. Build it, then allowlist it at boot:
+
+```bash
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-projects node bin/harness.cjs web
+```
+
+The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
+read from `plugins/projects` in place and needs no npm-workspace symlink.
+`PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
+hides the page and settings section; it does not delete projects. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
+[plugin catalog](../../workdocs/plugin-catalog.md).
+
+## Prerequisites
+
+- A server boot with a model-capable persistence adapter.
+- The package built before boot, or an equivalent npm-installed copy.
+
+## Troubleshooting
+
+- **The Projects page is missing** — the plugin is not enabled. Add its package
+  name to `PLUGINS__ENABLED__N` and reboot, or enable it from Extensions.
+- **A project exists but the page is hidden** — project data lives in core, so
+  re-enabling the plugin brings the screen back without data loss.

@@ -17,7 +17,17 @@ data stays queryable.
 
 ## Quick start
 
-1. Enable the plugin:
+Build the workspace, then boot the harness with the plugin allowlisted (or boot
+every built plugin with `npm run mmpm`):
+
+```bash
+# from harness/
+npm run build
+npm run build:plugins
+PLUGINS__ENABLED__0=@decaf-ts/harness-board node bin/harness.cjs web
+```
+
+1. Enable the plugin at runtime (skip when it is already allowlisted at boot):
 
    ```sh
    curl -X POST http://127.0.0.1:3080/plugins/@decaf-ts%2Fharness-board/enable

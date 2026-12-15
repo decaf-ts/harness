@@ -43,6 +43,9 @@ import type {
 @table("harness_inbox_items")
 @model()
 export class InboxItem extends Model {
+  static readonly description =
+    "Persisted inbox item projected from agent questions, approvals, and notices.";
+
   constructor(data?: ModelArg<InboxItem>) {
     super(data);
   }

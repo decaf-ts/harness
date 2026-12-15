@@ -73,7 +73,10 @@ export function createSandboxBwrapBundle(
       ctx.effect(() => provider.dispose());
       if (typeof ctx.registerService === "function") {
         ctx.effect(
-          ctx.registerService(SANDBOX_BWRAP_PROVIDER_ID, provider)
+          ctx.registerService(SANDBOX_BWRAP_PROVIDER_ID, provider, {
+            description:
+              "Registers the bubblewrap (bwrap) OS-level sandboxed command runner with the sandbox policy service.",
+          })
         );
       }
       log.info("Registered sandbox-bwrap harness bundle", {

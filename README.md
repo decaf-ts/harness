@@ -56,8 +56,8 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 
 ## Architecture and plugin development
 
-- [`workdocs/architecture.md`](./workdocs/architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
-- [`workdocs/plugin-development.md`](./workdocs/plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
+- [`workdocs/architecture.md`](./architecture.md) — the three layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
+- [`workdocs/plugin-development.md`](./plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
 
 Code-adjacent references: `PARITY.md` §4.3 (validated extension surfaces and precedence) and `src/{core,server,client,plugins}/AGENTS.md`.
 
@@ -116,11 +116,13 @@ cd src/client
 |:--|:--|
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
 | `build:plugins` | Build every first-party plugin npm-workspace package into its `lib/` build (ESM entry `lib/esm/index.js`): the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`), the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), `@decaf-ts/harness-creator`, `@decaf-ts/harness-dummy`, the board/projects/workspaces plugins (`@decaf-ts/harness-board`, `@decaf-ts/harness-board-jira`, `@decaf-ts/harness-board-github`, `@decaf-ts/harness-projects`, `@decaf-ts/harness-workspaces`), the AI screens (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`, `@decaf-ts/harness-cost`), and the attention/extension plugins (`@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, `@decaf-ts/harness-audit`); required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
+| `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
+| `check:deps` / `check:deps:strict` | Dependency-layout gate (also `prestart`). Start mode requires one physical copy of every runtime `@decaf-ts/*` package while allowing this repo's declared workspace links; strict mode requires a zero-symlink registry install |
 | `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six parity capability plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
 | `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
 | `coverage` | Full suite with coverage (`workdocs/reports/jest.coverage.config.cjs`) |
@@ -183,7 +185,9 @@ The `harness.tools` subgroup defaults:
 |:--|:--|:--|:--|
 | `logging.level` | `LOGGING__LEVEL` | `info` | Log level |
 | `logging.style` | `LOGGING__STYLE` | `false` | Styled log output |
-| `plugins.roots` | `PLUGINS__ROOTS__0`, `PLUGINS__ROOTS__1`, ... | *(empty)* | Extra plugin discovery roots; `process.cwd()/node_modules` and `~/.decaf-harness/plugins` are always included |
+| `plugins.mode` | `PLUGINS__MODE` | `auto` | Plugin resolution mode: `source` (built packages under `plugins/*` in place), `npm` (installed module trees), or `auto` (source when source roots are configured, otherwise npm) |
+| `plugins.sourceRoots` | `PLUGINS__SOURCE_ROOTS__0`, `PLUGINS__SOURCE_ROOTS__1`, ... | *(empty)* | Folders whose children are compiled plugin packages; used by `source`/`auto` |
+| `plugins.roots` | `PLUGINS__ROOTS__0`, `PLUGINS__ROOTS__1`, ... | *(empty)* | Extra npm-mode discovery roots; `process.cwd()/node_modules` and `~/.decaf-harness/plugins` are always included |
 | `plugins.enabled` | `PLUGINS__ENABLED__0`, `PLUGINS__ENABLED__1`, ... | *(empty)* | Allowlist of plugin package names that may activate at boot; a discovered plugin not listed here stays inactive until an operator enables it |
 | `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted |
 | `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
@@ -229,28 +233,26 @@ Example — run against the deterministic mock provider on RAM persistence:
 HARNESS__LLM__PROVIDER=mock \
 PERSISTENCE__ADAPTER=ram \
 HARNESS__PORT=3080 \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 ## Running the server
 
-The server boots programmatically. The package root entry (`@decaf-ts/harness`) re-exports the LLM-provider decoration surface but not the server launcher, so import the built server module directly from the `lib` tree. Create a small launcher next to `package.json`:
+Build the library, then start the server through the bundled CLI:
 
-```javascript
-// server.mjs — run from the harness/ directory after `npm run build`
-import { startHarnessServer } from "./lib/esm/server/index.js";
-
-const server = await startHarnessServer();
-console.log(`harness listening on http://${server.host}:${server.port}`);
-
-// graceful shutdown
-process.on("SIGINT", async () => {
-  await server.close();
-  process.exit(0);
-});
+```bash
+npm run build
+node bin/harness.cjs web
 ```
 
-`startHarnessServer()` (and `bootstrapHarnessServer()`, which boots without listening) accept optional overrides for embedding and tests — `port`, `host`, `profile`, `persistence` (`adapter`, `root`, `alias`, `watch`), `pluginRoots`, `pluginDirs`, `enabledPlugins`, `disabledPlugins`, `patchPath` (`false` disables the patch overlay), and `controllerExposure`. Environment values remain authoritative; the options only override them for that boot.
+`npm run start` runs the same server together with the Angular dev server, and
+`npm run mmpm` boots every built plugin from compiled source with a clean data
+directory (see [First run, persistence, and reset](#first-run-persistence-and-reset)).
+The CLI also exposes `serve`, `web`, `run`, `session`, `model`, `skills`,
+`plugin`, and `config`; run `node bin/harness.cjs --help` for the current list.
+
+For embedding and tests, `startHarnessServer()` (and `bootstrapHarnessServer()`,
+which boots without listening) are importable from the built `lib` tree and accept optional overrides — `port`, `host`, `profile`, `persistence` (`adapter`, `root`, `alias`, `watch`), `pluginRoots`, `pluginSourceRoots`, `pluginDirs`, `enabledPlugins`, `disabledPlugins`, `pluginLoadingMode`, `patchPath` (`false` disables the patch overlay), `controllerExposure`, `resetData`, and `commandLine` (parsed with the harness flags, for example `--reset-data`). Environment values remain authoritative; the options only override them for that boot.
 
 Boot order, exactly as implemented in `bootstrap.ts`:
 
@@ -258,7 +260,10 @@ Boot order, exactly as implemented in `bootstrap.ts`:
 2. Registered decaf `ClientBasedService` instances boot (including the LLM selector, which resolves the provider from configuration).
 3. The session log and server models (`Session`, `SessionEvent`, `Settings`, `SkillRecord`) attach to the same adapter alias.
 4. Built-in profile bundles register their effects.
-5. Installed plugin bundles register.
+5. The plugin loader resolves packages in `PLUGINS__MODE` (`source` reads
+   built packages under `plugins/*` in place, `npm` reads installed module
+   trees, `auto` prefers source when source roots are configured), activates
+   only allowlisted ids, and registers their contributions.
 6. The user patch overlay (`~/.decaf-harness/harness.patch.json`) applies.
 7. The Nest application is created, so generated model routes include plugin models, then the Host/Origin write guard and the fixed CORS policy are applied.
 
@@ -292,6 +297,17 @@ an ancestor of it, the working directory or an ancestor of it, shallow paths,
 symlinked targets, and targets outside a valid allowed root are refused; the
 guard fails closed when no valid allowed root remains. Only the resolved target
 is removed.
+
+`npm run mmpm` (`bin/mmpm.cjs`) is the reproducible clean-boot helper: it uses
+the built harness and enables every built first-party plugin from compiled
+source in place (`PLUGINS__MODE=source`; `MMPM_PLUGIN_MODE=npm` selects npm mode),
+disables the patch overlay so old enable/disable toggles cannot leak in, and
+defaults to the mock provider. Its dedicated data directory is
+`<harness>/.harness/mmpm`, wiped on each boot unless `MMPM_KEEP_DATA=1`;
+`MMPM_DATA_DIR` relocates it and `MMPM_PROFILE` (default `web`) selects the
+profile. It requires `npm run build` and `npm run build:plugins`. Because
+`mmpm` wipes whatever `MMPM_DATA_DIR` points at unless `MMPM_KEEP_DATA=1`, do
+not point it at your ordinary data directory.
 
 ## HTTP and SSE surface
 
@@ -534,14 +550,35 @@ Development (Angular dev server on `http://127.0.0.1:4210`, talking to the serve
 npm run start
 ```
 
-`npm run start` checks that the installed `@decaf-ts` libraries are real npm
-packages with a single physical copy (`npm run check:deps`) and sets the dev
-CORS allowlist to `http://127.0.0.1:4210,http://localhost:4210`; override
-`HARNESS__CORS__ORIGINS` to change it. To run the processes separately:
+`npm run start` first runs `npm run check:deps`, the dependency-layout gate: it
+fails when a `@decaf-ts` library the server loads has more than one physical
+copy in `node_modules` (a duplicate surfaces at boot as "Library already
+@decaf-ts/<name> registered with version ..."). Because this repository is an
+npm workspace checkout, npm links the `@decaf-ts/harness-*` workspace packages
+into `node_modules`; start mode allows exactly those links (only when they
+resolve inside a declared workspace) and ignores nested copies inside the
+dev-only `@decaf-ts/cli`, which the server never imports. It still fails on any
+other symlink and on any duplicate runtime copy. `npm run check:deps:strict` is
+the published-install variant: no workspace links, exactly one physical copy
+each — run it against a tarball/consumer install, not this working tree.
+`npm run start` also sets the dev CORS allowlist to
+`http://127.0.0.1:4210,http://localhost:4210`; override
+`HARNESS__CORS__ORIGINS` to change it.
+
+`npm run start:creator` is the same two-process boot with `@decaf-ts/harness-creator`
+allowlisted and the gated decaf-ts skill subset unlocked from the git-ignored
+`.with-ai` key: API on `http://127.0.0.1:3080`, UI on
+`http://127.0.0.1:4210`, creator console at `http://127.0.0.1:4210/creator`.
+`GET /creator/status` reports `unlocked: true` with 118 decrypted skills; with no
+`.with-ai` file the plugin still boots with its five first-party skills and the decaf subset
+locked. Both scripts assume the library (`npm run build`) and the creator package
+(`npm --prefix plugins/creator run build`) are already built.
+
+To run the processes separately:
 
 ```bash
 # terminal 1 — harness server
-HARNESS__CORS__ORIGINS=http://127.0.0.1:4210 node server.mjs
+HARNESS__CORS__ORIGINS=http://127.0.0.1:4210 node bin/harness.cjs web
 
 # terminal 2 — client dev server
 cd src/client
@@ -690,7 +727,7 @@ Demo flow with the offline mock provider (no network, no LLM key):
    PLUGINS__ENABLED__0=@decaf-ts/harness-terminal \
    HARNESS__LLM__PROVIDER=mock \
    HARNESS__GUARD=ask \
-   node server.mjs
+   node bin/harness.cjs web
    ```
 
 2. Serve the client (`ng serve` as above) and open `http://127.0.0.1:4210`.
@@ -745,9 +782,9 @@ curl -X POST http://127.0.0.1:3080/skills/release-checklist
 
 For the internal mechanism (loader, contribution registry, catalog, slots,
 cross-plugin composition, trust model) see
-[`workdocs/architecture.md`](./workdocs/architecture.md); for the full developer
+[`workdocs/architecture.md`](./architecture.md); for the full developer
 API and examples see
-[`workdocs/plugin-development.md`](./workdocs/plugin-development.md).
+[`workdocs/plugin-development.md`](./plugin-development.md).
 
 **Authoring SDK and scaffolder.** The generic plugin SDK now lives in
 `@decaf-ts/integrations/plugins/sdk`; `@decaf-ts/harness-plugin-sdk@0.3.0` is a
@@ -812,7 +849,7 @@ only then attaches it as a `<style>` element with the same `data-plugin` /
 policy violation attaches nothing, so violating CSS is never transiently
 applied and a compliant creator theme loads without a cross-origin `cssRules`
 console error. The scaffold emits this layout as `theme/<id>.css`. See
-[`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
+[`workdocs/plugin-development.md`](./plugin-development.md#theming-data--css).
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.plugin` manifest:
 
@@ -836,7 +873,7 @@ The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` 
 
 Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
 
-**Runtime HTTP routes.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The registry (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./workdocs/plugin-development.md#bundlecontext) for the descriptor shape.
+**Runtime HTTP routes.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The registry (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
 
 ### Trust model
 
@@ -972,10 +1009,9 @@ Activation is allowlist-only, like every plugin:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-terminal \
 HARNESS__GUARD=ask \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Plugin behavior is configured with `Environment.accumulate` under `TERMINAL__…`
@@ -1057,10 +1093,9 @@ Activation, trust, and live toggling are identical to every plugin
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-workflow \
 HARNESS__LLM__PROVIDER=mock \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Plugin behavior is configured with `Environment.accumulate` under `WORKFLOW__…`
@@ -1120,10 +1155,9 @@ Activation is allowlist-only:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-files \
 HARNESS__TOOLS__WORKSPACE_ROOT="$PWD" \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 | Variable | Default | Meaning |
@@ -1197,10 +1231,9 @@ Activation is allowlist-only, like every plugin:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-genui \
 HARNESS__LLM__PROVIDER=mock \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
@@ -1274,9 +1307,8 @@ Activation is allowlist-only, like every plugin:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-memory \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Plugin behavior is configured with `Environment.accumulate` under `MEMORY__…`
@@ -1354,9 +1386,8 @@ Activation is allowlist-only, like every plugin:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-modlens \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Plugin behavior is configured with `Environment.accumulate` under `MODLENS__…`
@@ -1437,11 +1468,10 @@ Both call the `/agents` and `/workflows` routes above through
 Enable them through the normal allowlist (after `npm run build:plugins`):
 
 ```bash
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-studio-agents \
 PLUGINS__ENABLED__1=@decaf-ts/harness-studio-workflows \
 HARNESS__LLM__PROVIDER=mock \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Disabling either removes only its page/inspector contributions; agent-profile
@@ -1538,12 +1568,11 @@ Build and enable all three through the normal allowlist:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-extensions-marketplace \
 PLUGINS__ENABLED__1=@decaf-ts/harness-inbox \
 PLUGINS__ENABLED__2=@decaf-ts/harness-audit \
 HARNESS__LLM__PROVIDER=mock \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 Drop any `PLUGINS__ENABLED__*` entry (or use `POST /plugins/:id/disable`) to
@@ -1559,9 +1588,8 @@ allowlist:
 
 ```bash
 npm run build:plugins
-PLUGINS__ROOTS__0="$PWD/node_modules" \
 PLUGINS__ENABLED__0=@decaf-ts/harness-creator \
-node server.mjs
+node bin/harness.cjs web
 ```
 
 When enabled, the plugin also mounts the optional **creator console** under

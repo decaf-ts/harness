@@ -1,4 +1,4 @@
-[![Banner](./workdocs/assets/decaf-logo.svg)](https://github.com/decaf-ts/harness)
+[![Banner](../../workdocs/assets/decaf-logo.svg)](https://github.com/decaf-ts/harness)
 
 # @decaf-ts/harness-creator
 

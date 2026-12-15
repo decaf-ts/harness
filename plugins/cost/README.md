@@ -1,0 +1,67 @@
+# @decaf-ts/harness-cost
+
+Usage and cost surface for the decaf harness. The plugin adds the Usage & Cost
+page and the widget descriptors that break token usage and spend down by model
+and by agent.
+
+## What it does
+
+The page turns the harness usage data into a readable cost view. It contributes
+the screen and the widget registry entries; token metering, persistence, and
+budget configuration live in harness core, so usage data stays queryable when
+the plugin is disabled.
+
+## What it contributes
+
+- **Usage & Cost page** at `/usage` — token usage and spend across models and
+  agents.
+- **Usage widget** `usage.by-model` — cost and token totals grouped by provider
+  model.
+- **Usage widget** `usage.by-agent` — cost and token totals grouped by agent or
+  persona.
+
+The client collects these open `usageWidget` contributions through
+`byKind.usageWidget` and renders them on the same screen. The live
+`GET /plugins/:id/detail` catalogue lists the exact contribution ids this
+package registers at runtime; this README covers intent and usage.
+
+## Configuration
+
+The plugin reads no environment variables. Budget and model configuration are
+served by the harness settings/usage surfaces in core.
+
+## Enable and disable
+
+The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
+manifest. Build it, then allowlist it at boot:
+
+```bash
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-cost node bin/harness.cjs web
+```
+
+The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
+read from `plugins/cost` in place and needs no npm-workspace symlink.
+`PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
+removes the page and its widgets; metered usage stays in core. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
+[plugin catalog](../../workdocs/plugin-catalog.md).
+
+## Prerequisites
+
+- A server boot with the token-meter/usage surfaces in core.
+- The package built before boot, or an equivalent npm-installed copy.
+
+## Troubleshooting
+
+- **The Usage & Cost page is missing** — the plugin is not enabled. Add its
+  package name to `PLUGINS__ENABLED__N` and reboot, or enable it from Extensions.
+- **Widgets are empty** — no token usage has been recorded yet, or the usage
+  service is not wired into the running profile.
