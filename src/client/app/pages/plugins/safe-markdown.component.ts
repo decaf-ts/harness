@@ -1,6 +1,11 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { Component, Input, OnChanges, SimpleChanges } from "@angular/core";
 
+/**
+ * @description Block kinds emitted by the markdown parser.
+ * @typedef {("heading"|"paragraph"|"list"|"code"|"quote"|"hr")} BlockType
+ * @category Client
+ */
 type BlockType =
   | "heading"
   | "paragraph"
@@ -9,6 +14,11 @@ type BlockType =
   | "quote"
   | "hr";
 
+/**
+ * @description One parsed markdown block rendered by the component template.
+ * @interface MarkdownBlock
+ * @category Client
+ */
 interface MarkdownBlock {
   readonly type: BlockType;
   readonly level?: number;
@@ -18,20 +28,56 @@ interface MarkdownBlock {
   readonly items?: readonly string[];
 }
 
+/**
+ * @description Inline token kinds produced by the inline tokenizer.
+ * @typedef {("text"|"code"|"strong"|"em"|"link")} InlineType
+ * @category Client
+ */
 type InlineType = "text" | "code" | "strong" | "em" | "link";
 
+/**
+ * @description One parsed inline token rendered inside a markdown block.
+ * @interface InlineToken
+ * @category Client
+ */
 interface InlineToken {
   readonly type: InlineType;
   readonly value: string;
   readonly href?: string;
 }
 
-const SAFE_SCHEME = /^(https?:\/\/|mailto:|\/|#|\.{0,2}\/)/i;
+/**
+ * @description Allowed scheme and path prefix for rendered markdown links.
+ * @summary Rejects active schemes and protocol-relative or backslash-leading
+ * targets; permits http(s), mailto, fragments, root-relative paths (single
+ * slash), and `./` or `../` relative paths.
+ * @const {RegExp} SAFE_SCHEME
+ * @category Client
+ */
+const SAFE_SCHEME = /^(https?:\/\/[^/\\]|mailto:|#|\/(?![/\\])|\.{1,2}\/)/i;
 
+/**
+ * @description Check whether a markdown link target is safe to render.
+ * @summary Trims the target and tests it against {@link SAFE_SCHEME}.
+ * @param {string} href - the raw link target.
+ * @returns {boolean} `true` when the target may be rendered as an anchor.
+ * @function isSafeHref
+ * @category Client
+ */
 function isSafeHref(href: string): boolean {
   return SAFE_SCHEME.test(href.trim());
 }
 
+/**
+ * @description Tokenize one line of inline markdown.
+ * @summary Recognizes inline code, safe links, bold, and emphasis; unsafe
+ * links stay as literal text.
+ * @param {string} text - the inline markdown text.
+ * @param {boolean} [bold=false] - suppresses link parsing while nested in bold.
+ * @returns {InlineToken[]} the ordered inline tokens.
+ * @function tokenizeInline
+ * @category Client
+ */
 function tokenizeInline(text: string, bold = false): InlineToken[] {
   const tokens: InlineToken[] = [];
   let buffer = "";
@@ -103,8 +149,9 @@ function tokenizeInline(text: string, bold = false): InlineToken[] {
  * emphasis/links. Every block is emitted through Angular interpolation, so raw
  * HTML in the source is escaped rather than executed; only `http`, `https`,
  * `mailto`, root-relative, fragment, and relative link targets are rendered as
- * links. Plugin READMEs are untrusted package content, so this is the only
- * renderer the detail page uses.
+ * links. Protocol-relative (`//...`) and backslash-leading links are rejected
+ * by the link sanitizer. Plugin READMEs are untrusted package content, so this
+ * is the only renderer the detail page uses.
  * @class SafeMarkdownComponent
  * @category Client
  */
@@ -276,6 +323,16 @@ export class SafeMarkdownComponent implements OnChanges {
   }
 }
 
+/**
+ * @description Parse markdown source into the component's block model.
+ * @summary Supports ATX headings, paragraphs, lists, fenced code, block
+ * quotes, and horizontal rules. It is a small subset and never interprets raw
+ * HTML.
+ * @param {string} source - the markdown source text.
+ * @returns {MarkdownBlock[]} parsed blocks in document order.
+ * @function parseMarkdown
+ * @category Client
+ */
 function parseMarkdown(source: string): MarkdownBlock[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: MarkdownBlock[] = [];

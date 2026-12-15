@@ -394,8 +394,10 @@ export class ProvidersService extends Service {
 
   /**
    * @description Add a custom provider
-   * @summary Validates the descriptor, rejects built-in/duplicate ids, and
-   * persists the row. A raw `apiKey` is provisioned into the encrypted secret
+   * @summary Validates the descriptor fields (id, label, base URL, models,
+   * default model, enabled, order) before any credential is provisioned, so an
+   * invalid request never creates or rotates a secret, rejects
+   * built-in/duplicate ids, and persists the row. A raw `apiKey` is provisioned into the encrypted secret
    * store, a scoped organization binding is created or refreshed, and only its
    * credential reference is stored. An `apiKey` carrying a `${credential:NAME}`
    * or `secretRef:NAME` token is treated as that credential reference and bound
@@ -444,6 +446,16 @@ export class ProvidersService extends Service {
         "Supply either credentialRef or apiKey, not both"
       );
     }
+    const label =
+      typeof request.label === "string" && request.label.trim()
+        ? request.label.trim()
+        : id;
+    const baseUrl = this.normalizeBaseUrl(request.baseUrl);
+    const enabled =
+      request.enabled === undefined
+        ? true
+        : coerceBoolean(request.enabled, "enabled");
+    const order = coerceOrder(request.order);
     const provisioned = await this.provisionCredential(
       id,
       request.apiKey,
@@ -457,15 +469,12 @@ export class ProvidersService extends Service {
       (await this.bindProviderCredential(credentialRef, id));
     const row = new HarnessProviderSettings({
       id,
-      label:
-        typeof request.label === "string" && request.label.trim()
-          ? request.label.trim()
-          : id,
-      baseUrl: this.normalizeBaseUrl(request.baseUrl),
+      label,
+      baseUrl,
       models,
       defaultModel,
-      enabled: request.enabled === undefined ? true : coerceBoolean(request.enabled, "enabled"),
-      order: coerceOrder(request.order),
+      enabled,
+      order,
       credentialRef,
       credentialBindingId,
       createdAt: now,
@@ -487,9 +496,11 @@ export class ProvidersService extends Service {
 
   /**
    * @description Update a custom provider
-   * @summary Merges only the supplied fields, revalidates the descriptor, and
-   * resolves credential changes before the row is persisted, so a rejected
-   * patch leaves the stored row, secret, and binding unchanged. Supplying both
+   * @summary Merges only the supplied fields, validates the resulting
+   * descriptor fields (label, base URL, models, default model, enabled, order)
+   * before provisioning any credential, and resolves credential changes before
+   * the row is persisted, so a rejected patch leaves the stored row, secret,
+   * and binding unchanged. Supplying both
    * `apiKey` and `credentialRef` is rejected. An `apiKey` carrying a
    * `${credential:NAME}` or `secretRef:NAME` token is treated as that credential
    * reference and bound like `credentialRef`; any other non-empty `apiKey` is
@@ -545,6 +556,20 @@ export class ProvidersService extends Service {
         "Supply either credentialRef or apiKey, not both"
       );
     }
+    const label =
+      "label" in patch && patch.label !== undefined
+        ? this.normalizeLabel(patch.label)
+        : current.label;
+    const baseUrl =
+      "baseUrl" in patch && patch.baseUrl !== undefined
+        ? this.normalizeBaseUrl(patch.baseUrl)
+        : current.baseUrl;
+    const enabled =
+      "enabled" in patch && patch.enabled !== undefined
+        ? coerceBoolean(patch.enabled, "enabled")
+        : current.enabled;
+    const order =
+      "order" in patch ? coerceOrder(patch.order) : current.order;
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,
@@ -572,24 +597,12 @@ export class ProvidersService extends Service {
       : credentialBindingId;
     const next = new HarnessProviderSettings({
       id: current.id,
-      label:
-        "label" in patch && patch.label !== undefined
-          ? this.normalizeLabel(patch.label)
-          : current.label,
-      baseUrl:
-        "baseUrl" in patch && patch.baseUrl !== undefined
-          ? this.normalizeBaseUrl(patch.baseUrl)
-          : current.baseUrl,
+      label,
+      baseUrl,
       models,
       defaultModel,
-      enabled:
-        "enabled" in patch && patch.enabled !== undefined
-          ? coerceBoolean(patch.enabled, "enabled")
-          : current.enabled,
-      order:
-        "order" in patch
-          ? coerceOrder(patch.order)
-          : current.order,
+      enabled,
+      order,
       credentialRef: persistedRef,
       credentialBindingId: persistedBindingId,
       createdAt: current.createdAt,

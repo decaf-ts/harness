@@ -25,6 +25,13 @@ import type {
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
+/**
+ * @description REST client for workspace registry and workspace file endpoints.
+ * @summary Wraps the `/workspaces` baseline/picker/file routes with the harness
+ * auth token, typed responses, and mapped errors for the chat sidebar.
+ * @class HarnessWorkspaceClient
+ * @category Client
+ */
 @Injectable({ providedIn: "root" })
 export class HarnessWorkspaceClient {
   private readonly http = inject(HttpClient);
@@ -121,6 +128,32 @@ export class HarnessWorkspaceClient {
       "GET",
       workspaceFilesPath(workspaceId, "meta", path),
     );
+  }
+
+  /**
+   * @description Read raw file bytes from one workspace path.
+   * @summary Requests the `/workspaces/:workspaceId/files/raw` endpoint with a
+   * blob response type so image previews can bind an object URL.
+   * @param {string} workspaceId - the workspace id.
+   * @param {string} path - workspace-relative file path.
+   * @returns {Promise<Blob>} the raw file bytes.
+   * @throws {Error} mapped workspace error when the request fails.
+   * @method
+   */
+  async readFileBlob(workspaceId: string, path: string): Promise<Blob> {
+    const url = `${this.api.baseUrl}${workspaceFilesPath(workspaceId, "raw", path)}`;
+    const token = resolveHarnessApiToken();
+    const headers = token
+      ? new HttpHeaders({ Authorization: `Bearer ${token}` })
+      : undefined;
+    try {
+      return await firstValueFrom(
+        this.http.get(url, { headers, responseType: "blob" }),
+      );
+    } catch (error) {
+      this.log.error(`Harness workspace file raw read failed`, asError(error));
+      throw this.mapError(error, "Harness workspace file raw read failed");
+    }
   }
 
   private async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {

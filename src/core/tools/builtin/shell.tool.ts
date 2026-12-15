@@ -433,8 +433,9 @@ export class ShellTool extends Tool {
   ): Promise<ToolOutput> {
     const allowed = new Set(this.config.allowedCommands);
     const argv = assertArgv(args.argv, allowed);
+    const workspaceRoot = context.workspaceRoot || this.config.workspaceRoot;
     const cwd = await resolveWorkingDirectory(
-      this.config.workspaceRoot,
+      workspaceRoot,
       context.workingDirectory,
       args.cwd
     );
@@ -449,7 +450,7 @@ export class ShellTool extends Tool {
     if (sandbox) {
       policy = sandbox.resolve({
         sessionId: context.sessionId,
-        workspaceRoot: this.config.workspaceRoot,
+        workspaceRoot,
       });
       if (!sandbox.confine) {
         throw new HarnessError(
@@ -462,7 +463,7 @@ export class ShellTool extends Tool {
         argv,
         {
           sessionId: context.sessionId,
-          workspaceRoot: this.config.workspaceRoot,
+          workspaceRoot,
         },
         { toolName: this.name, signal: context.signal, record: false }
       );

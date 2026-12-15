@@ -7,6 +7,14 @@ import { HarnessDirectoryPickerComponent } from "./directory-picker.component";
 import { HarnessFileTreeComponent } from "./file-tree.component";
 import type { WorkspaceReorderRequest, WorkspaceView } from "./workspace.types";
 
+/**
+ * @description Chat workspace sidebar (`ngx-harness-chat-sidebar`).
+ * @summary Loads the workspace baseline, selects an active workspace (honoring
+ * `preferredWorkspaceId` when it exists), and hosts the workspace picker,
+ * directory picker, and file tree.
+ * @class HarnessChatSidebarComponent
+ * @category Client
+ */
 @Component({
   selector: "ngx-harness-chat-sidebar",
   templateUrl: "./sidebar.component.html",
@@ -24,6 +32,12 @@ export class HarnessChatSidebarComponent implements OnInit {
   private readonly log = Logging.for("HarnessChatSidebar");
 
   readonly sessionId = input<string | null>(null);
+  /**
+   * Workspace id to prefer when selecting the sidebar's active workspace
+   * @summary Applied only when the baseline contains that workspace; otherwise
+   * the baseline's active workspace or first available workspace is used.
+   */
+  readonly preferredWorkspaceId = input<string | null>(null);
   readonly insertMention = output<string>();
   readonly closed = output<void>();
   readonly workspaceChanged = output<string>();
@@ -45,13 +59,25 @@ export class HarnessChatSidebarComponent implements OnInit {
     this.closed.emit();
   }
 
+  /**
+   * @description Reload the workspace baseline and select the active workspace.
+   * @summary Resolves the active workspace from {@link preferredWorkspaceId},
+   * then the baseline's active id, then the first available workspace.
+   * @returns {Promise<void>} resolves once the baseline is applied.
+   * @method
+   */
   async refresh(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
     try {
       const baseline = await this.client.baseline();
       this.workspaces.set(baseline.items);
+      const preferred = this.preferredWorkspaceId();
       const activeId =
+        (preferred &&
+        baseline.items.some((item) => item.workspaceId === preferred)
+          ? preferred
+          : undefined) ??
         baseline.activeWorkspaceId ??
         baseline.workspaceIds.find((id) => baseline.items.some((item) => item.workspaceId === id)) ??
         null;

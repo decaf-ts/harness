@@ -37,16 +37,17 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 |:--|:--|:--|
 | Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/core/ai` and `src/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/core/studio` and `src/core/workflow` |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
-| Client | `src/client` | `for-angular` standalone application: app shell, chat/settings/plugins pages, `AgentChatTransport` implementation, and theme tokens |
+| Client | `src/client` | `for-angular` standalone application: app shell, first-open provider gate, chat/settings/plugins pages, workspace explorer and in-harness file previews, `AgentChatTransport` implementation, and theme tokens |
 | Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, the two Studio surface plugins (`studio.agents`, `studio.workflows`), and the single merged `creator` plugin — its five first-party skills, theme, and optional creator console (request → plan → sandbox preview → approve → apply/rollback) — are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService`, `OpenAiLlmService`, and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
-- **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
+- **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Provider descriptor fields are validated before credential provisioning, so an invalid write never touches the secret store or existing bindings. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
 - **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings, and expose a server-computed graph-involvement signal so the client defaults the chat inspector to Run and keeps the Graph tab, graph panel, and workflow panel hidden for ordinary conversations; the sessions context sidebar is chat-only, settings is a standalone `/settings` page, and session-specific settings live only in the session panel when the session carries state.
+- **First-open onboarding and workspace exploration.** The root route gates on a configured provider, onboarding `pdm.ai` with a raw API key accepted once and encrypted server-side (only `credentialRef` and `hasCredential` are returned) before opening a default-provider new session. Projects capture name, key, description, branch, and visibility; workspaces bind to canonical real folders on disk within the allowed-root policy (`HARNESS__WORKSPACES__ROOTS`; protected or outside paths and symlink escapes are refused with `403`) and can be assigned to a project; the workspace explorer and chat sidebar preview markdown, code/text, and raster images in-harness (the raw endpoint serves only raster formats, answers `415` for SVG and other types, and SVG is shown as code/text), markdown links are scheme-filtered, and `@` file references plus all built-in tools are confined to the session's workspace folder and fail closed when that binding is missing or escaped.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
 - **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
@@ -188,6 +189,17 @@ The `harness.tools` subgroup defaults:
 | `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
 
 The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
+
+### Workspace policy environment
+
+These variables configure the workspace registry and directory picker and are
+read directly by the base bundle:
+
+| Variable | Default | Purpose |
+|:--|:--|:--|
+| `HARNESS__WORKSPACES__ROOTS` (comma-separated) or `HARNESS__WORKSPACES__ROOTS__0`, `__1`, ... | `HARNESS__TOOLS__WORKSPACE_ROOT`, the user home directory, and the OS temporary directory | Absolute directories a workspace path must live inside. Paths are canonicalised with `realpath`; a path outside every allowed root (`WORKSPACE_PATH_NOT_ALLOWED`) or in a protected system/secret location (`WORKSPACE_FORBIDDEN_ROOT`) is rejected with `403`, including a registered folder later swapped for an escaping symlink. Protected locations include filesystem roots, the home directory itself, platform system directories, and home credential subtrees (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.password-store`, `.decaf-harness`, `.config/gcloud`, `.config/op`) |
+| `HARNESS__WORKSPACES__INDEX_CONCURRENCY` | `4` | Maximum in-flight session resolutions during bounded index runs; must be a positive integer or boot fails with `ConfigurationError` (`400`) |
+| `HARNESS__WORKSPACES__INDEX_LIMIT` | `200` | Maximum sessions covered by one bounded index run; must be a positive integer or boot fails with `ConfigurationError` (`400`) |
 
 ### Provider credential environment
 
@@ -540,6 +552,123 @@ Production bundle: `cd src/client && ../../../for-angular/node_modules/.bin/ng b
 
 `workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
 
+### First-open flow: provider, project, workspace, and `@` references
+
+The root route `/` is the first-open gate (`FirstProviderPage`). It checks the
+`providers` plugin and `GET /providers`; when the plugin is disabled or at least
+one provider is configured it redirects to `/chat`. Otherwise it renders
+"Configure your first provider" with the 4-step checklist (provider → project →
+workspace folder → workspace session with `@` file reference) and opens the
+provider form prefilled for `pdm.ai` (`id`/`label` `pdm.ai`, `baseUrl`
+`https://router.ai.pdmfc.com/v1`). The form accepts a raw `apiKey` once; the
+harness encrypts it server-side through its secret store and the response and
+`GET /providers` expose only `credentialRef` plus `hasCredential`. After saving
+the provider, the screen sets it as the default (`PUT /providers/default`) and
+navigates to `/chat?providerConfigured=<id>`, which starts or opens a new
+session prefilled with the default provider and model (the composer shows both
+chips and a configured notice).
+
+- **New session and default selection.** `/chat` without a session id resolves
+  the persisted default via `GET /providers/default` (falling back to the first
+  enabled custom provider), creates a session with its `provider`/`model`, and
+  reuses an empty active `New conversation` draft for the same
+  project/workspace/provider/model instead of creating duplicate sessions. A
+  provider configured on `/providers` also becomes the default when no default is
+  selected yet and shows a success notice.
+- **Projects.** `/projects` → New project captures name, key, description,
+  default branch, and visibility (`private`, `team`, or `public`) and persists
+  them through `POST /projects`.
+- **Workspaces.** `/workspaces` → New workspace captures an absolute folder path
+  (typed or chosen with the folder browser backed by
+  `GET /workspaces/picker/list` and `POST /workspaces/picker/create`), an
+  optional title, and an optional project to assign. Creation persists the real
+  folder path via `POST /workspaces` and assigns the project through
+  `PUT /projects/:projectId/workspaces`. Both workspace creation and the picker
+  resolve the path with `realpath` and enforce the allowed/forbidden-root policy
+  from `HARNESS__WORKSPACES__ROOTS`: `GET /workspaces/picker/list` without
+  `path` starts at the first allowed root, protected system/secret locations
+  answer `403 WORKSPACE_FORBIDDEN_ROOT`, and paths outside every allowed root or
+  symlinks pointing outside them answer `403 WORKSPACE_PATH_NOT_ALLOWED`.
+  `POST /workspaces/picker/create` applies the same checks before creating the
+  directory. Selecting a workspace shows a folder explorer; its **New session**
+  action (also on the workspace session page) opens `/chat?workspaceId=<id>` so
+  the new session is scoped to that workspace.
+- **Explorer and in-harness previews.** The workspace explorer navigates folders
+  and opens files in place: markdown renders as markdown, code and plain text
+  render with their preview kind, and raster images (`png`, `jpg`, `jpeg`,
+  `gif`, `webp`, `bmp`, `ico`, `avif`, extension matched case-insensitively)
+  load through `GET /workspaces/:workspaceId/files/raw`. The raw endpoint serves
+  only those raster formats, rejects SVG and every other type with `415`, reads
+  the bytes through a handle-based bounded read (`HARNESS__TOOLS__FS__MAX_READ_BYTES`;
+  `413` above the limit), and returns `Content-Type`, `Content-Length`,
+  `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
+  'none'; sandbox`, `Cache-Control: no-store`, and a sanitized inline
+  `Content-Disposition`. SVG files are classified as code/text and previewed as
+  text rather than as images in both the workspace explorer and chat sidebar.
+  Markdown is rendered through a safe subset (never raw HTML) that only renders
+  links using `http(s)://…`, `mailto:`, `#fragment`, root-relative `/…`, or
+  `./…`/`../…` relative paths — protocol-relative (`//…`), backslash targets
+  (`\…` or `https://\…`), bare relative paths, and `javascript:`/other schemes
+  stay plain text. The chat sidebar file tree opens
+  the same markdown/text/code/image previews for the active or session
+  workspace. A workspace-scoped chat session opens the explorer by default
+  unless you previously closed it for that workspace; the open/closed
+  preference is remembered per workspace in `localStorage`
+  (`harness.chat.explorer.workspace.<workspaceId>`, general key
+  `harness.chat.explorer.general`), and the sidebar selects the session's
+  workspace when present. The file tree exposes `role="tree"` with row
+  `role="treeitem"` on the `<li>` carrying `aria-level`, folder
+  `aria-expanded`, and `aria-selected`, roving tabindex keyboard navigation
+  (Arrow Up/Down move, Arrow Right/Left expand-collapse or move to parent,
+  Enter/Space activate), and labelled `@` insert/copy action buttons with
+  24×24 px targets; provider form fields expose inline errors through
+  `aria-invalid` and `role="alert"`.
+- **Session context.** The chat header exposes a session context selector
+  (`No context`, `Project`, `Workspace`). Changing it calls
+  `POST /sessions/:id/context` with the chosen `projectId` or `workspaceId` (the
+  other is cleared), and the selected scope persists on the session. Switching
+  or clearing a workspace also detaches the session from its previous workspace
+  (best-effort `DELETE /workspaces/:workspaceId/sessions/:sessionId` after the
+  durable context write), so workspace session lists do not keep stale
+  attachments.
+- **`@` file references.** Typing `@` in the composer opens the workspace file
+  picker, and the selected reference is inserted into the prompt. Both
+  `GET /files/search?sessionId=` and the `agent/request` mention rewrite resolve
+  the root from the session's `workspaceId` through
+  `WorkspaceRegistry.requireRoot()`; the configured
+  `HARNESS__TOOLS__WORKSPACE_ROOT` is used only when the session is unscoped or
+  no session is supplied. A session whose workspace is unknown, deleted from
+  disk, or symlink-swapped outside the allowed roots fails closed (`404`/`403`)
+  instead of falling back. Mention resolution realpaths both root and target and
+  rejects absolute tokens, `..` traversal, and symlink escapes, leaving the
+  token as plain prose. The agent's built-in tools — `fs`, `glob`, `grep`,
+  `shell`, `str_replace`, `apply_patch`, persistent `bash_persistent`, `pty`,
+  and `job_create` — receive and enforce the same session workspace root (with
+  a per-session working directory under `<root>/.harness/sessions/`); a session
+  whose workspace binding cannot be resolved fails closed before any tool runs,
+  and persistent bash restarts when the bound workspace changes. Resolved `@`
+  tokens become existence-only
+  `<workspace-reference path="…" kind="file|directory" />` markers; file bytes
+  are still never inlined by the mention rewrite.
+
+The clean-state flow is covered end to end by
+`tests/e2e/saa-4622-first-open-flow.e2e.ts`:
+
+```bash
+cd harness
+npx playwright test -c tests/e2e/playwright.saa-4622-first-open.config.ts --reporter=list
+```
+
+The config boots the static fixture host, a loopback HTTPS OpenAI-compatible
+provider fixture, and the harness server (providers, projects, workspaces, and
+files plugins enabled) against a temporary workspace, runs serially, and writes
+screenshots to the gitignored `workdocs/screenshots/SAA-4567-first-open/`. Build
+the library and the client bundle first. It also enforces a baseline-free
+axe-core gate requiring zero violations on all 12 audited surfaces (first-open
+gate and provider forms/errors, provider catalog, explorer root and
+text/code/markdown/image previews, workspace session page, and chat sidebar
+markdown preview), writing evidence to `workdocs/reports/saa-4664-a11y/`.
+
 ### Terminal page
 
 The client sidebar has a Terminal link — `/terminal`, or `/terminal/:sessionId`
@@ -574,7 +703,7 @@ Demo flow with the offline mock provider (no network, no LLM key):
 
 ## Tools and guard mode
 
-The `base` bundle registers the built-in tools — `fs`, `shell`, `todo`, `web-fetch`, and `skill` — confined to the configured workspace root, with shell command allowlisting and byte/timeout limits from the `harness.tools` environment group. Tool execution runs through a guarded pipeline that emits `tools/pre-execute` and `tools/post-execute` events; concurrency is capped by `harness.tools.maxConcurrent` (default `1`).
+The `base` bundle registers the built-in tools — `fs`, `shell`, `todo`, `web-fetch`, and `skill` — confined to the configured workspace root or, when the session carries a `workspaceId`, to that session's registered workspace root resolved through `WorkspaceRegistry.requireRoot()`. All workspace-affecting tools (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`, `bash_persistent`, `pty`, `job_create`) receive the resolved session root; a session whose workspace binding is unknown, deleted, or symlink-swapped outside the allowed roots fails closed before any tool executes. Shell command allowlisting and byte/timeout limits come from the `harness.tools` environment group. Tool execution runs through a guarded pipeline that emits `tools/pre-execute` and `tools/post-execute` events; concurrency is capped by `harness.tools.maxConcurrent` (default `1`).
 
 Only tools that declare `requiresApproval` consult the guard mode:
 
@@ -584,7 +713,7 @@ Only tools that declare `requiresApproval` consult the guard mode:
 | `ask` (default) | Each guarded call requires an approval decision; with no approval handler configured the call is denied (`APPROVAL_UNAVAILABLE`) |
 | `never` | Guarded calls are always denied (`APPROVAL_REJECTED`) |
 
-The effective guard mode and workspace root are injected into the system prompt as the `harness:guard` and `harness:workspace` sections, so the model is always told the active policy.
+The effective guard mode and configured workspace root are injected into the system prompt as the `harness:guard` and `harness:workspace` sections, so the model is always told the active policy; session-bound tool calls resolve and enforce the session's workspace root at execution time (see [First-open flow](#first-open-flow-provider-project-workspace-and--references)).
 
 ## Skills
 
@@ -791,7 +920,10 @@ never match.
 
 **Per-plugin detail.** Each installed-plugin card has an **Open** action that
 loads `GET /plugins/:id/detail` and shows the plugin's own README, rendered
-through a safe markdown subset (never raw HTML), a **contribution map** grouped
+through a safe markdown subset (never raw HTML; links are restricted to
+`http(s)://`, `mailto:`, fragment, root-relative, and `./`/`../` relative
+targets, with protocol-relative `//…`, backslash targets (`\…`/`https://\…`),
+and bare relative paths rejected), a **contribution map** grouped
 by kind (pages, panels, themes, locale namespaces, LLM providers, …), and an
 **info** tab with the declared capabilities, bundles, versions, trust model, and
 any load error. The payload carries only manifest metadata and package-shipped
@@ -959,20 +1091,30 @@ map lives in `PARITY.md` §4.1 (`files` subsection), package docs in
 `plugins/files/README.md`). It gives the composer Codex-style `@path` workspace
 references without sending file content:
 
-- **Search** — `FileSearchService` (`harness-files-search`) walks the
-  server-configured workspace root (bounded by `files.search.maxIndexedFiles`,
-  `ignoreDirs`, and exact/regex basename filters) and returns path metadata only
-  (`GET /files/search`), with an honest `truncated` flag.
-- **Mention boundary** — an `agent/request` serial rewrite scans only
-  `role: "user"` text for `@[^\s@]+`, confines each token to the workspace root,
-  and appends existence-only XML-escaped
+- **Search** — `FileSearchService` (`harness-files-search`) walks the session's
+  workspace folder when `sessionId` names a session scoped to a workspace,
+  falling back to the server-configured workspace root only for an unscoped
+  session (bounded by `files.search.maxIndexedFiles`, `ignoreDirs`, and
+  exact/regex basename filters) and returns path metadata only
+  (`GET /files/search`), with an honest `truncated` flag. A session whose
+  workspace is unknown, deleted, or symlink-swapped outside the allowed roots
+  fails closed (`404`/`403`) instead of falling back.
+- **Mention boundary** — an `agent/request` serial rewrite receives the request
+  `sessionId`, resolves the same session workspace root through
+  `WorkspaceRegistry.requireRoot()` (configured root fallback only for an
+  unscoped session or when no session is supplied), scans only `role: "user"`
+  text for `@[^\s@]+`, realpaths the root and each target, rejects absolute
+  tokens, `..` traversal, and symlink escapes (leaving them as plain prose), and
+  appends existence-only XML-escaped
   `<workspace-reference path="…" kind="file|directory" />` markers. File bytes
   and directory descendants are never read, and pasted `@` tokens can be kept
   as plain text.
 - **Settings** — `FilesSettingsService` over the persisted `FilesSettings` row
   (`GET/PUT /files/settings`): enable switch, global and per-workspace file
-  filters, and the pasted-mention policy. `search` trusts no client
-  agent/workspace identity; the root is always the server configuration.
+  filters, and the pasted-mention policy. `search` trusts no client-supplied
+  path; the root is resolved server-side from the named session's workspace (via
+  the workspace registry, failing closed on an invalid binding) or the
+  configured workspace root for an unscoped session.
 
 Activation is allowlist-only:
 
@@ -1524,6 +1666,11 @@ letters, digits, dots, hyphens, or underscores, and are lowercased — dots are
 allowed, so `pdm.ai` is valid; the built-in ids (`deepseek`, `openai`, `mock`,
 or any already-registered id) cannot be user-managed. A `baseUrl` must be an
 `https://` origin with no embedded credentials, query string, or fragment.
+Descriptor fields — including `label`, `baseUrl`, `models`, `defaultModel`,
+`enabled`, and `order` — are validated before any credential provisioning:
+invalid `POST /providers` or `PUT /providers/:id` requests are rejected (`400`)
+before the secret store or credential bindings are touched, so a rejected
+update leaves the stored row, secret, and binding unchanged.
 
 Worked example — onboard `pdm.ai` against its OpenAI-compatible router at
 `https://router.ai.pdmfc.com/v1`. Use a model id exposed by that router for

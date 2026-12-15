@@ -115,6 +115,49 @@ describe("integration: session project/workspace context and settings", () => {
     expect(reloaded.workspaceId).toBeFalsy();
   });
 
+  it("detaches a session from its previous workspace when switching or clearing workspace context (A2)", async () => {
+    const { api, unit } = harness;
+    const workspaceA = await unit.newWorkspace("Workspace A");
+    const workspaceB = await unit.newWorkspace("Workspace B");
+    const session = await api.create({ workspaceId: workspaceA });
+    const sessionIdsOf = async (workspaceId: string): Promise<string[]> =>
+      (await unit.registry.get(workspaceId))?.sessionIds ?? [];
+
+    expect(await sessionIdsOf(workspaceA)).toContain(session.sessionId);
+
+    const switched = await api.setContext(session.sessionId, {
+      workspaceId: workspaceB,
+    });
+    expect(switched).toEqual({
+      sessionId: session.sessionId,
+      scope: "workspace",
+      workspaceId: workspaceB,
+    });
+    expect(await sessionIdsOf(workspaceA)).not.toContain(session.sessionId);
+    expect(await sessionIdsOf(workspaceB)).toContain(session.sessionId);
+
+    const cleared = await api.setContext(session.sessionId, {
+      workspaceId: null,
+    });
+    expect(cleared).toEqual({ sessionId: session.sessionId, scope: "none" });
+    expect(await sessionIdsOf(workspaceA)).not.toContain(session.sessionId);
+    expect(await sessionIdsOf(workspaceB)).not.toContain(session.sessionId);
+
+    await api.setContext(session.sessionId, { workspaceId: workspaceA });
+    expect(await sessionIdsOf(workspaceA)).toContain(session.sessionId);
+    const project = await unit.projects.create({ name: "Project", key: "PROJ" });
+    const toProject = await api.setContext(session.sessionId, {
+      projectId: project.id,
+      workspaceId: null,
+    });
+    expect(toProject).toEqual({
+      sessionId: session.sessionId,
+      scope: "project",
+      projectId: project.id,
+    });
+    expect(await sessionIdsOf(workspaceA)).not.toContain(session.sessionId);
+  });
+
   it("rejects both context fields at once with a 400 validation error", async () => {
     const { api, unit } = harness;
     const project = await unit.projects.create({ name: "Project", key: "PROJ" });

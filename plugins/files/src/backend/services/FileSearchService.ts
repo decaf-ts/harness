@@ -17,6 +17,7 @@ import {
   FilesSearchError,
 } from "../../shared/errors";
 import { indexWorkspace } from "../files";
+import { resolveSessionWorkspaceRoot } from "../workspace-root";
 import { FilesSettingsService } from "./FilesSettingsService";
 import type {
   FilesSessionLog,
@@ -70,9 +71,10 @@ export class FileSearchService extends Service {
   /**
    * @description Index the configured workspace for the `@path` picker
    * @summary Validates that the feature is enabled, reads the persisted
-   * settings, verifies the optional session exists, resolves the workspace
-   * root, and walks it within the configured file cap. The walk is cancellable
-   * and unreadable subdirectories are logged instead of failing the request.
+   * settings, loads the optional session, resolves the session's registered
+   * workspace path first and falls back to the configured workspace root, and
+   * walks it within the configured file cap. The walk is cancellable and
+   * unreadable subdirectories are logged instead of failing the request.
    * @param {FileSearchRequest} [request={}] - session and cancellation options.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<WorkspaceIndex>} the sorted entries and truncation flag.
@@ -125,10 +127,20 @@ export class FileSearchService extends Service {
     if (!settings.enabled) {
       throw new FilesDisabledError("at-file is disabled in settings");
     }
+    let session: any;
     if (request.sessionId !== undefined) {
-      await this.assertSession(request.sessionId, ...args);
+      session = await this.assertSession(request.sessionId, ...args);
     }
-    const workspace = this.workspace(...args);
+    const configured = this.tools().settings(...args).workspaceRoot;
+    const workspace = await resolveSessionWorkspaceRoot(
+      typeof configured === "string" ? configured : undefined,
+      session
+    );
+    if (!workspace) {
+      throw new FilesSearchError(
+        "at-file requires a configured workspace root"
+      );
+    }
     const index = await indexWorkspace(
       workspace,
       {
@@ -166,15 +178,26 @@ export class FileSearchService extends Service {
     );
   }
 
+  /**
+   * @description Validate and load the session that requested a file search.
+   * @summary Rejects blank ids with {@link FilesNotFoundError} and wraps
+   * unknown-session failures in the same error type while preserving an
+   * already-typed error.
+   * @param {string} sessionId - the durable session id to load.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
+   * @returns {Promise<any>} the loaded session record.
+   * @throws {FilesNotFoundError} when the id is empty or the session is unknown.
+   * @method
+   */
   private async assertSession(
     sessionId: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<void> {
+  ): Promise<any> {
     if (typeof sessionId !== "string" || sessionId.length === 0) {
       throw new FilesNotFoundError("A session id is required");
     }
     try {
-      await this.sessions().getSession(sessionId, ...args);
+      return await this.sessions().getSession(sessionId, ...args);
     } catch (error: unknown) {
       if (error instanceof FilesNotFoundError) throw error;
       throw new FilesNotFoundError(

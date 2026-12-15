@@ -988,6 +988,15 @@ export class WorkspaceRegistry extends Service {
     return status;
   }
 
+  /**
+   * @description Look up one registered workspace record
+   * @param {string} workspaceId - the registered workspace id.
+   * @returns {Promise<WorkspaceRecord>} the stored workspace record.
+   * @throws {WorkspaceError} `WORKSPACE_NOT_FOUND` when the id is missing or
+   * does not match a registered workspace.
+   * @method requireWorkspace
+   * @category Workspace
+   */
   async requireWorkspace(workspaceId: string): Promise<WorkspaceRecord> {
     await this.ensureReady();
     if (typeof workspaceId !== "string" || workspaceId.length === 0) {
@@ -1033,6 +1042,35 @@ export class WorkspaceRegistry extends Service {
     }
     await this.assertAllowedRoot(canonical);
     return canonical;
+  }
+
+  /**
+   * @description Enforce the registry's allowed/forbidden-root policy
+   * @summary Applies the same protected-location and allowed-root checks used
+   * when creating or resolving a workspace, so callers such as the directory
+   * picker can validate canonical paths before touching the filesystem.
+   * @param {string} canonical - canonical absolute path to validate.
+   * @returns {Promise<void>} resolves when the path is permitted.
+   * @throws {WorkspaceError} `WORKSPACE_FORBIDDEN_ROOT` for protected system or
+   * secret locations, or `WORKSPACE_PATH_NOT_ALLOWED` outside the allowed roots.
+   * @method assertAllowedPath
+   * @category Workspace
+   */
+  async assertAllowedPath(canonical: string): Promise<void> {
+    await this.assertAllowedRoot(canonical);
+  }
+
+  /**
+   * @description List the canonical allowed workspace root paths
+   * @summary Resolves and caches the configured `allowedRoots`, falling back to
+   * the current working directory, home directory, and temp directory when
+   * unset; filesystem roots and duplicates are filtered out.
+   * @returns {Promise<string[]>} a copy of the canonical allowed root paths.
+   * @method allowedRootPaths
+   * @category Workspace
+   */
+  async allowedRootPaths(): Promise<string[]> {
+    return [...(await this.resolvedAllowedRootSet())];
   }
 
   async dispose(): Promise<void> {

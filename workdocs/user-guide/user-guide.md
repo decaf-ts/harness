@@ -123,6 +123,36 @@ CORS origins pre-set for `127.0.0.1`/`localhost:4210`.
    `/chat` issues no request to their endpoints and logs no 404 or placeholder
    banner.
 
+### First-open flow (no provider configured)
+
+Opening `/` with the `providers` plugin enabled and no configured provider
+shows the **Configure your first provider** gate (step 1 of 4) with an inline
+`pdm.ai` setup form:
+
+1. **Configure `pdm.ai`.** The form is prefilled with id/label `pdm.ai` and
+   base URL `https://router.ai.pdmfc.com/v1`; paste the provider's API key
+   (accepted once, encrypted server-side and never shown again). Invalid fields
+   show inline errors (`aria-invalid`, `role="alert"`). Saving creates the
+   provider, sets its default model, and lands on the new-session chat with the
+   provider/model chips and a configured notice.
+2. **Create a project.** The gate links to `/projects`; **New project** captures
+   name, key, description, default branch, and visibility.
+3. **Create a workspace folder.** The gate links to `/workspaces`; **New
+   workspace** records a real folder path (type it or use the folder browser /
+   create-folder controls, which start at the first allowed root and reject
+   protected, outside-root, or symlink-escaping paths with `403` errors), a
+   title, and an optional project to assign.
+4. **Open a session and reference a file with `@`.** Select the workspace, use
+   **New session** (or open one from the explorer) to reach `/chat` scoped to
+   that workspace, expand the file explorer, preview files in place (markdown,
+   code/plain text, and raster images; SVG is shown as code/text), and type `@`
+   in the composer to pick a workspace file for the prompt. Session-bound tools
+   are confined to that workspace folder and fail closed if its binding is
+   invalid.
+
+With a provider configured, opening `/` skips the gate and goes straight to a
+new-session chat prefilled with the default provider/model.
+
 | Step | Screenshot |
 |:--|:--|
 | Install / configured boot | ![Configured boot](images/boot-published.png) |
@@ -157,13 +187,16 @@ inspector.
   backdrop click, or Escape, and is hidden off `/chat`; on narrow viewports it
   is an overlay drawer that starts closed.
 - **Session header:** inline-editable title, model badge, branch chip, status
-  pill, Share.
+  pill, Share, and the **Session context** selector (`No context`, `Project`,
+  `Workspace`) that updates the session scope on the server.
 - **Transcript:** user/assistant messages, reasoning blocks, tool cards
   (read/edit/search/run/approval), diff cards, artifact cards, citation cards
   and an inline run-graph summary linking to `/graph/:rootTaskId`.
 - **Composer:** multiline, `Shift+Enter` newline, `/` commands, `@` file
-  mentions, attachment drop, model selector, agent-mode toggle, token/cost
-  estimate, send/stop.
+  mentions resolved against the session's workspace folder (absolute, traversal,
+  and symlink-escape tokens are left as plain text), attachment drop,
+  provider/model chips prefilled from the default provider, model selector,
+  agent-mode toggle, token/cost estimate, send/stop.
 - **Skills bar:** searchable skills; selecting inserts an invocation.
 - **Deliverables strip:** files produced in the session.
 - **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
@@ -182,10 +215,26 @@ inspector.
 `/workspaces` is the coding surface: file tree, editor, diff review, checks and
 branches.
 
-- **Sidebar:** workspace switcher (repo/branch), file tree with search,
+- **Create workspace:** **New workspace** records an absolute folder path (typed
+  or chosen through the folder browser, which starts at the first allowed root
+  and can create a folder), a title, and an optional project to assign; the
+  persistent workspace points at that real folder on disk. Protected locations
+  and paths outside the configured allowed roots (including symlink escapes) are
+  rejected with `403` errors.
+- **Sidebar:** workspace switcher (repo/branch), folder explorer with search,
   changed-files filter, bookmarks.
-- **Main:** tabs (file, diff, preview, checks), syntax-highlighted editor,
-  breadcrumb path, save/revert, blame link.
+- **Main:** tabs (file, diff, preview, checks), in-harness previews (rendered
+  markdown with unsafe link targets rejected, code/plain text, and raster
+  images; SVG is shown as code/text and the raw endpoint rejects non-raster
+  types with `415`), breadcrumb path, save/revert, blame link; **New session**
+  opens a workspace-scoped chat.
+- **Chat sidebar explorer:** opens the session's workspace by default unless you
+  closed it before (the preference is remembered per workspace), and previews
+  markdown, text, code, and raster images inline; switching or clearing the
+  session's workspace detaches the previous workspace attachment. The file tree
+  exposes `role="tree"`/`role="treeitem"` semantics (row `aria-level`,
+  `aria-expanded`, `aria-selected`) with Arrow/Enter/Space keyboard navigation
+  and 24×24 px labelled action targets.
 - **Right inspector:** Diff (one file or all), Checks, Related session/task,
   Comments.
 - **Bottom dock:** reuses the terminal tabs.
@@ -208,6 +257,8 @@ branches.
 
 - **Portfolio overview:** KPI strip (active projects, open tasks, spend MTD,
   budget left), project grid, cross-project activity table.
+- **New project form:** captures name, key, description, default branch, and
+  visibility (`private`, `team`, or `public`).
 - **Project card:** workspaces, open tasks, spend/budget, health, paused state.
 - **Switcher:** pinned projects first; switching is URL state
   (`/projects/:id/<destination>`) so the current destination survives.

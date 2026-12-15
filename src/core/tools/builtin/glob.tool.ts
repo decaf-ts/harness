@@ -30,6 +30,15 @@ const GLOB_PARAMETERS: JsonSchema = {
   },
 };
 
+/**
+ * @description Built-in `glob` tool for workspace path matching
+ * @summary Resolves the search target against `context.workspaceRoot` when set
+ * (falling back to the configured root) and delegates matching to the packaged
+ * ripgrep backend, honoring ignore rules and output caps.
+ * @class GlobTool
+ * @extends Tool
+ * @category Tools
+ */
 export class GlobTool extends Tool {
   readonly name = "glob";
 
@@ -41,12 +50,25 @@ export class GlobTool extends Tool {
   private readonly config: FileSearchToolConfig;
   private backend?: FileSearchBackend;
 
+  /**
+   * @description Create a glob tool bound to a workspace
+   * @param {FileSearchToolConfig} config - search root, timeouts, and caps.
+   */
   constructor(config: FileSearchToolConfig) {
     super();
     this.config = config;
     this.backend = config.backend;
   }
 
+  /**
+   * @description Find workspace paths matching a glob pattern
+   * @summary Rejects an empty pattern, resolves `path` relative to
+   * `context.workspaceRoot` (or the configured root), and returns matching
+   * paths relative to the root, truncating with a note when capped.
+   * @param {Record<string, any>} args - `pattern` (required) and optional `path`.
+   * @param {ToolExecutionContext} context - the execution context.
+   * @returns {Promise<ToolOutput>} matching paths or a validation message.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
@@ -57,7 +79,7 @@ export class GlobTool extends Tool {
         "glob requires a non-empty pattern argument"
       );
     }
-    const target = resolveSearchTarget(this.config.workspaceRoot, args.path);
+    const target = resolveSearchTarget(context.workspaceRoot || this.config.workspaceRoot, args.path);
     const backend = await this.resolveBackend();
     const result = await backend.glob(
       { pattern, path: target.path },

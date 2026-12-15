@@ -53,6 +53,7 @@ import {
       [providerBusyId]="providerBusyId()"
       [providerRemoval]="providerRemoval()"
       [providerSubmitError]="providerSubmitError()"
+      [providerSubmitSuccess]="providerSubmitSuccess()"
       (settingsSave)="onSettingsSave($event)"
       (importConfig)="onImportConfig()"
       (providerCreate)="createProvider($event)"
@@ -135,6 +136,13 @@ export class ProvidersPage implements OnInit {
    * @type {Signal<string | null>}
    */
   readonly providerSubmitError = signal<string | null>(null);
+  /**
+   * @description Last provider mutation success message
+   * @summary Set after a provider is created or updated, cleared when the next
+   * mutation starts, and forwarded to the management surface's success line.
+   * @type {Signal<string | null>}
+   */
+  readonly providerSubmitSuccess = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadCatalog();
@@ -218,11 +226,33 @@ export class ProvidersPage implements OnInit {
     if (this.providerBusyId()) return;
     this.providerBusyId.set(request.id);
     this.providerSubmitError.set(null);
+    this.providerSubmitSuccess.set(null);
     void firstValueFrom(this.providersApi.createProvider(request))
-      .then(async () => {
+      .then(async (created) => {
         await this.refreshProviders();
+        let selection = this.providerDefault();
+        if (!selection) {
+          try {
+            selection = await firstValueFrom(
+              this.providersApi.setProviderDefault({
+                provider: created.id,
+                model: created.defaultModel,
+              }),
+            );
+            this.providerDefault.set(selection);
+          } catch (error: unknown) {
+            this.log.warn(
+              `Provider default could not be set: ${harnessErrorMessage(error)}`,
+            );
+          }
+        }
         await this.refreshDefault();
         this.loadCatalog();
+        this.providerSubmitSuccess.set(
+          `Provider “${created.label || created.id}” configured${
+            created.hasCredential ? " with an encrypted credential" : ""
+          }.`,
+        );
       })
       .catch((error: unknown) => {
         this.providerSubmitError.set(harnessErrorMessage(error));
@@ -248,13 +278,17 @@ export class ProvidersPage implements OnInit {
     if (this.providerBusyId()) return;
     this.providerBusyId.set(intent.id);
     this.providerSubmitError.set(null);
+    this.providerSubmitSuccess.set(null);
     void firstValueFrom(
       this.providersApi.updateProvider(intent.id, intent.body),
     )
-      .then(async () => {
+      .then(async (updated) => {
         await this.refreshProviders();
         await this.refreshDefault();
         this.loadCatalog();
+        this.providerSubmitSuccess.set(
+          `Provider “${updated.label || updated.id}” updated.`,
+        );
       })
       .catch((error: unknown) => {
         this.providerSubmitError.set(harnessErrorMessage(error));

@@ -44,7 +44,7 @@ import {
 } from "@decaf-ts/ui-decorators/plugin";
 import { HarnessError } from "../../../../core/errors";
 import { HarnessApiClient } from "../../services/harness-api.client";
-import type { CostTotals } from "../../services/harness-api.client";
+import type { CostTotals, HarnessSession } from "../../services/harness-api.client";
 import { HarnessRecoveryService } from "../../services/harness-recovery.service";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
@@ -65,6 +65,20 @@ import {
   WORKSPACE_FILE_DRAG_MIME,
   parseFileDragPayload,
 } from "./sidebar/workspace-path";
+
+/**
+ * @description Local-storage key prefix for the remembered explorer state.
+ * @summary Scoped per workspace (`workspace.<id>`) or `general` when the
+ * session has no workspace.
+ * @type {string}
+ */
+const EXPLORER_PREFERENCE_PREFIX = "harness.chat.explorer.";
+/**
+ * @description Maximum draft sessions inspected when reusing an empty `/chat`
+ * draft for the same scope, provider, and model.
+ * @type {number}
+ */
+const REUSABLE_DRAFT_CANDIDATE_LIMIT = 10;
 
 /** Host built-in slash commands that do not require a plugin dispatch. */
 const BUILTIN_SLASH_COMMANDS: readonly AgentChatSlashCommand[] = [
@@ -209,6 +223,58 @@ export class ChatPage implements OnInit {
    * @type {Signal<string>}
    */
   readonly sessionModel = signal<string>("");
+  /**
+   * @description Provider id associated with the active session
+   * @summary Populated from the created or loaded session, falling back to the
+   * default provider chosen for a new draft.
+   * @type {Signal<string>}
+   */
+  readonly sessionProvider = signal<string>("");
+  /**
+   * @description Scope kind selected for the active session
+   * @summary `"project"` or `"workspace"` binds the session through
+   * `POST /sessions/:id/context`; `"none"` leaves it unscoped.
+   * @type {Signal<string>}
+   */
+  readonly sessionScope = signal<"none" | "project" | "workspace">("none");
+  /**
+   * @description Project id bound to the active session, or empty.
+   * @type {Signal<string>}
+   */
+  readonly sessionProjectId = signal<string>("");
+  /**
+   * @description Workspace id bound to the active session, or empty.
+   * @type {Signal<string>}
+   */
+  readonly sessionWorkspaceId = signal<string>("");
+  /**
+   * @description Project choices loaded from `GET /projects` for the context
+   * selectors; each entry carries `id`, `name`, and `key`.
+   * @type {Signal<Array<Object>>}
+   */
+  readonly projectOptions = signal<Array<{ id: string; name: string; key: string }>>([]);
+  /**
+   * @description Workspace choices loaded from `GET /workspaces` for the
+   * context selectors; each entry carries `workspaceId`, `title`, and `path`.
+   * @type {Signal<Array<Object>>}
+   */
+  readonly workspaceOptions = signal<Array<{ workspaceId: string; title: string; path: string }>>([]);
+  /**
+   * @description Whether a session-context update request is in flight.
+   * @type {Signal<boolean>}
+   */
+  readonly contextBusy = signal(false);
+  /**
+   * @description Last session-context update failure, or `null`.
+   * @type {Signal<string | null>}
+   */
+  readonly contextError = signal<string | null>(null);
+  /**
+   * @description Provider id reported by the `providerConfigured` query
+   * parameter after first-run setup, or `null`.
+   * @type {Signal<string | null>}
+   */
+  readonly providerConfigured = signal<string | null>(null);
 
   /**
    * @description Reference to the child agent chat component
@@ -480,6 +546,9 @@ export class ChatPage implements OnInit {
    * @method
    */
   ngOnInit(): void {
+    this.providerConfigured.set(
+      this.route.snapshot.queryParamMap.get("providerConfigured"),
+    );
     this.route.paramMap.subscribe((params) => {
       const id = params.get("sessionId");
       if (id) {
@@ -502,7 +571,122 @@ export class ChatPage implements OnInit {
     void this.detectRewindPlugin();
     void this.loadSkills();
     void this.loadCommands();
+    void this.loadScopeOptions();
     void this.recovery.ensureStarted();
+  }
+
+  /**
+   * @description Load project and workspace options for the context selectors.
+   * @summary Both requests are independent and degrade to empty lists; a
+   * failure is logged at debug level.
+   * @returns {Promise<void>} resolves once both option lists settle.
+   * @method
+   */
+  private async loadScopeOptions(): Promise<void> {
+    try {
+      const [workspaces, projects] = await Promise.all([
+        this.api.listWorkspaces().catch(() => []),
+        this.api.listProjects().catch(() => []),
+      ]);
+      this.workspaceOptions.set(Array.isArray(workspaces) ? workspaces : []);
+      this.projectOptions.set(Array.isArray(projects) ? projects : []);
+    } catch (error) {
+      this.log.debug("Session scope options unavailable", { error: asError(error).message });
+    }
+  }
+
+  /**
+   * @description Switch the active session's context scope.
+   * @summary Selecting `"project"` or `"workspace"` binds the first available
+   * option immediately when one exists, otherwise only updates the selector;
+   * `"none"` clears both bindings through
+   * {@link applySessionContext}.
+   * @param {string} value - the scope selector value (`project`, `workspace`, or none).
+   * @returns {void}
+   * @method
+   */
+  onScopeChange(value: string): void {
+    if (value === "project") {
+      const first = this.projectOptions()[0];
+      if (first) {
+        this.applySessionContext(first.id, null);
+        return;
+      }
+      this.sessionScope.set("project");
+      return;
+    }
+    if (value === "workspace") {
+      const first = this.workspaceOptions()[0];
+      if (first) {
+        this.applySessionContext(null, first.workspaceId);
+        return;
+      }
+      this.sessionScope.set("workspace");
+      return;
+    }
+    this.applySessionContext(null, null);
+  }
+
+  /**
+   * @description Bind the active session to a selected project.
+   * @param {string} projectId - the selected project id; empty is ignored.
+   * @returns {void}
+   * @method
+   */
+  onProjectSelected(projectId: string): void {
+    if (!projectId) return;
+    this.applySessionContext(projectId, null);
+  }
+
+  /**
+   * @description Bind the active session to a selected workspace.
+   * @param {string} workspaceId - the selected workspace id; empty is ignored.
+   * @returns {void}
+   * @method
+   */
+  onWorkspaceSelected(workspaceId: string): void {
+    if (!workspaceId) return;
+    this.applySessionContext(null, workspaceId);
+  }
+
+  /**
+   * @description Apply a project/workspace scope to the active session.
+   * @summary Persists the scope through `POST /sessions/:id/context` when a
+   * session exists, then updates the scope signals and remembered explorer
+   * preference. Without a session it updates local state only.
+   * @param {string|null} projectId - project id to bind, or `null`.
+   * @param {string|null} workspaceId - workspace id to bind, or `null`.
+   * @returns {void}
+   * @method
+   */
+  private applySessionContext(
+    projectId: string | null,
+    workspaceId: string | null,
+  ): void {
+    const sessionId = this.sessionId();
+    if (!sessionId || this.contextBusy()) {
+      this.sessionScope.set(projectId ? "project" : workspaceId ? "workspace" : "none");
+      this.sessionProjectId.set(projectId ?? "");
+      this.sessionWorkspaceId.set(workspaceId ?? "");
+      this.applyExplorerPreference(workspaceId);
+      return;
+    }
+    this.contextBusy.set(true);
+    this.contextError.set(null);
+    void this.api
+      .setSessionContext(sessionId, { projectId, workspaceId })
+      .then(() => {
+        this.sessionScope.set(
+          projectId ? "project" : workspaceId ? "workspace" : "none",
+        );
+        this.sessionProjectId.set(projectId ?? "");
+        this.sessionWorkspaceId.set(workspaceId ?? "");
+        this.applyExplorerPreference(workspaceId);
+      })
+      .catch((error: unknown) => {
+        this.contextError.set(asError(error).message);
+      })
+      .finally(() => this.contextBusy.set(false));
   }
 
   /**
@@ -595,14 +779,99 @@ export class ChatPage implements OnInit {
     chat.onDraftInput(`${draft}${separator}/${name} `);
   }
 
+  /**
+   * @description Toggle the workspace explorer sidebar and remember the choice.
+   * @returns {void}
+   * @method
+   */
   toggleSidebar(): void {
-    this.sidebarOpen.update((value) => !value);
+    const next = !this.sidebarOpen();
+    this.sidebarOpen.set(next);
+    this.rememberExplorerPreference(next);
   }
 
+  /**
+   * @description Close the workspace explorer sidebar and remember it closed.
+   * @returns {void}
+   * @method
+   */
   closeSidebar(): void {
     this.sidebarOpen.set(false);
+    this.rememberExplorerPreference(false);
   }
 
+  /**
+   * @description Build the storage key for one workspace's explorer preference.
+   * @param {string|null} workspaceId - workspace id, or `null` for general.
+   * @returns {string} the local-storage key.
+   * @method
+   */
+  private explorerPreferenceKey(workspaceId: string | null): string {
+    return `${EXPLORER_PREFERENCE_PREFIX}${
+      workspaceId ? `workspace.${workspaceId}` : "general"
+    }`;
+  }
+
+  /**
+   * @description Read a remembered explorer preference from local storage.
+   * @summary Returns `null` when storage is unavailable or the key is absent.
+   * @param {string} key - the local-storage key.
+   * @returns {string | null} the stored value, or `null`.
+   * @method
+   */
+  private readExplorerPreference(key: string): string | null {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * @description Persist the explorer open/closed preference for the session's
+   * workspace (or general scope).
+   * @param {boolean} open - whether the explorer is open.
+   * @returns {void}
+   * @method
+   */
+  private rememberExplorerPreference(open: boolean): void {
+    const key = this.explorerPreferenceKey(
+      this.sessionWorkspaceId() || null,
+    );
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(key, open ? "open" : "closed");
+    } catch {
+      // Storage may be unavailable (private mode/quota); the default still applies.
+    }
+  }
+
+  /**
+   * @description Apply the remembered explorer preference for a workspace.
+   * @summary A workspace opens by default unless explicitly remembered closed;
+   * an unscoped session opens only when remembered open.
+   * @param {string|null} workspaceId - workspace id, or `null` for general.
+   * @returns {void}
+   * @method
+   */
+  private applyExplorerPreference(workspaceId: string | null): void {
+    const stored = this.readExplorerPreference(
+      this.explorerPreferenceKey(workspaceId),
+    );
+    const open = workspaceId ? stored !== "closed" : stored === "open";
+    this.sidebarOpen.set(open);
+  }
+
+  /**
+   * @description Append an `@path` file mention to the composer draft.
+   * @summary Separates the token from non-empty existing draft text with a
+   * space and forwards the combined text through the child chat's draft input.
+   * No-op when the chat is not available yet.
+   * @param {string} token - the mention token to insert.
+   * @returns {void}
+   * @method
+   */
   insertFileMention(token: string): void {
     const chat = this.chat();
     if (!chat) return;
@@ -953,13 +1222,138 @@ export class ChatPage implements OnInit {
     return messageId;
   }
 
+  /**
+   * @description Create or reuse the session for an empty `/chat` route.
+   * @summary Resolves the default provider/model (or first enabled custom
+   * provider), reads optional `workspaceId`/`projectId` query scope, reuses an
+   * empty active draft session with the same scope/provider/model when one
+   * exists, and otherwise posts a new session. Then applies the session scope
+   * and remembered explorer preference and replaces the URL with the session
+   * id.
+   * @returns {Promise<void>} resolves after URL navigation or logging a failure.
+   * @method
+   */
   private async createSession(): Promise<void> {
     try {
-      const session = await this.api.createSession({ title: "New conversation" });
+      let provider: string | undefined;
+      let model: string | undefined;
+      if (await this.api.isPluginEnabled("providers")) {
+        try {
+          const selection = await this.api.providerDefault();
+          if (selection) {
+            provider = selection.provider;
+            model = selection.model;
+          } else {
+            const records = await this.api.listCustomProviders();
+            const first = records.find(
+              (record) =>
+                record.enabled !== false &&
+                (record.defaultModel || record.models?.[0]),
+            );
+            if (first) {
+              provider = first.id;
+              model = first.defaultModel || first.models[0];
+            }
+          }
+        } catch (error) {
+          this.log.debug("Default provider unavailable", { error: asError(error).message });
+        }
+      }
+      if (provider) this.sessionProvider.set(provider);
+      if (model) this.sessionModel.set(model);
+      const queryWorkspaceId =
+        this.route.snapshot.queryParamMap.get("workspaceId") || undefined;
+      const queryProjectId =
+        this.route.snapshot.queryParamMap.get("projectId") || undefined;
+      const scope = queryWorkspaceId
+        ? { workspaceId: queryWorkspaceId }
+        : queryProjectId
+          ? { projectId: queryProjectId }
+          : {};
+      if (queryWorkspaceId) this.sessionWorkspaceId.set(queryWorkspaceId);
+      if (queryProjectId) this.sessionProjectId.set(queryProjectId);
+      const reusable = await this.findReusableDraftSession(
+        { projectId: queryProjectId, workspaceId: queryWorkspaceId },
+        provider,
+        model,
+      );
+      const session =
+        reusable ??
+        (await this.api.createSession({
+          title: "New conversation",
+          ...(provider ? { provider } : {}),
+          ...(model ? { model } : {}),
+          ...scope,
+        }));
+      this.sessionProvider.set(session.provider || provider || "");
+      this.sessionModel.set(session.model || model || "");
+      if (session.workspaceId) {
+        this.sessionScope.set("workspace");
+        this.sessionWorkspaceId.set(session.workspaceId);
+        this.sessionProjectId.set("");
+      } else if (session.projectId) {
+        this.sessionScope.set("project");
+        this.sessionProjectId.set(session.projectId);
+        this.sessionWorkspaceId.set("");
+      } else {
+        this.sessionScope.set("none");
+      }
+      this.applyExplorerPreference(session.workspaceId || queryWorkspaceId || null);
       await this.router.navigate(["/chat", session.sessionId], { replaceUrl: true });
     } catch (error) {
       this.log.error("Failed to create a harness session", asError(error));
     }
+  }
+
+  /**
+   * @description Find an existing empty draft session for the same context.
+   * @summary Considers at most {@link REUSABLE_DRAFT_CANDIDATE_LIMIT} active
+   * sessions titled `"New conversation"` with matching scope, provider, and
+   * model, and returns the first whose history is empty. Unreadable history
+   * skips the candidate.
+   * @param {Object} scope - query scope to match (`projectId`/`workspaceId`).
+   * @param {string} [provider] - provider id to match.
+   * @param {string} [model] - model id to match.
+   * @returns {Promise<HarnessSession | undefined>} a reusable draft, if any.
+   * @method
+   */
+  private async findReusableDraftSession(
+    scope: { projectId?: string; workspaceId?: string },
+    provider?: string,
+    model?: string,
+  ): Promise<HarnessSession | undefined> {
+    let sessions: HarnessSession[];
+    try {
+      sessions = await this.api.listSessions();
+    } catch {
+      return undefined;
+    }
+    if (!Array.isArray(sessions)) return undefined;
+    const candidates = sessions
+      .filter((session) => (session.status || "active") === "active")
+      .filter((session) => session.title === "New conversation")
+      .filter(
+        (session) =>
+          (session.workspaceId || "") === (scope.workspaceId || "") &&
+          (session.projectId || "") === (scope.projectId || ""),
+      )
+      .filter(
+        (session) =>
+          (!provider || session.provider === provider) &&
+          (!model || session.model === model),
+      )
+      .slice(0, REUSABLE_DRAFT_CANDIDATE_LIMIT);
+    for (const candidate of candidates) {
+      try {
+        const events = await this.api.history(candidate.sessionId);
+        if (!Array.isArray(events) || events.length === 0) {
+          return candidate;
+        }
+      } catch {
+        // A candidate whose history cannot be read is skipped.
+      }
+    }
+    return undefined;
   }
 
   private async restoreHistory(chat: AgentChatComponent): Promise<void> {
@@ -982,6 +1376,19 @@ export class ChatPage implements OnInit {
       const session = await this.api.ensureSession(sessionId, "New conversation");
       this.sessionTitle.set(session.title ?? "");
       this.sessionModel.set(session.model ?? "");
+      this.sessionProvider.set(session.provider ?? "");
+      if (session.workspaceId) {
+        this.sessionScope.set("workspace");
+        this.sessionWorkspaceId.set(session.workspaceId);
+        this.sessionProjectId.set("");
+      } else if (session.projectId) {
+        this.sessionScope.set("project");
+        this.sessionProjectId.set(session.projectId);
+        this.sessionWorkspaceId.set("");
+      } else if (!this.sessionScope()) {
+        this.sessionScope.set("none");
+      }
+      this.applyExplorerPreference(session.workspaceId || null);
     } catch (error) {
       this.log.error(`Failed to load harness session "${sessionId}"`, asError(error));
     }

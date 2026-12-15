@@ -520,10 +520,11 @@ export class ToolRegistry extends Service {
     const signal = deadline
       ? AbortSignal.any([controller.signal, deadline.signal])
       : controller.signal;
+    const workspaceRoot = await this.sessionWorkspaceRoot(sessionId, ...args);
     const context = {
       sessionId,
-      workspaceRoot: this.config.workspaceRoot,
-      workingDirectory: this.sessionWorkingDirectory(sessionId),
+      workspaceRoot,
+      workingDirectory: this.sessionWorkingDirectory(sessionId, workspaceRoot),
       signal,
     };
     const effectiveTimeout = deadline?.timeoutMs ?? timeoutMs;
@@ -624,8 +625,47 @@ export class ToolRegistry extends Service {
     );
   }
 
-  private sessionWorkingDirectory(sessionId: string): string {
-    const root = this.config.workspaceRoot.replace(/[\\/]+$/, "");
+  /**
+   * @description Resolve the workspace root for a tool call's session.
+   * @summary Reads the session's `workspaceId`; when non-empty, resolves the
+   * registered workspace through `harness-workspace-registry` with
+   * `requireRoot` (canonical realpath plus allowed/forbidden-root validation)
+   * and propagates any fail-closed resolution error. Falls back to the
+   * configured `workspaceRoot` only when the session has no workspace scope.
+   * @param {string} sessionId - the session executing the tool call.
+   * @param {...MaybeContextualArg<any>} args - trailing context arguments.
+   * @returns {Promise<string>} the absolute workspace root to expose to tools.
+   * @throws {WorkspaceError} when a scoped session's workspace cannot be found
+   * or its path fails validation.
+   * @method
+   */
+  private async sessionWorkspaceRoot(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<string> {
+    const session = await this.sessions.getSession(sessionId, ...args);
+    const workspaceId = (session as { workspaceId?: string } | undefined)?.workspaceId;
+    if (typeof workspaceId === "string" && workspaceId.trim().length > 0) {
+      const registry = Service.get<any>("harness-workspace-registry") as {
+        requireRoot(id: string): Promise<string>;
+      };
+      return await registry.requireRoot(workspaceId.trim());
+    }
+    return this.config.workspaceRoot;
+  }
+
+  /**
+   * @description Derive the per-session working directory under a workspace root.
+   * @summary Sanitizes the session id into a safe folder name beneath
+   * `<root>/.harness/sessions/`, using the session's resolved workspace root
+   * when supplied and otherwise the configured root.
+   * @param {string} sessionId - the session id.
+   * @param {string} [rootOverride] - resolved workspace root for the session.
+   * @returns {string} the session working directory path.
+   * @method
+   */
+  private sessionWorkingDirectory(sessionId: string, rootOverride?: string): string {
+    const root = (rootOverride ?? this.config.workspaceRoot).replace(/[\\/]+$/, "");
     const safe = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, "_");
     return `${root}/.harness/sessions/${safe}`;
   }

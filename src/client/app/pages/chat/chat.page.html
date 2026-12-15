@@ -7,6 +7,22 @@
     [showMenu]="false"
   />
 
+  @if (providerConfigured(); as providerId) {
+    <p
+      class="harness-chat-page__notice"
+      role="status"
+      data-testid="chat-provider-configured"
+    >
+      {{ "harness.chat.providerConfigured" | translate: { provider: providerId } }}
+    </p>
+  }
+
+  @if (contextError(); as message) {
+    <p class="harness-chat-page__notice harness-chat-page__notice--error" role="alert" data-testid="chat-context-error">
+      {{ message }}
+    </p>
+  }
+
   <decaf-slot slot="chat-region" class="harness-chat-page__chat-region" />
 
   @if (recovery.enabled() && recovery.hasWork()) {
@@ -39,6 +55,55 @@
         </span>
       </button>
 
+      <div class="harness-chat-page__context" data-testid="chat-session-context">
+        <label class="harness-chat-page__context-field">
+          <span>{{ "harness.chat.context.scope" | translate }}</span>
+          <select
+            data-testid="chat-context-scope"
+            [value]="sessionScope()"
+            [disabled]="contextBusy()"
+            [attr.aria-label]="'harness.chat.context.scope' | translate"
+            (change)="onScopeChange($any($event.target).value)"
+          >
+            <option value="none" [selected]="sessionScope() === 'none'">{{ "harness.chat.context.none" | translate }}</option>
+            <option value="project" [selected]="sessionScope() === 'project'">{{ "harness.chat.context.project" | translate }}</option>
+            <option value="workspace" [selected]="sessionScope() === 'workspace'">{{ "harness.chat.context.workspace" | translate }}</option>
+          </select>
+        </label>
+        @if (sessionScope() === "project") {
+          <label class="harness-chat-page__context-field">
+            <span>{{ "harness.chat.context.project" | translate }}</span>
+            <select
+              data-testid="chat-context-project"
+              [disabled]="contextBusy()"
+              [attr.aria-label]="'harness.chat.context.project' | translate"
+              (change)="onProjectSelected($any($event.target).value)"
+            >
+              <option value="" [selected]="!sessionProjectId()">{{ "harness.chat.context.pickProject" | translate }}</option>
+              @for (project of projectOptions(); track project.id) {
+                <option [value]="project.id" [selected]="project.id === sessionProjectId()">{{ project.name }} ({{ project.key }})</option>
+              }
+            </select>
+          </label>
+        }
+        @if (sessionScope() === "workspace") {
+          <label class="harness-chat-page__context-field">
+            <span>{{ "harness.chat.context.workspace" | translate }}</span>
+            <select
+              data-testid="chat-context-workspace"
+              [disabled]="contextBusy()"
+              [attr.aria-label]="'harness.chat.context.workspace' | translate"
+              (change)="onWorkspaceSelected($any($event.target).value)"
+            >
+              <option value="" [selected]="!sessionWorkspaceId()">{{ "harness.chat.context.pickWorkspace" | translate }}</option>
+              @for (workspace of workspaceOptions(); track workspace.workspaceId) {
+                <option [value]="workspace.workspaceId" [selected]="workspace.workspaceId === sessionWorkspaceId()">{{ workspace.title }} — {{ workspace.path }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+
       <span class="harness-chat-page__toolbar-spacer"></span>
 
       <ngx-harness-session-panel
@@ -56,6 +121,7 @@
           id="harness-chat-sidebar"
           class="harness-chat-page__sidebar"
           [sessionId]="sessionId()"
+          [preferredWorkspaceId]="sessionWorkspaceId() || null"
           (insertMention)="insertFileMention($event)"
           (closed)="closeSidebar()"
         />
@@ -156,10 +222,23 @@
     </div>
   }
 
-  @if (sessionModel() || sessionCost()) {
+  @if (sessionModel() || sessionProvider() || sessionCost()) {
     <div class="harness-chat-page__composer-meta" data-testid="chat-composer-meta">
+      @if (sessionProvider()) {
+        <span
+          class="harness-chat-page__meta-chip"
+          data-testid="chat-composer-provider"
+          [attr.data-provider]="sessionProvider()"
+        >
+          {{ sessionProvider() }}
+        </span>
+      }
       @if (sessionModel()) {
-        <span class="harness-chat-page__meta-chip" data-testid="chat-composer-model">
+        <span
+          class="harness-chat-page__meta-chip"
+          data-testid="chat-composer-model"
+          [attr.data-model]="sessionModel()"
+        >
           {{ sessionModel() }}
         </span>
       }

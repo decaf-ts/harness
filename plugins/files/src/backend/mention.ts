@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import {
   isAbsolute,
   relative as pathRelative,
@@ -62,9 +62,11 @@ export function scanMentions(
 /**
  * @description Validate one mention token against the workspace root
  * @summary Rejects absolute tokens and tokens that escape `cwd` after
- * resolution, then stats the target and accepts only regular files and
- * directories. Returns `undefined` for anything that does not exist or is not
- * a file/directory, so callers can leave the token as plain prose.
+ * resolution, canonicalises both the root and target with `realpath`, and
+ * rejects targets that escape the canonical root (including symlink escapes)
+ * or cannot be resolved. Stats the canonical target and accepts only regular
+ * files and directories. Returns `undefined` for anything that does not exist
+ * or is not a file/directory, so callers can leave the token as plain prose.
  * @param {string} token - the relative path without the leading `@`.
  * @param {string} cwd - absolute workspace root.
  * @param {AbortSignal} signal - cancels the lookup.
@@ -97,7 +99,21 @@ export async function resolveMention(
     return undefined;
   }
   signal.throwIfAborted();
-  const info = await stat(absolute).catch(() => undefined);
+  const canonicalRoot = await realpath(cwd).catch(() => undefined);
+  const canonicalTarget = await realpath(absolute).catch(() => undefined);
+  signal.throwIfAborted();
+  if (canonicalRoot === undefined || canonicalTarget === undefined) {
+    return undefined;
+  }
+  const canonicalConfined = pathRelative(canonicalRoot, canonicalTarget);
+  if (
+    canonicalConfined === ".." ||
+    canonicalConfined.startsWith(`..${sep}`) ||
+    isAbsolute(canonicalConfined)
+  ) {
+    return undefined;
+  }
+  const info = await stat(canonicalTarget).catch(() => undefined);
   signal.throwIfAborted();
   if (info === undefined) return undefined;
   if (!info.isFile() && !info.isDirectory()) return undefined;

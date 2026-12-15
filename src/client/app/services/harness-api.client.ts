@@ -789,11 +789,22 @@ export class HarnessApiClient {
     return this.request<LlmProviderDescriptor[]>("GET", "/ai/providers");
   }
 
-  /** Create (or return an existing) durable session. */
+  /**
+   * @description Create (or return an existing) durable session.
+   * @summary Accepts initial provider/model selection and optional
+   * project/workspace scope so a first-open chat starts with the configured
+   * defaults.
+   * @param {Object} input - session identity, title, model, and scope fields.
+   * @returns {Promise<HarnessSession>} the persisted session row.
+   * @method
+   */
   async createSession(input: {
     sessionId?: string;
     title?: string;
     model?: string;
+    provider?: string;
+    projectId?: string;
+    workspaceId?: string;
   }): Promise<HarnessSession> {
     return this.request<HarnessSession>("POST", "/sessions", input);
   }
@@ -838,6 +849,68 @@ export class HarnessApiClient {
       { quiet: true },
     );
     return Array.isArray(value) ? (value as any[]) : [];
+  }
+
+  /**
+   * @description List registered workspaces.
+   * @summary Calls `GET /workspaces` quietly and returns an empty array on a
+   * non-array response.
+   * @returns {Promise<Array<Object>>} workspace descriptors.
+   * @method
+   */
+  async listWorkspaces(): Promise<
+    Array<{ workspaceId: string; title: string; path: string }>
+  > {
+    const value = await this.request<unknown>(
+      "GET",
+      "/workspaces",
+      undefined,
+      { quiet: true },
+    );
+    return Array.isArray(value) ? (value as any[]) : [];
+  }
+
+  /**
+   * @description List projects available for session scoping.
+   * @summary Calls `GET /projects` quietly and returns an empty array on a
+   * non-array response.
+   * @returns {Promise<Array<Object>>} project summaries.
+   * @method
+   */
+  async listProjects(): Promise<
+    Array<{ id: string; name: string; key: string }>
+  > {
+    const value = await this.request<unknown>(
+      "GET",
+      "/projects",
+      undefined,
+      { quiet: true },
+    );
+    return Array.isArray(value) ? (value as any[]) : [];
+  }
+
+  /**
+   * @description Bind or clear a session's project/workspace scope.
+   * @summary Posts `{ projectId?, workspaceId? }` to
+   * `/sessions/:sessionId/context`; `null` clears the corresponding binding.
+   * @param {string} sessionId - the session to update.
+   * @param {Object} context - project and workspace ids or `null`.
+   * @returns {Promise<unknown>} the server response body.
+   * @method
+   */
+  async setSessionContext(
+    sessionId: string,
+    context: {
+      projectId?: string | null;
+      workspaceId?: string | null;
+    },
+  ): Promise<unknown> {
+    return this.request<unknown>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/context`,
+      context,
+      { quiet: true },
+    );
   }
 
   /** Read one session. */

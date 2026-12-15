@@ -51,6 +51,15 @@ function groupMatches(matches: readonly GrepSearchMatch[]): string {
   return sections.join("\n\n");
 }
 
+/**
+ * @description Built-in `grep` tool for workspace content search
+ * @summary Resolves the search target against `context.workspaceRoot` when set
+ * (falling back to the configured root) and delegates regex matching to the
+ * packaged ripgrep backend, grouping matching lines by file.
+ * @class GrepTool
+ * @extends Tool
+ * @category Tools
+ */
 export class GrepTool extends Tool {
   readonly name = "grep";
 
@@ -62,12 +71,26 @@ export class GrepTool extends Tool {
   private readonly config: FileSearchToolConfig;
   private backend?: FileSearchBackend;
 
+  /**
+   * @description Create a grep tool bound to a workspace
+   * @param {FileSearchToolConfig} config - search root, timeouts, and caps.
+   */
   constructor(config: FileSearchToolConfig) {
     super();
     this.config = config;
     this.backend = config.backend;
   }
 
+  /**
+   * @description Search workspace file contents with a regular expression
+   * @summary Validates required arguments, resolves `path` relative to
+   * `context.workspaceRoot` (or the configured root), and returns matching
+   * lines with numbers grouped by file; truncated results carry a note.
+   * @param {Record<string, any>} args - `pattern` (required), optional `path`
+   * and `include`.
+   * @param {ToolExecutionContext} context - the execution context.
+   * @returns {Promise<ToolOutput>} grouped matches or a validation message.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
@@ -88,7 +111,7 @@ export class GrepTool extends Tool {
         "grep include must be a non-empty glob when given"
       );
     }
-    const target = resolveSearchTarget(this.config.workspaceRoot, args.path);
+    const target = resolveSearchTarget(context.workspaceRoot || this.config.workspaceRoot, args.path);
     const backend = await this.resolveBackend();
     const result = await backend.grep(
       {

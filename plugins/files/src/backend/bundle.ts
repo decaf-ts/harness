@@ -1,5 +1,4 @@
 import "reflect-metadata";
-import { resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { FilesEnvironment } from "../shared/config";
@@ -13,6 +12,7 @@ import { FilesSettings } from "../shared/models/files-settings.model";
 import { FilesController } from "./http/FilesController";
 import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
+import { resolveSessionWorkspaceRoot } from "./workspace-root";
 import { FilesSettingsService } from "./services/FilesSettingsService";
 
 void FileOpenService;
@@ -27,8 +27,9 @@ const log = Logging.for("HarnessFilesPlugin");
  * always registers the persisted {@link FilesSettings} model, then, when
  * `files.mentions.enabled` is set, installs a `serial` handler on the
  * `agent/request` event that rewrites `@path` mentions into existence-only
- * workspace references using the live settings and the configured workspace
- * root; handler failures are logged and leave the request untouched. When
+ * workspace references using the live settings and the session's registered
+ * workspace root (falling back to the configured workspace root); handler
+ * failures are logged and leave the request untouched. When
  * `files.surface.enabled` is set and the context supports it, it also
  * contributes {@link FilesController}. Every registration is pushed through
  * `ctx.effect`, so disabling the plugin unwinds the whole contribution.
@@ -83,17 +84,31 @@ export const filesBundle: FilesHarnessBundle = {
 
     if (config.mentions.enabled) {
       const handler = async (
-        request: { messages?: MentionMessage[]; signal?: AbortSignal }
+        request: {
+          messages?: MentionMessage[];
+          signal?: AbortSignal;
+          sessionId?: string;
+        }
       ): Promise<unknown> => {
         try {
           if (!request || !Array.isArray(request.messages)) return request;
           const live = await settings.get();
           if (!live.enabled) return request;
           const workspaceRoot = ctx.tools.settings().workspaceRoot;
-          const workspace =
-            typeof workspaceRoot === "string" && workspaceRoot.length > 0
-              ? resolve(workspaceRoot)
-              : undefined;
+          let session: any;
+          if (
+            typeof request.sessionId === "string" &&
+            request.sessionId.length > 0
+          ) {
+            session = await ctx.sessions.getSession(
+              request.sessionId,
+              ctx.context
+            );
+          }
+          const workspace = await resolveSessionWorkspaceRoot(
+            typeof workspaceRoot === "string" ? workspaceRoot : undefined,
+            session
+          );
           const signal = request.signal ?? new AbortController().signal;
           return await rewriteRequestMentions(
             {

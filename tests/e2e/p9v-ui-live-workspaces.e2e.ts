@@ -188,10 +188,17 @@ test.describe("SAA-3803 workspaces UI live", () => {
     const tree = page.locator(".harness-file-tree__list[role=tree]");
     await expect(tree).toBeVisible();
     const docs = tree.locator('.harness-file-tree__main[title="docs"]').first();
-    if (await docs.count()) {
-      await docs.click();
-      await expect(docs).toHaveAttribute("aria-expanded", "true");
-    }
+    await expect(docs).toBeVisible();
+    const docsRow = tree
+      .locator('li[role="treeitem"]')
+      .filter({ has: docs })
+      .first();
+    await expect(docsRow).toHaveAttribute("aria-level", "1");
+    await expect(docsRow).toHaveAttribute("aria-expanded", "false");
+    await expect(docsRow).toHaveAttribute("aria-selected", "false");
+    await expect(docs).not.toHaveAttribute("aria-expanded", /.*/);
+    await docs.click();
+    await expect(docsRow).toHaveAttribute("aria-expanded", "true");
     const firstRow = tree.locator(".harness-file-tree__main").first();
     await firstRow.focus();
     await page.keyboard.press("ArrowDown");

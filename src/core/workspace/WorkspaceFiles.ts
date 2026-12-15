@@ -14,6 +14,15 @@ import type {
   WorkspaceFilesConfig,
 } from "./types";
 
+/**
+ * @description Workspace-scoped file browsing service
+ * @summary Resolves each workspace id to its registered root and exposes
+ * bounded text reads, directory listings, raw byte reads for image previews,
+ * and path metadata through a per-call {@link FileSystemService}.
+ * @class WorkspaceFiles
+ * @extends Service
+ * @category Workspaces
+ */
 @service("harness-workspace-files")
 export class WorkspaceFiles extends Service {
   private registry?: WorkspaceRegistry;
@@ -105,6 +114,35 @@ export class WorkspaceFiles extends Service {
         type: entry.type,
       })),
       truncated: result.truncated,
+    };
+  }
+
+  /**
+   * @description Read raw bytes of one workspace file for binary previews.
+   * @summary Resolves the workspace root, reads the file up to the configured
+   * `maxReadBytes` limit through {@link FileSystemService.readBytes}, and
+   * returns a forward-slash relative path, bytes buffer, and byte size.
+   * @param {string} workspaceId - the workspace id.
+   * @param {string} path - workspace-relative file path.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
+   * @returns {Promise<Object>} `{ path, bytes, size }` for the file.
+   * @throws {HarnessError} when the workspace is unknown or the path is invalid,
+   * not a file, too large, or unreadable.
+   * @method
+   */
+  async raw(
+    workspaceId: string,
+    path: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ path: string; bytes: Buffer; size: number }> {
+    const { log } = this.logCtx(withHarnessContext(args), this.raw);
+    const service = await this.serviceFor(workspaceId);
+    const result = await service.readBytes(path, { maxBytes: this.config.maxReadBytes });
+    log.debug(`Read raw workspace "${workspaceId}" file "${result.relativePath}"`);
+    return {
+      path: result.relativePath.split("\\").join("/"),
+      bytes: result.bytes,
+      size: result.size,
     };
   }
 

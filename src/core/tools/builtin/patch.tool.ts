@@ -386,7 +386,8 @@ export class PatchTool extends Tool {
       }
     }
 
-    const result = await engine.apply(this.workspaceRoot, input, {
+    const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
+    const result = await engine.apply(workspaceRoot, input, {
       maxBytes: this.maxBytes,
       signal: context.signal,
     });
@@ -410,7 +411,7 @@ export class PatchTool extends Tool {
           bytes: file.bytes,
         })),
         count: files.length,
-        workspace: context.workspaceRoot,
+        workspace: workspaceRoot,
       },
     };
   }

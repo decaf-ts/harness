@@ -356,6 +356,87 @@ export class FileSystemService {
     }
   }
 
+  /**
+   * @description Read raw bytes of one workspace file for binary previews.
+   * @summary Resolves and contains the requested path, rejects directories and
+   * files above the byte limit, and returns the absolute path, workspace-relative
+   * path, bytes buffer, byte length, and workspace root. Unlike {@link read} it
+   * does not decode text, probe for binary content, or split lines.
+   * @param {string} requested - workspace-relative file path.
+   * @param {Object} [options={}] - optional read limits.
+   * @param {number} [options.maxBytes] - maximum bytes allowed; defaults to the
+   * service `maxReadBytes` limit.
+   * @returns {Promise<Object>} an object with `path`, `relativePath`, `bytes`,
+   * `size`, and `workspace` fields.
+   * @throws {FileSystemError} `FS_NOT_FOUND` when missing, `FS_PATH_ESCAPE`
+   * when outside the root, `FS_NOT_FILE` for directories, `FS_FILE_TOO_LARGE`
+   * above the limit, or another filesystem error on read failure.
+   * @method
+   */
+  async readBytes(
+    requested: string,
+    options: { maxBytes?: number } = {}
+  ): Promise<{ path: string; relativePath: string; bytes: Buffer; size: number; workspace: string }> {
+    const target = await this.resolveExisting(requested);
+    const limit = options.maxBytes ?? this.maxReadBytes;
+    let handle;
+    try {
+      handle = await open(target, "r");
+    } catch (error) {
+      throw asFileSystemError(error, requested);
+    }
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) {
+        throw new FileSystemError(
+          "FS_NOT_FILE",
+          `"${requested}" is not a file`,
+          { path: target },
+          400
+        );
+      }
+      if (info.size > limit) {
+        throw new FileSystemError(
+          "FS_FILE_TOO_LARGE",
+          `File "${requested}" exceeds the ${limit} byte preview limit`,
+          { path: target, size: info.size, limit },
+          413
+        );
+      }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      while (total <= limit) {
+        const remaining = limit + 1 - total;
+        const chunk = Buffer.alloc(Math.min(65_536, remaining));
+        const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+        if (bytesRead === 0) break;
+        total += bytesRead;
+        if (total > limit) {
+          throw new FileSystemError(
+            "FS_FILE_TOO_LARGE",
+            `File "${requested}" exceeds the ${limit} byte preview limit`,
+            { path: target, size: total, limit },
+            413
+          );
+        }
+        chunks.push(chunk.subarray(0, bytesRead));
+      }
+      const bytes = Buffer.concat(chunks, total);
+      return {
+        path: target,
+        relativePath: relative(this.root, target),
+        bytes,
+        size: bytes.length,
+        workspace: this.root,
+      };
+    } catch (error) {
+      if (error instanceof FileSystemError) throw error;
+      throw asFileSystemError(error, requested);
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  }
+
   async read(
     requested: string,
     options: { offset?: number; limit?: number } = {}

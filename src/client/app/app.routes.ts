@@ -11,8 +11,8 @@ import { pluginRouteGuard } from "./plugins/plugin-route.guard";
  * used by the task-DAG projection instead of the board fallback. Every plugin-contributed destination is gated by
  * {@link pluginRouteGuard} so disabling its owning plugin removes the route
  * (redirect to `/chat`) instead of leaving a placeholder. Selection ids are
- * path params so deep links restore full context; the empty path and every
- * unknown path redirect to `/chat`.
+ * path params so deep links restore full context; the empty path opens the
+ * first-open/provider-setup screen and every unknown path redirects to `/chat`.
  * @type {Routes}
  * @const routes
  * @category Client
@@ -21,7 +21,10 @@ export const routes: Routes = [
   {
     path: "",
     pathMatch: "full",
-    redirectTo: "chat",
+    loadComponent: () =>
+      import("./pages/providers/first-provider.page").then(
+        (module) => module.FirstProviderPage,
+      ),
   },
   {
     path: "chat",

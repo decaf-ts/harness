@@ -33,6 +33,15 @@ const DEFAULT_ALLOWED_COMMANDS = [
 const DEFAULT_WAIT_MS = 30_000;
 const MAX_WAIT_MS = 600_000;
 
+/**
+ * @description Configuration for the background job tools
+ * @summary `workspaceRoot` is the default containment root for job working
+ * directories, `allowedCommands` is the `job_create` executable allowlist
+ * (common inspection and build commands by default), `waitTimeoutMs` is the
+ * default `job_output` wait, and `maxWaitTimeoutMs` caps a requested wait.
+ * @interface JobToolsConfig
+ * @category Tools
+ */
 export interface JobToolsConfig {
   workspaceRoot: string;
   allowedCommands?: string[];
@@ -185,6 +194,18 @@ const KILL_PARAMETERS: JsonSchema = {
   },
 };
 
+/**
+ * @description Built-in `job_create` tool for starting background jobs
+ * @summary Validates the argv array against the configured executable
+ * allowlist, resolves the working directory against `context.workspaceRoot`
+ * (falling back to the configured root) with `realpath` containment, scrubs
+ * the environment to `DEFAULT_SHELL_ENV_ALLOWLIST`, and starts a background
+ * command job owned by the calling session. Returns immediately with the job
+ * id; the process keeps running after the tool call.
+ * @class JobCreateTool
+ * @extends Tool
+ * @category Tools
+ */
 export class JobCreateTool extends Tool {
   readonly name = "job_create";
   readonly description =
@@ -195,6 +216,11 @@ export class JobCreateTool extends Tool {
   private readonly workspaceRoot: string;
   private readonly allowedCommands: string[];
 
+  /**
+   * @description Create a background job tool bound to a workspace
+   * @param {HarnessJobService} jobs - the job service that owns the process.
+   * @param {JobToolsConfig} config - default workspace root and allowlist.
+   */
   constructor(
     private readonly jobs: HarnessJobService,
     config: JobToolsConfig
@@ -206,13 +232,26 @@ export class JobCreateTool extends Tool {
     );
   }
 
+  /**
+   * @description Start one background command job
+   * @summary Rejects malformed argv or a command outside the allowlist, and
+   * refuses a `cwd` that escapes the workspace before or after `realpath`.
+   * @param {Record<string, any>} args - required `argv` array; optional `cwd`
+   * and `label`.
+   * @param {ToolExecutionContext} context - session id, working directory, and
+   * workspace root.
+   * @returns {Promise<ToolOutput>} the new job id, status, and label.
+   * @throws {HarnessError} when argv is invalid or not allowlisted, or the
+   * working directory escapes the workspace.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const argv = assertArgv(args.argv, new Set(this.allowedCommands));
+    const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
     const cwd = await resolveCwd(
-      this.workspaceRoot,
+      workspaceRoot,
       context.workingDirectory,
       args.cwd
     );
@@ -235,16 +274,35 @@ export class JobCreateTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `job_list` tool for listing a session's background jobs
+ * @summary Returns every running and finished job visible to the calling
+ * session, formatted with id, kind, status, and label.
+ * @class JobListTool
+ * @extends Tool
+ * @category Tools
+ */
 export class JobListTool extends Tool {
   readonly name = "job_list";
   readonly description =
     "List the background jobs this session can see (running and finished) with their ids, kinds, and statuses.";
   readonly parameters = LIST_PARAMETERS;
 
+  /**
+   * @description Create a job-list tool
+   * @param {HarnessJobService} jobs - the job service queried per call.
+   */
   constructor(private readonly jobs: HarnessJobService) {
     super();
   }
 
+  /**
+   * @description List background jobs owned by or visible to the session
+   * @param {Record<string, any>} _args - unused; no parameters are accepted.
+   * @param {ToolExecutionContext} context - session id used to scope the list.
+   * @returns {Promise<ToolOutput>} one line per job, or a no-jobs message, plus
+   * the job count in `meta`.
+   */
   async execute(
     _args: Record<string, any>,
     context: ToolExecutionContext
@@ -263,6 +321,16 @@ export class JobListTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `job_output` tool for reading background job output
+ * @summary Returns new stdout/stderr chunks since the previous read plus the
+ * job's terminal result once finished. With `wait: true` it blocks until the
+ * job settles, the clamped timeout expires, or the call is aborted; a timed-out
+ * wait still returns the output read so far and leaves the job running.
+ * @class JobOutputTool
+ * @extends Tool
+ * @category Tools
+ */
 export class JobOutputTool extends Tool {
   readonly name = "job_output";
   readonly description =
@@ -272,6 +340,11 @@ export class JobOutputTool extends Tool {
   private readonly waitTimeoutMs: number;
   private readonly maxWaitTimeoutMs: number;
 
+  /**
+   * @description Create a job-output tool
+   * @param {HarnessJobService} jobs - the job service queried per call.
+   * @param {Object} [config={}] - optional wait timeouts.
+   */
   constructor(
     private readonly jobs: HarnessJobService,
     config: Pick<JobToolsConfig, "waitTimeoutMs" | "maxWaitTimeoutMs"> = {}
@@ -281,6 +354,17 @@ export class JobOutputTool extends Tool {
     this.maxWaitTimeoutMs = config.maxWaitTimeoutMs ?? MAX_WAIT_MS;
   }
 
+  /**
+   * @description Read output for a background job, optionally waiting first
+   * @summary A requested `timeout_ms` is clamped to `maxWaitTimeoutMs`; an
+   * aborted wait is ignored so the current output can still be returned.
+   * @param {Record<string, any>} args - required `job_id`; optional `wait` and
+   * `timeout_ms`.
+   * @param {ToolExecutionContext} context - session id and abort signal.
+   * @returns {Promise<ToolOutput>} rendered output plus job status metadata.
+   * @throws {HarnessError} when `job_id` is missing or the job is unknown to
+   * the session.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
@@ -320,16 +404,37 @@ export class JobOutputTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `job_kill` tool for cancelling background jobs
+ * @summary Requests cancellation of a job owned by the calling session and
+ * reports whether it was cancelled or had already finished.
+ * @class JobKillTool
+ * @extends Tool
+ * @category Tools
+ */
 export class JobKillTool extends Tool {
   readonly name = "job_kill";
   readonly description =
     "Request cancellation of a running background job.";
   readonly parameters = KILL_PARAMETERS;
 
+  /**
+   * @description Create a job-kill tool
+   * @param {HarnessJobService} jobs - the job service that performs the kill.
+   */
   constructor(private readonly jobs: HarnessJobService) {
     super();
   }
 
+  /**
+   * @description Request cancellation of one background job
+   * @param {Record<string, any>} args - required `job_id`; optional `reason`.
+   * @param {ToolExecutionContext} context - session id used to authorize the
+   * request.
+   * @returns {Promise<ToolOutput>} cancellation outcome and job status.
+   * @throws {HarnessError} when `job_id` is missing or the job is unknown to
+   * the session.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext

@@ -250,7 +250,16 @@
       }
     },
     "chat": {
-      "title": "Decaf Harness"
+      "title": "Decaf Harness",
+      "providerConfigured": "Provider “{{provider}}” configured and set as the default provider.",
+      "context": {
+        "scope": "Session context",
+        "none": "No context",
+        "project": "Project",
+        "workspace": "Workspace",
+        "pickProject": "Select a project",
+        "pickWorkspace": "Select a workspace"
+      }
     },
     "composer": {
       "placeholder": "Send a message",
@@ -1425,6 +1434,24 @@
       "test": {
         "dryRun": "dry run",
         "sample": "Sample task — the agent runs in isolation, no workspace writes."
+      }
+    },
+    "firstProvider": {
+      "checking": "Checking configured providers…",
+      "step": "Step 1 of 4",
+      "title": "Configure your first provider",
+      "subtitle": "Connect pdm.ai so the harness can run chats with a model. The API key is encrypted on the server and never shown again.",
+      "steps": {
+        "provider": "Configure pdm.ai provider",
+        "project": "Create a project",
+        "workspace": "Create a workspace folder",
+        "session": "Open a session and reference a file with @"
+      },
+      "actions": {
+        "provider": "Open provider setup",
+        "project": "Open project form",
+        "workspace": "Open workspace folder form",
+        "session": "Open workspace sessions"
       }
     }
   },

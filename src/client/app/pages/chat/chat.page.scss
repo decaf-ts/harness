@@ -428,3 +428,50 @@ ngx-decaf-harness-rewind-confirm {
   --gx-danger-fg: var(--dsw-alias-state-error-primary, #b91c1c);
   --gx-teal-focus-strong: var(--dsw-alias-state-business-primary, #0f766e);
 }
+
+.harness-chat-page__notice {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--dcf-alias-radius-md, 0.625rem);
+  background: var(--dcf-alias-success-soft, color-mix(in srgb, Highlight 12%, transparent));
+  color: var(--dcf-alias-state-success-strong, #15803d);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.harness-chat-page__notice--error {
+  background: var(--dcf-alias-danger-soft, color-mix(in srgb, CanvasText 8%, transparent));
+  color: var(--dcf-alias-state-danger-strong, #b91c1c);
+}
+
+.harness-chat-page__context {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.harness-chat-page__context-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.harness-chat-page__context-field select {
+  min-height: 28px;
+  max-width: 14rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--dsw-alias-border-secondary, color-mix(in srgb, CanvasText 16%, transparent));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-base, Canvas);
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+}
+
+.harness-chat-page__context-field select:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: 2px;
+}

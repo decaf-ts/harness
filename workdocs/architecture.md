@@ -166,6 +166,14 @@ Key invariants:
   channel and `tools/post-execute` is `serial`; guard modes are `auto`, `ask`,
   and `never`, with `ask` failing closed when no approval handler exists. A
   denial still appends a failed `tool/result`.
+- **Tool filesystem/process confinement follows the session workspace.** Before
+  a tool runs, `ToolRegistry` resolves the session's `workspaceId` through
+  `WorkspaceRegistry.requireRoot()` (canonical `realpath` plus allowed/forbidden
+  root checks) and passes that root to every tool; unscoped sessions use
+  `harness.tools.workspaceRoot`. Unknown, deleted, or symlink-swapped workspace
+  bindings fail closed before tool execution, and every built-in file/process
+  tool (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`,
+  `bash_persistent`, `pty`, `job_create`) enforces the resolved root.
 - **The LLM is a service seam, not an adapter.** `BaseLlmService extends
   ClientBasedService<LlmClient, LlmServiceConfig>`; `DeepSeekLlmService` and
   `MockLlmService` are product providers selected through `LlmSelector`, and
@@ -244,7 +252,7 @@ architecture is unchanged — they compose through the same `HarnessRegistry`,
 | Attachments | `src/core/attachment/` (`AttachmentService`, `AttachmentStore`), `src/server/controllers/attachments.controller.ts` | Content-addressed durable attachments, upload route, image normalization, request projection |
 | Deliverables (`present`) | `src/core/deliverables/` (`DeliverableService`, `ledger.ts`) | Deliverable model plus workspace-change ledger |
 | Plan mode, goal, schedule, presets | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, per-agent presets |
-| Workspace registry | `src/core/workspace/` (`WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`), `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspaces with bounded browse/pick |
+| Workspace registry | `src/core/workspace/` (`WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`), `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspaces with canonical `realpath` and allowed/forbidden-root policy (`HARNESS__WORKSPACES__ROOTS`; `403` on protected, outside, or symlink-escaped paths), a bounded picker that defaults to the first allowed root, bounded browse, and a raster-only raw preview endpoint (`415` for SVG/other types) with hardened headers; SVG renders as code/text in the UI |
 | Session lifecycle | `src/core/session/` (`SessionQueryService`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts`, `CompactionService`) | Query/stats, titles, projection cache, semantic checkpoints, durable cwd, and compaction |
 | Execution: sandbox, subprocess, jobs | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts`, `src/server/controllers/jobs.controller.ts` | Per-call sandbox policy, managed process seam, background-job registry with HTTP observation |
 | MCP, LSP, web | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts`, `src/core/tools/builtin/web-*.ts` | MCP tool bridge, LSP navigation, and the unified web tools |
@@ -358,9 +366,9 @@ request context, persistence composition, and the SSE bridge.
 - `app/app.config.ts` wires Ionic, the rendering engine, HTTP, router, decaf
   i18n, `AGENT_CHAT_TRANSPORT`, and a pinned list of dynamic components.
 - `app/shell/` is the app shell (icon rail, topbar, chat-only sessions context
-  sidebar, inspector); `app/pages/` holds chat, the standalone settings page,
-  plugins, terminal, the plugin demo, and the plugin-backed extension surfaces
-  (see below).
+  sidebar, inspector); `app/pages/` holds the first-open provider gate (`/` →
+  `FirstProviderPage`), chat, the standalone settings page, plugins, terminal,
+  the plugin demo, and the plugin-backed extension surfaces (see below).
 - **Shell navigation and gated surfaces.** The topbar carries the breadcrumb,
   the chat-only sessions-sidebar toggle (truthful `aria-expanded`/`aria-controls`),
   live cost, the always-visible EN/PT language toggle, and the command-palette
@@ -379,6 +387,30 @@ request context, persistence composition, and the SSE bridge.
   only on `/plugin-demo`.
 - `app/transport/` implements `AgentChatTransport`; the raw harness SSE frames
   stay internal and are folded into the for-angular chat vocabulary.
+- **First-open and workspace context.** The empty route renders
+  `FirstProviderPage`, which redirects to `/chat` when the `providers` plugin is
+  unavailable or a provider already exists and otherwise drives the prefilled
+  `pdm.ai` setup (raw API key accepted once, encrypted server-side; only
+  `credentialRef`/`hasCredential` returned) and sets the default provider/model.
+  `/chat` reuses an empty draft session for the same project/workspace/provider/
+  model, exposes the session context selector backed by
+  `POST /sessions/:id/context` (switching or clearing a workspace detaches the
+  previous workspace attachment), remembers the workspace explorer open/closed
+  preference per workspace in `localStorage`, and previews markdown, code/text,
+  and raster images (`GET /workspaces/:workspaceId/files/raw`; SVG is treated as
+  code/text and non-raster raw requests return `415`) through a safe markdown
+  renderer that rejects unsafe links (including protocol-relative and
+  backslash-leading targets) in the workspace explorer and chat sidebar file
+  tree. File-tree rows put `role="treeitem"` on the `<li>` (`aria-level`,
+  folder `aria-expanded`, `aria-selected`) with roving-tabindex keyboard
+  navigation and labelled 24 px action targets, provider fields expose inline
+  errors via `aria-invalid`/`role="alert"`, and the first-open/explorer/preview
+  surfaces are covered by a baseline-free zero-violation axe-core gate
+  (`tests/e2e/saa-4622-first-open-flow.e2e.ts`). Session-scoped `@` references
+  (realpath-confined, escape tokens left as prose) and all built-in file/process
+  tools resolve and enforce the workspace folder from the session's
+  `workspaceId`, failing closed when the workspace binding is unknown, deleted,
+  or symlink-swapped.
 - `app/plugins/` is the client contribution plane: the revisioned
   `ContributionRegistry`, the dynamic `PluginUiModuleLoader` (`/plugins/:id/ui/index.js`),
   the frozen slot vocabulary, the `decaf-slot` / `decaf-page-outlet` /

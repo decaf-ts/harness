@@ -146,7 +146,10 @@ function resolveTimeout(value: unknown): number {
  * Commands run in one long-lived `bash` process scoped to the durable session,
  * so the working directory and exported environment survive across tool calls.
  * Completion is detected with nonce-delimited markers in the shell output, which
- * keeps the result deterministic on the pipe-backed PTY transport.
+ * keeps the result deterministic on the pipe-backed PTY transport. Each call is
+ * bounded by `context.workspaceRoot` when set (falling back to the configured
+ * root); when a session's resolved workspace root changes, its previous shell
+ * session is killed and recreated under the new root.
  */
 export class PersistentBashTool extends Tool {
   readonly name = "bash_persistent";
@@ -161,6 +164,7 @@ export class PersistentBashTool extends Tool {
   private readonly configuredShell?: string;
   private readonly sandbox: SandboxPolicyResolver | undefined;
   private readonly sessions = new Map<string, string>();
+  private readonly sessionRoots = new Map<string, string>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private descriptorCache: ShellDescriptor | undefined;
 
@@ -209,6 +213,20 @@ export class PersistentBashTool extends Tool {
     return this.descriptorCache;
   }
 
+  /**
+   * @description Run a command or reset the persistent shell for this session
+   * @summary Serializes calls per session, so commands execute in order. The
+   * default action is `run`; `reset` discards the current session and starts a
+   * fresh shell in the session workspace directory.
+   * @param {Record<string, any>} args - `action` (`run` or `reset`), `command`,
+   * and optional `cwd`/`timeout_ms`.
+   * @param {ToolExecutionContext} context - session id, working directory,
+   * workspace root, and abort signal.
+   * @returns {Promise<ToolOutput>} command output plus exit code, cwd, and
+   * reset metadata.
+   * @throws {HarnessError} when `action` is not `run` or `reset`, or the
+   * command, working directory, or timeout is invalid.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
@@ -251,7 +269,9 @@ export class PersistentBashTool extends Tool {
       await this.pty.kill(owner, id, "bash_persistent reset").catch(() => false);
     }
     this.shell.reset(owner);
-    const cwd = await this.resolveCwd(context, args.cwd);
+    const workspaceRoot = this.effectiveRoot(context);
+    const cwd = await this.resolveCwd(context, args.cwd, workspaceRoot);
+    this.sessionRoots.set(owner, workspaceRoot);
     await this.ensureSession(owner, cwd, context);
     return {
       content:
@@ -289,7 +309,20 @@ export class PersistentBashTool extends Tool {
     const timeoutMs = resolveTimeout(args.timeout_ms);
     const owner = context.sessionId;
     const descriptor = this.descriptor();
-    const cwd = await this.resolveCwd(context, undefined);
+    const workspaceRoot = this.effectiveRoot(context);
+    const previousRoot = this.sessionRoots.get(owner);
+    if (previousRoot !== undefined && previousRoot !== workspaceRoot) {
+      const existingId = this.sessions.get(owner);
+      if (existingId !== undefined) {
+        this.sessions.delete(owner);
+        await this.pty
+          .kill(owner, existingId, "bash_persistent workspace changed")
+          .catch(() => false);
+      }
+      this.shell.reset(owner);
+    }
+    this.sessionRoots.set(owner, workspaceRoot);
+    const cwd = await this.resolveCwd(context, undefined, workspaceRoot);
     const marker = shellMarkers("HARNESS_BASH");
     const startedAt = Date.now();
     let session = await this.ensureSession(owner, cwd, context);
@@ -482,6 +515,7 @@ export class PersistentBashTool extends Tool {
     const restoreCwd = retained.cwd ?? cwd;
     if (retained.cwd === undefined) this.shell.setCwd(owner, cwd);
     const sandbox = resolveConfiguredSandbox(this.sandbox);
+    const workspaceRoot = this.effectiveRoot(context);
     let spawnArgv = descriptor.interactiveArgv;
     if (sandbox) {
       if (!sandbox.confine) {
@@ -493,11 +527,11 @@ export class PersistentBashTool extends Tool {
       }
       const policy = sandbox.resolve({
         sessionId: owner,
-        workspaceRoot: this.workspaceRoot,
+        workspaceRoot,
       });
       const confined = await sandbox.confine(
         descriptor.interactiveArgv,
-        { sessionId: owner, workspaceRoot: this.workspaceRoot },
+        { sessionId: owner, workspaceRoot },
         { toolName: this.name, signal: context.signal, record: false }
       );
       assertSandboxEnforced(policy, confined);
@@ -549,11 +583,16 @@ export class PersistentBashTool extends Tool {
     return pages.join("\n");
   }
 
+  private effectiveRoot(context: ToolExecutionContext): string {
+    return resolve(context.workspaceRoot || this.workspaceRoot);
+  }
+
   private async resolveCwd(
     context: ToolExecutionContext,
-    requested: unknown
+    requested: unknown,
+    workspaceRoot: string
   ): Promise<string> {
-    const root = resolve(this.workspaceRoot);
+    const root = resolve(workspaceRoot);
     const base = context.workingDirectory;
     const target =
       typeof requested === "string" && requested.trim().length > 0

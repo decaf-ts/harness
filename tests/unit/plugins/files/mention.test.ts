@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   escapeAttribute,
@@ -231,5 +231,48 @@ describe("files plugin @mention grammar and confinement", () => {
         true
       )
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("does not follow a workspace symlink to a target outside the canonical root", async () => {
+    const isolatedRoot = await tempDir("harness-files-mention-symlink-root-");
+    const outside = await tempDir("harness-files-mention-symlink-outside-");
+    try {
+      await mkdir(join(isolatedRoot, "links"), { recursive: true });
+      await writeFile(join(outside, "secret.md"), "outside secret", "utf8");
+      await writeFile(join(isolatedRoot, "inside.md"), "inside", "utf8");
+      await symlink(
+        join(outside, "secret.md"),
+        join(isolatedRoot, "links", "escape.md"),
+        "file"
+      );
+      await symlink(outside, join(isolatedRoot, "links", "escape-dir"), "dir");
+      await symlink(
+        join(isolatedRoot, "inside.md"),
+        join(isolatedRoot, "inside-link.md"),
+        "file"
+      );
+
+      await expect(
+        resolveMention("links/escape.md", isolatedRoot, signal)
+      ).resolves.toBeUndefined();
+      await expect(
+        resolveMention("links/escape-dir/secret.md", isolatedRoot, signal)
+      ).resolves.toBeUndefined();
+      await expect(
+        resolveMention("inside-link.md", isolatedRoot, signal)
+      ).resolves.toEqual({ relative: "inside-link.md", kind: "file" });
+
+      const rewritten = await rewriteRequestMentions(
+        { messages: [user("see @links/escape.md")] },
+        isolatedRoot,
+        signal,
+        true
+      );
+      expect(textOf(rewritten.messages[0])).toBe("see @links/escape.md");
+      expect(textOf(rewritten.messages[0])).not.toContain("workspace-reference");
+    } finally {
+      await removeDir(isolatedRoot);
+      await removeDir(outside);
+    }
   });
 });

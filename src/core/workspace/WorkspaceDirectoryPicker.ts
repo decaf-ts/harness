@@ -1,11 +1,17 @@
 import "reflect-metadata";
 import { mkdir, readdir, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
 import { WorkspaceError } from "./errors";
-import { fullyQualifiedWorkspacePath } from "./paths";
+import {
+  fullyQualifiedWorkspacePath,
+  isFilesystemRoot,
+  isForbiddenWorkspaceRoot,
+  isSameOrInside,
+} from "./paths";
+import type { WorkspaceRegistry } from "./WorkspaceRegistry";
 import type {
   DirectoryEntry,
   DirectoryListing,
@@ -43,18 +49,114 @@ function asListingError(error: unknown, path: string): WorkspaceError {
   );
 }
 
+/**
+ * @description Server-side folder browser and directory creator for workspaces
+ * @summary Lists directories and creates single-segment child folders for the
+ * workspace picker. Every access is restricted to the canonical allowed roots
+ * of the registered workspace registry when available, or to the built-in
+ * current-directory/home/temp roots otherwise; protected system and secret
+ * locations are rejected and the default listing opens the first allowed root.
+ * @class WorkspaceDirectoryPicker
+ * @extends Service
+ * @category Workspaces
+ */
 @service("harness-workspace-picker")
 export class WorkspaceDirectoryPicker extends Service {
+  /**
+   * @description Create the directory picker service
+   */
   constructor() {
     super();
   }
 
+  private registry(): WorkspaceRegistry | undefined {
+    try {
+      return Service.get<WorkspaceRegistry>("harness-workspace-registry");
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * @description Resolve the allowed picker roots
+   * @summary Delegates to the workspace registry when registered; otherwise
+   * returns canonicalised non-filesystem-root versions of the process working
+   * directory, home directory, and temp directory.
+   * @returns {Promise<string[]>} canonical allowed root paths.
+   */
+  private async allowedRoots(): Promise<string[]> {
+    const registry = this.registry();
+    if (registry) return registry.allowedRootPaths();
+    const roots: string[] = [];
+    for (const candidate of [resolve(process.cwd()), resolve(homedir()), resolve(tmpdir())]) {
+      let canonical: string;
+      try {
+        canonical = await realpath(candidate);
+      } catch {
+        canonical = candidate;
+      }
+      if (isFilesystemRoot(canonical) || roots.includes(canonical)) continue;
+      roots.push(canonical);
+    }
+    return roots;
+  }
+
+  /**
+   * @description Enforce the allowed/forbidden-root policy on a canonical path
+   * @summary Delegates to the workspace registry's `assertAllowedPath` when
+   * registered; otherwise rejects protected locations with
+   * `WORKSPACE_FORBIDDEN_ROOT` and paths outside the fallback allowed roots
+   * with `WORKSPACE_PATH_NOT_ALLOWED`.
+   * @param {string} canonical - canonical absolute path to validate.
+   * @returns {Promise<void>} resolves when the path is allowed.
+   * @throws {WorkspaceError} when the path is forbidden or not allowed.
+   */
+  private async assertAllowedPath(canonical: string): Promise<void> {
+    const registry = this.registry();
+    if (registry) {
+      await registry.assertAllowedPath(canonical);
+      return;
+    }
+    if (isForbiddenWorkspaceRoot(canonical)) {
+      throw new WorkspaceError(
+        "WORKSPACE_FORBIDDEN_ROOT",
+        `Workspace path "${canonical}" is a protected system or secret location`
+      );
+    }
+    const roots = await this.allowedRoots();
+    if (!roots.some((root) => isSameOrInside(root, canonical))) {
+      throw new WorkspaceError(
+        "WORKSPACE_PATH_NOT_ALLOWED",
+        `Workspace path "${canonical}" is outside the configured allowed roots`
+      );
+    }
+  }
+
+  /**
+   * @description List one allowed directory for the workspace picker
+   * @summary Defaults to the first allowed root when `path` is omitted,
+   * canonicalises the requested path with `realpath`, validates it against the
+   * allowed/forbidden-root policy, and returns sorted immediate children capped
+   * at 1,000 entries with a `truncated` flag.
+   * @param {string} [path] - fully qualified directory to list.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
+   * @returns {Promise<DirectoryListing>} canonical path, entries, and cap flag.
+   * @throws {WorkspaceError} with `PICKER_INVALID_PATH`, `PICKER_UNREADABLE`,
+   * `PICKER_NOT_DIRECTORY`, `WORKSPACE_FORBIDDEN_ROOT`, or
+   * `WORKSPACE_PATH_NOT_ALLOWED` on invalid or disallowed input.
+   * @method list
+   * @category Workspace
+   */
   async list(
     path?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<DirectoryListing> {
     const { log } = this.logCtx(withHarnessContext(args), this.list);
-    const requested = path === undefined || path === "" ? homedir() : path;
+    const roots = await this.allowedRoots();
+    const requested =
+      path === undefined || path === ""
+        ? roots[0] ?? homedir()
+        : path;
     if (!fullyQualifiedWorkspacePath(requested)) {
       throw new WorkspaceError(
         "PICKER_INVALID_PATH",
@@ -79,6 +181,7 @@ export class WorkspaceDirectoryPicker extends Service {
         `"${canonical}" is not a directory`
       );
     }
+    await this.assertAllowedPath(canonical);
     let dirents;
     try {
       dirents = await readdir(canonical, { withFileTypes: true });
@@ -98,6 +201,23 @@ export class WorkspaceDirectoryPicker extends Service {
     };
   }
 
+  /**
+   * @description Create one child directory inside an allowed picker parent
+   * @summary Canonicalises the parent with `realpath`, validates both the
+   * parent and target against the allowed/forbidden-root policy, and creates a
+   * single-segment folder. Rejects names containing path separators, `.`/`..`,
+   * or blank names.
+   * @param {string} path - fully qualified parent directory.
+   * @param {string} name - single-segment name of the folder to create.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
+   * @returns {Promise<string>} canonical absolute path of the created folder.
+   * @throws {WorkspaceError} with `PICKER_INVALID_PATH`, `PICKER_INVALID_NAME`,
+   * `PICKER_UNREADABLE`, `PICKER_NOT_DIRECTORY`, `PICKER_EXISTS`,
+   * `PICKER_CREATE_FAILED`, `WORKSPACE_FORBIDDEN_ROOT`, or
+   * `WORKSPACE_PATH_NOT_ALLOWED` when validation or creation fails.
+   * @method createDirectory
+   * @category Workspace
+   */
   async createDirectory(
     path: string,
     name: string,
@@ -129,7 +249,9 @@ export class WorkspaceDirectoryPicker extends Service {
         `"${parent}" is not a directory`
       );
     }
+    await this.assertAllowedPath(parent);
     const target = join(parent, segment);
+    await this.assertAllowedPath(target);
     try {
       await mkdir(target);
     } catch (error: unknown) {

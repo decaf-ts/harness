@@ -161,7 +161,10 @@ function statusLine(session: PtySessionViewLike): string {
  * Unlike the one-shot `shell` tool, `pty` keeps an interactive program alive
  * across calls, streams raw input, exposes bounded scrollback, and can replay
  * the current screen after a detach/reconnect. Every call is scoped to the
- * calling durable session as the owner.
+ * calling durable session as the owner. Opening a session resolves the working
+ * directory against `context.workspaceRoot` when set (falling back to the
+ * configured root) and confines the argv before spawn when a sandbox resolver
+ * is configured.
  */
 export class PtyTool extends Tool {
   readonly name = "pty";
@@ -195,6 +198,19 @@ export class PtyTool extends Tool {
     this.sandbox = config.sandbox;
   }
 
+  /**
+   * @description Dispatch one persistent PTY action for the calling session
+   * @summary Validates `action` against the supported set (`open`, `write`,
+   * `read`, `screen`, `signal`, `resize`, `close`, `list`) and scopes every
+   * session lookup and mutation to `context.sessionId` as owner.
+   * @param {Record<string, any>} args - the action-specific arguments,
+   * including required `action`.
+   * @param {ToolExecutionContext} context - the calling tool context.
+   * @returns {Promise<ToolOutput>} the action result (session descriptor,
+   * scrollback, status, or session list).
+   * @throws {HarnessError} when `action` is unsupported or the action's
+   * required fields are missing or invalid.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
@@ -273,8 +289,9 @@ export class PtyTool extends Tool {
       }
       argv = [...(args.argv as string[])];
     }
+    const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
     const cwd = await resolveCwd(
-      this.workspaceRoot,
+      workspaceRoot,
       context.workingDirectory,
       args.cwd
     );
@@ -284,7 +301,7 @@ export class PtyTool extends Tool {
     if (sandbox) {
       policy = sandbox.resolve({
         sessionId: context.sessionId,
-        workspaceRoot: this.workspaceRoot,
+        workspaceRoot,
       });
       if (!sandbox.confine) {
         throw new HarnessError(
@@ -297,7 +314,7 @@ export class PtyTool extends Tool {
         argv ?? defaultInteractiveArgv(),
         {
           sessionId: context.sessionId,
-          workspaceRoot: this.workspaceRoot,
+          workspaceRoot,
         },
         { toolName: this.name, signal: context.signal, record: false }
       );

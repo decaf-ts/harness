@@ -411,4 +411,63 @@ describe("FileSystemService over a real fixture workspace", () => {
       await submitReport(reporter, report, { status: 200, data: {} });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 10 - readBytes enforces maxBytes on the opened file handle",
+    async () => {
+      const report = newReport();
+      await writeFile(join(workspaceRoot, "bytes.bin"), Buffer.from([1, 2, 3, 4, 5, 6]));
+      await mkdir(join(workspaceRoot, "bytes-dir"), { recursive: true });
+      const service = new FileSystemService({ workspaceRoot, maxReadBytes: 4 });
+
+      const tooLarge = await captureRejection(service.readBytes("bytes.bin"));
+      report.assertToBe(
+        "FS_FILE_TOO_LARGE",
+        (tooLarge as FileSystemError).fsCode,
+        "service maxBytes fsCode"
+      );
+      report.assertToBe(413, (tooLarge as FileSystemError).code, "service maxBytes status");
+      report.assertToBe(4, (tooLarge as FileSystemError).details.limit, "service limit detail");
+
+      const stricter = await captureRejection(
+        service.readBytes("bytes.bin", { maxBytes: 2 })
+      );
+      report.assertToBe(
+        "FS_FILE_TOO_LARGE",
+        (stricter as FileSystemError).fsCode,
+        "option maxBytes fsCode"
+      );
+      report.assertToBe(2, (stricter as FileSystemError).details.limit, "option limit detail");
+
+      const exact = await service.readBytes("bytes.bin", { maxBytes: 6 });
+      report.assertToBe(6, exact.size, "exact size");
+      report.assertToBe(6, exact.bytes.length, "exact byte length");
+      report.assertToEqual(
+        [1, 2, 3, 4, 5, 6],
+        Array.from(exact.bytes),
+        "raw bytes content"
+      );
+      report.assertToBe("bytes.bin", exact.relativePath, "relative path");
+
+      const directory = await captureRejection(service.readBytes("bytes-dir"));
+      report.assertToBe(
+        "FS_NOT_FILE",
+        (directory as FileSystemError).fsCode,
+        "directory fsCode"
+      );
+      report.assertToBe(400, (directory as FileSystemError).code, "directory status");
+
+      const escape = await captureRejection(service.readBytes("../escape.png"));
+      report.assertToBe(
+        "FS_PATH_ESCAPE",
+        (escape as FileSystemError).fsCode,
+        "escape fsCode"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { size: exact.size },
+      });
+    }
+  );
 });

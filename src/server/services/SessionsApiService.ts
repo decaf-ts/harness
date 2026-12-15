@@ -277,9 +277,10 @@ export class SessionsApiService extends Service {
   /**
    * @description Replace the project/workspace context of one session
    * @summary Applies supplied context fields to the current context, validates
-   * the resulting scope, persists it with cleared fields removed, and
-   * best-effort attaches the session to a workspace scope. Switch scope kinds by
-   * clearing the previous field in the same request.
+   * the resulting scope, persists it with cleared fields removed, detaches the
+   * session from a previously bound workspace when the workspace changes or is
+   * cleared, and best-effort attaches the session to the new workspace scope.
+   * Switch scope kinds by clearing the previous field in the same request.
    * @param {string} sessionId - the session to update.
    * @param {SetSessionContextBody} body - the fields to set; null/empty clears.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
@@ -311,6 +312,7 @@ export class SessionsApiService extends Service {
       workspaceId: hasWorkspace ? body.workspaceId : current.workspaceId,
     };
     const context = await this.resolveContext(requested, ...args);
+    const previousWorkspaceId = current.workspaceId;
     const updated = await this.sessions.updateSession(
       sessionId,
       {
@@ -319,6 +321,20 @@ export class SessionsApiService extends Service {
       },
       ...args
     );
+    if (
+      previousWorkspaceId &&
+      previousWorkspaceId !== updated.workspaceId
+    ) {
+      try {
+        await this.workspaces().detachSession(
+          previousWorkspaceId,
+          updated.sessionId,
+          ...args
+        );
+      } catch {
+        // the context write is the source of truth; attachment is best effort
+      }
+    }
     if (updated.workspaceId) {
       try {
         await this.workspaces().attachSession(

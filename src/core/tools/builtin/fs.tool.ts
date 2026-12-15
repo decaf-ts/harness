@@ -264,7 +264,8 @@ export class FsReadTool extends Tool {
    */
   readonly parameters = FS_READ_PARAMETERS;
 
-  private readonly service: FileSystemService;
+  /** Tool configuration; each call builds a service rooted at the context workspace root. */
+  private readonly config: FsToolConfig;
 
   /**
    * @description Create a read tool bound to a workspace
@@ -272,12 +273,13 @@ export class FsReadTool extends Tool {
    */
   constructor(config: FsToolConfig) {
     super();
-    this.service = serviceFor(config);
+    this.config = config;
   }
 
   /**
    * @description Read a workspace text file and return numbered lines
-   * @summary Resolves and contains the path, rejects binaries and directories,
+   * @summary Resolves and contains the path against `context.workspaceRoot`
+   * (falling back to the configured root), rejects binaries and directories,
    * enforces the read byte/line limits, and returns `meta` with the absolute
    * path, byte size, selected line count, truncation flags, and workspace root.
    * @param {Record<string, any>} args - `path` (required), `offset`, and `limit`.
@@ -290,7 +292,11 @@ export class FsReadTool extends Tool {
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const result = await this.service.read(String(args.path ?? ""), {
+    const service = serviceFor({
+      ...this.config,
+      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+    });
+    const result = await service.read(String(args.path ?? ""), {
       offset: args.offset,
       limit: args.limit,
     });
@@ -352,7 +358,8 @@ export class FsWriteTool extends Tool {
    */
   override readonly requiresApproval = true;
 
-  private readonly service: FileSystemService;
+  /** Tool configuration; each call builds a service rooted at the context workspace root. */
+  private readonly config: FsToolConfig;
   private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
@@ -361,13 +368,14 @@ export class FsWriteTool extends Tool {
    */
   constructor(config: FsToolConfig) {
     super();
-    this.service = serviceFor(config);
+    this.config = config;
     this.sandbox = config.sandbox;
   }
 
   /**
    * @description Write full content to a workspace file
-   * @summary Missing or non-string `content` is treated as an empty string.
+   * @summary Resolves the target against `context.workspaceRoot` (falling back
+   * to the configured root). Missing or non-string `content` is treated as an empty string.
    * Applies the resolved sandbox policy first (read-only denies every write;
    * workspace-write requires the target inside a writable root), then creates
    * the parent directory, verifies real-path containment, writes the file
@@ -383,14 +391,18 @@ export class FsWriteTool extends Tool {
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const requested = String(args.path ?? "");
-    const target = this.service.resolve(requested);
+    const service = serviceFor({
+      ...this.config,
+      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+    });
+    const target = service.resolve(requested);
     assertWriteAllowed(
-      policyFor(this.sandbox, this.service.workspaceRoot, context),
+      policyFor(this.sandbox, service.workspaceRoot, context),
       target,
       `"${requested}"`
     );
     const content = typeof args.content === "string" ? args.content : "";
-    const result = await this.service.write(requested, content);
+    const result = await service.write(requested, content);
     return {
       content: `Wrote ${result.bytes} byte(s) to ${result.relativePath}`,
       meta: {
@@ -403,6 +415,15 @@ export class FsWriteTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `fs_list` tool for bounded directory listings
+ * @summary Lists entries under `context.workspaceRoot` (or the configured
+ * root) with a directory/file/symlink marker and enforces entry caps and
+ * workspace containment.
+ * @class FsListTool
+ * @extends Tool
+ * @category Tools
+ */
 export class FsListTool extends Tool {
   readonly name = "fs_list";
 
@@ -411,18 +432,35 @@ export class FsListTool extends Tool {
 
   readonly parameters = FS_LIST_PARAMETERS;
 
-  private readonly service: FileSystemService;
+  /** Tool configuration; each call builds a service rooted at the context workspace root. */
+  private readonly config: FsToolConfig;
 
+  /**
+   * @description Create a list tool bound to a workspace
+   * @param {FsToolConfig} config - the workspace root and list limits.
+   */
   constructor(config: FsToolConfig) {
     super();
-    this.service = serviceFor(config);
+    this.config = config;
   }
 
+  /**
+   * @description List one workspace directory to a bounded depth
+   * @summary Uses `context.workspaceRoot` when present, otherwise the
+   * configured root. Returns one `marker\trelativePath` line per entry.
+   * @param {Record<string, any>} args - optional `path` and `depth`.
+   * @param {ToolExecutionContext} context - the execution context.
+   * @returns {Promise<ToolOutput>} listing lines plus count/truncation metadata.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const result = await this.service.list(String(args.path ?? "."), {
+    const service = serviceFor({
+      ...this.config,
+      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+    });
+    const result = await service.list(String(args.path ?? "."), {
       depth: args.depth,
     });
     const content = result.entries
@@ -452,6 +490,15 @@ export class FsListTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `fs_meta` tool for workspace path metadata
+ * @summary Returns type, size, modification time, and binary probe for a path
+ * rooted at `context.workspaceRoot` (or the configured root), rejecting paths
+ * that escape the workspace.
+ * @class FsMetaTool
+ * @extends Tool
+ * @category Tools
+ */
 export class FsMetaTool extends Tool {
   readonly name = "fs_meta";
 
@@ -460,18 +507,33 @@ export class FsMetaTool extends Tool {
 
   readonly parameters = FS_META_PARAMETERS;
 
-  private readonly service: FileSystemService;
+  /** Tool configuration; each call builds a service rooted at the context workspace root. */
+  private readonly config: FsToolConfig;
 
+  /**
+   * @description Create a metadata tool bound to a workspace
+   * @param {FsToolConfig} config - the workspace root and read limits.
+   */
   constructor(config: FsToolConfig) {
     super();
-    this.service = serviceFor(config);
+    this.config = config;
   }
 
+  /**
+   * @description Read metadata for one workspace path
+   * @param {Record<string, any>} args - `path` (required).
+   * @param {ToolExecutionContext} context - the execution context.
+   * @returns {Promise<ToolOutput>} JSON metadata plus matching `meta` fields.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
-    const meta = await this.service.meta(String(args.path ?? ""));
+    const service = serviceFor({
+      ...this.config,
+      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+    });
+    const meta = await service.meta(String(args.path ?? ""));
     return {
       content: JSON.stringify({
         path: meta.relativePath,
@@ -493,6 +555,16 @@ export class FsMetaTool extends Tool {
   }
 }
 
+/**
+ * @description Built-in `fs_edit` tool for exact-text replacements
+ * @summary Resolves the file against `context.workspaceRoot` (or the configured
+ * root), applies the sandbox write policy, and replaces exact `old_string`
+ * occurrences with `new_string`. A missing or ambiguous match fails with a
+ * structured error and leaves the file unchanged.
+ * @class FsEditTool
+ * @extends Tool
+ * @category Tools
+ */
 export class FsEditTool extends Tool {
   readonly name = "fs_edit";
 
@@ -503,27 +575,45 @@ export class FsEditTool extends Tool {
 
   override readonly requiresApproval = true;
 
-  private readonly service: FileSystemService;
+  /** Tool configuration; each call builds a service rooted at the context workspace root. */
+  private readonly config: FsToolConfig;
   private readonly sandbox: SandboxPolicyResolver | undefined;
 
+  /**
+   * @description Create an edit tool bound to a workspace
+   * @param {FsToolConfig} config - the workspace root, limits, and sandbox.
+   */
   constructor(config: FsToolConfig) {
     super();
-    this.service = serviceFor(config);
+    this.config = config;
     this.sandbox = config.sandbox;
   }
 
+  /**
+   * @description Replace exact text in one workspace file
+   * @param {Record<string, any>} args - `path`, `old_string`, `new_string`, and
+   * optional `replace_all`.
+   * @param {ToolExecutionContext} context - the execution context.
+   * @returns {Promise<ToolOutput>} replacement counts or a structured failure.
+   * @throws {HarnessError} when the sandbox denies the write or the path escapes
+   * the workspace root.
+   */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const requested = String(args.path ?? "");
-    const target = this.service.resolve(requested);
+    const service = serviceFor({
+      ...this.config,
+      workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
+    });
+    const target = service.resolve(requested);
     assertWriteAllowed(
-      policyFor(this.sandbox, this.service.workspaceRoot, context),
+      policyFor(this.sandbox, service.workspaceRoot, context),
       target,
       `"${requested}"`
     );
-    const result = await this.service.edit(requested, {
+    const result = await service.edit(requested, {
       oldText:
         typeof args.old_string === "string" ? args.old_string : "",
       newText:
