@@ -51,6 +51,62 @@ const plugins: PluginFixture[] = JSON.parse(
   )
 ).plugins;
 
+interface PluginStatusFixture {
+  name: string;
+  version: string;
+  directory: string;
+  bundles: string[];
+  enabled: boolean;
+  trustModel: string;
+}
+
+const DEMO_PLUGIN_STATUS: PluginStatusFixture = {
+  name: "@decaf-ts/harness-dummy",
+  version: "0.3.0",
+  directory: "/node_modules/@decaf-ts/harness-dummy",
+  bundles: ["dummy"],
+  enabled: true,
+  trustModel: "process",
+};
+
+function pluginStatuses(includeDemoPlugin: boolean): PluginStatusFixture[] {
+  const statuses = plugins.map((plugin, index) => ({
+    name: plugin.package,
+    version: `1.${index}.0`,
+    directory: `/node_modules/${plugin.package}`,
+    bundles: [plugin.id],
+    enabled: true,
+    trustModel: "process",
+  }));
+  if (includeDemoPlugin) statuses.push({ ...DEMO_PLUGIN_STATUS });
+  return statuses;
+}
+
+function pluginCommandId(plugin: PluginStatusFixture): string {
+  const tail = plugin.name.includes("/")
+    ? plugin.name.slice(plugin.name.lastIndexOf("/") + 1)
+    : plugin.name;
+  return tail.replace(/^harness-/, "");
+}
+
+/** Mirror the fixture host's `GET /commands` contract: one command per enabled plugin. */
+function commandDescriptors(statuses: PluginStatusFixture[]) {
+  return statuses
+    .filter((plugin) => plugin.enabled)
+    .map((plugin) => {
+      const pluginId = pluginCommandId(plugin);
+      return {
+        id: `${pluginId}.command`,
+        pluginId,
+        label: `${pluginId} command`,
+        title: `${pluginId} command`,
+        description: `Fixture command contributed by ${pluginId}`,
+        enabled: true,
+        available: true,
+      };
+    });
+}
+
 interface CaptureEntry {
   id: string;
   plugin: string;
@@ -405,9 +461,29 @@ async function fulfilJson(route: Route, body: unknown, status = 200): Promise<vo
  * surfaces consume (`/events/stream` for a live chat turn and
  * `/sessions/:id/stream` for the trajectory/session panel cold read).
  */
-async function mockHarness(page: Page): Promise<void> {
+interface MockHarnessOptions {
+  includeDemoPlugin?: boolean;
+  sessionSettings?: boolean;
+  workflowInvolved?: boolean;
+}
+
+async function mockHarness(
+  page: Page,
+  options: MockHarnessOptions = {}
+): Promise<void> {
   const base = `http://127.0.0.1:${process.env.HARNESS_FIXTURE_PORT ?? 4280}`;
   const sse = chatSse();
+  const statuses = pluginStatuses(options.includeDemoPlugin === true);
+  const session = options.sessionSettings
+    ? {
+        ...SESSION,
+        settings: {
+          label: "Harness parity fixture",
+          model: "deepseek-chat",
+        },
+      }
+    : SESSION;
+  const graphInvolved = options.workflowInvolved === true;
 
   await page.addInitScript(
     (payload: {
@@ -570,17 +646,10 @@ async function mockHarness(page: Page): Promise<void> {
     const method = route.request().method();
 
     if (path === "/plugins" && method === "GET") {
-      return fulfilJson(
-        route,
-        plugins.map((plugin, index) => ({
-          name: plugin.package,
-          version: `1.${index}.0`,
-          directory: `/node_modules/${plugin.package}`,
-          bundles: [plugin.id],
-          enabled: true,
-          trustModel: "process",
-        }))
-      );
+      return fulfilJson(route, statuses);
+    }
+    if (path === "/commands" && method === "GET") {
+      return fulfilJson(route, commandDescriptors(statuses));
     }
     if (path === "/plugins/ui-contributions") return fulfilJson(route, EMPTY_CATALOG);
     if (path === "/creator/status") {
@@ -606,8 +675,23 @@ async function mockHarness(page: Page): Promise<void> {
     }
     if (path === "/workflow/settings") return fulfilJson(route, WORKFLOW_SETTINGS);
     if (path === "/settings") return fulfilJson(route, SETTINGS);
-    if (path === "/sessions" && method === "GET") return fulfilJson(route, [SESSION]);
+    if (path === "/projects" && method === "GET") return fulfilJson(route, []);
+    if (path === "/sessions" && method === "GET") return fulfilJson(route, [session]);
     if (/^\/sessions\/[^/]+\/events$/.test(path)) return fulfilJson(route, DURABLE_EVENTS);
+    if (/^\/sessions\/[^/]+\/graph$/.test(path) && method === "GET") {
+      const sessionId = decodeURIComponent(path.split("/")[2] ?? "chat-fixture");
+      return fulfilJson(route, {
+        sessionId,
+        involved: graphInvolved,
+        workflows: graphInvolved,
+        agentTeams: false,
+        tasks: false,
+        reasons: graphInvolved ? ["fixture workflow involvement"] : [],
+        taskIds: [],
+        workflowIds: graphInvolved ? ["workflow-parity"] : [],
+        teamIds: [],
+      });
+    }
     if (/^\/sessions\/[^/]+\/messages$/.test(path) && method === "POST") {
       await fulfilJson(route, { accepted: true }, 201);
       await page.evaluate((text) => {
@@ -618,7 +702,7 @@ async function mockHarness(page: Page): Promise<void> {
       return;
     }
     if (/^\/sessions\/[^/]+$/.test(path) && method === "GET") {
-      return fulfilJson(route, SESSION);
+      return fulfilJson(route, session);
     }
     if (path === "/terminal/interactions" && method === "GET") {
       const sessionId = url.searchParams.get("sessionId");
@@ -730,6 +814,28 @@ async function settle(page: Page): Promise<void> {
     active?.blur?.();
   });
   await page.waitForTimeout(150);
+  await page.evaluate(async () => {
+    const readScrollTops = (): number[] =>
+      Array.from(document.querySelectorAll<HTMLElement>("*"))
+        .filter(
+          (element) =>
+            element.scrollHeight > element.clientHeight &&
+            ["auto", "scroll"].includes(getComputedStyle(element).overflowY)
+        )
+        .map((element) => element.scrollTop);
+    let previous = readScrollTops();
+    let stableSamples = 0;
+    const deadline = Date.now() + 2000;
+    while (stableSamples < 3 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const current = readScrollTops();
+      const unchanged =
+        current.length === previous.length &&
+        current.every((value, index) => value === previous[index]);
+      stableSamples = unchanged ? stableSamples + 1 : 0;
+      previous = current;
+    }
+  });
 }
 
 interface SurfaceCapture {
@@ -822,12 +928,23 @@ function assertNoErrors(errors: ErrorSink, label: string): void {
   ).toEqual([]);
 }
 
+const DEMO_PLUGIN_TEST = "captures the shared plugin contribution demo plane";
+const TRAJECTORY_TEST = "captures surface: trajectory / session panel";
+const WORKFLOW_TEST = "captures surface: workflow state";
+
+function mockOptionsFor(title: string): MockHarnessOptions {
+  if (title === DEMO_PLUGIN_TEST) return { includeDemoPlugin: true };
+  if (title === TRAJECTORY_TEST) return { sessionSettings: true };
+  if (title === WORKFLOW_TEST) return { workflowInvolved: true };
+  return {};
+}
+
 test.describe("phase-8 parity screenshots", () => {
-  test.beforeEach(async ({ page }) => {
-    await mockHarness(page);
+  test.beforeEach(async ({ page }, testInfo) => {
+    await mockHarness(page, mockOptionsFor(testInfo.title));
   });
 
-  for (const [index, plugin] of plugins.entries()) {
+  for (const plugin of plugins) {
     test(`captures the ${plugin.id} plugin card after readiness`, async ({ page }) => {
       const errors = collectErrors(page);
       await page.goto("/plugins", { waitUntil: "domcontentloaded" });
@@ -837,9 +954,13 @@ test.describe("phase-8 parity screenshots", () => {
         minTextLength: 20,
       });
 
-      const card = page.locator("article.harness-card").nth(index);
+      const card = page.locator(
+        `article.harness-card[data-plugin-name="${plugin.package}"]`
+      );
       await expect(card).toBeVisible();
-      await expect(card.locator("input").first()).toHaveValue(plugin.package);
+      await expect(card.locator(".harness-plugins-page__pkg")).toHaveText(
+        plugin.package
+      );
 
       const dir = join(OUT, plugin.id);
       mkdirSync(dir, { recursive: true });
@@ -864,7 +985,7 @@ test.describe("phase-8 parity screenshots", () => {
     });
   }
 
-  test("captures the shared plugin contribution demo plane", async ({ page }) => {
+  test(DEMO_PLUGIN_TEST, async ({ page }) => {
     const errors = collectErrors(page);
     await capture(page, errors, {
       id: "plugin-demo",
@@ -928,7 +1049,7 @@ test.describe("phase-8 parity screenshots", () => {
     assertNoErrors(errors, "chat");
   });
 
-  test("captures surface: trajectory / session panel", async ({ page }) => {
+  test(TRAJECTORY_TEST, async ({ page }) => {
     const errors = collectErrors(page);
     await captureSurface(page, errors, {
       id: "trajectory",
@@ -1046,7 +1167,7 @@ test.describe("phase-8 parity screenshots", () => {
     assertNoErrors(errors, "attachments");
   });
 
-  test("captures surface: workflow state", async ({ page }) => {
+  test(WORKFLOW_TEST, async ({ page }) => {
     const errors = collectErrors(page);
     await captureSurface(page, errors, {
       id: "workflow",
