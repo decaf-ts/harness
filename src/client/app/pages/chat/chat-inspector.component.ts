@@ -28,10 +28,15 @@ import { Logging } from "@decaf-ts/logging";
 import {
   HarnessApiClient,
   type CostTotals,
+  type HarnessGraphSignal,
   type HarnessSessionEvent,
 } from "../../services/harness-api.client";
 import { asError } from "../../utils/errors";
 import { planStepsFromEvents } from "./chat-plan";
+import {
+  projectSessionInvolvement,
+  type SessionInvolvement,
+} from "./session-involvement";
 
 type InspectorTab = "run" | "graph" | "files" | "usage" | "decisions";
 
@@ -51,12 +56,14 @@ function parseChatSessionId(url: string): string | null {
 
 /**
  * @description Right-hand run inspector for the chat destination
- * @summary Renders the Stage-2 chat inspector tabs — **Run**, **Graph**,
- * **Files**, **Usage**, and **Decisions** — for the active `/chat/:sessionId`
- * route. Run/Usage read live cost totals, Files reads changed files from the
- * durable session log, and Decisions reads the session's terminal interactions.
- * Off the chat route it degrades to the compact run-graph summary. Every tab
- * without durable data shows an explicit empty state — no fabricated values.
+ * @summary Renders the Stage-2 chat inspector tabs for the active
+ * `/chat/:sessionId` route, defaulting to **Run**. **Graph** (and the compact
+ * graph summary off the chat route) appears only when the session involves
+ * workflows or agent teams, while **Files**, **Usage**, and **Decisions** are
+ * always offered. Run/Usage read live cost totals, Files reads changed files
+ * from the durable session log, and Decisions reads the session's terminal
+ * interactions. Every tab without durable data shows an explicit empty state —
+ * no fabricated values.
  * @class HarnessChatInspector
  * @category Client
  */
@@ -69,7 +76,7 @@ function parseChatSessionId(url: string): string | null {
     <section class="harness-chat-inspector" data-testid="chat-inspector">
       @if (sessionId()) {
         <div class="hci-tabs" role="tablist" [attr.aria-label]="'harness.chat.inspector.tabs' | translate">
-          @for (tab of tabs; track tab) {
+          @for (tab of visibleTabs(); track tab) {
             <button
               type="button"
               role="tab"
@@ -143,17 +150,19 @@ function parseChatSessionId(url: string): string | null {
             }
 
             @case ("graph") {
-              <ngx-decaf-run-graph-mini
-                [projectId]="projectId()"
-                [rootTaskId]="rootTaskId()"
-              />
-              <a
-                class="harness-chat-inspector__link"
-                data-testid="chat-run-graph-link"
-                [routerLink]="runGraphLink()"
-              >
-                {{ "harness.graph.open" | translate }}
-              </a>
+              <div class="hci-graph" data-testid="chat-inspector-graph">
+                <ngx-decaf-run-graph-mini
+                  [projectId]="projectId()"
+                  [rootTaskId]="rootTaskId()"
+                />
+                <a
+                  class="harness-chat-inspector__link"
+                  data-testid="chat-run-graph-link"
+                  [routerLink]="runGraphLink()"
+                >
+                  {{ "harness.graph.open" | translate }}
+                </a>
+              </div>
             }
 
             @case ("files") {
@@ -234,18 +243,20 @@ function parseChatSessionId(url: string): string | null {
             }
           }
         </div>
-      } @else {
-        <ngx-decaf-run-graph-mini
-          [projectId]="projectId()"
-          [rootTaskId]="rootTaskId()"
-        />
-        <a
-          class="harness-chat-inspector__link"
-          data-testid="chat-run-graph-link"
-          [routerLink]="runGraphLink()"
-        >
-          {{ "harness.graph.open" | translate }}
-        </a>
+      } @else if (involvement().involved) {
+        <div class="hci-graph" data-testid="chat-inspector-graph">
+          <ngx-decaf-run-graph-mini
+            [projectId]="projectId()"
+            [rootTaskId]="rootTaskId()"
+          />
+          <a
+            class="harness-chat-inspector__link"
+            data-testid="chat-run-graph-link"
+            [routerLink]="runGraphLink()"
+          >
+            {{ "harness.graph.open" | translate }}
+          </a>
+        </div>
       }
     </section>
   `,
@@ -483,7 +494,7 @@ export class HarnessChatInspector {
   private readonly api = inject(HarnessApiClient);
   private readonly log = Logging.for("HarnessChatInspector");
 
-  protected readonly tabs: readonly InspectorTab[] = [
+  private readonly baseTabs: readonly InspectorTab[] = [
     "run",
     "graph",
     "files",
@@ -491,8 +502,21 @@ export class HarnessChatInspector {
     "decisions",
   ];
 
-  /** Active inspector tab. */
-  readonly activeTab = signal<InspectorTab>("graph");
+  /**
+   * @description Tabs offered for the active session
+   * @summary The **Graph** tab is only offered when the session involves
+   * workflows or agent teams; a normal conversation shows Run, Files, Usage and
+   * Decisions only. The backend graph-involvement signal is consumed when
+   * present and otherwise derived from the durable session log.
+   * @type {Signal<ReadonlyArray<InspectorTab>>}
+   */
+  readonly visibleTabs = computed<ReadonlyArray<InspectorTab>>(() => {
+    const involved = this.involvement().involved;
+    return this.baseTabs.filter((tab) => tab !== "graph" || involved);
+  });
+
+  /** Active inspector tab; defaults to Run and falls back when unavailable. */
+  readonly activeTab = signal<InspectorTab>("run");
 
   /** Active `/chat/:sessionId` route id, or `null` off the chat route. */
   readonly sessionId = signal<string | null>(
@@ -519,6 +543,32 @@ export class HarnessChatInspector {
 
   /** Session decisions mapped to the compact inspector shape. */
   readonly decisions = signal<InspectorDecision[]>([]);
+
+  /** Server-side graph-involvement signal, or `null` before it resolves. */
+  readonly graphSignal = signal<HarnessGraphSignal | null>(null);
+
+  /**
+   * @description Whether this session involves workflows or agent teams
+   * @summary Prefers the shape-validated BE-domain `/sessions/:id/graph`
+   * signal and falls back to the durable-log projection when the signal is
+   * unavailable or invalid. Boolean flags use strict `=== true` checks and the
+   * signal's non-empty `reasons` replace the derived ones only when present, so
+   * a normal conversation keeps the graph panel hidden either way.
+   * @type {Signal<SessionInvolvement>}
+   */
+  readonly involvement = computed<SessionInvolvement>(() => {
+    const derived = projectSessionInvolvement(this.events(), {
+      rootTaskId: this.rootTaskId(),
+    });
+    const signal = this.graphSignal();
+    if (!signal) return derived;
+    return {
+      involved: signal.involved === true,
+      workflows: signal.workflows === true,
+      teams: signal.agentTeams === true,
+      reasons: signal.reasons?.length ? signal.reasons : derived.reasons,
+    };
+  });
 
   private destroyed = false;
 
@@ -576,6 +626,12 @@ export class HarnessChatInspector {
       const id = this.sessionId();
       untracked(() => void this.reload(id));
     });
+    effect(() => {
+      const tabs = this.visibleTabs();
+      if (!tabs.includes(this.activeTab())) {
+        untracked(() => this.activeTab.set(tabs[0] ?? "run"));
+      }
+    });
   }
 
   private tokenShare(tokens: number): number {
@@ -586,11 +642,12 @@ export class HarnessChatInspector {
   }
 
   private async reload(sessionId: string | null): Promise<void> {
-    if (!this.destroyed) this.activeTab.set("graph");
+    if (!this.destroyed) this.activeTab.set("run");
     if (!sessionId) {
       this.cost.set(null);
       this.events.set([]);
       this.decisions.set([]);
+      this.graphSignal.set(null);
       return;
     }
     // `/ai/cost/totals` is owned by the cost plugin, so probe enablement first
@@ -607,17 +664,19 @@ export class HarnessChatInspector {
             })
           : null,
       );
-    const [cost, events, terminalEnabled] = await Promise.all([
+    const [cost, events, terminalEnabled, graphSignal] = await Promise.all([
       costRequest,
       this.api.history(sessionId).catch((error: unknown) => {
         this.log.error("Failed to load chat session events", asError(error));
         return [] as HarnessSessionEvent[];
       }),
       this.api.isPluginEnabled("terminal").catch(() => false),
+      this.api.sessionGraphSignal(sessionId).catch(() => null),
     ]);
     if (this.destroyed || this.sessionId() !== sessionId) return;
     this.cost.set(cost && cost.calls > 0 ? cost : null);
     this.events.set(events);
+    this.graphSignal.set(graphSignal);
     if (!terminalEnabled) {
       this.decisions.set([]);
       return;

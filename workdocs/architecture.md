@@ -357,9 +357,26 @@ request context, persistence composition, and the SSE bridge.
 
 - `app/app.config.ts` wires Ionic, the rendering engine, HTTP, router, decaf
   i18n, `AGENT_CHAT_TRANSPORT`, and a pinned list of dynamic components.
-- `app/shell/` is the app shell (sessions, plugin status, settings/plugins/
-  language actions); `app/pages/` holds chat, settings, plugins, terminal, the
-  plugin demo, and the plugin-backed extension surfaces (see below).
+- `app/shell/` is the app shell (icon rail, topbar, chat-only sessions context
+  sidebar, inspector); `app/pages/` holds chat, the standalone settings page,
+  plugins, terminal, the plugin demo, and the plugin-backed extension surfaces
+  (see below).
+- **Shell navigation and gated surfaces.** The topbar carries the breadcrumb,
+  the chat-only sessions-sidebar toggle (truthful `aria-expanded`/`aria-controls`),
+  live cost, the always-visible EN/PT language toggle, and the command-palette
+  trigger. The sessions context sidebar mounts only on `/chat` routes (hidden
+  elsewhere), closes via its close button/backdrop/Escape, and acts as a
+  default-closed overlay drawer below 768px. The chat inspector defaults to
+  **Run** and shows the **Graph** tab plus the toolbar workflow panel/graph link
+  only when the session involves workflows or agent teams. Session-specific
+  settings render only inside the session panel — the project/workspace/task
+  scope plus only allowlisted non-secret scalar `label`, `model`, and `priority`
+  entries, never secret-bearing keys or secret-like values — and the panel
+  appears only when the session is running or carries state; settings
+  (`/settings`) is a standalone
+  page whose model selector reads the persisted default provider before falling
+  back. The shell renders no global dock: plugin `sidebar` and `dock` slots mount
+  only on `/plugin-demo`.
 - `app/transport/` implements `AgentChatTransport`; the raw harness SSE frames
   stay internal and are folded into the for-angular chat vocabulary.
 - `app/plugins/` is the client contribution plane: the revisioned
@@ -367,9 +384,17 @@ request context, persistence composition, and the SSE bridge.
   the frozen slot vocabulary, the `decaf-slot` / `decaf-page-outlet` /
   `decaf-desktop-overlay` outlets, `ThemeService`, and `PluginI18nService`.
 - **Theming is data + CSS.** A `ThemeContribution` is `{ kind: "theme", id,
-  name, stylesheets }` applied as ordered `<link>` stylesheets; no theme model
-  class or `ThemeModel`/`createThemeModel` wrapper is required. `ThemeService`
-  activates exactly one theme at a time via
+  name, stylesheets }`; no theme model class or `ThemeModel`/`createThemeModel`
+  wrapper is required. `ThemeService` applies same-origin stylesheets as
+  ordered `<link data-plugin data-theme>` elements and re-runs the token check
+  on their readable `cssRules` on `load`, detaching the link immediately on a
+  violation or unreadable rules (fail-closed). Cross-origin stylesheets (for
+  example a static client on a different origin than the API) are never
+  attached before validation: the service fetches the CSS once with CORS,
+  omitted credentials, `no-store`, and a 10s timeout, validates that exact text
+  against the same policy, and only then attaches it as a `<style>` element
+  carrying the same identity metadata; a fetch failure, timeout, or violation
+  attaches nothing. `ThemeService` activates exactly one theme at a time via
   `html[data-harness-plugin-theme="<themeId>"]`, so only that theme's
   `:root[data-harness-plugin-theme="<id>"]` rules can override host tokens.
   `theme-token-policy.ts` restricts host overrides to the `--dsw-alias-*` /
@@ -377,10 +402,8 @@ request context, persistence composition, and the SSE bridge.
   `[data-plugin-id="<id>"]`, and `validateThemeCss` rejects unscoped `:root`
   rules. `PluginAssetResolver.resolveStylesheet` further limits a sheet to the
   harness/document origin, a root-relative URL, or an origin listed in
-  `HARNESS_PLUGIN_STYLESHEET_ORIGINS`, and `ThemeService` re-runs the token
-  check on a loaded same-origin sheet and detaches it on violation. The
-  active-theme selector, token allowlist, and origin allowlist are a security
-  boundary, not just a style convention.
+  `HARNESS_PLUGIN_STYLESHEET_ORIGINS`. The active-theme selector, token allowlist,
+  and origin allowlist are a security boundary, not just a style convention.
 
 The client has two plugin-UI paths:
 

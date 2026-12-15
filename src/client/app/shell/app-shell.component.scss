@@ -116,6 +116,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+.harness-topbar__language {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--dcf-alias-border-l2, var(--dcf-alias-border-default));
+  border-radius: var(--dcf-alias-radius-md, 8px);
+  background: transparent;
+  color: var(--dcf-alias-text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.harness-topbar__language:hover {
+  background: var(--dcf-alias-bg-hover, var(--dcf-alias-surface-interactive-hover));
+  color: var(--dcf-alias-text-primary);
+}
+
+.harness-topbar__language:focus-visible {
+  outline: 2px solid var(--dcf-alias-border-focus, Highlight);
+  outline-offset: 2px;
+}
+
+.harness-topbar__language-glyph {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.harness-topbar__language-glyph::before {
+  content: "文";
+}
+
+.harness-topbar__language-label {
+  white-space: nowrap;
+}
+
 .harness-topbar__sidebar-toggle {
   display: inline-flex;
   flex: none;
@@ -220,6 +259,37 @@
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.harness-context__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: var(--dcf-alias-radius-sm, 6px);
+  background: transparent;
+  color: var(--dcf-alias-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.harness-context__close:hover {
+  background: var(--dcf-alias-bg-hover, var(--dcf-alias-surface-interactive-hover));
+  color: var(--dcf-alias-text-primary);
+}
+
+.harness-context__close:focus-visible {
+  outline: 2px solid var(--dcf-alias-border-focus, Highlight);
+  outline-offset: 2px;
+}
+
+/* Mobile-only scrim behind the context sidebar drawer. */
+.harness-sidebar-backdrop {
+  display: none;
 }
 
 .harness-context__search {
@@ -414,10 +484,6 @@
   outline-offset: -2px;
 }
 
-.harness-main__dock {
-  flex: none;
-}
-
 .harness-inspector {
   display: flex;
   flex-direction: column;
@@ -513,6 +579,37 @@
   .harness-context,
   .harness-inspector {
     width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  /* The published harness-ui shell hides the sidebar region on narrow
+   * viewports. The app shell re-enables it as an overlay drawer so the side
+   * menu can actually open and keep focus/trap-free mouse + keyboard control. */
+  :host
+    ::ng-deep
+    ngx-decaf-harness-shell:not(.harness-shell--sidebar-hidden)
+    .harness-shell__sidebar {
+    display: block !important;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: calc(var(--dcf-z-overlay, 1000) + 2);
+    width: min(320px, 88vw);
+    max-width: 320px;
+    overflow-y: auto;
+    border-right: 1px solid
+      var(--dcf-alias-border-l2, var(--dcf-alias-border-default));
+    background: var(--dcf-alias-surface-chrome);
+    box-shadow: var(--dcf-alias-elevation-overlay, 0 18px 48px rgb(0 0 0 / 32%));
+  }
+
+  .harness-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--dcf-z-overlay, 1000) + 1);
+    background: color-mix(in srgb, black 38%, transparent);
   }
 }
 

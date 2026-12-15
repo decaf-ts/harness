@@ -22,7 +22,19 @@ export interface RedactedSettings {
   secrets: HarnessSecretEntry[];
 }
 
-const SECRET_KEY = /(secret|token|password|passwd|api[_-]?key|credential|private[_-]?key|access[_-]?key)/i;
+const SECRET_KEY =
+  /(secret|token|password|passwd|passphrase|api[_-]?key|credential|private[_-]?key|access[_-]?key|authorization|cookie|bearer|session[_-]?key)/i;
+
+const SECRET_KEY_SEGMENTS = new Set(["key", "pin", "seed"]);
+
+function keySegments(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((segment) => segment.toLowerCase());
+}
 
 const FALLBACK_PROVIDER: LlmProviderDescriptor = {
   id: "deepseek",
@@ -32,8 +44,26 @@ const FALLBACK_PROVIDER: LlmProviderDescriptor = {
   order: 0,
 };
 
+/**
+ * @description Checks whether a settings key holds a secret value
+ * @summary Case-insensitively matches secret-like key names including
+ * `secret`, `token`, `password`/`passwd`/`passphrase`, `api_key`/`apiKey`,
+ * `credential`, `private_key`, `access_key`, `authorization`, `cookie`,
+ * `bearer`, and `session_key`, plus `key`, `pin`, or `seed` as lowercase
+ * segments split on camelCase/acronym boundaries and non-alphanumeric
+ * delimiters such as `.`, `_`, and `-` (for example `sshKey`, `pinCode`, and
+ * `seedPhrase`). Used by settings redaction and the session panel to keep
+ * secret values out of displayed and persisted projections.
+ * @param {string} key - the settings key to test.
+ * @returns {boolean} `true` when the key name indicates a secret value.
+ * @function isSecretKey
+ * @category Client
+ */
 export function isSecretKey(key: string): boolean {
-  return SECRET_KEY.test(key);
+  return (
+    SECRET_KEY.test(key) ||
+    keySegments(key).some((segment) => SECRET_KEY_SEGMENTS.has(segment))
+  );
 }
 
 export function providerList(
@@ -102,6 +132,18 @@ export function providerSecretFields(
   return fields.filter((field) => field.type === "secret");
 }
 
+/**
+ * @description Builds a secret-free copy of a settings document
+ * @summary Recursively walks objects and arrays and omits every entry whose key
+ * matches {@link isSecretKey} at any depth. Non-secret values are copied
+ * unchanged; each omitted entry is recorded in `secrets` as a path only (dotted
+ * object path, with `[]` marking array traversal), never its value. Nullish
+ * input yields empty `values` and `secrets`.
+ * @param {Record<string, unknown>|null|undefined} values - settings document to redact.
+ * @returns {RedactedSettings} the safe copy plus secret paths.
+ * @function redactSettings
+ * @category Client
+ */
 export function redactSettings(values: Record<string, unknown> | null | undefined): RedactedSettings {
   const secrets: HarnessSecretEntry[] = [];
   const redactValue = (value: unknown, path: string): unknown => {

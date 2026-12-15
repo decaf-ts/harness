@@ -296,9 +296,11 @@ method through `ctx.effect(...)`.
 ## Theming: data + CSS
 
 A theme is **data plus CSS**, not a model or wrapper class. The contribution is
-just `{ kind: "theme", id, name, stylesheets: string[] }`; the host applies each
-stylesheet as an ordered `<link data-plugin data-theme data-plugin-id
-data-theme-id rel="stylesheet">` after the core token layer. There is no
+just `{ kind: "theme", id, name, stylesheets: string[] }`. Same-origin
+stylesheets are applied as ordered `<link data-plugin data-theme data-plugin-id
+data-theme-id rel="stylesheet">` elements after the core token layer;
+cross-origin stylesheets are fetched and validated first and attached as
+`<style>` elements with the same identity metadata once they pass. There is no
 `ThemeModel`/`createThemeModel` and no generated `*-theme.model.ts` — the
 `@theme` decorator and `ctx.registerTheme` remain for compatibility, but the
 imperative or decorator-free data path is the default:
@@ -352,9 +354,16 @@ root-relative URL, or an origin listed in the comma-separated
 `HARNESS_PLUGIN_STYLESHEET_ORIGINS` global; `data:`, `javascript:`, and
 third-party origins resolve to an empty string and are skipped. Author-time
 validation is advisory, so `ThemeService` also re-runs `validateThemeCss` on a
-loaded same-origin sheet's rules and detaches the link (logging an error) when
-it finds an unscoped `:root` or a non-allowlisted `--dsw-alias-*`/`--dsh-*`
-token.
+same-origin sheet's readable `cssRules` on `load` and detaches the link
+immediately when it finds an unscoped `:root`, a non-allowlisted
+`--dsw-alias-*`/`--dsh-*` token, or unreadable rules (fail-closed). A
+cross-origin sheet (document origin differs from the stylesheet origin, for
+example the creator theme served from the API origin under a dev client) is
+never attached as a `<link>` before validation: `ThemeService` fetches the CSS
+once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
+timeout), validates that exact text, and only then attaches it as a `<style>`
+element with the same identity metadata; a fetch failure, timeout, or policy
+violation attaches nothing.
 
 ```css
 /* theme/creator.css — host tokens only while this theme is active */
@@ -381,8 +390,9 @@ token allowlist as security boundaries, not just style conventions.
 
 A panel targets a host slot through `PanelContribution.slot`. The v1 vocabulary
 is frozen at `sidebar`, `dock`, `chat-region`, `pages`, and `desktop.overlay`.
-A dotted target resolves to its root outlet. The app mounts `sidebar` and `dock`
-in the shell, `chat-region` in the chat page, `pages` through
+A dotted target resolves to its root outlet. The `/plugin-demo` page mounts the
+`sidebar` and `dock` outlets (the shell renders no global dock); `chat-region`
+mounts in the chat page (and on `/plugin-demo`), `pages` through
 `decaf-page-outlet`, and the desktop overlay at the app root.
 
 There is no `@slot` decorator, no slot registry, and no `DynamicModelBuilding`

@@ -23,6 +23,9 @@ test.describe("SAA-3803 shell UI live", () => {
     await page.locator('a.harness-rail__action[href="/settings"]').click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator(".harness-settings-page")).toBeVisible();
+    // Settings is a standalone page, not the retired settings drawer.
+    await expect(page.locator('[data-testid="settings-page"]')).toBeVisible();
+    await expect(page.locator("ngx-decaf-dsw-settings-drawer")).toHaveCount(0);
     await capture(
       page,
       {
@@ -105,13 +108,17 @@ test.describe("SAA-3803 shell UI live", () => {
     await expect(page).toHaveURL(/\/chat(\/.*)?$/);
   });
 
-  test("UI-5 context sidebar toggle shows and hides", async ({ page }) => {
+  test("UI-5 desktop chat sidebar defaults open and the toggle drives aria-expanded", async ({
+    page,
+  }) => {
     await pointClientAtApi(page);
     await openApp(page, "/chat");
 
     const toggle = page.locator('[data-testid="sidebar-toggle"]');
     const sidebar = page.locator('[data-testid="context-sidebar"]');
+    await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
     await expect(sidebar).toBeVisible();
     await capture(
       page,
@@ -119,7 +126,8 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-5",
         spec: SPEC,
         route: "/chat",
-        detail: "Context sidebar visible with aria-expanded=true.",
+        detail:
+          "Desktop chat defaults the sessions context sidebar to open; toggle aria-expanded=true.",
       },
       "sidebar-open",
     );
@@ -127,8 +135,106 @@ test.describe("SAA-3803 shell UI live", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(sidebar).toBeHidden();
+    await capture(
+      page,
+      {
+        rowId: "UI-5b",
+        spec: SPEC,
+        route: "/chat",
+        detail:
+          "Mouse click on the sidebar toggle closed the sidebar; aria-expanded=false.",
+      },
+      "sidebar-closed",
+    );
+
     await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(sidebar).toBeVisible();
+  });
+
+  test("UI-5e sidebar toggle is keyboard-operable with truthful aria state", async ({
+    page,
+  }) => {
+    await pointClientAtApi(page);
+    await openApp(page, "/chat");
+
+    const toggle = page.locator('[data-testid="sidebar-toggle"]');
+    const sidebar = page.locator('[data-testid="context-sidebar"]');
+    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar).toBeVisible();
+
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+
+    await capture(
+      page,
+      {
+        rowId: "UI-5e",
+        spec: SPEC,
+        route: "/chat",
+        detail:
+          "Focused the sidebar toggle and drove Space/Enter through true -> false -> true -> false -> true with aria-controls preserved.",
+      },
+      "sidebar-keyboard",
+    );
+  });
+
+  test("UI-5c non-chat routes render no sessions sidebar or toggle", async ({
+    page,
+  }) => {
+    await pointClientAtApi(page);
+    const toggle = page.locator('[data-testid="sidebar-toggle"]');
+    const sidebar = page.locator('[data-testid="context-sidebar"]');
+
+    await openApp(page, "/settings");
+    await expect(page.locator(".harness-settings-page")).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+    await expect(sidebar).toBeHidden();
+    await capture(
+      page,
+      {
+        rowId: "UI-5c",
+        spec: SPEC,
+        route: "/settings",
+        detail:
+          "Non-chat route: the sessions context sidebar stays hidden and its toggle is absent.",
+      },
+      "settings-no-sidebar",
+    );
+
+    await openApp(page, "/plugins");
+    await expect(page.locator(".harness-plugins-page")).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+    await expect(sidebar).toBeHidden();
+    await capture(
+      page,
+      {
+        rowId: "UI-5d",
+        spec: SPEC,
+        route: "/plugins",
+        detail:
+          "Non-chat route: the sessions context sidebar stays hidden and its toggle is absent.",
+      },
+      "plugins-no-sidebar",
+    );
   });
 
   test("UI-6 live cost chip reads spend and stays hidden at zero", async ({
@@ -309,12 +415,23 @@ test.describe("SAA-3803 shell UI live", () => {
     );
   });
 
-  test("UI-16 responsive collapse below 768px", async ({ page }) => {
+  test("UI-16 responsive sidebar drawer opens and closes at 390px", async ({
+    page,
+  }) => {
     await pointClientAtApi(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page, "/chat");
 
-    await expect(page.locator(".harness-shell__sidebar")).toBeHidden();
+    const toggle = page.locator('[data-testid="sidebar-toggle"]');
+    const sidebar = page.locator('[data-testid="context-sidebar"]');
+    const backdrop = page.locator('[data-testid="context-sidebar-backdrop"]');
+
+    // Below 768px the sessions sidebar starts closed (overlay drawer) and the
+    // shell collapses to a single column with the rail at the bottom.
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+    await expect(backdrop).toHaveCount(0);
     await expect(page.locator(".harness-shell__inspector")).toBeHidden();
     const rail = page.locator(".harness-shell__rail");
     await expect(rail).toBeVisible();
@@ -328,9 +445,49 @@ test.describe("SAA-3803 shell UI live", () => {
         spec: SPEC,
         route: "/chat @390px",
         detail:
-          "At 390px the shell collapsed to a single column: sidebar and inspector hidden, rail moved to the bottom row.",
+          "At 390px the sessions sidebar starts closed (aria-expanded=false, no backdrop) and the rail collapses to the bottom row.",
       },
-      "responsive-390",
+      "drawer-closed",
     );
+
+    // The toggle opens the overlay drawer plus a scrim.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar).toBeVisible();
+    await expect(backdrop).toBeVisible();
+    await capture(
+      page,
+      {
+        rowId: "UI-16b",
+        spec: SPEC,
+        route: "/chat @390px",
+        detail:
+          "The sidebar toggle opened the mobile drawer: context sidebar visible with a backdrop and aria-expanded=true.",
+      },
+      "drawer-open",
+    );
+
+    // Close via the drawer's close button.
+    await page.locator('[data-testid="context-sidebar-close"]').click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+    await expect(backdrop).toHaveCount(0);
+
+    // Reopen and dismiss via the backdrop.
+    await toggle.click();
+    await expect(sidebar).toBeVisible();
+    await expect(backdrop).toBeVisible();
+    await backdrop.click({ position: { x: 370, y: 420 } });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+    await expect(backdrop).toHaveCount(0);
+
+    // Reopen and dismiss with Escape.
+    await toggle.click();
+    await expect(sidebar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toBeHidden();
+    await expect(backdrop).toHaveCount(0);
   });
 });

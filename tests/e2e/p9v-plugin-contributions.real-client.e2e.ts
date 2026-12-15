@@ -160,22 +160,49 @@ test("every plugin panel/status item is advertised by the real client catalog an
   );
   expect(entries.length).toBeGreaterThan(5);
   await gotoSpa(page, "/chat");
+  // N3: the global shell no longer mounts a dock surface, so dummy.ping must
+  // not render on /chat; its real mount point is /plugin-demo.
+  await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0);
+  await expect(page.locator(".harness-shell__dock")).toBeHidden();
 
   const inPage = await page.evaluate(async (base: string) => {
     const response = await fetch(`${base}/plugins/ui-contributions`);
     return await response.json();
   }, API_BASE);
 
+  const inDomOnChat = new Map<string, boolean>();
+  for (const entry of entries) {
+    inDomOnChat.set(
+      entry.id,
+      await page
+        .locator(`[data-contribution-id="${entry.id}"]`)
+        .first()
+        .isVisible()
+        .catch(() => false),
+    );
+  }
+
+  await gotoSpa(page, "/plugin-demo");
+  await expect(page.locator(".harness-plugin-demo")).toBeVisible();
+  await expect(
+    page
+      .locator(
+        '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+      )
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+
   const rendered: Array<{ surface: string; id: string; pluginId?: string; inCatalog: boolean; inDom: boolean }> = [];
   for (const entry of entries) {
     const inCatalog = uiEntries(inPage).some(
       (candidate) => candidate.surface === entry.surface && candidate.id === entry.id
     );
-    const inDom = await page
+    const inDomOnDemo = await page
       .locator(`[data-contribution-id="${entry.id}"]`)
       .first()
       .isVisible()
       .catch(() => false);
+    const inDom = Boolean(inDomOnChat.get(entry.id)) || inDomOnDemo;
     rendered.push({ surface: entry.surface, id: entry.id, pluginId: entry.pluginId, inCatalog, inDom });
   }
   await writeFile(
@@ -185,7 +212,7 @@ test("every plugin panel/status item is advertised by the real client catalog an
   );
   const missing = rendered.filter((entry) => !entry.inCatalog);
   expect(missing, `panels missing from the live client catalog: ${JSON.stringify(missing)}`).toEqual([]);
-  expect(rendered.some((entry) => entry.inDom), "at least one dock/sidebar panel must render").toBe(true);
+  expect(rendered.some((entry) => entry.inDom), "at least one dock/sidebar panel must render on its real mount point").toBe(true);
 });
 
 test("remaining open contribution kinds resolve from the live client catalog on their owning route", async ({
@@ -249,10 +276,22 @@ test("disabling a plugin removes its page route and panel from the real client",
     `${API_BASE}/plugins/${encodeURIComponent("@decaf-ts/harness-board")}/enable`
   );
 
-  // Panel contribution: dummy.ping renders in the dock slot on `/chat`.
+  // Panel contribution: dummy.ping mounts only on `/plugin-demo`, never on the
+  // global `/chat` shell.
   await gotoSpa(page, "/chat");
-  const panel = page.locator('[data-contribution-id="dummy.ping"]');
-  await expect(panel.first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await expect(page.locator(".harness-shell__dock")).toBeHidden();
+
+  await gotoSpa(page, "/plugin-demo");
+  await expect(page.locator(".harness-plugin-demo")).toBeVisible();
+  const panel = page
+    .locator(
+      '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+    )
+    .first();
+  await expect(panel).toBeVisible({ timeout: 20_000 });
 
   const dummyDisable = await request.post(
     `${API_BASE}/plugins/${encodeURIComponent("@decaf-ts/harness-dummy")}/disable`
@@ -262,7 +301,19 @@ test("disabling a plugin removes its page route and panel from the real client",
   await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0, {
     timeout: 20_000,
   });
+  await gotoSpa(page, "/chat");
+  await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
   await request.post(
     `${API_BASE}/plugins/${encodeURIComponent("@decaf-ts/harness-dummy")}/enable`
   );
+  await gotoSpa(page, "/plugin-demo");
+  await expect(
+    page
+      .locator(
+        '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+      )
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
 });

@@ -4,7 +4,7 @@
 
 <ngx-decaf-harness-shell
   class="harness-shell"
-  [showSidebar]="sidebarOpen() && !fullWidthSurface()"
+  [showSidebar]="showContextSidebar()"
   [showInspector]="showInspector() && currentUrl().split('?')[0].startsWith('/chat')"
   [showDock]="false"
   [sidebarLabel]="'harness.context.label' | translate"
@@ -63,12 +63,13 @@
       (navigate)="onBreadcrumbNavigate($event)"
     />
     <span class="harness-topbar__spacer"></span>
-    @if (!fullWidthSurface()) {
+    @if (contextSidebarAvailable()) {
       <button
         type="button"
         class="harness-topbar__sidebar-toggle"
         data-testid="sidebar-toggle"
-        [attr.aria-expanded]="sidebarOpen()"
+        aria-controls="harness-context-sidebar"
+        [attr.aria-expanded]="showContextSidebar()"
         [attr.aria-label]="'harness.context.toggle' | translate"
         [attr.title]="'harness.context.toggle' | translate"
         (click)="toggleSidebar()"
@@ -81,6 +82,23 @@
         {{ cost.totalCost | currency: cost.currency }}
       </span>
     }
+    <button
+      type="button"
+      class="harness-topbar__language"
+      id="harness-language-toggle"
+      (click)="toggleLanguage()"
+      [attr.aria-label]="
+        ('harness.command.toggleLanguage' | translate) +
+        ' — ' +
+        ('harness.language.toggle' | translate)
+      "
+      [attr.title]="'harness.language.toggle' | translate"
+    >
+      <span class="harness-topbar__language-glyph" aria-hidden="true"></span>
+      <span class="harness-topbar__language-label">{{
+        "harness.language.toggle" | translate
+      }}</span>
+    </button>
     <button
       type="button"
       class="harness-topbar__command"
@@ -101,7 +119,12 @@
     </button>
   </div>
 
-  <aside harnessSidebar class="harness-context" data-testid="context-sidebar">
+  <aside
+    harnessSidebar
+    id="harness-context-sidebar"
+    class="harness-context"
+    data-testid="context-sidebar"
+  >
     <div class="harness-context__header">
       <span class="harness-context__mark" aria-hidden="true">◈</span>
       <div class="harness-context__project">
@@ -110,6 +133,16 @@
           {{ "harness.context.projectMeta" | translate }}
         </p>
       </div>
+      <button
+        type="button"
+        class="harness-context__close"
+        data-testid="context-sidebar-close"
+        [attr.aria-label]="'harness.context.close' | translate"
+        [attr.title]="'harness.context.close' | translate"
+        (click)="closeSidebar()"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
     </div>
 
     <div class="harness-context__search">
@@ -184,15 +217,6 @@
         <span class="harness-context__glyph" aria-hidden="true">⬡</span>
         <span>{{ "harness.nav.plugins" | translate }}</span>
       </a>
-      <button
-        type="button"
-        class="harness-context__link"
-        id="harness-language-toggle"
-        (click)="toggleLanguage()"
-      >
-        <span class="harness-context__glyph" aria-hidden="true">文</span>
-        <span>{{ "harness.language.toggle" | translate }}</span>
-      </button>
     </footer>
   </aside>
 
@@ -203,9 +227,6 @@
     data-testid="harness-main"
   >
     <router-outlet />
-    @if (!fullWidthSurface()) {
-      <decaf-slot slot="dock" class="harness-main__dock" />
-    }
   </div>
 
   <aside harnessInspector class="harness-inspector" data-testid="inspector">
@@ -231,6 +252,15 @@
     </div>
   </aside>
 </ngx-decaf-harness-shell>
+
+@if (showContextSidebar()) {
+  <div
+    class="harness-sidebar-backdrop"
+    data-testid="context-sidebar-backdrop"
+    aria-hidden="true"
+    (click)="closeSidebar()"
+  ></div>
+}
 
 <decaf-desktop-overlay />
 

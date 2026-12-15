@@ -45,7 +45,9 @@
         [sessionId]="sessionId()"
         [running]="chat()?.running() ?? false"
       />
-      <ngx-harness-workflow-panel [sessionId]="sessionId()" />
+      @if (sessionInvolved()) {
+        <ngx-harness-workflow-panel [sessionId]="sessionId()" />
+      }
     </div>
 
     <div class="harness-chat-page__body">

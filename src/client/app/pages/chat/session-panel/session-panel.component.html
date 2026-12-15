@@ -1,6 +1,7 @@
 @let statsView = view();
 @let status = liveStatus();
 
+@if (visible()) {
 <div class="harness-session-panel__anchor">
   <button
     #toggleButton
@@ -122,8 +123,29 @@
       </div>
     </section>
 
+    @if (sessionSettings().length) {
+      <section
+        class="harness-session-panel__settings"
+        data-testid="session-settings"
+        [attr.aria-label]="'harness.sessionPanel.settings.title' | translateFallback: 'Session settings'"
+      >
+        <h3 class="harness-session-panel__settings-title">
+          {{ 'harness.sessionPanel.settings.title' | translateFallback: 'Session settings' }}
+        </h3>
+        <dl class="harness-session-panel__settings-list">
+          @for (entry of sessionSettings(); track entry.label) {
+            <div class="harness-session-panel__setting" [attr.data-setting]="entry.label">
+              <dt>{{ entry.labelKey | translateFallback: entry.labelFallback }}</dt>
+              <dd>{{ entry.value }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+
     <ngx-decaf-harness-session-activities [sections]="activitySections()" />
 
     <ngx-harness-trajectory [rows]="rows()" [loading]="loading()" />
   </aside>
+}
 }

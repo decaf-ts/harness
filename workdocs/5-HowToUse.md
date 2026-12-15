@@ -320,7 +320,15 @@ both a non-empty project id and workspace id is `400`; missing scopes are `404`.
 
 `POST /sessions/:id/settings` replaces the session's settings with `{ "settings":
 {...} }`; an empty body, omitted `settings`, or `{ "settings": null }` clears
-them. Arrays and other non-object values are `400`.
+them. Arrays and other non-object values are `400`. In the chat UI,
+session-specific settings are read from the session row and surfaced only in the
+session panel (`data-testid="session-settings"`): the project/workspace/task
+scope plus only the allowlisted scalar `settings` keys `label`, `model`, and
+`priority`. Secret-bearing keys (including camelCase or embedded-segment matches
+such as `sshKey`, `pinCode`, and `seedPhrase`) and secret-like values (PEM
+blocks, `sk-` prefixes, `KEY=value` assignments, and bearer tokens) are filtered
+out; unknown keys and masked values are never rendered. The panel itself is
+hidden unless the session is running or has session state.
 
 ```bash
 # create a session scoped to an existing project
@@ -353,8 +361,10 @@ tasks naming a workflow, `agentTeams` for agent-team tool calls/events, and
 `tasks` for board tasks whose `sessionId` names this session; `reasons` reports
 causes such as `tool:team_create`, `event:workflow/run`, or `task:session`, and
 the id arrays identify what caused it. A normal conversation reports
-`involved: false`; the client hides the graph panel and graph inspector tab
-unless `involved` is true.
+`involved: false`. The chat inspector defaults to the **Run** tab and offers
+the **Graph** tab only when `involved` is true; the graph panel/link and the
+chat toolbar's workflow panel are hidden for an uninvolved session, so a normal
+conversation shows no graph or workflow surface.
 
 ### Board intake and project scoping
 
@@ -597,10 +607,19 @@ Unscoped `:root` overrides are rejected; `theme-token-policy.ts`'s
 origin-restricted: it may load from the harness or document origin, a
 root-relative URL, or an origin listed in the comma-separated
 `HARNESS_PLUGIN_STYLESHEET_ORIGINS` global, and any other `http(s)` origin is
-blocked. Once a same-origin sheet loads, `ThemeService` re-runs
-`validateThemeCss` on its rules and detaches the link if it finds an unscoped
-`:root` or a non-allowlisted `--dsw-alias-*`/`--dsh-*` token. The scaffold
-emits this layout as `theme/<id>.css`. See
+blocked. Same-origin stylesheets are attached as `<link>` elements and, on
+`load`, `ThemeService` re-runs `validateThemeCss` on their readable `cssRules`
+and detaches the link immediately on a violation or unreadable rules
+(fail-closed). A stylesheet whose origin differs from the document origin (for
+example the creator theme served from the API origin under a dev client) is
+never attached as a `<link>` before validation: `ThemeService` fetches the CSS
+once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
+timeout), validates that exact text against the same host-token policy, and
+only then attaches it as a `<style>` element with the same `data-plugin` /
+`data-theme` identity metadata. A fetch failure, non-OK response, timeout, or
+policy violation attaches nothing, so violating CSS is never transiently
+applied and a compliant creator theme loads without a cross-origin `cssRules`
+console error. The scaffold emits this layout as `theme/<id>.css`. See
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.plugin` manifest:

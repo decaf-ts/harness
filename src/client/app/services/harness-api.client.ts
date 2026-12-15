@@ -30,7 +30,46 @@ export interface HarnessSession {
   createdAt: string | Date;
   updatedAt: string | Date;
   model: string;
+  /** Provider id associated with the session when known. */
+  provider?: string;
   status: string;
+  /** Project scope when the session belongs to a project. */
+  projectId?: string;
+  /** Workspace scope when the session is bound to a workspace folder. */
+  workspaceId?: string;
+  /** Task/graph subtree root when the session was opened from a graph. */
+  rootTaskId?: string;
+  /** Session-specific settings; absent when the session has none. */
+  settings?: Record<string, unknown>;
+}
+
+/**
+ * @description Server-side graph-involvement signal for a session
+ * @summary Reports whether the session called workflows, involves agent teams,
+ * or owns task-graph work, so the client can hide the graph panel for a normal
+ * conversation. Mirrors the BE-domain `/sessions/:id/graph` payload.
+ * @interface HarnessGraphSignal
+ * @category Client
+ */
+export interface HarnessGraphSignal {
+  /** Session the signal describes. */
+  sessionId: string;
+  /** Whether the session involves workflows, agent teams, or task graphs. */
+  involved: boolean;
+  /** Whether workflow lifecycle events or tools were detected. */
+  workflows: boolean;
+  /** Whether agent-team lifecycle events or tools were detected. */
+  agentTeams: boolean;
+  /** Whether task-graph work was detected. */
+  tasks: boolean;
+  /** Human-readable reasons supporting the involvement flag. */
+  reasons: string[];
+  /** Task ids contributing to graph involvement. */
+  taskIds: string[];
+  /** Workflow ids contributing to graph involvement. */
+  workflowIds: string[];
+  /** Agent-team ids contributing to graph involvement. */
+  teamIds: string[];
 }
 
 /** Request body for `POST /sessions/:id/rewind` (P1-2). */
@@ -759,9 +798,96 @@ export class HarnessApiClient {
     return this.request<HarnessSession>("POST", "/sessions", input);
   }
 
+  /**
+   * @description Read the global default provider and model.
+   * @summary Calls `GET /providers/default` quietly; returns `null` when no
+   * complete default selection is stored.
+   * @returns {Promise<Object|null>} an object with `provider` and `model`, or
+   * `null`.
+   * @method
+   */
+  async providerDefault(): Promise<{ provider: string; model: string } | null> {
+    const value = await this.request<{
+      provider?: string;
+      model?: string;
+    } | null>("GET", "/providers/default", undefined, { quiet: true });
+    if (!value || !value.provider || !value.model) return null;
+    return { provider: value.provider, model: value.model };
+  }
+
+  /**
+   * @description List user-configured custom providers.
+   * @summary Calls `GET /providers` quietly and returns an empty array when the
+   * response is not an array.
+   * @returns {Promise<Array<Object>>} persisted provider records.
+   * @method
+   */
+  async listCustomProviders(): Promise<
+    Array<{
+      id: string;
+      label?: string;
+      models: string[];
+      defaultModel?: string;
+      enabled?: boolean;
+    }>
+  > {
+    const value = await this.request<unknown>(
+      "GET",
+      "/providers",
+      undefined,
+      { quiet: true },
+    );
+    return Array.isArray(value) ? (value as any[]) : [];
+  }
+
   /** Read one session. */
   async getSession(sessionId: string): Promise<HarnessSession> {
     return this.request<HarnessSession>("GET", `/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  /**
+   * @description Read whether a session involves workflows or agent teams
+   * @summary Calls the BE-domain `/sessions/:id/graph` signal and shape-validates
+   * the payload. Returns `null` when the response is not an object, when
+   * `involved` is not a boolean, or when callers catch a missing route; in
+   * those cases callers fall back to the client-side engagement projection so
+   * the graph panel still gates correctly. Present flags are coerced with strict
+   * `=== true` checks, missing `sessionId` falls back to the requested id, and
+   * array fields (`reasons`, `taskIds`, `workflowIds`, `teamIds`) keep only
+   * string entries.
+   * @param {string} sessionId - the session to inspect.
+   * @return {Promise<HarnessGraphSignal | null>} the normalized server
+   * involvement signal, or `null` when the payload is invalid.
+   * @method
+   */
+  async sessionGraphSignal(
+    sessionId: string,
+  ): Promise<HarnessGraphSignal | null> {
+    const raw = await this.request<unknown>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/graph`,
+    );
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const body = raw as Record<string, unknown>;
+    if (typeof body["involved"] !== "boolean") return null;
+    const stringList = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.filter((entry): entry is string => typeof entry === "string")
+        : [];
+    return {
+      sessionId:
+        typeof body["sessionId"] === "string" && body["sessionId"]
+          ? body["sessionId"]
+          : sessionId,
+      involved: body["involved"],
+      workflows: body["workflows"] === true,
+      agentTeams: body["agentTeams"] === true,
+      tasks: body["tasks"] === true,
+      reasons: stringList(body["reasons"]),
+      taskIds: stringList(body["taskIds"]),
+      workflowIds: stringList(body["workflowIds"]),
+      teamIds: stringList(body["teamIds"]),
+    };
   }
 
   /** Ensure a session row exists for the chat's session id. */

@@ -112,9 +112,11 @@ The assembled guide is **227 steps across 31 chapters**: the 121-step live
 recorder run plus 92 UI/flow steps, 10 residual-repair steps, 2 Jira-intake
 steps and 2 SAA-3953 deliverables/prompt-eval steps. The with-ai chapter proves
 the guard live: locked **76** installed skills → unlock **194** → lock **76**
-again (118 decrypted skills), key never logged. The only console errors are the
-benign `HarnessThemeService` cross-origin stylesheet warnings from serving the
-client and API on different origins. Steps 140/195 stay as coverage-matrix
+again (118 decrypted skills), key never logged. A cross-origin theme stylesheet
+(for example the creator theme when the client and API are served from
+different origins) is fetched once with CORS and validated against the
+host-token policy before `ThemeService` attaches it as a `<style>` element, so
+a compliant theme loads without a cross-origin `cssRules` console error. Steps 140/195 stay as coverage-matrix
 anchors for UI-27/UI-130 and point at the detailed captures in steps 226/227;
 UI-85 is an explicit out-of-scope note (SAA-3954) and has no live step.
 

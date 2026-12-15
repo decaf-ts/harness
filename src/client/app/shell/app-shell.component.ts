@@ -65,13 +65,15 @@ const ROUTING_DESTINATION: HarnessDestination = {
 
 /**
  * @description Application shell of the harness client
- * @summary Composes the Phase-2 `harness-ui` chrome — an icon rail, a scoped
- * context sidebar, the top bar, the main outlet and a contextual inspector —
- * around the routed surface. The rail only advertises destinations whose
- * capability plugin is enabled (core Sessions is always present; creator never
- * appears when disabled), sessions are grouped by recency and searchable, and
- * the top bar carries the breadcrumb, live cost, the persisted colour-scheme
- * switch and the command-palette trigger.
+ * @summary Composes the Phase-2 `harness-ui` chrome — an icon rail, a chat-only
+ * sessions context sidebar, the top bar, the main outlet and a contextual
+ * inspector — around the routed surface. The rail only advertises destinations
+ * whose capability plugin is enabled (core Sessions is always present; creator
+ * never appears when disabled), sessions are grouped by recency and searchable,
+ * and the top bar carries the breadcrumb, live cost, the persisted
+ * colour-scheme switch and the command-palette trigger. The sessions sidebar
+ * renders only on chat routes and starts closed in the narrow-viewport drawer;
+ * Escape, the backdrop, and the close control dismiss it.
  * @class AppShellComponent
  * @category Client
  */
@@ -116,6 +118,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly onViewportChange = (event: MediaQueryListEvent): void => {
     this.collapsed.set(event.matches);
   };
+  /** Handles global sidebar, inspector, and Escape shortcut keys. */
   private readonly onKeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
       return;
@@ -129,6 +132,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.sidebarOpen.update((open) => !open);
     } else if (event.key === "]") {
       this.showInspector.update((open) => !open);
+    } else if (event.key === "Escape") {
+      if (this.sidebarOpen()) this.sidebarOpen.set(false);
     }
   };
 
@@ -144,19 +149,27 @@ export class AppShellComponent implements OnInit, OnDestroy {
   readonly colorScheme = this.themes.colorScheme;
   readonly paletteOpen = signal(false);
   readonly currentUrl = signal(this.router.url);
-  readonly fullWidthSurface = computed(() => {
+  /**
+   * @description Whether the sessions context sidebar belongs on this route
+   * @summary The session list is only contextual on the chat destination. On
+   * every other route it is hidden by default so it is no longer "always
+   * there", while the rail keeps navigation available.
+   * @type {Signal<boolean>}
+   */
+  readonly contextSidebarAvailable = computed(() => {
     const path = this.currentUrl().split("?")[0];
-    return (
-      path === "/board" ||
-      path.startsWith("/board/") ||
-      path === "/projects" ||
-      path.startsWith("/projects/") ||
-      path === "/studio" ||
-      path.startsWith("/studio/") ||
-      path === "/extensions" ||
-      path.startsWith("/extensions/")
-    );
+    return path === "/chat" || path.startsWith("/chat/");
   });
+
+  /**
+   * @description Whether the sessions context sidebar is currently rendered
+   * @summary Combines the user/route toggle with the contextual availability so
+   * the sidebar is shown only on chat and only when open.
+   * @type {Signal<boolean>}
+   */
+  readonly showContextSidebar = computed(
+    () => this.contextSidebarAvailable() && this.sidebarOpen(),
+  );
   readonly commandKeyHint = signal("Ctrl K");
   private readonly localeRevision = signal(0);
   private localeSubscription?: Subscription;
@@ -390,6 +403,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       this.narrowViewport = window.matchMedia("(max-width: 768px)");
       this.collapsed.set(this.narrowViewport.matches);
+      // A narrow viewport shows the context sidebar as an overlay drawer, so it
+      // starts closed instead of covering the conversation on first paint.
+      if (this.narrowViewport.matches) this.sidebarOpen.set(false);
       this.narrowViewport.addEventListener("change", this.onViewportChange);
     }
     if (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)) {
@@ -438,6 +454,17 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   toggleSidebar(): void {
     this.sidebarOpen.update((open) => !open);
+  }
+
+  /**
+   * @description Closes the sessions context sidebar.
+   * @summary Shared dismiss path for the Escape key, drawer backdrop, and close
+   * control so every dismissal updates the same open state.
+   * @returns {void}
+   * @method
+   */
+  closeSidebar(): void {
+    this.sidebarOpen.set(false);
   }
 
   toggleInspector(): void {

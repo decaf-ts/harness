@@ -8,12 +8,46 @@ import {
 import {
   FakeRegistry,
   createThemeService,
+  flushAsync,
   installFakeDom,
   scope,
   type FakeDom,
 } from "./pipeline-support";
 
 const API_BASE = "http://harness.test";
+const originalFetch = globalThis.fetch;
+
+function consoleText(spy: jest.SpyInstance): string {
+  return spy.mock.calls
+    .flat()
+    .map((entry) => (typeof entry === "string" ? entry : String(entry)))
+    .join("\n");
+}
+
+function unreadableSheet(): { sheet: { cssRules: Array<{ cssText: string }> } } {
+  return {
+    sheet: {
+      get cssRules(): Array<{ cssText: string }> {
+        throw new Error("SecurityError: cannot read cross-origin cssRules");
+      },
+    } as unknown as { cssRules: Array<{ cssText: string }> },
+  };
+}
+
+function styleElements(dom: FakeDom) {
+  return dom.documentRef.head.children.filter((node) => node.tagName === "style");
+}
+
+function configureCrossOrigin(
+  target: FakeRegistry,
+  stylesheet = "https://cdn.test/theme.css",
+): void {
+  scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"] = "https://cdn.test";
+  target.setThemes(
+    [theme("sample.theme", "harness-sample", [stylesheet])],
+    1,
+  );
+}
 
 function theme(
   id: string,
@@ -40,9 +74,11 @@ describe("ThemeService", () => {
   afterEach(() => {
     service.dispose();
     dom.restore();
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
     delete scope["HARNESS_API_BASE_URL"];
     delete scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"];
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   it("attaches no link for a rejected stylesheet", () => {
@@ -57,19 +93,45 @@ describe("ThemeService", () => {
     expect(service.appliedStylesheetCount()).toBe(0);
   });
 
-  it("attaches a stylesheet from an explicitly configured cross-origin", () => {
-    scope["HARNESS_PLUGIN_STYLESHEET_ORIGINS"] = "https://cdn.test";
-    registry.setThemes(
-      [theme("cdn.theme", "cdn", ["https://cdn.test/theme.css"])],
-      1,
+  it("fetches, validates, and attaches a stylesheet from an explicitly configured cross-origin", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const validCss =
+      ':root[data-harness-plugin-theme="sample.theme"] { --dsw-alias-bg-base: #000 }';
+    const fetchMock = jest.fn(() =>
+      Promise.resolve(
+        new Response(validCss, {
+          status: 200,
+          headers: { "content-type": "text/css" },
+        }),
+      ),
     );
+    scope["fetch"] = fetchMock;
+    configureCrossOrigin(registry);
 
     service.start();
+    await flushAsync();
 
-    expect(dom.documentRef.links().map((link) => link.href)).toEqual([
+    expect(fetchMock).toHaveBeenCalledWith(
       "https://cdn.test/theme.css",
-    ]);
+      expect.objectContaining({
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    expect(dom.documentRef.links()).toHaveLength(0);
+    const styles = styleElements(dom);
+    expect(styles).toHaveLength(1);
+    expect((styles[0] as unknown as { textContent?: string }).textContent).toBe(
+      validCss,
+    );
+    expect(styles[0].dataset["pluginId"]).toBe("p1");
+    expect(styles[0].dataset["themeId"]).toBe("sample.theme");
     expect(service.appliedStylesheetCount()).toBe(1);
+    expect(consoleText(warn)).not.toContain("could not be fetched");
+    expect(consoleText(error)).not.toContain("violates the host token policy");
   });
 
   it("detaches a loaded stylesheet that overrides an unscoped root token", () => {
@@ -219,25 +281,137 @@ describe("ThemeService", () => {
     expect(service.appliedStylesheetCount()).toBe(0);
   });
 
-  it("detaches a loaded stylesheet when its cssRules getter throws SecurityError", () => {
+  it("detaches a loaded same-origin stylesheet when its cssRules getter throws SecurityError", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchMock = jest.fn();
+    scope["fetch"] = fetchMock;
     registry.setThemes(
       [theme("sample.theme", "harness-sample", ["./theme/dark.css"])],
       1,
     );
     service.start();
     const [link] = dom.documentRef.links();
-    (
-      link as unknown as { sheet: { cssRules: Array<{ cssText: string }> } }
-    ).sheet = {
-      get cssRules(): Array<{ cssText: string }> {
-        throw new Error("SecurityError: cannot read cross-origin cssRules");
-      },
-    } as unknown as { cssRules: Array<{ cssText: string }> };
+    (link as unknown as { sheet: unknown }).sheet = unreadableSheet().sheet;
 
     link.dispatch("load");
 
     expect(dom.documentRef.links()).toHaveLength(0);
     expect(service.appliedStylesheetCount()).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(consoleText(warn)).toContain(
+      'Plugin theme "sample.theme" stylesheet rules are unreadable (cross-origin or opaque); detaching its stylesheet.',
+    );
+  });
+
+  it("never mounts a cross-origin stylesheet whose fetched CSS violates the token policy", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchMock = jest.fn(() =>
+      Promise.resolve(
+        new Response(":root { --dsw-alias-bg-base: #000 }", {
+          status: 200,
+          headers: { "content-type": "text/css" },
+        }),
+      ),
+    );
+    scope["fetch"] = fetchMock;
+    configureCrossOrigin(registry);
+
+    service.start();
+    await flushAsync();
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(styleElements(dom)).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(consoleText(error)).toContain(
+      'Plugin theme "sample.theme" violates the host token policy (unscoped-root); rejecting its stylesheet.',
+    );
+  });
+
+  it("skips a cross-origin stylesheet when the validation fetch is non-OK and logs a warning", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchMock = jest.fn(() =>
+      Promise.resolve(new Response("unavailable", { status: 503 })),
+    );
+    scope["fetch"] = fetchMock;
+    configureCrossOrigin(registry);
+
+    service.start();
+    await flushAsync();
+
+    expect(styleElements(dom)).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(consoleText(warn)).toContain(
+      'Plugin theme "sample.theme" stylesheet validation fetch failed (503); skipping its stylesheet.',
+    );
+    expect(consoleText(error)).not.toContain("violates the host token policy");
+  });
+
+  it("skips a cross-origin stylesheet when the validation fetch rejects and logs a warning", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchMock = jest.fn(() => Promise.reject(new Error("network down")));
+    scope["fetch"] = fetchMock;
+    configureCrossOrigin(registry);
+
+    service.start();
+    await flushAsync();
+
+    expect(styleElements(dom)).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(consoleText(warn)).toContain(
+      'Plugin theme "sample.theme" cross-origin stylesheet could not be fetched for validation (network down); skipping it.',
+    );
+    expect(consoleText(error)).not.toContain("violates the host token policy");
+  });
+
+  it("skips a cross-origin stylesheet with a warning when fetch is unavailable", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    scope["fetch"] = undefined;
+    configureCrossOrigin(registry);
+
+    service.start();
+    await flushAsync();
+
+    expect(styleElements(dom)).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(consoleText(warn)).toContain(
+      'Plugin theme "sample.theme" cross-origin stylesheet could not be fetched for validation; skipping it.',
+    );
+  });
+
+  it("does not attach or log when the contribution is removed while the cross-origin fetch is in flight", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    let settle: ((response: Response) => void) | undefined;
+    const fetchMock = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    scope["fetch"] = fetchMock;
+    configureCrossOrigin(registry);
+
+    service.start();
+    // Simulate a catalog update / plugin disable removing the contribution
+    // while the cross-origin validation fetch is still pending.
+    registry.setThemes([], 2);
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(styleElements(dom)).toHaveLength(0);
+    settle?.(
+      new Response(":root { --dsw-alias-bg-base: #000 }", {
+        status: 200,
+        headers: { "content-type": "text/css" },
+      }),
+    );
+    await flushAsync();
+
+    expect(dom.documentRef.links()).toHaveLength(0);
+    expect(styleElements(dom)).toHaveLength(0);
+    expect(service.appliedStylesheetCount()).toBe(0);
+    expect(consoleText(warn)).not.toContain("could not be fetched");
+    expect(consoleText(error)).not.toContain("violates the host token policy");
   });
 
   it("attaches one link per stylesheet with plugin metadata and resolved URL", () => {
@@ -394,7 +568,7 @@ describe("ThemeService", () => {
     expect(service.appliedStylesheetCount()).toBe(0);
   });
 
-  it("updates an existing link in place when its URL changes", () => {
+  it("replaces the existing link when its URL changes", () => {
     registry.setThemes([theme("a", "one", ["./old.css"])], 1);
     service.start();
     const [link] = dom.documentRef.links();
@@ -402,8 +576,11 @@ describe("ThemeService", () => {
     registry.setThemes([theme("a", "one", ["./new.css"])], 2);
 
     expect(dom.documentRef.links()).toHaveLength(1);
-    expect(dom.documentRef.links()[0]).toBe(link);
-    expect(link.href).toBe(`${API_BASE}/plugins/p1/new.css?rev=2`);
+    expect(dom.documentRef.links()[0]).not.toBe(link);
+    expect(dom.documentRef.links()[0].href).toBe(
+      `${API_BASE}/plugins/p1/new.css?rev=2`,
+    );
+    expect(link.isConnected).toBe(false);
   });
 
   it("removes the link when a local contribution is unregistered", () => {

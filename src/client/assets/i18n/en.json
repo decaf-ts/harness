@@ -263,6 +263,9 @@
       }
     },
     "settings": {
+      "title": "Settings",
+      "subtitle": "Global preferences. Session-specific options live with each conversation.",
+      "back": "Back to conversation",
       "loading": "Loading settings…",
       "error": "Settings could not be loaded.",
       "save": "Save settings",
@@ -918,9 +921,18 @@
     "context": {
       "label": "Context",
       "toggle": "Toggle context sidebar",
+      "close": "Close context sidebar",
       "search": "Search sessions, files, tasks…",
       "newSession": "New session",
       "projectMeta": "harness · master"
+    },
+    "sessionPanel": {
+      "settings": {
+        "title": "Session settings",
+        "project": "Project",
+        "workspace": "Workspace",
+        "task": "Task root"
+      }
     },
     "inspector": {
       "label": "Inspector",

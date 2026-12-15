@@ -263,6 +263,9 @@
       }
     },
     "settings": {
+      "title": "Configurações",
+      "subtitle": "Preferências globais. As opções específicas de cada sessão ficam com a conversa.",
+      "back": "Voltar à conversa",
       "loading": "A carregar configurações…",
       "error": "Não foi possível carregar as configurações.",
       "save": "Guardar configurações",
@@ -918,9 +921,18 @@
     "context": {
       "label": "Contexto",
       "toggle": "Alternar barra de contexto",
+      "close": "Fechar barra de contexto",
       "search": "Pesquisar sessões, ficheiros, tarefas…",
       "newSession": "Nova sessão",
       "projectMeta": "harness · master"
+    },
+    "sessionPanel": {
+      "settings": {
+        "title": "Configurações da sessão",
+        "project": "Projeto",
+        "workspace": "Workspace",
+        "task": "Raiz da tarefa"
+      }
     },
     "inspector": {
       "label": "Inspetor",

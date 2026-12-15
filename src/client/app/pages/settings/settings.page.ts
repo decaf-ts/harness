@@ -1,12 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
-import {
-  ChatModelSelectorComponent,
-  DswSettingsDrawerComponent,
-} from "@decaf-ts/for-angular/agent";
+import { ChatModelSelectorComponent } from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
 import type { LlmProviderDescriptor } from "../../../../core/llm/decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
@@ -29,13 +26,23 @@ import {
   type HarnessSecretEntry,
 } from "./settings.support";
 
+/**
+ * @description Standalone harness settings page
+ * @summary Renders settings as a routed page instead of a drawer, combining
+ * preferences, model/provider selection, secrets, and enabled plugin settings
+ * sections. When stored settings omit a provider or model, the page resolves
+ * the persisted default provider (or the first enabled custom provider) before
+ * falling back to the catalog default so it starts with the chat's selection.
+ * @class SettingsPage
+ * @category Client
+ */
 @Component({
   selector: "ngx-harness-settings-page",
   templateUrl: "./settings.page.html",
   styleUrls: ["./settings.page.scss"],
   imports: [
     FormsModule,
-    DswSettingsDrawerComponent,
+    RouterLink,
     ChatModelSelectorComponent,
     DecafContributionComponent,
     DecafTranslatePipe,
@@ -190,26 +197,22 @@ export class SettingsPage implements OnInit {
       const document = await this.api.settings();
       const redacted = redactSettings(document.values ?? {});
       const values = redacted.values;
+      const persistedDefault = await this.loadPersistedDefault();
+      const catalog = providerList(this.providers());
       const fallbackModel =
-        providerList(this.providers())[0]?.defaultModel ?? "deepseek-chat";
-      this.selectedModel.set(
-        readString(
-          values,
-          "model",
-          readNestedString(values, ["llm", "model"], fallbackModel),
-        ),
-      );
-      this.providerId.set(
-        readString(
-          values,
-          "provider",
-          readNestedString(
-            values,
-            ["llm", "provider"],
-            providerList(this.providers())[0]?.id ?? "deepseek",
-          ),
-        ),
-      );
+        readString(values, "model", "") ||
+        persistedDefault?.model ||
+        readNestedString(values, ["llm", "model"], "") ||
+        catalog[0]?.defaultModel ||
+        "deepseek-chat";
+      const fallbackProvider =
+        readString(values, "provider", "") ||
+        persistedDefault?.provider ||
+        readNestedString(values, ["llm", "provider"], "") ||
+        catalog[0]?.id ||
+        "deepseek";
+      this.selectedModel.set(fallbackModel);
+      this.providerId.set(fallbackProvider);
       this.guard.set(readString(values, "guard", "ask"));
       this.theme.set(readString(values, "theme", "system"));
       this.language.set(readString(values, "language", "en"));
@@ -226,6 +229,39 @@ export class SettingsPage implements OnInit {
     } catch (error) {
       this.log.error("Failed to load harness settings", asError(error));
       this.status.set("error");
+    }
+  }
+
+  /**
+   * @description Resolves the persisted default provider and model
+   * @summary Reads `GET /providers/default` when the providers plugin is
+   * enabled, then falls back to the first enabled custom provider that declares
+   * a model. Returns `null` when no complete selection exists or on failure.
+   * @returns {Promise<Object|null>} `{ provider, model }` or `null`.
+   * @method
+   */
+  private async loadPersistedDefault(): Promise<{
+    provider: string;
+    model: string;
+  } | null> {
+    try {
+      if (!(await this.api.isPluginEnabled("providers"))) return null;
+      const selection = await this.api.providerDefault();
+      if (selection) return selection;
+      const records = await this.api.listCustomProviders();
+      const first = records.find(
+        (record) =>
+          record.enabled !== false &&
+          (record.defaultModel || record.models?.[0]),
+      );
+      if (!first) return null;
+      const model = first.defaultModel || first.models[0];
+      return model ? { provider: first.id, model } : null;
+    } catch (error) {
+      this.log.debug(
+        `Persisted default provider unavailable: ${asError(error).message}`,
+      );
+      return null;
     }
   }
 

@@ -39,8 +39,12 @@ npx tsx workdocs/user-guide/run-guide-recorder.mts
 ```
 
 Latest live run: **121/121 steps across 15 chapters, 0 blocking console
-errors.** The only logged errors are benign `HarnessThemeService` cross-origin
-stylesheet warnings from serving the client on a different origin than the API.
+errors.** Serving the client on a different origin than the API used to log
+benign `HarnessThemeService` cross-origin stylesheet warnings; `ThemeService`
+now fetches a cross-origin theme stylesheet with CORS, validates that text
+against the host-token policy before attaching it as a `<style>` element, and
+never attaches CSS that fails the fetch or policy, so a compliant creator theme
+loads without a cross-origin `cssRules` console error.
 The assembled guide is **227 steps across 31 chapters** (121 live recorder +
 92 UI/flow + 10 residual + 2 Jira intake + 2 SAA-3953 deliverables/prompt-eval).
 A full run is reproducible from a clean RAM boot: `guide-seed.mts` provisions
@@ -145,6 +149,13 @@ CORS origins pre-set for `127.0.0.1`/`localhost:4210`.
 The chat surface is the calm single-column transcript plus a persistent
 inspector.
 
+- **Top bar and sessions sidebar:** breadcrumb, the chat-only sessions context
+  sidebar toggle (with truthful `aria-expanded`/`aria-controls`), live cost when
+  the cost plugin is active, the always-visible EN/PT language toggle
+  (`#harness-language-toggle`), and the command-palette trigger. The sessions
+  sidebar opens by mouse or keyboard (`[`), closes via its close button,
+  backdrop click, or Escape, and is hidden off `/chat`; on narrow viewports it
+  is an overlay drawer that starts closed.
 - **Session header:** inline-editable title, model badge, branch chip, status
   pill, Share.
 - **Transcript:** user/assistant messages, reasoning blocks, tool cards
@@ -155,7 +166,10 @@ inspector.
   estimate, send/stop.
 - **Skills bar:** searchable skills; selecting inserts an invocation.
 - **Deliverables strip:** files produced in the session.
-- **Inspector tabs:** Run, Graph, Files, Usage, Checks, Activity.
+- **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
+  The **Graph** tab, and the toolbar workflow panel and graph link, appear only
+  when the session involves workflows or agent teams; a normal conversation
+  shows none of them.
 
 ![Chat transcript and composer](images/chat-conversation.png)
 
@@ -543,11 +557,20 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ### Settings (`/settings`, `/settings/:section`)
 
-- Left section list, right detail pane, URL-addressable sections.
-- Core sections: General (appearance, language, reduced motion, density),
-  Models & routing, Account & members, Credentials & secrets, Integrations,
-  Plugins, Budgets, Advanced, About.
-- Plugin-contributed settings sections mount in slots.
+Settings is a standalone page (not a drawer) with a header, a back link to
+`/chat`, and Save/Cancel actions.
+
+- **Models:** the model selector. It reads persisted settings first and falls
+  back to the persisted default provider (`GET /providers/default`, then the
+  first enabled custom provider) before the catalog default, so with no stale
+  settings override it matches the provider/model used by new chat sessions
+  (N1).
+- **Account and Secrets:** current provider base URL, credential status, last
+  updated timestamp, and masked environment/stored secret entries (never raw
+  values).
+- **General:** permission guard mode, colour scheme, language, and self-update.
+- **Plugin-contributed sections:** enabled plugins' settings-section
+  contributions mount below the core sections.
 
 ![Settings](images/settings.png)
 
@@ -571,10 +594,26 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ![Audit](images/audit.png)
 
-### Session panel
+### Sessions sidebar and session panel
 
-The context sidebar lists sessions with a usage footer and collapses to the
-rail.
+- **Sessions context sidebar:** shown only on `/chat` routes (hidden on other
+  pages) and toggled from the topbar button or the `[` shortcut; the toggle
+  reports truthful `aria-expanded`/`aria-controls`, and the panel closes with
+  its close button, the backdrop, or Escape. On narrow viewports it is an
+  overlay drawer that starts closed. It lists sessions grouped by recency with
+  search, a New session action, the Recoverable group when the auto-resume
+  plugin is enabled, and a Plugins link in the footer.
+- **Session panel:** the chat toolbar's session panel toggle appears only when
+  the session is running or has session state (activity sections or session
+  settings), so no idle session panel is shown (N4). When expanded it shows the
+  trajectory/statistics, plugin activity sections, and a **Session settings**
+  section (`data-testid="session-settings"`) whenever the session has
+  project/workspace/task scope or explicit session settings. Only allowlisted
+  scalar settings (`label`, `model`, `priority`) and non-secret scope values
+  render; secret-bearing keys (including camelCase/embedded-segment matches) and
+  secret-like values (PEM blocks, `sk-` prefixes, `KEY=value`, bearer tokens)
+  are filtered out, never masked or shown as unknown keys, and the section is
+  omitted when the session has none.
 
 ![Session panel](images/session-panel.png)
 
@@ -594,7 +633,7 @@ other plugins untouched.
 | 3 | `@decaf-ts/harness-board-jira` | Jira board source + status mapping | `/board/sources`, `/integrations` | ![board-jira](images/plugin-board-jira.png) |
 | 4 | `@decaf-ts/harness-cost` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
 | 5 | `@decaf-ts/harness-creator` | Creator console + theme | `/creator/requests`, `/creator/status` | ![creator](images/plugin-creator.png) |
-| 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
+| 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel (rendered on `/plugin-demo` only) | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
 | 7 | `@decaf-ts/harness-evals` | Evals page + prompt evaluation | `/evals` | ![evals](images/plugin-evals.png) |
 | 8 | `@decaf-ts/harness-extensions-marketplace` | Extensions/Marketplace tab | `/marketplace/catalog` | ![marketplace](images/plugin-extensions-marketplace.png) |
 | 9 | `@decaf-ts/harness-files` | Files settings panel (`files.settings`) | `/files/settings` | ![files](images/plugin-files.png) |
@@ -654,8 +693,9 @@ This is the reference lifecycle every plugin follows.
 2. **Install** hands off to the creator console pre-filled with
    `action=install` and `target=@decaf-ts/harness-dummy`.
 3. **Enable** the plugin from `/plugins` and reload; the persisted switch stays on.
-4. **Use** the `dummy.ping` dock panel — "Click me" calls `/dummy/ping` and renders
-   `DUMMY PLUGIN OK`.
+4. **Use** the `dummy.ping` dock panel on `/plugin-demo` (the shell renders no
+   global dock, so this is the only place the dock slot mounts) — "Click me"
+   calls `/dummy/ping` and renders `DUMMY PLUGIN OK`.
 5. **Disable** — the panel unmounts, the catalog drops `dummy.ping`, and
    `/dummy/ping` returns `404` immediately (no restart, no placeholder).
 
@@ -818,11 +858,7 @@ Full log: [`verification.md`](./verification.md) and
    contributions are enumerated in the P9-V `feature-matrix` (SAA-3632). This
    guide covers the required stories end to end; P9-V maps the remaining rows to
    chapters and will drive any that are still missing.
-4. **Theme cross-origin warnings.** Serving the static client from a different
-   origin than the API makes `HarnessThemeService` log cross-origin stylesheet
-   warnings. They do not affect rendering; serve both from one origin to
-   silence them.
-5. **Published-registry boot (P9-H).** The tree is symlink-free (`npm run
+4. **Published-registry boot (P9-H).** The tree is symlink-free (`npm run
    check:deps`: 0 package symlinks, one physical copy of each of 44 `@decaf-ts`
    packages), but a clean boot from published registry packages still waits on
    the ordered release plan in SAA-4286; this guide ran on the configured

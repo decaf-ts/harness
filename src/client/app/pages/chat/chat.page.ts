@@ -49,6 +49,7 @@ import { HarnessRecoveryService } from "../../services/harness-recovery.service"
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
 import { planStepsFromEvents } from "./chat-plan";
+import { projectSessionInvolvement } from "./session-involvement";
 import { restoreSessionHistory } from "../../transport/harness-session-transcript";
 import {
   ChatSkillsBarComponent,
@@ -284,6 +285,17 @@ export class ChatPage implements OnInit {
   readonly planSteps = signal<HarnessPlanStep[]>([]);
 
   /**
+   * @description Whether the active session involves workflows or agent teams
+   * @summary Gates the graph/inspector tab and the workflow panel. Prefers the
+   * normalized backend `/sessions/:id/graph` signal (treated as involved only
+   * when `involved === true`) and otherwise falls back to the durable session
+   * log projection; a normal conversation stays `false` and shows none of the
+   * graph surfaces.
+   * @type {Signal<boolean>}
+   */
+  readonly sessionInvolved = signal(false);
+
+  /**
    * @description Actual cost totals for the active session
    * @summary Read from `GET /ai/cost/totals?sessionId=` only while the cost
    * plugin is enabled. Stays `null` and issues no request when the plugin is
@@ -472,6 +484,7 @@ export class ChatPage implements OnInit {
       const id = params.get("sessionId");
       if (id) {
         this.sessionId.set(id);
+        this.sessionInvolved.set(false);
         void this.loadSession(id);
         void this.loadDecisions(id);
         void this.loadPlan(id);
@@ -480,6 +493,7 @@ export class ChatPage implements OnInit {
         this.sessionId.set(null);
         this.decisions.set([]);
         this.planSteps.set([]);
+        this.sessionInvolved.set(false);
         this.sessionCost.set(null);
         void this.createSession();
       }
@@ -1018,9 +1032,17 @@ export class ChatPage implements OnInit {
 
   private async loadPlan(sessionId: string): Promise<void> {
     try {
-      const events = await this.api.history(sessionId);
+      const [events, graphSignal] = await Promise.all([
+        this.api.history(sessionId),
+        this.api.sessionGraphSignal(sessionId).catch(() => null),
+      ]);
       if (this.sessionId() !== sessionId) return;
       this.planSteps.set(planStepsFromEvents(events));
+      this.sessionInvolved.set(
+        graphSignal
+          ? graphSignal.involved === true
+          : projectSessionInvolvement(events).involved,
+      );
     } catch (error) {
       this.log.error(
         `Failed to load the plan for session "${sessionId}"`,

@@ -85,7 +85,7 @@
   },
   {
     "id": "settings",
-    "description": "Settings -- decorated settings drawer in its ready state",
+    "description": "Settings -- standalone settings page in its ready state",
     "mode": "normal",
     "file": "normal/settings.en.light.png",
     "captures": [

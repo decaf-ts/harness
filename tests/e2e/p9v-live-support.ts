@@ -159,29 +159,18 @@ export interface DeliverableToolResult {
 }
 
 /**
- * Console messages that are known-benign for the live runner and must not fail
- * a row. The theme service logs the cross-origin plugin stylesheet warning for
- * the static-hosted client; it is pre-existing and does not affect the UI.
- */
-const NON_BLOCKING_CONSOLE_FRAGMENTS = [
-  'Plugin theme "creator" stylesheet rules are unreadable',
-];
-
-/**
- * Filter captured browser console messages down to the blocking ones.
+ * Return the captured browser console messages unchanged.
  *
+ * @summary SAA-4566 fixed the creator-theme cross-origin validation path, so
+ * `Plugin theme "creator" stylesheet rules are unreadable` is no longer a
+ * benign signature: every console error/pageerror blocks a row.
  * @param errors - console `error`/pageerror messages captured from the page.
- * @returns the subset that is not a known-benign signature.
+ * @returns the same messages as a new array.
  */
 export function blockingConsoleErrors(
   errors: readonly string[],
 ): string[] {
-  return errors.filter(
-    (entry) =>
-      !NON_BLOCKING_CONSOLE_FRAGMENTS.some((fragment) =>
-        entry.includes(fragment),
-      ),
-  );
+  return [...errors];
 }
 
 /**

@@ -12,9 +12,25 @@ import {
 /** Core color scheme selected by the user or the system. */
 export type HarnessColorScheme = "system" | "light" | "dark";
 
+/**
+ * @description Bookkeeping for one applied plugin theme stylesheet
+ * @summary Tracks the document element that represents a contribution's
+ * stylesheet, the resolved source URL, how it was attached, and whether it is
+ * currently mounted. Same-origin sheets use a `<link>` element; cross-origin
+ * sheets use a fetched, policy-validated `<style>` element whose `attached`
+ * flag flips only after validation succeeds.
+ * @interface AppliedStylesheet
+ * @category Client
+ */
 interface AppliedStylesheet {
-  element: HTMLLinkElement;
+  /** Stylesheet element attached to head (`<link>` or `<style>`). */
+  element: HTMLElement;
+  /** Resolved stylesheet URL the entry was created for. */
   href: string;
+  /** Attachment mechanism: `<link>` for same-origin, fetched `<style>` for cross-origin. */
+  kind: "link" | "style";
+  /** Whether the element is currently mounted in the document. */
+  attached: boolean;
 }
 
 const COLOR_SCHEMES = new Set<HarnessColorScheme>(["system", "light", "dark"]);
@@ -23,21 +39,26 @@ const DARK_ATTRIBUTE = "data-ds-dark-theme";
 const SCHEME_ATTRIBUTE = "data-harness-color-scheme";
 const THEME_SOURCE_ATTRIBUTE = "data-ds-theme-source";
 const THEME_COLOR_META = "theme-color";
+const CROSS_ORIGIN_FETCH_TIMEOUT_MS = 10000;
 
 /**
  * @description Applies the core color scheme and plugin-contributed stylesheets.
  * @summary Theme contributions arrive through the contribution catalog (or a
- * local registration) and are applied as `<link data-plugin data-theme>` (plus
- * the explicit `data-plugin-id` / `data-theme-id` identity) elements on the
- * document, in catalog order, so they cascade after the core token layer.
- * Disabling a plugin removes its entry from the catalog and the matching links
- * are removed on the next reconcile, so no stylesheet outlives its
- * contribution. `html[data-harness-plugin-theme]` names exactly one active
- * theme; only that theme's `:root[data-harness-plugin-theme="<id>"]` rules can
- * override the allowlisted host token families. Core light/dark follows
- * `system` (media query), `light`, or `dark` through the
- * `body[data-ds-dark-theme]` attribute the copied deepseek token sheets
- * already key on.
+ * local registration) and are applied in catalog order, after the core token
+ * layer, with the explicit `data-plugin`, `data-plugin-id`, `data-theme`,
+ * `data-theme-id`, `data-contribution-id`, and `data-catalog-revision`
+ * identity. Same-origin stylesheets attach directly as
+ * `<link rel="stylesheet">` elements; cross-origin stylesheets are fetched
+ * once with CORS and omitted credentials, validated against the host-token
+ * policy, and only then attached as `<style>` elements (a failed, rejected, or
+ * stale fetch attaches nothing). Disabling a plugin removes its entry from the
+ * catalog and the matching elements are removed on the next reconcile, so no
+ * stylesheet outlives its contribution. `html[data-harness-plugin-theme]` names
+ * exactly one active theme; only that theme's
+ * `:root[data-harness-plugin-theme="<id>"]` rules can override the allowlisted
+ * host token families. Core light/dark follows `system` (media query),
+ * `light`, or `dark` through the `body[data-ds-dark-theme]` attribute the
+ * copied deepseek token sheets already key on.
  * @class ThemeService
  * @category Client
  */
@@ -227,13 +248,16 @@ export class ThemeService {
 
   /**
    * @description Reconciles applied stylesheets with the contribution catalog.
-   * @summary Idempotent. Links are keyed by plugin, contribution, and stylesheet
-   * index; unchanged links are left in place, changed URLs update `href`, and
-   * links with no matching contribution are removed (plugin disable/unload).
-   * The explicitly active theme id always keeps its stylesheet attached, even
-   * when a legacy name filter would exclude it, so its host-token overrides
-   * stay available. If the active theme disappears from the catalog (plugin
-   * disable/uninstall) the active-theme selector is cleared.
+   * @summary Idempotent. Entries are keyed by plugin, contribution, and
+   * stylesheet index; unchanged entries are left in place, changed URLs replace
+   * the element, and entries with no matching contribution are removed (plugin
+   * disable/unload). Same-origin stylesheets attach as `<link>` elements, while
+   * cross-origin stylesheets start as an unattached `<style>` placeholder and
+   * are fetched and policy-validated before mounting. The explicitly active
+   * theme id always keeps its stylesheet attached, even when a legacy name
+   * filter would exclude it, so its host-token overrides stay available. If the
+   * active theme disappears from the catalog (plugin disable/uninstall) the
+   * active-theme selector is cleared.
    * @return {void}
    * @method
    */
@@ -290,22 +314,33 @@ export class ThemeService {
     for (const [key, entry] of desired.entries()) {
       const existing = this.applied.get(key);
       if (existing) {
-        if (existing.href !== entry.href) {
-          existing.href = entry.href;
-          existing.element.href = entry.href;
-        }
+        if (existing.href === entry.href) continue;
+        existing.element.remove();
+        this.applied.delete(key);
+      }
+      if (!this.isSameOrigin(entry.href)) {
+        const element = documentRef.createElement("style");
+        this.decorateThemeElement(element, entry.contribution, revision);
+        const record: AppliedStylesheet = {
+          element,
+          href: entry.href,
+          kind: "style",
+          attached: false,
+        };
+        this.applied.set(key, record);
+        void this.applyCrossOriginStylesheet(
+          key,
+          record,
+          entry.contribution,
+          entry.href,
+        );
         continue;
       }
       const element = documentRef.createElement("link");
       element.rel = "stylesheet";
       element.type = "text/css";
       element.href = entry.href;
-      element.dataset["plugin"] = entry.contribution.pluginId ?? "local";
-      element.dataset["pluginId"] = entry.contribution.pluginId ?? "local";
-      element.dataset["theme"] = entry.contribution.name;
-      element.dataset["themeId"] = entry.contribution.id;
-      element.dataset["contributionId"] = entry.contribution.id;
-      element.dataset["catalogRevision"] = String(revision);
+      this.decorateThemeElement(element, entry.contribution, revision);
       element.addEventListener("error", () => {
         this.log.warn(
           `Plugin theme stylesheet failed to load: ${entry.href}`,
@@ -316,24 +351,109 @@ export class ThemeService {
         this.refreshThemeColor();
       });
       head.appendChild(element);
-      this.applied.set(key, { element, href: entry.href });
+      this.applied.set(key, {
+        element,
+        href: entry.href,
+        kind: "link",
+        attached: true,
+      });
     }
 
-    this.appliedStylesheetCount.set(this.applied.size);
+    this.refreshAppliedCount();
     this.refreshThemeColor();
   }
 
   /**
-   * @description Enforces the host-token allowlist on a loaded theme stylesheet.
+   * @description Stamps plugin and theme identity data attributes on a stylesheet element.
+   * @summary Writes the resolved plugin id (`local` for local contributions),
+   * theme name and id, contribution id, and catalog revision onto the element's
+   * dataset so both same-origin `<link>` and cross-origin `<style>` elements
+   * carry the same provenance.
+   * @param {HTMLElement} element - the stylesheet element to decorate.
+   * @param {ThemeContribution} contribution - the owning theme contribution.
+   * @param {number} revision - the catalog revision that produced the entry.
+   * @return {void}
+   * @method
+   */
+  private decorateThemeElement(
+    element: HTMLElement,
+    contribution: ThemeContribution,
+    revision: number,
+  ): void {
+    element.dataset["plugin"] = contribution.pluginId ?? "local";
+    element.dataset["pluginId"] = contribution.pluginId ?? "local";
+    element.dataset["theme"] = contribution.name;
+    element.dataset["themeId"] = contribution.id;
+    element.dataset["contributionId"] = contribution.id;
+    element.dataset["catalogRevision"] = String(revision);
+  }
+
+  /**
+   * @description Checks whether a stylesheet URL resolves to the document origin.
+   * @summary Resolves the URL against `location.href` (falling back to the
+   * configured asset base) and compares its origin with `location.origin`
+   * (falling back to the origin parsed from the base). Missing or unparsable
+   * locations return `false`, routing the stylesheet through the cross-origin
+   * fetch-and-validate path.
+   * @param {string} href - the resolved stylesheet URL.
+   * @returns {boolean} `true` when the URL shares the document origin.
+   * @method
+   */
+  private isSameOrigin(href: string): boolean {
+    const scope = globalThis as unknown as {
+      location?: { origin?: string; href?: string };
+    };
+    const locationHref = scope.location?.href;
+    const locationOrigin = scope.location?.origin;
+    let baseHref = typeof locationHref === "string" ? locationHref : "";
+    let documentOrigin =
+      typeof locationOrigin === "string" && locationOrigin && locationOrigin !== "null"
+        ? locationOrigin
+        : "";
+    if (!baseHref) baseHref = this.assets.configuredBase();
+    if (!documentOrigin) {
+      try {
+        documentOrigin = new URL(baseHref).origin;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      return new URL(href, baseHref).origin === documentOrigin;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * @description Recomputes the applied stylesheet count from the tracked entries.
+   * @summary Counts only entries whose `attached` flag is true, so pending or
+   * rejected cross-origin placeholders are excluded from
+   * {@link appliedStylesheetCount}.
+   * @return {void}
+   * @method
+   */
+  private refreshAppliedCount(): void {
+    let count = 0;
+    for (const applied of this.applied.values()) {
+      if (applied.attached) count += 1;
+    }
+    this.appliedStylesheetCount.set(count);
+  }
+
+  /**
+   * @description Enforces the host-token allowlist on a loaded same-origin theme stylesheet.
    * @summary Author-time validation is advisory: a plugin can still ship
    * unscoped `:root` rules or non-allowlisted host tokens. Once a same-origin
    * stylesheet loads, its `cssRules` are readable; this rescans them with
    * {@link validateThemeCss} and detaches the link when it reports an error, so
    * the runtime refuses a policy-violating theme instead of letting it restyle
-   * the host. The policy is fail-secure: if reading `cssRules` throws because
-   * the sheet is cross-origin (unreadable), the link is detached rather than
-   * trusted.
-   * @param {HTMLLinkElement} element - the attached stylesheet link.
+   * the host. The policy fails closed: if reading `cssRules` throws because the
+   * sheet is unreadable (cross-origin or opaque), the link is logged with a
+   * warning and detached; there is no cross-origin fetch fallback here because
+   * cross-origin sheets are fetched, validated, and applied as `<style>` by
+   * {@link applyCrossOriginStylesheet} instead.
+   * @param {HTMLLinkElement} element - the attached same-origin stylesheet link.
    * @param {ThemeContribution} contribution - the owning theme contribution.
    * @return {void}
    * @method
@@ -351,12 +471,129 @@ export class ThemeService {
         .map((rule) => rule.cssText)
         .join("\n");
     } catch {
-      this.log.error(
-        `Plugin theme "${contribution.id}" stylesheet rules are unreadable (cross-origin); detaching its stylesheet.`,
+      this.log.warn(
+        `Plugin theme "${contribution.id}" stylesheet rules are unreadable (cross-origin or opaque); detaching its stylesheet.`,
       );
       this.detachStylesheet(element);
       return;
     }
+    if (!css) return;
+    this.applyThemeValidation(element, contribution, css);
+  }
+
+  /**
+   * @description Fetches, validates, and then applies a cross-origin theme stylesheet.
+   * @summary Cross-origin sheets cannot be inspected through `cssRules`, so
+   * the stylesheet text is fetched once with CORS and omitted credentials,
+   * validated against the host-token policy, and only then attached as a
+   * `<style>` element. A sheet that fails to fetch, times out, or violates the
+   * policy is never attached, so violated CSS is never temporarily applied.
+   * @param {string} key - the applied-stylesheet key.
+   * @param {AppliedStylesheet} record - the pending stylesheet record.
+   * @param {ThemeContribution} contribution - the owning theme contribution.
+   * @param {string} href - the stylesheet URL to fetch.
+   * @returns {Promise<void>} resolves once the sheet is applied or rejected.
+   * @method
+   */
+  private async applyCrossOriginStylesheet(
+    key: string,
+    record: AppliedStylesheet,
+    contribution: ThemeContribution,
+    href: string,
+  ): Promise<void> {
+    const fetcher = (globalThis as unknown as { fetch?: typeof fetch }).fetch;
+    if (typeof fetcher !== "function") {
+      this.log.warn(
+        `Plugin theme "${contribution.id}" cross-origin stylesheet could not be fetched for validation; skipping it.`,
+      );
+      this.detachStylesheet(record.element);
+      return;
+    }
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : undefined;
+    const timer = controller
+      ? setTimeout(
+          () => controller.abort(),
+          CROSS_ORIGIN_FETCH_TIMEOUT_MS,
+        )
+      : undefined;
+    try {
+      const response = await fetcher(href, {
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        signal: controller?.signal,
+      });
+      if (!response.ok) {
+        this.log.warn(
+          `Plugin theme "${contribution.id}" stylesheet validation fetch failed (${response.status}); skipping its stylesheet.`,
+        );
+        if (this.isApplied(record.element)) this.detachStylesheet(record.element);
+        return;
+      }
+      const css = await response.text();
+      if (this.disposed || this.applied.get(key) !== record || !this.isApplied(record.element)) {
+        return;
+      }
+      const validation = validateThemeCss(css, {
+        themeId: contribution.id,
+        pluginId: contribution.pluginId,
+      });
+      if (!validation.valid) {
+        this.log.error(
+          `Plugin theme "${contribution.id}" violates the host token policy (${validation.errors
+            .map((issue) => issue.code)
+            .join(", ")}); rejecting its stylesheet.`,
+        );
+        if (this.isApplied(record.element)) this.detachStylesheet(record.element);
+        return;
+      }
+      record.element.textContent = css;
+      documentTarget()?.head?.appendChild(record.element);
+      record.attached = true;
+      this.refreshAppliedCount();
+      this.refreshThemeColor();
+    } catch (error) {
+      if (this.disposed || this.applied.get(key) !== record) return;
+      this.log.warn(
+        `Plugin theme "${contribution.id}" cross-origin stylesheet could not be fetched for validation (${asError(error).message}); skipping it.`,
+      );
+      if (this.isApplied(record.element)) this.detachStylesheet(record.element);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  /**
+   * @description Checks whether a stylesheet element is still tracked as applied.
+   * @summary Guards asynchronous cross-origin validation against a stylesheet
+   * element that was removed or replaced while its fetch was in flight.
+   * @param {HTMLElement} element - the stylesheet element to look up.
+   * @returns {boolean} `true` when the element is still tracked as applied.
+   * @method
+   */
+  private isApplied(element: HTMLElement): boolean {
+    for (const applied of this.applied.values()) {
+      if (applied.element === element) return true;
+    }
+    return false;
+  }
+
+  /**
+   * @description Validates theme CSS against the host-token policy.
+   * @summary Runs {@link validateThemeCss} on the supplied stylesheet text and
+   * detaches the stylesheet element when it reports policy errors.
+   * @param {HTMLElement} element - the attached stylesheet element.
+   * @param {ThemeContribution} contribution - the owning theme contribution.
+   * @param {string} css - stylesheet text to validate.
+   * @returns {void}
+   * @method
+   */
+  private applyThemeValidation(
+    element: HTMLElement,
+    contribution: ThemeContribution,
+    css: string,
+  ): void {
     if (!css) return;
     const validation = validateThemeCss(css, {
       themeId: contribution.id,
@@ -373,19 +610,19 @@ export class ThemeService {
 
   /**
    * @description Removes a detached theme stylesheet from the document and bookkeeping.
-   * @summary Detaches the `<link>` element, drops the matching entry from the
-   * applied-stylesheet map, and refreshes the applied count so later reloads do
-   * not treat the rejected sheet as still attached.
-   * @param {HTMLLinkElement} element The stylesheet link to detach.
+   * @summary Detaches the stylesheet element (`<link>` or `<style>`), drops the
+   * matching entry from the applied-stylesheet map, and refreshes the applied
+   * count so later reloads do not treat the rejected sheet as still attached.
+   * @param {HTMLElement} element The stylesheet element to detach.
    * @return {void}
    * @method
    */
-  private detachStylesheet(element: HTMLLinkElement): void {
+  private detachStylesheet(element: HTMLElement): void {
     element.remove();
     for (const [key, applied] of [...this.applied.entries()]) {
       if (applied.element === element) this.applied.delete(key);
     }
-    this.appliedStylesheetCount.set(this.applied.size);
+    this.refreshAppliedCount();
   }
 
   /**
@@ -402,7 +639,7 @@ export class ThemeService {
     this.detachMediaQuery();
     for (const { element } of this.applied.values()) element.remove();
     this.applied.clear();
-    this.appliedStylesheetCount.set(0);
+    this.refreshAppliedCount();
     this.activeThemeIdSignal.set(null);
     this.activeThemeSignal.set(null);
     const documentRef = documentTarget();

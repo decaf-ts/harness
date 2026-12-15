@@ -107,21 +107,41 @@ test.describe("dummy plugin install/enable/use/disable (real backend)", () => {
     await expect(dummySwitch(page)).toHaveAttribute("aria-checked", "true");
     await screenshot(page, "03-enabled");
 
-    // Dm4: the real dock panel calls the real route.
-    const panel = page.locator('[data-contribution-id="dummy.ping"]');
+    // N3: the plugin-manager route has no global dock mount point.
+    await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0);
+    await expect(page.locator(".harness-shell__dock")).toBeHidden();
+
+    // Dm4: the real dock panel calls the real route from its only mount point.
+    await openApp(page, "/plugin-demo");
+    await expect(page.locator(".harness-plugin-demo")).toBeVisible();
+    const panel = page
+      .locator(
+        '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+      )
+      .first();
     await expect(panel).toBeVisible();
     await panel.getByRole("button", { name: "Click me" }).click();
     await expect(panel.locator("[data-dummy-result]")).toHaveText(EXPECTED);
     await expect(page.locator("html")).toHaveAttribute("data-dummy-ping", EXPECTED);
     await screenshot(page, "04-ping");
 
-    // Dm5: disable, prove the panel is removed, and prove the controller route
-    // is torn down immediately (404, no restart).
+    // Dm5: disable, prove the panel is removed from the real mount point, and
+    // prove the controller route is torn down immediately (404, no restart).
+    await openApp(page, "/plugins");
+    await expect(dummySwitch(page)).toHaveAttribute("aria-checked", "true");
     await dummySwitch(page).click();
     await expect(dummySwitch(page)).toHaveAttribute("aria-checked", "false");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".harness-shell", { timeout: 30_000 });
     await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0);
+    // The real mount point is guarded by the dummy plugin; once disabled,
+    // /plugin-demo redirects to /chat and renders no dummy panel anywhere.
+    await openApp(page, "/plugin-demo");
+    await expect
+      .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
+      .toBe("/chat");
+    await expect(page.locator('[data-contribution-id="dummy.ping"]')).toHaveCount(0);
+    await expect(page.locator(".harness-plugin-demo")).toHaveCount(0);
     const catalog = await request.get(`${API_BASE}/plugins/ui-contributions`);
     const body = (await catalog.json()) as { panels?: Array<{ id?: string }> };
     expect((body.panels ?? []).some((entry) => entry.id === "dummy.ping")).toBe(false);

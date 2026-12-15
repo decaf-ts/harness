@@ -66,10 +66,11 @@ async function initPage(page: Page): Promise<void> {
 }
 
 /**
- * Asserts the collapsed session and workflow toggles sit fully above the
- * transcript (their bottom edge never crosses the transcript's top edge). The
- * stable `.harness-chat-page__toolbar` row reserves layout space, so no toggle
- * may overlap the conversation at any supported viewport.
+ * Asserts the collapsed session toggle sits fully above the transcript (its
+ * bottom edge never crosses the transcript's top edge). The stable
+ * `.harness-chat-page__toolbar` row reserves layout space, so no toggle may
+ * overlap the conversation at any supported viewport. This is a normal
+ * (uninvolved) session, so the workflow toggle must not mount at all.
  */
 async function expectTogglesAboveTranscript(page: Page): Promise<void> {
   const transcript = page.locator(".chat-conversation__transcript").first();
@@ -77,19 +78,15 @@ async function expectTogglesAboveTranscript(page: Page): Promise<void> {
   const transcriptBox = await transcript.boundingBox();
   expect(transcriptBox, "transcript bounding box").not.toBeNull();
 
-  for (const selector of [
-    ".harness-session-panel__toggle",
-    ".harness-workflow__toggle",
-  ]) {
-    const toggle = page.locator(selector).first();
-    await expect(toggle).toBeVisible();
-    const box = await toggle.boundingBox();
-    expect(box, `${selector} bounding box`).not.toBeNull();
-    expect(
-      box!.y + box!.height,
-      `${selector} must not overlap the transcript`,
-    ).toBeLessThanOrEqual(transcriptBox!.y + 1);
-  }
+  const toggle = page.locator(".harness-session-panel__toggle").first();
+  await expect(toggle).toBeVisible();
+  const box = await toggle.boundingBox();
+  expect(box, ".harness-session-panel__toggle bounding box").not.toBeNull();
+  expect(
+    box!.y + box!.height,
+    ".harness-session-panel__toggle must not overlap the transcript",
+  ).toBeLessThanOrEqual(transcriptBox!.y + 1);
+  await expect(page.locator(".harness-workflow__toggle")).toHaveCount(0);
 }
 
 test("session panel trajectory journey on a real mock-LLM turn", async ({
@@ -104,6 +101,20 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
     headers: { "content-type": "application/json" },
   });
   expect(created.ok(), `create session status ${created.status()}`).toBeTruthy();
+  // N4 (SAA-4566): an idle, unbound session with no session state now hides the
+  // session panel. Drive the journey with session settings so the panel toggle
+  // has real session state and stays observable after the turn settles.
+  const seededSettings = await request.post(
+    `${API_BASE}/sessions/${sessionId}/settings`,
+    {
+      data: { settings: { label: "panel journey" } },
+      headers: { "content-type": "application/json" },
+    },
+  );
+  expect(
+    seededSettings.ok(),
+    `seed session settings status ${seededSettings.status()}`,
+  ).toBeTruthy();
 
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
@@ -214,8 +225,22 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   await expect(toggle).toBeFocused();
 
   // Responsive at a narrow viewport: reopening keeps the panel on screen, and
-  // the collapsed toolbar toggles still never overlap the transcript.
+  // the collapsed toolbar toggles still never overlap the transcript. Close the
+  // context sidebar drawer first when the resize leaves it overlaying the
+  // toolbar so the session-panel toggle is reachable.
   await page.setViewportSize({ width: 480, height: 800 });
+  const contextSidebar = page.locator('[data-testid="context-sidebar"]');
+  if (await contextSidebar.isVisible().catch(() => false)) {
+    const closeSidebar = page.locator('[data-testid="context-sidebar-close"]');
+    if (await closeSidebar.isVisible().catch(() => false)) {
+      await closeSidebar.click();
+    } else {
+      await page
+        .locator('[data-testid="context-sidebar-backdrop"]')
+        .click({ position: { x: 5, y: 400 } });
+    }
+  }
+  await expect(contextSidebar).toBeHidden();
   await expectTogglesAboveTranscript(page);
   await toggle.click();
   await expect(panel).toBeVisible();

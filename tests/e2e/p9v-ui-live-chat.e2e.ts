@@ -57,6 +57,14 @@ test.describe("SAA-3803 chat UI live", () => {
     });
     expect([200, 201]).toContain(sent.status);
     await waitForTurn(sessionId);
+    // N4: make the live session stateful so the session-panel surfaces remain
+    // observable after the turn settles (an idle unbound session hides them).
+    const settingsSaved = await apiJson(
+      "POST",
+      `/sessions/${sessionId}/settings`,
+      { settings: { priority: "normal" } },
+    );
+    expect([200, 201]).toContain(settingsSaved.status);
   });
 
   test("UI-18 workspace & files sidebar toggle", async ({ page }) => {
@@ -161,32 +169,23 @@ test.describe("SAA-3803 chat UI live", () => {
     );
   });
 
-  test("UI-22 workflow panel tabs Plan/Goal/Schedule/Permission/Jobs/Team", async ({
+  test("UI-22 normal session hides the workflow panel and Graph tab", async ({
     page,
   }) => {
     await pointClientAtApi(page);
     await openApp(page, `/chat/${sessionId}`);
 
-    await page.locator(".harness-workflow__toggle").click();
-    const panel = page.locator('.harness-workflow[role="complementary"]');
-    await expect(panel).toBeVisible();
-    const labels = await page
-      .locator('.harness-workflow__tab[role="tab"]')
-      .allInnerTexts();
-    for (const expected of [
-      "Plan",
-      "Goal",
-      "Schedule",
-      "Permission",
-      "Jobs",
-      "Team",
-    ]) {
-      expect(labels.join(" ")).toContain(expected);
-    }
-    const jobs = page.locator('.harness-workflow__tab[role="tab"]', {
-      hasText: "Jobs",
-    });
-    await jobs.click();
+    // This session only exchanged an ordinary message: no workflow/team
+    // involvement, so the workflow panel and Graph tab stay hidden. Positive
+    // workflow/Graph coverage lives on the involved fixture in the phase2 spec.
+    await expect(page.locator(".harness-workflow__toggle")).toHaveCount(0);
+    await expect(page.locator("ngx-harness-workflow-panel")).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-graph"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-run"]'),
+    ).toHaveAttribute("aria-selected", "true");
     await capture(
       page,
       {
@@ -194,10 +193,39 @@ test.describe("SAA-3803 chat UI live", () => {
         spec: SPEC,
         route: `/chat/${sessionId}`,
         detail:
-          "Workflow panel opened with all six tabs; switched to Jobs against the real backend.",
+          "Normal live session with no workflow/team involvement hides the workflow panel toggle and Graph tab; Run stays the default inspector tab.",
       },
-      "workflow-tabs",
+      "workflow-panel-hidden",
     );
+  });
+
+  test("creator theme stylesheet validates on /chat without unreadable-rules console errors", async ({
+    page,
+  }) => {
+    await pointClientAtApi(page);
+    const messages: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") {
+        messages.push(message.text());
+      }
+    });
+    page.on("pageerror", (error) =>
+      messages.push(`${error.name}: ${error.message}`),
+    );
+
+    await openApp(page, `/chat/${sessionId}`);
+    await expect(page.locator(".harness-shell").first()).toBeVisible();
+    // Allow the creator theme stylesheet load + cross-origin CORS validation
+    // fetch to settle before asserting the console stayed clean.
+    await page.waitForTimeout(2_000);
+
+    const unreadable = messages.filter((entry) =>
+      entry.includes('Plugin theme "creator" stylesheet rules are unreadable'),
+    );
+    expect(
+      unreadable,
+      `unexpected creator theme validation errors:\n${unreadable.join("\n")}`,
+    ).toEqual([]);
   });
 
   test("UI-26 skills bar lists skills and inserts a /skill", async ({ page }) => {

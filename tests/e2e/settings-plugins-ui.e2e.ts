@@ -48,6 +48,10 @@ interface MockOptions {
   llmProviders?: Array<Record<string, unknown>>;
   /** Open-kind `settingsSection` contributions served in the catalog byKind map. */
   settingsSections?: Array<Record<string, unknown>>;
+  /** `GET /providers/default` response; omitted/null answers `null`. */
+  providerDefault?: { provider: string; model: string } | null;
+  /** `GET /providers` custom provider records (providers plugin). */
+  customProviders?: Array<Record<string, unknown>>;
 }
 
 interface RecordedCall {
@@ -258,6 +262,14 @@ async function installHarnessMock(
       });
     }
 
+    if (path === "/providers/default" && method === "GET") {
+      return json(route, 200, options.providerDefault ?? null);
+    }
+
+    if (path === "/providers" && method === "GET") {
+      return json(route, 200, options.customProviders ?? []);
+    }
+
     if (path === "/skills" && method === "GET") {
       return json(route, 200, skills);
     }
@@ -443,6 +455,166 @@ test.describe("settings round-trip", () => {
       model: "gpt-4o",
       provider: "openai",
     });
+  });
+});
+
+test.describe("settings default provider parity (SAA-4566 N1)", () => {
+  const PROVIDERS_PLUGIN: PluginRow = {
+    name: "@decaf-ts/harness-providers",
+    version: "0.1.0",
+    directory: "/plugins/providers",
+    bundles: ["base", "web-app"],
+    enabled: true,
+  };
+  const pluginsWithProviders = [...DEFAULT_PLUGINS, PROVIDERS_PLUGIN];
+  const PREFERENCE_ONLY_SETTINGS = {
+    guard: "ask",
+    theme: "system",
+    language: "en",
+    selfUpdate: true,
+  };
+  const noModelOrProvider = () => ({ ...PREFERENCE_ONLY_SETTINGS });
+
+  test("uses GET /providers/default when settings omit model and provider", async ({
+    page,
+  }) => {
+    const mock = await installHarnessMock(page, {
+      settingsValues: noModelOrProvider(),
+      plugins: pluginsWithProviders,
+      llmProviders: [
+        {
+          id: "pdm",
+          label: "pdm",
+          models: ["pdm-default"],
+          defaultModel: "pdm-default",
+          order: 1,
+        },
+      ],
+      providerDefault: { provider: "pdm", model: "pdm-default" },
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    const root = page.locator('[data-testid="settings-page"]');
+    await expect(root.locator(".harness-settings-page__current-value")).toHaveText(
+      "pdm-default",
+    );
+    const details = root.locator(".harness-settings-page__details");
+    await expect(details).toContainText("pdm");
+    await expect(details).toContainText("pdm-default");
+    expect(
+      mock.calls.some(
+        (call) => call.method === "GET" && call.path === "/providers/default",
+      ),
+    ).toBe(true);
+  });
+
+  test("falls back to the first enabled custom provider when no persisted default exists", async ({
+    page,
+  }) => {
+    const mock = await installHarnessMock(page, {
+      settingsValues: noModelOrProvider(),
+      plugins: pluginsWithProviders,
+      llmProviders: [
+        {
+          id: "custom",
+          label: "custom",
+          models: ["custom-first", "custom-second"],
+          defaultModel: "custom-first",
+          order: 1,
+        },
+      ],
+      providerDefault: null,
+      customProviders: [
+        {
+          id: "disabled-first",
+          label: "disabled",
+          models: ["disabled-model"],
+          defaultModel: "disabled-model",
+          enabled: false,
+        },
+        {
+          id: "custom",
+          label: "custom",
+          models: ["custom-first", "custom-second"],
+          defaultModel: "custom-first",
+          enabled: true,
+        },
+      ],
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    const root = page.locator('[data-testid="settings-page"]');
+    await expect(root.locator(".harness-settings-page__current-value")).toHaveText(
+      "custom-first",
+    );
+    const details = root.locator(".harness-settings-page__details");
+    await expect(details).toContainText("custom");
+    await expect(details).toContainText("custom-first");
+    expect(await root.innerText()).not.toContain("disabled-model");
+
+    expect(
+      mock.calls.some((call) => call.method === "GET" && call.path === "/providers"),
+    ).toBe(true);
+
+    await page.locator(".harness-settings-page__save").click();
+    await expect(page.locator(".harness-settings-page__save-state")).toContainText(
+      /guardadas|saved/i,
+      { timeout: 15_000 },
+    );
+    const put = mock.calls.find(
+      (call) => call.method === "PUT" && call.path === "/settings",
+    );
+    expect(put).toBeTruthy();
+    expect((put?.body as { values: Record<string, unknown> }).values).toMatchObject({
+      model: "custom-first",
+      provider: "custom",
+    });
+  });
+
+  test("keeps explicit saved model and provider ahead of the persisted default", async ({
+    page,
+  }) => {
+    await installHarnessMock(page, {
+      settingsValues: {
+        ...PREFERENCE_ONLY_SETTINGS,
+        model: "saved-model",
+        provider: "saved-provider",
+      },
+      plugins: pluginsWithProviders,
+      llmProviders: [
+        {
+          id: "saved-provider",
+          label: "saved-provider",
+          models: ["saved-model"],
+          defaultModel: "saved-model",
+          order: 1,
+        },
+        {
+          id: "pdm",
+          label: "pdm",
+          models: ["pdm-default"],
+          defaultModel: "pdm-default",
+          order: 2,
+        },
+      ],
+      providerDefault: { provider: "pdm", model: "pdm-default" },
+    });
+
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+
+    const root = page.locator('[data-testid="settings-page"]');
+    await expect(root.locator(".harness-settings-page__current-value")).toHaveText(
+      "saved-model",
+    );
+    const details = root.locator(".harness-settings-page__details");
+    await expect(details).toContainText("saved-provider");
+    await expect(details).toContainText("saved-model");
+    await expect(details).not.toContainText("pdm-default");
   });
 });
 

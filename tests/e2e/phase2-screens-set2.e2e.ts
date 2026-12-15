@@ -579,6 +579,17 @@ async function installSessionRoutes(
     if (path.startsWith("/sessions/") && path.endsWith("/messages")) {
       return json(route, 201, { accepted: true });
     }
+    // `GET /sessions/:id/graph` drives the chat inspector's Graph gate. A real
+    // backend always answers with a signal object; return an uninvolved one by
+    // default so the fixture never masquerades as a graph session.
+    const graphMatch = /^\/sessions\/([^/]+)\/graph$/.exec(path);
+    if (graphMatch && method === "GET") {
+      return json(
+        route,
+        200,
+        graphSignal(decodeURIComponent(graphMatch[1]), false),
+      );
+    }
     if (path.startsWith("/sessions/") && method === "GET") {
       return json(
         route,
@@ -735,6 +746,149 @@ async function installChatFixtureRoutes(page: Page): Promise<void> {
       sessionId === CHAT_FIXTURE_ID ? CHAT_COST_TOTALS : ZERO_COST_TOTALS,
     );
   });
+}
+
+/** Shape of `GET /sessions/:id/graph` consumed by the inspector's Graph gate. */
+function graphSignal(
+  sessionId: string,
+  involved: boolean,
+): Record<string, unknown> {
+  return {
+    sessionId,
+    involved,
+    workflows: involved,
+    agentTeams: involved,
+    tasks: false,
+    reasons: involved ? ["tool:team_run"] : [],
+    taskIds: [],
+    workflowIds: [],
+    teamIds: [],
+  };
+}
+
+const INVOLVED_FIXTURE_ID = "chat-involved-fixture";
+
+/**
+ * A session that ran an agent team: a `team/*` lifecycle event plus a
+ * `team_run` tool call. The durable log is what the client-side involvement
+ * projection reads, so this fixture exercises the fallback path (no
+ * `/sessions/:id/graph` route).
+ */
+function involvedFixtureEvents(): Array<Record<string, unknown>> {
+  const ts = 1_760_000_000_000;
+  return [
+    {
+      id: `${INVOLVED_FIXTURE_ID}:1`,
+      sessionId: INVOLVED_FIXTURE_ID,
+      seq: 1,
+      type: "user/message",
+      payload: { content: "Run the support team on this ticket." },
+      ts,
+    },
+    {
+      id: `${INVOLVED_FIXTURE_ID}:2`,
+      sessionId: INVOLVED_FIXTURE_ID,
+      seq: 2,
+      type: "team/spawned",
+      payload: { teamId: "team-support" },
+      ts: ts + 1,
+    },
+    {
+      id: `${INVOLVED_FIXTURE_ID}:3`,
+      sessionId: INVOLVED_FIXTURE_ID,
+      seq: 3,
+      type: "tool/call",
+      payload: {
+        call: {
+          id: "call-team",
+          name: "team_run",
+          args: { teamId: "team-support" },
+        },
+        arguments: JSON.stringify({ teamId: "team-support" }),
+      },
+      ts: ts + 2,
+    },
+    {
+      id: `${INVOLVED_FIXTURE_ID}:4`,
+      sessionId: INVOLVED_FIXTURE_ID,
+      seq: 4,
+      type: "turn/end",
+      payload: {},
+      ts: ts + 3,
+    },
+  ];
+}
+
+async function installInvolvedFixtureRoutes(page: Page): Promise<void> {
+  const events = involvedFixtureEvents();
+  await page.route(
+    `**/harness-api/sessions/${INVOLVED_FIXTURE_ID}/events`,
+    (route) => json(route, 200, events),
+  );
+  // Force the client to derive involvement from the durable log instead of a
+  // server signal, mirroring a backend that does not expose the graph route.
+  await page.route(
+    `**/harness-api/sessions/${INVOLVED_FIXTURE_ID}/graph`,
+    (route) => json(route, 404, { message: "graph signal unavailable" }),
+  );
+}
+
+const SERVER_INVOLVED_FIXTURE_ID = "chat-server-involved-fixture";
+
+/**
+ * Positive server-signal involvement path (SAA-4651): the durable log is empty
+ * but `GET /sessions/:id/graph` reports `involved: true`.
+ */
+async function installServerInvolvedFixtureRoutes(page: Page): Promise<void> {
+  await page.route(
+    `**/harness-api/sessions/${SERVER_INVOLVED_FIXTURE_ID}/events`,
+    (route) => json(route, 200, []),
+  );
+  await page.route(
+    `**/harness-api/sessions/${SERVER_INVOLVED_FIXTURE_ID}/graph`,
+    (route) => json(route, 200, graphSignal(SERVER_INVOLVED_FIXTURE_ID, true)),
+  );
+}
+
+const SCOPED_FIXTURE_ID = "chat-scoped-fixture";
+
+/** Session row carrying project/workspace/task scope plus a secret to hide. */
+const SCOPED_FIXTURE_ROW: Record<string, unknown> = {
+  sessionId: SCOPED_FIXTURE_ID,
+  title: "Scoped fixture conversation",
+  model: "deepseek-chat",
+  status: "idle",
+  projectId: "project-acme",
+  workspaceId: "workspace-main",
+  rootTaskId: "task-42",
+  settings: {
+    label: "Scoped label",
+    model: "deepseek-chat",
+    priority: "high",
+    apiKey: "super-secret-value",
+    sshKey: "-----BEGIN OPENSSH PRIVATE KEY-----SENTINEL",
+    pinCode: "SENTINEL-PIN",
+    seedPhrase: "SENTINEL-SEED",
+    env: "OPENAI_API_KEY=sk-SENTINEL",
+    headers: "Authorization: Bearer SENTINEL",
+  },
+  createdAt: "2026-01-02T00:00:00.000Z",
+  updatedAt: "2026-01-02T00:01:00.000Z",
+};
+
+async function installScopedSessionFixture(page: Page): Promise<void> {
+  await page.route(
+    `**/harness-api/sessions/${SCOPED_FIXTURE_ID}`,
+    (route) => json(route, 200, SCOPED_FIXTURE_ROW),
+  );
+  await page.route(
+    `**/harness-api/sessions/${SCOPED_FIXTURE_ID}/events`,
+    (route) => json(route, 200, []),
+  );
+  await page.route(
+    `**/harness-api/sessions/${SCOPED_FIXTURE_ID}/graph`,
+    (route) => json(route, 200, graphSignal(SCOPED_FIXTURE_ID, false)),
+  );
 }
 
 /**
@@ -999,6 +1153,15 @@ async function installSet2Api(
     return json(route, 200, runnerState);
   });
 
+  await page.route("**/harness-api/workspaces/baseline", (route) =>
+    json(route, 200, {
+      items: [WORKSPACE_VIEW],
+      workspaceIds: [WORKSPACE_VIEW.workspaceId],
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+      activeWorkspaceId: WORKSPACE_VIEW.workspaceId,
+    }),
+  );
   await page.route("**/harness-api/workspaces", (route) =>
     json(route, 200, [WORKSPACE_VIEW]),
   );
@@ -1491,10 +1654,11 @@ test.describe("chat decisions screen", () => {
 //     transcript to the trailing decision/plan projection on load. D3: the
 //     shell renders a mobile inspector toggle + overlay drawer below 768px.
 test.describe("chat decisions fixes (SAA-4131)", () => {
-  const INSPECTOR_TABS = ["run", "graph", "files", "usage", "decisions"] as const;
+  // The Graph tab is involvement-gated (SAA-4566); this fixture is a normal
+  // session, so its drawer offers the four always-available tabs.
+  const INSPECTOR_TABS = ["run", "files", "usage", "decisions"] as const;
   const TAB_NAMES: Record<(typeof INSPECTOR_TABS)[number], string> = {
     run: "Run",
-    graph: "Graph",
     files: "Files",
     usage: "Usage",
     decisions: "Decisions",
@@ -1557,7 +1721,7 @@ test.describe("chat decisions fixes (SAA-4131)", () => {
     });
   }
 
-  test("opens the mobile inspector drawer with all five tabs and closes it", async ({
+  test("opens the mobile inspector drawer with its available tabs and closes it", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1684,8 +1848,8 @@ test.describe("chat decisions fixes (SAA-4131)", () => {
 });
 
 test.describe("chat inspector (SAA-4125)", () => {
-  const INSPECTOR_TABS = ["run", "graph", "files", "usage", "decisions"] as const;
-  const TAB_NAMES: Record<(typeof INSPECTOR_TABS)[number], string> = {
+  type InspectorTab = "run" | "graph" | "files" | "usage" | "decisions";
+  const TAB_NAMES: Record<InspectorTab, string> = {
     run: "Run",
     graph: "Graph",
     files: "Files",
@@ -1693,7 +1857,12 @@ test.describe("chat inspector (SAA-4125)", () => {
     decisions: "Decisions",
   };
 
-  test("renders five reachable tabs, seeded files/usage/decisions and the graph link", async ({
+  // The Graph tab is gated by involvement (SAA-4566), not the board plugin:
+  // a normal conversation offers only Run/Files/Usage/Decisions with Run as the
+  // default tab, and renders neither the graph panel nor the workflow panel.
+  const NORMAL_TABS = ["run", "files", "usage", "decisions"] as const;
+
+  test("normal session shows Run/Files/Usage/Decisions but no Graph tab or workflow panel", async ({
     page,
   }) => {
     await installSet2Api(page);
@@ -1702,7 +1871,12 @@ test.describe("chat inspector (SAA-4125)", () => {
     await openApp(page, `/chat/${CHAT_FIXTURE_ID}`);
 
     await expect(page.locator('[data-testid="chat-inspector"]')).toBeVisible();
-    for (const tab of INSPECTOR_TABS) {
+    // The default tab is Run, not Graph.
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-run"]'),
+    ).toHaveAttribute("aria-selected", "true");
+
+    for (const tab of NORMAL_TABS) {
       const button = page.getByRole("tab", { name: TAB_NAMES[tab] });
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute(
@@ -1713,11 +1887,18 @@ test.describe("chat inspector (SAA-4125)", () => {
       await expect(button).toHaveAttribute("aria-selected", "true");
     }
 
-    // Graph keeps the full-canvas link.
-    await page.locator('[data-testid="chat-inspector-tab-graph"]').click();
-    const graphLink = page.locator('[data-testid="chat-run-graph-link"]');
-    await expect(graphLink).toBeVisible();
-    await expect(graphLink).toHaveAttribute("href", "/graph");
+    // No graph affordance of any kind for an uninvolved session.
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-graph"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="chat-inspector-graph"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="chat-run-graph-link"]'),
+    ).toHaveCount(0);
+    // The workflow panel toggle is only mounted for involved sessions.
+    await expect(page.locator("ngx-harness-workflow-panel")).toHaveCount(0);
 
     // Run: the recent decision row from the terminal interaction.
     await page.locator('[data-testid="chat-inspector-tab-run"]').click();
@@ -1755,6 +1936,91 @@ test.describe("chat inspector (SAA-4125)", () => {
       ),
     ).toContainText("Which environment should the harness target?");
     expect(await duplicateIds(page)).toEqual([]);
+    await screenshot(page, "chat-inspector-normal-no-graph");
+  });
+
+  test("involved session offers and selects the Graph tab and mounts the workflow panel", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installInvolvedFixtureRoutes(page);
+    await openApp(page, `/chat/${INVOLVED_FIXTURE_ID}`);
+
+    await expect(page.locator('[data-testid="chat-inspector"]')).toBeVisible();
+    // Even when the Graph tab is offered, Run stays the default.
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-run"]'),
+    ).toHaveAttribute("aria-selected", "true");
+
+    const graphTab = page.locator('[data-testid="chat-inspector-tab-graph"]');
+    await expect(graphTab).toBeVisible();
+    await graphTab.click();
+    await expect(graphTab).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.locator('[data-testid="chat-inspector-graph"]'),
+    ).toBeVisible();
+    const graphLink = page.locator('[data-testid="chat-run-graph-link"]');
+    await expect(graphLink).toBeVisible();
+    await expect(graphLink).toHaveAttribute("href", "/graph");
+
+    // The chat toolbar workflow panel is mounted only for involved sessions.
+    await expect(page.locator("ngx-harness-workflow-panel")).toHaveCount(1);
+    await screenshot(page, "chat-inspector-involved-graph");
+  });
+
+  test("positive server graph signal marks an empty-log session involved", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installServerInvolvedFixtureRoutes(page);
+    await openApp(page, `/chat/${SERVER_INVOLVED_FIXTURE_ID}`);
+
+    await expect(page.locator('[data-testid="chat-inspector"]')).toBeVisible();
+    // Run remains the default even when the server signal marks the session
+    // involved; the Graph tab is added, not selected by default.
+    await expect(
+      page.locator('[data-testid="chat-inspector-tab-run"]'),
+    ).toHaveAttribute("aria-selected", "true");
+
+    const graphTab = page.locator('[data-testid="chat-inspector-tab-graph"]');
+    await expect(graphTab).toBeVisible();
+    await graphTab.click();
+    await expect(graphTab).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.locator('[data-testid="chat-inspector-graph"]'),
+    ).toBeVisible();
+    const graphLink = page.locator('[data-testid="chat-run-graph-link"]');
+    await expect(graphLink).toBeVisible();
+    await expect(graphLink).toHaveAttribute("href", "/graph");
+
+    // The workflow panel mounts for the involved session and keeps its six
+    // tabs (positive coverage moved off the normal live session).
+    await expect(page.locator("ngx-harness-workflow-panel")).toHaveCount(1);
+    const workflowToggle = page.locator(".harness-workflow__toggle");
+    await expect(workflowToggle).toBeVisible();
+    await workflowToggle.click();
+    await expect(
+      page.locator('.harness-workflow[role="complementary"]'),
+    ).toBeVisible();
+    const labels = await page
+      .locator('.harness-workflow__tab[role="tab"]')
+      .allInnerTexts();
+    for (const expected of [
+      "Plan",
+      "Goal",
+      "Schedule",
+      "Permission",
+      "Jobs",
+      "Team",
+    ]) {
+      expect(labels.join(" ")).toContain(expected);
+    }
+    await page
+      .locator('.harness-workflow__tab[role="tab"]', { hasText: "Jobs" })
+      .click();
+    await screenshot(page, "chat-inspector-server-involved-graph");
   });
 
   test("shows honest empty states for a session with no durable data", async ({
@@ -1766,8 +2032,8 @@ test.describe("chat inspector (SAA-4125)", () => {
 
     await expect(page.locator('[data-testid="chat-inspector"]')).toBeVisible();
     await expect(
-      page.locator('[data-testid="chat-run-graph-link"]'),
-    ).toBeVisible();
+      page.locator('[data-testid="chat-inspector-tab-graph"]'),
+    ).toHaveCount(0);
 
     await page.locator('[data-testid="chat-inspector-tab-run"]').click();
     await expect(
@@ -1811,6 +2077,306 @@ test.describe("chat inspector (SAA-4125)", () => {
   });
 });
 
+test.describe("session settings (SAA-4566)", () => {
+  test("shows project/workspace/task scope and non-secret settings, never secret values", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installScopedSessionFixture(page);
+    await openApp(page, `/chat/${SCOPED_FIXTURE_ID}`);
+
+    // Session state exists (project/workspace/task + settings), so the panel
+    // toggle and panel mount.
+    const panelToggle = page.locator(".harness-session-panel__toggle");
+    await expect(panelToggle).toHaveCount(1);
+    await expect(panelToggle).toBeVisible();
+    await expect(panelToggle).toHaveAttribute("aria-expanded", "false");
+    await panelToggle.click();
+    await expect(panelToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".harness-session-panel")).toBeVisible();
+    const settings = page.locator('[data-testid="session-settings"]');
+    await expect(settings).toBeVisible();
+    await expect(settings).toContainText("project-acme");
+    await expect(settings).toContainText("workspace-main");
+    await expect(settings).toContainText("task-42");
+    // Safe allowlisted settings render, so the secret filter is not over-broad.
+    await expect(settings).toContainText("Scoped label");
+    await expect(settings).toContainText("deepseek-chat");
+    await expect(settings).toContainText("high");
+    await expect(settings.locator('[data-setting="label"]')).toHaveCount(1);
+    await expect(settings.locator('[data-setting="model"]')).toHaveCount(1);
+    await expect(settings.locator('[data-setting="priority"]')).toHaveCount(1);
+    // Secret-bearing keys never surface, raw or masked, in this section.
+    await expect(settings).not.toContainText("SENTINEL");
+    await expect(settings).not.toContainText("super-secret-value");
+    await expect(settings).not.toContainText("••••••••");
+    for (const key of [
+      "apiKey",
+      "sshKey",
+      "pinCode",
+      "seedPhrase",
+      "env",
+      "headers",
+    ]) {
+      await expect(settings.locator(`[data-setting="${key}"]`)).toHaveCount(0);
+    }
+    await screenshot(page, "session-settings-scoped");
+  });
+
+  test("is absent for a normal session with no project, workspace, task or settings", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installChatFixtureRoutes(page);
+    await openApp(page, `/chat/${CHAT_FIXTURE_ID}`);
+
+    // N4: an idle normal session with no session state renders no session
+    // panel toggle, no session panel, and no session-settings surface.
+    await expect(page.locator(".harness-session-panel__toggle")).toHaveCount(0);
+    await expect(page.locator(".harness-session-panel")).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="session-settings"]'),
+    ).toHaveCount(0);
+    await expect(page.locator(".harness-workflow__toggle")).toHaveCount(0);
+  });
+
+  test("shows the panel toggle for a session whose only state is session settings", async ({
+    page,
+  }) => {
+    const sessionId = "chat-settings-only-fixture";
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await page.route(`**/harness-api/sessions/${sessionId}`, (route) =>
+      json(route, 200, {
+        sessionId,
+        title: "Settings-only fixture",
+        model: "deepseek-chat",
+        status: "idle",
+        settings: { priority: "high" },
+        createdAt: "2026-01-02T00:00:00.000Z",
+        updatedAt: "2026-01-02T00:01:00.000Z",
+      }),
+    );
+    await page.route(`**/harness-api/sessions/${sessionId}/events`, (route) =>
+      json(route, 200, []),
+    );
+    await page.route(`**/harness-api/sessions/${sessionId}/graph`, (route) =>
+      json(route, 200, graphSignal(sessionId, false)),
+    );
+    await openApp(page, `/chat/${sessionId}`);
+
+    const panelToggle = page.locator(".harness-session-panel__toggle");
+    await expect(panelToggle).toHaveCount(1);
+    await expect(panelToggle).toBeVisible();
+    await panelToggle.click();
+    await expect(page.locator(".harness-session-panel")).toBeVisible();
+    const settings = page.locator('[data-testid="session-settings"]');
+    await expect(settings).toBeVisible();
+    await expect(settings).toContainText("priority");
+    await expect(settings).toContainText("high");
+  });
+});
+
+test.describe("session context selectors (SAA-4566 N5/N12)", () => {
+  const WORKSPACES = [
+    { workspaceId: "ws-alpha", path: "/workspaces/alpha", title: "Alpha workspace" },
+    { workspaceId: "ws-beta", path: "/workspaces/beta", title: "Beta workspace" },
+  ];
+  const PROJECTS = [
+    { id: "proj-alpha", name: "Alpha project", key: "ALP" },
+    { id: "proj-beta", name: "Beta project", key: "BET" },
+  ];
+
+  async function routeScopeOptions(
+    page: Page,
+    options: {
+      workspaces?: typeof WORKSPACES;
+      projects?: typeof PROJECTS;
+      delayMs?: number;
+    } = {},
+  ): Promise<void> {
+    const workspaces = options.workspaces ?? WORKSPACES;
+    const projects = options.projects ?? PROJECTS;
+    await page.route(/\/harness-api\/workspaces(?:\?.*)?$/, async (route) => {
+      if (options.delayMs) {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, options.delayMs));
+      }
+      return json(route, 200, workspaces);
+    });
+    await page.route(/\/harness-api\/projects(?:\?.*)?$/, async (route) => {
+      if (options.delayMs) {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, options.delayMs));
+      }
+      return json(route, 200, projects);
+    });
+  }
+
+  async function installSessionContextFixture(
+    page: Page,
+    sessionId: string,
+    row: Record<string, unknown>,
+  ): Promise<Array<Record<string, unknown>>> {
+    const contextWrites: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`/harness-api/sessions/${sessionId}$`),
+      (route) => json(route, 200, row),
+    );
+    await page.route(
+      new RegExp(`/harness-api/sessions/${sessionId}/events$`),
+      (route) => json(route, 200, []),
+    );
+    await page.route(
+      new RegExp(`/harness-api/sessions/${sessionId}/graph$`),
+      (route) => json(route, 200, graphSignal(sessionId, false)),
+    );
+    await page.route(
+      new RegExp(`/harness-api/sessions/${sessionId}/context$`),
+      (route) => {
+        const body = requestBody(route);
+        contextWrites.push(body);
+        return json(route, 200, {
+          sessionId,
+          scope: body["projectId"]
+            ? "project"
+            : body["workspaceId"]
+              ? "workspace"
+              : "none",
+          ...(body["projectId"] ? { projectId: body["projectId"] } : {}),
+          ...(body["workspaceId"] ? { workspaceId: body["workspaceId"] } : {}),
+        });
+      },
+    );
+    return contextWrites;
+  }
+
+  test("selects a bound workspace after async options resolve and persists changes", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await routeScopeOptions(page, { delayMs: 250 });
+    const sessionId = "chat-bound-workspace";
+    const writes = await installSessionContextFixture(page, sessionId, {
+      sessionId,
+      title: "Bound workspace session",
+      model: "deepseek-chat",
+      status: "idle",
+      workspaceId: "ws-beta",
+      createdAt: "2026-01-02T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:01:00.000Z",
+    });
+
+    await openApp(page, `/chat/${sessionId}`);
+
+    await expect(page.locator('[data-testid="chat-context-scope"]')).toHaveValue(
+      "workspace",
+    );
+    const workspaceSelect = page.locator('[data-testid="chat-context-workspace"]');
+    await expect(workspaceSelect).toBeVisible();
+    await expect(workspaceSelect.locator("option")).toHaveCount(
+      WORKSPACES.length + 1,
+    );
+    await expect(workspaceSelect).toHaveValue("ws-beta");
+    await expect(workspaceSelect.locator("option:checked")).toContainText(
+      "Beta workspace",
+    );
+
+    await workspaceSelect.selectOption("ws-alpha");
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toEqual({ projectId: null, workspaceId: "ws-alpha" });
+    await expect(workspaceSelect).toHaveValue("ws-alpha");
+    await expect(workspaceSelect.locator("option:checked")).toContainText(
+      "Alpha workspace",
+    );
+  });
+
+  test("selects a bound project after async options resolve and persists changes", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await routeScopeOptions(page, { delayMs: 250 });
+    const sessionId = "chat-bound-project";
+    const writes = await installSessionContextFixture(page, sessionId, {
+      sessionId,
+      title: "Bound project session",
+      model: "deepseek-chat",
+      status: "idle",
+      projectId: "proj-beta",
+      createdAt: "2026-01-02T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:01:00.000Z",
+    });
+
+    await openApp(page, `/chat/${sessionId}`);
+
+    await expect(page.locator('[data-testid="chat-context-scope"]')).toHaveValue(
+      "project",
+    );
+    const projectSelect = page.locator('[data-testid="chat-context-project"]');
+    await expect(projectSelect).toBeVisible();
+    await expect(projectSelect.locator("option")).toHaveCount(PROJECTS.length + 1);
+    await expect(projectSelect).toHaveValue("proj-beta");
+    await expect(projectSelect.locator("option:checked")).toContainText(
+      "Beta project",
+    );
+
+    await projectSelect.selectOption("proj-alpha");
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toEqual({ projectId: "proj-alpha", workspaceId: null });
+    await expect(projectSelect).toHaveValue("proj-alpha");
+    await expect(projectSelect.locator("option:checked")).toContainText(
+      "Alpha project",
+    );
+  });
+
+  test("keeps the placeholder selected when an unbound session has no scope options", async ({
+    page,
+  }) => {
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await routeScopeOptions(page, { workspaces: [], projects: [] });
+    const sessionId = "chat-unbound";
+    const writes = await installSessionContextFixture(page, sessionId, {
+      sessionId,
+      title: "Unbound session",
+      model: "deepseek-chat",
+      status: "idle",
+      createdAt: "2026-01-02T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:01:00.000Z",
+    });
+
+    await openApp(page, `/chat/${sessionId}`);
+    await expect(page.locator('[data-testid="chat-context-scope"]')).toHaveValue(
+      "none",
+    );
+
+    await page.locator('[data-testid="chat-context-scope"]').selectOption("project");
+    const projectSelect = page.locator('[data-testid="chat-context-project"]');
+    await expect(projectSelect).toBeVisible();
+    await expect(projectSelect).toHaveValue("");
+    await expect(projectSelect.locator("option")).toHaveCount(1);
+    await expect(projectSelect.locator("option:checked")).toHaveAttribute(
+      "value",
+      "",
+    );
+
+    await page
+      .locator('[data-testid="chat-context-scope"]')
+      .selectOption("workspace");
+    const workspaceSelect = page.locator('[data-testid="chat-context-workspace"]');
+    await expect(workspaceSelect).toBeVisible();
+    await expect(workspaceSelect).toHaveValue("");
+    await expect(workspaceSelect.locator("option")).toHaveCount(1);
+    await expect(workspaceSelect.locator("option:checked")).toHaveAttribute(
+      "value",
+      "",
+    );
+    expect(writes).toEqual([]);
+  });
+});
+
 // SAA-4125 — inspector a11y/focus/id regression at desktop and mobile, both
 // themes. "New violations" are measured against the same shell+inspector with a
 // session that has no durable data, so carried shell findings cancel out and
@@ -1836,7 +2402,9 @@ for (const viewport of CHAT_INSPECTOR_VIEWPORTS) {
         height: viewport.height,
       });
 
-      const tabs = ["run", "graph", "files", "usage", "decisions"] as const;
+      // The Graph tab is involvement-gated (SAA-4566); these fixtures are
+      // normal sessions, so only the four always-available tabs are scanned.
+      const tabs = ["run", "files", "usage", "decisions"] as const;
 
       // Baseline: same route + shell + inspector, no durable data.
       await installSet2Api(page);
@@ -5067,5 +5635,184 @@ test.describe("SAA-4255 16-route sweep", () => {
   test("mobile (390x844) mounts cleanly", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await sweep4255(page, "route-sweep-mobile.json", "mobile-390x844");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// SAA-4651 / SAA-4566 accessibility numeric score
+// ---------------------------------------------------------------------------
+
+const SAA_4566_A11Y_DIR = resolve(
+  process.cwd(),
+  "workdocs/reports/saa-4651-a11y",
+);
+
+interface ScoredAxeSurfaceRun {
+  score: number;
+  violations: AxeViolation[];
+  passes: string[];
+  incomplete: string[];
+  inapplicable: string[];
+}
+
+/**
+ * Run axe on one scoped surface and compute the rule-level pass rate over the
+ * rules axe could decide (passes + violations), matching the project's
+ * accessibility scoring convention.
+ */
+async function runScopedAxeScore(
+  page: Page,
+  selector: string,
+): Promise<ScoredAxeSurfaceRun> {
+  const present = await page.evaluate(
+    () =>
+      typeof (window as unknown as { axe?: unknown }).axe !== "undefined",
+  );
+  if (!present) await page.addScriptTag({ path: AXE_SCRIPT });
+  const raw = await page.evaluate(
+    async ({ selector }) => {
+      const target = document.querySelector(selector);
+      if (!target) throw new Error(`axe target not found: ${selector}`);
+      const { axe } = window as unknown as {
+        axe: {
+          run: (
+            context: Element,
+            options: { runOnly: { type: string; values: string[] } },
+          ) => Promise<{
+            violations: Array<{
+              id: string;
+              impact?: string | null;
+              nodes: Array<{ target: string[]; html: string }>;
+            }>;
+            passes: Array<{ id: string }>;
+            incomplete: Array<{ id: string }>;
+            inapplicable: Array<{ id: string }>;
+          }>;
+        };
+      };
+      const result = await axe.run(target, {
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+        },
+      });
+      return {
+        violations: result.violations.map((violation) => ({
+          id: violation.id,
+          impact: violation.impact ?? null,
+          nodes: violation.nodes.map((node) => ({
+            target: node.target,
+            html: node.html,
+          })),
+        })),
+        passes: result.passes.map((rule) => rule.id),
+        incomplete: result.incomplete.map((rule) => rule.id),
+        inapplicable: result.inapplicable.map((rule) => rule.id),
+      };
+    },
+    { selector },
+  );
+  const failing = raw.violations.map((violation) => violation.id);
+  const applicable = [...raw.passes, ...failing];
+  const score = applicable.length
+    ? Math.round((100 * raw.passes.length) / applicable.length)
+    : 0;
+  return { ...raw, score };
+}
+
+async function auditSaa4566Surface(
+  page: Page,
+  selector: string,
+  name: string,
+): Promise<ScoredAxeSurfaceRun> {
+  const run = await runScopedAxeScore(page, selector);
+  const failing = run.violations.map(
+    (violation) =>
+      `${violation.id} [${violation.impact ?? "n/a"}] :: ` +
+      violation.nodes.map((node) => node.target.join(" ")).join(", "),
+  );
+  const summary =
+    `A11Y SAA-4566 ${name} score=${run.score}%` +
+    (failing.length ? `; failing: ${failing.join(" | ")}` : "");
+  console.log(summary);
+  await mkdir(SAA_4566_A11Y_DIR, { recursive: true });
+  await writeFile(
+    resolve(SAA_4566_A11Y_DIR, `${name}.json`),
+    JSON.stringify({ name, selector, ...run }, null, 2),
+  );
+  expect(run.score, summary).toBeGreaterThanOrEqual(95);
+  return run;
+}
+
+test.describe("SAA-4566 accessibility score", () => {
+  test("settings page", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installSet2Api(page);
+    await openApp(page, "/settings");
+    await expect(page.locator(".harness-settings-page__save")).toBeVisible();
+    await auditSaa4566Surface(
+      page,
+      '[data-testid="settings-page"]',
+      "settings-page",
+    );
+  });
+
+  test("scoped session settings", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installScopedSessionFixture(page);
+    await openApp(page, `/chat/${SCOPED_FIXTURE_ID}`);
+    await page.locator(".harness-session-panel__toggle").click();
+    await expect(page.locator('[data-testid="session-settings"]')).toBeVisible();
+    await auditSaa4566Surface(
+      page,
+      '[data-testid="session-settings"]',
+      "session-settings-scoped",
+    );
+  });
+
+  test("normal session surface", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installChatFixtureRoutes(page);
+    await openApp(page, `/chat/${CHAT_FIXTURE_ID}`);
+    await expect(page.locator('[data-testid="chat-inspector"]')).toBeVisible();
+    await auditSaa4566Surface(
+      page,
+      ".harness-chat-page__conversation",
+      "session-settings-normal",
+    );
+  });
+
+  test("involved Graph tab", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installSet2Api(page);
+    await installBoardPlugin(page);
+    await installServerInvolvedFixtureRoutes(page);
+    await openApp(page, `/chat/${SERVER_INVOLVED_FIXTURE_ID}`);
+    await page.locator('[data-testid="chat-inspector-tab-graph"]').click();
+    await expect(page.locator('[data-testid="chat-inspector-graph"]')).toBeVisible();
+    await auditSaa4566Surface(
+      page,
+      '[data-testid="chat-inspector"]',
+      "involved-graph-tab",
+    );
+  });
+
+  test("mobile sidebar drawer", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installSet2Api(page);
+    await openApp(page, "/chat");
+    const toggle = page.locator('[data-testid="sidebar-toggle"]');
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    await expect(page.locator('[data-testid="context-sidebar"]')).toBeVisible();
+    await auditSaa4566Surface(
+      page,
+      '[data-testid="context-sidebar"]',
+      "mobile-sidebar-drawer",
+    );
   });
 });

@@ -26,9 +26,11 @@ import {
 } from "../../../core/connection";
 import {
   HarnessApiClient,
+  type HarnessSession,
   type HarnessSessionEvent,
 } from "../../../services/harness-api.client";
 import { asError } from "../../../utils/errors";
+import { isSecretKey } from "../../settings/settings.support";
 import {
   deriveLiveStatus,
   formatDuration,
@@ -39,6 +41,37 @@ import {
 import { HarnessTrajectoryComponent } from "./trajectory.component";
 
 let sessionPanelSequence = 0;
+
+const SAFE_SESSION_SETTING_KEYS = new Set(["label", "model", "priority"]);
+
+const SECRET_LIKE_VALUE_PATTERNS: readonly RegExp[] = [
+  /-----BEGIN [A-Z0-9 ]+-----/i,
+  /\bsk-[A-Za-z0-9_-]+/i,
+  /(?:^|[\s;])[A-Za-z_][A-Za-z0-9_]*\s*=\s*\S/,
+  /\bbearer[\s:]+[A-Za-z0-9._~+/-]{2,}=*/i,
+];
+
+function looksLikeSecretValue(value: string): boolean {
+  return SECRET_LIKE_VALUE_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+/**
+ * @description One session-scoped setting row rendered by the panel
+ * @summary Carries the raw setting key, its translation key and fallback label,
+ * and the display value projected from the persisted session row.
+ * @interface SessionSettingEntry
+ * @category Client
+ */
+interface SessionSettingEntry {
+  /** Raw setting key or scope field name. */
+  readonly label: string;
+  /** Translation key for the setting label. */
+  readonly labelKey: string;
+  /** Fallback label used when the translation key is missing. */
+  readonly labelFallback: string;
+  /** Display value for the setting. */
+  readonly value: string;
+}
 
 /**
  * @description Trajectory and session panel for the active conversation
@@ -101,6 +134,90 @@ export class HarnessSessionPanelComponent {
   /** Enabled `session-activity` sections projected for this session. */
   readonly activitySections = signal<HarnessSessionActivitySection[]>([]);
 
+  /** The persisted session row, used for session-scoped settings. */
+  readonly session = signal<HarnessSession | null>(null);
+
+  /**
+   * @description Whether the session panel has content to show
+   * @summary True while a turn is running or the session carries settings or
+   * activity sections. An idle session with no session state keeps the panel
+   * hidden instead of showing an empty shell.
+   * @type {Signal<boolean>}
+   */
+  readonly visible = computed(
+    () =>
+      this.running() ||
+      this.sessionSettings().length > 0 ||
+      this.activitySections().length > 0,
+  );
+
+  /**
+   * @description Session-specific settings scoped to this conversation
+   * @summary Projects the session's project, workspace and task-root scope
+   * identifiers, each omitted when absent or when its value looks secret-like,
+   * followed by persisted `session.settings` entries restricted to the
+   * `label`, `model` and `priority` allowlist. Setting keys matching the shared
+   * `isSecretKey` predicate are skipped, non-scalar or blank values are skipped,
+   * and values matching secret-like patterns (PEM blocks, `sk-` tokens,
+   * `KEY=value` assignments, Bearer tokens) are omitted. Unknown keys are
+   * neither masked nor emitted; the result is empty when nothing qualifies, so
+   * the settings section stays hidden instead of inventing values.
+   * @type {Signal<SessionSettingEntry[]>}
+   */
+  readonly sessionSettings = computed<SessionSettingEntry[]>(() => {
+    const session = this.session();
+    if (!session) return [];
+    const entries: SessionSettingEntry[] = [];
+    if (session.projectId && !looksLikeSecretValue(session.projectId)) {
+      entries.push({
+        label: "project",
+        labelKey: "harness.sessionPanel.settings.project",
+        labelFallback: "Project",
+        value: session.projectId,
+      });
+    }
+    if (session.workspaceId && !looksLikeSecretValue(session.workspaceId)) {
+      entries.push({
+        label: "workspace",
+        labelKey: "harness.sessionPanel.settings.workspace",
+        labelFallback: "Workspace",
+        value: session.workspaceId,
+      });
+    }
+    if (session.rootTaskId && !looksLikeSecretValue(session.rootTaskId)) {
+      entries.push({
+        label: "task",
+        labelKey: "harness.sessionPanel.settings.task",
+        labelFallback: "Task root",
+        value: session.rootTaskId,
+      });
+    }
+    const settings = session.settings;
+    if (settings && typeof settings === "object" && !Array.isArray(settings)) {
+      for (const [key, value] of Object.entries(settings)) {
+        if (isSecretKey(key)) continue;
+        if (!SAFE_SESSION_SETTING_KEYS.has(key)) continue;
+        if (
+          typeof value !== "string" &&
+          typeof value !== "number" &&
+          typeof value !== "boolean"
+        ) {
+          continue;
+        }
+        const displayValue = String(value);
+        if (!displayValue.trim()) continue;
+        if (looksLikeSecretValue(displayValue)) continue;
+        entries.push({
+          label: key,
+          labelKey: `harness.sessionPanel.settings.field.${key}`,
+          labelFallback: key,
+          value: displayValue,
+        });
+      }
+    }
+    return entries;
+  });
+
   private fold: SessionStatsFold | null = null;
   private seen = new Set<number>();
   private eventList: HarnessTrajectoryEvent[] = [];
@@ -146,6 +263,10 @@ export class HarnessSessionPanelComponent {
 
   constructor() {
     effect(() => {
+      if (!this.visible() && this.open()) this.open.set(false);
+    });
+
+    effect(() => {
       this.activitySections.set(
         projectSessionActivitySections(
           this.contributions.sessionActivities(),
@@ -162,6 +283,7 @@ export class HarnessSessionPanelComponent {
         return;
       }
       this.resetData(sessionId);
+      void this.loadSession(sessionId);
       const stream = new ReconnectingSseStream({
         open: ({ cursor, signal }) =>
           this.api.openSessionStream(sessionId, cursor, signal),
@@ -306,7 +428,31 @@ export class HarnessSessionPanelComponent {
     this.scheduleFlush();
   }
 
+  /**
+   * @description Loads the persisted session row for session-scoped settings.
+   * @summary Applies the loaded row only when `sessionId` still matches the
+   * current input, ignoring stale responses. Failures degrade to no settings
+   * and are logged at debug level with only the error status (never the raw
+   * error message or session payload) so a missing session row never breaks the
+   * live event stream.
+   * @param {string} sessionId - the session whose row should be loaded.
+   * @returns {Promise<void>} resolves when the load settles.
+   * @method
+   */
+  private async loadSession(sessionId: string): Promise<void> {
+    try {
+      const session = await this.api.getSession(sessionId);
+      if (this.sessionId() === sessionId) this.session.set(session);
+    } catch (error) {
+      const status = (error as { status?: unknown } | null)?.status;
+      this.log.debug(
+        `Session settings unavailable for "${sessionId}"${typeof status === "number" ? ` (status ${status})` : ""}.`,
+      );
+    }
+  }
+
   private resetData(sessionId: string | null): void {
+    this.session.set(null);
     this.eventList = [];
     this.seen = new Set();
     this.fold = sessionId ? new SessionStatsFold(sessionId) : null;

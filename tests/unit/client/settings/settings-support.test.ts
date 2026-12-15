@@ -318,6 +318,38 @@ describe("redactSettings", () => {
     ]);
   });
 
+  it("redacts camelCase secret keys and reports their dotted paths only", () => {
+    const { values, secrets } = redactSettings({
+      model: "deepseek-chat",
+      sshKey: "-----BEGIN OPENSSH PRIVATE KEY-----SENTINEL",
+      nested: {
+        seedPhrase: "SENTINEL-SEED",
+        pinCode: "SENTINEL-PIN",
+        label: "safe",
+      },
+    });
+
+    expect(values.model).toBe("deepseek-chat");
+    expect(values).not.toHaveProperty("sshKey");
+    const nested = values.nested as Record<string, unknown>;
+    expect(nested.label).toBe("safe");
+    expect(nested).not.toHaveProperty("seedPhrase");
+    expect(nested).not.toHaveProperty("pinCode");
+    const serialized = JSON.stringify(values);
+    for (const secret of [
+      "-----BEGIN OPENSSH PRIVATE KEY-----SENTINEL",
+      "SENTINEL-SEED",
+      "SENTINEL-PIN",
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(secrets).toEqual([
+      { path: "sshKey" },
+      { path: "nested.seedPhrase" },
+      { path: "nested.pinCode" },
+    ]);
+  });
+
   it("treats an empty or nullish document as empty values", () => {
     expect(redactSettings(null)).toEqual({ values: {}, secrets: [] });
     expect(redactSettings(undefined)).toEqual({ values: {}, secrets: [] });
@@ -342,13 +374,37 @@ describe("isSecretKey", () => {
       "privateKey",
       "accessKey",
       "ACCESS_KEY",
+      "llm.apiKey",
+      "llm_api_key",
+    ]) {
+      expect(isSecretKey(key)).toBe(true);
+    }
+  });
+
+  it("matches camelCase and embedded secret key segments", () => {
+    for (const key of [
+      "sshKey",
+      "pinCode",
+      "seedPhrase",
+      "encryptionKey",
+      "signingKey",
     ]) {
       expect(isSecretKey(key)).toBe(true);
     }
   });
 
   it("leaves ordinary configuration keys alone", () => {
-    for (const key of ["model", "provider", "guard", "theme", "language", "selfUpdate", "baseUrl"]) {
+    for (const key of [
+      "model",
+      "provider",
+      "guard",
+      "theme",
+      "language",
+      "selfUpdate",
+      "baseUrl",
+      "monkey",
+      "keyboard",
+    ]) {
       expect(isSecretKey(key)).toBe(false);
     }
   });

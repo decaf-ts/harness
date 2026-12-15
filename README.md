@@ -46,7 +46,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 - **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService`, `OpenAiLlmService`, and `MockLlmService` — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
 - **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
-- **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings, and expose a server-computed graph-involvement signal so the client keeps the graph panel hidden for ordinary conversations.
+- **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings, and expose a server-computed graph-involvement signal so the client defaults the chat inspector to Run and keeps the Graph tab, graph panel, and workflow panel hidden for ordinary conversations; the sessions context sidebar is chat-only, settings is a standalone `/settings` page, and session-specific settings live only in the session panel when the session carries state.
 - **Everything is extendable through bundles.** Tools, prompt sections, event listeners, persisted models, skills providers, and server surfaces are registered as reversible effects. Built-in bundles compose into profiles (`base`, `web`), and npm packages with a `decaf.plugin` manifest are loaded at boot by the plugin loader.
 - **Configuration is immutable at runtime.** The server environment is defined once via `Environment.accumulate` with grouped `GROUP__KEY` overrides (`HARNESS__PORT`, `PERSISTENCE__ADAPTER`, ...) and only read afterwards.
 - **Real persistence, real HTTP.** The filesystem adapter is the restart-safe default and RAM is the deterministic test adapter; integration tests drive real adapters over real HTTP loopback, and all failures are decaf `BaseError` subclasses from the harness error hierarchy.
@@ -383,7 +383,15 @@ both a non-empty project id and workspace id is `400`; missing scopes are `404`.
 
 `POST /sessions/:id/settings` replaces the session's settings with `{ "settings":
 {...} }`; an empty body, omitted `settings`, or `{ "settings": null }` clears
-them. Arrays and other non-object values are `400`.
+them. Arrays and other non-object values are `400`. In the chat UI,
+session-specific settings are read from the session row and surfaced only in the
+session panel (`data-testid="session-settings"`): the project/workspace/task
+scope plus only the allowlisted scalar `settings` keys `label`, `model`, and
+`priority`. Secret-bearing keys (including camelCase or embedded-segment matches
+such as `sshKey`, `pinCode`, and `seedPhrase`) and secret-like values (PEM
+blocks, `sk-` prefixes, `KEY=value` assignments, and bearer tokens) are filtered
+out; unknown keys and masked values are never rendered. The panel itself is
+hidden unless the session is running or has session state.
 
 ```bash
 # create a session scoped to an existing project
@@ -416,8 +424,10 @@ tasks naming a workflow, `agentTeams` for agent-team tool calls/events, and
 `tasks` for board tasks whose `sessionId` names this session; `reasons` reports
 causes such as `tool:team_create`, `event:workflow/run`, or `task:session`, and
 the id arrays identify what caused it. A normal conversation reports
-`involved: false`; the client hides the graph panel and graph inspector tab
-unless `involved` is true.
+`involved: false`. The chat inspector defaults to the **Run** tab and offers
+the **Graph** tab only when `involved` is true; the graph panel/link and the
+chat toolbar's workflow panel are hidden for an uninvolved session, so a normal
+conversation shows no graph or workflow surface.
 
 ### Board intake and project scoping
 
@@ -660,10 +670,19 @@ Unscoped `:root` overrides are rejected; `theme-token-policy.ts`'s
 origin-restricted: it may load from the harness or document origin, a
 root-relative URL, or an origin listed in the comma-separated
 `HARNESS_PLUGIN_STYLESHEET_ORIGINS` global, and any other `http(s)` origin is
-blocked. Once a same-origin sheet loads, `ThemeService` re-runs
-`validateThemeCss` on its rules and detaches the link if it finds an unscoped
-`:root` or a non-allowlisted `--dsw-alias-*`/`--dsh-*` token. The scaffold
-emits this layout as `theme/<id>.css`. See
+blocked. Same-origin stylesheets are attached as `<link>` elements and, on
+`load`, `ThemeService` re-runs `validateThemeCss` on their readable `cssRules`
+and detaches the link immediately on a violation or unreadable rules
+(fail-closed). A stylesheet whose origin differs from the document origin (for
+example the creator theme served from the API origin under a dev client) is
+never attached as a `<link>` before validation: `ThemeService` fetches the CSS
+once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
+timeout), validates that exact text against the same host-token policy, and
+only then attaches it as a `<style>` element with the same `data-plugin` /
+`data-theme` identity metadata. A fetch failure, non-OK response, timeout, or
+policy violation attaches nothing, so violating CSS is never transiently
+applied and a compliant creator theme loads without a cross-origin `cssRules`
+console error. The scaffold emits this layout as `theme/<id>.css`. See
 [`workdocs/plugin-development.md`](./workdocs/plugin-development.md#theming-data--css).
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.plugin` manifest:

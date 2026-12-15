@@ -68,13 +68,18 @@ test.describe("dummy plugin acceptance (real backend + built client)", () => {
     });
   });
 
-  test("Click me calls the real route and renders the reply", async ({
+  test("Click me calls the real route and renders the reply on /plugin-demo", async ({
     page,
   }) => {
     await pointClientAtApi(page);
-    await page.goto("/plugins", { waitUntil: "domcontentloaded" });
+    await page.goto("/plugin-demo", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".harness-plugin-demo")).toBeVisible();
 
-    const panel = page.locator('[data-contribution-id="dummy.ping"]');
+    const panel = page
+      .locator(
+        '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+      )
+      .first();
     await expect(panel).toBeVisible();
 
     const button = panel.getByRole("button", { name: "Click me" });
@@ -96,5 +101,51 @@ test.describe("dummy plugin acceptance (real backend + built client)", () => {
       path: resolve(SCREENSHOT_DIR, "dummy-plugin-page.png"),
       fullPage: true,
     });
+  });
+
+  test("the dummy dock panel is absent from the global shell routes", async ({
+    page,
+  }) => {
+    await pointClientAtApi(page);
+
+    for (const path of ["/chat", "/settings", "/plugins"]) {
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/plugins/ui-contributions") &&
+            response.ok(),
+        ),
+        page.goto(path, { waitUntil: "domcontentloaded" }),
+      ]);
+      await page.waitForSelector(".harness-shell", { timeout: 30_000 });
+      await expect(
+        page.locator('[data-contribution-id="dummy.ping"]'),
+        `dummy.ping must not mount on ${path}`,
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-slot="dock"]'),
+        `no page-level dock outlet on ${path}`,
+      ).toHaveCount(0);
+      await expect(
+        page.locator(".harness-shell__dock"),
+        `global dock surface must stay hidden on ${path}`,
+      ).toBeHidden();
+    }
+
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().includes("/plugins/ui-contributions") &&
+          response.ok(),
+      ),
+      page.goto("/plugin-demo", { waitUntil: "domcontentloaded" }),
+    ]);
+    await expect(page.locator(".harness-plugin-demo")).toBeVisible();
+    await expect(
+      page.locator(
+        '.harness-plugin-demo [data-slot="dock"] [data-contribution-id="dummy.ping"]',
+      ).first(),
+    ).toBeVisible();
+    await expect(page.locator(".harness-shell__dock")).toBeHidden();
   });
 });

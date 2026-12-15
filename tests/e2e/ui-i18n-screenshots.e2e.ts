@@ -21,7 +21,13 @@
 // `/plugins`, and `/terminal` (`/terminal/:sessionId`); the sidebar language
 // control is part of the shell on every page, not a separate route or popup.
 
-import { test, type Page, type Route, type Request } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Page,
+  type Route,
+  type Request,
+} from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,8 +65,8 @@ const MODEL_LABEL_VALUES: Record<string, string[]> = MODEL_LABEL_KEYS.reduce(
   {} as Record<string, string[]>
 );
 
-// The redesigned sidebar renders the language toggle as a footer button; the
-// inner text lives in its last span (the first span is the "文" glyph).
+// The language toggle lives in always-visible topbar chrome (not the
+// chat-only sidebar); its inner text is in the last span (first is the glyph).
 const LANGUAGE_LABEL_SELECTOR = "#harness-language-toggle > span:last-child";
 
 const THEMES = ["light", "dark"] as const;
@@ -148,10 +154,12 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "settings",
-    description: "Settings -- decorated settings drawer in its ready state",
+    description: "Settings -- standalone settings page in its ready state",
     setup: async (page) => {
       await page.goto("/settings", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector("ngx-decaf-dsw-settings-drawer", { timeout: 30_000 });
+      await page.waitForSelector('[data-testid="settings-page"]', { timeout: 30_000 });
+      // Settings is a real page now, not the retired settings drawer.
+      await expect(page.locator("ngx-decaf-dsw-settings-drawer")).toHaveCount(0);
       await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
       await page.waitForTimeout(400);
     },
