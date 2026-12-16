@@ -79,7 +79,7 @@
     "patch-env:dev": "ENV_CONTEXT=dev node bin/patch-env.mjs",
     "patch-env:prod": "ENV_CONTEXT=prod node bin/patch-env.mjs",
     "prestart": "npm run check:deps && npm run patch-env:local",
-    "init": "npm install && npm run build:plugins && npm run build",
+    "init": "npm install && npm run build:plugins && npm run build && npm run env:init",
     "start": "concurrently -k -n api,web \"HARNESS__CORS__ORIGINS=${HARNESS__CORS__ORIGINS:-http://127.0.0.1:4210,http://localhost:4210} node --env-file-if-exists=.env.local bin/harness.cjs web\" \"cd frontend && ng serve\"",
     "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",
     "mmpm": "node ./bin/mmpm.cjs",

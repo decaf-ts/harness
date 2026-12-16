@@ -3,7 +3,7 @@
  * own root env files and `frontend/src/environments/environment.ts` are never
  * touched.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -39,6 +39,7 @@ interface PatchEnvOptions {
   envFile?: Record<string, string>;
   contextName?: string;
   contextFile?: Record<string, string>;
+  omitContextFile?: boolean;
   mutateTemplate?: (template: string) => string;
 }
 
@@ -52,6 +53,7 @@ function prepareProject({
   envFile = {},
   contextName,
   contextFile = {},
+  omitContextFile = false,
   mutateTemplate,
 }: PatchEnvOptions): string {
   const dir = mkdtempSync(join(tmpdir(), "patch-env-test-"));
@@ -65,10 +67,9 @@ function prepareProject({
     "utf8",
   );
   writeEnvFile(join(dir, ".env"), envFile);
-  writeEnvFile(
-    join(dir, `.env.${contextName ?? "local"}`),
-    contextFile,
-  );
+  if (!omitContextFile) {
+    writeEnvFile(join(dir, `.env.${contextName ?? "local"}`), contextFile);
+  }
   return dir;
 }
 
@@ -170,5 +171,25 @@ describe("patch-env.mjs", () => {
     expect(failure?.status).toBe(1);
     expect(String(failure?.stderr)).toContain("${APP_NAME}");
     expect(existsSync(join(dir, OUTPUT_RELATIVE))).toBe(false);
+  });
+
+  it("falls back to the template defaults when the context file is missing", () => {
+    const dir = prepareProject({ envFile: {}, omitContextFile: true });
+    const childEnv: NodeJS.ProcessEnv = { ...process.env };
+    delete childEnv.ENV_CONTEXT;
+
+    const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+      cwd: dir,
+      env: childEnv,
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(".env.local");
+    expect(result.stderr).toContain("template defaults");
+    const output = readFileSync(join(dir, OUTPUT_RELATIVE), "utf8");
+    expect(output).toContain("app: 'Decaf Harness'");
+    expect(output).toContain("env: 'local'");
+    expect(output).not.toMatch(/\$\{[A-Z0-9_]+\}/);
   });
 });

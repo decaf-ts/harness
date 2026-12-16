@@ -3,11 +3,12 @@
  * Generate `frontend/src/environments/environment.ts` from the root template.
  *
  * Reads the root `.env.template` defaults, overlays the optional root `.env`
- * and the required root `.env.<context>` file (context from `ENV_CONTEXT`,
- * `local` when unset), substitutes every `${KEY}` placeholder in the source
- * body below, and writes the tracked generated file. Unresolved placeholders
- * are reported and no file is written. Paths resolve from the current working
- * directory, so the npm scripts run from the package root.
+ * and the root `.env.<context>` file (context from `ENV_CONTEXT`, `local` when
+ * unset; absent, the template defaults are used with a warning so `npm run
+ * build` works on a fresh checkout), substitutes every `${KEY}` placeholder in
+ * the source body below, and writes the tracked generated file. Unresolved
+ * placeholders are reported and no file is written. Paths resolve from the
+ * current working directory, so the npm scripts run from the package root.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -117,10 +118,10 @@ function main() {
   for (const [index, envPath] of envPaths.entries()) {
     if (!existsSync(envPath)) {
       if (index === 0) continue;
-      console.error(
-        `Env file not found: ${envPath} (run \`npm run env:init -- --context ${context}\`)`,
+      console.warn(
+        `Env file not found: ${envPath}; using the template defaults (run \`npm run env:init -- --context ${context}\` to customize)`,
       );
-      process.exit(1);
+      continue;
     }
     Object.assign(values, parseEnvFile(readFileSync(envPath, "utf8")));
   }
