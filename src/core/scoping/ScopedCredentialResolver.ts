@@ -77,7 +77,6 @@ export interface SecretReferenceSource {
  * @category Scoping
  * @example
  * ```typescript
- * import { EnvironmentSecretStore } from "@decaf-ts/harness";
  *
  * const store = new EnvironmentSecretStore({ OPENAI_API_KEY: "sk-test" });
  * const value = await store.retrieve("OPENAI_API_KEY");
@@ -190,10 +189,6 @@ function credentialToken(name: string): string {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import {
- *   ScopedCredentialResolver,
- *   EnvironmentSecretStore,
- * } from "@decaf-ts/harness";
  *
  * const resolver = new ScopedCredentialResolver(
  *   Service.get("harness-effective-bindings"),
@@ -405,10 +400,6 @@ function isUnknownScope(error: unknown): boolean {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import {
- *   environmentPerRequestScopedCredentialResolver,
- *   environmentScopedCredentialResolver,
- * } from "@decaf-ts/harness";
  *
  * const effective = Service.get("harness-effective-bindings");
  * const resolver = environmentPerRequestScopedCredentialResolver(

@@ -1,6 +1,6 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import type { SubagentService } from "../../subagent/SubagentService";
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 import type { TeamRunner } from "../../team/TeamRunner";
 import type { TeamTaskService } from "../../team/TeamTaskService";
 import type {

@@ -7,7 +7,7 @@ import {
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
 import { LlmCredentialError } from "../../../../src/core/credentials";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import { EventBus } from "../../../../src/core/events/EventBus";
 
 const PROVIDER = "deepseek";

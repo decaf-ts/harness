@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { EventBus } from "../../../src/core/events/EventBus";
-import { HarnessError } from "../../../src/core/errors";
-import type { LlmProviderContribution } from "../../../src/core/llm/decorators";
+import { HarnessError } from "../../../src/shared/errors";
+import type { LlmProviderContribution } from "../../../src/shared/llm/decorators";
 import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
 import { createPluginContext } from "../../../src/plugins/contributions/context";
 import type { BundleContext } from "../../../src/plugins/types";

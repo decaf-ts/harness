@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
 import {
   sessionEventTypes,
   type SessionEvent,
-} from "../session/models";
+} from "../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
 import { computeCost, priceKey } from "../ai/pricing";
 import type {

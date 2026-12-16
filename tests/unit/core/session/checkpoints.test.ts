@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { EventBus } from "../../../../src/core/events/EventBus";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import {
   SESSION_CHECKPOINT_EVENT,
@@ -17,7 +17,7 @@ import {
 import {
   SessionEventTypeRegistry,
   type SessionEvent,
-} from "../../../../src/core/session/models";
+} from "../../../../src/shared/session/models";
 import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
 import {
   ProbeTool,

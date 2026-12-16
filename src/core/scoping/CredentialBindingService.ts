@@ -41,7 +41,6 @@ import {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { CredentialBindingService } from "@decaf-ts/harness";
  *
  * const credentials = Service.get<CredentialBindingService>(
  *   "harness-credential-bindings"

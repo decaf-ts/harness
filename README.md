@@ -35,9 +35,10 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 | Layer | Location | Responsibility |
 |:--|:--|:--|
-| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session models and append-only log, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/core/ai` and `src/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/core/studio` and `src/core/workflow` |
+| Shared contracts | `src/shared` | Pure TypeScript shared by every layer: harness `BaseError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and the `@llmProvider` decoration surface. No `node:*`, Nest or Angular imports. Published at `@decaf-ts/harness/shared`; the package root re-exports it plus the plugin context types |
+| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, harness registry, session log and state/projection folds (models in `src/shared`), LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry; the harness-owned AI plane (provider descriptors, pricing, global→agent→block routing/fallback, and the cost ledger) lives in `src/core/ai` and `src/core/cost`; the Studio agent-profile plane and the native typed-block workflow engine live in `src/core/studio` and `src/core/workflow` |
 | Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, and plugin/profile/patch composition |
-| Client | `src/client` | `for-angular` standalone application: app shell, first-open provider gate, chat/settings/plugins pages, workspace explorer and in-harness file previews, `AgentChatTransport` implementation, and theme tokens |
+| Client | `frontend/` | `for-angular` standalone application (Angular CLI project outside the library source): app shell, first-open provider gate, chat/settings/plugins pages, workspace explorer and in-harness file previews, `AgentChatTransport` implementation, and theme tokens |
 | Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Plugin manifest types, bundle loader, and the built-in bundles/profiles; the six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`, `memory`, `modlens`), the standalone backend-only `office` plugin, the two Studio surface plugins (`studio.agents`, `studio.workflows`), and the single merged `creator` plugin — its five first-party skills, theme, and optional creator console (request → plan → sandbox preview → approve → apply/rollback) — are npm-workspace packages under `plugins/*`. The generic authoring SDK is `@decaf-ts/integrations/plugins/sdk` with the `create-decaf-plugin` scaffolder at `@decaf-ts/integrations/plugins/cli`; `harness-plugin-sdk` is a thin harness adapter that also owns the canonical `./skills` `BundledSkillProvider` |
 
 ## Design principles
@@ -102,10 +103,10 @@ npm run build        # library build (development) -> lib/ (ESM + CJS + types)
 npm run build:prod   # library build (production)
 ```
 
-The Angular client is built separately with the Angular CLI from `src/client` (the CLI resolves from the sibling `for-angular` install, `../../../for-angular/node_modules/.bin/ng`):
+The Angular client is built separately with the Angular CLI from `frontend` (the CLI resolves from the sibling `for-angular` install, `../../../for-angular/node_modules/.bin/ng`):
 
 ```bash
-cd src/client
+cd frontend
 ../../../for-angular/node_modules/.bin/ng serve   # dev server on http://127.0.0.1:4210
 ../../../for-angular/node_modules/.bin/ng build   # static bundle -> dist/client/browser
 ```
@@ -117,7 +118,7 @@ cd src/client
 | `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
 | `build:plugins` | Build every first-party plugin npm-workspace package into its `lib/` build (ESM entry `lib/esm/index.js`): the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`), the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), `@decaf-ts/harness-creator`, `@decaf-ts/harness-dummy`, the board/projects/workspaces plugins (`@decaf-ts/harness-board`, `@decaf-ts/harness-board-jira`, `@decaf-ts/harness-board-github`, `@decaf-ts/harness-projects`, `@decaf-ts/harness-workspaces`), the AI screens (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`, `@decaf-ts/harness-cost`), and the attention/extension plugins (`@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, `@decaf-ts/harness-audit`); required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
-| `test:unit` | Jest over `tests/unit` |
+| `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `frontend/src/` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
@@ -136,7 +137,7 @@ cd src/client
 
 ## Configuration
 
-The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/server/env.ts`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in defaults.
+The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in defaults.
 
 ### `harness` group
 
@@ -541,7 +542,14 @@ sequenceDiagram
 
 ## Running the client
 
-The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `src/client/index.html`). If the server runs with `HARNESS__AUTH__TOKEN`, the embedding page or build must define `globalThis.HARNESS_API_TOKEN` with the same value — the client sends it as `Authorization: Bearer` on its event-stream requests and always passes the session's `sessionId`.
+The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `frontend/src/index.html`). If the server runs with `HARNESS__AUTH__TOKEN`, the embedding page or build must define `globalThis.HARNESS_API_TOKEN` with the same value — the client sends it as `Authorization: Bearer` on its event-stream requests and always passes the session's `sessionId`.
+
+The frontend imports only `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui` and
+`@decaf-ts/harness-plugin-sdk` from the harness; `npm run lint` enforces that
+boundary plus the one `no-restricted-imports` block per `src/` folder
+(`src/shared` -> external only; `src/core` -> shared; `src/plugins` -> core;
+`src/server` -> plugins/core; `src/sdk` -> server/plugins/core; `src/acp` ->
+sdk/shared; `src/cli` -> server/sdk/acp/shared).
 
 Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
 
@@ -581,11 +589,11 @@ To run the processes separately:
 HARNESS__CORS__ORIGINS=http://127.0.0.1:4210 node bin/harness.cjs web
 
 # terminal 2 — client dev server
-cd src/client
+cd frontend
 ../../../for-angular/node_modules/.bin/ng serve
 ```
 
-Production bundle: `cd src/client && ../../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
+Production bundle: `cd frontend && ../../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
 
 `workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SessionEvent } from "../../../../src/core/session/models";
+import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   TURN_INTERRUPTED_EVENT,
   TurnTrackingService,

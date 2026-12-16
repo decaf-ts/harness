@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { SessionEvent } from "../../../../src/core/session/models";
+import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   DEFAULT_CONTEXT_WINDOW,
   SessionProjectionFold,
@@ -7,7 +7,7 @@ import {
   projectSessionEvents,
   resolveContextWindow,
   type TokenMeterRequestHeader,
-} from "../../../../src/core/session/projections";
+} from "../../../../src/shared/session/projections";
 
 const SESSION_ID = "projection-session";
 

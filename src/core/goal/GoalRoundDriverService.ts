@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import type {
   AgentLoopService,
   AgentTurnOptions,

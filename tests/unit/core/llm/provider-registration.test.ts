@@ -8,11 +8,11 @@ import {
   type LlmServiceConfig,
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import type {
   LlmProviderContribution,
   LlmProviderServiceConstructor,
-} from "../../../../src/core/llm/decorators";
+} from "../../../../src/shared/llm/decorators";
 
 const CONTRIBUTED_ID = "fixture-contributed";
 

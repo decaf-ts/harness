@@ -18,7 +18,7 @@ import {
   type SandboxPolicyResolver,
 } from "../../../../src/core/tools/SandboxPolicy";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { removeDir, tempDir } from "./support";
 

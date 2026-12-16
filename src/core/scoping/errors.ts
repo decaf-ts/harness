@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Stable failure codes for the resource-scoping engine.
@@ -42,7 +42,6 @@ const STATUS: Record<ScopeErrorCode, number> = {
  * @category Scoping
  * @example
  * ```typescript
- * import { ScopeError } from "@decaf-ts/harness";
  *
  * try {
  *   throw new ScopeError("BINDING_NOT_FOUND", "No binding for OPENAI_API_KEY");

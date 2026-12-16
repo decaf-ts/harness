@@ -67,7 +67,7 @@ import { Logging } from "@decaf-ts/logging";
 import { AgentLoopService } from "../core/agent/AgentLoopService";
 import { Context } from "@decaf-ts/core";
 import { EventBus } from "../core/events/EventBus";
-import { HarnessError, asHarnessError } from "../core/errors";
+import { HarnessError, asHarnessError } from "../shared/errors";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
 import {
@@ -136,7 +136,7 @@ import {
   harnessHomePath,
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
-} from "./env";
+} from "../core/config";
 
 /**
  * @description Optional bootstrap overrides

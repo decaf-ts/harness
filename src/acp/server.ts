@@ -4,13 +4,13 @@ import { isAbsolute } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { format } from "node:util";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
-import { withHarnessContext } from "../core/context";
-import { asHarnessError, HarnessError } from "../core/errors";
-import type { LlmStreamChunk } from "../core/llm/LlmService";
+import { asHarnessError, HarnessError } from "../shared/errors";
 import {
   bootHarnessSdkRuntime,
+  withHarnessContext,
   type HarnessSdkRuntime,
   type HarnessSdkRuntimeOptions,
+  type LlmStreamChunk,
 } from "../sdk/server";
 import { JsonRpcError, JsonRpcLineTransport } from "../sdk/protocol";
 import {

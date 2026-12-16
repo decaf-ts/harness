@@ -5,8 +5,8 @@ import {
   llmProvider,
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
-} from "../../../../src/core/llm/decorators";
-import { LlmServiceError } from "../../../../src/core/errors";
+} from "../../../../src/shared/llm/decorators";
+import { LlmServiceError } from "../../../../src/shared/errors";
 
 class UndecoratedProvider {}
 

@@ -15,7 +15,7 @@ import { Service } from "@decaf-ts/for-nest";
 import { Service as CoreService } from "@decaf-ts/core";
 import { Observable, from, merge, of } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import type { EventBus } from "../../core/events/EventBus";
 import type { ProjectService } from "../../core/project/ProjectService";
 import {

@@ -10,7 +10,7 @@ import {
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { DecafRequestContext, contextualizeRequestContext } from "@decaf-ts/for-nest";
 import { Logging } from "@decaf-ts/logging";
-import { HarnessError } from "../core/errors";
+import { HarnessError } from "../shared/errors";
 
 /**
  * @description Raw Node/Express response handler used by a runtime plugin route.

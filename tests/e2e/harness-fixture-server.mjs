@@ -545,7 +545,7 @@ const server = createServer(async (request, response) => {
 });
 
 if (!existsSync(join(ROOT, "index.html"))) {
-  console.error(`Client build not found at ${ROOT}. Build src/client first.`);
+  console.error(`Client build not found at ${ROOT}. Build frontend first.`);
   process.exit(1);
 }
 

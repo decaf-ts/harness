@@ -19,7 +19,7 @@ import {
   INTERACTION_LIVE_CHANNEL,
   interactionEventType,
 } from "../events/interaction-events";
-import { asHarnessError } from "../errors";
+import { asHarnessError } from "../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { ToolApprovalRequest } from "../tools/pipeline";
 import {

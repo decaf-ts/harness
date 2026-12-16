@@ -7,7 +7,7 @@ import {
 } from "../../../src/core/registry/HarnessRegistry";
 import { EventBus } from "../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import { nextTick } from "./helpers";
 
 describe("HarnessRegistry", () => {

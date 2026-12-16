@@ -1,4 +1,4 @@
-import { HarnessError } from "../core/errors";
+import { HarnessError } from "../shared/errors";
 
 export class CliError extends HarnessError {
   constructor(

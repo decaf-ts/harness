@@ -1,5 +1,5 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { asHarnessError, HarnessError } from "../../errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import type { CompactionService } from "../../session/CompactionService";
 import { SessionLogService } from "../../session/SessionLogService";
 import {

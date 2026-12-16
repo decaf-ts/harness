@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { access, readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { BundledSkillProvider } from "../../../src/core/skills/BundledSkillProvider";
+import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk/skills";
 import { SKILL_NAME_PATTERN } from "../../../src/core/skills/SkillRegistryService";
 
 const skillsRoot = join(

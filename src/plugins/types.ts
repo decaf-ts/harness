@@ -12,7 +12,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { EventBus } from "../core/events/EventBus";
-import type { LlmProviderContribution } from "../core/llm/decorators";
+import type { LlmProviderContribution } from "../shared/llm/decorators";
 import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService";

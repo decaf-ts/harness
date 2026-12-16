@@ -40,7 +40,6 @@ import {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { IntegrationBindingService } from "@decaf-ts/harness";
  *
  * const integrations = Service.get<IntegrationBindingService>(
  *   "harness-integration-bindings"

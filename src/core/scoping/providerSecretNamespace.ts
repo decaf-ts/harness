@@ -37,7 +37,6 @@ export function isReservedProviderSecretName(name: string): boolean {
  * @memberOf module:harness
  * @example
  * ```typescript
- * import { providerSecretName } from "@decaf-ts/harness";
  *
  * providerSecretName("pdm.ai");
  * // "HARNESS_PROVIDER_70646D2E6169_API_KEY"

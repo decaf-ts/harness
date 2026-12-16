@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import type { SessionEvent } from "../../core/session/models";
+import type { SessionEvent } from "../../server";
 import {
   extractMessageText,
   formatTable,

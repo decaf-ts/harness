@@ -385,7 +385,7 @@ describe("harness server integration: boot, sessions, settings, skills, plugins,
     async () => {
       const report = newReport();
       const { PluginLoadError } = await import(
-        "../../../src/core/errors"
+        "../../../src/shared/errors"
       );
       const plugins = await request<Array<Record<string, any>>>(
         `${baseUrl}/plugins`

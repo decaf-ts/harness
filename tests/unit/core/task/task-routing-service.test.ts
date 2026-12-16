@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import {
   TaskNotFoundError,
   TaskRouteReferenceError,

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { HarnessError, PluginLoadError } from "../../../src/core/errors";
+import { HarnessError, PluginLoadError } from "../../../src/shared/errors";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";

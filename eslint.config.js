@@ -3,6 +3,33 @@ import pluginJs from "@eslint/js";
 import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier";
 
+/**
+ * Build the native `no-restricted-imports` block for one source folder.
+ *
+ * @param {string} files - the folder glob the block applies to.
+ * @param {Array} patterns - rule patterns: `{ group }` for package globs and
+ * `{ regex }` for import-specifier regular expressions.
+ * @param {string} message - the boundary explanation shown on a violation.
+ * @returns {object} an ESLint flat-config block.
+ */
+function boundaryBlock(files, patterns, message) {
+  return {
+    files: [files],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: patterns.map((pattern) => ({
+            ...pattern,
+            caseSensitive: true,
+            message,
+          })),
+        },
+      ],
+    },
+  };
+}
+
 export default [
   { files: ["**/*.{js,mjs,cjs,ts}"] },
   {
@@ -12,6 +39,8 @@ export default [
       "dist",
       "**/dist",
       "docs",
+      "**/.angular",
+      "**/.angular/**",
       "upstream",
       "gulpfile.js",
       "workdocs",
@@ -69,4 +98,68 @@ export default [
       "@typescript-eslint/no-require-imports": "off",
     },
   },
+  // One boundary block per source folder. `src/shared` is the leaf and stays
+  // free of Node, Nest, Angular and any relative path that leaves it; each
+  // other folder may import only the layers below it.
+  boundaryBlock(
+    "src/shared/*.ts",
+    [
+      { regex: "^(node:|@nestjs/|@angular/)" },
+      { regex: "^\\.\\./" },
+    ],
+    "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
+  ),
+  {
+    ...boundaryBlock(
+      "src/shared/**/*.ts",
+      [
+        { regex: "^(node:|@nestjs/|@angular/)" },
+        { regex: "^(?:\\.\\./){2,}" },
+      ],
+      "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
+    ),
+    // The top-level block above is stricter; keep it from being overridden.
+    ignores: ["src/shared/*.ts"],
+  },
+  boundaryBlock(
+    "src/core/**/*.ts",
+    [
+      { regex: "^(?:\\.\\./)+(?:server|plugins|sdk|acp|cli|bin)/" },
+      { group: ["@decaf-ts/harness-*"] },
+    ],
+    "src/core may import only src/shared and external packages"
+  ),
+  boundaryBlock(
+    "src/plugins/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:server|sdk|acp|cli)/" }],
+    "src/plugins may import src/core and src/shared, not src/server, src/sdk, src/acp or src/cli"
+  ),
+  boundaryBlock(
+    "src/server/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:sdk|acp|cli)/" }],
+    "src/server may import src/plugins, src/core and src/shared, not src/sdk, src/acp or src/cli"
+  ),
+  boundaryBlock(
+    "src/sdk/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:acp|cli)/" }],
+    "src/sdk may import src/server, src/plugins, src/core and src/shared, not src/acp or src/cli"
+  ),
+  boundaryBlock(
+    "src/acp/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:core|server|plugins)/" }],
+    "src/acp may import only src/sdk and src/shared"
+  ),
+  boundaryBlock(
+    "src/cli/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:core|plugins)/" }],
+    "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
+  ),
+  boundaryBlock(
+    "frontend/src/**/*.ts",
+    [
+      { regex: "^(?:\\.\\./)+src/(?:core|plugins|server|sdk|acp|cli)/" },
+      { group: ["@decaf-ts/harness-*/backend"] },
+    ],
+    "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
+  ),
 ];

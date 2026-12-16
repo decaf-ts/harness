@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { cliServices, executeRun, withCliRuntime } from "../../../src/cli";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 
 jest.setTimeout(120000);
 

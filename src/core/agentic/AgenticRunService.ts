@@ -28,12 +28,12 @@ import {
   EventBus,
   SESSION_EVENT_CHANNEL,
 } from "../events/EventBus";
-import { HarnessError, SessionNotFoundError } from "../errors";
+import { HarnessError, SessionNotFoundError } from "../../shared/errors";
 import type { LlmSelector } from "../llm/LlmSelector";
 import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmChunkHandler } from "../llm/LlmService";
 import type { SessionLogService } from "../session/SessionLogService";
-import type { SessionEvent } from "../session/models";
+import type { SessionEvent } from "../../shared/session/models";
 import {
   SUBAGENT_CHILD_EVENT_TYPE,
   SUBAGENT_DESCRIPTOR_EVENT_TYPE,

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
 import type { LlmStreamChunk } from "../../../../src/core/llm/LlmService";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 
 describe("MockLlmService (real implementation, no stubs)", () => {

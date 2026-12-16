@@ -21,7 +21,7 @@ function dateColumnsForModel<M extends Model>(
   for (const property of Model.getAttributes(clazz)) {
     const designTypes = (Metadata as any).getPropDesignTypes?.(clazz, property);
     if (designTypes?.designType !== Date) continue;
-    let column = property as string;
+    let column: string;
     try {
       column = Model.columnName(clazz, property as keyof M);
     } catch {

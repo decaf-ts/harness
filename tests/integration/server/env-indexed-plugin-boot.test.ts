@@ -82,7 +82,7 @@ describe("harness server integration: indexed-form env plugin boot (SAA-1848 PoC
     "STEP 1 - PLUGINS__ROOTS__0 plus PLUGINS__ENABLED__0 discover and activate the fixture plugin without constructor options",
     async () => {
       const report = newReport();
-      const { env, envStringArray } = await import("../../../src/server/env");
+      const { env, envStringArray } = await import("../../../src/core/config");
 
       const envRoots = envStringArray(env.plugins.roots);
       const envEnabled = envStringArray(env.plugins.enabled);
@@ -141,7 +141,7 @@ describe("harness server integration: indexed-form env plugin boot (SAA-1848 PoC
     "STEP 2 - HARNESS__CORS__ORIGINS__0 feeds the live CORS allowlist",
     async () => {
       const report = newReport();
-      const { env, envStringArray } = await import("../../../src/server/env");
+      const { env, envStringArray } = await import("../../../src/core/config");
 
       const origins = envStringArray(env.harness.cors.origins);
       report.assertToEqual(

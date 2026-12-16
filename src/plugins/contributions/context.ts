@@ -17,7 +17,7 @@ import type { EventBus } from "../../core/events/EventBus";
 import {
   collectLlmProviderContributions,
   type LlmProviderContribution,
-} from "../../core/llm/decorators";
+} from "../../shared/llm/decorators";
 import { AI_CONTRIBUTION_KINDS } from "../../core/ai/models";
 import type {
   HarnessCapability,
@@ -29,7 +29,7 @@ import type {
   ContributionRegistry,
   PluginSurfaceEntry,
 } from "./ContributionRegistry";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Bundle context enriched with the plugin contribution surface

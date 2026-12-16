@@ -21,14 +21,14 @@ import {
 import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
 import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
-import { HarnessError, LlmServiceError } from "../errors";
+import { HarnessError, LlmServiceError } from "../../shared/errors";
 import { containsCredentialReference } from "../credentials";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
   type LlmProviderDescriptor,
   type LlmProviderServiceConstructor,
-} from "./decorators";
+} from "../../shared/llm/decorators";
 
 interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;

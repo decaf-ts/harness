@@ -5,7 +5,7 @@
 // (`playwright.i18n.config.ts`). Covers the real computed layout at the
 // responsive breakpoint, the `aria-current` active-route contract, and the
 // bottom-bar theme/language toggles. The matching source pins live in
-// `tests/unit/client/shell/app-shell-template-contract.test.ts`.
+// `frontend/src/app/shell/app-shell-template-contract.spec.ts`.
 
 import { test, expect, type Page } from "@playwright/test";
 import { mockHarnessApi } from "./harness-api-mock";

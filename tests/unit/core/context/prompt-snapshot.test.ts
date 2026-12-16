@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { byteLength } from "../../../../src/core/context/index";
 import {
   assertPromptSnapshot,

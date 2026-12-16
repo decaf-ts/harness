@@ -126,10 +126,17 @@ src/
     prompt/    system prompt and tool-schema assembly
     agent/     Agent model + turn/step loop
     skills/    skill registry and filesystem provider
-    errors.ts  harness BaseError hierarchy
+  shared/      pure contracts shared by core, server, plugins and frontend:
+               HarnessError hierarchy, Session/SessionEvent models,
+               event-type registry, token/stats projections, @llmProvider
+               decoration; no node:*, @nestjs/* or @angular/*
   plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-  server/      for-nest module, controllers, SSE bridge, env, bootstrap
-  client/      for-angular app shell, transport, theme tokens
+  server/      for-nest module, controllers, SSE bridge, bootstrap
+  acp/         ACP JSON-RPC server/client over the SDK runtime
+  sdk/         SDK JSON-RPC protocol, server runtime and client
+  cli/         `harness` command line (`bin.ts` is the executable entry)
+frontend/      for-angular app (Angular CLI project at the repo root):
+               src/app shell, pages, transport, runtime, plugin contribution plane
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   terminal/    dsh-tui capability port: user questions, approvals, web surface
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
@@ -147,7 +154,7 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 
 - Persistence calls go through the decaf `ModelService`/`Repository` stack; no
   direct adapter access outside the persistence owner.
-- All failures are `BaseError` subclasses from `src/core/errors.ts`; never throw
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`; never throw
   raw `Error` and never `console.*`.
 - Durable session events are append-only: the log never updates or deletes an
   event row. Live notifications ride the EventBus; the server republishes
@@ -157,7 +164,30 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `session/event` dispatch; see `src/core/session/stateMap.ts`,
   `projectionRegistry.ts`, and `sessionData.ts`, and the invariants in
   `src/core/AGENTS.md`.
-- Test tree is `tests/unit` / `tests/integration` with `.test.ts` suffixes.
+- Test tree: `tests/unit` / `tests/integration` for TypeScript suites with
+  `.test.ts` suffixes; Angular unit specs are `*.spec.ts` beside the tested file
+  under `frontend/src/`, frontend integration tests live in
+  `tests/integration/frontend/`.
+
+## Module boundaries
+
+`npm run lint` enforces one `no-restricted-imports` block per folder
+(`eslint.config.js`, covered by `tests/unit/structure/import-boundaries.test.ts`):
+
+| Folder | May import |
+|:--|:--|
+| `src/shared/` | external packages only — no `node:*`, `@nestjs/*`, `@angular/*`, no relative path leaving the folder |
+| `src/core/` | `src/shared`, external packages (no other `src/` folder, no `@decaf-ts/harness-*`) |
+| `src/plugins/` | `src/core`, `src/shared` |
+| `src/server/` | `src/plugins`, `src/core`, `src/shared` |
+| `src/sdk/` | `src/server`, `src/plugins`, `src/core`, `src/shared` |
+| `src/acp/` | `src/sdk`, `src/shared` |
+| `src/cli/` | `src/server`, `src/sdk`, `src/acp`, `src/shared` |
+| `frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
+
+The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
+plus the plugin context types; the public shared subpath is
+`@decaf-ts/harness/shared`.
 
 ## Commands
 
@@ -174,4 +204,4 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with
-  `cd src/client && npx tsc -p tsconfig.app.json --noEmit`.
+  `cd frontend && npx tsc -p tsconfig.app.json --noEmit`.

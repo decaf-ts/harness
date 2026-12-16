@@ -1,0 +1,14 @@
+/**
+ * @module shared
+ * @description Framework-free contracts shared by the harness runtime, the
+ * for-nest server, plugin packages, and the Angular frontend
+ * @summary Pure TypeScript only: no `node:*`, no `@nestjs/*`, no `@angular/*`.
+ * The harness root and the `@decaf-ts/harness/shared` subpath re-export this
+ * module, so the frontend and plugins consume the same error hierarchy, session
+ * models, token/statistics projections, and LLM provider decoration surface
+ * without importing the Node runtime.
+ */
+export * from "./errors";
+export * from "./session/models";
+export * from "./session/projections";
+export * from "./llm/decorators";

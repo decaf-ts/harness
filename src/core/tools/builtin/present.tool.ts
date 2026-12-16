@@ -1,5 +1,5 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 import type { DeliverableService } from "../../deliverables/DeliverableService";
 import type { DeliverableKind } from "../../deliverables/types";
 import {

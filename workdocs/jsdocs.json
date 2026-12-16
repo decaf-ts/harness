@@ -32,7 +32,7 @@
       "./plugins/extensions-marketplace/src"
     ],
     "exclude": [
-      "./src/bin/cli.ts",
+      "./src/cli/bin.ts",
       "./src/server/bootstrap.ts"
     ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"

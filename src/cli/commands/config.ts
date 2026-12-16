@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { env, envStringArray } from "../../server/env";
+import { env, envStringArray } from "../../server";
 import { CliError } from "../errors";
 import { printJson, redact, writeOut } from "../output";
 

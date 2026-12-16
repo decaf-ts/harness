@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import { SESSION_EVENT_CHANNEL } from "../../../src/core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../../src/plugins/contributions/ContributionRegistry";
 import {

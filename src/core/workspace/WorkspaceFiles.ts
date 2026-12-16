@@ -3,7 +3,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   FileSystemService,
 } from "../tools/FileSystemService";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { withHarnessContext } from "../context";
 import type { WorkspaceRegistry } from "./WorkspaceRegistry";
 import type {

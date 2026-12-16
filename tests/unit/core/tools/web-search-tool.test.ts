@@ -14,7 +14,7 @@ import type {
   WebServiceLike,
 } from "../../../../src/core/tools/builtin/web-fetch.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 
 const context: ToolExecutionContext = {
   sessionId: "web-search-unit",

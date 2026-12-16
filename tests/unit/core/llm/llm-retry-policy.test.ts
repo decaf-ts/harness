@@ -9,7 +9,7 @@ import {
   shouldRetry,
   type RetryPolicyConfig,
 } from "../../../../src/core/llm/LlmRetryPolicy";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
 
 describe("resolveRetryPolicy", () => {

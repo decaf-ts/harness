@@ -42,7 +42,6 @@ export type BoardIntakeOptions = BindingScope;
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { BoardService } from "@decaf-ts/harness";
  *
  * const board = Service.get<BoardService>("harness-board");
  * console.log((await board.view()).columns.length);

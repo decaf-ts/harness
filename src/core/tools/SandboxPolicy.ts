@@ -2,9 +2,9 @@ import "reflect-metadata";
 import { isAbsolute } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { SessionLogService } from "../session/SessionLogService";
-import { sessionEventTypes } from "../session/models";
+import { sessionEventTypes } from "../../shared/session/models";
 import type { ToolPostExecutionContext } from "./pipeline";
 
 /**

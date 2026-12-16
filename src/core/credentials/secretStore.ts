@@ -11,7 +11,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import {
   ModelSecretService,
   Secret,

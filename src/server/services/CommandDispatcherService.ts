@@ -4,7 +4,7 @@ import {
   redactDeep,
   redactSecrets,
 } from "@decaf-ts/harness-plugin-sdk";
-import { HarnessError, SessionNotFoundError } from "../../core/errors";
+import { HarnessError, SessionNotFoundError } from "../../shared/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import type { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";

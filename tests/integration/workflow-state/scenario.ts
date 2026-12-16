@@ -52,7 +52,7 @@ import { registerGoalTools } from "../../../src/core/goal/tools";
 import { ScheduleService } from "../../../src/core/schedule/ScheduleService";
 import { WorkspaceRegistry } from "../../../src/core/workspace/WorkspaceRegistry";
 import { WorkspaceFiles } from "../../../src/core/workspace/WorkspaceFiles";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 
 /** Stable id for the scripted scenario; recorded in every transcript. */
 export const WORKFLOW_STATE_PARITY_SCENARIO = "workflow-state-parity-v1";

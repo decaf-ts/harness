@@ -5,7 +5,7 @@ import { Service } from "@decaf-ts/core";
 import type { LlmSelector } from "../../core/llm/LlmSelector";
 import type { LlmRoutingService } from "../../core/ai/routing/LlmRoutingService";
 import type { LlmRoutingPolicy } from "../../core/ai/models";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 
 function llm(): LlmSelector {
   return Service.get<LlmSelector>("harness-llm");

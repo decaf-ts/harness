@@ -16,7 +16,7 @@ import {
   CommandDispatcherService,
   type CommandDispatcherDependencies,
 } from "../../../src/server/services/CommandDispatcherService";
-import { SessionNotFoundError } from "../../../src/core/errors";
+import { SessionNotFoundError } from "../../../src/shared/errors";
 
 interface Contribution {
   kind: string;

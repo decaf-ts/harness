@@ -8,7 +8,7 @@ import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
 import { GlobTool } from "../../../../src/core/tools/builtin/glob.tool";
 import { GrepTool } from "../../../../src/core/tools/builtin/grep.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { RipgrepSearch } from "@decaf-ts/integrations";
 
 interface SearchCaps {

@@ -16,7 +16,7 @@ import {
   SESSION_END_SEED_EVENT,
   findRewindBoundary,
 } from "../../../../src/core/session/fork";
-import { SessionEvent } from "../../../../src/core/session/models";
+import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

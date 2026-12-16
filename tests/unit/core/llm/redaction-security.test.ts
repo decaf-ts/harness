@@ -3,8 +3,8 @@ import {
   collectLlmProviderContributions,
   llmProvider,
   type LlmProviderContribution,
-} from "../../../../src/core/llm/decorators";
-import { LlmServiceError } from "../../../../src/core/errors";
+} from "../../../../src/shared/llm/decorators";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import {
   redactSensitiveText,
   redactUrl,

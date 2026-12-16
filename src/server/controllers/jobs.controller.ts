@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { Service } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import { DEFAULT_SHELL_ENV_ALLOWLIST } from "../../core/tools/builtin/shell.tool";
 import {
   HarnessJobService,

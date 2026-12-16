@@ -10,7 +10,7 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { WorkflowAgentSelection } from "../workflow/executor";
 import type { WorkflowCostSink } from "../workflow/executor";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import {
   AgentProfileNotFoundError,
   AgentProfileValidationError,

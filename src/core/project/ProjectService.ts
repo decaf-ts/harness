@@ -7,7 +7,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { TaskError } from "../task/errors";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import {
@@ -77,7 +77,6 @@ function visibility(value: unknown): ProjectVisibility {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { ProjectService } from "@decaf-ts/harness";
  *
  * const projects = Service.get<ProjectService>("harness-projects");
  * const project = await projects.create({ name: "Decaf", key: "DECAF" });

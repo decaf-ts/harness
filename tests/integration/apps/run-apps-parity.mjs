@@ -15,7 +15,7 @@
  *   - determinism.json         — comparison verdict + sha256
  *   - summary.md               — exact command and counts
  *
- * The combined gate requires the compiled CLI (`lib/cjs/bin/cli.cjs`) and SDK
+ * The combined gate requires the compiled CLI (`lib/cjs/cli/bin.cjs`) and SDK
  * stdio runtime (`lib/cjs/sdk/server.cjs`); run `npm run build` first.
  * `run-apps-parity.mjs` fails with that guidance when they are absent instead
  * of silently skipping a surface.

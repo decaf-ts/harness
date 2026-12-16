@@ -17,7 +17,7 @@ import {
   PERMISSION_PRESET_CHANNEL,
   PERMISSION_PRESET_EVENT,
 } from "../events/interaction-events";
-import { asHarnessError } from "../errors";
+import { asHarnessError } from "../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
 import { SandboxPolicyService } from "../tools/SandboxPolicy";
 import { PermissionPresetError } from "./errors";

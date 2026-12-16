@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
 import { removeDir } from "../core/tools/support";

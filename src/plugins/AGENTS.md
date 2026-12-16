@@ -103,7 +103,7 @@ disposer through `effect(...)`; an unpushed registration leaks on disable.
 - **Event listeners** — `ctx.bus.register(event, mode, handler)`; dispose via
   `ctx.effect`.
 - **Session event types** — `sessionEventTypes.register(definition)` from
-  `src/core/session/models.ts`. The registry is open and advisory: `append`
+  `src/shared/session/models.ts`. The registry is open and advisory: `append`
   accepts any type, and a definition's `messageRole`/`messageField` make the
   type message-producing in `deriveMessages` (see `PARITY.md` §2).
 - **Persisted models + REST** — `ctx.registerModel(Model)`; generated routes
@@ -157,7 +157,7 @@ short contract.
 - **No `@slot` decorator.** A panel targets a host slot through
   `PanelContribution.slot` (`@decaf-ts/ui-decorators/plugin` types). The host
   vocabulary is frozen at `sidebar`, `dock`, `chat-region`, `pages`,
-  `desktop.overlay` (`src/client/app/plugins/slot-vocabulary.ts`); dotted
+  `desktop.overlay` (`frontend/src/app/plugins/slot-vocabulary.ts`); dotted
   targets resolve to the root outlet, and only `sidebar`/`dock`/the overlay are
   mounted by the shell.
 - **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/

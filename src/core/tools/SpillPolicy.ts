@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
 import {
   CHARS_PER_TOKEN,
   estimateContent,
-} from "../session/projections";
-import type { SessionEvent } from "../session/models";
+} from "../../shared/session/projections";
+import type { SessionEvent } from "../../shared/session/models";
 import type { ToolPostExecutionContext } from "./pipeline";
 import type { ToolResult } from "./Tool";
 import { SpillStore, type SpillKind, type SpillRef } from "./SpillStore";

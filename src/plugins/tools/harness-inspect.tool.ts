@@ -5,7 +5,7 @@ import {
   HARNESS_CAPABILITIES,
   HARNESS_CAPABILITY_INJECTABLE_KEYS,
 } from "../../core/registry/HarnessRegistry";
-import { sessionEventTypes } from "../../core/session/models";
+import { sessionEventTypes } from "../../shared/session/models";
 import { SystemPromptService } from "../../core/prompt/SystemPromptService";
 import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {
@@ -15,7 +15,7 @@ import {
   type ToolOutput,
 } from "../../core/tools/Tool";
 import { ToolRegistry } from "../../core/tools/ToolRegistry";
-import { env } from "../../server/env";
+import { env } from "../../core/config";
 import type { PluginLoaderService } from "../PluginLoaderService";
 import type { PluginStatus } from "../types";
 

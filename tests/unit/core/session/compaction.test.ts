@@ -17,14 +17,14 @@ import {
 import {
   LlmServiceError,
   HarnessError,
-} from "../../../../src/core/errors";
+} from "../../../../src/shared/errors";
 import type {
   LlmRequest,
   LlmResponse,
   LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
-import type { SessionEvent } from "../../../../src/core/session/models";
-import { sessionEventTypes } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
+import { sessionEventTypes } from "../../../../src/shared/session/models";
 
 const SESSION_MODEL = "mock-model";
 

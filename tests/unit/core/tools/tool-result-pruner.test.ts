@@ -9,7 +9,7 @@ import {
   COMPACTION_EVENT_TYPE,
   registerCompactionEventType,
 } from "../../../../src/core/session/compaction";
-import { deriveMessageFromEvent, type SessionEvent } from "../../../../src/core/session/models";
+import { deriveMessageFromEvent, type SessionEvent } from "../../../../src/shared/session/models";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,

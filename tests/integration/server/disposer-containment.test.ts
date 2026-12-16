@@ -3,7 +3,7 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import {
   installReporter,
   newReport,

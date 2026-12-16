@@ -1,4 +1,4 @@
-import type { Session, SessionEvent } from "./models";
+import type { Session, SessionEvent } from "../../shared/session/models";
 
 /**
  * @description Event type appended as a seeded session's first live write

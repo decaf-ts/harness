@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { HarnessError } from "../../core/errors";
-import { env } from "../env";
+import { HarnessError } from "../../shared/errors";
+import { env } from "../../core/config";
 
 /**
  * @description The request facts a remote-method authorization decision reads

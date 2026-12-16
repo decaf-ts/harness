@@ -7,7 +7,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import {
   TaskCycleError,
   TaskError,
@@ -133,7 +133,6 @@ function priority(value: unknown): TaskPriority {
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { TaskService } from "@decaf-ts/harness";
  *
  * const tasks = Service.get<TaskService>("harness-tasks");
  * const task = await tasks.create({ title: "Wire the board" });

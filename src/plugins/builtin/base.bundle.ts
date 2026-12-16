@@ -107,8 +107,8 @@ import {
   envStringArray,
   expandHomePath,
   resolveToolGuardMode,
-} from "../../server/env";
-import { HarnessError } from "../../core/errors";
+} from "../../core/config";
+import { HarnessError } from "../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
 import { TurnTrackingService } from "../../core/session/turnTracking";

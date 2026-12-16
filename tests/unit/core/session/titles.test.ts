@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import {
   DEFAULT_SESSION_TITLE_MAX_BYTES,
@@ -20,7 +20,7 @@ import {
 import {
   SessionEvent,
   SessionEventTypeRegistry,
-} from "../../../../src/core/session/models";
+} from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

@@ -1,4 +1,4 @@
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**

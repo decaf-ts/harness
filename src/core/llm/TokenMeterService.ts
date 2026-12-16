@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../errors";
+import { asHarnessError, HarnessError } from "../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
-import type { SessionEvent } from "../session/models";
+import type { SessionEvent } from "../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
 import {
   SessionProjectionFold,
@@ -12,8 +12,8 @@ import {
   type SessionPressureProjection,
   type TokenMeasurement,
   type TokenMeterRequestHeader,
-} from "../session/projections";
-import type { LlmMessage } from "../session/models";
+} from "../../shared/session/projections";
+import type { LlmMessage } from "../../shared/session/models";
 
 export interface TokenMeterDependencies {
   bus?: EventBus;

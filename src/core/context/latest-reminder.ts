@@ -1,9 +1,9 @@
 import type { LlmRequest } from "../llm/LlmService";
-import type { LlmMessage } from "../session/models";
+import type { LlmMessage } from "../../shared/session/models";
 import {
   sessionEventTypes,
   type SessionEventTypeRegistry,
-} from "../session/models";
+} from "../../shared/session/models";
 import type { SessionLogService } from "../session/SessionLogService";
 import { resolveTimeZone } from "./time-context";
 

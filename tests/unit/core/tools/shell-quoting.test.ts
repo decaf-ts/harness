@@ -6,7 +6,7 @@
  * command bodies are decoded only inside the `printf '%b'` argument fed to
  * `eval`, never spliced raw into the wrapper.
  */
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import {
   buildPosixCommand,
   quotePosixArg,

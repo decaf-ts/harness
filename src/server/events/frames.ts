@@ -3,8 +3,8 @@ import type { MessageEvent } from "@nestjs/common";
 import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import { WORKFLOW_RUN_CHANNEL } from "../../core/workflow/events";
-import type { SessionEvent } from "../../core/session/models";
-import { HarnessError } from "../../core/errors";
+import type { SessionEvent } from "../../shared/session/models";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Live agent-side event channels republished over SSE

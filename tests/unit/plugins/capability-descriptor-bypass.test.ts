@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import { restrictBundleContext } from "../../../src/plugins/capabilities";
 import type { BundleContext } from "../../../src/plugins/types";
 

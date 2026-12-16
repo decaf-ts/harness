@@ -6,7 +6,7 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../core/errors";
+import { asHarnessError } from "../../shared/errors";
 import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import type {
   SkillContent,

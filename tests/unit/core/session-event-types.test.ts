@@ -6,10 +6,10 @@ import {
   isEmptyContent,
   sessionEventTypes,
   type SessionEventTypeDefinition,
-} from "../../../src/core/session/models";
+} from "../../../src/shared/session/models";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { EventBus } from "../../../src/core/events/EventBus";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 
 describe("SessionEventTypeRegistry", () => {
   it("seeds the built-in session event types", () => {

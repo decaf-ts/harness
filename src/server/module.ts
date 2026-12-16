@@ -6,7 +6,7 @@ import {
   getModuleFor,
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
-import { Session, SessionEvent } from "../core/session/models";
+import { Session, SessionEvent } from "../shared/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SettingsController } from "./controllers/settings.controller";

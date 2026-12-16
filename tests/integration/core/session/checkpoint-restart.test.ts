@@ -11,7 +11,7 @@ import {
   asSessionCheckpoint,
   type SessionCheckpoint,
 } from "../../../../src/core/session/checkpoints";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

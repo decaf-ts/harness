@@ -1,7 +1,7 @@
 import { isAbsolute, resolve as resolvePath } from "node:path";
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../errors";
-import { sessionEventTypes, type SessionEvent } from "./models";
+import { HarnessError } from "../../shared/errors";
+import { sessionEventTypes, type SessionEvent } from "../../shared/session/models";
 import type { SessionLogService } from "./SessionLogService";
 
 export const WORKSPACE_ROOT_CHANGE_EVENT = "workspace-root/change";

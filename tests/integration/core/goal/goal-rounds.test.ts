@@ -10,7 +10,7 @@ import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
 import { GoalService } from "../../../../src/core/goal/GoalService";
 import { GoalRoundDriverService } from "../../../../src/core/goal/GoalRoundDriverService";
 import { registerGoalTools } from "../../../../src/core/goal/tools";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

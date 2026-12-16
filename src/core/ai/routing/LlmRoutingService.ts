@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../../context";
-import { asHarnessError, HarnessError } from "../../errors";
+import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { redactSensitiveText } from "../../llm/redaction";
 import { EventBus } from "../../events/EventBus";
 import { SessionLogService } from "../../session/SessionLogService";
-import { sessionEventTypes } from "../../session/models";
+import { sessionEventTypes } from "../../../shared/session/models";
 import {
   LLM_MODEL_ROLES,
   type LlmFallbackReason,

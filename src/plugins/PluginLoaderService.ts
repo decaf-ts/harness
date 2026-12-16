@@ -40,8 +40,8 @@ import type {
 import { ObjectLoader } from "@decaf-ts/integrations/loader";
 import { Logging } from "@decaf-ts/logging";
 import { withHarnessContext } from "../core/context";
-import { asHarnessError, PluginLoadError } from "../core/errors";
-import type { LlmProviderContribution } from "../core/llm/decorators";
+import { asHarnessError, PluginLoadError } from "../shared/errors";
+import type { LlmProviderContribution } from "../shared/llm/decorators";
 import {
   collectModuleContributions,
   collectModuleLlmProviders,

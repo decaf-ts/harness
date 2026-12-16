@@ -7,9 +7,9 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { Environment } from "@decaf-ts/logging";
-import type { LlmMessage, LlmRole } from "../session/models";
+import type { LlmMessage, LlmRole } from "../../shared/session/models";
 import { EventBus } from "../events/EventBus";
-import { LlmServiceError } from "../errors";
+import { LlmServiceError } from "../../shared/errors";
 import {
   containsCredentialReference,
   getDefaultLlmCredentialResolver,

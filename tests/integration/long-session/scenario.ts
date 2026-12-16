@@ -9,7 +9,7 @@ import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { TokenMeterService } from "../../../src/core/llm/TokenMeterService";
 import { BasicCompactionService } from "../../../src/core/session/BasicCompactionService";
 import { registerCompactionEventType } from "../../../src/core/session/compaction";
-import type { LlmMessage } from "../../../src/core/session/models";
+import type { LlmMessage } from "../../../src/shared/session/models";
 import { SpillStore } from "../../../src/core/tools/SpillStore";
 import { SpillPolicy } from "../../../src/core/tools/SpillPolicy";
 import { ToolResultPruner } from "../../../src/core/tools/ToolResultPruner";

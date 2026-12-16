@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service } from "@decaf-ts/core";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { buildPwshCommand, quotePwshArg } from "./shell.pwsh";
 import { discoverShell } from "./shell.discovery";
 import type {

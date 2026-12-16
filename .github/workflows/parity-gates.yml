@@ -83,14 +83,14 @@ jobs:
         run: npm run build
 
       - name: Ensure Angular builder exists
-        working-directory: ${{ env.HARNESS_DIR }}/src/client
+        working-directory: ${{ env.HARNESS_DIR }}/frontend
         run: |
           if ! node -e "require.resolve('@angular/build')" >/dev/null 2>&1; then
             npm install --no-save @angular/build@21.2.31 @angular/cli@21.2.31
           fi
 
       - name: Build Angular client
-        working-directory: ${{ env.HARNESS_DIR }}/src/client
+        working-directory: ${{ env.HARNESS_DIR }}/frontend
         run: |
           # Angular 21.2.x (@angular/build esbuild) leaks esbuild service refs
           # when sibling components share an identical inline stylesheet: the
@@ -169,7 +169,7 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             exit "$rc"
           fi
-          if [ ! -f ../../dist/client/browser/main.js ]; then
+          if [ ! -f ../dist/client/browser/main.js ]; then
             echo "::error::Angular client build produced no dist/client/browser/main.js (terminal=${terminal:-none})"
             exit 1
           fi

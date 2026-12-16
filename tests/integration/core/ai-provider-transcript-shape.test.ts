@@ -9,7 +9,7 @@ import {
 } from "../../unit/core/tools/support";
 import { EventBus } from "../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import type { LlmMessage } from "../../../src/core/session/models";
+import type { LlmMessage } from "../../../src/shared/session/models";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import {

@@ -17,7 +17,7 @@ import {
 import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../errors";
+import { asHarnessError } from "../../shared/errors";
 import { ScheduleError } from "./errors";
 import { ScheduleDeliveryHandler, setScheduleDeliveryRunner } from "./handler";
 import {

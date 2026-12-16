@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import type { ScheduleErrorCode } from "./types";
 
 const STATUS_BY_CODE: Record<ScheduleErrorCode, number> = {

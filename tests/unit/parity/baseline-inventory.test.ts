@@ -22,7 +22,7 @@ import {
   deriveMessageFromEvent,
   isEmptyContent,
   sessionEventTypes,
-} from "../../../src/core/session/models";
+} from "../../../src/shared/session/models";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
 import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
@@ -30,7 +30,7 @@ import { OpenAiLlmService } from "../../../src/core/llm/OpenAiLlmService";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { isLlmService } from "../../../src/core/llm/LlmService";
-import { BundledSkillProvider } from "../../../src/core/skills/BundledSkillProvider";
+import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk/skills";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
 import { SkillCatalogPublisher } from "../../../src/core/skills/SkillCatalogPublisher";
 import {
@@ -133,7 +133,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "session",
     name: "Session models, log and projections",
     sources: [
-      "src/core/session/models.ts",
+      "src/shared/session/models.ts",
       "src/core/session/SessionLogService.ts",
     ],
     testTokens: [
@@ -172,7 +172,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "skills",
     name: "Skills (bundled provider and creator catalog)",
     sources: [
-      "src/core/skills/BundledSkillProvider.ts",
+      "harness-plugin-sdk/src/skills/BundledSkillProvider.ts",
       "src/core/skills/SkillRegistryService.ts",
       "src/core/skills/SkillCatalogPublisher.ts",
     ],

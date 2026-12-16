@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Machine-readable reason an agentic run failed.

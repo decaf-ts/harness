@@ -11,7 +11,7 @@ import type {
   GoalTurnAuthority,
   GoalView,
 } from "../../../../src/core/goal/types";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   bootGoalHarness,
   captureError,
