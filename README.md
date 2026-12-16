@@ -139,6 +139,10 @@ cd frontend
 
 The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in defaults.
 
+### Environment onboarding
+
+[`.env.template`](./.env.template) is the single environment template for the server and the web client. `npm run env:init` writes the gitignored root `.env.local` (`--context <name>` selects another file) with every default, prompting only the four `HARNESS__LLM__*` connection keys; comments that name `openssl rand -hex 32` generate secrets without asking. `npm run patch-env:<context>` (already run by `prestart`, `prebuild` and `prebuild:prod`) generates `frontend/src/environments/environment.ts` from the template plus `.env` and `.env.<context>`, so a fresh checkout runs `npm run env:init` once before `npm run start` or `npm run build`.
+
 ### `harness` group
 
 | Key | Env override | Default | Description |

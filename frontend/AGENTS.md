@@ -10,7 +10,9 @@ architecture and rules only — no history.
 - `src/app/runtime/` — framework-agnostic browser runtime moved from `app/core`:
   connection/SSE, shortcuts, script realm, locale, resources, contributions and
   store contracts.
-- `src/main.ts` — standalone bootstrap; imports `AppComponent` and `appConfig`.
+- `src/main.ts` — standalone bootstrap; publishes the generated client
+  environment as browser globals through `applyEnvironmentToGlobals`, then
+  imports `AppComponent` and `appConfig` and starts `bootstrapApplication`.
 - `src/index.html` — app host element plus the pre-bootstrap `globalThis.ENV` /
   `globalThis.process.env` shim required by the decaf logging environment in a
   browser.
@@ -21,15 +23,18 @@ architecture and rules only — no history.
   build for this source tree. The harness package itself remains a library
   build (`build-scripts`); the client bundle is produced with the local Angular
   CLI from this directory.
-- `envs/env.template` — the `KEY=VALUE` onboarding block that
-  `bin/init-env.mjs` (`npm run env:init`) turns into `envs/.env.<context>`,
-  followed by the TypeScript body `bin/patch-env.mjs`
-  (`npm run patch-env:<context>`, prestart/prebuild hooks) expands into the
-  tracked `src/environments/environment.ts`. `resolveHarnessApiBase` reads
-  that `Environment`: `HARNESS_API_BASE_URL` global > generated `api` values
-  (optional `baseUrl`, else `protocol://host`) > loopback default.
+- Root `.env.template` — the single `KEY=VALUE` environment template for the
+  whole harness. `bin/init-env.mjs` (`npm run env:init`) writes the gitignored
+  root `.env.<context>` with every default, prompting only the
+  `# --- Required` LLM block and generating `openssl rand -hex 32` secrets.
+  `bin/patch-env.mjs` (`npm run patch-env:<context>`, prestart/prebuild hooks)
+  expands it into the tracked `src/environments/environment.ts`.
+  `resolveHarnessApiBase` reads that `Environment`: `HARNESS_API_BASE_URL`
+  global > generated `api` values (optional `baseUrl`, else
+  `protocol://host`) > loopback default. `src/app/runtime/browser-environment.ts`
+  publishes the remaining client values as browser globals before bootstrap.
 - `src/environments/types.ts` — `HarnessUiEnv`, the environment shape the
-  generated file accumulates.
+  generated file accumulates, including the `client` section.
 - `src/assets/i18n/{en,pt}.json` — harness-owned translation resources.
 - `src/app/app.config.ts` — Ionic, rendering-engine, HTTP, router, decaf i18n, and
   the `AGENT_CHAT_TRANSPORT` override; provides
