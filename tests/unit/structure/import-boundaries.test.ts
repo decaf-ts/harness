@@ -253,4 +253,58 @@ describe("src-boundaries import rules", () => {
       )
     ).toBe(false);
   });
+
+  it("C11b frontend rejects short climbs to runtime folders from real app depths", async () => {
+    const probes: Array<[string, string[]]> = [
+      [
+        "src/frontend/src/app/probe.ts",
+        [
+          "../../../core/errors",
+          "../../../core",
+          "../../../server/bootstrap",
+          "../../../server",
+          "../../../sdk/server",
+          "../../../sdk",
+          "../../../acp/server",
+          "../../../acp",
+          "../../../cli/index",
+          "../../../cli",
+        ],
+      ],
+      [
+        "src/frontend/src/app/pages/chat/probe.ts",
+        [
+          "../../../../../core/errors",
+          "../../../../../core",
+          "../../../../../server/bootstrap",
+          "../../../../../server",
+          "../../../../../sdk/server",
+          "../../../../../sdk",
+          "../../../../../acp/server",
+          "../../../../../acp",
+          "../../../../../cli/index",
+          "../../../../../cli",
+        ],
+      ],
+    ];
+    for (const [filePath, specifiers] of probes) {
+      for (const specifier of specifiers) {
+        expect(
+          await restricted(filePath, `import * as x from "${specifier}";`)
+        ).toBe(true);
+      }
+    }
+    expect(
+      await restricted(
+        "src/frontend/src/app/pages/chat/probe.ts",
+        'import * as x from "../../plugins/contribution-registry";'
+      )
+    ).toBe(false);
+    expect(
+      await restricted(
+        "src/frontend/src/app/pages/plugins/probe.ts",
+        'import * as x from "../../../../../../plugins/creator/src/shared/models/creator-settings.model";'
+      )
+    ).toBe(false);
+  });
 });

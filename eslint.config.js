@@ -160,10 +160,18 @@ export default [
     [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|plugins)(?:/|$)" }],
     "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
   ),
+  // The Angular app lives at `src/frontend/src/app`, so a three-level climb
+  // from the app root (`../../../core`) already lands in the repository
+  // `src/`; the literal `src/` segment is therefore optional after the climb.
+  // `plugins` stays out of the blanket ban: `../../plugins/...` is app-local
+  // (`src/frontend/src/app/plugins`) and the approved
+  // `plugins/creator/src/shared` import climbs to the repository root. The
+  // explicit `src/plugins` form is unambiguous and stays banned.
   boundaryBlock(
     "src/frontend/src/**/*.ts",
     [
-      { regex: "^(?:\\.\\./)+src/(?:core|plugins|server|sdk|acp|cli)(?:/|$)" },
+      { regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|sdk|acp|cli)(?:/|$)" },
+      { regex: "^(?:\\.\\./)+src/plugins(?:/|$)" },
       { group: ["@decaf-ts/harness-*/backend"] },
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
