@@ -483,14 +483,14 @@ test.describe("settings default provider parity (SAA-4566 N1)", () => {
       plugins: pluginsWithProviders,
       llmProviders: [
         {
-          id: "pdm",
-          label: "pdm",
-          models: ["pdm-default"],
-          defaultModel: "pdm-default",
+          id: "custom",
+          label: "custom",
+          models: ["custom-default"],
+          defaultModel: "custom-default",
           order: 1,
         },
       ],
-      providerDefault: { provider: "pdm", model: "pdm-default" },
+      providerDefault: { provider: "custom", model: "custom-default" },
     });
 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
@@ -498,11 +498,11 @@ test.describe("settings default provider parity (SAA-4566 N1)", () => {
 
     const root = page.locator('[data-testid="settings-page"]');
     await expect(root.locator(".harness-settings-page__current-value")).toHaveText(
-      "pdm-default",
+      "custom-default",
     );
     const details = root.locator(".harness-settings-page__details");
-    await expect(details).toContainText("pdm");
-    await expect(details).toContainText("pdm-default");
+    await expect(details).toContainText("custom");
+    await expect(details).toContainText("custom-default");
     expect(
       mock.calls.some(
         (call) => call.method === "GET" && call.path === "/providers/default",
@@ -594,14 +594,14 @@ test.describe("settings default provider parity (SAA-4566 N1)", () => {
           order: 1,
         },
         {
-          id: "pdm",
-          label: "pdm",
-          models: ["pdm-default"],
-          defaultModel: "pdm-default",
+          id: "custom",
+          label: "custom",
+          models: ["custom-default"],
+          defaultModel: "custom-default",
           order: 2,
         },
       ],
-      providerDefault: { provider: "pdm", model: "pdm-default" },
+      providerDefault: { provider: "custom", model: "custom-default" },
     });
 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
@@ -614,7 +614,7 @@ test.describe("settings default provider parity (SAA-4566 N1)", () => {
     const details = root.locator(".harness-settings-page__details");
     await expect(details).toContainText("saved-provider");
     await expect(details).toContainText("saved-model");
-    await expect(details).not.toContainText("pdm-default");
+    await expect(details).not.toContainText("custom-default");
   });
 });
 

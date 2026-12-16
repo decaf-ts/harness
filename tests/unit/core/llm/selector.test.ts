@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
 import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { OpenAiCompatibleLlmService } from "../../../../src/core/llm/OpenAiCompatibleLlmService";
 import {
   DEFAULT_LLM_BASE_URLS,
   DEFAULT_LLM_MODELS,
@@ -10,6 +11,11 @@ import {
   resolveLlmConfig,
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
+import { LlmServiceError } from "../../../../src/shared/errors";
+import {
+  DEFAULT_MODEL_FOR,
+  LLM_MODEL_CATALOG,
+} from "../../../../src/shared/llm/models";
 
 describe("LlmSelector", () => {
   let selector: LlmSelector;
@@ -36,12 +42,65 @@ describe("LlmSelector", () => {
       provider: "deepseek",
       baseUrl: "http://127.0.0.1:1",
       apiKey: "test-key",
-      model: "deepseek-chat",
+      model: DEFAULT_LLM_MODELS.deepseek,
     });
 
     expect(selector.provider).toBe("deepseek");
-    expect(selector.modelName).toBe("deepseek-chat");
+    expect(selector.modelName).toBe("deepseek-flash");
     expect(selector.providerService).toBeInstanceOf(DeepSeekLlmService);
+  });
+
+  it("selects the first-class custom provider with the OpenAI-compatible service", async () => {
+    await selector.boot({
+      provider: "custom",
+      baseUrl: "http://127.0.0.1:1/v1",
+      apiKey: "test-key",
+      model: "deepseek-flash",
+    });
+
+    expect(selector.provider).toBe("custom");
+    expect(selector.modelName).toBe("deepseek-flash");
+    expect(selector.providerService).toBeInstanceOf(OpenAiCompatibleLlmService);
+  });
+
+  it("falls back to the OpenAI-compatible service for an unknown provider with a base URL", async () => {
+    await selector.boot({
+      provider: "acme-router",
+      baseUrl: "http://127.0.0.1:1/v1",
+      apiKey: "test-key",
+      model: "acme-model",
+    });
+
+    expect(selector.provider).toBe("acme-router");
+    expect(selector.modelName).toBe("acme-model");
+    expect(selector.providerService).toBeInstanceOf(OpenAiCompatibleLlmService);
+  });
+
+  it("fails at boot for an unknown provider without a base URL", async () => {
+    const failure = await selector
+      .boot({
+        provider: "acme-router",
+        baseUrl: "",
+        model: "acme-model",
+      })
+      .catch((error) => error);
+
+    expect(failure).toBeInstanceOf(LlmServiceError);
+    expect(String(failure?.message ?? "")).toContain(
+      'LLM provider "acme-router" has no service implementation'
+    );
+  });
+
+  it("sources the deepseek and custom model lists from the shared catalog", () => {
+    const catalogIds = LLM_MODEL_CATALOG.map((model) => model.id);
+
+    expect(DEFAULT_LLM_MODELS.deepseek).toBe(DEFAULT_MODEL_FOR.deepseek);
+    expect(DEFAULT_LLM_MODELS.custom).toBe(DEFAULT_MODEL_FOR.custom);
+    expect(selector.models("deepseek")).toEqual(catalogIds);
+    expect(selector.models("custom")).toEqual(catalogIds);
+    expect(selector.providerDescriptor("custom")?.defaultModel).toBe(
+      "deepseek-flash"
+    );
   });
 
   it("delegates stream to the selected provider service", async () => {

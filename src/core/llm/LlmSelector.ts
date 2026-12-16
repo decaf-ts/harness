@@ -22,6 +22,7 @@ import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
 import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../../shared/errors";
+import { DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
@@ -66,12 +67,13 @@ export interface LlmDefaultSelectionStore {
 }
 
 function builtinProviders(): RegisteredProvider[] {
+  const catalogModels = LLM_MODEL_CATALOG.map((model) => model.id);
   return [
     {
       id: "deepseek",
       label: "DeepSeek",
-      models: [DEFAULT_LLM_MODELS.deepseek],
-      defaultModel: DEFAULT_LLM_MODELS.deepseek,
+      models: catalogModels,
+      defaultModel: DEFAULT_MODEL_FOR.deepseek,
       baseUrl: DEFAULT_LLM_BASE_URLS.deepseek,
       order: 0,
       create: () => new DeepSeekLlmService(),
@@ -84,6 +86,14 @@ function builtinProviders(): RegisteredProvider[] {
       baseUrl: DEFAULT_LLM_BASE_URLS.mock,
       order: 1,
       create: () => new MockLlmService(),
+    },
+    {
+      id: "custom",
+      label: "Custom",
+      models: catalogModels,
+      defaultModel: DEFAULT_MODEL_FOR.custom,
+      order: 2,
+      create: () => new OpenAiCompatibleLlmService(),
     },
   ];
 }
@@ -125,8 +135,9 @@ function orderedProviders(
  * @description LLM provider selector and delegation service
  * @summary Decaf service `harness-llm`. At boot it resolves the provider from
  * explicit configuration or `harness.llm.provider`, instantiates the matching
- * {@link MockLlmService} or {@link DeepSeekLlmService}, boots it, and keeps it
- * as its client. Streaming and model selection then delegate to that provider.
+ * {@link MockLlmService}, {@link DeepSeekLlmService}, or
+ * {@link OpenAiCompatibleLlmService} (`custom`), boots it, and keeps it as its
+ * client. Streaming and model selection then delegate to that provider.
  * @class LlmSelector
  * @category Llm
  * @extends {ClientBasedService}
@@ -213,8 +224,8 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description Remove a contributed provider
-   * @summary Built-in `deepseek`/`mock` providers cannot be removed. Any
-   * override recorded for the provider is cleared with it.
+   * @summary Built-in `deepseek`, `custom`, and `mock` providers cannot be
+   * removed. Any override recorded for the provider is cleared with it.
    * @param {string} providerId - the provider to remove.
    * @return {void}
    * @throws {LlmServiceError} when the provider is unknown or built in.
@@ -368,8 +379,8 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description List selectable providers and their models
-   * @summary Built-in `deepseek` and `mock` are always present; contributed
-   * providers are added by plugin activation and removed on unload.
+   * @summary Built-in `deepseek`, `custom`, and `mock` are always present;
+   * contributed providers are added by plugin activation and removed on unload.
    * @return {LlmProviderDescriptor[]} the available provider descriptors.
    */
   providers(): LlmProviderDescriptor[] {
@@ -648,7 +659,10 @@ export class LlmSelector extends ClientBasedService<
    * @description Select, configure, and boot the configured LLM provider
    * @summary Prefers an explicit `LlmServiceConfig` found in the contextual
    * arguments, otherwise reads the environment provider. The chosen provider
-   * service is booted before being returned as the client.
+   * service is booted before being returned as the client. An unknown provider
+   * id with a configured base URL falls back to
+   * {@link OpenAiCompatibleLlmService}; without one it keeps the fatal
+   * "no service implementation" error.
    * @param {...ContextualArgs} args - contextual arguments that may carry an explicit config.
    * @return {Promise<Object>} resolves to `{ config, client }` with the resolved
    * configuration and the booted provider service.
@@ -680,7 +694,12 @@ export class LlmSelector extends ClientBasedService<
       config.model =
         registered?.defaultModel ?? registered?.models?.[0] ?? "";
     }
-    const service = this.createProviderService(provider, registered, log);
+    const service = this.createProviderService(
+      provider,
+      registered,
+      log,
+      config.baseUrl
+    );
     await service.boot(config);
     log.info(`Selected ${provider} LLM provider`, {
       model: config.model,
@@ -786,10 +805,26 @@ export class LlmSelector extends ClientBasedService<
     return next;
   }
 
+  /**
+   * @description Instantiate the service that backs a provider id
+   * @summary Registered services and built-in providers win first. A
+   * descriptor-only registration and an unknown provider id with a configured
+   * base URL both use {@link OpenAiCompatibleLlmService}: a route is a key, an
+   * endpoint, and a protocol, not a closed provider-name list. An unknown id
+   * without a base URL has no route and fails the boot.
+   * @param {LlmProvider} provider - the provider id being booted.
+   * @param {RegisteredProvider | undefined} registered - the registered entry, if any.
+   * @param {Object} log - logger exposing `warn`.
+   * @param {string} [baseUrl] - the resolved provider base URL.
+   * @return {BaseLlmService} the provider service instance.
+   * @throws {LlmServiceError} when no service or route can serve the provider id.
+   * @method
+   */
   private createProviderService(
     provider: LlmProvider,
     registered: RegisteredProvider | undefined,
-    log: { warn: (message: string) => void }
+    log: { warn: (message: string) => void },
+    baseUrl?: string
   ): BaseLlmService {
     if (registered?.service) {
       return new registered.service();
@@ -803,6 +838,12 @@ export class LlmSelector extends ClientBasedService<
       // User-managed providers register descriptor-only; the generic service
       // consumes the provider id, base URL, model, and credential reference
       // from the resolved config.
+      return new OpenAiCompatibleLlmService();
+    }
+    if (baseUrl && baseUrl.trim().length) {
+      log.warn(
+        `LLM provider "${provider}" is not registered; using the OpenAI-compatible service with the configured base URL`
+      );
       return new OpenAiCompatibleLlmService();
     }
     log.warn(
