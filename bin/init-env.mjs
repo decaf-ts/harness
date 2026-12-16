@@ -8,6 +8,8 @@
  * `# --- Required` block (up to `# --- Optional`) are prompted on a TTY, and
  * entries whose comment mentions `openssl rand -hex 32` are generated silently.
  * `--defaults`, or running without a TTY, writes every default without asking.
+ * An existing `.env.local` is only overwritten with an explicit `--force` or a
+ * confirmed TTY answer; otherwise the script exits 2 and leaves it untouched.
  */
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -90,12 +92,15 @@ function questionFor(entry) {
 }
 
 /**
- * Read the `--defaults` flag.
+ * Read the `--defaults` and `--force` flags.
  * @param {string[]} argv - the process arguments.
- * @returns {{defaults: boolean}} the parsed options.
+ * @returns {{defaults: boolean, force: boolean}} the parsed options.
  */
 function optionsFromArgs(argv) {
-  return { defaults: argv.includes("--defaults") };
+  return {
+    defaults: argv.includes("--defaults"),
+    force: argv.includes("--force"),
+  };
 }
 
 /**
@@ -134,25 +139,34 @@ function generateSecret() {
  * Write the `.env.local` `KEY=VALUE` file from the template. Only required
  * entries are prompted, and only on a TTY; secrets are always generated and
  * every other entry copies its template default.
+ *
+ * An existing target is overwritten only with `--force` or a confirmed TTY
+ * answer; otherwise the script exits 2 without touching it.
  * @param {object} options - generation options.
  * @param {import("node:readline/promises").Interface | null} options.rl - the readline interface, or null to skip prompting.
+ * @param {boolean} options.force - overwrite an existing target without asking.
  * @returns {Promise<boolean>} true when the file was written.
  */
-async function generateFile({ rl }) {
+async function generateFile({ rl, force }) {
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     return false;
   }
 
   const outputPath = resolve(root, ".env.local");
-  if (existsSync(outputPath) && rl) {
-    const proceed = await confirm(
-      rl,
-      `${basename(outputPath)} already exists. Do you want to continue and overwrite it?`,
-    );
-    if (!proceed) {
-      console.log(`Aborted. Existing ${basename(outputPath)} left untouched.`);
-      return false;
+  if (existsSync(outputPath)) {
+    let overwrite = force;
+    if (!overwrite && rl) {
+      overwrite = await confirm(
+        rl,
+        `${basename(outputPath)} already exists. Do you want to continue and overwrite it?`,
+      );
+    }
+    if (!overwrite) {
+      console.error(
+        `${basename(outputPath)} already exists and was left untouched; pass --force to overwrite it.`,
+      );
+      process.exit(2);
     }
   }
 
@@ -187,14 +201,14 @@ async function generateFile({ rl }) {
 }
 
 async function main() {
-  const { defaults } = optionsFromArgs(process.argv);
+  const { defaults, force } = optionsFromArgs(process.argv);
   const rl =
     process.stdin.isTTY && !defaults
       ? createInterface({ input: process.stdin, output: process.stdout })
       : null;
 
   try {
-    await generateFile({ rl });
+    await generateFile({ rl, force });
   } finally {
     rl?.close();
   }
