@@ -22,6 +22,8 @@ import { firstValueFrom } from "rxjs";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import { asError } from "../utils/errors";
+import { Environment } from "../../environments/environment";
+import type { HarnessUiEnv } from "../../environments/types";
 
 /** One durable harness session as returned by the REST surface. */
 export interface HarnessSession {
@@ -701,14 +703,54 @@ function recoveryRoutePath(subPath: string): string {
 
 const DEFAULT_API_BASE = "http://127.0.0.1:3080";
 
-/** Resolve the harness server base URL from the window or the build default. */
-export function resolveHarnessApiBase(): string {
-  const scope = globalThis as unknown as Record<string, unknown>;
+/** Strip trailing slashes so callers can append absolute API paths. */
+function stripTrailingSlashes(value: string): string {
+  return value.replace(/\/+$/, "");
+}
+
+/**
+ * Build the base URL from the generated environment's `api` section.
+ * @summary The optional `baseUrl` wins when set; otherwise the base is
+ * assembled from `protocol` and `host`. An incomplete section yields an empty
+ * string so the caller can fall back to the default.
+ * @param {HarnessUiEnv["api"] | undefined} api - the generated api coordinates.
+ * @return {string} the base URL, or an empty string when it cannot be built.
+ * @function environmentApiBase
+ */
+function environmentApiBase(api: HarnessUiEnv["api"] | undefined): string {
+  if (!api) return "";
+  const baseUrl = typeof api.baseUrl === "string" ? api.baseUrl.trim() : "";
+  if (baseUrl) return stripTrailingSlashes(baseUrl);
+  const host = typeof api.host === "string" ? api.host.trim() : "";
+  const protocol =
+    typeof api.protocol === "string" ? api.protocol.trim() : "";
+  if (!host || !protocol) return "";
+  return stripTrailingSlashes(`${protocol}://${host}`);
+}
+
+/**
+ * Resolve the harness server base URL.
+ * @summary Precedence: the `HARNESS_API_BASE_URL` global (embedding page or
+ * Electron override) wins over the generated `Environment.api` values, which
+ * win over the loopback development default. Trailing slashes are stripped.
+ * @param {Record<string, unknown>} [scope] - the global scope holding `HARNESS_API_BASE_URL`.
+ * @param {HarnessUiEnv["api"]} [api] - the generated api coordinates.
+ * @return {string} the base URL without a trailing slash.
+ * @function resolveHarnessApiBase
+ */
+export function resolveHarnessApiBase(
+  scope: Record<string, unknown> = globalThis as unknown as Record<
+    string,
+    unknown
+  >,
+  api: HarnessUiEnv["api"] | undefined = Environment.api,
+): string {
   const configured = scope["HARNESS_API_BASE_URL"];
-  if (typeof configured === "string" && configured.length > 0) {
-    return configured.replace(/\/+$/, "");
+  if (typeof configured === "string") {
+    const trimmed = stripTrailingSlashes(configured.trim());
+    if (trimmed) return trimmed;
   }
-  return DEFAULT_API_BASE;
+  return environmentApiBase(api) || DEFAULT_API_BASE;
 }
 
 /**

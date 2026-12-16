@@ -1,14 +1,6 @@
 import { Component, Input, OnInit, signal } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
-
-function resolveHarnessApiBase(): string {
-  const scope = globalThis as unknown as Record<string, unknown>;
-  const configured = scope["HARNESS_API_BASE_URL"];
-  if (typeof configured === "string" && configured.length) {
-    return configured.replace(/\/+$/, "");
-  }
-  return "http://127.0.0.1:3080";
-}
+import { resolveHarnessApiBase } from "../services/harness-api.client";
 
 /**
  * @description Renders the panel a creator runtime feature contributes.

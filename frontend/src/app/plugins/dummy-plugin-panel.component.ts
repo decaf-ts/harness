@@ -1,14 +1,6 @@
 import { Component, signal } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
-
-function resolveDummyApiBase(): string {
-  const scope = globalThis as unknown as Record<string, unknown>;
-  const configured = scope["HARNESS_API_BASE_URL"];
-  if (typeof configured === "string" && configured.length) {
-    return configured.replace(/\/+$/, "");
-  }
-  return "http://127.0.0.1:3080";
-}
+import { resolveHarnessApiBase } from "../services/harness-api.client";
 
 @Component({
   selector: "harness-dummy-plugin-panel",
@@ -71,7 +63,7 @@ export class DummyPluginPanelComponent {
 
   async ping(): Promise<void> {
     try {
-      const response = await fetch(`${resolveDummyApiBase()}/dummy/ping`, {
+      const response = await fetch(`${resolveHarnessApiBase()}/dummy/ping`, {
         headers: { Accept: "text/plain" },
       });
       const text = (await response.text()).trim();
