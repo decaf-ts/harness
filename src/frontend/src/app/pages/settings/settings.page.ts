@@ -5,7 +5,10 @@ import { TranslateService } from "@ngx-translate/core";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import { ChatModelSelectorComponent } from "@decaf-ts/for-angular/agent";
 import { Logging } from "@decaf-ts/logging";
-import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import {
+  DEFAULT_MODEL_FOR,
+  type LlmProviderDescriptor,
+} from "@decaf-ts/harness/shared";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import { ContributionRegistry } from "../../plugins/contribution-registry";
 import { DecafContributionComponent } from "../../plugins/contribution-renderer.component";
@@ -60,7 +63,7 @@ export class SettingsPage implements OnInit {
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly saving = signal(false);
   readonly saveState = signal<"idle" | "saved" | "error">("idle");
-  readonly selectedModel = signal("deepseek-chat");
+  readonly selectedModel = signal(DEFAULT_MODEL_FOR.deepseek);
   readonly providerId = signal("deepseek");
   readonly guard = signal("ask");
   readonly theme = signal("system");
@@ -204,7 +207,7 @@ export class SettingsPage implements OnInit {
         persistedDefault?.model ||
         readNestedString(values, ["llm", "model"], "") ||
         catalog[0]?.defaultModel ||
-        "deepseek-chat";
+        DEFAULT_MODEL_FOR.deepseek;
       const fallbackProvider =
         readString(values, "provider", "") ||
         persistedDefault?.provider ||

@@ -7,7 +7,10 @@
  * excludes `src/frontend/src/app/**` from coverage but still executes pure logic
  * without loading the Angular runtime or the DOM.
  */
-import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import {
+  LLM_MODEL_CATALOG,
+  type LlmProviderDescriptor,
+} from "@decaf-ts/harness/shared";
 import {
   SECRET_MASK,
   buildAccountSummary,
@@ -22,7 +25,7 @@ import {
   redactSettings,
 } from "./settings.support";
 
-const DEEPSEEK_FALLBACK_MODELS = ["deepseek-chat", "deepseek-reasoner"];
+const DEEPSEEK_FALLBACK_MODELS = LLM_MODEL_CATALOG.map((model) => model.id);
 
 function openai(overrides: Partial<LlmProviderDescriptor> = {}): LlmProviderDescriptor {
   return {
@@ -60,7 +63,7 @@ describe("providerList", () => {
   });
 
   it("does not prepend the fallback when a declared provider already covers DeepSeek", () => {
-    const covering = openai({ models: ["deepseek-chat", "gpt-4o"] });
+    const covering = openai({ models: ["deepseek-flash", "gpt-4o"] });
     const list = providerList([covering]);
     expect(list).toHaveLength(1);
     expect(list[0].id).toBe("openai");
@@ -79,15 +82,16 @@ describe("collectModelOptions", () => {
     const options = collectModelOptions(providers);
     const ids = options.map((option) => option.id);
     expect(ids).toEqual([
-      "deepseek-chat",
-      "deepseek-reasoner",
+      "deepseek-flash",
+      "deepseek-v4-pro",
       "gpt-4o",
       "gpt-4o-mini",
     ]);
     expect(new Set(ids).size).toBe(ids.length);
 
     const byId = new Map(options.map((option) => [option.id, option]));
-    expect(byId.get("deepseek-chat")).toMatchObject({
+    expect(byId.get("deepseek-flash")).toMatchObject({
+      name: "DeepSeek-V4.1-Flash",
       provider: "deepseek",
       providerLabel: "DeepSeek",
     });

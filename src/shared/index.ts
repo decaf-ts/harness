@@ -12,3 +12,4 @@ export * from "./errors";
 export * from "./session/models";
 export * from "./session/projections";
 export * from "./llm/decorators";
+export * from "./llm/models";

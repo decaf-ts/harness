@@ -242,7 +242,7 @@
         "provider": "Provider",
         "model": "Model",
         "providerPlaceholder": "e.g. deepseek",
-        "modelPlaceholder": "e.g. deepseek-chat"
+        "modelPlaceholder": "e.g. deepseek-flash"
       },
       "validation": {
         "providerRequired": "Choose a provider for the {{role}} role before setting a model.",
@@ -283,7 +283,7 @@
       },
       "model": {
         "label": "Default model",
-        "placeholder": "deepseek-chat",
+        "placeholder": "deepseek-flash",
         "help": "Choose the default model used when a conversation starts.",
         "none": "No models are available."
       },

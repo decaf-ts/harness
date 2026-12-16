@@ -242,7 +242,7 @@
         "provider": "Fornecedor",
         "model": "Modelo",
         "providerPlaceholder": "ex.: deepseek",
-        "modelPlaceholder": "ex.: deepseek-chat"
+        "modelPlaceholder": "ex.: deepseek-flash"
       },
       "validation": {
         "providerRequired": "Escolha um fornecedor para a função {{role}} antes de definir um modelo.",
@@ -283,7 +283,7 @@
       },
       "model": {
         "label": "Modelo predefinido",
-        "placeholder": "deepseek-chat",
+        "placeholder": "deepseek-flash",
         "help": "Escolha o modelo predefinido usado ao iniciar uma conversa.",
         "none": "Não há modelos disponíveis."
       },

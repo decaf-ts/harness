@@ -1,6 +1,9 @@
-import type {
-  LlmProviderDescriptor,
-  LlmProviderSettingField,
+import {
+  DEFAULT_MODEL_FOR,
+  LLM_MODEL_CATALOG,
+  findCatalogModel,
+  type LlmProviderDescriptor,
+  type LlmProviderSettingField,
 } from "@decaf-ts/harness/shared";
 
 export const SECRET_MASK = "••••••••";
@@ -39,8 +42,8 @@ function keySegments(key: string): string[] {
 const FALLBACK_PROVIDER: LlmProviderDescriptor = {
   id: "deepseek",
   label: "DeepSeek",
-  models: ["deepseek-chat", "deepseek-reasoner"],
-  defaultModel: "deepseek-chat",
+  models: LLM_MODEL_CATALOG.map((model) => model.id),
+  defaultModel: DEFAULT_MODEL_FOR.deepseek,
   order: 0,
 };
 
@@ -72,10 +75,11 @@ export function providerList(
   const list = (providers ?? []).filter(
     (provider) => provider && provider.id && provider.models?.length,
   );
+  const catalogModels = new Set(LLM_MODEL_CATALOG.map((model) => model.id));
   const hasDeepSeek = list.some(
     (provider) =>
       provider.id === FALLBACK_PROVIDER.id ||
-      (provider.models ?? []).includes("deepseek-chat"),
+      (provider.models ?? []).some((model) => catalogModels.has(model)),
   );
   const combined = hasDeepSeek ? list : [FALLBACK_PROVIDER, ...list];
   return [...combined].sort((left, right) => {
@@ -99,7 +103,7 @@ export function collectModelOptions(
       seen.add(model);
       options.push({
         id: model,
-        name: model,
+        name: findCatalogModel(model)?.name ?? model,
         provider: provider.id,
         providerLabel,
       });
