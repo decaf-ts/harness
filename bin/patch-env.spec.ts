@@ -1,6 +1,7 @@
 /**
- * Exercises `frontend/bin/patch-env.mjs` against an isolated temp project so
- * the repo's own envs/ and src/environments/ files are never touched.
+ * Exercises `bin/patch-env.mjs` against an isolated temp project so the repo's
+ * own root env files and `frontend/src/environments/environment.ts` are never
+ * touched.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -14,9 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const REPO_ROOT = resolve(__dirname, "../..");
-const SCRIPT_PATH = join(REPO_ROOT, "frontend", "bin", "patch-env.mjs");
-const TEMPLATE_PATH = join(REPO_ROOT, "frontend", "envs", "env.template");
+const REPO_ROOT = resolve(__dirname, "..");
+const SCRIPT_PATH = join(REPO_ROOT, "bin", "patch-env.mjs");
+const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 const OUTPUT_RELATIVE = join(
   "frontend",
   "src",
@@ -24,18 +25,21 @@ const OUTPUT_RELATIVE = join(
   "environment.ts",
 );
 
-/** Shared `envs/.env` defaults; `ENV` comes from the context file. */
-const BASE_ENV = {
-  APP_NAME: "Decaf Harness",
-  API_HOST: "127.0.0.1:3080",
-  API_PROTOCOL: "http",
-  API_BASE_URL: "",
-};
+/** Read the template's own defaults so the spec follows the template keys. */
+function templateDefaults(): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const line of readFileSync(TEMPLATE_PATH, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
+    if (match) values[match[1]] = match[2];
+  }
+  return values;
+}
 
 interface PatchEnvOptions {
   envFile?: Record<string, string>;
   contextName?: string;
   contextFile?: Record<string, string>;
+  mutateTemplate?: (template: string) => string;
 }
 
 function writeEnvFile(path: string, values: Record<string, string>): void {
@@ -48,16 +52,21 @@ function prepareProject({
   envFile = {},
   contextName,
   contextFile = {},
+  mutateTemplate,
 }: PatchEnvOptions): string {
   const dir = mkdtempSync(join(tmpdir(), "patch-env-test-"));
-  mkdirSync(join(dir, "frontend", "envs"), { recursive: true });
   mkdirSync(join(dir, "frontend", "src", "environments"), {
     recursive: true,
   });
-  copyFileSync(TEMPLATE_PATH, join(dir, "frontend", "envs", "env.template"));
-  writeEnvFile(join(dir, "frontend", "envs", ".env"), envFile);
+  const template = readFileSync(TEMPLATE_PATH, "utf8");
+  writeFileSync(
+    join(dir, ".env.template"),
+    mutateTemplate ? mutateTemplate(template) : template,
+    "utf8",
+  );
+  writeEnvFile(join(dir, ".env"), envFile);
   writeEnvFile(
-    join(dir, "frontend", "envs", `.env.${contextName ?? "local"}`),
+    join(dir, `.env.${contextName ?? "local"}`),
     contextFile,
   );
   return dir;
@@ -77,11 +86,8 @@ function runScript(dir: string, contextName?: string): string {
 }
 
 describe("patch-env.mjs", () => {
-  it("expands the template from the generated env files", () => {
-    const dir = prepareProject({
-      envFile: BASE_ENV,
-      contextFile: { ENV: "local" },
-    });
+  it("expands the template defaults into the generated environment", () => {
+    const dir = prepareProject({ envFile: {}, contextFile: {} });
 
     const output = runScript(dir);
 
@@ -90,39 +96,68 @@ describe("patch-env.mjs", () => {
     expect(output).toContain("host: '127.0.0.1:3080'");
     expect(output).toContain("protocol: 'http'");
     expect(output).toContain("baseUrl: ''");
+    expect(output).toContain("pluginUiDynamic: true");
+    expect(output).toContain("i18nEnabled: true");
     expect(output).not.toMatch(/\$\{[A-Z0-9_]+\}/);
   });
 
-  it("lets the context file override envs/.env", () => {
+  it("lets the context file override .env and the template defaults", () => {
     const dir = prepareProject({
-      envFile: { ...BASE_ENV, ENV: "development" },
+      envFile: { APP_NAME: "Base name" },
       contextName: "prod",
-      contextFile: { ENV: "production", API_HOST: "api.example.com" },
+      contextFile: {
+        APP_NAME: "Production name",
+        HARNESS__HOST: "api.example.com",
+        HARNESS__PORT: "8443",
+      },
     });
 
     const output = runScript(dir, "prod");
 
-    expect(output).toContain("env: 'production'");
-    expect(output).toContain("host: 'api.example.com'");
-    expect(output).toContain("app: 'Decaf Harness'");
+    expect(output).toContain("app: 'Production name'");
+    expect(output).toContain("env: 'prod'");
+    expect(output).toContain("host: 'api.example.com:8443'");
   });
 
   it("defaults to the local context when ENV_CONTEXT is unset", () => {
-    const dir = prepareProject({
-      envFile: BASE_ENV,
-      contextFile: { ENV: "local" },
-    });
+    const dir = prepareProject({ envFile: {}, contextFile: {} });
 
     const output = runScript(dir);
 
     expect(output).toContain("env: 'local'");
   });
 
-  it("reports an unresolved placeholder and leaves the generated file untouched", () => {
-    const { APP_NAME: _unused, ...withoutAppName } = BASE_ENV;
+  it("mirrors the server auth token when HARNESS_API_TOKEN is empty", () => {
     const dir = prepareProject({
-      envFile: withoutAppName,
-      contextFile: { ENV: "local" },
+      envFile: {},
+      contextFile: { HARNESS__AUTH__TOKEN: "server-token" },
+    });
+
+    const output = runScript(dir);
+
+    expect(output).toContain("apiToken: 'server-token'");
+  });
+
+  it("keeps an explicit HARNESS_API_TOKEN over the server auth token", () => {
+    const dir = prepareProject({
+      envFile: {},
+      contextFile: {
+        HARNESS__AUTH__TOKEN: "server-token",
+        HARNESS_API_TOKEN: "client-token",
+      },
+    });
+
+    const output = runScript(dir);
+
+    expect(output).toContain("apiToken: 'client-token'");
+  });
+
+  it("reports an unresolved placeholder and leaves the generated file untouched", () => {
+    const dir = prepareProject({
+      envFile: {},
+      contextFile: {},
+      mutateTemplate: (template) =>
+        template.replace(/^APP_NAME=.*$/m, ""),
     });
 
     let failure: { status?: number; stderr?: string } | undefined;

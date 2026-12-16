@@ -31,7 +31,7 @@ const config = {
   // on worker_threads or real child processes never runs after them.
   testSequencer: "<rootDir>/tests/jest.sequencer.cjs",
   testRegex:
-    "/(tests/.*\\.(test|spec)|frontend/(src|bin)/.*\\.spec)\\.(ts|tsx)$",
+    "/(tests/.*\\.(test|spec)|frontend/src/.*\\.spec|bin/.*\\.spec)\\.(ts|tsx)$",
   testPathIgnorePatterns: ["/node_modules/", "/upstream/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,

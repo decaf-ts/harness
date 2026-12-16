@@ -59,12 +59,6 @@ export default [
   { languageOptions: { globals: globals.browser, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
   { files: ["bench/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   {
-    // Frontend onboarding/maintenance scripts run under Node even though the
-    // app sources around them target the browser.
-    files: ["frontend/bin/**/*.mjs"],
-    languageOptions: { globals: { ...globals.node } },
-  },
-  {
     // Node-executed CommonJS fixtures and bins: `require`, `process`,
     // `__dirname`, `Buffer`, etc. are language-level globals here.
     files: ["**/*.cjs"],

@@ -1,40 +1,44 @@
 #!/usr/bin/env node
 /**
- * Interactive onboarding for the harness web client environment files.
+ * Onboarding for the harness environment files.
  *
- * Reads `frontend/envs/env.template` and writes `frontend/envs/.env.<context>`
- * (`local` by default). The template keeps the `with-ai` shape: `KEY=VALUE`
- * lines, the comment line immediately above a key is that key's prompt text
- * and is preserved in the generated file, and `# --- Optional` starts an
- * optional block. Values come from the template defaults when the input is not
- * a TTY (CI) or when the operator accepts the prompt default.
+ * Reads the root `.env.template` and writes the gitignored `.env.<context>` at
+ * the repository root (`local` by default). Template defaults are copied
+ * straight into the output and never prompted; only entries inside the
+ * `# --- Required` block (up to `# --- Optional`) are prompted on a TTY, and
+ * entries whose comment mentions `openssl rand -hex 32` are generated silently.
+ * `--defaults`, or running without a TTY, writes every default without asking.
  */
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const templatePath = resolve(root, "envs/env.template");
+const templatePath = resolve(root, ".env.template");
 
 const CONTEXT_PATTERN = /^[A-Za-z0-9._-]+$/;
+const SECRET_MARKER = /openssl rand -hex 32/i;
 
 /**
  * Parse `KEY=VALUE` lines, attaching the immediately preceding comment block
  * to each entry so prompts and generation can use it as context and the output
- * file preserves the same commentary.
+ * file preserves the same commentary. `# --- Required` opens the prompted
+ * block and `# --- Optional` closes it.
  * @param {string} content - the template text.
- * @returns {Array<{key: string, defaultValue: string, comments: string[], optional: boolean}>} the parsed entries.
+ * @returns {Array<{key: string, defaultValue: string, comments: string[], required: boolean}>} the parsed entries.
  */
 function parseTemplate(content) {
   const lines = content.split("\n");
   const entries = [];
   let pendingComments = [];
-  let optional = false;
+  let required = false;
 
   for (const line of lines) {
     if (line.startsWith("#")) {
-      if (/^#\s*---\s*Optional/i.test(line)) optional = true;
+      if (/^#\s*---\s*Required/i.test(line)) required = true;
+      else if (/^#\s*---\s*Optional/i.test(line)) required = false;
       pendingComments.push(line);
       continue;
     }
@@ -44,7 +48,7 @@ function parseTemplate(content) {
         key: match[1],
         defaultValue: match[2],
         comments: pendingComments,
-        optional,
+        required,
       });
       pendingComments = [];
     } else if (line.trim() === "") {
@@ -55,37 +59,43 @@ function parseTemplate(content) {
 }
 
 /**
- * Build the prompt text for one entry. Uses only the comment line immediately
- * above the KEY: joining every accumulated comment line (file headers
- * included) produces garbled, multi-topic prompts.
+ * Return the comment block immediately above an entry: the comments after the
+ * last blank line. File headers and unrelated sections never leak into the
+ * prompt text or the secret detection.
+ * @param {{comments: string[]}} entry - the parsed template entry.
+ * @returns {string[]} the comment lines of the immediate block.
+ */
+function blockComments(entry) {
+  let start = 0;
+  for (let index = entry.comments.length - 1; index >= 0; index--) {
+    if (entry.comments[index].trim() === "") {
+      start = index + 1;
+      break;
+    }
+  }
+  return entry.comments.slice(start).filter((c) => c.startsWith("#"));
+}
+
+/**
+ * Build the prompt text for one entry from the comment line immediately above
+ * the key. Joining every accumulated comment line (file headers and section
+ * markers included) produces garbled, multi-topic prompts.
  * @param {{key: string, comments: string[]}} entry - the parsed template entry.
  * @returns {string} the prompt text.
  */
 function questionFor(entry) {
   const keyName = `[${entry.key}]`;
-  const lines = entry.comments.filter((c) => c.startsWith("#"));
+  const lines = blockComments(entry);
   const text = (lines[lines.length - 1] || "").replace(/^#\s*/, "");
   return text ? `${text} ${keyName}` : keyName;
 }
 
 /**
- * Resolve the value offered as the prompt default. `ENV` follows the target
- * context so `--context dev` defaults to `dev`, not the template's `local`.
- * @param {{key: string, defaultValue: string}} entry - the parsed template entry.
- * @param {string} context - the target env context.
- * @returns {string} the default value.
- */
-function defaultFor(entry, context) {
-  if (entry.key === "ENV") return context;
-  return entry.defaultValue;
-}
-
-/**
- * Read the `--context <name>` flag.
+ * Read the `--context <name>` and `--defaults` flags.
  * @param {string[]} argv - the process arguments.
- * @returns {string} the validated context name.
+ * @returns {{context: string, defaults: boolean}} the validated options.
  */
-function contextFromArgs(argv) {
+function optionsFromArgs(argv) {
   const index = argv.indexOf("--context");
   const value = index >= 0 ? argv[index + 1] : undefined;
   const context = value || "local";
@@ -93,7 +103,7 @@ function contextFromArgs(argv) {
     console.error(`Invalid context name: ${context}`);
     process.exit(1);
   }
-  return context;
+  return { context, defaults: argv.includes("--defaults") };
 }
 
 /**
@@ -120,11 +130,21 @@ async function confirm(rl, message) {
 }
 
 /**
- * Write one `KEY=VALUE` file from the template, prompting on a TTY and using
- * the template defaults otherwise.
+ * Generate a 64-character hex secret for an entry whose comment carries the
+ * `openssl rand -hex 32` marker.
+ * @returns {string} the generated secret.
+ */
+function generateSecret() {
+  return randomBytes(32).toString("hex");
+}
+
+/**
+ * Write one `KEY=VALUE` file from the template. Only required entries are
+ * prompted, and only on a TTY; secrets are always generated and every other
+ * entry copies its template default.
  * @param {object} options - generation options.
  * @param {string} options.context - the env context being written.
- * @param {import("node:readline/promises").Interface | null} options.rl - the readline interface, or null when not a TTY.
+ * @param {import("node:readline/promises").Interface | null} options.rl - the readline interface, or null to skip prompting.
  * @returns {Promise<boolean>} true when the file was written.
  */
 async function generateFile({ context, rl }) {
@@ -133,7 +153,7 @@ async function generateFile({ context, rl }) {
     return false;
   }
 
-  const outputPath = resolve(root, `envs/.env.${context}`);
+  const outputPath = resolve(root, `.env.${context}`);
   if (existsSync(outputPath) && rl) {
     const proceed = await confirm(
       rl,
@@ -148,26 +168,17 @@ async function generateFile({ context, rl }) {
   const entries = parseTemplate(readFileSync(templatePath, "utf8"));
   const values = {};
 
-  let skipOptional = false;
-  if (rl && entries.some((entry) => entry.optional)) {
-    skipOptional = await confirm(rl, "Skip optional settings?");
-    console.log("");
-  }
-
   for (const entry of entries) {
-    const defaultValue = defaultFor(entry, context);
-    if (entry.optional && skipOptional) {
-      values[entry.key] = defaultValue;
+    const secret = SECRET_MARKER.test(blockComments(entry).join(" "));
+    if (secret) {
+      values[entry.key] = generateSecret();
+      console.log(`Generated ${entry.key}.`);
       continue;
     }
-    const question = questionFor(entry);
-    values[entry.key] = rl
-      ? await ask(
-          rl,
-          entry.optional ? `${question} (optional)` : question,
-          defaultValue,
-        )
-      : defaultValue;
+    values[entry.key] =
+      rl && entry.required
+        ? await ask(rl, questionFor(entry), entry.defaultValue)
+        : entry.defaultValue;
   }
 
   const output = entries
@@ -185,10 +196,11 @@ async function generateFile({ context, rl }) {
 }
 
 async function main() {
-  const context = contextFromArgs(process.argv);
-  const rl = process.stdin.isTTY
-    ? createInterface({ input: process.stdin, output: process.stdout })
-    : null;
+  const { context, defaults } = optionsFromArgs(process.argv);
+  const rl =
+    process.stdin.isTTY && !defaults
+      ? createInterface({ input: process.stdin, output: process.stdout })
+      : null;
 
   try {
     await generateFile({ context, rl });
