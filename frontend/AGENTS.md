@@ -21,6 +21,15 @@ architecture and rules only — no history.
   build for this source tree. The harness package itself remains a library
   build (`build-scripts`); the client bundle is produced with the local Angular
   CLI from this directory.
+- `envs/env.template` — the `KEY=VALUE` onboarding block that
+  `bin/init-env.mjs` (`npm run env:init`) turns into `envs/.env.<context>`,
+  followed by the TypeScript body `bin/patch-env.mjs`
+  (`npm run patch-env:<context>`, prestart/prebuild hooks) expands into the
+  tracked `src/environments/environment.ts`. `resolveHarnessApiBase` reads
+  that `Environment`: `HARNESS_API_BASE_URL` global > generated `api` values
+  (optional `baseUrl`, else `protocol://host`) > loopback default.
+- `src/environments/types.ts` — `HarnessUiEnv`, the environment shape the
+  generated file accumulates.
 - `src/assets/i18n/{en,pt}.json` — harness-owned translation resources.
 - `src/app/app.config.ts` — Ionic, rendering-engine, HTTP, router, decaf i18n, and
   the `AGENT_CHAT_TRANSPORT` override; provides
