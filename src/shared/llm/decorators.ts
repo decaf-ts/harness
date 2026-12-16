@@ -8,9 +8,10 @@ const LLM_PROVIDER_KEY = Metadata.key("harness", "llm-provider");
 
 /**
  * @description Constructor of an LLM provider service contributed by decoration
- * @summary Kept structural (`unknown` return) because this module lives in
- * `src/shared/`, which must not import the Node runtime; the core
- * `LlmSelector` narrows the constructed instance to `BaseLlmService`.
+ * @summary Kept structural with an untyped return
+ * (`new (...args: any[]) => any`) because this module lives in `src/shared/`,
+ * which must not import the core `LlmService` type or the Node runtime; the
+ * core `LlmSelector` narrows the constructed instance to `BaseLlmService`.
  * @typedef LlmProviderServiceConstructor
  * @category LLM
  */

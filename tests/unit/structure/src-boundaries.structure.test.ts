@@ -24,6 +24,26 @@ function readJson(path: string): any {
 }
 
 /**
+ * Drop PARITY.md's upstream-side references before scanning for old decaf
+ * paths: the first cell of a mapping-table row names the vendored upstream
+ * tree's own layout, and prose citations name `upstream` explicitly.
+ *
+ * @param {string} text - the PARITY.md contents.
+ * @returns {string} the text with upstream-side references removed.
+ */
+function decafSideOfParity(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !line.includes("upstream"))
+    .map((line) =>
+      line.trimStart().startsWith("|")
+        ? line.split("|").slice(2).join("|")
+        : line
+    )
+    .join("\n");
+}
+
+/**
  * List every file below a repository-relative directory.
  *
  * @param {string} path - repository-relative directory.
@@ -269,6 +289,7 @@ describe("src-boundaries structure", () => {
       "README.md",
     ]) {
       const text = read(path);
+      const decafSide = path === "PARITY.md" ? decafSideOfParity(text) : text;
       expect({ path, shared: text.includes("src/shared") }).toEqual({
         path,
         shared: true,
@@ -277,11 +298,11 @@ describe("src-boundaries structure", () => {
         path,
         frontend: true,
       });
-      expect({ path, oldClient: text.includes("src/client") }).toEqual({
+      expect({ path, oldClient: decafSide.includes("src/client") }).toEqual({
         path,
         oldClient: false,
       });
-      expect({ path, oldBin: text.includes("src/bin") }).toEqual({
+      expect({ path, oldBin: decafSide.includes("src/bin") }).toEqual({
         path,
         oldBin: false,
       });
