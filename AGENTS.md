@@ -13,8 +13,10 @@ dependency may point at it.
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
    later carrier; nothing in the architecture blocks it.
 2. LLM seam is a `ClientBasedService` (`BaseLlmService`), not a decaf adapter.
-   `DeepSeekLlmService` and `MockLlmService` are product providers selected by
-   `env.harness.llm.provider`.
+   `DeepSeekLlmService`, `OpenAiCompatibleLlmService` (the first-class `custom`
+   provider), and `MockLlmService` are product providers selected by
+   `env.harness.llm.provider`; an unknown id with a configured base URL also
+   falls back to the OpenAI-compatible service.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
