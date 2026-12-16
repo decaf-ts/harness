@@ -141,7 +141,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 
 ### Environment onboarding
 
-[`.env.template`](./.env.template) is the single environment template for the server and the web client. `npm run env:onboard` writes the gitignored root `.env.local` with every default, prompting only the `HARNESS__LLM__API_KEY` provider secret; comments that name `openssl rand -hex 32` generate secrets without asking. `npm run patch-env` (already run by `prestart`, `prebuild` and `prebuild:prod`) generates `frontend/src/environments/environment.ts` from the template plus `.env.local`, falling back to the template defaults with a warning when `.env.local` is absent, so a fresh checkout works without `npm run env:onboard` first. `npm run init` ends by asking the environment question; `npm run env:onboard` re-runs it alone.
+[`.env.template`](./.env.template) is the single environment template for the server and the web client. `npm run onboard` writes the gitignored root `.env.local` with every default, prompting only the `HARNESS__LLM__API_KEY` provider secret; comments that name `openssl rand -hex 32` generate secrets without asking. `npm run patch-env` (also run by `npm start` through `bin/ng-serve.mjs`, `prebuild` and `prebuild:prod`) generates `frontend/src/environments/environment.ts` from the template plus the selected env file, falling back to the template defaults with a warning when that file is absent, so a fresh checkout works without `npm run onboard` first. `npm run init` ends by asking the environment question; `npm run onboard` re-runs it alone.
 
 ### `harness` group
 
@@ -250,8 +250,10 @@ npm run build
 node bin/harness.cjs web
 ```
 
-`npm run start` runs the same server together with the Angular dev server, and
-`npm run mmpm` boots every built plugin from compiled source with a clean data
+`npm run start` runs the same server together with the Angular dev server
+through `bin/ng-serve.mjs`: it regenerates the frontend environment, then starts
+both processes with `concurrently`. `npm run mmpm` boots every built plugin
+from compiled source with a clean data
 directory (see [First run, persistence, and reset](#first-run-persistence-and-reset)).
 The CLI also exposes `serve`, `web`, `run`, `session`, `model`, `skills`,
 `plugin`, and `config`; run `node bin/harness.cjs --help` for the current list.
@@ -575,7 +577,10 @@ the published-install variant: no workspace links, exactly one physical copy
 each — run it against a tarball/consumer install, not this working tree.
 `npm run start` also sets the dev CORS allowlist to
 `http://127.0.0.1:4210,http://localhost:4210`; override
-`HARNESS__CORS__ORIGINS` to change it.
+`HARNESS__CORS__ORIGINS` to change it. `bin/ng-serve.mjs` loads `.env.local` by
+default; `npm start -- --env <name>` loads `.env.<name>` instead and falls back
+to `.env.local` with a warning when that file is missing. `--no-patch` skips
+the frontend environment regeneration.
 
 `npm run start:creator` is the same two-process boot with `@decaf-ts/harness-creator`
 allowlisted and the gated decaf-ts skill subset unlocked from the git-ignored

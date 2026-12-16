@@ -24,11 +24,13 @@ architecture and rules only — no history.
   build (`build-scripts`); the client bundle is produced with the local Angular
   CLI from this directory.
 - Root `.env.template` — the single `KEY=VALUE` environment template for the
-  whole harness. `bin/init-env.mjs` (`npm run env:onboard`) writes the
+  whole harness. `bin/init-env.mjs` (`npm run onboard`) writes the
   gitignored root `.env.local` with every default, prompting only the
   `# --- Required` provider API key and generating `openssl rand -hex 32` secrets.
-  `bin/patch-env.mjs` (`npm run patch-env`, prestart/prebuild hooks)
-  expands it into the tracked `src/environments/environment.ts`.
+  `bin/patch-env.mjs` (`npm run patch-env`, run by `npm start` through
+  `bin/ng-serve.mjs` and by the prebuild hooks) expands the selected env file
+  (`.env.local` by default, `.env.<name>` via `npm start -- --env <name>`) into
+  the tracked `src/environments/environment.ts`.
   `resolveHarnessApiBase` reads that `Environment`: `HARNESS_API_BASE_URL`
   global > generated `api` values (optional `baseUrl`, else
   `protocol://host`) > loopback default. `src/app/runtime/browser-environment.ts`

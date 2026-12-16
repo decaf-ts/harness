@@ -2,16 +2,17 @@
 /**
  * Generate `frontend/src/environments/environment.ts` from the root template.
  *
- * Reads the root `.env.template` defaults, overlays the optional root
- * `.env.local` file (absent, the template defaults are used with a warning so
- * `npm run build` works on a fresh checkout), substitutes every `${KEY}`
- * placeholder in the source body below, and writes the tracked generated file.
- * Unresolved placeholders are reported and no file is written. Paths resolve
- * from the current working directory, so the npm scripts run from the package
- * root.
+ * Reads the root `.env.template` defaults, overlays the optional
+ * env file passed to `main` (default `.env.local`; absent, the template
+ * defaults are used with a warning so `npm run build` works on a fresh
+ * checkout), substitutes every `${KEY}` placeholder in the source body below,
+ * and writes the tracked generated file. Unresolved placeholders are reported
+ * and no file is written. Paths resolve from the current working directory, so
+ * the npm scripts run from the package root.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
 const templatePath = join(root, ".env.template");
@@ -20,8 +21,9 @@ const outputPath = join(root, "frontend", "src", "environments", "environment.ts
 const SOURCE_TEMPLATE = `/**
  * GENERATED FILE — do not edit by hand.
  * Produced by \`bin/patch-env.mjs\` from the root \`.env.template\` and
- * \`.env.local\` (\`npm run patch-env\`; \`prestart\`, \`prebuild\` and
- * \`prebuild:prod\` already run it). Edit the env files instead.
+ * env file (\`npm run patch-env\`; \`prebuild\` and \`prebuild:prod\` already
+ * run it, and \`npm start\` runs it through \`bin/ng-serve.mjs\`). Edit the env
+ * files instead.
  */
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import type { HarnessUiEnv } from "./types";
@@ -99,19 +101,28 @@ function unresolvedPlaceholders(source) {
   ];
 }
 
-function main() {
+/**
+ * Generate the frontend environment from the template plus one env file.
+ *
+ * Exits with code 1 when the template or a placeholder fails; no file is
+ * written in that case.
+ * @param {string} [envFile=".env.local"] - env file to overlay, resolved from
+ * the current working directory when relative.
+ * @returns {void}
+ */
+export function main(envFile = ".env.local") {
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     process.exit(1);
   }
 
   const values = parseEnvFile(readFileSync(templatePath, "utf8"));
-  const envPath = join(root, ".env.local");
+  const envPath = resolve(root, envFile);
   if (existsSync(envPath)) {
     Object.assign(values, parseEnvFile(readFileSync(envPath, "utf8")));
   } else {
     console.warn(
-      `Env file not found: ${envPath}; using the template defaults (run \`npm run env:onboard\` to customize)`,
+      `Env file not found: ${envPath}; using the template defaults (run \`npm run onboard\` to customize)`,
     );
   }
 
@@ -135,4 +146,9 @@ function main() {
   console.log(`Wrote ${outputPath}`);
 }
 
-main();
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+) {
+  main();
+}
