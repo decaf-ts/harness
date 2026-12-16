@@ -53,6 +53,12 @@ describe("src-boundaries import rules", () => {
       )
     ).toBe(true);
     expect(
+      await restricted("src/shared/probe.ts", 'import * as x from "..";')
+    ).toBe(true);
+    expect(
+      await restricted("src/shared/session/probe.ts", 'import * as x from "../..";')
+    ).toBe(true);
+    expect(
       await restricted(
         "src/shared/probe.ts",
         'import { Model } from "@decaf-ts/decorator-validation";'
@@ -74,6 +80,12 @@ describe("src-boundaries import rules", () => {
       "../sdk/server",
       "../acp/server",
       "../cli/index",
+      "../server",
+      "../plugins",
+      "../sdk",
+      "../acp",
+      "../cli",
+      "../../src/server/bootstrap",
       "@decaf-ts/harness-genui",
     ]) {
       expect(
@@ -98,6 +110,7 @@ describe("src-boundaries import rules", () => {
       "../sdk/server",
       "../acp/server",
       "../cli/index",
+      "../server",
     ]) {
       expect(
         await restricted(
@@ -125,6 +138,7 @@ describe("src-boundaries import rules", () => {
       "../sdk/server",
       "../acp/server",
       "../cli/index",
+      "../sdk",
     ]) {
       expect(
         await restricted(
@@ -145,7 +159,7 @@ describe("src-boundaries import rules", () => {
   });
 
   it("C8 src/sdk rejects acp and cli", async () => {
-    for (const specifier of ["../acp/server", "../cli/index"]) {
+    for (const specifier of ["../acp/server", "../cli/index", "../acp"]) {
       expect(
         await restricted("src/sdk/probe.ts", `import * as x from "${specifier}";`)
       ).toBe(true);
@@ -169,6 +183,8 @@ describe("src-boundaries import rules", () => {
       "../core/errors",
       "../server/bootstrap",
       "../plugins/types",
+      "../server",
+      "../plugins",
     ]) {
       expect(
         await restricted("src/acp/probe.ts", `import * as x from "${specifier}";`)
@@ -186,6 +202,7 @@ describe("src-boundaries import rules", () => {
     for (const specifier of [
       "../plugins/PluginLoaderService",
       "../core/agent/AgentLoopService",
+      "../plugins",
     ]) {
       expect(
         await restricted("src/cli/probe.ts", `import * as x from "${specifier}";`)
@@ -212,6 +229,8 @@ describe("src-boundaries import rules", () => {
       "../../../src/sdk/server",
       "../../../src/acp/server",
       "../../../src/cli/index",
+      "../../../src/plugins",
+      "../../../src/server",
       "@decaf-ts/harness-genui/backend",
     ]) {
       expect(

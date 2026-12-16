@@ -100,12 +100,15 @@ export default [
   },
   // One boundary block per source folder. `src/shared` is the leaf and stays
   // free of Node, Nest, Angular and any relative path that leaves it; each
-  // other folder may import only the layers below it.
+  // other folder may import only the layers below it. A forbidden folder name
+  // matches at a path boundary (a following `/` or the end of the specifier),
+  // so both `../server/env` and `../server` are rejected; `src/` may sit
+  // between the `../` run and the folder name (`../../src/server`).
   boundaryBlock(
     "src/shared/*.ts",
     [
       { regex: "^(node:|@nestjs/|@angular/)" },
-      { regex: "^\\.\\./" },
+      { regex: "^\\.\\.(?:/|$)" },
     ],
     "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
   ),
@@ -114,7 +117,7 @@ export default [
       "src/shared/**/*.ts",
       [
         { regex: "^(node:|@nestjs/|@angular/)" },
-        { regex: "^(?:\\.\\./){2,}" },
+        { regex: "^\\.\\./\\.\\.(?:/|$)" },
       ],
       "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
     ),
@@ -124,40 +127,43 @@ export default [
   boundaryBlock(
     "src/core/**/*.ts",
     [
-      { regex: "^(?:\\.\\./)+(?:server|plugins|sdk|acp|cli|bin)/" },
+      {
+        regex:
+          "^(?:\\.\\./)+(?:src/)?(?:server|plugins|sdk|acp|cli|bin)(?:/|$)",
+      },
       { group: ["@decaf-ts/harness-*"] },
     ],
     "src/core may import only src/shared and external packages"
   ),
   boundaryBlock(
     "src/plugins/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:server|sdk|acp|cli)/" }],
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:server|sdk|acp|cli)(?:/|$)" }],
     "src/plugins may import src/core and src/shared, not src/server, src/sdk, src/acp or src/cli"
   ),
   boundaryBlock(
     "src/server/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:sdk|acp|cli)/" }],
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:sdk|acp|cli)(?:/|$)" }],
     "src/server may import src/plugins, src/core and src/shared, not src/sdk, src/acp or src/cli"
   ),
   boundaryBlock(
     "src/sdk/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:acp|cli)/" }],
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:acp|cli)(?:/|$)" }],
     "src/sdk may import src/server, src/plugins, src/core and src/shared, not src/acp or src/cli"
   ),
   boundaryBlock(
     "src/acp/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:core|server|plugins)/" }],
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|plugins)(?:/|$)" }],
     "src/acp may import only src/sdk and src/shared"
   ),
   boundaryBlock(
     "src/cli/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:core|plugins)/" }],
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|plugins)(?:/|$)" }],
     "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
   ),
   boundaryBlock(
     "frontend/src/**/*.ts",
     [
-      { regex: "^(?:\\.\\./)+src/(?:core|plugins|server|sdk|acp|cli)/" },
+      { regex: "^(?:\\.\\./)+src/(?:core|plugins|server|sdk|acp|cli)(?:/|$)" },
       { group: ["@decaf-ts/harness-*/backend"] },
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
