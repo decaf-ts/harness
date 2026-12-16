@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const REPO_ROOT = resolve(__dirname, "..");
+const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "ng-serve.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
@@ -51,6 +51,40 @@ const CHROME_STUB = `#!/bin/sh
 printf '%s\\n' "$@" > "$CHROME_LOG"
 `;
 
+/** Preload for the wrapper: records every `setTimeout` fire and `unref` call. */
+const TIMER_PROBE = `const fs = require("node:fs");
+const start = Date.now();
+const original = globalThis.setTimeout;
+globalThis.setTimeout = (callback, ms, ...args) => {
+  const timer = original(
+    () => {
+      fs.appendFileSync(
+        process.env.TIMER_LOG,
+        \`fired:\${ms}:\${Date.now() - start}\\n\`,
+      );
+      callback(...args);
+    },
+    ms,
+  );
+  const unref = timer.unref;
+  timer.unref = () => {
+    fs.appendFileSync(process.env.TIMER_LOG, \`unref:\${ms}\\n\`);
+    return unref.call(timer);
+  };
+  return timer;
+};
+`;
+
+/** One foreign process listening on a contiguous block of ports. */
+const BLOCK_HOLDER = `const net = require("node:net");
+const ports = process.env.HOLDER_PORTS.split(",").map(Number);
+for (const port of ports) {
+  const server = net.createServer();
+  server.on("error", () => process.exit(1));
+  server.listen(port, "127.0.0.1");
+}
+`;
+
 interface Project {
   dir: string;
   stubs: string;
@@ -59,6 +93,11 @@ interface Project {
 interface PortPair {
   port: number;
   next: number;
+}
+
+interface Block {
+  pid: number;
+  ports: number[];
 }
 
 /** Write an executable shell stub. */
@@ -140,6 +179,16 @@ function isPortFree(port: number): Promise<boolean> {
   });
 }
 
+/** @param {number} pid - the process to check. @returns {boolean} true while it exists. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Ask the OS for an ephemeral free port. */
 function findFreePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
@@ -172,6 +221,67 @@ async function waitForOccupied(port: number): Promise<void> {
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
   }
   throw new Error(`holder did not bind port ${port}`);
+}
+
+/** Find `size` consecutive free ports for the bounded-scan case. */
+async function findFreeBlock(size: number): Promise<number[]> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const start = 20000 + Math.floor(Math.random() * 30000);
+    const run: number[] = [];
+    for (let port = start; port < start + 500 && port < 65535; port += 1) {
+      if (await isPortFree(port)) {
+        run.push(port);
+        if (run.length === size) return [...run];
+      } else {
+        run.length = 0;
+      }
+    }
+  }
+  throw new Error(`could not find ${size} consecutive free ports`);
+}
+
+/** Wait until every port of the block is bound by the holder. */
+async function waitForBlock(pid: number, ports: number[]): Promise<void> {
+  for (let waited = 0; waited < 10000; waited += 50) {
+    if (!isAlive(pid)) throw new Error("block holder exited");
+    let occupied = true;
+    for (const port of ports) {
+      if (await isPortFree(port)) {
+        occupied = false;
+        break;
+      }
+    }
+    if (occupied) return;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+  }
+  throw new Error("block holder did not bind every port");
+}
+
+/**
+ * Start one foreign process listening on 21 consecutive ports, outside the
+ * temp repository so no argument or cwd can name the checkout.
+ */
+async function startBlockHolder(): Promise<Block> {
+  const dir = mkdtempSync(join(tmpdir(), "ng-serve-block-"));
+  const script = join(dir, "block-holder.cjs");
+  writeFileSync(script, BLOCK_HOLDER, "utf8");
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const ports = await findFreeBlock(21);
+    const child = spawn(process.execPath, [script], {
+      cwd: dir,
+      env: { ...process.env, HOLDER_PORTS: ports.join(",") },
+      stdio: "ignore",
+    });
+    if (!child.pid) throw new Error("block holder failed to start");
+    holders.push(child);
+    try {
+      await waitForBlock(child.pid, ports);
+      return { pid: child.pid, ports };
+    } catch {
+      child.kill("SIGKILL");
+    }
+  }
+  throw new Error("could not start the block holder");
 }
 
 /**
@@ -284,6 +394,24 @@ describe("ng-serve.mjs", () => {
     expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${apiPort} `);
   });
 
+  it("prefers HARNESS__PORT from the process environment over the env file", async () => {
+    const [filePort, envPort, webPort] = [
+      await findFreePort(),
+      await findFreePort(),
+      await findFreePort(),
+    ];
+    const project = prepareProject(filePort, webPort);
+
+    const result = runServe(project, ["--no-patch"], {
+      HARNESS__PORT: String(envPort),
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`harness: port ${envPort} is free`);
+    expect(result.stdout).not.toContain(`harness: port ${filePort}`);
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${envPort} `);
+  });
+
   it("kills a repository process holding the port and restarts on it", async () => {
     const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
     const project = prepareProject(apiPort, webPort);
@@ -314,6 +442,55 @@ describe("ng-serve.mjs", () => {
     );
     expect(result.stdout).toContain(`using ${next}`);
     expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${next} `);
+    expect(isAlive(pid)).toBe(true);
+  });
+
+  it("treats a holder under a sibling <root>-suffix path as foreign", async () => {
+    const { port: apiPort, next } = await findPortPair();
+    const webPort = await findFreePort();
+    const project = prepareProject(apiPort, webPort);
+    const sibling = `${project.dir}-other`;
+    mkdirSync(sibling, { recursive: true });
+    writeFileSync(
+      join(sibling, "holder.cjs"),
+      'require("node:net").createServer().listen(Number(process.env.HOLDER_PORT), "127.0.0.1");\n',
+      "utf8",
+    );
+    const child = spawn(process.execPath, [join(sibling, "holder.cjs")], {
+      cwd: sibling,
+      env: { ...process.env, HOLDER_PORT: String(apiPort) },
+      stdio: "ignore",
+    });
+    if (!child.pid) throw new Error("holder failed to start");
+    holders.push(child);
+    await waitForOccupied(apiPort);
+    writeFileSync(join(project.dir, "lsof.pid"), String(child.pid), "utf8");
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `harness: port ${apiPort} is busy (pid ${child.pid}, `,
+    );
+    expect(result.stdout).toContain(`using ${next}`);
+    expect(isAlive(child.pid)).toBe(true);
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${next} `);
+  });
+
+  it("exits 3 when the next 20 ports are also unavailable", async () => {
+    const block = await startBlockHolder();
+    const webPort = await findFreePort();
+    const project = prepareProject(block.ports[0], webPort);
+    writeFileSync(join(project.dir, "lsof.pid"), String(block.pid), "utf8");
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain(
+      `no free port found in ${block.ports[0] + 1}-${block.ports[0] + 20}`,
+    );
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+    expect(isAlive(block.pid)).toBe(true);
   });
 
   it("feeds a moved API port to the frontend patch", async () => {
@@ -351,13 +528,18 @@ describe("ng-serve.mjs", () => {
     );
   });
 
-  it("opens the frontend in Chrome when a binary is available", async () => {
+  it("opens the frontend in Chrome after the delay with an unref'ed timer", async () => {
     const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
     const project = prepareProject(apiPort, webPort);
     const chrome = writeStub(project.stubs, "google-chrome", CHROME_STUB);
+    const probe = join(project.dir, "timer-probe.cjs");
+    const timerLog = join(project.dir, "timers.log");
+    writeFileSync(probe, TIMER_PROBE, "utf8");
 
     const result = runServe(project, ["--no-patch"], {
       CONCURRENTLY_SLEEP: "4",
+      NODE_OPTIONS: `--require ${probe}`,
+      TIMER_LOG: timerLog,
     });
 
     expect(result.status).toBe(0);
@@ -367,6 +549,11 @@ describe("ng-serve.mjs", () => {
     expect(readFileSync(join(project.dir, "chrome.log"), "utf8")).toContain(
       `http://127.0.0.1:${webPort}`,
     );
+    const timers = readFileSync(timerLog, "utf8");
+    expect(timers).toContain("unref:3000");
+    const fired = timers.match(/^fired:3000:(\d+)$/m);
+    expect(fired).not.toBeNull();
+    expect(Number(fired?.[1])).toBeGreaterThanOrEqual(2900);
   });
 
   it("logs the manual URL when Chrome is not installed", async () => {
@@ -382,6 +569,23 @@ describe("ng-serve.mjs", () => {
       `harness: chrome not found; open http://127.0.0.1:${webPort} manually`,
     );
     expect(existsSync(join(project.dir, "chrome.log"))).toBe(false);
+  });
+
+  it("logs the manual URL and keeps the exit code when the browser cannot start", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeStub(project.stubs, "google-chrome", "#!/nonexistent/interpreter\n");
+
+    const result = runServe(project, ["--no-patch"], {
+      CONCURRENTLY_EXIT: "7",
+      CONCURRENTLY_SLEEP: "4",
+    });
+
+    expect(result.status).toBe(7);
+    expect(result.stdout).toContain(
+      `harness: chrome not found; open http://127.0.0.1:${webPort} manually`,
+    );
+    expect(result.stdout).not.toContain("harness: opened");
   });
 
   it("skips Chrome when HARNESS__OPEN_BROWSER is false", async () => {

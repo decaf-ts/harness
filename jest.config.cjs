@@ -30,8 +30,7 @@ const config = {
   // rest of the process. Run them last in every worker so a suite that depends
   // on worker_threads or real child processes never runs after them.
   testSequencer: "<rootDir>/tests/jest.sequencer.cjs",
-  testRegex:
-    "/(tests/.*\\.(test|spec)|frontend/src/.*\\.spec|bin/.*\\.spec)\\.(ts|tsx)$",
+  testRegex: "/(tests/.*\\.(test|spec)|frontend/src/.*\\.spec)\\.(ts|tsx)$",
   testPathIgnorePatterns: ["/node_modules/", "/upstream/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,

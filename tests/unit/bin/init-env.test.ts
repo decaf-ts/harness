@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const REPO_ROOT = resolve(__dirname, "..");
+const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_SOURCE = join(REPO_ROOT, "bin", "init-env.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
@@ -55,6 +55,28 @@ function templateKeys(content: string): string[] {
   );
 }
 
+/**
+ * Map every `KEY=` entry to the comment lines directly above it, in order.
+ * Blank lines reset nothing, mirroring the script's own block accumulation.
+ */
+function commentBlocks(content: string): Map<string, string[]> {
+  const blocks = new Map<string, string[]>();
+  let pending: string[] = [];
+  for (const line of content.split("\n")) {
+    const match = line.match(/^([A-Z_][A-Z0-9_]*)=/);
+    if (match) {
+      blocks.set(
+        match[1],
+        pending.filter((value) => value.startsWith("#")),
+      );
+      pending = [];
+    } else if (line.startsWith("#") || line.trim() === "") {
+      pending.push(line);
+    }
+  }
+  return blocks;
+}
+
 describe("init-env.mjs", () => {
   it("writes every template key with its comments, no placeholders, and mode 600", () => {
     const dir = prepareProject();
@@ -71,8 +93,12 @@ describe("init-env.mjs", () => {
     expect(values.size).toBe(TEMPLATE_KEYS);
     expect(values.size).toBe(expectedKeys.length);
     expect(expectedKeys.every((key) => values.has(key))).toBe(true);
-    expect(content).toContain("# Harness environment template.");
-    expect(content).toContain("# --- Required");
+    const templateComments = commentBlocks(template);
+    const outputComments = commentBlocks(content);
+    expect([...outputComments.keys()]).toEqual(expectedKeys);
+    for (const key of expectedKeys) {
+      expect(outputComments.get(key)).toEqual(templateComments.get(key));
+    }
     expect(content).not.toContain("${");
     expect(statSync(outputPath).mode & 0o777).toBe(0o600);
   });

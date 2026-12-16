@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const REPO_ROOT = resolve(__dirname, "..");
+const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "patch-env.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 const OUTPUT_RELATIVE = join(
