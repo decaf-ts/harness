@@ -1,11 +1,11 @@
 /**
  * GENERATED FILE — do not edit by hand.
- * Produced by `frontend/bin/patch-env.mjs` from `frontend/envs/env.template`
- * plus `envs/.env` and the `envs/.env.<context>` file selected by ENV_CONTEXT
- * (`npm run patch-env:<context>`; `prestart`, `prebuild` and `prebuild:prod`
- * already run it). Edit the env files instead.
+ * Produced by `bin/patch-env.mjs` from the root `.env.template`, `.env` and
+ * the `.env.<context>` file selected by ENV_CONTEXT (`npm run
+ * patch-env:<context>`; `prestart`, `prebuild` and `prebuild:prod` already
+ * run it). Edit the env files instead.
  */
-import { LogLevel, LoggedEnvironment } from "@decaf-ts/logging";
+import { LoggedEnvironment } from "@decaf-ts/logging";
 import type { HarnessUiEnv } from "./types";
 
 export const Environment = LoggedEnvironment.accumulate({
@@ -16,5 +16,12 @@ export const Environment = LoggedEnvironment.accumulate({
     protocol: 'http',
     baseUrl: '',
   },
-  level: LogLevel.debug,
+  client: {
+    apiToken: '',
+    pluginUiBase: '',
+    pluginAssetBase: '',
+    pluginStylesheetOrigins: '',
+    pluginUiDynamic: true,
+    i18nEnabled: true,
+  },
 } as HarnessUiEnv);
