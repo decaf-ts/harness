@@ -5,7 +5,6 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,21 +24,9 @@ const OUTPUT_RELATIVE = join(
   "environment.ts",
 );
 
-/** Read the template's own defaults so the spec follows the template keys. */
-function templateDefaults(): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of readFileSync(TEMPLATE_PATH, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
-    if (match) values[match[1]] = match[2];
-  }
-  return values;
-}
-
 interface PatchEnvOptions {
   envFile?: Record<string, string>;
-  contextName?: string;
-  contextFile?: Record<string, string>;
-  omitContextFile?: boolean;
+  omitEnvFile?: boolean;
   mutateTemplate?: (template: string) => string;
 }
 
@@ -48,12 +35,10 @@ function writeEnvFile(path: string, values: Record<string, string>): void {
   writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
 }
 
-/** Build a temp package root with the real template and the requested envs. */
+/** Build a temp package root with the real template and the requested env. */
 function prepareProject({
   envFile = {},
-  contextName,
-  contextFile = {},
-  omitContextFile = false,
+  omitEnvFile = false,
   mutateTemplate,
 }: PatchEnvOptions): string {
   const dir = mkdtempSync(join(tmpdir(), "patch-env-test-"));
@@ -66,21 +51,16 @@ function prepareProject({
     mutateTemplate ? mutateTemplate(template) : template,
     "utf8",
   );
-  writeEnvFile(join(dir, ".env"), envFile);
-  if (!omitContextFile) {
-    writeEnvFile(join(dir, `.env.${contextName ?? "local"}`), contextFile);
+  if (!omitEnvFile) {
+    writeEnvFile(join(dir, ".env.local"), envFile);
   }
   return dir;
 }
 
 /** Run the real script from the temp root and return the generated file. */
-function runScript(dir: string, contextName?: string): string {
-  const childEnv: NodeJS.ProcessEnv = { ...process.env };
-  delete childEnv.ENV_CONTEXT;
-  if (contextName) childEnv.ENV_CONTEXT = contextName;
+function runScript(dir: string): string {
   execFileSync(process.execPath, [SCRIPT_PATH], {
     cwd: dir,
-    env: childEnv,
     stdio: "pipe",
   });
   return readFileSync(join(dir, OUTPUT_RELATIVE), "utf8");
@@ -88,12 +68,12 @@ function runScript(dir: string, contextName?: string): string {
 
 describe("patch-env.mjs", () => {
   it("expands the template defaults into the generated environment", () => {
-    const dir = prepareProject({ envFile: {}, contextFile: {} });
+    const dir = prepareProject({ envFile: {} });
 
     const output = runScript(dir);
 
     expect(output).toContain("app: 'Decaf Harness'");
-    expect(output).toContain("env: 'local'");
+    expect(output).toContain("env: 'harness'");
     expect(output).toContain("host: '127.0.0.1:3080'");
     expect(output).toContain("protocol: 'http'");
     expect(output).toContain("baseUrl: ''");
@@ -102,36 +82,25 @@ describe("patch-env.mjs", () => {
     expect(output).not.toMatch(/\$\{[A-Z0-9_]+\}/);
   });
 
-  it("lets the context file override .env and the template defaults", () => {
+  it("lets .env.local override the template defaults", () => {
     const dir = prepareProject({
-      envFile: { APP_NAME: "Base name" },
-      contextName: "prod",
-      contextFile: {
-        APP_NAME: "Production name",
+      envFile: {
+        APP_NAME: "Local name",
         HARNESS__HOST: "api.example.com",
         HARNESS__PORT: "8443",
       },
     });
 
-    const output = runScript(dir, "prod");
-
-    expect(output).toContain("app: 'Production name'");
-    expect(output).toContain("env: 'prod'");
-    expect(output).toContain("host: 'api.example.com:8443'");
-  });
-
-  it("defaults to the local context when ENV_CONTEXT is unset", () => {
-    const dir = prepareProject({ envFile: {}, contextFile: {} });
-
     const output = runScript(dir);
 
-    expect(output).toContain("env: 'local'");
+    expect(output).toContain("app: 'Local name'");
+    expect(output).toContain("env: 'harness'");
+    expect(output).toContain("host: 'api.example.com:8443'");
   });
 
   it("mirrors the server auth token when HARNESS_API_TOKEN is empty", () => {
     const dir = prepareProject({
-      envFile: {},
-      contextFile: { HARNESS__AUTH__TOKEN: "server-token" },
+      envFile: { HARNESS__AUTH__TOKEN: "server-token" },
     });
 
     const output = runScript(dir);
@@ -141,8 +110,7 @@ describe("patch-env.mjs", () => {
 
   it("keeps an explicit HARNESS_API_TOKEN over the server auth token", () => {
     const dir = prepareProject({
-      envFile: {},
-      contextFile: {
+      envFile: {
         HARNESS__AUTH__TOKEN: "server-token",
         HARNESS_API_TOKEN: "client-token",
       },
@@ -156,7 +124,6 @@ describe("patch-env.mjs", () => {
   it("reports an unresolved placeholder and leaves the generated file untouched", () => {
     const dir = prepareProject({
       envFile: {},
-      contextFile: {},
       mutateTemplate: (template) =>
         template.replace(/^APP_NAME=.*$/m, ""),
     });
@@ -173,14 +140,11 @@ describe("patch-env.mjs", () => {
     expect(existsSync(join(dir, OUTPUT_RELATIVE))).toBe(false);
   });
 
-  it("falls back to the template defaults when the context file is missing", () => {
-    const dir = prepareProject({ envFile: {}, omitContextFile: true });
-    const childEnv: NodeJS.ProcessEnv = { ...process.env };
-    delete childEnv.ENV_CONTEXT;
+  it("falls back to the template defaults when .env.local is missing", () => {
+    const dir = prepareProject({ omitEnvFile: true });
 
     const result = spawnSync(process.execPath, [SCRIPT_PATH], {
       cwd: dir,
-      env: childEnv,
       encoding: "utf8",
     });
 
@@ -189,7 +153,7 @@ describe("patch-env.mjs", () => {
     expect(result.stderr).toContain("template defaults");
     const output = readFileSync(join(dir, OUTPUT_RELATIVE), "utf8");
     expect(output).toContain("app: 'Decaf Harness'");
-    expect(output).toContain("env: 'local'");
+    expect(output).toContain("env: 'harness'");
     expect(output).not.toMatch(/\$\{[A-Z0-9_]+\}/);
   });
 });

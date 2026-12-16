@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Onboarding for the harness environment files.
+ * Onboarding for the harness environment file.
  *
- * Reads the root `.env.template` and writes the gitignored `.env.<context>` at
- * the repository root (`local` by default). Template defaults are copied
+ * Reads the root `.env.template` and writes the gitignored `.env.local` at the
+ * repository root, the file `npm start` loads. Template defaults are copied
  * straight into the output and never prompted; only entries inside the
  * `# --- Required` block (up to `# --- Optional`) are prompted on a TTY, and
  * entries whose comment mentions `openssl rand -hex 32` are generated silently.
@@ -18,7 +18,6 @@ import { createInterface } from "node:readline/promises";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const templatePath = resolve(root, ".env.template");
 
-const CONTEXT_PATTERN = /^[A-Za-z0-9._-]+$/;
 const SECRET_MARKER = /openssl rand -hex 32/i;
 
 /**
@@ -91,19 +90,12 @@ function questionFor(entry) {
 }
 
 /**
- * Read the `--context <name>` and `--defaults` flags.
+ * Read the `--defaults` flag.
  * @param {string[]} argv - the process arguments.
- * @returns {{context: string, defaults: boolean}} the validated options.
+ * @returns {{defaults: boolean}} the parsed options.
  */
 function optionsFromArgs(argv) {
-  const index = argv.indexOf("--context");
-  const value = index >= 0 ? argv[index + 1] : undefined;
-  const context = value || "local";
-  if (!CONTEXT_PATTERN.test(context)) {
-    console.error(`Invalid context name: ${context}`);
-    process.exit(1);
-  }
-  return { context, defaults: argv.includes("--defaults") };
+  return { defaults: argv.includes("--defaults") };
 }
 
 /**
@@ -139,21 +131,20 @@ function generateSecret() {
 }
 
 /**
- * Write one `KEY=VALUE` file from the template. Only required entries are
- * prompted, and only on a TTY; secrets are always generated and every other
- * entry copies its template default.
+ * Write the `.env.local` `KEY=VALUE` file from the template. Only required
+ * entries are prompted, and only on a TTY; secrets are always generated and
+ * every other entry copies its template default.
  * @param {object} options - generation options.
- * @param {string} options.context - the env context being written.
  * @param {import("node:readline/promises").Interface | null} options.rl - the readline interface, or null to skip prompting.
  * @returns {Promise<boolean>} true when the file was written.
  */
-async function generateFile({ context, rl }) {
+async function generateFile({ rl }) {
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     return false;
   }
 
-  const outputPath = resolve(root, `.env.${context}`);
+  const outputPath = resolve(root, ".env.local");
   if (existsSync(outputPath) && rl) {
     const proceed = await confirm(
       rl,
@@ -196,14 +187,14 @@ async function generateFile({ context, rl }) {
 }
 
 async function main() {
-  const { context, defaults } = optionsFromArgs(process.argv);
+  const { defaults } = optionsFromArgs(process.argv);
   const rl =
     process.stdin.isTTY && !defaults
       ? createInterface({ input: process.stdin, output: process.stdout })
       : null;
 
   try {
-    await generateFile({ context, rl });
+    await generateFile({ rl });
   } finally {
     rl?.close();
   }

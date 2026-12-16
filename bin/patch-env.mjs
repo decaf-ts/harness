@@ -2,37 +2,33 @@
 /**
  * Generate `frontend/src/environments/environment.ts` from the root template.
  *
- * Reads the root `.env.template` defaults, overlays the optional root `.env`
- * and the root `.env.<context>` file (context from `ENV_CONTEXT`, `local` when
- * unset; absent, the template defaults are used with a warning so `npm run
- * build` works on a fresh checkout), substitutes every `${KEY}` placeholder in
- * the source body below, and writes the tracked generated file. Unresolved
- * placeholders are reported and no file is written. Paths resolve from the
- * current working directory, so the npm scripts run from the package root.
+ * Reads the root `.env.template` defaults, overlays the optional root
+ * `.env.local` file (absent, the template defaults are used with a warning so
+ * `npm run build` works on a fresh checkout), substitutes every `${KEY}`
+ * placeholder in the source body below, and writes the tracked generated file.
+ * Unresolved placeholders are reported and no file is written. Paths resolve
+ * from the current working directory, so the npm scripts run from the package
+ * root.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CONTEXT_PATTERN = /^[A-Za-z0-9._-]+$/;
-
 const root = process.cwd();
 const templatePath = join(root, ".env.template");
 const outputPath = join(root, "frontend", "src", "environments", "environment.ts");
-const context = process.env.ENV_CONTEXT || "local";
 
 const SOURCE_TEMPLATE = `/**
  * GENERATED FILE — do not edit by hand.
- * Produced by \`bin/patch-env.mjs\` from the root \`.env.template\`, \`.env\` and
- * the \`.env.<context>\` file selected by ENV_CONTEXT (\`npm run
- * patch-env:<context>\`; \`prestart\`, \`prebuild\` and \`prebuild:prod\` already
- * run it). Edit the env files instead.
+ * Produced by \`bin/patch-env.mjs\` from the root \`.env.template\` and
+ * \`.env.local\` (\`npm run patch-env\`; \`prestart\`, \`prebuild\` and
+ * \`prebuild:prod\` already run it). Edit the env files instead.
  */
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import type { HarnessUiEnv } from "./types";
 
 export const Environment = LoggedEnvironment.accumulate({
   app: '\${APP_NAME}',
-  env: '\${CONTEXT}',
+  env: 'harness',
   api: {
     host: '\${API_HOST}',
     protocol: 'http',
@@ -104,29 +100,21 @@ function unresolvedPlaceholders(source) {
 }
 
 function main() {
-  if (!CONTEXT_PATTERN.test(context)) {
-    console.error(`Invalid ENV_CONTEXT: ${context}`);
-    process.exit(1);
-  }
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     process.exit(1);
   }
 
   const values = parseEnvFile(readFileSync(templatePath, "utf8"));
-  const envPaths = [join(root, ".env"), join(root, `.env.${context}`)];
-  for (const [index, envPath] of envPaths.entries()) {
-    if (!existsSync(envPath)) {
-      if (index === 0) continue;
-      console.warn(
-        `Env file not found: ${envPath}; using the template defaults (run \`npm run env:init -- --context ${context}\` to customize)`,
-      );
-      continue;
-    }
+  const envPath = join(root, ".env.local");
+  if (existsSync(envPath)) {
     Object.assign(values, parseEnvFile(readFileSync(envPath, "utf8")));
+  } else {
+    console.warn(
+      `Env file not found: ${envPath}; using the template defaults (run \`npm run env:onboard\` to customize)`,
+    );
   }
 
-  values.CONTEXT = context;
   values.API_HOST = `${values.HARNESS__HOST}:${values.HARNESS__PORT}`;
   values.HARNESS_API_TOKEN =
     values.HARNESS_API_TOKEN || values.HARNESS__AUTH__TOKEN || "";
