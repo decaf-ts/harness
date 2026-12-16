@@ -110,15 +110,17 @@ function writeStub(directory: string, name: string, content: string): string {
 
 /**
  * Build a temp repository root: template, `.env.local` with the API port,
- * `frontend/angular.json` with the web port, the output dirs and the stubs.
+ * `src/frontend/angular.json` with the web port, the output dirs and the stubs.
  */
 function prepareProject(apiPort: number, webPort: number): Project {
   const dir = mkdtempSync(join(tmpdir(), "ng-serve-test-"));
-  mkdirSync(join(dir, "frontend", "src", "environments"), { recursive: true });
+  mkdirSync(join(dir, "src", "frontend", "src", "environments"), {
+    recursive: true,
+  });
   copyFileSync(TEMPLATE_PATH, join(dir, ".env.template"));
   writeFileSync(join(dir, ".env.local"), `HARNESS__PORT=${apiPort}\n`, "utf8");
   writeFileSync(
-    join(dir, "frontend", "angular.json"),
+    join(dir, "src", "frontend", "angular.json"),
     JSON.stringify({
       projects: {
         app: {
@@ -343,7 +345,7 @@ describe("ng-serve.mjs", () => {
     );
     expect(log).toContain("--env-file-if-exists=.env.local");
     expect(log).toContain("bin/harness.cjs web");
-    expect(log).toContain("cd frontend && ng serve");
+    expect(log).toContain("cd src/frontend && ng serve");
   });
 
   it("falls back to .env.local when --env names a missing file", async () => {
@@ -504,7 +506,7 @@ describe("ng-serve.mjs", () => {
 
     expect(result.status).toBe(0);
     const generated = readFileSync(
-      join(project.dir, "frontend", "src", "environments", "environment.ts"),
+      join(project.dir, "src", "frontend", "src", "environments", "environment.ts"),
       "utf8",
     );
     expect(generated).toContain(`host: '127.0.0.1:${next}'`);
@@ -522,7 +524,7 @@ describe("ng-serve.mjs", () => {
 
     expect(result.status).toBe(0);
     const log = concurrentlyLog(project);
-    expect(log).toContain(`cd frontend && ng serve --port ${next}`);
+    expect(log).toContain(`cd src/frontend && ng serve --port ${next}`);
     expect(log).toContain(
       `HARNESS__CORS__ORIGINS=http://127.0.0.1:${next},http://localhost:${next}`,
     );

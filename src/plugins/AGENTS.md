@@ -157,7 +157,7 @@ short contract.
 - **No `@slot` decorator.** A panel targets a host slot through
   `PanelContribution.slot` (`@decaf-ts/ui-decorators/plugin` types). The host
   vocabulary is frozen at `sidebar`, `dock`, `chat-region`, `pages`,
-  `desktop.overlay` (`frontend/src/app/plugins/slot-vocabulary.ts`); dotted
+  `desktop.overlay` (`src/frontend/src/app/plugins/slot-vocabulary.ts`); dotted
   targets resolve to the root outlet, and only `sidebar`/`dock`/the overlay are
   mounted by the shell.
 - **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/

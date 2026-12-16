@@ -5,12 +5,12 @@ import {
   Injector,
   runInInjectionContext,
 } from "@angular/core";
-import { HarnessApiClient } from "../../../frontend/src/app/services/harness-api.client";
+import { HarnessApiClient } from "../../../src/frontend/src/app/services/harness-api.client";
 import {
   PluginUiModuleLoader,
   type PluginUiModule,
-} from "../../../frontend/src/app/plugins/plugin-module-loader";
-import { ContributionRegistry } from "../../../frontend/src/app/plugins/contribution-registry";
+} from "../../../src/frontend/src/app/plugins/plugin-module-loader";
+import { ContributionRegistry } from "../../../src/frontend/src/app/plugins/contribution-registry";
 
 /** Minimal fetch `Response` helper usable from Node tests. */
 export function jsonResponse(body: unknown, status = 200): Response {

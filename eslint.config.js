@@ -161,7 +161,7 @@ export default [
     "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
   ),
   boundaryBlock(
-    "frontend/src/**/*.ts",
+    "src/frontend/src/**/*.ts",
     [
       { regex: "^(?:\\.\\./)+src/(?:core|plugins|server|sdk|acp|cli)(?:/|$)" },
       { group: ["@decaf-ts/harness-*/backend"] },

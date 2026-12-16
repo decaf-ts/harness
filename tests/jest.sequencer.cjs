@@ -7,7 +7,7 @@ const BaseSequencer = require("@jest/test-sequencer").default;
 // last keeps every other suite in that worker ahead of the patch.
 const isClientSuite = (test) =>
   test.path.includes("/tests/integration/frontend/") ||
-  test.path.includes("/frontend/src/");
+  test.path.includes("/src/frontend/src/");
 
 class HarnessSequencer extends BaseSequencer {
   sort(tests) {

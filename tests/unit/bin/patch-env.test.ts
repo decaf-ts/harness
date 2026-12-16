@@ -1,6 +1,6 @@
 /**
  * Exercises `bin/patch-env.mjs` against an isolated temp project so the repo's
- * own root env files and `frontend/src/environments/environment.ts` are never
+ * own root env files and `src/frontend/src/environments/environment.ts` are never
  * touched.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -18,6 +18,7 @@ const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "patch-env.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 const OUTPUT_RELATIVE = join(
+  "src",
   "frontend",
   "src",
   "environments",
@@ -42,7 +43,7 @@ function prepareProject({
   mutateTemplate,
 }: PatchEnvOptions): string {
   const dir = mkdtempSync(join(tmpdir(), "patch-env-test-"));
-  mkdirSync(join(dir, "frontend", "src", "environments"), {
+  mkdirSync(join(dir, "src", "frontend", "src", "environments"), {
     recursive: true,
   });
   const template = readFileSync(TEMPLATE_PATH, "utf8");

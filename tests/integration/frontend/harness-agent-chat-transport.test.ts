@@ -32,8 +32,8 @@ import { HarnessError } from "../../../src/shared/errors";
 import {
   HarnessApiClient,
   type HarnessSessionEvent,
-} from "../../../frontend/src/app/services/harness-api.client";
-import { HarnessAgentChatTransport } from "../../../frontend/src/app/transport/harness-agent-chat.transport";
+} from "../../../src/frontend/src/app/services/harness-api.client";
+import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
 import {
   HarnessLoopbackServer,
   delay,

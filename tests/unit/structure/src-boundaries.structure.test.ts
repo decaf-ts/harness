@@ -125,25 +125,26 @@ describe("src-boundaries structure", () => {
     }
   });
 
-  it("C14 the Angular project lives in frontend/src", () => {
+  it("C14 the Angular project lives in src/frontend/src", () => {
     expect(existsSync(join(ROOT, "src/client"))).toBe(false);
     for (const path of [
-      "frontend/angular.json",
-      "frontend/tsconfig.app.json",
-      "frontend/src/main.ts",
-      "frontend/src/app/runtime",
+      "src/frontend/angular.json",
+      "src/frontend/tsconfig.app.json",
+      "src/frontend/src/main.ts",
+      "src/frontend/src/app/runtime",
     ]) {
       expect({ path, exists: existsSync(join(ROOT, path)) }).toEqual({
         path,
         exists: true,
       });
     }
-    expect(existsSync(join(ROOT, "frontend/src/app/core"))).toBe(false);
+    expect(existsSync(join(ROOT, "src/frontend/src/app/core"))).toBe(false);
   });
 
-  it("C17 the start script serves from frontend", () => {
+  it("C17 the start script serves from src/frontend", () => {
     const start = readJson("package.json").scripts.start as string;
-    expect(start).toContain("cd frontend && ng serve");
+    expect(start).toContain("bin/ng-serve.mjs");
+    expect(read("bin/ng-serve.mjs")).toContain("cd src/frontend && ng serve");
   });
 
   it("C18 root tsconfig and jest config do not cite src/client", () => {
@@ -156,7 +157,7 @@ describe("src-boundaries structure", () => {
   });
 
   it("C19 the frontend has no package.json of its own", () => {
-    expect(existsSync(join(ROOT, "frontend/package.json"))).toBe(false);
+    expect(existsSync(join(ROOT, "src/frontend/package.json"))).toBe(false);
   });
 
   it("C20 the CLI entry lives in src/cli/bin.ts", () => {
@@ -167,16 +168,18 @@ describe("src-boundaries structure", () => {
 
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
     expect(existsSync(join(ROOT, "tests/unit/client"))).toBe(false);
-    const specs = walk("frontend/src").filter((path) => path.endsWith(".spec.ts"));
+    const specs = walk("src/frontend/src").filter((path) =>
+      path.endsWith(".spec.ts")
+    );
     expect(specs.length).toBeGreaterThan(50);
     for (const spec of specs) {
       const dir = relative(
-        join(ROOT, "frontend/src"),
+        join(ROOT, "src/frontend/src"),
         resolve(join(ROOT, spec), "..")
       )
         .split("\\")
         .join("/");
-      const sources = readdirSync(join(ROOT, "frontend/src", dir)).filter(
+      const sources = readdirSync(join(ROOT, "src/frontend/src", dir)).filter(
         (entry) => entry.endsWith(".ts") && !entry.endsWith(".spec.ts")
       );
       expect({ spec, besideSource: sources.length > 0 }).toEqual({
@@ -197,9 +200,11 @@ describe("src-boundaries structure", () => {
     );
   });
 
-  it("C25 src contains no test or spec files", () => {
+  it("C25 src contains no test or spec files outside the Angular app", () => {
     const testFiles = walk("src").filter(
-      (path) => path.endsWith(".test.ts") || path.endsWith(".spec.ts")
+      (path) =>
+        !path.startsWith("src/frontend/") &&
+        (path.endsWith(".test.ts") || path.endsWith(".spec.ts"))
     );
     expect(testFiles).toEqual([]);
   });
@@ -307,7 +312,7 @@ describe("src-boundaries structure", () => {
         oldBin: false,
       });
     }
-    expect(existsSync(join(ROOT, "frontend/AGENTS.md"))).toBe(true);
+    expect(existsSync(join(ROOT, "src/frontend/AGENTS.md"))).toBe(true);
   });
 
   it("C30 e2e scripts do not cite src/client", () => {

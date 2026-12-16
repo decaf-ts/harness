@@ -135,7 +135,7 @@ src/
   acp/         ACP JSON-RPC server/client over the SDK runtime
   sdk/         SDK JSON-RPC protocol, server runtime and client
   cli/         `harness` command line (`bin.ts` is the executable entry)
-frontend/      for-angular app (Angular CLI project at the repo root):
+src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   terminal/    dsh-tui capability port: user questions, approvals, web surface
@@ -147,7 +147,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
 tests/         unit and integration suites (tests/unit, tests/integration);
-               Angular unit specs are *.spec.ts beside their source in frontend/src
+               Angular unit specs are *.spec.ts beside their source in src/frontend/src
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
 
@@ -167,8 +167,10 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `src/core/AGENTS.md`.
 - Test tree: `tests/unit` / `tests/integration` for TypeScript suites with
   `.test.ts` suffixes; Angular unit specs are `*.spec.ts` beside the tested file
-  under `frontend/src/`, frontend integration tests live in
-  `tests/integration/frontend/`.
+  under `src/frontend/src/`, frontend integration tests live in
+  `tests/integration/frontend/`. Only Angular code gets a spec beside it: any
+  script or module under `src/`, `bin/` or `plugins/` is tested from `tests/`
+  with a `.test.ts` — never by a `*.spec.ts` placed next to it.
 
 ## Module boundaries
 
@@ -184,7 +186,7 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 | `src/sdk/` | `src/server`, `src/plugins`, `src/core`, `src/shared` |
 | `src/acp/` | `src/sdk`, `src/shared` |
 | `src/cli/` | `src/server`, `src/sdk`, `src/acp`, `src/shared` |
-| `frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
+| `src/frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
 
 The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
 plus the plugin context types; the public shared subpath is
@@ -205,4 +207,4 @@ plus the plugin context types; the public shared subpath is
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with
-  `cd frontend && npx tsc -p tsconfig.app.json --noEmit`.
+  `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.

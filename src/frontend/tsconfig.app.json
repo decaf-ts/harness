@@ -1,0 +1,27 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../dist/client/.tsc",
+    "rootDirs": ["src"],
+    "target": "es2022",
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": [],
+    "useDefineForClassFields": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "isolatedModules": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": true
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": false,
+    "strictInjectionParameters": true,
+    "disableTypeScriptVersionCheck": true
+  },
+  "files": ["src/main.ts", "src/app/env.d.ts"],
+  "include": ["src/app/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts"]
+}

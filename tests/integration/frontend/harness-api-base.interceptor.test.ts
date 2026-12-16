@@ -3,7 +3,7 @@ import "@angular/compiler";
 import "zone.js";
 import { HttpRequest, HttpResponse } from "@angular/common/http";
 import { firstValueFrom, of } from "rxjs";
-import { harnessApiBaseInterceptor } from "../../../frontend/src/app/services/harness-api-base.interceptor";
+import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
 
 const harnessScope = globalThis as unknown as Record<string, unknown>;
 

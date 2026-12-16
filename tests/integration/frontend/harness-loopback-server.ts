@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Socket } from "node:net";
-import type { HarnessSessionEvent } from "../../../frontend/src/app/services/harness-api.client";
+import type { HarnessSessionEvent } from "../../../src/frontend/src/app/services/harness-api.client";
 
 /** One request the fixture server observed. */
 export interface RecordedRequest {

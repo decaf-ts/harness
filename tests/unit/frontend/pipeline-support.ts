@@ -7,10 +7,10 @@ import type {
   LocaleNamespaceContribution,
   ThemeContribution,
 } from "@decaf-ts/ui-decorators/plugin";
-import { ContributionRegistry } from "../../../frontend/src/app/plugins/contribution-registry";
-import { PluginAssetResolver } from "../../../frontend/src/app/plugins/plugin-asset-resolver";
-import { PluginI18nService } from "../../../frontend/src/app/plugins/plugin-i18n.service";
-import { ThemeService } from "../../../frontend/src/app/plugins/theme.service";
+import { ContributionRegistry } from "../../../src/frontend/src/app/plugins/contribution-registry";
+import { PluginAssetResolver } from "../../../src/frontend/src/app/plugins/plugin-asset-resolver";
+import { PluginI18nService } from "../../../src/frontend/src/app/plugins/plugin-i18n.service";
+import { ThemeService } from "../../../src/frontend/src/app/plugins/theme.service";
 
 /** The mutable global scope the client services read configuration from. */
 export const scope = globalThis as unknown as Record<string, unknown>;

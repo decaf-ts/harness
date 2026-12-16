@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate `frontend/src/environments/environment.ts` from the root template.
+ * Generate `src/frontend/src/environments/environment.ts` from the root template.
  *
  * Reads the root `.env.template` defaults, overlays the optional
  * env file passed to `main` (default `.env.local`; absent, the template
@@ -16,7 +16,7 @@ import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
 const templatePath = join(root, ".env.template");
-const outputPath = join(root, "frontend", "src", "environments", "environment.ts");
+const outputPath = join(root, "src", "frontend", "src", "environments", "environment.ts");
 
 const SOURCE_TEMPLATE = `/**
  * GENERATED FILE — do not edit by hand.

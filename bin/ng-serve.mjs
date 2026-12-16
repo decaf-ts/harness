@@ -11,7 +11,7 @@
  *    is left to `bin/patch-env.mjs`, which then uses the template defaults.
  * 2. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
  *    env file, default 3080) and the web dev-server port
- *    (`frontend/angular.json` serve port, default 4210). A free port is used
+ *    (`src/frontend/angular.json` serve port, default 4210). A free port is used
  *    as is; a port held by a process started from this repository is
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
@@ -271,13 +271,13 @@ function portValue(value, fallback) {
 }
 
 /**
- * Read the Angular dev-server port from `frontend/angular.json`.
+ * Read the Angular dev-server port from `src/frontend/angular.json`.
  * @returns {number} the first `serve` port found, or 4210.
  */
 function angularServePort() {
   try {
     const config = JSON.parse(
-      readFileSync(join(root, "frontend", "angular.json"), "utf8"),
+      readFileSync(join(root, "src", "frontend", "angular.json"), "utf8"),
     );
     for (const project of Object.values(config.projects ?? {})) {
       const serve = project?.architect?.serve ?? project?.targets?.serve;
@@ -405,7 +405,7 @@ async function main() {
 
   const corsDefault = `http://127.0.0.1:${webPort},http://localhost:${webPort}`;
   const apiCommand = `HARNESS__PORT=${apiPort} HARNESS__CORS__ORIGINS=\${HARNESS__CORS__ORIGINS:-${corsDefault}} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
-  const webCommand = `cd frontend && ng serve${webPort === configuredWebPort ? "" : ` --port ${webPort}`}`;
+  const webCommand = `cd src/frontend && ng serve${webPort === configuredWebPort ? "" : ` --port ${webPort}`}`;
   const command = `concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
 
   const child = spawn(command, {

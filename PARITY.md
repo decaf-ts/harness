@@ -17,7 +17,7 @@ Authoritative context referenced here, not duplicated:
   in-repo at `../workdocs/ai/project/plan.md`.
 - Target module layout: same plan, §1.
 - Per-area decaf detail: `AGENTS.md` (root) plus `src/core/AGENTS.md`,
-  `src/server/AGENTS.md`, `frontend/AGENTS.md`.
+  `src/server/AGENTS.md`, `src/frontend/AGENTS.md`.
 - Upstream side: `upstream/deepseek/AGENTS.md` ("Repository layout"),
   `upstream/deepseek/packages/README.md`, and `upstream/deepseek/docs/`
   (architecture, cordis-primer).
@@ -30,7 +30,7 @@ contracts (harness errors, session models, event-type registry, projections,
 only `src/shared`; `src/plugins/` imports core; `src/server/` imports plugins and
 core; `src/sdk/` imports server/plugins/core; `src/acp/` imports only the SDK and
 shared; `src/cli/` imports server/sdk/acp/shared; and the Angular application
-lives at the repository root in `frontend/`, importing only
+lives under `src/` in `src/frontend/`, importing only
 `@decaf-ts/harness/shared`, plugin `shared`/`ui` entries and
 `@decaf-ts/harness-plugin-sdk`. One `no-restricted-imports` block per folder in
 `eslint.config.js` enforces this, proven by
@@ -94,7 +94,7 @@ is dropped (§3).
 | `core/session`, `session/session-log-deepseek` | `src/shared/session/models.ts`, `src/core/session/SessionLogService.ts` (`harness-sessions`) | `Session`/`SessionEvent` decorated models + append-only log; `SessionEventTypeRegistry` ≈ upstream `SessionEventMap` |
 | `core/agent`, `core/agent-loop` | `src/core/agent/Agent.ts`, `src/core/agent/AgentLoopService.ts` (`harness-agents`) | Turn/step loop, model-selection snapshot, durable-event appends |
 | `core/agent-default-model` | Model selection snapshot on `Agent` + `LlmSelector` env resolution | `src/core/llm/LlmSelector.ts` |
-| `core/agent-tool-presentation` | Tool/reasoning rendering by the for-angular agent chat components from the event envelope | No dedicated package; `@decaf-ts/for-angular/agent` + `frontend/src/app/transport/` |
+| `core/agent-tool-presentation` | Tool/reasoning rendering by the for-angular agent chat components from the event envelope | No dedicated package; `@decaf-ts/for-angular/agent` + `src/frontend/src/app/transport/` |
 | `core/tools`, `core/tool-executor-native` | `src/core/tools/` — `Tool.ts`, `ToolRegistry.ts` (`harness-tools`), `pipeline.ts` | Guarded pre/post-execute pipeline, batch execution, result identity/timing/persistence; `tool-executor-ptc` dropped |
 | `fs/tool-fs`, `fs/fs-local`, `fs/fs-sandbox` | `src/core/tools/builtin/fs.tool.ts` | Workspace-rooted path guard; confinement is process/tool-level, not an fs-sandbox package |
 | `shell/*` (local shell providers) | `src/core/tools/builtin/shell.tool.ts` | argv allowlist, no shell expansion, per-session cwd, scrubbed environment (`DEFAULT_SHELL_ENV_ALLOWLIST`) |
@@ -110,10 +110,10 @@ is dropped (§3).
 | `boot/plugin-manager` | `src/plugins/PluginLoaderService.ts` + `harness_plugins` tool (`src/plugins/tools/harness-plugins.tool.ts`) | Root discovery, manifest validation, allowlist-gated activation, reverse unwind on disable, plus model-facing self-management: `install` (npm spec or local directory, staged placement, manifest re-validation, rollback), `remove` (disable-then-remove, built-ins refused), and `update` (reinstall preserving the enable state) — installation never activates; activation stays allowlist-gated |
 | `extensions/tool-cordis` (`cordis_inspect`) | `harness_inspect` tool (`src/plugins/tools/harness-inspect.tool.ts`) | Read-only runtime snapshot: registered capabilities/services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secret-shaped keys redacted. Upstream serves a generated cordis API catalog; decaf reads the live registries instead |
 | `api/gateway`, `api/session-controller`, `api/settings-controller` (remote BFF) | `src/server/` — `module.ts`, `controllers/*`, `services/*` | for-nest `FromModelController` routes generated from decorated models replace hand-written controllers (plan §4); jobs and workspace surfaces are provided by `jobs.controller.ts` / `workspace*.controller.ts`, while `api/remote-access`, `api/remotes`, and `api/terminal-controller` remain dropped |
-| `client/web` shell + `apps/web` (`dsh web`) | `frontend/` — for-angular app shell, pages, transport | Same surface: session sidebar, chat, composer, tool/reasoning rendering, settings drawer (plan §0.5) |
+| `client/web` shell + `apps/web` (`dsh web`) | `src/frontend/` — for-angular app shell, pages, transport | Same surface: session sidebar, chat, composer, tool/reasoning rendering, settings drawer (plan §0.5) |
 | `client/ui-chat`, `ui-conversation`, `ui-sidebar`, `ui-settings`, `ui-session-panel`, `ui-plugin-manager`, … | `@decaf-ts/for-angular/agent` components (extend, don't re-implement) + generic `dsw-*` components in the for-angular agent area + harness pages | plan §0.5/§0.7/§5; settings drawer renders decorated models through the model renderer |
-| `client/connection`, `client/store` | `frontend/src/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12). Reopening a session loads the transcript from the durable log (`harness-session-transcript.ts`), re-reading it while a turn is unfinished |
-| `ui-theme` dsw design system | `frontend/src/theme/` — copied `--dsw-*` token SCSS; `ThemeService` applies `body[data-ds-dark-theme]`, `html` `color-scheme`, `data-ds-theme-source`, and a presenter-owned `meta[name="theme-color"]` for the core palette, plus plugin theme stylesheets | Copy, never import (plan §0.10/§5.1); runtime color-scheme selection matches upstream `ThemePresenter` (`ui-layout/src/client/theme-presenter.ts`), and plugin `@theme` stylesheets are loaded as `<link data-plugin data-theme>` by the engine (plan §10.1) |
+| `client/connection`, `client/store` | `src/frontend/src/app/transport/HarnessAgentChatTransport.ts` + SSE bridge (`src/server/events/sse.ts`) | `AgentChatTransport` implementation; SSE frames stay harness-internal (plan §0.12). Reopening a session loads the transcript from the durable log (`harness-session-transcript.ts`), re-reading it while a turn is unfinished |
+| `ui-theme` dsw design system | `src/frontend/src/theme/` — copied `--dsw-*` token SCSS; `ThemeService` applies `body[data-ds-dark-theme]`, `html` `color-scheme`, `data-ds-theme-source`, and a presenter-owned `meta[name="theme-color"]` for the core palette, plus plugin theme stylesheets | Copy, never import (plan §0.10/§5.1); runtime color-scheme selection matches upstream `ThemePresenter` (`ui-layout/src/client/theme-presenter.ts`), and plugin `@theme` stylesheets are loaded as `<link data-plugin data-theme>` by the engine (plan §10.1) |
 | `context/*` request contexts (agent-instructions, file-reference, time-context, …) | `src/core/context/` — `instructions.ts`, `file-references.ts`, `time-context.ts`, `prompt-snapshot.ts`, `precedence.ts`, `wiring.ts` | Context loaders feed `SystemPromptService` sections with a fixed precedence; `telemetry`-only contexts remain dropped |
 | `context/latest-reminder` (`@deepseek-ai/dsh-latest-reminder`) | `src/core/context/latest-reminder.ts` — `LatestReminderService`, `registerLatestReminderEventType`; wired by `registerContextLoaders` (`wiring.ts`) on the dedicated `agent/request-context` channel (dispatched after `agent/request`, so a `waterfall` `agent/request` handler coexists) | Opt-in durable reminder line for the newest user message: date, weekday, platform and language, appended once per `(session, message)` as a `context/latest-reminder` system-role event and re-projected into the request as a `system`-role message. Language from `HARNESS__LATEST_REMINDER__LANGUAGE` or the `latestReminder` wiring options; zone/platform overridable; idempotent across restarts by hydrating recorded ids from history |
 | `workspace/workspace` | `src/core/workspace/` — `WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`; `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspace registry + bounded file browse/pick surface; per-session working directory also lives in `src/core/session/working-directory.ts` |
@@ -135,7 +135,7 @@ is dropped (§3).
 | `credentials` | `src/core/credentials/` — `CredentialReference`, `types.ts`; `src/server/auth/remote-method.guard.ts` | Credential references plus the remote-method authorization guard; `identity`/`account` and `telemetry` remain dropped |
 | `acp`, `sdk` | `src/acp/` (`protocol/server/client`), `src/sdk/` (`protocol/server/client`) | ACP bridge and the public SDK surface (Phases 5.4+) |
 | `bundle/sdk-preset` (`packages/bundle/sdk-preset`, Web preset roster copied for the SDK) | `src/core/preset/builtins.ts` (`WEB_PRESETS`, `WEB_PRESET_IDS`) + `src/sdk/server.ts` (`HarnessSdkPresetRuntime`, `composeAgentPreset`) | The SDK profile registers the Web-equivalent preset roster (standard, chat, ptc, minimal, cordis), so an SDK host exposes the same preset ids as the Web bundle. Selection comes from `HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, or `SdkStdioOptions.preset`; the composed id is pinned per session through the `sdk/session-preset` event and echoed in `InitializeResult.preset`/`SessionPromptResult.preset` |
-| `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` (`bin.ts` is the executable entry), `frontend/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
+| `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` (`bin.ts` is the executable entry), `src/frontend/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
 | `session-query` | `src/core/session/SessionQueryService.ts` | Query/filter/trace service with a projection cache and stats |
 
 ### 2.1 Session data, State Map and projections (P3-1, SAA-4358)
@@ -242,7 +242,7 @@ plugin without changing the seams recorded above.
 | Generated per-plugin contribution catalogue (`GET /plugins/:id/detail` appends `## What this plugin adds` from the live catalog) plus the intent-level `workdocs/plugin-catalog.md` | Upstream's generated capability catalogs are replaced by live-registry reads. The detail route composes a surface-grouped catalogue from what the plugin currently registers, redacts and bounds every text field, and returns an empty catalogue when the plugin is disabled; package READMEs explain intent and must not duplicate the generated id list (`plugins.controller.ts`, contribution catalog; reference: `workdocs/plugin-catalog.md`) |
 | Live workflow-run streaming, durable event replay, and cancellation (`src/core/workflow/events.ts`; `WorkflowRunEvent`; `WorkflowService.listRunEvents`/`streamRun`/`cancelRun`; `GET /workflows/runs/:runId/events`, `GET /workflows/runs/:runId/stream`, `POST /workflows/runs/:runId/cancel`) | The workflow editor/engine is a decaf-only surface with no upstream counterpart. Runs emit `workflow/*` events on the single `workflow/run` channel, persist each event append-only so a reconnecting client replays from a `seq` cursor without loss or duplication, and cancel cooperatively through an `AbortSignal` so the UI can stop a run deterministically instead of polling |
 | Workspace-aware start dependency gate (`bin/check-decaf-packages.cjs`, `npm run check:deps` / `check:deps:strict`, run by `prestart`) | Upstream has no equivalent (its runtime is one package graph). The decaf harness ships plugin packages as npm workspaces and carries the optional `@decaf-ts/with-ai` devDependency, whose pinned `@decaf-ts/cli` depends on the previous decaf line, so a naive "one physical copy of every `@decaf-ts/*` package" scan aborts `npm run start` on a clean workspace install (a duplicate surfaces at boot as "Library already `@decaf-ts/<name>` registered with version ..."). Start mode allows this repository's own declared workspace links and ignores nested copies under the dev-only `@decaf-ts/cli` (never imported by the server); any other symlink or duplicate runtime copy still fails. Strict mode preserves the published-install zero-symlink gate and is meant for a tarball/consumer install, not this working tree |
-| Root environment template (`.env.template`, `bin/init-env.mjs` / `npm run onboard`, `bin/patch-env.mjs` / `npm run patch-env`, generated `frontend/src/environments/environment.ts`) | Upstream configures its web client through its own build-time env pipeline. The decaf port keeps one `KEY=VALUE` template at the repository root with server and client defaults; `npm run onboard` writes the gitignored `.env.local` (prompting only the `# --- Required` provider API key and generating `openssl rand -hex 32` secrets), and the generator, run by `npm start` through `bin/ng-serve.mjs` (with `.env.local` or the `--env <name>` file), writes the tracked `Environment`. `resolveHarnessApiBase` consumes it with the precedence global `HARNESS_API_BASE_URL` override > generated `api` values > loopback default, and `applyEnvironmentToGlobals` publishes the remaining client values as browser globals before bootstrap. `npm run onboard` overwrites an existing `.env.local` only with `--force` or a confirmed TTY answer (exit `2` otherwise), and `bin/ng-serve.mjs` resolves both dev ports before boot: a free port is used, a process started from this repository is restarted on it, and a foreign holder moves the service to the next free port within 20 (the resolved API port reaches the generated `Environment` and the API child, a moved web port becomes `ng serve --port`, and no free port exits `3`); it then opens the frontend in the first Chrome binary on `PATH` three seconds after start unless `HARNESS__OPEN_BROWSER` is `false` or `0` |
+| Root environment template (`.env.template`, `bin/init-env.mjs` / `npm run onboard`, `bin/patch-env.mjs` / `npm run patch-env`, generated `src/frontend/src/environments/environment.ts`) | Upstream configures its web client through its own build-time env pipeline. The decaf port keeps one `KEY=VALUE` template at the repository root with server and client defaults; `npm run onboard` writes the gitignored `.env.local` (prompting only the `# --- Required` provider API key and generating `openssl rand -hex 32` secrets), and the generator, run by `npm start` through `bin/ng-serve.mjs` (with `.env.local` or the `--env <name>` file), writes the tracked `Environment`. `resolveHarnessApiBase` consumes it with the precedence global `HARNESS_API_BASE_URL` override > generated `api` values > loopback default, and `applyEnvironmentToGlobals` publishes the remaining client values as browser globals before bootstrap. `npm run onboard` overwrites an existing `.env.local` only with `--force` or a confirmed TTY answer (exit `2` otherwise), and `bin/ng-serve.mjs` resolves both dev ports before boot: a free port is used, a process started from this repository is restarted on it, and a foreign holder moves the service to the next free port within 20 (the resolved API port reaches the generated `Environment` and the API child, a moved web port becomes `ng serve --port`, and no free port exits `3`); it then opens the frontend in the first Chrome binary on `PATH` three seconds after start unless `HARNESS__OPEN_BROWSER` is `false` or `0` |
 
 Deliberate self-build parity gaps recorded with the self-management work
 (SAA-2097): upstream `plugin-market` discovery is **not** implemented — market
@@ -270,7 +270,7 @@ loaded by `PluginLoaderService`. Inventory: `terminal`, `workflow`, `files`,
 `document`/`office` capability is not a third-party plugin and is mapped in §2
 (`plugins/office`); `sidebar` is vendored but **NOT ported** — its capability is a client workbench UI (a per-conversation
 side column of file tree, editor, workspace changes, tasks, and side chat)
-absorbed by the harness client shell (`frontend/`), so nothing in `src/` or
+absorbed by the harness client shell (`src/frontend/`), so nothing in
 `plugins/` ports it.
 
 ### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.2
@@ -591,7 +591,7 @@ no dedicated upstream runtime snapshot, so the generic `present` turn is the
 baseline (recorded in the fixture). The UI gate runs against the built Angular
 client and the deterministic `tests/e2e/harness-fixture-server.mjs` host; the
 client build needs the browser `process.env` declaration in
-`frontend/src/app/env.d.ts` (the type counterpart of the pre-bootstrap shim).
+`src/frontend/src/app/env.d.ts` (the type counterpart of the pre-bootstrap shim).
 
 Commands (from `harness/`):
 
@@ -627,17 +627,17 @@ contribution catalog but different application points.
 
 | Surface | Registration / declaration | Applied at | Example |
 |:--|:--|:--|:--|
-| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | client `panelsForSlot` + `decaf-slot` (`frontend/src/app/plugins/contribution-registry.ts:281-289`, `decaf-slot.component.ts:24-47`) | `plugins/terminal/src/shared/models/terminal-settings.model.ts:10-19` |
-| Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | `decaf-page-outlet` (`frontend/src/app/plugins/decaf-page-outlet.component.ts:61-93`) | `frontend/src/app/plugins/sample-contributions.ts:172-177` |
+| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | client `panelsForSlot` + `decaf-slot` (`src/frontend/src/app/plugins/contribution-registry.ts:281-289`, `decaf-slot.component.ts:24-47`) | `plugins/terminal/src/shared/models/terminal-settings.model.ts:10-19` |
+| Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | `decaf-page-outlet` (`src/frontend/src/app/plugins/decaf-page-outlet.component.ts:61-93`) | `src/frontend/src/app/plugins/sample-contributions.ts:172-177` |
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | catalog query `flowForPhase` (`contribution-registry.ts:317-325`) | test fixture `tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs:31-43` |
-| Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host vocabulary `frontend/src/app/plugins/slot-vocabulary.ts:19-25` | `decaf-slot` / `decaf-desktop-overlay` outlets | `plugins/memory/src/shared/models/memory-settings.model.ts:37-48` |
+| Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host vocabulary `src/frontend/src/app/plugins/slot-vocabulary.ts:19-25` | `decaf-slot` / `decaf-desktop-overlay` outlets | `plugins/memory/src/shared/models/memory-settings.model.ts:37-48` |
 | Services | decaf `@service("key")` class; optional `ctx.registerService` (`src/plugins/contributions/context.ts:408-414`) | `Service.get` from any bundle | `plugins/terminal/src/backend/services/TerminalInteractionService.ts:115`, `plugins/terminal/src/backend/bundle.ts:55-66` |
 | Controllers / routes | `ctx.registerController` (`src/plugins/types.ts:32-40,80`) | added to the Nest module after activation (`src/server/bootstrap.ts:628,653-661`, `src/server/module.ts:109-112`) | `plugins/terminal/src/backend/http/TerminalController.ts:41` |
 | Models | `ctx.registerModel` (`src/plugins/types.ts:71-75`), `registerAdapterModel` (`PluginLoaderService.ts:1380-1389`) | flavoured before the adapter model snapshot (`src/server/module.ts:94-103`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
-| UI screens / components | `PanelContribution.component` / page + flow `component` (`ui-decorators/src/plugin/types.ts:82-85,104-107,125-128`) | `contribution-renderer.component.ts:110-171` (model → `ModelRendererComponent`, component → `NgxRenderingEngine`) | `frontend/src/app/pages/chat/chat.page.ts:14` |
-| Themes | `@theme` (`ui-decorators/src/plugin/decorators.ts:377-392`), `registerTheme` (`ContributionRegistry.ts:236-241`) | `ThemeService` reconciles `<link data-theme>` (`frontend/src/app/plugins/theme.service.ts:142-202`) | `sample-contributions.ts:201-207` |
-| Locales | `@locale` (`decorators.ts:445-460`), `registerLocaleNamespace` (`ContributionRegistry.ts:251-256`) | `PluginI18nService` merges namespaces (`frontend/src/app/plugins/plugin-i18n.service.ts:72-114`) | `sample-contributions.ts:217-223` |
-| Assets | no catalog kind/API: client-only reference resolver with `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` roots (`frontend/src/app/plugins/plugin-asset-resolver.ts:7-58`) | resolved to `/plugins/<id>/...` URLs | `plugins/gen-ui/src/backend/http/GenuiController.ts:78-91` serves its own assets |
+| UI screens / components | `PanelContribution.component` / page + flow `component` (`ui-decorators/src/plugin/types.ts:82-85,104-107,125-128`) | `contribution-renderer.component.ts:110-171` (model → `ModelRendererComponent`, component → `NgxRenderingEngine`) | `src/frontend/src/app/pages/chat/chat.page.ts:14` |
+| Themes | `@theme` (`ui-decorators/src/plugin/decorators.ts:377-392`), `registerTheme` (`ContributionRegistry.ts:236-241`) | `ThemeService` reconciles `<link data-theme>` (`src/frontend/src/app/plugins/theme.service.ts:142-202`) | `sample-contributions.ts:201-207` |
+| Locales | `@locale` (`decorators.ts:445-460`), `registerLocaleNamespace` (`ContributionRegistry.ts:251-256`) | `PluginI18nService` merges namespaces (`src/frontend/src/app/plugins/plugin-i18n.service.ts:72-114`) | `sample-contributions.ts:217-223` |
+| Assets | no catalog kind/API: client-only reference resolver with `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` roots (`src/frontend/src/app/plugins/plugin-asset-resolver.ts:7-58`) | resolved to `/plugins/<id>/...` URLs | `plugins/gen-ui/src/backend/http/GenuiController.ts:78-91` serves its own assets |
 | LLM providers | `@llmProvider` (`src/shared/llm/decorators.ts:183-206`), `ctx.registerLlmProvider` (`src/plugins/types.ts:88-93`) | `LlmSelector.registerProvider` (`src/core/llm/LlmSelector.ts:122-183`) | `src/plugins/builtin/provider.bundle.ts:18-27` |
 | Tools | `ToolRegistry.register` (`src/core/tools/ToolRegistry.ts:304-329`) | tool loop | `plugins/terminal/src/backend/bundle.ts:84-86` |
 | Skills | `SkillRegistryService.registerProvider` (`src/core/skills/SkillRegistryService.ts:256-300`) | prompt assembly; rank precedence at `:444-469` | `plugins/workflow/src/backend/bundle.ts:109-112` |
@@ -678,7 +678,7 @@ enabling a plugin later adds tools/skills/prompt sections/UI contributions but
 cannot mount generated REST routes. There is no harness route that serves
 `/plugins/:id/ui/index.js`; the client expects it from
 `HARNESS_PLUGIN_UI_BASE` or the API base
-(`frontend/src/app/plugins/plugin-module-loader.ts:91-99`), so dynamic UI modules
+(`src/frontend/src/app/plugins/plugin-module-loader.ts:91-99`), so dynamic UI modules
 need an external/static host and build-time components are the working path.
 
 ### 4.3.2 Do `@panel`s also have `@slot`s?
@@ -687,11 +687,11 @@ There is no `@slot` decorator and no `SlotContribution` type. A panel *targets*
 a slot through its `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`);
 slots belong to the host and are matched by the frozen v1 vocabulary
 `sidebar`, `dock`, `chat-region`, `pages`, `desktop.overlay`
-(`frontend/src/app/plugins/slot-vocabulary.ts:19-25`, `:67-88`). Dotted targets
+(`src/frontend/src/app/plugins/slot-vocabulary.ts:19-25`, `:67-88`). Dotted targets
 such as `sidebar.right.pane.tab` resolve to the root `sidebar` outlet; there is
 no nested tab/pane component (`slot-vocabulary.ts:86-88`), and the shell only
 mounts `<decaf-slot slot="sidebar">`, `<decaf-slot slot="dock">`, and the
-overlay (`frontend/src/app/shell/app-shell.component.html:29,71,74`).
+overlay (`src/frontend/src/app/shell/app-shell.component.html:29,71,74`).
 
 The panel body is a decaf model rendered through the model-decoration chain,
 **not** through a symbol named `DynamicModelBuilding` (no such class exists):
@@ -706,7 +706,7 @@ The panel body is a decaf model rendered through the model-decoration chain,
 3. `Rendering` turns that metadata into a field definition tree
    (`ui-decorators/src/ui/Rendering.ts:173-181`, `:305-330`, `:499-577`, `:659-669`).
 4. The client mounts the model through `ModelRendererComponent`
-   (`frontend/src/app/plugins/contribution-renderer.component.ts:126-149`), which
+   (`src/frontend/src/app/plugins/contribution-renderer.component.ts:126-149`), which
    calls `Renderable.render` → `RenderingEngine.render`
    (`ui-decorators/src/ui/Rendering.ts:685-689,768-776`) →
    `NgxRenderingEngine.fromFieldDefinition` + `createComponent`
@@ -724,7 +724,7 @@ fields applied by the outlet.
 
 | Operation | Developer action | Code |
 |:--|:--|:--|
-| Add | `@panel({ id, slot, ... })` on a class, or `registerPanel`/`registerLocal`, or a v2 manifest entry scan | `ui-decorators/src/plugin/decorators.ts:134-174`; `ContributionRegistry.ts:191-196`; `frontend/src/app/plugins/contribution-registry.ts:239-269` |
+| Add | `@panel({ id, slot, ... })` on a class, or `registerPanel`/`registerLocal`, or a v2 manifest entry scan | `ui-decorators/src/plugin/decorators.ts:134-174`; `ContributionRegistry.ts:191-196`; `src/frontend/src/app/plugins/contribution-registry.ts:239-269` |
 | Replace (same plugin) | Re-register the same `kind:id`; the entry is overwritten as `updated`, client local entries drop the previous instance | `ContributionRegistry.ts:482-507`; `ui-decorators/src/plugin/decorators.ts:56-73`; `contribution-registry.ts:246-252` |
 | Remove | Dispose the registration, disable the plugin, or call `clear()` | `ContributionRegistry.ts:421-430,500-507`; `PluginLoaderService.ts:531-550`; `contribution-registry.ts:254-268` |
 | Reorder | Set `order` (ascending) and, client-side, `weight` (descending); there is no imperative reorder method | server `ContributionRegistry.ts:98-105`; client `contribution-registry.ts:76-88` |
@@ -777,7 +777,7 @@ imperative reorder, no cross-plugin panel override, no nested slot/tab model,
 no `pages` panel outlet, `movable` unused, `collapsible` only an attribute, and
 `z`/`position`/`pointerEvents` only honored by the overlay. Tests cover add,
 same-plugin replace, remove/unwind, dotted-slot matching, and partition
-semantics (`frontend/src/app/plugins/contribution-registry.spec.ts:77-106`,
+semantics (`src/frontend/src/app/plugins/contribution-registry.spec.ts:77-106`,
 `:188-212`; `tests/integration/server/plugins-v2-catalog.test.ts:136-274`;
 `tests/integration/server/plugins-v2-baseline.test.ts:56-203`) but not weight
 ordering or cross-plugin override because neither is implemented.

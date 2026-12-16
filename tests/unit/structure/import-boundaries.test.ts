@@ -222,33 +222,33 @@ describe("src-boundaries import rules", () => {
 
   it("C11 frontend rejects runtime folders and plugin backends", async () => {
     for (const specifier of [
-      "../../../src/core/agent/Agent",
-      "../../../src/core/errors",
-      "../../../src/plugins/types",
-      "../../../src/server/bootstrap",
-      "../../../src/sdk/server",
-      "../../../src/acp/server",
-      "../../../src/cli/index",
-      "../../../src/plugins",
-      "../../../src/server",
+      "../../../../src/core/agent/Agent",
+      "../../../../src/core/errors",
+      "../../../../src/plugins/types",
+      "../../../../src/server/bootstrap",
+      "../../../../src/sdk/server",
+      "../../../../src/acp/server",
+      "../../../../src/cli/index",
+      "../../../../src/plugins",
+      "../../../../src/server",
       "@decaf-ts/harness-genui/backend",
     ]) {
       expect(
         await restricted(
-          "frontend/src/app/probe.ts",
+          "src/frontend/src/app/probe.ts",
           `import * as x from "${specifier}";`
         )
       ).toBe(true);
     }
     expect(
       await restricted(
-        "frontend/src/app/probe.ts",
+        "src/frontend/src/app/probe.ts",
         'import * as x from "@decaf-ts/harness/shared";'
       )
     ).toBe(false);
     expect(
       await restricted(
-        "frontend/src/app/probe.ts",
+        "src/frontend/src/app/probe.ts",
         'import * as x from "@decaf-ts/harness-genui/ui";'
       )
     ).toBe(false);
