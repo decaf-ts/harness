@@ -27,10 +27,19 @@ architecture and rules only — no history.
   whole harness. `bin/init-env.mjs` (`npm run onboard`) writes the
   gitignored root `.env.local` with every default, prompting only the
   `# --- Required` provider API key and generating `openssl rand -hex 32` secrets.
+  An existing `.env.local` is overwritten only with `--force` or a confirmed
+  TTY answer; otherwise onboarding exits `2` and leaves it untouched.
   `bin/patch-env.mjs` (`npm run patch-env`, run by `npm start` through
   `bin/ng-serve.mjs` and by the prebuild hooks) expands the selected env file
   (`.env.local` by default, `.env.<name>` via `npm start -- --env <name>`) into
   the tracked `src/environments/environment.ts`.
+  `bin/ng-serve.mjs` probes the API port (`HARNESS__PORT`) and this directory's
+  `angular.json` serve port before starting: a free port is used, a holder from
+  this repository is restarted, and a foreign holder moves the service up to 20
+  ports (the resolved API port is also written into the generated environment,
+  and a moved web port becomes `ng serve --port`). Three seconds after starting
+  it opens the web URL in the first Chrome binary on `PATH` unless
+  `HARNESS__OPEN_BROWSER=false` (or `0`).
   `resolveHarnessApiBase` reads that `Environment`: `HARNESS_API_BASE_URL`
   global > generated `api` values (optional `baseUrl`, else
   `protocol://host`) > loopback default. `src/app/runtime/browser-environment.ts`

@@ -141,7 +141,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 
 ### Environment onboarding
 
-[`.env.template`](./.env.template) is the single environment template for the server and the web client. `npm run onboard` writes the gitignored root `.env.local` with every default, prompting only the `HARNESS__LLM__API_KEY` provider secret; comments that name `openssl rand -hex 32` generate secrets without asking. `npm run patch-env` (also run by `npm start` through `bin/ng-serve.mjs`, `prebuild` and `prebuild:prod`) generates `frontend/src/environments/environment.ts` from the template plus the selected env file, falling back to the template defaults with a warning when that file is absent, so a fresh checkout works without `npm run onboard` first. `npm run init` ends by asking the environment question; `npm run onboard` re-runs it alone.
+[`.env.template`](./.env.template) is the single environment template for the server and the web client. `npm run onboard` writes the gitignored root `.env.local` with every default, prompting only the `HARNESS__LLM__API_KEY` provider secret; comments that name `openssl rand -hex 32` generate secrets without asking. An existing `.env.local` is never rewritten silently: onboarding asks for confirmation on a TTY and leaves the file untouched with exit `2` on a non-TTY unless `--force` is passed (`npm run onboard -- --force`). `npm run patch-env` (also run by `npm start` through `bin/ng-serve.mjs`, `prebuild` and `prebuild:prod`) generates `frontend/src/environments/environment.ts` from the template plus the selected env file, falling back to the template defaults with a warning when that file is absent, so a fresh checkout works without `npm run onboard` first. `npm run init` ends by asking the environment question; `npm run onboard` re-runs it alone.
 
 ### `harness` group
 
@@ -251,8 +251,8 @@ node bin/harness.cjs web
 ```
 
 `npm run start` runs the same server together with the Angular dev server
-through `bin/ng-serve.mjs`: it regenerates the frontend environment, then starts
-both processes with `concurrently`. `npm run mmpm` boots every built plugin
+through `bin/ng-serve.mjs`: it resolves usable ports, regenerates the frontend
+environment, then starts both processes with `concurrently`. `npm run mmpm` boots every built plugin
 from compiled source with a clean data
 directory (see [First run, persistence, and reset](#first-run-persistence-and-reset)).
 The CLI also exposes `serve`, `web`, `run`, `session`, `model`, `skills`,
@@ -581,6 +581,28 @@ each — run it against a tarball/consumer install, not this working tree.
 default; `npm start -- --env <name>` loads `.env.<name>` instead and falls back
 to `.env.local` with a warning when that file is missing. `--no-patch` skips
 the frontend environment regeneration.
+
+Before starting, `bin/ng-serve.mjs` resolves a usable port for each process and
+logs every decision. The API port comes from `HARNESS__PORT` (process
+environment or the selected env file, default `3080`); the web port is the
+`serve` target port in `frontend/angular.json` (default `4210`). A free port is
+used as is. A port held by a process started from this repository — its
+`/proc/<pid>/cmdline` names the checkout, or it runs this repository's
+`bin/harness.cjs` / `ng serve` with a working directory inside it — is
+terminated (SIGTERM, SIGKILL after 5 s) and the service restarts on it. Any
+other holder moves that service to the next free port within 20; the resolved
+API port reaches both the generated frontend environment and the API child
+environment, and a moved web port is passed to `ng serve` as `--port <resolved>`
+(the dev CORS default follows it). When the next 20 ports are also unavailable
+the script exits `3`. Owner detection is Linux-only; on other platforms a busy
+port is treated as foreign.
+
+Three seconds after the processes start, the script opens
+`http://127.0.0.1:<webPort>` in the first of `google-chrome`,
+`google-chrome-stable`, `google-chrome-beta`, `chromium` or
+`chromium-browser` found on `PATH`, logging the URL and binary; when none is
+installed it logs the URL to open manually. Set `HARNESS__OPEN_BROWSER=false`
+(or `0`) to skip the browser; the timer never delays the servers.
 
 `npm run start:creator` is the same two-process boot with `@decaf-ts/harness-creator`
 allowlisted and the gated decaf-ts skill subset unlocked from the git-ignored
