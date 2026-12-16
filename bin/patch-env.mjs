@@ -54,7 +54,7 @@ export const Environment = LoggedEnvironment.accumulate({
  * @param {string} content - the env file text.
  * @returns {Record<string, string>} the parsed values.
  */
-function parseEnvFile(content) {
+export function parseEnvFile(content) {
   const values = {};
   for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -108,9 +108,12 @@ function unresolvedPlaceholders(source) {
  * written in that case.
  * @param {string} [envFile=".env.local"] - env file to overlay, resolved from
  * the current working directory when relative.
+ * @param {Record<string, string>} [overrides={}] - values that win over both
+ * the template and the env file; `bin/ng-serve.mjs` passes the port actually
+ * used at runtime so the client follows a moved API port.
  * @returns {void}
  */
-export function main(envFile = ".env.local") {
+export function main(envFile = ".env.local", overrides = {}) {
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     process.exit(1);
@@ -125,6 +128,7 @@ export function main(envFile = ".env.local") {
       `Env file not found: ${envPath}; using the template defaults (run \`npm run onboard\` to customize)`,
     );
   }
+  Object.assign(values, overrides);
 
   values.API_HOST = `${values.HARNESS__HOST}:${values.HARNESS__PORT}`;
   values.HARNESS_API_TOKEN =
