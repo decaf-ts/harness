@@ -1,0 +1,401 @@
+/**
+ * Exercises `bin/ng-serve.mjs` in an isolated temp repository: `concurrently`,
+ * `lsof` and the Chrome binaries are shell stubs on a temp PATH, so the real
+ * servers never start and no browser opens.
+ */
+import { ChildProcess, spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const REPO_ROOT = resolve(__dirname, "..");
+const SCRIPT_PATH = join(REPO_ROOT, "bin", "ng-serve.mjs");
+const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
+
+jest.setTimeout(30000);
+
+const holders: ChildProcess[] = [];
+
+afterEach(() => {
+  while (holders.length > 0) holders.pop()?.kill("SIGKILL");
+});
+
+const CONCURRENTLY_STUB = `#!/bin/sh
+{
+  for arg in "$@"; do printf 'ARG:%s\\n' "$arg"; done
+  printf 'ENV_HARNESS__PORT:%s\\n' "\${HARNESS__PORT:-}"
+} > "$CONCURRENTLY_LOG"
+if [ -n "\${CONCURRENTLY_SLEEP:-}" ] && [ "\${CONCURRENTLY_SLEEP}" != "0" ]; then
+  /bin/sleep "$CONCURRENTLY_SLEEP"
+fi
+exit "\${CONCURRENTLY_EXIT:-0}"
+`;
+
+const LSOF_STUB = `#!/bin/sh
+if [ -f "$LSOF_PID_FILE" ]; then
+  read -r pid < "$LSOF_PID_FILE" || true
+  printf '%s\\n' "$pid"
+fi
+`;
+
+const CHROME_STUB = `#!/bin/sh
+printf '%s\\n' "$@" > "$CHROME_LOG"
+`;
+
+interface Project {
+  dir: string;
+  stubs: string;
+}
+
+interface PortPair {
+  port: number;
+  next: number;
+}
+
+/** Write an executable shell stub. */
+function writeStub(directory: string, name: string, content: string): string {
+  const path = join(directory, name);
+  writeFileSync(path, content, "utf8");
+  chmodSync(path, 0o755);
+  return path;
+}
+
+/**
+ * Build a temp repository root: template, `.env.local` with the API port,
+ * `frontend/angular.json` with the web port, the output dirs and the stubs.
+ */
+function prepareProject(apiPort: number, webPort: number): Project {
+  const dir = mkdtempSync(join(tmpdir(), "ng-serve-test-"));
+  mkdirSync(join(dir, "frontend", "src", "environments"), { recursive: true });
+  copyFileSync(TEMPLATE_PATH, join(dir, ".env.template"));
+  writeFileSync(join(dir, ".env.local"), `HARNESS__PORT=${apiPort}\n`, "utf8");
+  writeFileSync(
+    join(dir, "frontend", "angular.json"),
+    JSON.stringify({
+      projects: {
+        app: {
+          architect: {
+            serve: { options: { port: webPort, host: "127.0.0.1" } },
+          },
+        },
+      },
+    }),
+    "utf8",
+  );
+  const stubs = join(dir, "stubs");
+  mkdirSync(stubs, { recursive: true });
+  writeStub(stubs, "concurrently", CONCURRENTLY_STUB);
+  writeStub(stubs, "lsof", LSOF_STUB);
+  return { dir, stubs };
+}
+
+/** Run the real script from the temp root with only the stub directory on PATH. */
+function runServe(
+  project: Project,
+  args: string[] = [],
+  env: Record<string, string> = {},
+) {
+  const base = { ...process.env };
+  delete base.HARNESS__PORT;
+  delete base.HARNESS__CORS__ORIGINS;
+  delete base.HARNESS__OPEN_BROWSER;
+  return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+    cwd: project.dir,
+    encoding: "utf8",
+    timeout: 25000,
+    env: {
+      ...base,
+      PATH: project.stubs,
+      CONCURRENTLY_LOG: join(project.dir, "concurrently.log"),
+      LSOF_PID_FILE: join(project.dir, "lsof.pid"),
+      CHROME_LOG: join(project.dir, "chrome.log"),
+      ...env,
+    },
+  });
+}
+
+/** Read the args the fake `concurrently` received. */
+function concurrentlyLog(project: Project): string {
+  return readFileSync(join(project.dir, "concurrently.log"), "utf8");
+}
+
+/** Probe a port with a bind attempt, mirroring the script. */
+function isPortFree(port: number): Promise<boolean> {
+  return new Promise((resolveProbe) => {
+    const server = createServer();
+    server.unref();
+    server.once("error", () => resolveProbe(false));
+    server.listen({ port, host: "127.0.0.1" }, () => {
+      server.close(() => resolveProbe(true));
+    });
+  });
+}
+
+/** Ask the OS for an ephemeral free port. */
+function findFreePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen({ port: 0, host: "127.0.0.1" }, () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolvePort(port));
+    });
+  });
+}
+
+/** Find a free port whose successor is also free (the script scans upward). */
+async function findPortPair(): Promise<PortPair> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const port = await findFreePort();
+    if (port < 65535 && (await isPortFree(port + 1))) {
+      return { port, next: port + 1 };
+    }
+  }
+  throw new Error("could not find a free consecutive port pair");
+}
+
+/** Wait until a port is held by the started holder. */
+async function waitForOccupied(port: number): Promise<void> {
+  for (let waited = 0; waited < 5000; waited += 50) {
+    if (!(await isPortFree(port))) return;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+  }
+  throw new Error(`holder did not bind port ${port}`);
+}
+
+/**
+ * Start a listener on a port. A repository-owned holder runs a script inside
+ * the temp root (its `/proc` cmdline names the root); a foreign holder uses
+ * `node -e` with a cwd outside it.
+ */
+async function startHolder(
+  project: Project,
+  port: number,
+  ownedByRepository: boolean,
+): Promise<number> {
+  if (ownedByRepository) {
+    writeFileSync(
+      join(project.dir, "holder.cjs"),
+      'require("node:net").createServer().listen(Number(process.env.HOLDER_PORT), "127.0.0.1");\n',
+      "utf8",
+    );
+  }
+  const child = ownedByRepository
+    ? spawn(process.execPath, [join(project.dir, "holder.cjs")], {
+        cwd: project.dir,
+        env: { ...process.env, HOLDER_PORT: String(port) },
+        stdio: "ignore",
+      })
+    : spawn(
+        process.execPath,
+        [
+          "-e",
+          "require('node:net').createServer().listen(Number(process.env.HOLDER_PORT), '127.0.0.1')",
+        ],
+        {
+          cwd: tmpdir(),
+          env: { ...process.env, HOLDER_PORT: String(port) },
+          stdio: "ignore",
+        },
+      );
+  if (!child.pid) throw new Error("holder failed to start");
+  holders.push(child);
+  await waitForOccupied(port);
+  return child.pid;
+}
+
+describe("ng-serve.mjs", () => {
+  it("uses .env.local by default and composes the concurrently command", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("harness: using env file .env.local");
+    const log = concurrentlyLog(project);
+    expect(log).toContain("ARG:-k");
+    expect(log).toContain("ARG:-n");
+    expect(log).toContain("ARG:api,web");
+    expect(log).toContain(
+      `HARNESS__CORS__ORIGINS=http://127.0.0.1:${webPort},http://localhost:${webPort}`,
+    );
+    expect(log).toContain("--env-file-if-exists=.env.local");
+    expect(log).toContain("bin/harness.cjs web");
+    expect(log).toContain("cd frontend && ng serve");
+  });
+
+  it("falls back to .env.local when --env names a missing file", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--env", "staging", "--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(
+      "harness: env file .env.staging not found; using .env.local",
+    );
+    expect(result.stdout).toContain("harness: using env file .env.local");
+    expect(concurrentlyLog(project)).toContain(
+      "--env-file-if-exists=.env.local",
+    );
+  });
+
+  it("rejects an invalid --env name with exit 2", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--env", "bad name"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--env requires a name");
+  });
+
+  it("propagates the concurrently exit code", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"], {
+      CONCURRENTLY_EXIT: "7",
+    });
+
+    expect(result.status).toBe(7);
+  });
+
+  it("uses a free port as is", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`harness: port ${apiPort} is free`);
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${apiPort} `);
+  });
+
+  it("kills a repository process holding the port and restarts on it", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    const pid = await startHolder(project, apiPort, true);
+    writeFileSync(join(project.dir, "lsof.pid"), String(pid), "utf8");
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `harness: port ${apiPort} was held by this repository's process ${pid}; restarted on it`,
+    );
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${apiPort} `);
+  });
+
+  it("moves to the next free port when a foreign process holds it", async () => {
+    const { port: apiPort, next } = await findPortPair();
+    const webPort = await findFreePort();
+    const project = prepareProject(apiPort, webPort);
+    const pid = await startHolder(project, apiPort, false);
+    writeFileSync(join(project.dir, "lsof.pid"), String(pid), "utf8");
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `harness: port ${apiPort} is busy (pid ${pid}, `,
+    );
+    expect(result.stdout).toContain(`using ${next}`);
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${next} `);
+  });
+
+  it("feeds a moved API port to the frontend patch", async () => {
+    const { port: apiPort, next } = await findPortPair();
+    const webPort = await findFreePort();
+    const project = prepareProject(apiPort, webPort);
+    const pid = await startHolder(project, apiPort, false);
+    writeFileSync(join(project.dir, "lsof.pid"), String(pid), "utf8");
+
+    const result = runServe(project);
+
+    expect(result.status).toBe(0);
+    const generated = readFileSync(
+      join(project.dir, "frontend", "src", "environments", "environment.ts"),
+      "utf8",
+    );
+    expect(generated).toContain(`host: '127.0.0.1:${next}'`);
+    expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${next} `);
+  });
+
+  it("passes --port to ng serve when the web port moves", async () => {
+    const apiPort = await findFreePort();
+    const { port: webPort, next } = await findPortPair();
+    const project = prepareProject(apiPort, webPort);
+    const pid = await startHolder(project, webPort, false);
+    writeFileSync(join(project.dir, "lsof.pid"), String(pid), "utf8");
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(`cd frontend && ng serve --port ${next}`);
+    expect(log).toContain(
+      `HARNESS__CORS__ORIGINS=http://127.0.0.1:${next},http://localhost:${next}`,
+    );
+  });
+
+  it("opens the frontend in Chrome when a binary is available", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    const chrome = writeStub(project.stubs, "google-chrome", CHROME_STUB);
+
+    const result = runServe(project, ["--no-patch"], {
+      CONCURRENTLY_SLEEP: "4",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `harness: opened http://127.0.0.1:${webPort} in ${chrome}`,
+    );
+    expect(readFileSync(join(project.dir, "chrome.log"), "utf8")).toContain(
+      `http://127.0.0.1:${webPort}`,
+    );
+  });
+
+  it("logs the manual URL when Chrome is not installed", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"], {
+      CONCURRENTLY_SLEEP: "4",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `harness: chrome not found; open http://127.0.0.1:${webPort} manually`,
+    );
+    expect(existsSync(join(project.dir, "chrome.log"))).toBe(false);
+  });
+
+  it("skips Chrome when HARNESS__OPEN_BROWSER is false", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeStub(project.stubs, "google-chrome", CHROME_STUB);
+
+    const result = runServe(project, ["--no-patch"], {
+      CONCURRENTLY_SLEEP: "4",
+      HARNESS__OPEN_BROWSER: "false",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("harness: opened");
+    expect(existsSync(join(project.dir, "chrome.log"))).toBe(false);
+  });
+});
