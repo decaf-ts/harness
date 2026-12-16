@@ -28,7 +28,7 @@ import type {
   AgentChatTransportHandlers,
 } from "@decaf-ts/for-angular/agent";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
-import { HarnessError } from "src/shared/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import {
   HarnessApiClient,
   type HarnessSessionEvent,

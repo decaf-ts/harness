@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const I18N_DIR = path.join(__dirname, "..", "..", "..", "src", "client", "assets", "i18n");
+const I18N_DIR = path.join(__dirname, "..", "..", "..", "frontend", "src", "assets", "i18n");
 
 type Dict = Record<string, unknown>;
 
