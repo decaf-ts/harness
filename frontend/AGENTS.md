@@ -26,7 +26,7 @@ architecture and rules only — no history.
 - Root `.env.template` — the single `KEY=VALUE` environment template for the
   whole harness. `bin/init-env.mjs` (`npm run env:onboard`) writes the
   gitignored root `.env.local` with every default, prompting only the
-  `# --- Required` LLM block and generating `openssl rand -hex 32` secrets.
+  `# --- Required` provider API key and generating `openssl rand -hex 32` secrets.
   `bin/patch-env.mjs` (`npm run patch-env`, prestart/prebuild hooks)
   expands it into the tracked `src/environments/environment.ts`.
   `resolveHarnessApiBase` reads that `Environment`: `HARNESS_API_BASE_URL`
