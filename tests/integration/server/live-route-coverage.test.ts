@@ -841,7 +841,13 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
 
     await hit("API-P-TerminalController-34", "GET", "/terminal/interactions");
     const pty = await hit("API-P-TerminalController-39", "POST", "/terminal/pty/sessions", {
-      body: { argv: ["node", "-e", "console.log('SAA3800_PTY')"], rows: 24, cols: 80 },
+      body: {
+        // Keep the PTY alive so the input/read/resize route hits are
+        // deterministic; a one-shot script exits before they run.
+        argv: ["node", "-e", "console.log('SAA3800_PTY');process.stdin.resume()"],
+        rows: 24,
+        cols: 80,
+      },
       expected: [200, 201, 400, 422, 500, 503],
       note: "live call; 5xx/4xx when the PTY runtime is unavailable in this sandbox",
     });
@@ -870,7 +876,7 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          argv: ["node", "-e", "console.log('SAA3800_PTY2')"],
+          argv: ["node", "-e", "console.log('SAA3800_PTY2');process.stdin.resume()"],
           rows: 24,
           cols: 80,
         }),
