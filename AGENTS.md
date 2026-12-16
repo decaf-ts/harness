@@ -117,10 +117,10 @@ src/
   core/        framework-free runtime shared by server and client
     events/    EventBus (five dispatch modes), live observables
     registry/  HarnessRegistry capability locator
-    session/   Session/SessionEvent models, append-only SessionLogService,
-               State Map (stateMap.ts), projection publication
-               (projectionRegistry.ts), provider-owned SessionDataService
-               (sessionData.ts), forks, compaction, titles, query, checkpoints
+    session/   append-only SessionLogService, State Map (stateMap.ts),
+               projection publication (projectionRegistry.ts), provider-owned
+               SessionDataService (sessionData.ts), forks, compaction, titles,
+               query, checkpoints; the Session/SessionEvent models live in shared
     llm/       BaseLlmService, DeepSeek, Mock, provider selection
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
@@ -146,7 +146,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
-tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
+tests/         unit and integration suites (tests/unit, tests/integration);
+               Angular unit specs are *.spec.ts beside their source in frontend/src
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
 
