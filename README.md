@@ -575,8 +575,8 @@ dev-only `@decaf-ts/cli`, which the server never imports. It still fails on any
 other symlink and on any duplicate runtime copy. `npm run check:deps:strict` is
 the published-install variant: no workspace links, exactly one physical copy
 each — run it against a tarball/consumer install, not this working tree.
-`npm run start` also sets the dev CORS allowlist to
-`http://127.0.0.1:4210,http://localhost:4210`; override
+`npm run start` also sets the dev CORS allowlist to the resolved web port
+(`http://127.0.0.1:<port>,http://localhost:<port>`); override
 `HARNESS__CORS__ORIGINS` to change it. `bin/ng-serve.mjs` loads `.env.local` by
 default; `npm start -- --env <name>` loads `.env.<name>` instead and falls back
 to `.env.local` with a warning when that file is missing. `--no-patch` skips
@@ -601,8 +601,9 @@ Three seconds after the processes start, the script opens
 `http://127.0.0.1:<webPort>` in the first of `google-chrome`,
 `google-chrome-stable`, `google-chrome-beta`, `chromium` or
 `chromium-browser` found on `PATH`, logging the URL and binary; when none is
-installed it logs the URL to open manually. Set `HARNESS__OPEN_BROWSER=false`
-(or `0`) to skip the browser; the timer never delays the servers.
+installed, or cannot start, it logs the URL to open manually. Set
+`HARNESS__OPEN_BROWSER` to `false`, `0`, `no` or `off` to skip the browser; the
+timer never delays the servers.
 
 `npm run start:creator` is the same two-process boot with `@decaf-ts/harness-creator`
 allowlisted and the gated decaf-ts skill subset unlocked from the git-ignored

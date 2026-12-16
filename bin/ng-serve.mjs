@@ -20,8 +20,9 @@
  * 4. Spawn the `concurrently` command, loading the same env file in the API
  *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
  * 5. Three seconds after spawning, open the frontend URL in the first Chrome
- *    binary found on PATH; `HARNESS__OPEN_BROWSER=false` (or `0`) skips it.
- *    The timer never delays the servers.
+ *    binary found on PATH; `HARNESS__OPEN_BROWSER` set to `false`, `0`, `no` or
+ *    `off` skips it. The timer never delays the servers, and a browser that
+ *    fails to start only logs the manual URL.
  */
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -32,7 +33,7 @@ import {
   readlinkSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { delimiter, join, sep } from "node:path";
+import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
 
@@ -137,22 +138,31 @@ function describeOwner(pid) {
 }
 
 /**
- * Decide whether a listening PID belongs to this repository: its command line
- * names the repository path, or it runs `bin/harness.cjs` or `ng serve` with a
- * working directory inside the repository.
+ * Decide whether a listening PID belongs to this repository. Ownership needs a
+ * real path boundary: a command-line argument is the repository root or a path
+ * inside it (a sibling like `<root>-other` stays foreign). Otherwise the
+ * process must run this checkout's `bin/harness.cjs` or Angular `ng serve` from
+ * a working directory inside the repository, with the executable resolved
+ * against that directory so an unrelated command line cannot claim ownership.
  * @param {number} pid - the listening PID.
  * @returns {boolean} true when the process was started from this repository.
  */
 function isRepositoryProcess(pid) {
   try {
-    const command = readFileSync(`/proc/${pid}/cmdline`, "utf8")
+    const argv = readFileSync(`/proc/${pid}/cmdline`, "utf8")
       .split("\0")
-      .filter(Boolean)
-      .join(" ");
-    if (command.includes(root)) return true;
+      .filter(Boolean);
+    const insideRoot = (value) =>
+      value === root || value.startsWith(`${root}${sep}`);
+    if (argv.some(insideRoot)) return true;
     const cwd = readlinkSync(`/proc/${pid}/cwd`);
-    const insideRoot = cwd === root || cwd.startsWith(`${root}${sep}`);
-    return insideRoot && /bin\/harness\.cjs|ng(?:\.js)?\s+serve/.test(command);
+    if (!insideRoot(cwd)) return false;
+    const programs = argv.map((token) =>
+      isAbsolute(token) ? token : resolve(cwd, token),
+    );
+    if (programs.includes(join(root, "bin", "harness.cjs"))) return true;
+    const ng = argv.findIndex((token) => /(^|[\\/])ng(?:\.js)?$/.test(token));
+    return ng !== -1 && argv.slice(ng + 1).includes("serve");
   } catch {
     return false;
   }
@@ -302,7 +312,8 @@ function findOnPath(name) {
 /**
  * Read `HARNESS__OPEN_BROWSER` (process environment wins over the env file).
  * @param {Record<string, string>} fileValues - values parsed from the env file.
- * @returns {boolean} false only for the explicit false/0 values.
+ * @returns {boolean} false only for the explicit `false`, `0`, `no` or `off`
+ * values, compared case-insensitively.
  */
 function browserEnabled(fileValues) {
   const value =
@@ -313,7 +324,9 @@ function browserEnabled(fileValues) {
 
 /**
  * Open the frontend URL in the first Chrome binary found, or log the manual
- * URL when none is installed. Never throws into the server process.
+ * URL when none is installed or the executable cannot start. The spawn error
+ * arrives as an event, so the listener handles it without touching the server
+ * process; `opened` is logged only once the child actually spawned.
  * @param {number} webPort - the resolved web dev-server port.
  * @param {Record<string, string>} fileValues - values parsed from the env file.
  * @returns {void}
@@ -322,16 +335,21 @@ function openBrowser(webPort, fileValues) {
   if (!browserEnabled(fileValues)) return;
   const url = `http://127.0.0.1:${webPort}`;
   const binary = CHROME_CANDIDATES.map(findOnPath).find(Boolean);
-  if (!binary) {
+  const manual = () =>
     console.log(`harness: chrome not found; open ${url} manually`);
+  if (!binary) {
+    manual();
     return;
   }
   try {
     const child = spawn(binary, [url], { detached: true, stdio: "ignore" });
+    child.on("error", manual);
+    child.on("spawn", () => {
+      console.log(`harness: opened ${url} in ${binary}`);
+    });
     child.unref();
-    console.log(`harness: opened ${url} in ${binary}`);
   } catch {
-    console.log(`harness: chrome not found; open ${url} manually`);
+    manual();
   }
 }
 
