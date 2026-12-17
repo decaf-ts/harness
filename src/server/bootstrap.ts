@@ -887,7 +887,9 @@ export function tokensMatch(provided: string, expected: string): boolean {
  * {@link canonicalStreamPath}), so `/SSE/Events/Stream` and `/events/stream/`
  * are guarded exactly like their canonical spellings; authenticated event
  * streams (`/events/stream`, `/sse/events/stream`) additionally require a
- * `?sessionId=` query parameter.
+ * `?sessionId=` query parameter. CORS preflight is answered by the CORS
+ * middleware, which is registered ahead of this guard (see
+ * `bootstrapHarnessServer`).
  * @param {string} configuredHost - the bound host.
  * @param {string} configuredToken - the configured bearer token.
  * @return {function} the connect-style middleware.
@@ -938,9 +940,10 @@ export function createStreamAuthGuard(
  * the guard only allows REST while the server is bound to loopback, so a
  * non-loopback bind fails closed instead of exposing REST routes. Requests
  * that belong to the other surfaces are delegated untouched: live event
- * streams (see {@link isStreamPath}) are handled by the stream guard, the
- * `/host` surface keeps its own host auth, and CORS preflight `OPTIONS`
- * requests pass through so the browser can negotiate them.
+ * streams (see {@link isStreamPath}) are handled by the stream guard and the
+ * `/host` surface keeps its own host auth. CORS preflight is answered by the
+ * CORS middleware, which is registered ahead of this guard (see
+ * `bootstrapHarnessServer`).
  * @param {string} configuredHost - the bound host.
  * @param {string} configuredToken - the configured bearer token.
  * @return {function} the connect-style middleware.
@@ -956,10 +959,6 @@ export function createRestAuthGuard(
   const required = token.length > 0 || !isLoopbackHostname(host);
   return (req, res, next) => {
     if (isStreamPath(req.url) || isHostSurfacePath(req.url)) {
-      next();
-      return;
-    }
-    if ((req.method ?? "").toUpperCase() === "OPTIONS") {
       next();
       return;
     }
@@ -1785,9 +1784,15 @@ export async function bootstrapHarnessServer(
     pluginAuth.tokens.length > 0 ||
     !isLoopbackHostname(host.trim().toLowerCase());
   app.use(createHostGuard(host, corsOrigins));
+  // CORS is registered before the auth guards so the express `cors` middleware
+  // answers preflight `OPTIONS` for every surface, including the live event
+  // streams, without each guard having to special-case it. The Host guard stays
+  // first because it is the DNS-rebinding and CSRF fence, and it also sees
+  // `OPTIONS`. The authenticated request that follows the preflight still
+  // passes both auth guards.
+  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   app.use(createRestAuthGuard(host, authToken));
   app.use(createStreamAuthGuard(host, authToken));
-  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   // Registered after the CORS, host, and auth middleware but before the Nest
   // router initializes on listen(). Runtime plugin routes therefore inherit
   // `Access-Control-Allow-Origin` and the same host/auth gates as controller

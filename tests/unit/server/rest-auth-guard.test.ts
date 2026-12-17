@@ -128,12 +128,13 @@ describe("createRestAuthGuard: configured bearer token", () => {
     expect(result.next).not.toHaveBeenCalled();
   });
 
-  it("allows an OPTIONS preflight on a REST route without a bearer", () => {
+  it("treats OPTIONS like any other request; the CORS middleware runs first", () => {
     const result = run(
       guard,
       fakeRequest({ url: "/plugins", method: "OPTIONS" })
     );
-    expect(result.next).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe(401);
+    expect(result.next).not.toHaveBeenCalled();
   });
 });
 
@@ -220,9 +221,10 @@ describe("createRestAuthGuard: non-loopback bind without a token fails closed", 
   it.each([
     ["/workspaces", "OPTIONS"],
     ["/plugins", "OPTIONS"],
-  ])("allows a CORS preflight %s %s request", (url, method) => {
+  ])("leaves CORS preflight %s %s to the CORS middleware", (url, method) => {
     const result = run(guard, fakeRequest({ url, method }));
-    expect(result.next).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe(401);
+    expect(result.next).not.toHaveBeenCalled();
   });
 
   it.each(["/sse/../plugins", "/host/../workspaces"])(

@@ -110,6 +110,25 @@ describe("createStreamAuthGuard: trusted loopback bind", () => {
   });
 });
 
+describe("createStreamAuthGuard: CORS preflight is not this guard's job", () => {
+  it("treats OPTIONS like any other request; the CORS middleware runs first", () => {
+    const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
+    const result = run(
+      guard,
+      fakeRequest({ url: "/sse/catalog/stream", method: "OPTIONS" })
+    );
+    expect(result.status).toBe(401);
+    expect(result.next).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unauthenticated GET on a stream path", () => {
+    const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
+    const result = run(guard, fakeRequest({ url: "/sse/catalog/stream" }));
+    expect(result.status).toBe(401);
+    expect(result.next).not.toHaveBeenCalled();
+  });
+});
+
 describe("createStreamAuthGuard: configured bearer token", () => {
   const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
 
