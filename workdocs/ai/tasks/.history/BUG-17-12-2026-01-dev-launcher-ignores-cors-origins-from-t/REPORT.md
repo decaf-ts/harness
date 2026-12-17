@@ -141,4 +141,5 @@ one-way door, low regression risk (server guard and env template untouched).
 
 ## Tokens
 
-- planner: not available
+- planner (claudep, DeepSeek-V4.1-Flash/neutron): input=557913 output=45670 cache_read=5805524 wall=634s cost_usd=~8.19
+- reviewer (claudep, DeepSeek-V4.1-Flash/neutron): input=361150 output=8599 cache_read=973149 wall=149s cost_usd=~2.83
