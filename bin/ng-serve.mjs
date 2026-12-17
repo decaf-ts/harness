@@ -19,6 +19,9 @@
  *    resolved API port (skipped with `--no-patch`).
  * 4. Spawn the `concurrently` command, loading the same env file in the API
  *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
+ *    `HARNESS__CORS__ORIGINS` is merged from the process environment (which
+ *    wins over the env file) and the resolved loopback web origins, and passed
+ *    through the child environment rather than the shell command.
  * 5. Three seconds after spawning, open the frontend URL in the first Chrome
  *    binary found on PATH; `HARNESS__OPEN_BROWSER` set to `false`, `0`, `no` or
  *    `off` skips it. The timer never delays the servers, and a browser that
@@ -291,6 +294,32 @@ function angularServePort() {
 }
 
 /**
+ * Build the `HARNESS__CORS__ORIGINS` allowlist for the API process. The
+ * process environment wins over the env file; origins are trimmed, empty
+ * entries dropped, and the resolved loopback web origins appended without
+ * duplicates.
+ * @param {Record<string, string>} fileValues - values parsed from the env file.
+ * @param {number} webPort - the resolved web dev-server port.
+ * @returns {string} the comma-separated origin allowlist.
+ */
+function corsOrigins(fileValues, webPort) {
+  const configured =
+    process.env.HARNESS__CORS__ORIGINS ?? fileValues.HARNESS__CORS__ORIGINS ?? "";
+  return [
+    ...new Set(
+      [
+        ...configured
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+        `http://127.0.0.1:${webPort}`,
+        `http://localhost:${webPort}`,
+      ],
+    ),
+  ].join(",");
+}
+
+/**
  * Find an executable on PATH.
  * @param {string} name - the binary name.
  * @returns {string | null} the absolute path, or null when absent.
@@ -403,15 +432,17 @@ async function main() {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
 
-  const corsDefault = `http://127.0.0.1:${webPort},http://localhost:${webPort}`;
-  const apiCommand = `HARNESS__PORT=${apiPort} HARNESS__CORS__ORIGINS=\${HARNESS__CORS__ORIGINS:-${corsDefault}} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
+  const apiCommand = `HARNESS__PORT=${apiPort} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
   const webCommand = `cd src/frontend && ng serve${webPort === configuredWebPort ? "" : ` --port ${webPort}`}`;
   const command = `concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
 
   const child = spawn(command, {
     shell: true,
     stdio: "inherit",
-    env: process.env,
+    env: {
+      ...process.env,
+      HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
+    },
   });
 
   for (const signal of ["SIGINT", "SIGTERM"]) {

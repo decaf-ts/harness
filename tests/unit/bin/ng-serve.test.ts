@@ -33,6 +33,7 @@ const CONCURRENTLY_STUB = `#!/bin/sh
 {
   for arg in "$@"; do printf 'ARG:%s\\n' "$arg"; done
   printf 'ENV_HARNESS__PORT:%s\\n' "\${HARNESS__PORT:-}"
+  printf 'ENV_HARNESS__CORS__ORIGINS:%s\\n' "\${HARNESS__CORS__ORIGINS:-}"
 } > "$CONCURRENTLY_LOG"
 if [ -n "\${CONCURRENTLY_SLEEP:-}" ] && [ "\${CONCURRENTLY_SLEEP}" != "0" ]; then
   /bin/sleep "$CONCURRENTLY_SLEEP"
@@ -341,7 +342,7 @@ describe("ng-serve.mjs", () => {
     expect(log).toContain("ARG:-n");
     expect(log).toContain("ARG:api,web");
     expect(log).toContain(
-      `HARNESS__CORS__ORIGINS=http://127.0.0.1:${webPort},http://localhost:${webPort}`,
+      `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
     );
     expect(log).toContain("--env-file-if-exists=.env.local");
     expect(log).toContain("bin/harness.cjs web");
@@ -412,6 +413,63 @@ describe("ng-serve.mjs", () => {
     expect(result.stdout).toContain(`harness: port ${envPort} is free`);
     expect(result.stdout).not.toContain(`harness: port ${filePort}`);
     expect(concurrentlyLog(project)).toContain(`HARNESS__PORT=${envPort} `);
+  });
+
+  it("merges CORS origins from the env file with the resolved web origins and drops duplicates", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeFileSync(
+      join(project.dir, ".env.local"),
+      `HARNESS__PORT=${apiPort}\nHARNESS__CORS__ORIGINS= http://127.0.0.1:4220 , http://127.0.0.1:${webPort}, , http://localhost:${webPort} \n`,
+      "utf8",
+    );
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(concurrentlyLog(project)).toContain(
+      `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+    );
+  });
+
+  it("prefers HARNESS__CORS__ORIGINS from the process environment over the env file", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeFileSync(
+      join(project.dir, ".env.local"),
+      `HARNESS__PORT=${apiPort}\nHARNESS__CORS__ORIGINS=http://127.0.0.1:4220\n`,
+      "utf8",
+    );
+
+    const result = runServe(project, ["--no-patch"], {
+      HARNESS__CORS__ORIGINS: "http://127.0.0.1:4221",
+    });
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(
+      `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4221,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+    );
+    expect(log).not.toContain("4220");
+  });
+
+  it("passes a CORS origin with a single quote through the environment without breaking the command", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeFileSync(
+      join(project.dir, ".env.local"),
+      `HARNESS__PORT=${apiPort}\nHARNESS__CORS__ORIGINS=http://127.0.0.1:4220,http://o'rigin.test\n`,
+      "utf8",
+    );
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(
+      `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://o'rigin.test,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+    );
+    expect(log).toContain("bin/harness.cjs web");
   });
 
   it("kills a repository process holding the port and restarts on it", async () => {
@@ -526,7 +584,7 @@ describe("ng-serve.mjs", () => {
     const log = concurrentlyLog(project);
     expect(log).toContain(`cd src/frontend && ng serve --port ${next}`);
     expect(log).toContain(
-      `HARNESS__CORS__ORIGINS=http://127.0.0.1:${next},http://localhost:${next}`,
+      `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:${next},http://localhost:${next}\n`,
     );
   });
 

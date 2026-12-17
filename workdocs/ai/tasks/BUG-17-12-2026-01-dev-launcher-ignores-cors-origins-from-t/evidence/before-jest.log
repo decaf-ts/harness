@@ -1,0 +1,169 @@
+FAIL tests/unit/bin/ng-serve.test.ts (23.126 s)
+  ng-serve.mjs
+    ✕ uses .env.local by default and composes the concurrently command (37 ms)
+    ✓ falls back to .env.local when --env names a missing file (33 ms)
+    ✓ rejects an invalid --env name with exit 2 (23 ms)
+    ✓ propagates the concurrently exit code (34 ms)
+    ✓ uses a free port as is (32 ms)
+    ✓ prefers HARNESS__PORT from the process environment over the env file (31 ms)
+    ✕ merges CORS origins from the env file with the resolved web origins and drops duplicates (30 ms)
+    ✕ prefers HARNESS__CORS__ORIGINS from the process environment over the env file (30 ms)
+    ✕ passes a CORS origin with a single quote through the environment without breaking the command (37 ms)
+    ✓ kills a repository process holding the port and restarts on it (6115 ms)
+    ✓ moves to the next free port when a foreign process holds it (87 ms)
+    ✓ treats a holder under a sibling <root>-suffix path as foreign (87 ms)
+    ✓ exits 3 when the next 20 ports are also unavailable (92 ms)
+    ✕ feeds a moved API port to the frontend patch (85 ms)
+    ✕ passes --port to ng serve when the web port moves (87 ms)
+    ✓ opens the frontend in Chrome after the delay with an unref'ed timer (4032 ms)
+    ✓ logs the manual URL when Chrome is not installed (4033 ms)
+    ✓ logs the manual URL and keeps the exit code when the browser cannot start (4034 ms)
+    ✓ skips Chrome when HARNESS__OPEN_BROWSER is false (4033 ms)
+
+  ● ng-serve.mjs › uses .env.local by default and composes the concurrently command
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:44735,http://localhost:44735
+    "
+    Received string:    "ARG:-k
+    ARG:-n
+    ARG:api,web
+    ARG:HARNESS__PORT=44227 HARNESS__CORS__ORIGINS=http://127.0.0.1:44735,http://localhost:44735 node --env-file-if-exists=.env.local bin/harness.cjs web
+    ARG:cd src/frontend && ng serve
+    ENV_HARNESS__PORT:
+    ENV_HARNESS__CORS__ORIGINS:
+    "
+
+      342 |     expect(log).toContain("ARG:-n");
+      343 |     expect(log).toContain("ARG:api,web");
+    > 344 |     expect(log).toContain(
+          |                 ^
+      345 |       `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+      346 |     );
+      347 |     expect(log).toContain("--env-file-if-exists=.env.local");
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:344:17)
+
+  ● ng-serve.mjs › merges CORS origins from the env file with the resolved web origins and drops duplicates
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://127.0.0.1:44025,http://localhost:44025
+    "
+    Received string:    "ARG:-k
+    ARG:-n
+    ARG:api,web
+    ARG:HARNESS__PORT=37823 HARNESS__CORS__ORIGINS=http://127.0.0.1:44025,http://localhost:44025 node --env-file-if-exists=.env.local bin/harness.cjs web
+    ARG:cd src/frontend && ng serve
+    ENV_HARNESS__PORT:
+    ENV_HARNESS__CORS__ORIGINS:
+    "
+
+      428 |
+      429 |     expect(result.status).toBe(0);
+    > 430 |     expect(concurrentlyLog(project)).toContain(
+          |                                      ^
+      431 |       `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+      432 |     );
+      433 |   });
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:430:38)
+
+  ● ng-serve.mjs › prefers HARNESS__CORS__ORIGINS from the process environment over the env file
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4221,http://127.0.0.1:36619,http://localhost:36619
+    "
+    Received string:    "ARG:-k
+    ARG:-n
+    ARG:api,web
+    ARG:HARNESS__PORT=45991 HARNESS__CORS__ORIGINS=http://127.0.0.1:4221 node --env-file-if-exists=.env.local bin/harness.cjs web
+    ARG:cd src/frontend && ng serve
+    ENV_HARNESS__PORT:
+    ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4221
+    "
+
+      448 |     expect(result.status).toBe(0);
+      449 |     const log = concurrentlyLog(project);
+    > 450 |     expect(log).toContain(
+          |                 ^
+      451 |       `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4221,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+      452 |     );
+      453 |     expect(log).not.toContain("4220");
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:450:17)
+
+  ● ng-serve.mjs › passes a CORS origin with a single quote through the environment without breaking the command
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://o'rigin.test,http://127.0.0.1:40599,http://localhost:40599
+    "
+    Received string:    "ARG:-k
+    ARG:-n
+    ARG:api,web
+    ARG:HARNESS__PORT=42071 HARNESS__CORS__ORIGINS=http://127.0.0.1:40599,http://localhost:40599 node --env-file-if-exists=.env.local bin/harness.cjs web
+    ARG:cd src/frontend && ng serve
+    ENV_HARNESS__PORT:
+    ENV_HARNESS__CORS__ORIGINS:
+    "
+
+      467 |     expect(result.status).toBe(0);
+      468 |     const log = concurrentlyLog(project);
+    > 469 |     expect(log).toContain(
+          |                 ^
+      470 |       `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:4220,http://o'rigin.test,http://127.0.0.1:${webPort},http://localhost:${webPort}\n`,
+      471 |     );
+      472 |     expect(log).toContain("bin/harness.cjs web");
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:469:17)
+
+  ● ng-serve.mjs › feeds a moved API port to the frontend patch
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      563 |     const result = runServe(project);
+      564 |
+    > 565 |     expect(result.status).toBe(0);
+          |                           ^
+      566 |     const generated = readFileSync(
+      567 |       join(project.dir, "src", "frontend", "src", "environments", "environment.ts"),
+      568 |       "utf8",
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:565:27)
+
+  ● ng-serve.mjs › passes --port to ng serve when the web port moves
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:44878,http://localhost:44878
+    "
+    Received string:    "ARG:-k
+    ARG:-n
+    ARG:api,web
+    ARG:HARNESS__PORT=46275 HARNESS__CORS__ORIGINS=http://127.0.0.1:44878,http://localhost:44878 node --env-file-if-exists=.env.local bin/harness.cjs web
+    ARG:cd src/frontend && ng serve --port 44878
+    ENV_HARNESS__PORT:
+    ENV_HARNESS__CORS__ORIGINS:
+    "
+
+      584 |     const log = concurrentlyLog(project);
+      585 |     expect(log).toContain(`cd src/frontend && ng serve --port ${next}`);
+    > 586 |     expect(log).toContain(
+          |                 ^
+      587 |       `ENV_HARNESS__CORS__ORIGINS:http://127.0.0.1:${next},http://localhost:${next}\n`,
+      588 |     );
+      589 |   });
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:586:17)
+
+Test Suites: 1 failed, 1 total
+Tests:       6 failed, 13 passed, 19 total
+Snapshots:   0 total
+Time:        23.554 s
+Ran all test suites matching tests/unit/bin/ng-serve.test.ts.
