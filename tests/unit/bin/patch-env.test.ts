@@ -1,7 +1,7 @@
 /**
  * Exercises `bin/patch-env.mjs` against an isolated temp project so the repo's
- * own root env files and `src/frontend/src/environments/environment.ts` are never
- * touched.
+ * own root env files and `src/{frontend,frontend2}/src/environments/environment.ts`
+ * are never touched.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -36,16 +36,22 @@ function writeEnvFile(path: string, values: Record<string, string>): void {
   writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
 }
 
-/** Build a temp package root with the real template and the requested env. */
+/**
+ * Build a temp package root with the real template, both clients' environments
+ * output dirs (`bin/patch-env.mjs` writes frontend and frontend2) and the
+ * requested env.
+ */
 function prepareProject({
   envFile = {},
   omitEnvFile = false,
   mutateTemplate,
 }: PatchEnvOptions): string {
   const dir = mkdtempSync(join(tmpdir(), "patch-env-test-"));
-  mkdirSync(join(dir, "src", "frontend", "src", "environments"), {
-    recursive: true,
-  });
+  for (const app of ["frontend", "frontend2"]) {
+    mkdirSync(join(dir, "src", app, "src", "environments"), {
+      recursive: true,
+    });
+  }
   const template = readFileSync(TEMPLATE_PATH, "utf8");
   writeFileSync(
     join(dir, ".env.template"),
