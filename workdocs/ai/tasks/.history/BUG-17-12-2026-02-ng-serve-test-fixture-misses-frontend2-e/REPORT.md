@@ -141,4 +141,5 @@ code, no one-way door, no regression risk.
 
 ## Tokens
 
-- planner: not available
+- planner (claudep): models=neutron input=257257 output=20009 cache_read=2090684 wall=212s cost_usd=~3.45
+- reviewer (claudep): models=neutron input=151811 output=6547 cache_read=788853 wall=91s cost_usd=~1.73
