@@ -110,4 +110,5 @@ regression risk (build/output directories are never part of the structure assert
 
 ## Tokens
 
-- planner: not available
+- planner (claudep): models=DeepSeek-V4.1-Flash input=246662 output=15064 cache_read=1763313 wall=144s cost_usd=~2.99
+- reviewer (claudep): models=DeepSeek-V4.1-Flash messages=12 input=148231 output=7425 cache_read=963322 cache_write=0 wall=100s cost_usd=~1.7410
