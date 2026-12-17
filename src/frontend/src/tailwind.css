@@ -1,0 +1,2 @@
+@import "@decaf-ts/for-angular/assets/tailwind.consumer.css";
+@source "./**/*.{html,ts}";

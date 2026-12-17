@@ -1490,5 +1490,23 @@
         "empty": "Nenhum modelo corresponde à sua pesquisa."
       }
     }
+  },
+  "menu": {
+    "home": "Início",
+    "workspaces": "Workspaces",
+    "settings": "Configurações"
+  },
+  "login": {
+    "token": "Token de acesso",
+    "token_placeholder": "Cole seu token de acesso",
+    "submit": "Entrar"
+  },
+  "shell": {
+    "top": "Barra superior",
+    "bottom": "Barra inferior",
+    "footer": "Rodapé",
+    "sidebarRight": "Barra lateral direita",
+    "absolute": "Camada sobreposta",
+    "toggleFooter": "Alternar rodapé"
   }
 }

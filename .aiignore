@@ -2,3 +2,145 @@
 .confluence-token
 .npmtoken
 .dockertoken
+
+
+# ============================================================
+# Preserve managed AI project state — MUST come before any broad ignore
+# ============================================================
+!workdocs/ai/
+!workdocs/ai/**
+
+
+
+# ============================================================
+# Common Folders
+# ============================================================
+
+**/cache/
+
+
+# ============================================================
+# Secrets and Env files
+# ============================================================
+
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.cert
+**/*.crt
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/*.ppk
+
+# Tokens
+**/.npmtoken
+**/.token
+**/.npmrc
+**/auth.json
+**/credentials.json
+**/service-account*.json
+**/.htpasswd
+**/.netrc
+
+# Cloud and deploy
+**/kubeconfig*
+
+
+# ============================================================
+# Database 
+# ============================================================
+
+**/*.sql
+**/*.dump
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+!**/migrations/**/*.sql
+!**/seeds/**/*.sql
+
+
+# ============================================================
+# PHP / CodeIgniter
+# ============================================================
+
+**/vendor/
+
+
+
+# ============================================================
+# Node 
+# ============================================================
+**/node_modules
+**/node_modules/
+**/dist/
+
+# Angular - dont copy on non angular / ionic projects
+**/angular/node_modules/
+**/angular/dist/
+**/angular/.angular/
+**/.angular/
+
+
+
+
+# ============================================================
+# Docker
+# ============================================================
+
+docker-compose.override.yml
+
+
+# ============================================================
+# Logs e debug
+# ============================================================
+
+**/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+
+# ============================================================
+# Coverage and Reports
+# ============================================================
+
+**/coverage/
+**/workdocs/reports/coverage/
+
+# Report proof screenshots (workdocs/ai/reports/<task>-shots/) are never committed
+# (placed after the !workdocs/ai/** re-includes at the top of this block; last rule wins)
+workdocs/ai/reports/**/*.png
+workdocs/ai/reports/**/*.jpg
+workdocs/ai/reports/**/*.jpeg
+
+
+# ============================================================
+# OS 
+# ============================================================
+
+**/.DS_Store
+**/.DS_Store?
+**/._*
+**/Thumbs.db
+**/ehthumbs.db
+**/Desktop.ini
+
+**/*.sublime-project
+**/*.sublime-workspace
+**/*.swp
+**/*.swo
+**/*~
+
+
+# ============================================================
+# Misc
+# ============================================================
+
+**/*.bak
+**/*.tmp
+**/*.temp

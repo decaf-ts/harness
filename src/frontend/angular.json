@@ -21,16 +21,29 @@
             ],
             "tsConfig": "tsconfig.app.json",
             "styles": [
-              "src/styles.scss"
+              "src/tailwind.css",
+              "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",
+              "src/styles.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss"
             ],
             "assets": [
               {
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "icons-sprites.svg",
+                "input": "node_modules/@decaf-ts/for-angular/assets",
+                "output": "assets"
+              },
+              {
+                "glob": "*.svg",
+                "input": "node_modules/@decaf-ts/for-angular/assets/images",
+                "output": "assets/images"
               }
             ],
-            "outputPath": "../../dist/client",
+            "outputPath": "../../dist/client2",
             "outputHashing": "none",
             "optimization": false,
             "sourceMap": true,

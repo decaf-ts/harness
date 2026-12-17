@@ -1585,5 +1585,23 @@
         "empty": "No models match your search."
       }
     }
+  },
+  "menu": {
+    "home": "Home",
+    "workspaces": "Workspaces",
+    "settings": "Settings"
+  },
+  "login": {
+    "token": "Access token",
+    "token_placeholder": "Paste your access token",
+    "submit": "Sign in"
+  },
+  "shell": {
+    "top": "Top bar",
+    "bottom": "Bottom bar",
+    "footer": "Footer",
+    "sidebarRight": "Right sidebar",
+    "absolute": "Overlay layer",
+    "toggleFooter": "Toggle footer"
   }
 }

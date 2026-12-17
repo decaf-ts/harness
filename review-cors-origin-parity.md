@@ -43,7 +43,7 @@ from the env file is always present, so the `${HARNESS__CORS__ORIGINS:-...}`
 shell default computed from the *resolved* `webPort` never applies. Symptoms:
 1. If `resolvePort` moves the web port to 4211+, the browser origin is not in
    the allowlist and the client is blocked.
-2. `npm run start2` (`npm run patch-env && cd src/frontend2 && ng serve --port 4220`)
+2. `npm run start2` (`npm run patch-env && cd src/frontend && ng serve --port 4220`)
    serves a second Angular app on 4220; its origin is not in the allowlist
    either.
 

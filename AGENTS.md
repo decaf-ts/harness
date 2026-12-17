@@ -179,6 +179,46 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   script or module under `src/`, `bin/` or `plugins/` is tested from `tests/`
   with a `.test.ts` — never by a `*.spec.ts` placed next to it.
 
+## Frontend (`src/frontend`, rebuild in progress)
+
+`src/frontend` is the new Angular client, a consumer of `@decaf-ts/for-angular`
+(library repo: `/home/demerson/development/pdm/decaf/for-angular`, read-only from
+here; its `AGENTS.md` and skills are the source these rules come from).
+
+**Project-local skills are mandatory.** Before any frontend edit, invoke (or, on
+"Unknown skill", read `workdocs/ai/skills/<name>/SKILL.md`) every matching skill,
+and pass the same list to any delegated agent:
+
+| Skill | Use it to |
+|:--|:--|
+| `decaf-angular-consumer` | Build or change any screen, component, theme or route in `src/frontend` (consumer-side rules, library-first, gap workflow) |
+| `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
+| `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
+| `decaf-angular-pages` | Pages, routes, menu; build page content with library components, never native elements |
+| `decaf-angular-renderer` | Rendering models or dynamic components through `ngx-decaf-renderer` |
+| `decaf-angular-route-access` | `@uiguard`, `*visibleWhen`, access rules |
+| `decaf-angular-testing` | Any `*.spec.ts` |
+| `harness-plugin` | Plugin UI contributions (`@panel`/`@page`) and their slots |
+
+Global skills: `frontend-design`, `angular`, `accessibility-audit`.
+
+Hard rules (from the library contract):
+
+- **Styling is OOCSS + utility-first.** Every visual rule is a Tailwind
+  utility, in the component's `theme.ts` class map or in the template. Never add
+  BEM or semantic class names (`block__element--modifier`, `card-title`,
+  `is-active`) as styling hooks. Tests select by role, `data-testid` or data
+  attribute.
+- Colours only from the Tailwind tokens (`gray-*`, `primary-*`, ...) with the
+  `dark:` pair in the same class string; dark mode is the `.dcf-palette-dark`
+  class, never `prefers-color-scheme`; no hex/rgb literals.
+- Styles via `styleUrl` only: no `styles:` metadata, no `style` attributes.
+- **Library components first.** Use `@decaf-ts/for-angular` (and its
+  `harness-ui` entry) components before any native element or hand-built
+  markup; a missing capability is a workaround plus a ticket, not a fork.
+- New frontend components extend or compose library components; a library
+  template copied into the app is re-synced by hand and must say so in its JSDoc.
+
 ## Module boundaries
 
 `npm run lint` enforces one `no-restricted-imports` block per folder

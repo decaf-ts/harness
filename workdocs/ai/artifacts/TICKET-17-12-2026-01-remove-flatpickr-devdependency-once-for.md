@@ -10,7 +10,7 @@ date: 2026-12-17
 
 On 2026-12-17, `npm run lib:sync` (`bin/lib-sync.sh`) vendored `@decaf-ts/for-angular` 1.7.2 into
 `angular-lib/` and linked `node_modules/@decaf-ts/for-angular` to it. The link bypasses npm, so the
-library's own `dependencies` are never installed. `src/frontend2` failed to build with
+library's own `dependencies` are never installed. `src/frontend` failed to build with
 `Could not resolve "flatpickr"`: the library's main entry imports it statically
 (`src/lib/components/form-elements/date-picker` and `time-picker`).
 
