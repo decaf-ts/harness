@@ -127,7 +127,10 @@
     "docker:build": "npm run docker:build-base",
     "docker:build-base": "NPM_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name npm --logLevel error)\" DOCKER_BUILDKIT=1 docker build --secret id=TOKEN,env=NPM_TOKEN -t ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') -t ghcr.io/decaf-ts/harness:base-${VERSION:-latest} -f ./Dockerfile .",
     "docker:publish": "npm run docker:publish-base",
-    "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}"
+    "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}",
+    "lib:sync": "bash bin/lib-sync.sh",
+    "test:frontend": "node bin/vite-runner.mjs",
+    "start2": "npm run patch-env && cd src/frontend2 && ng serve --port 4220"
   },
   "repository": {
     "type": "git",
@@ -202,19 +205,22 @@
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/logging": "^1.0.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
+    "@ionic/angular": "^9.1.1",
     "@nestjs/common": "^12.5.1",
     "@nestjs/core": "^12.5.1",
     "@nestjs/platform-express": "^12.5.1",
     "@nestjs/swagger": "^12.1.2",
     "@ngx-translate/core": "^17.0.0",
     "@ngx-translate/http-loader": "^17.0.0",
-    "ionicons": "^7.4.0",
+    "interactjs": "^1.10.29",
+    "ionicons": "^8.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zone.js": "^0.15.1"
   },
   "devDependencies": {
     "@ai-sdk/angular": "3.0.172",
+    "@angular-builders/custom-esbuild": "^21.1.0",
     "@angular/build": "^21.2.26",
     "@angular/cli": "^21.2.26",
     "@angular/compiler-cli": "^21.2.26",
@@ -237,9 +243,12 @@
     "codemirror": "^6.0.2",
     "concurrently": "^10.1.0",
     "elkjs": "^0.12.1",
+    "flatpickr": "^4.6.13",
     "jest-environment-jsdom": "^30.5.2",
+    "jsdom": "^28.1.0",
     "ng-diagram": "^1.4.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "cross-spawn": "^7.1.2",

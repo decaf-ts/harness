@@ -63,7 +63,7 @@ export class SettingsPage implements OnInit {
   readonly status = signal<"loading" | "ready" | "error">("loading");
   readonly saving = signal(false);
   readonly saveState = signal<"idle" | "saved" | "error">("idle");
-  readonly selectedModel = signal(DEFAULT_MODEL_FOR.deepseek);
+  readonly selectedModel = signal(DEFAULT_MODEL_FOR["deepseek"]);
   readonly providerId = signal("deepseek");
   readonly guard = signal("ask");
   readonly theme = signal("system");
@@ -207,7 +207,7 @@ export class SettingsPage implements OnInit {
         persistedDefault?.model ||
         readNestedString(values, ["llm", "model"], "") ||
         catalog[0]?.defaultModel ||
-        DEFAULT_MODEL_FOR.deepseek;
+        DEFAULT_MODEL_FOR["deepseek"];
       const fallbackProvider =
         readString(values, "provider", "") ||
         persistedDefault?.provider ||

@@ -93,44 +93,44 @@ export function textOfContent(content: unknown): string {
   for (const block of content) {
     const record = asRecord(block);
     if (!record) continue;
-    if (typeof record.text === "string") parts.push(record.text);
-    else if (typeof record.content === "string") parts.push(record.content);
+    if (typeof record["text"] === "string") parts.push(record["text"]);
+    else if (typeof record["content"] === "string") parts.push(record["content"]);
   }
   return parts.join(" ").trim();
 }
 
 function turnIdOf(payload: Record<string, any> | undefined): string {
-  const value = payload?.turnId ?? payload?.turn;
+  const value = payload?.["turnId"] ?? payload?.["turn"];
   return value === undefined || value === null ? "" : String(value);
 }
 
 function stepIdOf(payload: Record<string, any> | undefined): string | undefined {
-  if (typeof payload?.stepId === "string" && payload.stepId.length > 0) {
-    return payload.stepId;
+  if (typeof payload?.["stepId"] === "string" && payload["stepId"].length > 0) {
+    return payload["stepId"];
   }
-  if (typeof payload?.step === "number" && Number.isFinite(payload.step)) {
+  if (typeof payload?.["step"] === "number" && Number.isFinite(payload["step"])) {
     const turnId = turnIdOf(payload);
-    return `${turnId}:${payload.step}`;
+    return `${turnId}:${payload["step"]}`;
   }
   return undefined;
 }
 
 function callIdOf(payload: Record<string, any> | undefined): string | undefined {
-  const call = asRecord(payload?.call);
-  if (call && typeof call.id === "string" && call.id.length > 0) {
-    return call.id;
+  const call = asRecord(payload?.["call"]);
+  if (call && typeof call["id"] === "string" && call["id"].length > 0) {
+    return call["id"];
   }
-  if (typeof payload?.callId === "string" && payload.callId.length > 0) {
-    return payload.callId;
+  if (typeof payload?.["callId"] === "string" && payload["callId"].length > 0) {
+    return payload["callId"];
   }
   return undefined;
 }
 
 function toolNameOf(payload: Record<string, any> | undefined): string {
-  const call = asRecord(payload?.call);
-  if (call && typeof call.name === "string") return call.name;
-  const result = asRecord(payload?.result);
-  if (result && typeof result.name === "string") return result.name;
+  const call = asRecord(payload?.["call"]);
+  if (call && typeof call["name"] === "string") return call["name"];
+  const result = asRecord(payload?.["result"]);
+  if (result && typeof result["name"] === "string") return result["name"];
   return "tool";
 }
 
@@ -180,7 +180,7 @@ export function projectTrajectoryRows(
           ...base,
           kind: "turn",
           title: turnIdOf(payload),
-          status: payload.status === "cancelled" ? "cancelled" : "done",
+          status: payload["status"] === "cancelled" ? "cancelled" : "done",
         });
         break;
       case "step/start": {
@@ -190,7 +190,7 @@ export function projectTrajectoryRows(
           ...base,
           kind: "step",
           title:
-            typeof payload.step === "number" ? String(payload.step + 1) : "",
+            typeof payload["step"] === "number" ? String(payload["step"] + 1) : "",
           status: "running",
         });
         break;
@@ -204,12 +204,12 @@ export function projectTrajectoryRows(
           ...base,
           kind: "step",
           title:
-            typeof payload.step === "number" ? String(payload.step + 1) : "",
+            typeof payload["step"] === "number" ? String(payload["step"] + 1) : "",
           durationMs,
           status:
-            payload.cancelled === true
+            payload["cancelled"] === true
               ? "cancelled"
-              : payload.error
+              : payload["error"]
                 ? "error"
                 : "done",
         });
@@ -219,22 +219,22 @@ export function projectTrajectoryRows(
         rows.push({
           ...base,
           kind: "user",
-          title: snippet(textOfContent(payload.content)),
+          title: snippet(textOfContent(payload["content"])),
           status: "done",
         });
         break;
       case "assistant/message": {
-        const message = asRecord(payload.message) ?? payload;
+        const message = asRecord(payload["message"]) ?? payload;
         const stepId = stepIdOf(payload);
         const durationMs =
           stepId !== undefined ? finiteDelta(openSteps.get(stepId), ts) : undefined;
         rows.push({
           ...base,
           kind: "assistant",
-          title: snippet(textOfContent(message.content)),
+          title: snippet(textOfContent(message["content"])),
           detail:
-            typeof payload.finishReason === "string"
-              ? payload.finishReason
+            typeof payload["finishReason"] === "string"
+              ? payload["finishReason"]
               : undefined,
           durationMs,
           status: "done",
@@ -242,11 +242,11 @@ export function projectTrajectoryRows(
         break;
       }
       case "system/message": {
-        const message = asRecord(payload.message) ?? payload;
+        const message = asRecord(payload["message"]) ?? payload;
         rows.push({
           ...base,
           kind: "system",
-          title: snippet(textOfContent(message.content)),
+          title: snippet(textOfContent(message["content"])),
           status: "done",
         });
         break;
@@ -258,7 +258,7 @@ export function projectTrajectoryRows(
           ...base,
           kind: "tool",
           title: toolNameOf(payload),
-          detail: typeof payload.arguments === "string" ? snippet(payload.arguments) : undefined,
+          detail: typeof payload["arguments"] === "string" ? snippet(payload["arguments"]) : undefined,
           status: "running",
         });
         break;
@@ -268,14 +268,14 @@ export function projectTrajectoryRows(
         const durationMs =
           callId !== undefined ? finiteDelta(pendingCalls.get(callId), ts) : undefined;
         if (callId) pendingCalls.delete(callId);
-        const result = asRecord(payload.result);
+        const result = asRecord(payload["result"]);
         rows.push({
           ...base,
           kind: "tool",
           title: toolNameOf(payload),
-          detail: result ? snippet(textOfContent(result.content)) : undefined,
+          detail: result ? snippet(textOfContent(result["content"])) : undefined,
           durationMs,
-          status: result?.isError === true ? "error" : "done",
+          status: result?.["isError"] === true ? "error" : "done",
         });
         break;
       }

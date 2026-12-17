@@ -46,14 +46,14 @@
         <span class="be-dot be-dot--warn" aria-hidden="true"></span>
         {{
           "harness.ai.budget.warningAt"
-            | translate: { percent: warning(), amount: warningAmount() }
+            | translateParams: { percent: warning(), amount: warningAmount() }
         }}
       </span>
       <span class="be-thresholds__item">
         <span class="be-dot be-dot--fail" aria-hidden="true"></span>
         {{
           "harness.ai.budget.hardStopAt"
-            | translate: { percent: hardStop(), amount: hardStopAmount() }
+            | translateParams: { percent: hardStop(), amount: hardStopAmount() }
         }}
       </span>
     </div>
@@ -157,7 +157,7 @@
               inputmode="decimal"
               [attr.aria-label]="
                 'harness.ai.budget.capFor'
-                  | translate: { provider: row.provider }
+                  | translateParams: { provider: row.provider }
               "
               [attr.data-testid]="'usage-budget-cap-input-' + row.provider"
               [attr.placeholder]="'harness.ai.budget.capPlaceholder' | translate"

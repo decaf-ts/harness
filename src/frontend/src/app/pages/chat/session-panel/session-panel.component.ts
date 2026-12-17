@@ -370,25 +370,25 @@ export class HarnessSessionPanelComponent {
   ): HarnessTrajectoryEvent | null {
     const record =
       data && typeof data === "object"
-        ? typeof data.seq === "number" && typeof data.type === "string"
+        ? typeof data["seq"] === "number" && typeof data["type"] === "string"
           ? data
-          : (data.event as Record<string, any> | undefined)
+          : (data["event"] as Record<string, any> | undefined)
         : undefined;
     if (!record || typeof record !== "object") return null;
-    if (typeof record.seq !== "number" || typeof record.type !== "string") {
+    if (typeof record["seq"] !== "number" || typeof record["type"] !== "string") {
       return null;
     }
     return {
-      id: typeof record.id === "string" ? record.id : undefined,
+      id: typeof record["id"] === "string" ? record["id"] : undefined,
       sessionId:
-        typeof record.sessionId === "string" ? record.sessionId : undefined,
-      seq: record.seq,
-      type: record.type,
+        typeof record["sessionId"] === "string" ? record["sessionId"] : undefined,
+      seq: record["seq"],
+      type: record["type"],
       payload:
-        record.payload && typeof record.payload === "object"
-          ? (record.payload as Record<string, any>)
+        record["payload"] && typeof record["payload"] === "object"
+          ? (record["payload"] as Record<string, any>)
           : {},
-      ts: typeof record.ts === "number" ? record.ts : 0,
+      ts: typeof record["ts"] === "number" ? record["ts"] : 0,
     };
   }
 

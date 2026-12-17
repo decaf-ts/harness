@@ -1,0 +1,22 @@
+// Harness client theme entry.
+//
+// Single import point for the ported deepseek `--dsw-*` design-token layer.
+// The partials under this directory are byte-for-byte copies of the deepseek
+// `ui-theme` token sheets; only the extension (`.css` -> `.scss`) and the
+// partial underscore differ, and the font assets live beside this file. The
+// theme is fully self-contained: nothing here reads the vendored upstream
+// snapshot at build or runtime. Load order matches the deepseek theme entry,
+// with the brand font sheet added alongside `base`.
+//
+// Import this file once from the application shell (global styles). Feature
+// styles consume `--dsw-alias-*` semantic tokens only; never re-define or copy
+// static palette values there.
+@use "brand-font";
+@use "base";
+@use "corner-shape";
+@use "design-platform";
+@use "focus";
+@use "onboarding";
+@use "scrollbar";
+@use "gradient-shadow-text";
+@use "shiki";

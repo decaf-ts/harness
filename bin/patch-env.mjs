@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate `src/frontend/src/environments/environment.ts` from the root template.
+ * Generate `src/{frontend,frontend2}/src/environments/environment.ts` from the root template.
  *
  * Reads the root `.env.template` defaults, overlays the optional
  * env file passed to `main` (default `.env.local`; absent, the template
@@ -16,7 +16,10 @@ import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
 const templatePath = join(root, ".env.template");
-const outputPath = join(root, "src", "frontend", "src", "environments", "environment.ts");
+// ponytail: both clients get the same file while frontend2 replaces frontend; drop the old entry when it goes.
+const outputPaths = ["frontend", "frontend2"].map((app) =>
+  join(root, "src", app, "src", "environments", "environment.ts"),
+);
 
 const SOURCE_TEMPLATE = `/**
  * GENERATED FILE — do not edit by hand.
@@ -146,8 +149,10 @@ export function main(envFile = ".env.local", overrides = {}) {
     process.exit(1);
   }
 
-  writeFileSync(outputPath, source, "utf8");
-  console.log(`Wrote ${outputPath}`);
+  for (const outputPath of outputPaths) {
+    writeFileSync(outputPath, source, "utf8");
+    console.log(`Wrote ${outputPath}`);
+  }
 }
 
 if (

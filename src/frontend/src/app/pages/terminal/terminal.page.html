@@ -55,9 +55,9 @@
     </p>
   }
 
-  @if (notice()) {
+  @if (notice(); as noticeText) {
     <p class="harness-terminal-page__notice" role="status" aria-live="polite">
-      {{ notice() | translate }}
+      {{ noticeText | translate }}
     </p>
   }
 

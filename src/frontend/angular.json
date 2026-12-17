@@ -8,17 +8,21 @@
     "harness-client": {
       "projectType": "application",
       "root": "",
-      "sourceRoot": "",
+      "sourceRoot": "src",
       "prefix": "ngx-harness",
       "architect": {
         "build": {
-          "builder": "@angular/build:application",
+          "builder": "@angular-builders/custom-esbuild:application",
           "options": {
             "browser": "src/main.ts",
             "index": "src/index.html",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "src/polyfills.ts"
+            ],
             "tsConfig": "tsconfig.app.json",
-            "styles": ["src/styles.scss"],
+            "styles": [
+              "src/styles.scss"
+            ],
             "assets": [
               {
                 "glob": "**/*",
@@ -30,7 +34,19 @@
             "outputHashing": "none",
             "optimization": false,
             "sourceMap": true,
-            "aot": true
+            "aot": true,
+            "plugins": [
+              "./esbuild.config.mjs"
+            ],
+            "allowedCommonJsDependencies": [
+              "reflect-metadata"
+            ],
+            "inlineStyleLanguage": "scss",
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "../../node_modules"
+              ]
+            }
           },
           "configurations": {
             "production": {
@@ -54,10 +70,24 @@
           "defaultConfiguration": "development"
         },
         "serve": {
-          "builder": "@angular/build:dev-server",
+          "builder": "@angular-builders/custom-esbuild:dev-server",
           "options": {
             "port": 4210,
-            "host": "127.0.0.1"
+            "host": "127.0.0.1",
+            "prebundle": {
+              "exclude": [
+                "@decaf-ts/core",
+                "@decaf-ts/db-decorators",
+                "@decaf-ts/decoration",
+                "@decaf-ts/decorator-validation",
+                "@decaf-ts/for-angular",
+                "@decaf-ts/for-http",
+                "@decaf-ts/injectable-decorators",
+                "@decaf-ts/logging",
+                "@decaf-ts/transactional-decorators",
+                "@decaf-ts/ui-decorators"
+              ]
+            }
           },
           "configurations": {
             "production": {
@@ -68,6 +98,19 @@
             }
           },
           "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "tsconfig.spec.json",
+            "runnerConfig": "src/vitest.config.ts",
+            "setupFiles": [
+              "src/test-setup.ts"
+            ],
+            "reporters": [
+              "verbose"
+            ]
+          }
         }
       }
     }

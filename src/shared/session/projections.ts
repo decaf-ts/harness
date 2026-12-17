@@ -125,19 +125,19 @@ function asUsage(value: unknown): TokenUsageBuckets | undefined {
     return undefined;
   }
   const record = value as Record<string, unknown>;
-  const inputTokens = toFiniteNumber(record.inputTokens);
-  const outputTokens = toFiniteNumber(record.outputTokens);
+  const inputTokens = toFiniteNumber(record["inputTokens"]);
+  const outputTokens = toFiniteNumber(record["outputTokens"]);
   if (inputTokens === undefined || outputTokens === undefined) {
     return undefined;
   }
   const usage: TokenUsageBuckets = { inputTokens, outputTokens };
-  const totalTokens = toFiniteNumber(record.totalTokens);
+  const totalTokens = toFiniteNumber(record["totalTokens"]);
   if (totalTokens !== undefined) usage.totalTokens = totalTokens;
-  const cacheReadTokens = toFiniteNumber(record.cacheReadTokens);
+  const cacheReadTokens = toFiniteNumber(record["cacheReadTokens"]);
   if (cacheReadTokens !== undefined) usage.cacheReadTokens = cacheReadTokens;
-  const cacheWriteTokens = toFiniteNumber(record.cacheWriteTokens);
+  const cacheWriteTokens = toFiniteNumber(record["cacheWriteTokens"]);
   if (cacheWriteTokens !== undefined) usage.cacheWriteTokens = cacheWriteTokens;
-  const reasoningTokens = toFiniteNumber(record.reasoningTokens);
+  const reasoningTokens = toFiniteNumber(record["reasoningTokens"]);
   if (reasoningTokens !== undefined) usage.reasoningTokens = reasoningTokens;
   return usage;
 }
@@ -201,15 +201,15 @@ function addUsageProjection(
 }
 
 function estimateBlock(block: Record<string, any>): number {
-  switch (block.type) {
+  switch (block["type"]) {
     case "text":
     case "reasoning": {
-      const text = typeof block.text === "string" ? block.text : "";
+      const text = typeof block["text"] === "string" ? block["text"] : "";
       return Math.ceil(text.length / CHARS_PER_TOKEN) + BLOCK_OVERHEAD;
     }
     case "tool-call": {
-      const name = typeof block.name === "string" ? block.name : "";
-      const args = typeof block.arguments === "string" ? block.arguments : "";
+      const name = typeof block["name"] === "string" ? block["name"] : "";
+      const args = typeof block["arguments"] === "string" ? block["arguments"] : "";
       return (
         Math.ceil(name.length / CHARS_PER_TOKEN) +
         Math.ceil(args.length / CHARS_PER_TOKEN) +
@@ -260,8 +260,8 @@ export function estimateSystemMessage(message: LlmMessage): number {
   let characters = 0;
   for (const block of content) {
     const text =
-      block?.type === "text" && typeof block.text === "string"
-        ? block.text.trim()
+      block?.["type"] === "text" && typeof block["text"] === "string"
+        ? block["text"].trim()
         : JSON.stringify(block);
     if (!text || text.length === 0) continue;
     if (characters > 0) characters += 2;
@@ -378,22 +378,22 @@ export class SessionProjectionFold {
     switch (event.type) {
       case "turn/start":
       case "step/start": {
-        if (typeof payload.model === "string" && payload.model.length > 0) {
-          this.modelValue = payload.model;
+        if (typeof payload["model"] === "string" && payload["model"].length > 0) {
+          this.modelValue = payload["model"];
         }
         if (event.type === "step/start") {
           const stepId =
-            typeof payload.stepId === "string"
-              ? payload.stepId
-              : typeof payload.step === "number"
-                ? `${payload.turnId ?? ""}:${payload.step}`
+            typeof payload["stepId"] === "string"
+              ? payload["stepId"]
+              : typeof payload["step"] === "number"
+                ? `${payload["turnId"] ?? ""}:${payload["step"]}`
                 : undefined;
           if (stepId) this.currentStepKey = stepId;
         }
         break;
       }
       case "request/header": {
-        const header = payload.header as
+        const header = payload["header"] as
           | TokenMeterRequestHeader
           | undefined;
         if (header && typeof header === "object") {
@@ -406,7 +406,7 @@ export class SessionProjectionFold {
         break;
       }
       case "request/context": {
-        const contextWindow = toPositiveInteger(payload.contextWindow);
+        const contextWindow = toPositiveInteger(payload["contextWindow"]);
         if (contextWindow !== undefined) {
           this.explicitContextWindow = contextWindow;
         }
@@ -418,7 +418,7 @@ export class SessionProjectionFold {
 
     const message = deriveMessageFromEvent(event);
     const isAssistant = event.type === "assistant/message";
-    const usage = isAssistant ? asUsage(payload.usage) : undefined;
+    const usage = isAssistant ? asUsage(payload["usage"]) : undefined;
     const sampledSurfaceTokens = this.surfaceTokenCount;
 
     if (message) {
@@ -435,8 +435,8 @@ export class SessionProjectionFold {
     if (isAssistant && usage !== undefined) {
       const routeKey = this.routeKey();
       const stepKey =
-        typeof payload.stepId === "string"
-          ? payload.stepId
+        typeof payload["stepId"] === "string"
+          ? payload["stepId"]
           : this.currentStepKey ?? `seq:${event.seq}`;
       const buckets = bucketize(usage);
       const previous = this.usageSamples.get(stepKey);
@@ -601,28 +601,28 @@ function stepKeyOf(
   payload: Record<string, any>,
   fallback?: string
 ): string | undefined {
-  if (typeof payload.stepId === "string" && payload.stepId.length > 0) {
-    return payload.stepId;
+  if (typeof payload["stepId"] === "string" && payload["stepId"].length > 0) {
+    return payload["stepId"];
   }
-  if (typeof payload.step === "number" && Number.isFinite(payload.step)) {
+  if (typeof payload["step"] === "number" && Number.isFinite(payload["step"])) {
     const turnId =
-      typeof payload.turnId === "string"
-        ? payload.turnId
-        : typeof payload.turn === "number"
-          ? String(payload.turn)
+      typeof payload["turnId"] === "string"
+        ? payload["turnId"]
+        : typeof payload["turn"] === "number"
+          ? String(payload["turn"])
           : "";
-    return `${turnId}:${payload.step}`;
+    return `${turnId}:${payload["step"]}`;
   }
   return fallback;
 }
 
 function callIdOf(payload: Record<string, any>): string | undefined {
-  const call = payload.call as Record<string, any> | undefined;
-  if (call && typeof call.id === "string" && call.id.length > 0) {
-    return call.id;
+  const call = payload["call"] as Record<string, any> | undefined;
+  if (call && typeof call["id"] === "string" && call["id"].length > 0) {
+    return call["id"];
   }
-  if (typeof payload.callId === "string" && payload.callId.length > 0) {
-    return payload.callId;
+  if (typeof payload["callId"] === "string" && payload["callId"].length > 0) {
+    return payload["callId"];
   }
   return undefined;
 }
@@ -707,7 +707,7 @@ export class SessionStatsFold {
         this.stepsCompleted += 1;
         break;
       case "assistant/message": {
-        const usage = asUsage(payload.usage);
+        const usage = asUsage(payload["usage"]);
         if (usage) {
           this.inputTokens += usage.inputTokens;
           this.outputTokens += usage.outputTokens;

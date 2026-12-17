@@ -58,13 +58,13 @@ function asRecord(value: unknown): Record<string, any> | undefined {
 }
 
 function toolNameOf(payload: Record<string, any> | undefined): string | undefined {
-  const call = asRecord(payload?.call);
-  if (call && typeof call.name === "string" && call.name.length > 0) {
-    return call.name;
+  const call = asRecord(payload?.["call"]);
+  if (call && typeof call["name"] === "string" && call["name"].length > 0) {
+    return call["name"];
   }
-  const result = asRecord(payload?.result);
-  if (result && typeof result.name === "string" && result.name.length > 0) {
-    return result.name;
+  const result = asRecord(payload?.["result"]);
+  if (result && typeof result["name"] === "string" && result["name"].length > 0) {
+    return result["name"];
   }
   return undefined;
 }
@@ -74,7 +74,10 @@ function explicitSignalOf(
   payload: Record<string, any> | undefined,
 ): boolean | undefined {
   if (event.type === "session/involvement" || event.type === "session/context") {
-    const value = payload?.involved ?? payload?.graphInvolved ?? payload?.involvesWorkflows;
+    const value =
+      payload?.["involved"] ??
+      payload?.["graphInvolved"] ??
+      payload?.["involvesWorkflows"];
     if (typeof value === "boolean") return value;
   }
   return undefined;

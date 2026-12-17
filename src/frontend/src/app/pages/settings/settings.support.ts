@@ -43,7 +43,7 @@ const FALLBACK_PROVIDER: LlmProviderDescriptor = {
   id: "deepseek",
   label: "DeepSeek",
   models: LLM_MODEL_CATALOG.map((model) => model.id),
-  defaultModel: DEFAULT_MODEL_FOR.deepseek,
+  defaultModel: DEFAULT_MODEL_FOR["deepseek"],
   order: 0,
 };
 

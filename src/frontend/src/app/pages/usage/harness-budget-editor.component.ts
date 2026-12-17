@@ -9,6 +9,7 @@ import {
 } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
+import { TranslateParamsPipe } from "../../utils/translate-params.pipe";
 import type {
   HarnessBudgetState,
   HarnessBudgetUpdate,
@@ -72,7 +73,7 @@ function syncDrafts(budget: HarnessBudgetView | null): BudgetDraft {
   templateUrl: "./harness-budget-editor.component.html",
   styleUrls: ["./harness-budget-editor.component.scss"],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DecafTranslatePipe],
+  imports: [FormsModule, DecafTranslatePipe, TranslateParamsPipe],
   standalone: true,
 })
 export class HarnessBudgetEditorComponent {

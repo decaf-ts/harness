@@ -470,9 +470,9 @@ export function asLlmMessage(
 ): LlmMessage | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, any>;
-  if (typeof record.id !== "string" || record.id.length === 0) return null;
-  if (record.content === undefined) return null;
-  const role = typeof record.role === "string" ? record.role : fallbackRole;
+  if (typeof record["id"] !== "string" || record["id"].length === 0) return null;
+  if (record["content"] === undefined) return null;
+  const role = typeof record["role"] === "string" ? record["role"] : fallbackRole;
   if (!role) return null;
   return { ...record, role: role as LlmRole } as LlmMessage;
 }

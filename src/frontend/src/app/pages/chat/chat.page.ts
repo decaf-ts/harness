@@ -48,6 +48,7 @@ import type { CostTotals, HarnessSession } from "../../services/harness-api.clie
 import { HarnessRecoveryService } from "../../services/harness-recovery.service";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
 import { asError } from "../../utils/errors";
+import { TranslateParamsPipe } from "../../utils/translate-params.pipe";
 import { planStepsFromEvents } from "./chat-plan";
 import { projectSessionInvolvement } from "./session-involvement";
 import { restoreSessionHistory } from "../../transport/harness-session-transcript";
@@ -170,6 +171,7 @@ interface PendingRewind {
     ChatAttachmentInputComponent,
     ChatSlashCommandsComponent,
     DecafTranslatePipe,
+    TranslateParamsPipe,
     AgentTranslateFallbackPipe,
     DecafSlotComponent,
     ChatSkillsBarComponent,

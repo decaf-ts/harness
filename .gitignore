@@ -44,3 +44,6 @@
 .provider
 /workdocs/screenshots
 /.harness
+/.harness-*/angular-lib/
+/.codegraph
+/angular-lib

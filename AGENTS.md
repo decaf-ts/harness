@@ -52,6 +52,11 @@ no agent, build step, or tooling may change anything under `upstream/`, the
 harness must run with upstream absent, and the user deletes it after delivery
 at their discretion.
 
+When this working copy has no `upstream/` (the user may delete it), the
+reference snapshot lives at `/home/demerson/development/saaskit/harness/upstream`.
+Read it when a parity question needs the upstream source; the same rule applies
+there: reference only, never modified, and nothing in `src/` may import from it.
+
 - [PARITY.md](PARITY.md) records the exact upstream→decaf transformation map:
   every ported upstream module/package and its decaf replacement, what was
   dropped, and what was added and why.
