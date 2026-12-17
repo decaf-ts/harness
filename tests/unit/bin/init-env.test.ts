@@ -14,11 +14,17 @@ const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
 /** Template keys: `.env.template` carries 34 entries after `HARNESS__OPEN_BROWSER` (see REPORT.md flagged decision). */
 const TEMPLATE_KEYS = 34;
+/** Keys the template marks for generation; the auth token ships empty on purpose. */
 const SECRET_KEYS = [
-  "HARNESS__AUTH__TOKEN",
   "CREATOR__WITH_AI__KEY",
   "CRYPTO__ENCRYPTION_KEY",
 ];
+
+/** Generated secrets are 32 random bytes as lowercase hex. */
+const SECRET_PATTERN = /^[0-9a-f]{64}$/;
+
+/** A caller-supplied token, used to prove the script never rewrites it. */
+const PROVIDED_TOKEN = "0123456789abcdef".repeat(4);
 
 /** Build a temp repository root with the real script and template. */
 function prepareProject(): string {
@@ -103,7 +109,7 @@ describe("init-env.mjs", () => {
     expect(statSync(outputPath).mode & 0o777).toBe(0o600);
   });
 
-  it("asks nothing on a non-TTY stdin and generates the three secret keys", () => {
+  it("asks nothing on a non-TTY stdin, generates the secret keys and leaves the auth token empty", () => {
     const dir = prepareProject();
     const template = readFileSync(join(dir, ".env.template"), "utf8");
     writeFileSync(
@@ -122,9 +128,38 @@ describe("init-env.mjs", () => {
     expect(result.stdout).not.toContain("Do you want");
     const values = parseOutput(readFileSync(join(dir, ".env.local"), "utf8"));
     for (const key of SECRET_KEYS) {
-      expect(values.get(key)).toMatch(/^[0-9a-f]{64}$/);
+      expect(values.get(key)).toMatch(SECRET_PATTERN);
     }
+    // The token key is written (never dropped) and keeps the template default:
+    // empty, which the server reads as "trust the loopback bind".
+    expect(values.has("HARNESS__AUTH__TOKEN")).toBe(true);
+    expect(values.get("HARNESS__AUTH__TOKEN")).toBe("");
     expect(values.get("HARNESS__LLM__API_KEY")).toBe("provided-key");
+  });
+
+  it("keeps a supplied bearer token byte-for-byte and never generates one", () => {
+    const dir = prepareProject();
+    const template = readFileSync(join(dir, ".env.template"), "utf8");
+    writeFileSync(
+      join(dir, ".env.template"),
+      template.replace(
+        /^HARNESS__AUTH__TOKEN=.*$/m,
+        `HARNESS__AUTH__TOKEN=${PROVIDED_TOKEN}`,
+      ),
+      "utf8",
+    );
+
+    const result = runScript(dir, ["--defaults"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("Generated HARNESS__AUTH__TOKEN");
+    const values = parseOutput(readFileSync(join(dir, ".env.local"), "utf8"));
+    expect(values.get("HARNESS__AUTH__TOKEN")).toBe(PROVIDED_TOKEN);
+    expect(values.get("HARNESS__AUTH__TOKEN")).toMatch(SECRET_PATTERN);
+    for (const key of SECRET_KEYS) {
+      expect(values.get(key)).toMatch(SECRET_PATTERN);
+      expect(values.get(key)).not.toBe(PROVIDED_TOKEN);
+    }
   });
 
   it("writes the defaults without --defaults when stdin is not a TTY", () => {
