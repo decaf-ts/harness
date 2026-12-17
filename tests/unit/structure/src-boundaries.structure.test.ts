@@ -43,8 +43,21 @@ function decafSideOfParity(text: string): string {
     .join("\n");
 }
 
+/** Dependency and build/output directory names skipped at any depth. */
+const SKIPPED_DIRS = new Set([
+  ".angular",
+  ".git",
+  "build",
+  "coverage",
+  "dist",
+  "lib",
+  "node_modules",
+  "out",
+]);
+
 /**
- * List every file below a repository-relative directory.
+ * List every file below a repository-relative directory, skipping dependency
+ * and build/output directories at any depth.
  *
  * @param {string} path - repository-relative directory.
  * @returns {string[]} repository-relative file paths.
@@ -54,8 +67,10 @@ function walk(path: string): string[] {
   const visit = (current: string) => {
     for (const entry of readdirSync(join(ROOT, current))) {
       const next = join(current, entry);
-      if (statSync(join(ROOT, next)).isDirectory()) visit(next);
-      else out.push(next.split("\\").join("/"));
+      if (statSync(join(ROOT, next)).isDirectory()) {
+        if (SKIPPED_DIRS.has(entry)) continue;
+        visit(next);
+      } else out.push(next.split("\\").join("/"));
     }
   };
   visit(path);
