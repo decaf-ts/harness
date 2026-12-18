@@ -10,7 +10,7 @@ date: 2026-12-18
 
 Found while planning the `harness-ui-tokens-and-elements` spec
 (`workdocs/ai/specs/features/harness-ui-tokens-and-elements/`, base commit `f8b6c20`, 2026-12-18).
-The spec maps the agent-orchestrator tokens into `src/ui/harness/styles/variables.css` and fixes
+The spec maps the user-suggestion tokens into `src/ui/harness/styles/variables.css` and fixes
 native elements; the items below are pre-existing problems the spec neither creates nor fixes
 (recorded in `evidence/TOKEN-MAP.md` and `evidence/TOKENS-TODAY.md`; the owner's analysis is
 `workdocs/ai/analysys/ANALYSIS-18-12-2026-css-variables-after-dcfh-rename.md`).
@@ -48,7 +48,7 @@ native elements; the items below are pre-existing problems the spec neither crea
    `INVENTORY.md`/`README.md` paths, e2e prose comments) stays here.
 5. **Docs drift**: `src/ui/harness/styles/INVENTORY.md` has three duplicate unresolved rows,
    misses `--anchor`/`--dcf-harness-shell-topbar-height`, still lists the four radius tokens now
-   resolved by `tokens.css`, and does not cover the 491 agent-orchestrator tokens; `README.md` and
+   resolved by `tokens.css`, and does not cover the 491 user-suggestion tokens; `README.md` and
    `TOKENS.md` need to reflect the wired layout once the spec lands.
 
 Nothing in the token spec depends on these beyond the mapped aliases; the blocked outcome is
@@ -58,7 +58,7 @@ consistent theming of the `src/ui/agent` and `src/ui/gen-ui` surfaces and rule c
 ## Suggested fix / starting point
 
 Start from the owner analysis section 5 (ordered proposal): (1) settle the `_tokens.scss` ↔
-`variables.css` source of truth (one generated/copied alias layer, mapped to the `--dcf-*` AO
+`variables.css` source of truth (one generated/copied alias layer, mapped to the `--dcf-*` US
 tokens); (2) resolve the 12 dangling aliases to existing `--dcf-alias-*`/`--dcf-color-*` tokens or
 declare them in `_tokens.scss` and `variables.css`; (3) regenerate `INVENTORY.md` and update the
 docs; (4) remove dead/local mismatches; (5) normalize class/selector/legacy names. Grep checks:

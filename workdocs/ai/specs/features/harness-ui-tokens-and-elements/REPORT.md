@@ -25,14 +25,14 @@ Chosen shape: **the owner's single-entry layering plus the owner's harness token
    with `var(--dcf-harness-<slug>)`; `src/frontend/angular.json` removes the two direct
    for-angular entries and registers only `"../ui/harness/styles/variables.css"` in their place
    (`src/tailwind.css` stays first; `src/global.scss` and `src/theme/variables.scss` stay after).
-2. `tokens.css` holds the agent-orchestrator VALUES under harness-scoped names
+2. `tokens.css` holds the user-suggestion VALUES under harness-scoped names
    `--dcf-harness-<role-name>`, where `<role-name>` follows the for-angular variable vocabulary
    (owner, verbatim: "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for
    angular)"): `--dcf-content-background` -> `--dcf-harness-content-background`,
    `--dcf-card-background` -> `--dcf-harness-card-background`, `--color-gray-900` (if mapped) ->
-   `--dcf-harness-color-gray-900`; agent-orchestrator tokens with no for-angular role become new
+   `--dcf-harness-color-gray-900`; user-suggestion tokens with no for-angular role become new
    `--dcf-harness-*` tokens named by the same rule. The rename of `tokens.css` content from
-   `--dcfh-<ao>` to `--dcf-harness-<slug>` is part of slice S1 through the deterministic
+   `--dcfh-<role-name>` to `--dcf-harness-<slug>` is part of slice S1 through the deterministic
    `evidence/TOKEN-MAP.md` Tables A (125 mapped for-angular-derived harness names) and B (431 new
    harness tokens); 204 for-angular names (Table C) stay unchanged. The owner edits the look by
    editing `--dcf-harness-*` values.
@@ -54,7 +54,7 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 - **Naming rule (written in `evidence/TOKEN-MAP.md` Rule N1/N2)**: for a mapped for-angular
   variable `--X`, harness name = `--dcf-harness-` + `X` with leading `--` and a leading `dcf-`
   removed. Applies to palette/scales, semantic tokens, aliases, radius, spacing, typography,
-  shadow, motion and gen-ui names; agent-orchestrator-only tokens keep their role name under
+  shadow, motion and gen-ui names; user-suggestion-only tokens keep their role name under
   `--dcf-harness-`. One harness token per mapped for-angular variable; values resolved literally
   in `tokens.css` (light on `:root`, dark on `.dcf-palette-dark`; formulas stay `color-mix` over
   harness names).
@@ -102,19 +102,19 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 
 `DECISION FLAGGED FOR REVIEW: @import url("...") for the two SCSS sheets in variables.css vs plain @import "..." — verified plain @import fails in @tailwindcss/postcss (SCSS syntax error); url() is left to esbuild + Angular Sass. The imported targets remain the for-angular assets angular.json registered today.`
 
-`DECISION FLAGGED FOR REVIEW: naming rule for the harness tokens — Rule N1 (for a mapped for-angular variable --X, harness name --dcf-harness-<slug> with leading -- and a leading dcf- stripped, one harness token per mapped variable) + Rule N2 (agent-orchestrator tokens with no for-angular role keep their role name under --dcf-harness-) vs collapsing several for-angular names that share an AO value onto one harness token — the one-per-variable rule matches the owner's examples (--dcf-content-background -> --dcf-harness-content-background, --dcf-card-background -> --dcf-harness-card-background) and keeps every consumer-facing name directly editable; the cost is duplicated values across harness tokens that share an AO source (accepted; values resolved literally in tokens.css).`
+`DECISION FLAGGED FOR REVIEW: naming rule for the harness tokens — Rule N1 (for a mapped for-angular variable --X, harness name --dcf-harness-<slug> with leading -- and a leading dcf- stripped, one harness token per mapped variable) + Rule N2 (user-suggestion tokens with no for-angular role keep their role name under --dcf-harness-) vs collapsing several for-angular names that share a US value onto one harness token — the one-per-variable rule matches the owner's examples (--dcf-content-background -> --dcf-harness-content-background, --dcf-card-background -> --dcf-harness-card-background) and keeps every consumer-facing name directly editable; the cost is duplicated values across harness tokens that share a US source (accepted; values resolved literally in tokens.css).`
 
-`DECISION FLAGGED FOR REVIEW: the tokens.css content rename from --dcfh-<ao> to --dcf-harness-<slug> is part of slice S1 (Tables A/B: 125 mapped derived names + 431 new harness tokens; 204 for-angular names unchanged) vs renaming in a later slice — the owner decision fixes the names and the single S1 slice keeps tokens.css, variables.css and their checks green together; precondition: the owner's uncommitted prefix rename/commit of tokens.css and variables.css lands first.`
+`DECISION FLAGGED FOR REVIEW: the tokens.css content rename from --dcfh-<role-name> to --dcf-harness-<slug> is part of slice S1 (Tables A/B: 125 mapped derived names + 431 new harness tokens; 204 for-angular names unchanged) vs renaming in a later slice — the owner decision fixes the names and the single S1 slice keeps tokens.css, variables.css and their checks green together; precondition: the owner's uncommitted prefix rename/commit of tokens.css and variables.css lands first.`
 
-`DECISION FLAGGED FOR REVIEW: --dcf-alias-text-tertiary -> var(--dcf-harness-alias-text-tertiary) (AO muted-foreground, 6.26:1 light / 7.14:1 dark) vs AO --dcf-color-text-passive (3.49:1 / 2.71:1, below AA) — AA-safe text roles win; --dcf-alias-text-disabled keeps the text-passive value for inactive controls only.`
+`DECISION FLAGGED FOR REVIEW: --dcf-alias-text-tertiary -> var(--dcf-harness-alias-text-tertiary) (US muted-foreground, 6.26:1 light / 7.14:1 dark) vs US --dcf-color-text-passive (3.49:1 / 2.71:1, below AA) — AA-safe text roles win; --dcf-alias-text-disabled keeps the text-passive value for inactive controls only.`
 
-`DECISION FLAGGED FOR REVIEW: --dcf-default-dynamic-font -> var(--dcf-harness-default-dynamic-font) (agent-orchestrator stack) vs keeping Montserrat as the app font — the harness mapping is written, but src/frontend/src/theme/variables.scss loads after the harness entry and still declares Montserrat in the app; the owner's app file is untouched, so approve keeping Montserrat or allow a follow-up edit to that app file.`
+`DECISION FLAGGED FOR REVIEW: --dcf-default-dynamic-font -> var(--dcf-harness-default-dynamic-font) (user-suggestion stack) vs keeping Montserrat as the app font — the harness mapping is written, but src/frontend/src/theme/variables.scss loads after the harness entry and still declares Montserrat in the app; the owner's app file is untouched, so approve keeping Montserrat or allow a follow-up edit to that app file.`
 
 `DECISION FLAGGED FOR REVIEW: primitives move — copy for-angular src/primitives into src/ui/primitives with @harness/primitives alias (conditional slice S-PRIM) vs keep consuming @decaf-ts/for-angular/primitives / leave it — same-commit creation with slots and the src/ui/slots copy precedent support the move (evidence/PRIMITIVES.md); the owner must confirm and S-PRIM runs only if accepted.`
 
 `DECISION FLAGGED FOR REVIEW: batch B11 renames selector + class + folder/file + theme types + slot markers + i18n keys + dcf-dsw-* scss hooks together (recommended, consistent rename) vs renaming only the selector — renaming everything avoids two vocabularies (ngx-decaf-agent-* selectors still carrying DcfDsw/folders/dsw classes) and satisfies the AGENTS.md dsw- rule; the cost is a larger mechanical diff (315 occurrences in the four folders, git mv for 4 folders/files) and an i18n key move (agent.dsw.* -> agent.sidebar/session/composer/settings.*, no collision with agent.chat/agent.terminal).`
 
-`DECISION FLAGGED FOR REVIEW: raw AO status colours --dcf-color-success (3.16:1) and --dcf-color-status-in-review (3.05:1) stay reference-faithful and are not used as normal text on light surfaces; status text uses the --dcf-alias-state-*-strong mixes (>= 7.18:1 light / 8.23:1 dark) — changing the reference values would break the "values copied verbatim from the reference" rule of tokens.css.`
+`DECISION FLAGGED FOR REVIEW: raw US status colours --dcf-color-success (3.16:1) and --dcf-color-status-in-review (3.05:1) stay reference-faithful and are not used as normal text on light surfaces; status text uses the --dcf-alias-state-*-strong mixes (>= 7.18:1 light / 8.23:1 dark) — changing the reference values would break the "values copied verbatim from the reference" rule of tokens.css.`
 
 ## Throughput
 

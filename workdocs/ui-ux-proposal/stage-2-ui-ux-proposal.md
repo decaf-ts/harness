@@ -140,7 +140,7 @@ Proposed target (design mockups rendered at 1440×900; source HTML in `workdocs/
 | Workspaces, diff files, LLM coding | File tree/`@path` reference sidebar only; **no editor, no diff review, no per-workspace state** | High |
 | Projects | No project model; UI is implicitly single-project | High |
 | Per-user and per-project credentials + integrations | One singleton settings row; environment-managed provider auth; no user/project scoping, no integrations manager | High |
-| Agent orchestration (agents + personas) | Single agent loop per turn; no agent definitions, personas, teams, per-agent models/tools | High |
+| Agents and personas | Single agent loop per turn; no agent definitions, personas, teams, per-agent models/tools | High |
 | Deterministic workflow with LLM steps | Workflow panel is a **state inspector** (Plan/Goal/Schedule/Permission/Jobs/Team), not a builder or runner | High |
 | Kanban board to ask agents to work | None | High |
 | Jira/GitHub ticket → task | None | High |

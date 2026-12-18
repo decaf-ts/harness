@@ -26,7 +26,7 @@ Proof: run ui | ✓ [C1]
 **C2** - `variables.css` begins with the three imports `@import url("@decaf-ts/for-angular/assets/main.no-core.scss");`, `@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");`, `@import "./tokens.css";` in that order as its first non-comment statements (AC 2)(door 1)
 Proof: run ui | ✓ [C2]
 
-**C3** - Every Table A for-angular variable name of `evidence/TOKEN-MAP.md` is declared in `variables.css` as `--<for-angular-name>: var(--dcf-harness-<slug>);` (Rule N1) with zero agent-orchestrator literal values for mapped variables (AC 3)(door 2)
+**C3** - Every Table A for-angular variable name of `evidence/TOKEN-MAP.md` is declared in `variables.css` as `--<for-angular-name>: var(--dcf-harness-<slug>);` (Rule N1) with zero user-suggestion literal values for mapped variables (AC 3)(door 2)
 Proof: run ui | ✓ [C3]
 
 **C4** - `tokens.css` declares only `--dcf-harness-*` custom properties and `tokens.css`/`variables.css` contain zero `--dcfh-` names and zero `--dcfh-alias-`, `--dcfh-specific-sidebar-fill`, `--dsw-` or `--dsl-g-` references (AC 4)(doors 2-3)

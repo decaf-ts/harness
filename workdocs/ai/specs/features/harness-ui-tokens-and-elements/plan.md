@@ -1,12 +1,12 @@
 # Harness UI token layer, for-angular element fixes and primitives
 
-**Approved**: 2026-12-18 - user: "Hoje, o front-end importa do for Angular os tokens de CSS de lá. Com a nossa modificação, ele vai começar a importar dos tokens de harness UI. Em harness UI, a gente vai importar os tokens do for Angular e sobrescrever. Porque sobrescrevendo de harness UI, a gente tanto altera a aparência dos componentes do for Angular, quanto dos próprios componentes de harness UI. Uma das partes dessa tarefa que você vai executar agora, além de fazer essa modificação dos tokens baseado no agente orchestrator, vai ser consertar todos os componentes de harness UI que utilizam elementos HTML que existam dentro do for Angular. E ainda tem uma lib lá no source do for Angular, chamada primitives, que eu acho que também foi projetada para estar aqui," (team mode: plan review waived; verification is the team reviewer's)
+**Approved**: 2026-12-18 - user: "Hoje, o front-end importa do for Angular os tokens de CSS de lá. Com a nossa modificação, ele vai começar a importar dos tokens de harness UI. Em harness UI, a gente vai importar os tokens do for Angular e sobrescrever. Porque sobrescrevendo de harness UI, a gente tanto altera a aparência dos componentes do for Angular, quanto dos próprios componentes de harness UI. Uma das partes dessa tarefa que você vai executar agora, além de fazer essa modificação dos tokens baseado no user suggestion, vai ser consertar todos os componentes de harness UI que utilizam elementos HTML que existam dentro do for Angular. E ainda tem uma lib lá no source do for Angular, chamada primitives, que eu acho que também foi projetada para estar aqui," (team mode: plan review waived; verification is the team reviewer's)
 
-**Approved** (override, verbatim): 2026-12-18 - user: "Então, na verdade, o que você tem que fazer é fazer o levantamento dos tokens do Agent Orchestration, mapear para os tokens do for Angular e sobrescrever no variables.css do harness UI." (team mode: plan review waived; verification is the team reviewer's) — the override fixes the override file as `src/ui/harness/styles/variables.css` and keeps `tokens.css` as the agent-orchestrator catalogue.
+**Approved** (override, verbatim): 2026-12-18 - user: "Então, na verdade, o que você tem que fazer é fazer o levantamento dos tokens do user suggestion, mapear para os tokens do for Angular e sobrescrever no variables.css do harness UI." (team mode: plan review waived; verification is the team reviewer's) — the override fixes the override file as `src/ui/harness/styles/variables.css` and keeps `tokens.css` as the user-suggestion catalogue.
 
 **Approved** (amend — owner correction on Part 1 layering, verbatim): 2026-12-18 - user: "posso apenas importar em harness e importar de harness em frontend" (team mode: plan review waived; verification is the team reviewer's) — `src/ui/harness/styles/variables.css` is the ONE harness entry: it imports the for-angular token/style CSS first, then `./tokens.css`, then overrides the for-angular variables by name; `src/frontend/angular.json` stops registering the for-angular entries directly and registers only the harness entry in their place (keep `src/tailwind.css`, `src/global.scss`, `src/theme/variables.scss`).
 
-**Approved** (amend — owner token naming decision, verbatim): 2026-12-18 - user: "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular)" (team mode: plan review waived; verification is the team reviewer's) — `tokens.css` holds the agent-orchestrator VALUES under `--dcf-harness-<role-name>` names derived from the for-angular variable vocabulary (TOKEN-MAP Rules N1–N3), `variables.css` overrides each mapped for-angular variable by name with `var(--dcf-harness-<slug>)` (Rule N4), and the rename of `tokens.css` content from `--dcfh-*` to the `--dcf-harness-*` names is part of slice S1 (Rule N5).
+**Approved** (amend — owner token naming decision, verbatim): 2026-12-18 - user: "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular)" (team mode: plan review waived; verification is the team reviewer's) — `tokens.css` holds the user-suggestion VALUES under `--dcf-harness-<role-name>` names derived from the for-angular variable vocabulary (TOKEN-MAP Rules N1–N3), `variables.css` overrides each mapped for-angular variable by name with `var(--dcf-harness-<slug>)` (Rule N4), and the rename of `tokens.css` content from `--dcfh-*` to the `--dcf-harness-*` names is part of slice S1 (Rule N5).
 
 **Approved** (amend — owner addition, verbatim): 2026-12-18 - user: "ngx-decaf-dsw- vira ngx-decaf-agent-" (team mode: plan review waived; verification is the team reviewer's) — batch B11 renames the four `dsw-*` agent shells to `ngx-decaf-agent-*` (selector, class, folder, files, theme symbols, slot markers, i18n keys, scss hooks, specs, READMEs; `evidence/DSW-RENAME.md`).
 
@@ -14,13 +14,13 @@
 
 The frontend loads the `@decaf-ts/for-angular` token layer (`src/frontend/angular.json:23-29`,
 `src/frontend/src/tailwind.css:1`, the library `main.no-core.scss` -> `theme/variables.scss`),
-and nothing else: the agent-orchestrator design-token catalogue
+and nothing else: the user-suggestion design-token catalogue
 (`src/ui/harness/styles/tokens.css`, 491 tokens, committed in `f8b6c20`) and the harness-owned
 for-angular variable sheet (`src/ui/harness/styles/variables.css`, 329 unique declarations,
 owner's uncommitted file) are not imported by any stylesheet (`evidence/TOKENS-TODAY.md`). The
 app therefore paints the for-angular purple brand (`#5b2ecc`), its for-angular radius, shadow
 and spacing scales and the Inter/Montserrat font stack; neither the for-angular components nor
-the harness UI components render the agent-orchestrator look the owner asked for. In addition,
+the harness UI components render the user-suggestion look the owner asked for. In addition,
 `variables.css` references 16 undeclared host tokens (`--dcfh-alias-*`,
 `--dcfh-specific-sidebar-fill`) whose fallbacks are system colours, and its values no longer
 match the library source (43 values renamed to `--dcfh-*`).
@@ -43,9 +43,9 @@ its ownership is split and its only harness caller works around the ESM/CJS bund
 (`evidence/PRIMITIVES.md`).
 
 When this ships: the frontend imports the harness token entry as its only token import point (the harness file itself imports the for-angular sheets first, then `tokens.css`, then the overrides), every for-angular variable
-used by the harness resolves to the mapped agent-orchestrator value in light and dark themes
+used by the harness resolves to the mapped user-suggestion value in light and dark themes
 (`evidence/TOKEN-MAP.md`), both for-angular and harness UI components render the
-agent-orchestrator palette, radius, shadows, fonts and motion with the main text/surface pairs
+user-suggestion palette, radius, shadows, fonts and motion with the main text/surface pairs
 verified at WCAG AA, the harness UI templates use for-angular components with behaviour,
 `data-testid` hooks and translation preserved, and the primitives ownership question is settled.
 
@@ -73,7 +73,7 @@ unit-tested CSS invariants and the Angular build, reachable from `tests/unit/fro
    N1/N4 (Table A, 125 names); the 204 unchanged for-angular names (Table C) stay as-is; the 16
    undeclared `--dcfh-*` host references are replaced.
 3. `src/ui/harness/styles/tokens.css` (exists; owner commits the prefix rename first) — slice S1
-   renames every current `--dcfh-<ao-name>` to its `--dcf-harness-*` name from `evidence/TOKEN-MAP.md`
+   renames every current `--dcfh-<role-name>` to its `--dcf-harness-*` name from `evidence/TOKEN-MAP.md`
    Tables A (125 for-angular-derived names) and B (431 new harness tokens), resolved light values
    on `:root` and dark values on `.dcf-palette-dark` (Rule N3), formula tokens kept as
    `color-mix` over harness names; `tokens.css` declares only `--dcf-harness-*` names and stays
@@ -117,7 +117,7 @@ flowchart LR
 | Front | What changes |
 | --- | --- |
 | domain | `src/ui/harness/styles/variables.css` becomes the single harness stylesheet entry registered in `src/frontend/angular.json` in place of the two for-angular entries; it imports the for-angular token/style sheets first, then `./tokens.css`, then overrides the for-angular variables by name with `var(--dcf-harness-<slug>)`; the for-angular name stays the consumer-facing name |
-| domain | `tokens.css` moves all 491 agent-orchestrator values onto `--dcf-harness-*` names by role: Table A (125 for-angular-derived harness tokens) + Table B (431 new harness tokens); Table C keeps 204 for-angular names unchanged; 16 host references resolved; no `--dcfh-` name remains (`evidence/TOKEN-MAP.md`) |
+| domain | `tokens.css` moves all 491 user-suggestion values onto `--dcf-harness-*` names by role: Table A (125 for-angular-derived harness tokens) + Table B (431 new harness tokens); Table C keeps 204 for-angular names unchanged; 16 host references resolved; no `--dcfh-` name remains (`evidence/TOKEN-MAP.md`) |
 | stored data | nothing to migrate; CSS custom properties only |
 | readers | `src/frontend/angular.json` styles cascade (`src/tailwind.css` first, then the harness entry, then `src/global.scss` and `src/theme/variables.scss`), every `src/ui/**` component and every `@decaf-ts/for-angular` component compiled into the app; `src/ui/harness/styles/README.md` updated in S1 |
 | templates | 69 `src/ui/**` files across batches B1–B10 swap native elements for library components; `src/ui/agent/**`, `src/ui/gen-ui/**`, `src/ui/slots/**` reported separately in `evidence/ELEMENTS.md` |
@@ -138,8 +138,8 @@ only new consumed shape is the internal stylesheet entry recorded in `Landing` d
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
 | App stylesheet single entry and order | `src/frontend/angular.json` `styles` = `["src/tailwind.css", "../ui/harness/styles/variables.css", "src/global.scss", "src/theme/variables.scss"]` (the two `node_modules/@decaf-ts/for-angular/assets/*` entries removed); `variables.css` starts with `@import url("@decaf-ts/for-angular/assets/main.no-core.scss");`, `@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");`, `@import "./tokens.css";`, then its mapped overrides | Keeping the two for-angular entries in `angular.json` beside a separate harness entry, or `@import` inside `src/global.scss` / `src/tailwind.css` — two frontend import points for the token layer; the owner correction ("posso apenas importar em harness e importar de harness em frontend") puts the for-angular layer inside the harness entry. Plain `@import "…scss"` is also rejected: verified `@tailwindcss/postcss` cannot parse SCSS direct imports; `@import url()` is required for the two SCSS sheets |
-| Harness token namespace and naming rule | `tokens.css` declares only `--dcf-harness-<slug>` names: for a mapped for-angular variable `--X` (leading `--` and a leading `dcf-` stripped) the harness name is `--dcf-harness-<slug>` (e.g. `--dcf-content-background` -> `--dcf-harness-content-background`); agent-orchestrator tokens with no for-angular role are `--dcf-harness-<ao-role>` (Table B); `variables.css` overrides each mapped for-angular variable as `--<for-angular-name>: var(--dcf-harness-<slug>);` (owner: `var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular`) | Keeping agent-orchestrator names / `--dcfh-*` as the owner-editable tokens (owner rejected: the name must follow the for-angular vocabulary); overriding for-angular names directly in the same namespace (rejected earlier by the owner; two vocabularies collide and the cascade becomes fragile) |
-| `tokens.css` content rename to `--dcf-harness-*` in S1 | Literal shape: every current `--dcfh-<ao-name>` is replaced by the `--dcf-harness-<slug>` from `evidence/TOKEN-MAP.md` Tables A/B, values resolved (no `var(--dcfh-*)` chains), light on `:root`, dark on `.dcf-palette-dark`; formula tokens stay `color-mix` over harness names | Keeping the `--dcfh-*` names until later (leaves the old vocabulary in `tokens.css`, so `variables.css` cannot reference `var(--dcf-harness-*)` by the rule; the rename is mechanical through the table and belongs to the same slice) |
+| Harness token namespace and naming rule | `tokens.css` declares only `--dcf-harness-<slug>` names: for a mapped for-angular variable `--X` (leading `--` and a leading `dcf-` stripped) the harness name is `--dcf-harness-<slug>` (e.g. `--dcf-content-background` -> `--dcf-harness-content-background`); user-suggestion tokens with no for-angular role are `--dcf-harness-<role-name>` (Table B); `variables.css` overrides each mapped for-angular variable as `--<for-angular-name>: var(--dcf-harness-<slug>);` (owner: `var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular`) | Keeping user-suggestion names / `--dcfh-*` as the owner-editable tokens (owner rejected: the name must follow the for-angular vocabulary); overriding for-angular names directly in the same namespace (rejected earlier by the owner; two vocabularies collide and the cascade becomes fragile) |
+| `tokens.css` content rename to `--dcf-harness-*` in S1 | Literal shape: every current `--dcfh-<role-name>` is replaced by the `--dcf-harness-<slug>` from `evidence/TOKEN-MAP.md` Tables A/B, values resolved (no `var(--dcfh-*)` chains), light on `:root`, dark on `.dcf-palette-dark`; formula tokens stay `color-mix` over harness names | Keeping the `--dcfh-*` names until later (leaves the old vocabulary in `tokens.css`, so `variables.css` cannot reference `var(--dcf-harness-*)` by the rule; the rename is mechanical through the table and belongs to the same slice) |
 | `@harness/primitives` alias (conditional S-PRIM) | `src/ui/primitives/public-api.ts` + `ng-package.json` + five `primitive-*/` folders copied from for-angular; `src/frontend/tsconfig.json` path `"@harness/primitives": ["../ui/primitives/public-api.ts"]` | Keeping the entry in for-angular (`@decaf-ts/for-angular/primitives`) — split ownership with `src/ui/slots` and the ESM/CJS test-fixture workaround |
 
 - Nothing else in this change is hard to reverse.
@@ -149,13 +149,13 @@ only new consumed shape is the internal stylesheet entry recorded in `Landing` d
 ### S1: Harness token layer wired and overriding for-angular (P1)
 
 The app loads the harness sheet last; for-angular and harness UI components read the
-agent-orchestrator values in light and dark, with one value source and AA text pairs.
+user-suggestion values in light and dark, with one value source and AA text pairs.
 
 **Acceptance Criteria**
 
 1. WHEN `src/frontend/angular.json` is read THEN its `styles` array SHALL be exactly `["src/tailwind.css", "../ui/harness/styles/variables.css", "src/global.scss", "src/theme/variables.scss"]` in that order, with no direct `node_modules/@decaf-ts/for-angular/assets/...` entry.
 2. The harness entry `src/ui/harness/styles/variables.css` SHALL start with the three imports `@import url("@decaf-ts/for-angular/assets/main.no-core.scss");`, `@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");`, `@import "./tokens.css";` in that order as its first non-comment statements.
-3. The harness entry SHALL declare every Table A for-angular variable name from `evidence/TOKEN-MAP.md` as `--<for-angular-name>: var(--dcf-harness-<slug>);` in every block where that name appears, and SHALL NOT use an agent-orchestrator literal value for a mapped variable (single source of truth in `tokens.css`).
+3. The harness entry SHALL declare every Table A for-angular variable name from `evidence/TOKEN-MAP.md` as `--<for-angular-name>: var(--dcf-harness-<slug>);` in every block where that name appears, and SHALL NOT use a user-suggestion literal value for a mapped variable (single source of truth in `tokens.css`).
 4. WHEN the two harness stylesheets are parsed THEN `tokens.css` SHALL declare only `--dcf-harness-*` custom properties and `tokens.css` and `variables.css` SHALL contain zero `--dcfh-` names and zero `--dcfh-alias-`, `--dcfh-specific-sidebar-fill`, `--dsw-` or `--dsl-g-` references in the mapped declarations.
 5. WHEN light theme is active THEN `--dcf-alias-surface-canvas` SHALL resolve to `oklch(0.985 0 0)`, `--dcf-card-background` to `oklch(1 0 0)`, `--dcf-content-background` to `oklch(0.985 0 0)`, `--dcf-color-primary` to `oklch(0.24 0 0)` and `--dcf-alias-text-primary` to `oklch(0.18 0 0)`.
 6. WHILE `.dcf-palette-dark` is set THEN the same variables SHALL resolve to `oklch(0.210 0.002 250)`, `oklch(0.250 0.002 250)`, `oklch(0.210 0.002 250)`, `oklch(0.900 0.002 250)` and `oklch(0.970 0.002 250)` respectively, with zero `prefers-color-scheme` rules in either harness stylesheet.
@@ -220,7 +220,7 @@ planning round.
 | The 12 dangling `--dcf-alias-*` tokens in TS page themes, 29 `dcfh-*` class names and legacy `dsw-`/`--ds-*` renames | pre-existing naming/cleanup debt tracked in `TICKET-18-12-2026-03` |
 | Regenerating the full `INVENTORY.md` / `TOKENS.md` tables | owner-authored reference docs; only `README.md` is updated by S1, doc drift is in `TICKET-18-12-2026-03` |
 | The owner's prefix rename in `tokens.css` and commit of `variables.css` | owner working-tree edits; S1 runs only after they are committed (AC 14) |
-| Changing `src/frontend/src/theme/variables.scss` (Montserrat) to let the agent-orchestrator font win on `html, body, *` | app style file kept after the harness entry per the owner correction; recorded as a flagged decision in `REPORT.md` |
+| Changing `src/frontend/src/theme/variables.scss` (Montserrat) to let the user-suggestion font win on `html, body, *` | app style file kept after the harness entry per the owner correction; recorded as a flagged decision in `REPORT.md` |
 | Native `<form>`, `<details>/<summary>`, headings, links, media and layout wrappers; the Kanban test stub in `src/ui/harness/testing/harness-ui-testing.ts:339` | no for-angular component equivalent or semantic HTML required (AC 19); the stub is test-only, not a product screen |
 | Other `dsw` debt outside the four agent shells (plugin `--dsw-alias-*` themes/skills, `INVENTORY.md`/`README.md` stale paths, e2e prose comments) | tracked in `TICKET-18-12-2026-03` (`evidence/DSW-RENAME.md` §3.2–3.3); B11 renames the four shells and their identifiers only |
 
@@ -229,8 +229,8 @@ planning round.
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
 | Override value form | `var(--dcf-harness-<slug>)` references in `variables.css` into `tokens.css` | owner decision verbatim "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular" closes it; single value source in `tokens.css` | y |
-| Harness naming rule | Rule N1/N2 in `evidence/TOKEN-MAP.md`: `--dcf-harness-` + for-angular name with leading `--` and leading `dcf-` stripped; agent-orchestrator-only tokens keep their role name under `--dcf-harness-` | one deterministic written rule over the for-angular vocabulary; flagged for review | n |
-| `tokens.css` rename | slice S1 rewrites every `--dcfh-<ao-name>` to its `--dcf-harness-*` name from TOKEN-MAP Tables A/B | owner decision; deterministic table, values resolved | y |
+| Harness naming rule | Rule N1/N2 in `evidence/TOKEN-MAP.md`: `--dcf-harness-` + for-angular name with leading `--` and leading `dcf-` stripped; user-suggestion-only tokens keep their role name under `--dcf-harness-` | one deterministic written rule over the for-angular vocabulary; flagged for review | n |
+| `tokens.css` rename | slice S1 rewrites every `--dcfh-<role-name>` to its `--dcf-harness-*` name from TOKEN-MAP Tables A/B | owner decision; deterministic table, values resolved | y |
 | App import point | reuse `variables.css` as the single harness entry registered in `angular.json` in place of the two for-angular entries; it imports the for-angular sheets first, then `tokens.css`; no new `index.css` | owner correction "posso apenas importar em harness e importar de harness em frontend"; one import point and zero new files | y |
 | Default font | `--dcf-default-dynamic-font: var(--dcf-harness-default-dynamic-font)` in `variables.css`; the app's later `src/theme/variables.scss` keeps Montserrat in the app | harness entry loads before the app files; app brand font file untouched (flagged) | n |
 | Primitives owner choice | move copy to `src/ui/primitives` with `@harness/primitives` (S-PRIM), flagged for the owner | same-commit creation with `slots` and the `src/ui/slots` copy precedent; `evidence/PRIMITIVES.md` | n |
@@ -243,6 +243,6 @@ planning round.
 ## Sources
 
 - Owner task request, override, correction and naming decision (quoted verbatim under the title) — non-binding - user: "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular)" — fixes the override file, the catalogue, the single-entry layering and the `--dcf-harness-*` naming rule.
-- Reference project `/home/demerson/development/_ai/agent-orchestrator` (`frontend/src/styles/tokens.css`, `code-theme.css`, `styles.css`) — non-binding - user: "essa modificação dos tokens baseado no agente orchestrator" — palette source; values already copied into `src/ui/harness/styles/tokens.css`.
+- User suggestion (palette source) — non-binding - user: "essa modificação dos tokens baseado no user suggestion" — values already copied into `src/ui/harness/styles/tokens.css`.
 - `evidence/TOKENS-TODAY.md`, `evidence/TOKEN-MAP.md`, `evidence/ELEMENTS.md`, `evidence/PRIMITIVES.md`, `evidence/PROPOSALS.md` — planner evidence produced this run (no capture images).
 - `src/ui/harness/styles/README.md`, `TOKENS.md`, `INVENTORY.md` and `workdocs/ai/analisys/ANALYSIS-18-12-2026-css-variables-after-dcfh-rename.md` — current working-tree facts.

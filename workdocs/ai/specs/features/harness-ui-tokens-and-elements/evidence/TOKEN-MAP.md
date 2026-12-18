@@ -1,7 +1,7 @@
-# Token map — for-angular names -> `--dcf-harness-*` tokens -> agent-orchestrator values
+# Token map — for-angular names -> `--dcf-harness-*` tokens -> user-suggestion values
 
 Base `f8b6c20` + owner's working tree. Inputs: `src/ui/harness/styles/tokens.css`
-(agent-orchestrator catalogue, 491 tokens currently prefixed `--dcfh-`, owner is renaming the
+(user-suggestion catalogue, 491 tokens currently prefixed `--dcfh-`, owner is renaming the
 prefix), `src/ui/harness/styles/variables.css` (owner's uncommitted file), for-angular source
 read-only (`/home/demerson/development/pdm/decaf/for-angular/src/assets/theme/variables.scss`,
 `src/tailwind.theme.css`, `src/harness-ui/theme/_tokens.scss`).
@@ -46,15 +46,15 @@ variable. Families:
   `--dcf-harness-alias-motion-fast`, `--dcf-alias-easing-standard` ->
   `--dcf-harness-alias-easing-standard`.
 
-**Rule N2 — agent-orchestrator tokens with no for-angular role.** They become new
+**Rule N2 — user-suggestion tokens with no for-angular role.** They become new
 `--dcf-harness-*` tokens named by the same prefix rule, keeping the role name from the
-agent-orchestrator catalogue (they have no for-angular vocabulary): `--dcfh-bridge-accent` ->
+user-suggestion catalogue (they have no for-angular vocabulary): `--dcfh-bridge-accent` ->
 `--dcf-harness-bridge-accent`, `--dcfh-code-keyword` -> `--dcf-harness-code-keyword`,
 `--dcfh-font-size-base` -> `--dcf-harness-font-size-base`. They are listed in Table B as
 `new harness token` and are not referenced by `variables.css`.
 
 **Rule N3 — one value source, light and dark.** `tokens.css` holds the resolved
-agent-orchestrator value of each harness token: the light value on `:root`; when the dark value
+user-suggestion value of each harness token: the light value on `:root`; when the dark value
 differs, the dark value on `.dcf-palette-dark` (chain values in the old `--dcfh-*` file are
 resolved by this table so the new file has no `var(--dcfh-*)` chains). Formula tokens
 (`--dcf-harness-alias-state-*-soft`, `--dcf-harness-alias-code-diff-added/-deleted`) keep their
@@ -88,7 +88,7 @@ of `tokens.css`/`variables.css` first (precondition).
   for-angular variable with its `var(--dcf-harness-*)`. The owner edits the look by editing the
   `--dcf-harness-*` values in `tokens.css`.
 - **Font shadowing**: `variables.css` maps `--dcf-default-dynamic-font` to
-  `var(--dcf-harness-default-dynamic-font)` (agent-orchestrator stack), but the app's
+  `var(--dcf-harness-default-dynamic-font)` (user-suggestion stack), but the app's
   `src/frontend/src/theme/variables.scss` loads after the harness entry and still declares
   `--dcf-default-dynamic-font: "Montserrat"...`, so in the app Montserrat remains the
   `html, body, *` font (flagged in `REPORT.md`).
@@ -97,9 +97,9 @@ of `tokens.css`/`variables.css` first (precondition).
 ## Table A — for-angular variables mapped to harness tokens (125 rows)
 
 Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf-harness-name`
-(new name in `tokens.css`) | for-angular variable it feeds | light | dark | agent-orchestrator source.
+(new name in `tokens.css`) | for-angular variable it feeds | light | dark | user-suggestion source.
 
-| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | agent-orchestrator source |
+| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
 | --- | --- | --- | --- | --- | --- |
 
 | `--dcfh-color-danger` | `--dcf-harness-color-danger` | `--color-danger` | `#9d0006` | `#fb4934` | `--dcfh-color-danger` tokens.css:138 |
@@ -126,7 +126,7 @@ Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf
 | `--dcfh-primary-foreground` | `--dcf-harness-decaf-device-switch-active-ink` | `--decaf-device-switch-active-ink` | `oklch(0.97 0 0)` | `oklch(0.210 0.002 250)` | `--dcfh-primary-foreground` tokens.css:242, 609 |
 | `--dcfh-color-interactive-hover` | `--dcf-harness-decaf-hover-color` | `--decaf-hover-color` | `color-mix(in oklch, oklch(0.18 0 0) 4%, transparent)` | `color-mix(in oklch, oklch(0.970 0.002 250) 4%, transparent)` | `--dcfh-color-interactive-hover` tokens.css:141 |
 | `--dcfh-muted-foreground` | `--dcf-harness-decaf-muted-color` | `--decaf-muted-color` | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcfh-muted-foreground` tokens.css:237, 605 |
-| — (formula over harness tokens) | `--dcf-harness-decaf-muted-strong-color` | `--decaf-muted-strong-color` | `var(--dcf-harness-decaf-muted-color)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-decaf-muted-strong-color` | `--decaf-muted-strong-color` | `var(--dcf-harness-decaf-muted-color)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-primary-foreground` | `--dcf-harness-decaf-on-accent-color` | `--decaf-on-accent-color` | `oklch(0.97 0 0)` | `oklch(0.210 0.002 250)` | `--dcfh-primary-foreground` tokens.css:242, 609 |
 | `--dcfh-popover` | `--dcf-harness-decaf-surface-alt` | `--decaf-surface-alt` | `oklch(1 0 0)` | `oklch(0.300 0.002 250)` | `--dcfh-popover` tokens.css:239, 606 |
 | `--dcfh-card` | `--dcf-harness-decaf-surface-color` | `--decaf-surface-color` | `oklch(1 0 0)` | `oklch(0.250 0.002 250)` | `--dcfh-card` tokens.css:79, 549 |
@@ -190,16 +190,16 @@ Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf
 | `--dcfh-primary` | `--dcf-harness-alias-brand-accent` | `--dcf-alias-brand-accent` | `oklch(0.24 0 0)` | `oklch(0.900 0.002 250)` | `--dcfh-primary` tokens.css:241, 608 |
 | `--dcfh-color-accent-weak` | `--dcf-harness-alias-brand-soft` | `--dcf-alias-brand-soft` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `color-mix(in oklch, oklch(0.900 0.002 250) 16%, transparent)` | `--dcfh-color-accent-weak` tokens.css:90, 557 |
 | `--dcfh-color-success` | `--dcf-harness-alias-state-success` | `--dcf-alias-state-success` | `#16a34a` | `#4ade80` | `--dcfh-color-success` tokens.css:178 |
-| — (formula over harness tokens) | `--dcf-harness-alias-state-success-soft` | `--dcf-alias-state-success-soft` | `color-mix(in srgb, var(--dcf-harness-color-success) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-state-success-soft` | `--dcf-alias-state-success-soft` | `color-mix(in srgb, var(--dcf-harness-color-success) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-color-warning` | `--dcf-harness-alias-state-warning` | `--dcf-alias-state-warning` | `#c2412d` | `#f06445` | `--dcfh-color-warning` tokens.css:225 |
-| — (formula over harness tokens) | `--dcf-harness-alias-state-warning-soft` | `--dcf-alias-state-warning-soft` | `color-mix(in srgb, var(--dcf-harness-color-warning) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-state-warning-soft` | `--dcf-alias-state-warning-soft` | `color-mix(in srgb, var(--dcf-harness-color-warning) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-color-danger` | `--dcf-harness-alias-state-danger` | `--dcf-alias-state-danger` | `#9d0006` | `#fb4934` | `--dcfh-color-danger` tokens.css:138 |
-| — (formula over harness tokens) | `--dcf-harness-alias-state-danger-soft` | `--dcf-alias-state-danger-soft` | `color-mix(in srgb, var(--dcf-harness-color-danger) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-state-danger-soft` | `--dcf-alias-state-danger-soft` | `color-mix(in srgb, var(--dcf-harness-color-danger) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-color-status-working` | `--dcf-harness-alias-state-info` | `--dcf-alias-state-info` | `#2563eb` | `#60a5fa` | `--dcfh-color-status-working` tokens.css:177, 579 |
 | `--dcfh-muted` | `--dcf-harness-alias-code-bg` | `--dcf-alias-code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | `--dcfh-muted` tokens.css:236, 604 |
 | `--dcfh-foreground` | `--dcf-harness-alias-code-text` | `--dcf-alias-code-text` | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcfh-foreground` tokens.css:231, 602 |
-| — (formula over harness tokens) | `--dcf-harness-alias-code-diff-added` | `--dcf-alias-code-diff-added` | `color-mix(in srgb, var(--dcf-harness-color-status-ready) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
-| — (formula over harness tokens) | `--dcf-harness-alias-code-diff-deleted` | `--dcf-alias-code-diff-deleted` | `color-mix(in srgb, var(--dcf-harness-color-danger) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-code-diff-added` | `--dcf-alias-code-diff-added` | `color-mix(in srgb, var(--dcf-harness-color-status-ready) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-code-diff-deleted` | `--dcf-alias-code-diff-deleted` | `color-mix(in srgb, var(--dcf-harness-color-danger) 16%, transparent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-chart-1` | `--dcf-harness-alias-viz-messages` | `--dcf-alias-viz-messages` | `oklch(0.72 0 0)` | `oklch(0.84 0 0)` | `--dcfh-chart-1` tokens.css:81, 551 |
 | `--dcfh-chart-3` | `--dcf-harness-alias-viz-system` | `--dcf-alias-viz-system` | `oklch(0.4 0 0)` | `oklch(0.48 0 0)` | `--dcfh-chart-3` tokens.css:83, 553 |
 | `--dcfh-chart-2` | `--dcf-harness-alias-viz-tools` | `--dcf-alias-viz-tools` | `oklch(0.52 0 0)` | `oklch(0.6 0 0)` | `--dcfh-chart-2` tokens.css:82, 552 |
@@ -219,20 +219,20 @@ Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf
 | `--dcfh-z-overlay` | `--dcf-harness-z-overlay` | `--dcf-z-overlay` | `50` | `50` | `--dcfh-z-overlay` tokens.css:534 |
 | `--dcfh-foreground` | `--dcf-harness-color-text` | `--dcf-color-text` | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcfh-foreground` tokens.css:231, 602 |
 | `--dcfh-elevation-sm` | `--dcf-harness-box-shadow-small` | `--dcf-box-shadow-small` | `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` | `0 1px 0 color-mix(in oklch, oklch(0.210 0.002 250) 35%, transparent)` | `--dcfh-elevation-sm` tokens.css:362, 624 |
-| — (formula over harness tokens) | `--dcf-harness-alias-bg-overlay` | `--dcf-alias-bg-overlay` | `var(--dcf-harness-alias-surface-scrim)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
-| — (formula over harness tokens) | `--dcf-harness-alias-border-l1` | `--dcf-alias-border-l1` | `var(--dcf-harness-alias-border-default)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
-| — (formula over harness tokens) | `--dcf-harness-alias-border-l4` | `--dcf-alias-border-l4` | `var(--dcf-harness-alias-border-strong)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
-| — (formula over harness tokens) | `--dcf-harness-alias-brand-primary-hover` | `--dcf-alias-brand-primary-hover` | `var(--dcf-harness-alias-brand-accent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
-| — (formula over harness tokens) | `--dcf-harness-alias-code-inline` | `--dcf-alias-code-inline` | `var(--dcf-harness-alias-code-bg)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped AO status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-bg-overlay` | `--dcf-alias-bg-overlay` | `var(--dcf-harness-alias-surface-scrim)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-border-l1` | `--dcf-alias-border-l1` | `var(--dcf-harness-alias-border-default)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-border-l4` | `--dcf-alias-border-l4` | `var(--dcf-harness-alias-border-strong)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-brand-primary-hover` | `--dcf-alias-brand-primary-hover` | `var(--dcf-harness-alias-brand-accent)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
+| — (formula over harness tokens) | `--dcf-harness-alias-code-inline` | `--dcf-alias-code-inline` | `var(--dcf-harness-alias-code-bg)` | `same formula (tokens flip via their harness tokens)` | derived from the mapped US status/alias tokens |
 | `--dcfh-duration-normal` | `--dcf-harness-alias-motion-base` | `--dcf-alias-motion-base` | `150ms` | `150ms` | `--dcfh-duration-normal` tokens.css:382 |
 | `--dcfh-ease-out` | `--dcf-harness-alias-motion-ease` | `--dcf-alias-motion-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | `cubic-bezier(0.23, 1, 0.32, 1)` | `--dcfh-ease-out` tokens.css:384 |
 | `--dcfh-font-family-base` | `--dcf-harness-alias-font-family-text` | `--dcf-alias-font-family-text` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `--dcfh-font-family-base` tokens.css:310 |
 
-## Table B — agent-orchestrator tokens with no for-angular role (new harness tokens, 431 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 431 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
-| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | agent-orchestrator source |
+| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
 | --- | --- | --- | --- | --- | --- |
 
 | `--dcfh-accent` | `--dcf-harness-accent` | — (new harness token) | `oklch(0.945 0 0)` | `oklch(0.295 0.002 250)` | `--dcfh-accent` tokens.css:22, 544 |
@@ -672,8 +672,8 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 `--color-danger-shade`, `--color-danger-tint`, `--color-error-100`, `--color-error-200`, `--color-error-300`, `--color-error-400`, `--color-error-50`, `--color-error-500`, `--color-error-600`, `--color-error-700`, `--color-error-800`, `--color-error-900`, `--color-error-950`, `--color-primary-100`, `--color-primary-200`, `--color-primary-300`, `--color-primary-400`, `--color-primary-50`, `--color-primary-500`, `--color-primary-600`, `--color-primary-700`, `--color-primary-800`, `--color-primary-900`, `--color-primary-950`, `--color-secondary-light-100`, `--color-secondary-light-300`, `--color-secondary-light-400`, `--color-secondary-light-500`, `--color-secondary-light-600`, `--color-secondary-light-700`, `--color-success-100`, `--color-success-300`, `--color-success-400`, `--color-success-50`, `--color-success-500`, `--color-success-600`, `--color-success-700`, `--color-success-shade`, `--color-success-tint`, `--color-warning-100`, `--color-warning-300`, `--color-warning-400`, `--color-warning-50`, `--color-warning-500`, `--color-warning-600`, `--color-warning-700`, `--color-warning-800`, `--color-warning-900`, `--color-warning-950`, `--color-warning-shade`, `--color-warning-tint`, `--color-amber-100`, `--color-amber-200`, `--color-amber-50`, `--color-amber-900`, `--color-amber-950`, `--color-black`, `--color-cyan-600`, `--color-cyan-700`, `--color-gray-100`, `--color-gray-200`, `--color-gray-300`, `--color-gray-400`, `--color-gray-50`, `--color-gray-500`, `--color-gray-600`, `--color-gray-700`, `--color-gray-800`, `--color-gray-900`, `--color-gray-950`, `--color-green-100`, `--color-green-300`, `--color-green-400`, `--color-green-50`, `--color-green-600`, `--color-green-700`, `--color-green-900`, `--color-green-950`, `--color-neutral-100`, `--color-neutral-200`, `--color-neutral-300`, `--color-neutral-400`, `--color-neutral-50`, `--color-neutral-500`, `--color-neutral-600`, `--color-neutral-700`, `--color-neutral-800`, `--color-neutral-900`, `--color-neutral-950`, `--color-red-100`, `--color-red-200`, `--color-red-300`, `--color-red-400`, `--color-red-50`, `--color-red-600`, `--color-red-700`, `--color-red-900`, `--color-red-950`, `--color-slate-900`, `--color-slate-950`, `--color-teal-100`, `--color-teal-200`, `--color-teal-300`, `--color-teal-400`, `--color-teal-50`, `--color-teal-500`, `--color-teal-600`, `--color-teal-700`, `--color-teal-900`, `--color-white`, `--dcf-color-contrast-black`, `--dcf-color-contrast-white`, `--dcf-color-danger-shade`, `--dcf-color-danger-tint`, `--dcf-color-dark`, `--dcf-color-gray-0`, `--dcf-color-gray-1`, `--dcf-color-gray-2`, `--dcf-color-gray-3`, `--dcf-color-gray-4`, `--dcf-color-gray-5`, `--dcf-color-gray-6`, `--dcf-color-gray-7`, `--dcf-color-gray-8`, `--dcf-color-gray-9`, `--dcf-color-info-shade`, `--dcf-color-info-tint`, `--dcf-color-secondary-tint`, `--dcf-color-success-shade`, `--dcf-color-success-tint`, `--dcf-color-tertiary`, `--dcf-color-tertiary-shade`, `--dcf-color-warning-shade`, `--dcf-color-warning-tint`, `--animate-pulse`, `--animate-slide-top`, `--animate-spin`, `--font-weight-bold`, `--font-weight-extrabold`, `--leading-tight`, `--radius-2xl`, `--text-base--line-height`, `--text-lg--line-height`, `--text-sm--line-height`, `--text-xl--line-height`, `--text-xs--line-height`, `--dcf-alias-text-on-brand`, `--dcf-alias-brand-on-accent`, `--dcf-alias-brand-strong`, `--dcf-alias-state-success-strong`, `--dcf-alias-state-warning-strong`, `--dcf-alias-state-danger-strong`, `--dcf-alias-state-info-strong`, `--dcf-alias-space-12`, `--dcf-alias-shell-rail-width`, `--dcf-alias-shell-sidebar-width`, `--dcf-alias-shell-inspector-width`, `--dcf-alias-shell-topbar-height`, `--dcf-alias-shell-dock-height`, `--dsh-surface-canvas`, `--dsh-surface-elevated`, `--dsh-text-primary`, `--dsh-text-secondary`, `--dsh-accent`, `--dsh-border`, `--ds-plugin-surface`, `--ds-plugin-surface-elevated`, `--ds-plugin-text`, `--ds-plugin-border`, `--ds-plugin-accent`, `--dcf-color-danger-text`, `--dcf-box-shadow-large`, `--dcf-border-radius`, `--dcf-border-radius-small`, `--dcf-border-radius-large`, `--dcf-alias-bg-base`, `--dcf-alias-bg-app`, `--dcf-alias-bg-layer-1`, `--dcf-alias-bg-layer-2`, `--dcf-alias-bg-layer-3`, `--dcf-alias-bg-hover`, `--dcf-alias-label-primary`, `--dcf-alias-label-secondary`, `--dcf-alias-label-tertiary`, `--dcf-alias-label-inverted`, `--dcf-alias-border-l2`, `--dcf-alias-border-l3`, `--dcf-alias-border-selected`, `--dcf-alias-state-success-primary`, `--dcf-alias-state-warning-primary`, `--dcf-alias-state-error-primary`, `--dcf-alias-state-info-primary`, `--dcf-alias-chart-1`, `--dcf-alias-chart-2`, `--dcf-alias-chart-3`, `--dcf-alias-chart-4`, `--dcf-alias-chart-5`, `--dcf-alias-chart-6`, `--dcf-alias-chart-grid`, `--dcf-alias-shadow-1`, `--dcf-alias-shadow-2`, `--dcf-alias-shadow-3`, `--dcfh-sidebar-rail-width`, `--dcfh-sidebar-width`
 
 Rules why they stay unchanged: formula scales (`--color-*-*` referencing the mapped base
-tokens), shade/tint tokens with no agent-orchestrator counterpart, raw Tailwind palette steps,
-and for-angular tokens with no role in the agent-orchestrator palette. Their declarations remain
+tokens), shade/tint tokens with no user-suggestion counterpart, raw Tailwind palette steps,
+and for-angular tokens with no role in the user-suggestion palette. Their declarations remain
 as in `variables.css` today.
 
 ## WCAG contrast verification (acceptance data)

@@ -151,7 +151,7 @@ layer; the two for-angular entries disappear from `angular.json`.
   `src/frontend/angular.json` in place of the two for-angular entries, importing the for-angular
   sheets then `tokens.css`; see §2.1).
 - `src/ui/harness/styles/tokens.css` (committed in `f8b6c20`, renamed from `harness-tokens.css`):
-  491 agent-orchestrator design tokens, declared with the `--dcfh-` prefix on `:root` (light) and
+  491 user-suggestion design tokens, declared with the `--dcfh-` prefix on `:root` (light) and
   81 overrides on `.dcf-palette-dark` (dark). `TOKENS.md` records provenance. Not imported
   anywhere yet.
 - `src/ui/harness/styles/INVENTORY.md`, `README.md`, `TOKENS.md`: the provenance/inventory docs;
@@ -169,7 +169,7 @@ layer; the two for-angular entries disappear from `angular.json`.
 
 ## 4. The owner's two token files and the pending rename
 
-- `tokens.css` (agent-orchestrator catalogue) is still `--dcfh-*` in the working tree at the time
+- `tokens.css` (user-suggestion catalogue) is still `--dcfh-*` in the working tree at the time
   of this writing; the owner stated it is being renamed `--dcfh-` -> `--dcf-`, after which its
   names share the for-angular `--dcf-*` namespace. Overlap after that rename, computed from
   tokens.css vs variables.css and the library source:
@@ -182,14 +182,14 @@ layer; the two for-angular entries disappear from `angular.json`.
   tokens that no local stylesheet declares (the analysis's 109 undeclared `--dcfh-*` includes the
   component SCSS references).
 - **Owner naming decision (final)**: "var(--dcf-harness - nome que tenha logica, baseado nos
-  nomes do for angular)". `tokens.css` holds the agent-orchestrator values under
+  nomes do for angular)". `tokens.css` holds the user-suggestion values under
   `--dcf-harness-<role-name>` names derived from the for-angular variable vocabulary (TOKEN-MAP
   Rule N1: `--dcf-content-background` -> `--dcf-harness-content-background`,
   `--dcf-card-background` -> `--dcf-harness-card-background`, `--color-primary` ->
-  `--dcf-harness-color-primary`; Rule N2: AO-only tokens keep their role name under
+  `--dcf-harness-color-primary`; Rule N2: US-only tokens keep their role name under
   `--dcf-harness-`); `variables.css` overrides every mapped for-angular variable by its
   for-angular name with `var(--dcf-harness-<slug>)`. Slice S1 renames all 491 current
-  `--dcfh-<ao>` names to the 556 `--dcf-harness-*` names of TOKEN-MAP Tables A+B (125 mapped + 431
+  `--dcfh-<role-name>` names to the 556 `--dcf-harness-*` names of TOKEN-MAP Tables A+B (125 mapped + 431
   new) with resolved light/dark values; Table C (204 for-angular names) stays unchanged. The
   references-vs-literals open question is closed (references by the harness names).
 
