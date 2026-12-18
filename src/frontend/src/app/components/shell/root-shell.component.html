@@ -12,25 +12,45 @@
   }"
 >
   @if (menuService.visible()) {
+    <ng-template #menuLogo>
+      <ngx-decaf-logo
+        [collapsed]="menuService.collapsed()"
+        [title]="shellModel().logo.title"
+        [subtitle]="shellModel().logo.subtitle"
+        [iconSrc]="shellModel().logo.iconSrc"
+        [logoSrc]="shellModel().logo.logoSrc"
+        [logoSrcDark]="shellModel().logo.logoSrcDark"
+        [logoWidth]="shellModel().logo.logoWidth"
+        [logoHeight]="shellModel().logo.logoHeight"
+        [iconSize]="shellModel().logo.iconSize"
+        [alt]="shellModel().logo.alt"
+      />
+    </ng-template>
     <ng-template #menuHeaderLogo>
       @if (menuHeader(); as header) {
-        <div class="w-full min-w-0" data-testid="root-shell-menu-header">
-          <ng-container [ngComponentOutlet]="header" />
+        <!-- A page left part (sessions list) replaces the route menu, but the brand row keeps the
+             imenu signature: logo + the collapse/pin button (same cycle as the library button). -->
+        <div [class]="shellTheme.menuHeaderStack" data-testid="root-shell-menu-header">
+          <div [class]="shellTheme.menuHeaderRow">
+            <ng-container [ngTemplateOutlet]="menuLogo" />
+            <button
+              type="button"
+              [class]="shellTheme.menuPinButton"
+              [attr.aria-pressed]="menuService.fixed()"
+              [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+              [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+              data-testid="root-shell-menu-pin"
+              (click)="toggleMenuCollapse()"
+            >
+              <ngx-decaf-icon name="ti-layout-sidebar-left-collapse" aria-hidden="true" />
+            </button>
+          </div>
+          @if (!menuService.collapsed() || menuService.fixed()) {
+            <ng-container [ngComponentOutlet]="header" />
+          }
         </div>
       } @else {
-        <ngx-decaf-logo
-          menuHeader
-          [collapsed]="menuService.collapsed()"
-          [title]="shellModel().logo.title"
-          [subtitle]="shellModel().logo.subtitle"
-          [iconSrc]="shellModel().logo.iconSrc"
-          [logoSrc]="shellModel().logo.logoSrc"
-          [logoSrcDark]="shellModel().logo.logoSrcDark"
-          [logoWidth]="shellModel().logo.logoWidth"
-          [logoHeight]="shellModel().logo.logoHeight"
-          [iconSize]="shellModel().logo.iconSize"
-          [alt]="shellModel().logo.alt"
-        />
+        <ng-container [ngTemplateOutlet]="menuLogo" />
       }
     </ng-template>
     @if (menuConfig?.footer) {

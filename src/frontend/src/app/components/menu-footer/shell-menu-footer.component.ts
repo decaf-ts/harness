@@ -9,8 +9,10 @@
  * @class ShellMenuFooterComponent
  * @memberOf module:app/components/shell-menu-footer
  */
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DcfButtonComponent,
@@ -58,6 +60,28 @@ export class ShellMenuFooterComponent {
   readonly showSettings = input(true);
   /** Whether the logout button renders. */
   readonly showLogout = input(true);
+
+  /** Current route path, without query or fragment. */
+  private readonly path = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects.split(/[?#]/)[0])
+    ),
+    { initialValue: this.router.url.split(/[?#]/)[0] }
+  );
+  /** Route section: Settings keeps only logout, Workspace theme and logout, others every control. */
+  private readonly section = computed(() => {
+    const path = this.path();
+    if (path.startsWith('/settings')) return 'settings';
+    if (path.startsWith('/workspace')) return 'workspace';
+    return 'default';
+  });
+  /** Theme control after the route rule. */
+  protected readonly themeShown = computed(() => this.showTheme() && this.section() !== 'settings');
+  /** Language control after the route rule. */
+  protected readonly languageShown = computed(() => this.showLanguage() && this.section() === 'default');
+  /** Settings button after the route rule. */
+  protected readonly settingsShown = computed(() => this.showSettings() && this.section() === 'default');
 
   /** Emitted when the logout button is clicked. */
   readonly logoutEvent = output<void>();

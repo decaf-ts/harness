@@ -32,6 +32,7 @@ import {
 import { OperationKeys, type PrimaryKeyType } from '@decaf-ts/db-decorators';
 import {
   DcfIMenuComponent,
+  DcfIconComponent,
   DcfLogoComponent,
   DcfModelDirective,
   Dynamic,
@@ -40,6 +41,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ShellAbsoluteComponent } from './absolute/absolute.component';
 import { ShellBottomComponent } from './bottom/bottom.component';
 import { ShellFooterComponent } from './footer/footer.component';
@@ -110,6 +112,7 @@ const PERSIST_DEBOUNCE_MS = 250;
   imports: [
     CommonModule,
     DcfIMenuComponent,
+    DcfIconComponent,
     DcfLogoComponent,
     IonSplitPane,
     ShellAbsoluteComponent,
@@ -119,6 +122,7 @@ const PERSIST_DEBOUNCE_MS = 250;
     ShellMainComponent,
     ShellRightComponent,
     ShellTopComponent,
+    TranslatePipe,
   ],
   templateUrl: './root-shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -174,6 +178,24 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @type {NgxMenuService}
    */
   protected readonly menuService = inject(NgxMenuService);
+
+  /**
+   * @description Cycles the menu like the library button: collapsed to expanded, expanded to
+   * pinned, pinned back to the collapsed rail.
+   * @returns {void}
+   */
+  protected toggleMenuCollapse(): void {
+    const { collapsed, fixed } = this.menuService;
+    if (collapsed()) {
+      collapsed.set(false);
+      fixed.set(false);
+    } else if (fixed()) {
+      fixed.set(false);
+      collapsed.set(true);
+    } else {
+      fixed.set(true);
+    }
+  }
 
   protected readonly menuConfig = inject<IDecafMenuConfig | null>(DECAF_MENU_CONFIG, { optional: true });
 

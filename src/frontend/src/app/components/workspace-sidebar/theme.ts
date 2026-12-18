@@ -8,6 +8,6 @@ export interface IWorkspaceSidebarTheme {
 }
 
 export const workspaceSidebarTheme = {
-  root: 'flex max-h-[calc(100dvh_-_10rem)] min-h-0 w-full flex-col',
+  root: 'flex max-h-[calc(100dvh_-_20rem)] min-h-0 w-full flex-col',
   list: 'min-h-0 flex-1',
 } as const satisfies IWorkspaceSidebarTheme;

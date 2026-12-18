@@ -10,7 +10,7 @@ App-level tools projected by `AppComponent` into the root shell left menu footer
 
 ## Behavior
 
-- Fixed control order: theme, language, settings, logout.
+- Fixed control order: theme, language, settings, logout. Route rule: `/settings` shows only logout, `/workspace` theme and logout, every other route all four.
 - Theme is a three-way preference (`light`, `dark`, `system`; default `system`) backed by
   `ThemeModeService` over `NgxMediaService`. Persistence is the library key
   `dcf-color-scheme`; `system` is the absence of the key.
@@ -22,3 +22,5 @@ App-level tools projected by `AppComponent` into the root shell left menu footer
 - The component reads `NgxMenuService.collapsed()`: expanded shows labels, collapsed renders
   icon-only controls sized to fit the 64px rail. In the mobile drawer the menu is expanded, so the
   controls render with labels in the drawer footer.
+- The toolbar paints the solid menu surface (`bg-white dark:bg-gray-900`) in both rail states, so
+  content in the menu header (the `/workspace` sessions list) never shows through the footer.

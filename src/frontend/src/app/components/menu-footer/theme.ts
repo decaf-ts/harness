@@ -37,8 +37,8 @@ export const SHELL_MENU_FOOTER_THEME_OPTIONS: readonly ShellMenuFooterThemeOptio
 
 /**
  * @description Tailwind class slots of the shell menu footer tools.
- * @property {string} bar - Expanded tools column inside the menu footer.
- * @property {string} barCollapsed - Collapsed rail tools column.
+ * @property {string} bar - Expanded tools column inside the menu footer, on the solid menu surface.
+ * @property {string} barCollapsed - Collapsed rail tools column, on the solid menu surface.
  * @property {string} themeGroup - Expanded three-way theme option group.
  * @property {string} themeGroupCollapsed - Collapsed rail three-way theme group.
  * @property {string} themeOption - Inactive expanded theme option button.
@@ -74,9 +74,9 @@ export interface IShellMenuFooterTheme {
  * @memberOf module:app/components/shell-menu-footer/theme
  */
 export const shellMenuFooterTheme = {
-  bar: "flex flex-col gap-1 px-3 pb-1 text-sm text-gray-600 dark:text-gray-300",
+  bar: "flex flex-col gap-1 bg-white px-3 pb-1 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-300",
   barCollapsed:
-    "flex flex-col items-center gap-1 px-2 pb-1 text-sm text-gray-600 dark:text-gray-300",
+    "flex flex-col items-center gap-1 bg-white px-2 pb-1 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-300",
   themeGroup: "flex ",
   themeGroupCollapsed: "flex flex-col items-center gap-1",
   themeOption:

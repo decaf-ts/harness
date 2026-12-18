@@ -7,7 +7,7 @@
  * page leaves (`NavigationStart`) or the service is destroyed. No plugin or page names are known
  * here: the page model is the only source of truth.
  */
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
@@ -42,24 +42,10 @@ export class PageSlotsService {
   private readonly layoutMenu = inject(NgxMenuService);
   private disposers: Array<() => void> = [];
   private activePath: string | null = null;
-  /** Whether a page-owned left part currently occupies the menu header. */
-  private readonly leftActive = signal(false);
   /** Menu presentation state saved before a left part forced the menu expanded and fixed. */
   private previousMenuState: { collapsed: boolean; fixed: boolean } | null = null;
 
   constructor() {
-    // A page's left part needs the full menu width: keep the menu expanded and pinned while
-    // that page is active, even across breakpoint changes or external toggles.
-    effect(() => {
-      if (!this.leftActive()) return;
-      const fixed = this.layoutMenu.fixed();
-      const collapsed = this.layoutMenu.collapsed();
-      if (fixed && !collapsed) return;
-      untracked(() => {
-        this.layoutMenu.fixed.set(true);
-        this.layoutMenu.collapsed.set(false);
-      });
-    });
     this.router.events
       .pipe(
         filter((event): event is NavigationStart | NavigationEnd => event instanceof NavigationStart || event instanceof NavigationEnd),
@@ -120,7 +106,11 @@ export class PageSlotsService {
     }
   }
 
-  /** Publishes the page's left part into the shell menu header, hiding the route-driven menu. */
+  /**
+   * Publishes the page's left part into the shell menu header, hiding the route-driven menu.
+   * The menu starts expanded and pinned; the user can then collapse or unpin it with the header
+   * button, and the previous state returns when the page leaves.
+   */
   private publishLeftComponent(component: unknown): void {
     if (!this.previousMenuState) {
       this.previousMenuState = {
@@ -131,9 +121,7 @@ export class PageSlotsService {
     this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
     this.layoutMenu.fixed.set(true);
     this.layoutMenu.collapsed.set(false);
-    this.leftActive.set(true);
     this.disposers.push(() => {
-      this.leftActive.set(false);
       this.menu.clearHeader();
       const previous = this.previousMenuState;
       this.previousMenuState = null;

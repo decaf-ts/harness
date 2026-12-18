@@ -62,12 +62,18 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @description Tailwind class slots rendered by the root shell.
  * @property {string} root - Shell root: full-viewport grid, page surface and the tracks.
  * @property {string} backdrop - Narrow drawer dismiss layer.
+ * @property {string} menuHeaderStack - Menu header column: brand row above a page left part.
+ * @property {string} menuHeaderRow - Brand row: logo plus the pin button.
+ * @property {string} menuPinButton - Collapse/pin button, same look as the library imenu button.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
  */
 export interface IRootShellTheme {
   readonly root: string;
   readonly backdrop: string;
+  readonly menuHeaderStack: string;
+  readonly menuHeaderRow: string;
+  readonly menuPinButton: string;
 }
 
 /**
@@ -79,4 +85,8 @@ export interface IRootShellTheme {
 export const rootShellTheme = {
   root: 'relative grid min-w-0 flex-1 h-dvh max-h-dvh overflow-hidden bg-gray-50 text-gray-900 [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] dark:bg-gray-950 dark:text-white',
   backdrop: 'fixed inset-0 z-[999] bg-black/40',
+  menuHeaderStack: 'flex w-full min-w-0 flex-col gap-3',
+  menuHeaderRow: 'flex w-full min-w-0 items-center justify-between gap-2',
+  menuPinButton:
+    'relative flex shrink-0 items-center gap-3 rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
 } as const satisfies IRootShellTheme;
