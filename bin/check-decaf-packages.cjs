@@ -15,10 +15,12 @@
  * - start mode (default, run by `prestart`): this repository is an npm
  *   workspace checkout, so npm links the `@decaf-ts/harness-*` workspace
  *   packages into `node_modules`. Those links are allowed when they resolve
- *   inside a declared workspace, and nested copies inside an expressly dev-only
- *   tool package (`DEV_ONLY_PACKAGES`, never imported by the server) are
- *   ignored. Any other symlink and any duplicate physical copy of a runtime
- *   package still fails.
+ *   inside a declared workspace, the vendored `@decaf-ts/for-angular` link
+ *   into `angular-lib/` (created by `npm run lib:sync`) is allowed, and
+ *   nested copies inside an expressly dev-only tool package
+ *   (`DEV_ONLY_PACKAGES`, never imported by the server) are ignored. Any
+ *   other symlink and any duplicate physical copy of a runtime package still
+ *   fails.
  *
  * - strict mode (`--strict` or `CHECK_DEPS_STRICT=1`): the published-install
  *   gate. Every @decaf-ts package must be a physical registry install with no
@@ -98,10 +100,14 @@ function readWorkspaceDirs() {
 }
 
 const workspaceDirs = readWorkspaceDirs();
+const vendoredLib = join(root, "angular-lib");
 
 function isWorkspaceTarget(physical) {
-  return workspaceDirs.some(
-    (dir) => physical === dir || physical.startsWith(dir + sep)
+  return (
+    physical === vendoredLib ||
+    workspaceDirs.some(
+      (dir) => physical === dir || physical.startsWith(dir + sep)
+    )
   );
 }
 
@@ -262,7 +268,7 @@ for (const entry of straySymlinks) {
   const close = entry.name ? ")" : "";
   const hint = strict
     ? "install the npm package physically (no workspace or linked packages)"
-    : "link it from a declared workspace or install the npm package physically";
+    : "link it from a declared workspace, the vendored angular-lib, or install the npm package physically";
   problems.push(
     `symlink ${label}${entry.path}${close} -> ${entry.target}; ${hint}`
   );

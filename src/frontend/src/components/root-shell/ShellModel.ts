@@ -66,10 +66,7 @@ export class ShellMenu extends Model {
  * @summary Drives the shared `ngx-decaf-header` inputs; field names mirror them exactly.
  * @class ShellHeader
  * @property {boolean} showSearch - Whether the header renders the search control.
- * @property {boolean} showThemeButton - Whether the header renders the theme toggle.
- * @property {false | 'icon' | 'full'} showLangButton - Language toggle presentation mode.
  * @property {'always' | 'lg' | 'xl'} searchBreakpoint - Viewport from which the search input expands.
- * @property {boolean} mobileOnly - Whether the header is hidden while the side menu is always visible.
  * @memberOf module:components/root-shell/ShellModel
  */
 @model()
@@ -81,30 +78,10 @@ export class ShellHeader extends Model {
   showSearch: boolean = true;
 
   /**
-   * @description Whether the header renders the theme toggle.
-   */
-  @prop()
-  showThemeButton: boolean = true;
-
-  /**
-   * @description Language toggle presentation: hidden (`false`), icon-only or full.
-   */
-  @prop()
-  showLangButton: false | 'icon' | 'full' = 'icon';
-
-  /**
    * @description Viewport from which the search input expands instead of collapsing to a trigger.
    */
   @prop()
   searchBreakpoint: 'always' | 'lg' | 'xl' = 'xl';
-
-  /**
-   * @description Hides the header while the split pane is visible (see `ShellMenu.when`), so it only
-   * shows on small screens, where it carries the menu toggle. Its theme and language buttons are
-   * hidden with it on large screens.
-   */
-  @prop()
-  mobileOnly: boolean = false;
 
   constructor(args: ModelArg<ShellHeader> = {}) {
     super(args);

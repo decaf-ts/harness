@@ -31,6 +31,7 @@
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
+        [items]="menuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
@@ -52,6 +53,7 @@
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
+        [items]="menuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
@@ -64,6 +66,9 @@
           ngProjectAs="[menuHeader]"
           [ngTemplateOutlet]="menuHeaderLogo"
         />
+        <ng-container menuFooter>
+          <ng-content select="[menuFooter]"></ng-content>
+        </ng-container>
       </ngx-decaf-imenu>
     }
   }
@@ -84,16 +89,14 @@
       [style]="gridVars()"
       data-testid="root-shell-grid"
     >
-      @if (menuService.headerVisible()) {
+      @if (headerOn()) {
         <app-shell-header
           class="dcf-shell-header"
-          [class.dcf-shell-header-mobile-only]="shellModel().header.mobileOnly"
+          [background]="headerBackground()"
           [showSearch]="shellModel().header.showSearch"
-          [showThemeButton]="shellModel().header.showThemeButton"
-          [showLangButton]="shellModel().header.showLangButton"
           [searchBreakpoint]="shellModel().header.searchBreakpoint"
           [showFooterToggle]="footerToggleOn()"
-          [showRightToggle]="showInspector()"
+          [showRightToggle]="showSidebarRightToggle()"
           [footerToggleLabel]="footerToggleLabel()"
           [rightToggleLabel]="inspectorLabel()"
           [footerControls]="footerId()"
@@ -105,49 +108,61 @@
         ></app-shell-header>
       }
 
-      <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility"><ng-content select="[top]"></ng-content></app-shell-top>
+      @if (hasSlot('top') && !minimal()) {
+        <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility"><ng-content select="[top]"></ng-content></app-shell-top>
+      }
 
-      <app-shell-main [layoutHidden]="expanded()" [(visibility)]="mainVisibility" [(minWidth)]="mainMinWidth">
-        <div class="dcf-shell-content">
-          <ng-content select="[main]"></ng-content>
-          <ng-content></ng-content>
-        </div>
-      </app-shell-main>
+      @if (hasSlot('main')) {
+        <app-shell-main [layoutHidden]="expanded()" [(visibility)]="mainVisibility" [(minWidth)]="mainMinWidth">
+          <div class="dcf-shell-content">
+            <ng-content select="[main]"></ng-content>
+            <ng-content></ng-content>
+          </div>
+        </app-shell-main>
+      }
 
-      <app-shell-bottom [layoutHidden]="expanded()" [(visibility)]="bottomVisibility" [(minWidth)]="bottomMinWidth"><ng-content select="[bottom]"></ng-content></app-shell-bottom>
+      @if (hasSlot('bottom') && !minimal()) {
+        <app-shell-bottom [layoutHidden]="expanded()" [(visibility)]="bottomVisibility" [(minWidth)]="bottomMinWidth"><ng-content select="[bottom]"></ng-content></app-shell-bottom>
+      }
 
-      <app-shell-footer
-        [regionId]="footerId()"
-        [available]="showDock() && !narrow() && !expanded()"
-        [maxHeight]="maxFooterHeight()"
-        [(visibility)]="footerVisibility"
-        [(resizable)]="footerResizable"
-        [(height)]="footerHeight"
-      ><ng-content select="[footer]"></ng-content></app-shell-footer>
+      @if (hasSlot('footer') && !minimal()) {
+        <app-shell-footer
+          [regionId]="footerId()"
+          [available]="showDock() && !narrow() && !expanded()"
+          [maxHeight]="maxFooterHeight()"
+          [(visibility)]="footerVisibility"
+          [(resizable)]="footerResizable"
+          [(height)]="footerHeight"
+        ><ng-content select="[footer]"></ng-content></app-shell-footer>
+      }
 
-      <app-shell-sidebar-right
-        [regionId]="sidebarRightId()"
-        [available]="showInspector()"
-        [narrow]="narrow()"
-        [drawerOpen]="mobileInspectorOpen()"
-        [label]="inspectorLabel()"
-        [maxWidth]="maxSidebarRightWidth()"
-        [maxHeight]="maxSidebarRightHeight()"
-        [expandLabel]="expandLabel()"
-        [collapseLabel]="collapseLabel()"
-        [(visibility)]="sidebarRightVisibility"
-        [(resizable)]="sidebarRightResizable"
-        [(width)]="sidebarRightWidth"
-        [(height)]="sidebarRightHeight"
-        [(position)]="sidebarRightPosition"
-        [(lastDocked)]="sidebarRightLastDocked"
-        [(floatingPosition)]="sidebarRightFloatingPosition"
-        [(expanded)]="sidebarRightExpanded"
-      ><ng-content select="[sidebarRight]"></ng-content></app-shell-sidebar-right>
+      @if (hasSlot('sidebarRight') && !minimal()) {
+        <app-shell-sidebar-right
+          [regionId]="sidebarRightId()"
+          [available]="showInspector()"
+          [narrow]="narrow()"
+          [drawerOpen]="mobileInspectorOpen()"
+          [label]="inspectorLabel()"
+          [maxWidth]="maxSidebarRightWidth()"
+          [maxHeight]="maxSidebarRightHeight()"
+          [expandLabel]="expandLabel()"
+          [collapseLabel]="collapseLabel()"
+          [(visibility)]="sidebarRightVisibility"
+          [(resizable)]="sidebarRightResizable"
+          [(width)]="sidebarRightWidth"
+          [(height)]="sidebarRightHeight"
+          [(position)]="sidebarRightPosition"
+          [(lastDocked)]="sidebarRightLastDocked"
+          [(floatingPosition)]="sidebarRightFloatingPosition"
+          [(expanded)]="sidebarRightExpanded"
+        ><ng-content select="[sidebarRight]"></ng-content></app-shell-sidebar-right>
+      }
 
-      <app-shell-absolute [(visibility)]="absoluteVisibility"><ng-content select="[absolute]"></ng-content></app-shell-absolute>
+      @if (hasSlot('absolute') && !minimal()) {
+        <app-shell-absolute [(visibility)]="absoluteVisibility"><ng-content select="[absolute]"></ng-content></app-shell-absolute>
+      }
 
-      @if (narrow() && showInspector() && mobileInspectorOpen()) {
+      @if (narrow() && showSidebarRightToggle() && mobileInspectorOpen()) {
         <div
           [class]="shellTheme.backdrop"
           data-testid="root-shell-backdrop"

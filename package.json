@@ -79,6 +79,7 @@
     "prestart": "npm run check:deps",
     "init": "npm install && npm run build:plugins && npm run build && npm run onboard",
     "start": "node bin/ng-serve.mjs",
+    "start:web": "npm run patch-env && cd src/frontend && ng serve --port 4220",
     "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",
     "mmpm": "node ./bin/mmpm.cjs",
     "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/files plugins/gen-ui plugins/inbox plugins/memory plugins/modlens plugins/office plugins/projects plugins/providers plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
@@ -129,8 +130,7 @@
     "docker:publish": "npm run docker:publish-base",
     "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}",
     "lib:sync": "bash bin/lib-sync.sh",
-    "test:frontend": "node bin/vite-runner.mjs",
-    "start2": "npm run patch-env && cd src/frontend && ng serve --port 4220"
+    "test:frontend": "node bin/vite-runner.mjs"
   },
   "repository": {
     "type": "git",

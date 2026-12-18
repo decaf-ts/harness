@@ -1589,7 +1589,8 @@
   "menu": {
     "home": "Home",
     "workspaces": "Workspaces",
-    "settings": "Settings"
+    "settings": "Settings",
+    "settings2": "Settings 2"
   },
   "login": {
     "token": "Access token",
@@ -1597,11 +1598,52 @@
     "submit": "Sign in"
   },
   "shell": {
-    "top": "Top bar",
-    "bottom": "Bottom bar",
-    "footer": "Footer",
-    "sidebarRight": "Right sidebar",
-    "absolute": "Overlay layer",
-    "toggleFooter": "Toggle footer"
+    "toggleFooter": "Toggle footer",
+    "menuFooter": {
+      "label": "Shell tools",
+      "theme": "Theme",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeSystem": "System",
+      "settings": "Settings",
+      "logout": "Log out"
+    }
+  },
+  "settings": {
+    "backToMenu": "Back to main menu",
+    "pluginMenu": "Installed plugins",
+    "loading": "Loading plugins…",
+    "loadError": "Could not load the installed plugins.",
+    "retry": "Retry",
+    "empty": "No plugins installed",
+    "selectPlugin": "Select a plugin",
+    "selectPluginHint": "Choose a plugin from the list to view its settings.",
+    "notFound": "Plugin not found",
+    "notFoundHint": "No installed plugin matches this id.",
+    "fields": {
+      "id": "Id",
+      "version": "Version",
+      "enabled": "Enabled"
+    },
+    "enabledValues": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    }
+  },
+  "settings2": {
+    "backToMenu": "Back to main menu",
+    "pluginMenu": "Plugin settings",
+    "loading": "Loading plugins…",
+    "loadError": "Could not load the plugin contribution catalog.",
+    "retry": "Retry",
+    "empty": "No plugin settings available",
+    "selectPlugin": "Select a plugin",
+    "selectPluginHint": "Choose a plugin from the list to view its settings panel.",
+    "notFound": "Plugin not found",
+    "notFoundHint": "No installed plugin matches this id.",
+    "noSettings": "This plugin has no settings",
+    "noSettingsHint": "The installed plugin does not expose a settings panel.",
+    "panelLoading": "Loading settings…",
+    "panelError": "This settings panel could not be loaded."
   }
 }

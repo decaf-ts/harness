@@ -1,4 +1,7 @@
-<header data-testid="root-shell-header" [class]="theme.header + ' ' + elementClass()">
+<header
+  data-testid="root-shell-header"
+  [class]="theme.header + ' ' + theme.background[background()] + ' ' + elementClass()"
+>
   <div [class]="theme.left">
     @if (showMenuButton()) {
       <ngx-decaf-button
@@ -37,15 +40,6 @@
 
   <div [class]="theme.right">
     <div [class]="theme.controls">
-      @if (showThemeButton()) {
-        <ngx-decaf-theme-toggle-button [class]="theme.themeToggle" />
-      }
-      @if (showLangButton()) {
-        <ngx-decaf-lang-toggle-button
-          [class]="theme.themeToggle"
-          [mode]="showLangButton() === 'full' ? 'full' : 'icon'"
-        />
-      }
       @if (showFooterToggle()) {
         <ngx-decaf-button
           [unstyled]="true"

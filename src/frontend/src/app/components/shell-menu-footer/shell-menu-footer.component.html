@@ -1,0 +1,71 @@
+<div
+  [class]="collapsed() ? theme.barCollapsed : theme.bar"
+  role="toolbar"
+  [attr.aria-label]="'shell.menuFooter.label' | translate"
+  data-testid="shell-menu-footer"
+>
+  @if (showTheme()) {
+    <div
+      [class]="collapsed() ? theme.themeGroupCollapsed : theme.themeGroup"
+      role="group"
+      [attr.aria-label]="'shell.menuFooter.theme' | translate"
+      data-testid="shell-menu-footer-theme"
+    >
+      @for (option of themeOptions; track option.mode) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="themeOptionClass(option.mode)"
+          [ariaLabel]="option.labelKey | translate"
+          [ariaPressed]="themeMode.mode() === option.mode"
+          [attr.data-testid]="'shell-menu-footer-theme-' + option.mode"
+          (clickEvent)="handleThemeMode(option.mode)"
+        >
+          <ngx-decaf-icon [name]="option.icon" size="small" aria-hidden="true" />
+          @if (!collapsed()) {
+            <span>{{ option.labelKey | translate }}</span>
+          }
+        </ngx-decaf-button>
+      }
+    </div>
+  }
+  @if (showLanguage()) {
+    <div [class]="collapsed() ? theme.languageCollapsed : theme.language">
+      <ngx-decaf-lang-toggle-button
+        [mode]="collapsed() ? 'icon' : 'full'"
+        data-testid="shell-menu-footer-language"
+        (click)="handleLanguageClick()"
+      />
+    </div>
+  }
+  @if (showSettings()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="collapsed() ? theme.actionCollapsed : theme.action"
+      [ariaLabel]="'shell.menuFooter.settings' | translate"
+      data-testid="shell-menu-footer-settings"
+      (clickEvent)="handleSettings()"
+    >
+      <ngx-decaf-icon name="settings" size="small" aria-hidden="true" />
+      @if (!collapsed()) {
+        <span>{{ 'shell.menuFooter.settings' | translate }}</span>
+      }
+    </ngx-decaf-button>
+  }
+  @if (showLogout()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="collapsed() ? theme.actionCollapsed : theme.action"
+      [ariaLabel]="'shell.menuFooter.logout' | translate"
+      data-testid="shell-menu-footer-logout"
+      (clickEvent)="handleLogout()"
+    >
+      <ngx-decaf-icon name="logout" size="small" aria-hidden="true" />
+      @if (!collapsed()) {
+        <span>{{ 'shell.menuFooter.logout' | translate }}</span>
+      }
+    </ngx-decaf-button>
+  }
+</div>

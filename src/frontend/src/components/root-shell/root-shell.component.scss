@@ -41,11 +41,6 @@
   min-width: 0;
 }
 
-/* ShellHeader.mobileOnly: Ionic sets `split-pane-visible` when ShellMenu.when matches. */
-ion-split-pane.split-pane-visible .dcf-shell-header-mobile-only {
-  display: none;
-}
-
 .dcf-shell-content {
   position: relative;
   width: 100%;

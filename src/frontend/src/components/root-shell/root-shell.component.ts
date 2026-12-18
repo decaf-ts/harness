@@ -5,8 +5,10 @@
  * (re-sync by hand when the library shell changes) and extended with the harness extras:
  * the `top`, `bottom`, `footer`, movable `sidebarRight` and `absolute` regions, the persisted
  * layout store and the header toggles for the footer and right sidebar. The left sidebar is
- * the library `ngx-decaf-imenu`, the header the library `ngx-decaf-header` (search, theme,
- * language, mobileOnly), and the menu/header visibility follows `NgxMenuService`.
+ * the library `ngx-decaf-imenu`, the header the shell's `app-shell-header` (search and shell
+ * toggles; theme and language controls live in the menu footer). The header is narrow-only by
+ * default (`headerEnabled` lets a page or shell force it on wider viewports), and the
+ * menu/header visibility follows `NgxMenuService`.
  */
 import { CommonModule } from '@angular/common';
 import {
@@ -17,6 +19,7 @@ import {
   HostListener,
   afterNextRender,
   computed,
+  contentChildren,
   effect,
   inject,
   input,
@@ -34,7 +37,7 @@ import {
   NgxMenuService,
   DECAF_MENU_CONFIG,
 } from '@decaf-ts/for-angular';
-import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
+import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
 import { ShellAbsoluteComponent } from './absolute/absolute.component';
 import { ShellBottomComponent } from './bottom/bottom.component';
@@ -43,8 +46,11 @@ import { ShellHeaderComponent } from './header/header.component';
 import { ShellMainComponent } from './main/main.component';
 import { ShellSidebarRightComponent } from './sidebar-right/sidebar-right.component';
 import { ShellModel } from './ShellModel';
+import { ShellSlotDirective } from './slot.directive';
+import type { ShellSlot } from './slot.directive';
 import type { ShellLayoutState } from './store/shell-layout.store';
 import { normalizeShellLayout, shellLayoutStore } from './store/shell-layout.store';
+import type { ShellHeaderBackground } from './header/theme';
 import type { IRootShellTheme } from './theme';
 import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
@@ -52,8 +58,6 @@ import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
-/** Viewport width, in pixels, at and below which the right sidebar becomes a drawer. */
-const NARROW_QUERY = '(max-width: 768px)';
 
 /**
  * @description Root layout shell of the harness client.
@@ -79,9 +83,14 @@ const NARROW_QUERY = '(max-width: 768px)';
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
  * below) in its `slot="end"` projection. The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
+ * Each region renders only when the caller projects content into its slot (the projecting
+ * component imports `ShellSlotDirective`) and, when the active route hides both menu and
+ * header (`NgxMenuService.visible()` and `headerVisible()` false), only the `main` region
+ * renders.
  * @component RootShellComponent
  * @example
  * ```html
+ * <!-- imports: [RootShellComponent, ShellSlotDirective] -->
  * <app-root-shell>
  *   <div top>...</div>
  *   <section main>...</section>
@@ -215,6 +224,16 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Accessible label of the inspector region. */
   readonly inspectorLabel = input('Inspector');
 
+  /** Menu items pushed by a component; `undefined` falls back to the route-driven menu. */
+  readonly menuItems = input<IDcfMenuItem[] | undefined>(undefined);
+
+  /** Whether a page or shell explicitly enables the header on wider viewports. */
+  readonly headerEnabled = model<boolean>(false);
+  /** Header background variant forwarded to `app-shell-header`. */
+  readonly headerBackground = input<ShellHeaderBackground>('transparent');
+  /** Viewport width, in pixels, at and below which the shell is narrow. */
+  readonly mobileBreakpoint = input<number>(768);
+
   /** Whether the viewport is at the drawer breakpoint or below. */
   protected readonly narrow = signal(false);
   /** Whether the narrow right-sidebar drawer is open. */
@@ -225,9 +244,40 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   });
   private readonly shellRoot = viewChild<ElementRef<HTMLElement>>('shellRoot');
 
+  /** Direct content children carrying a region slot attribute. */
+  private readonly slotDirectives = contentChildren(ShellSlotDirective, { descendants: false });
+
+  /** Names of the slots actually projected by the caller. */
+  private readonly projectedSlots = computed<ReadonlySet<ShellSlot>>(
+    () => new Set(this.slotDirectives().map((directive) => directive.slot)),
+  );
+
+  /** Whether the active route hides both the menu and the header (login layout). */
+  protected readonly minimal = computed(() => !this.menuService.visible() && !this.menuService.headerVisible());
+  /** Whether the header renders: narrow viewports, or wider ones when explicitly enabled. */
+  protected readonly headerOn = computed(
+    () =>
+      !this.minimal() &&
+      this.menuService.headerVisible() &&
+      (this.narrow() || this.headerEnabled()),
+  );
+
+  /**
+   * @description Reports whether content was projected into a region slot.
+   * @param {ShellSlot} slot - Region slot attribute to check.
+   * @returns {boolean} True when the caller projected content for that slot.
+   */
+  protected hasSlot(slot: ShellSlot): boolean {
+    return this.projectedSlots().has(slot);
+  }
+
   /** Whether the right sidebar is open (docked, floating or drawer). */
-  protected readonly sidebarRightOpen = computed(() =>
-    this.showInspector() && (this.narrow() ? this.mobileInspectorOpen() : this.sidebarRightVisibility()),
+  protected readonly sidebarRightOpen = computed(
+    () =>
+      this.showInspector() &&
+      this.hasSlot('sidebarRight') &&
+      !this.minimal() &&
+      (this.narrow() ? this.mobileInspectorOpen() : this.sidebarRightVisibility()),
   );
   /** Whether the right sidebar is docked in the grid (not floating, not the drawer). */
   private readonly sidebarRightDocked = computed(
@@ -236,10 +286,22 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Whether the expanded layout is active (center column hidden). */
   protected readonly expanded = computed(() => this.sidebarRightDocked() && this.sidebarRightExpanded());
   /** Whether the footer toggle is offered. */
-  protected readonly footerToggleOn = computed(() => this.showDock() && !this.narrow());
+  protected readonly footerToggleOn = computed(
+    () => this.showDock() && this.hasSlot('footer') && !this.minimal() && !this.narrow(),
+  );
+  /** Whether the right-sidebar toggle is offered. */
+  protected readonly showSidebarRightToggle = computed(
+    () => this.showInspector() && this.hasSlot('sidebarRight') && !this.minimal(),
+  );
   /** Whether the footer takes its track. */
   protected readonly footerOn = computed(
-    () => this.showDock() && this.footerVisibility() && !this.narrow() && !this.expanded(),
+    () =>
+      this.showDock() &&
+      this.hasSlot('footer') &&
+      !this.minimal() &&
+      this.footerVisibility() &&
+      !this.narrow() &&
+      !this.expanded(),
   );
   /** Minimum width of the center column. */
   private readonly centerMin = computed(() =>
@@ -314,13 +376,15 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       untracked(() => void this.resolveShell(source, id));
     });
 
-    const query = typeof matchMedia === 'function' ? matchMedia(NARROW_QUERY) : undefined;
-    if (query) {
+    effect((onCleanup) => {
+      const breakpoint = this.mobileBreakpoint();
+      if (typeof matchMedia !== 'function') return;
+      const query = matchMedia(`(max-width: ${breakpoint}px)`);
       const sync = () => this.narrow.set(query.matches);
       sync();
       query.addEventListener('change', sync);
-      destroyRef.onDestroy(() => query.removeEventListener('change', sync));
-    }
+      onCleanup(() => query.removeEventListener('change', sync));
+    });
 
     afterNextRender(() => {
       const root = this.shellRoot()?.nativeElement;

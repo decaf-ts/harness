@@ -1,0 +1,86 @@
+<section [class]="elementClass" data-testid="settings2-page">
+  @if (catalogLoading()) {
+    <div [class]="theme.state" data-testid="settings2-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'settings2.loading' | translate" />
+      <p [class]="theme.stateText">{{ 'settings2.loading' | translate }}</p>
+    </div>
+  } @else if (catalogError(); as message) {
+    <div [class]="theme.stateError" role="alert" data-testid="settings2-error">
+      <p [class]="theme.stateText">{{ 'settings2.loadError' | translate }}</p>
+      <p [class]="theme.stateDetail">{{ message }}</p>
+      <ngx-decaf-button
+        color="primary"
+        fill="outline"
+        size="small"
+        [label]="'settings2.retry'"
+        data-testid="settings2-retry"
+        (clickEvent)="handleRetry()"
+      />
+    </div>
+  } @else if (!selectedId()) {
+    <ngx-decaf-empty-state
+      [title]="'settings2.selectPlugin'"
+      [subtitle]="'settings2.selectPluginHint'"
+      [showIcon]="false"
+      data-testid="settings2-select-plugin"
+    />
+  } @else if (selectedPanels().length === 0) {
+    @if (selectedPluginInstalled()) {
+      <ngx-decaf-empty-state
+        [title]="'settings2.noSettings'"
+        [subtitle]="'settings2.noSettingsHint'"
+        [showIcon]="false"
+        data-testid="settings2-no-settings"
+      />
+    } @else {
+      <ngx-decaf-empty-state
+        [title]="'settings2.notFound'"
+        [subtitle]="'settings2.notFoundHint'"
+        [showIcon]="false"
+        data-testid="settings2-plugin-not-found"
+      />
+    }
+  } @else if (panelViews().length === 0) {
+    <div [class]="theme.state" data-testid="settings2-panel-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'settings2.panelLoading' | translate" />
+      <p [class]="theme.stateText">{{ 'settings2.panelLoading' | translate }}</p>
+    </div>
+  } @else {
+    @for (view of panelViews(); track view.panel.id) {
+      <ngx-decaf-card [attr.data-testid]="'settings2-panel-' + view.panel.id">
+        <ngx-decaf-card-title ariaLevel="2">{{ panelTitle(view.panel) | translate }}</ngx-decaf-card-title>
+        @if (view.status === 'loading') {
+          <div [class]="theme.panelBody" data-testid="settings2-panel-loading">
+            <ngx-decaf-spinner
+              name="crescent"
+              color="primary"
+              [label]="'settings2.panelLoading' | translate"
+            />
+            <p [class]="theme.stateText">{{ 'settings2.panelLoading' | translate }}</p>
+          </div>
+        } @else if (view.status === 'failed') {
+          <div [class]="theme.stateError" role="alert" data-testid="settings2-panel-error">
+            <p [class]="theme.stateText">{{ 'settings2.panelError' | translate }}</p>
+            <p [class]="theme.stateDetail">{{ view.error }}</p>
+            <ngx-decaf-button
+              color="primary"
+              fill="outline"
+              size="small"
+              [label]="'settings2.retry'"
+              data-testid="settings2-panel-retry"
+              (clickEvent)="handleRetry()"
+            />
+          </div>
+        } @else if (view.model; as model) {
+          <div [class]="theme.panelBody">
+            <ngx-decaf-renderer [model]="model" [globals]="renderGlobals" />
+          </div>
+        } @else if (view.component; as component) {
+          <div [class]="theme.panelBody">
+            <ngx-decaf-renderer [tag]="component" [props]="view.props ?? {}" />
+          </div>
+        }
+      </ngx-decaf-card>
+    }
+  }
+</section>

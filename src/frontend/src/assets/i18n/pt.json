@@ -1494,7 +1494,8 @@
   "menu": {
     "home": "Início",
     "workspaces": "Workspaces",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "settings2": "Configurações 2"
   },
   "login": {
     "token": "Token de acesso",
@@ -1502,11 +1503,52 @@
     "submit": "Entrar"
   },
   "shell": {
-    "top": "Barra superior",
-    "bottom": "Barra inferior",
-    "footer": "Rodapé",
-    "sidebarRight": "Barra lateral direita",
-    "absolute": "Camada sobreposta",
-    "toggleFooter": "Alternar rodapé"
+    "toggleFooter": "Alternar rodapé",
+    "menuFooter": {
+      "label": "Ferramentas do shell",
+      "theme": "Tema",
+      "themeLight": "Claro",
+      "themeDark": "Escuro",
+      "themeSystem": "Sistema",
+      "settings": "Configurações",
+      "logout": "Sair"
+    }
+  },
+  "settings": {
+    "backToMenu": "Voltar ao menu principal",
+    "pluginMenu": "Plugins instalados",
+    "loading": "A carregar plugins…",
+    "loadError": "Não foi possível carregar os plugins instalados.",
+    "retry": "Tentar novamente",
+    "empty": "Nenhum plugin instalado",
+    "selectPlugin": "Selecionar um plugin",
+    "selectPluginHint": "Escolha um plugin na lista para ver as definições.",
+    "notFound": "Plugin não encontrado",
+    "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
+    "fields": {
+      "id": "Id",
+      "version": "Versão",
+      "enabled": "Ativo"
+    },
+    "enabledValues": {
+      "enabled": "Ativo",
+      "disabled": "Desativado"
+    }
+  },
+  "settings2": {
+    "backToMenu": "Voltar ao menu principal",
+    "pluginMenu": "Definições de plugins",
+    "loading": "A carregar plugins…",
+    "loadError": "Não foi possível carregar o catálogo de contribuições de plugins.",
+    "retry": "Tentar novamente",
+    "empty": "Não existem definições de plugins disponíveis",
+    "selectPlugin": "Selecionar um plugin",
+    "selectPluginHint": "Escolha um plugin na lista para ver o seu painel de definições.",
+    "notFound": "Plugin não encontrado",
+    "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
+    "noSettings": "Este plugin não tem definições",
+    "noSettingsHint": "O plugin instalado não expõe um painel de definições.",
+    "panelLoading": "A carregar definições…",
+    "panelError": "Não foi possível carregar este painel de definições."
   }
 }

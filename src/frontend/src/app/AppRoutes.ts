@@ -40,10 +40,35 @@ export class AppRoutes {
 
   @uipage<DcfPageComponent>({
     path: 'settings',
-    model: () => import('./models/SettingsPageModel').then((m) => m.SettingsPageModel),
+    model: () => import('./pages/settings/SettingsPageModel').then((m) => m.SettingsPageModel),
     isCrud: false,
     title: 'menu.settings',
     menu: { label: 'menu.settings', icon: 'ti-settings' },
   })
   settings!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: 'settings/:plugin',
+    model: () => import('./pages/settings/SettingsPageModel').then((m) => m.SettingsPageModel),
+    isCrud: false,
+    title: 'menu.settings',
+  })
+  settingsPlugin!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: 'settings2',
+    model: () => import('./pages/settings2/Settings2PageModel').then((m) => m.Settings2PageModel),
+    isCrud: false,
+    title: 'menu.settings2',
+    menu: { label: 'menu.settings2', icon: 'ti-adjustments' },
+  })
+  settings2!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: 'settings2/:plugin',
+    model: () => import('./pages/settings2/Settings2PageModel').then((m) => m.Settings2PageModel),
+    isCrud: false,
+    title: 'menu.settings2',
+  })
+  settings2Plugin!: IDcfUiRouteConfig;
 }

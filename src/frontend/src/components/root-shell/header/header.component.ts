@@ -2,12 +2,14 @@
  * @module components/root-shell/header
  * @description Shell header extending the library `DcfHeaderComponent`.
  * @summary Extends `@decaf-ts/for-angular`'s `DcfHeaderComponent` and inherits its logic: menu
- * toggle via `NgxMenuService`, back button, title, theme and language toggles, search with
- * `searchBreakpoint`, and the `className`/`uid`/`menuId`/`backButtonLink` inputs. The template
- * is our own (not a copy of the library template): three zones `left`, `main` and `right` with
- * `[left]`, `[main]` and `[right]` projection points, plus the shell's footer and right-sidebar
- * toggles, each behind a `model()` so a page can turn them off. Open/closed state stays owned
- * by the root shell; the header only emits `footerToggleEvent` and `rightToggleEvent`.
+ * toggle via `NgxMenuService`, back button, title, search with `searchBreakpoint`, and the
+ * `className`/`uid`/`menuId`/`backButtonLink` inputs. Theme and language controls live in the
+ * shell menu footer, not in the header. The template is our own (not a copy of the library
+ * template): three zones `left`, `main` and `right` with `[left]`, `[main]` and `[right]`
+ * projection points, a configurable background (`transparent` or `theme`), plus the shell's
+ * footer and right-sidebar toggles, each behind a `model()` so a page can turn them off.
+ * Open/closed state stays owned by the root shell; the header only emits `footerToggleEvent`
+ * and `rightToggleEvent`.
  * @class ShellHeaderComponent
  * @extends DcfHeaderComponent
  * @memberOf module:components/root-shell/header
@@ -18,11 +20,9 @@ import {
   DcfButtonComponent,
   DcfHeaderComponent,
   DcfIconComponent,
-  DcfLangToggleButtonComponent,
   DcfSearchbarComponent,
-  DcfThemeToggleButtonComponent,
 } from '@decaf-ts/for-angular';
-import type { IShellHeaderTheme } from './theme';
+import type { IShellHeaderTheme, ShellHeaderBackground } from './theme';
 import { shellHeaderTheme } from './theme';
 
 /**
@@ -37,9 +37,7 @@ import { shellHeaderTheme } from './theme';
   imports: [
     DcfButtonComponent,
     DcfIconComponent,
-    DcfLangToggleButtonComponent,
     DcfSearchbarComponent,
-    DcfThemeToggleButtonComponent,
     TranslatePipe,
   ],
   templateUrl: './header.component.html',
@@ -49,6 +47,9 @@ import { shellHeaderTheme } from './theme';
 export class ShellHeaderComponent extends DcfHeaderComponent {
   /** Theme slots of the shell header. */
   protected override readonly theme: IShellHeaderTheme = shellHeaderTheme;
+
+  /** Header background variant: `transparent` (no border) or `theme` (shell surface). */
+  readonly background = input<ShellHeaderBackground>('transparent');
 
   /** Whether the footer toggle renders. */
   readonly showFooterToggle = model<boolean>(true);

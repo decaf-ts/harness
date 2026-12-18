@@ -1,9 +1,5 @@
-<app-root-shell [footerToggleLabel]="'shell.toggleFooter' | translate">
+<app-root-shell [footerToggleLabel]="'shell.toggleFooter' | translate" [menuItems]="menuService.items()">
   <!-- The left sidebar is the library ngx-decaf-imenu rendered by the shell; it builds the menu from the routes. -->
-  <div top [class]="theme.bar">{{ 'shell.top' | translate }}</div>
   <div main [class]="theme.outlet"><ion-router-outlet /></div>
-  <div bottom [class]="theme.bar">{{ 'shell.bottom' | translate }}</div>
-  <div footer [class]="theme.pane">{{ 'shell.footer' | translate }}</div>
-  <div sidebarRight [class]="theme.pane">{{ 'shell.sidebarRight' | translate }}</div>
-  <div absolute [class]="theme.overlay">{{ 'shell.absolute' | translate }}</div>
+  <app-shell-menu-footer menuFooter (logoutEvent)="handleLogout()" />
 </app-root-shell>
