@@ -11,6 +11,8 @@
  * @interface IBrowserPanelTheme
  * @memberOf module:harness-browser/ui/theme
  */
+import type { BrowserZoomChoice } from "../shared/constants.js";
+
 export interface IBrowserPanelTheme {
   readonly root: string;
   readonly tabs: string;
@@ -43,6 +45,9 @@ export interface IBrowserPanelTheme {
   readonly stageDevice: string;
   readonly canvas: string;
   readonly canvasDevice: string;
+  readonly canvasDeviceFit: string;
+  readonly canvasZoom: Readonly<Record<BrowserZoomChoice, string>>;
+  readonly cursor: Readonly<Record<string, string>>;
   readonly startHint: string;
   readonly selectList: string;
   readonly selectOption: string;
@@ -89,7 +94,7 @@ const toolButtonBase =
  * @memberOf module:harness-browser/ui/theme
  */
 export const browserPanelTheme = {
-  root: "dcfh-browser flex min-h-0 flex-1 flex-col text-gray-900 dark:text-gray-100",
+  root: "dcfh-browser flex h-full min-h-0 w-full min-w-0 flex-1 flex-col text-gray-900 dark:text-gray-100",
   tabs: "flex min-w-0 flex-none items-center gap-1 border-y border-gray-200 px-2 py-[7px] dark:border-gray-700",
   tabsList:
     "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] hover:[scrollbar-width:thin]",
@@ -130,12 +135,51 @@ export const browserPanelTheme = {
   stage: "relative flex min-h-0 flex-1 overflow-auto",
   stageDevice: "relative flex min-h-0 flex-1 items-start justify-center overflow-auto",
   canvas:
-    "block min-h-0 w-full flex-1 cursor-default bg-white object-contain outline-none [caret-color:transparent] dark:bg-gray-950",
-  canvasDevice: "my-auto block min-h-0 w-auto flex-none cursor-default bg-white object-contain outline-none [caret-color:transparent] dark:bg-gray-950",
+    "block min-h-0 w-full flex-1 bg-white object-contain outline-none [caret-color:transparent] dark:bg-gray-950",
+  canvasDevice: "my-auto block min-h-0 h-auto w-auto flex-none bg-white object-contain outline-none [caret-color:transparent] dark:bg-gray-950",
+  canvasDeviceFit:
+    "my-auto block min-h-0 h-auto w-auto max-h-full max-w-full flex-none bg-white object-contain outline-none [caret-color:transparent] dark:bg-gray-950",
+  canvasZoom: {
+    fit: "",
+    "50": "[zoom:0.5]",
+    "75": "[zoom:0.75]",
+    "100": "[zoom:1]",
+    "125": "[zoom:1.25]",
+    "150": "[zoom:1.5]",
+  },
+  cursor: {
+    default: "cursor-default",
+    pointer: "cursor-pointer",
+    text: "cursor-text",
+    move: "cursor-move",
+    grab: "cursor-grab",
+    grabbing: "cursor-grabbing",
+    crosshair: "cursor-crosshair",
+    "not-allowed": "cursor-not-allowed",
+    wait: "cursor-wait",
+    progress: "cursor-progress",
+    help: "cursor-help",
+    "zoom-in": "cursor-zoom-in",
+    "zoom-out": "cursor-zoom-out",
+    "col-resize": "cursor-col-resize",
+    "row-resize": "cursor-row-resize",
+    "ew-resize": "cursor-ew-resize",
+    "ns-resize": "cursor-ns-resize",
+    "nesw-resize": "cursor-nesw-resize",
+    "nwse-resize": "cursor-nwse-resize",
+    "context-menu": "cursor-context-menu",
+    cell: "cursor-cell",
+    copy: "cursor-copy",
+    alias: "cursor-alias",
+    "all-scroll": "cursor-all-scroll",
+    "no-drop": "cursor-no-drop",
+    "vertical-text": "cursor-vertical-text",
+    none: "cursor-none",
+  },
   startHint:
     "pointer-events-none absolute inset-0 flex items-center justify-center p-5 text-center text-xs leading-[18px] text-gray-500 dark:text-gray-400",
   selectList:
-    "absolute z-[3] m-0 max-h-60 list-none overflow-y-auto rounded-md border border-gray-200 bg-white p-1 text-xs leading-[18px] shadow-lg dark:border-gray-700 dark:bg-gray-800",
+    "absolute left-1/2 top-1/2 z-[3] m-0 max-h-60 w-[min(320px,90%)] -translate-x-1/2 -translate-y-1/2 list-none overflow-y-auto rounded-md border border-gray-200 bg-white p-1 text-xs leading-[18px] shadow-lg dark:border-gray-700 dark:bg-gray-800",
   selectOption:
     "block w-full cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-left text-xs leading-[18px] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:text-gray-400 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:disabled:text-gray-500 dark:focus-visible:outline-primary-400",
   selectOptionSelected:
@@ -156,7 +200,7 @@ export const browserPanelTheme = {
     "overflow-hidden px-3.5 pb-2.5 pt-3 text-ellipsis whitespace-nowrap text-sm leading-[22px] font-medium text-gray-900 dark:text-gray-100",
   menuItem:
     "flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-xs leading-[18px] text-gray-900 hover:bg-gray-100 disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
-  modalOverlay: "fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4",
+  modalOverlay: "fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4 dark:bg-black/60",
   modalPanel:
     "flex max-h-[85vh] w-[min(560px,100%)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800",
   modalHeader: "flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700",

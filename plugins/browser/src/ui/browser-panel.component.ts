@@ -55,8 +55,8 @@ import type {
 } from "../shared/protocol.js";
 import type { IBrowserFeed, IBrowserFeedHandlers } from "./browser-feed.js";
 import { createHttpBrowserFeed } from "./browser-feed.js";
-import { createDevFakeFeed, devFixtureRequested } from "./dev-fake-feed.js";
 import { normalizeBrowserUrl } from "./helpers/client-url-policy.js";
+import { devFixtureAllowed } from "./helpers/dev-fixture.js";
 import { decodeFrameEvent, createFrameDrawer } from "./helpers/frame-codec.js";
 import {
   addressValue,
@@ -66,7 +66,6 @@ import {
   createResizeFollower,
   measure,
   modsOf,
-  selectListPosition,
   showTabStrip,
   tabLabel,
   zoomFactor,
@@ -91,6 +90,16 @@ interface IDeviceState {
 interface IPermPick {
   readonly setting: BrowserPermissionSetting;
   readonly seq: number;
+}
+
+interface IFeedConfig {
+  readonly provided: IBrowserFeed | undefined;
+  readonly sessionId: string | undefined;
+  readonly devFixture: boolean;
+  readonly initial: string | undefined;
+  readonly baseUrl: string;
+  readonly token: string | undefined;
+  readonly viewId: string;
 }
 
 /**
@@ -212,8 +221,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   });
 
   private activeFeed: IBrowserFeed | undefined;
-  private feedStarted = false;
-  private feedFactory: (() => IBrowserFeed | undefined) | undefined;
+  private feedGeneration = 0;
+  private feedFactory: (() => Promise<IBrowserFeed | undefined>) | undefined;
   private opened = false;
   private attempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -246,6 +255,16 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Root class joining theme root and caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  /** Canvas classes: layout variant, zoom and page cursor mapped to classes. */
+  protected readonly canvasClass = computed(() => {
+    const cursor = this.theme.cursor[this.cursor()] ?? this.theme.cursor["default"];
+    const base = this.scaled()
+      ? this.zoom() === "fit"
+        ? this.theme.canvasDeviceFit
+        : `${this.theme.canvasDevice} ${this.theme.canvasZoom[this.zoom()]}`
+      : this.theme.canvas;
+    return `${base} ${cursor}`.trim();
+  });
   /** Whether the address pill is pageless. */
   protected readonly pageless = computed(() => addressValue(this.url()) === "");
   /** Current page origin, or undefined for blank/pageless views. */
@@ -277,10 +296,6 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly factor = computed(() =>
     zoomFactor(this.zoom(), this.page(), { w: this.stageSize().w, h: this.stageSize().h })
   );
-  /** Fixed canvas width in CSS px while previewing a device. */
-  protected readonly scaledWidth = computed(() => Math.round(this.page().w * this.factor()));
-  /** Fixed canvas height in CSS px while previewing a device. */
-  protected readonly scaledHeight = computed(() => Math.round(this.page().h * this.factor()));
   /** Whether the stream is in a blocked notice state. */
   protected readonly blocked = computed(() => {
     const current = this.status();
@@ -337,17 +352,12 @@ export class BrowserPanelComponent implements IDecafComponent {
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
-    effect(() => {
+    effect((onCleanup) => {
       const canvas = this.canvasRef()?.nativeElement;
-      const scaled = this.scaled();
-      const width = this.scaledWidth();
-      const height = this.scaledHeight();
-      const cursor = this.cursor();
       if (!canvas) return;
-      // Canvas geometry and page cursor are per-frame values with no Tailwind token; set them imperatively.
-      canvas.style.width = scaled ? `${width}px` : "";
-      canvas.style.height = scaled ? `${height}px` : "";
-      canvas.style.cursor = cursor;
+      const listener = (event: WheelEvent): void => this.handleWheel(event);
+      canvas.addEventListener("wheel", listener, { passive: false });
+      onCleanup(() => canvas.removeEventListener("wheel", listener));
     });
     effect((onCleanup) => {
       const stage = this.stageRef()?.nativeElement;
@@ -380,44 +390,20 @@ export class BrowserPanelComponent implements IDecafComponent {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.clearRetry();
-      this.activeFeed?.close();
-      this.activeFeed = undefined;
+      this.feedGeneration += 1;
+      this.closeActiveFeed();
     });
     effect(() => {
-      const provided = this.feed();
-      const sessionId = this.sessionId();
-      const devFixture = this.devFixture();
-      const initial = this.initialUrl();
-      const baseUrl = this.apiBaseUrl();
-      const token = this.apiToken();
-      untracked(() => {
-        if (this.feedStarted) return;
-        this.feedStarted = true;
-        if (initial !== undefined) {
-          this.url.set(initial);
-          this.input.set(addressValue(initial));
-        }
-        this.feedFactory = () => {
-          const injected = this.feed();
-          if (injected) return injected;
-          if (this.devFixture() || devFixtureRequested()) return createDevFakeFeed();
-          const currentSession = this.sessionId();
-          if (!currentSession) return undefined;
-          return createHttpBrowserFeed({
-            baseUrl: this.apiBaseUrl() || baseUrl,
-            sessionId: currentSession,
-            viewId: this.viewId(),
-            token: this.apiToken() ?? token,
-          });
-        };
-        const feed = provided ?? (devFixture || devFixtureRequested() ? createDevFakeFeed() : sessionId ? this.feedFactory() : undefined);
-        if (!feed) {
-          this.status.set("connecting");
-          return;
-        }
-        this.activeFeed = feed;
-        this.connectFeed(feed);
-      });
+      const config: IFeedConfig = {
+        provided: this.feed(),
+        sessionId: this.sessionId(),
+        devFixture: this.devFixture(),
+        initial: this.initialUrl(),
+        baseUrl: this.apiBaseUrl(),
+        token: this.apiToken(),
+        viewId: this.viewId(),
+      };
+      untracked(() => this.restartFeed(config));
     });
   }
 
@@ -462,20 +448,87 @@ export class BrowserPanelComponent implements IDecafComponent {
     }
   }
 
+  private restartFeed(config: IFeedConfig): void {
+    const generation = ++this.feedGeneration;
+    this.clearRetry();
+    this.closeActiveFeed();
+    this.opened = false;
+    this.attempt = 0;
+    if (config.initial !== undefined) {
+      this.url.set(config.initial);
+      this.input.set(addressValue(config.initial));
+    }
+    this.feedFactory = () => this.resolveFeed(config);
+    this.status.set("connecting");
+    void this.startFeed(generation);
+  }
+
+  private async resolveFeed(config: IFeedConfig): Promise<IBrowserFeed | undefined> {
+    if (config.provided) return config.provided;
+    // Angular's isDevMode() is `typeof ngDevMode === "undefined" || !!ngDevMode`; keeping the
+    // check inline lets production builds (ngDevMode=false) drop the dynamic import and its chunk.
+    if ((typeof ngDevMode === "undefined" || !!ngDevMode) && devFixtureAllowed(true, config.devFixture)) {
+      const module = await import("./dev-fake-feed.js");
+      return module.createDevFakeFeed();
+    }
+    if (!config.sessionId) return undefined;
+    return createHttpBrowserFeed({
+      baseUrl: config.baseUrl,
+      sessionId: config.sessionId,
+      viewId: config.viewId,
+      token: config.token,
+    });
+  }
+
+  private async startFeed(generation: number): Promise<void> {
+    const feed = await this.feedFactory?.();
+    if (this.destroyed || generation !== this.feedGeneration) {
+      feed?.close();
+      return;
+    }
+    if (!feed) return;
+    this.activeFeed = feed;
+    this.connectFeed(feed);
+  }
+
+  private async retryFeed(generation: number): Promise<void> {
+    this.retryTimer = undefined;
+    if (this.destroyed || generation !== this.feedGeneration) return;
+    this.status.set("connecting");
+    const feed = await this.feedFactory?.();
+    if (this.destroyed || generation !== this.feedGeneration) {
+      feed?.close();
+      return;
+    }
+    if (!feed) return;
+    this.activeFeed = feed;
+    this.connectFeed(feed);
+  }
+
+  private closeActiveFeed(): void {
+    const current = this.activeFeed;
+    this.activeFeed = undefined;
+    current?.close();
+  }
+
   private connectFeed(feed: IBrowserFeed): void {
     const handlers: IBrowserFeedHandlers = {
       onOpen: (): void => {
         this.status.set("live");
         this.sendOpen();
       },
-      onEvent: (event: BrowserServerEvent): void => this.handleEvent(event),
-      onClose: (code: number, reason?: string): void => this.handleFeedClose(code, reason),
+      onEvent: (event: BrowserServerEvent): void => {
+        if (this.activeFeed !== feed) return;
+        this.handleEvent(event);
+      },
+      onClose: (code: number, reason?: string): void => this.handleFeedClose(feed, code, reason),
     };
     feed.open(handlers);
   }
 
-  private handleFeedClose(code: number, reason?: string): void {
-    if (this.destroyed) return;
+  private handleFeedClose(feed: IBrowserFeed, code: number, reason?: string): void {
+    if (this.destroyed || this.activeFeed !== feed) return;
+    this.closeActiveFeed();
     this.opened = false;
     this.dialog.set(null);
     this.auth.set(null);
@@ -490,14 +543,9 @@ export class BrowserPanelComponent implements IDecafComponent {
       this.attempt += 1;
       this.status.set("reconnecting");
       this.clearRetry();
+      const generation = this.feedGeneration;
       this.retryTimer = setTimeout(() => {
-        this.retryTimer = undefined;
-        if (this.destroyed) return;
-        this.status.set("connecting");
-        const next = this.feedFactory?.();
-        if (!next) return;
-        this.activeFeed = next;
-        this.connectFeed(next);
+        void this.retryFeed(generation);
       }, plan.delayMs);
       return;
     }
@@ -514,7 +562,9 @@ export class BrowserPanelComponent implements IDecafComponent {
       this.status.set("no-chrome");
       return;
     }
-    this.status.update((current) => (current === "launch-failed" || current === "no-chrome" ? current : "lost"));
+    if (plan.notice === "failed") {
+      this.status.update((current) => (current === "no-chrome" ? current : "launch-failed"));
+    }
   }
 
   private handleEvent(event: BrowserServerEvent): void {
@@ -575,13 +625,24 @@ export class BrowserPanelComponent implements IDecafComponent {
         if (event.code === "no-chrome") this.status.set("no-chrome");
         else if (event.code === "launch-failed") this.status.set("launch-failed");
         else if (event.code === "url-blocked") {
-          this.message.set(
-            this.translate.instant(event.message === "harness" ? "browser.blockedHarness" : "browser.blockedScheme")
-          );
+          this.message.set(this.translate.instant(this.blockedUrlKey(event.message)));
         } else if (event.code === "too-many") this.message.set(this.translate.instant("browser.screencastLaunchFailed"));
         break;
       default:
         break;
+    }
+  }
+
+  private blockedUrlKey(reason: string | undefined): string {
+    switch (reason) {
+      case "harness":
+        return "browser.blockedHarness";
+      case "loopback":
+      case "link-local":
+      case "dns":
+        return "browser.blockedLoopback";
+      default:
+        return "browser.blockedScheme";
     }
   }
 
@@ -634,14 +695,7 @@ export class BrowserPanelComponent implements IDecafComponent {
     const origin = typeof window === "undefined" ? "http://localhost" : window.location.origin;
     const result = normalizeBrowserUrl(raw, origin, this.allowedLoopback());
     if (result.kind !== "ok") {
-      const key =
-        result.kind === "invalid"
-          ? "browser.invalid"
-          : result.reason === "scheme"
-            ? "browser.blockedScheme"
-            : result.reason === "harness"
-              ? "browser.blockedHarness"
-              : "browser.blockedLoopback";
+      const key = result.kind === "invalid" ? "browser.invalid" : this.blockedUrlKey(result.reason);
       this.message.set(this.translate.instant(key));
       return;
     }
@@ -776,12 +830,11 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Retries a lost stream. */
   protected handleRetry(): void {
+    this.clearRetry();
+    this.closeActiveFeed();
     this.attempt = 0;
-    this.status.set("connecting");
-    const next = this.feedFactory?.();
-    if (!next) return;
-    this.activeFeed = next;
-    this.connectFeed(next);
+    const generation = this.feedGeneration;
+    void this.retryFeed(generation);
   }
 
   private pagePoint(event: { clientX: number; clientY: number }): { x: number; y: number } {
@@ -831,6 +884,19 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Prevents the context menu over the canvas. */
   protected handleContextMenu(event: Event): void {
     event.preventDefault();
+  }
+
+  /** Forwards a wheel event to the remote page. */
+  protected handleWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const point = this.pagePoint(event);
+    this.sendCommand({
+      t: "wheel",
+      ...point,
+      dx: event.deltaX,
+      dy: event.deltaY,
+      mods: modsOf(event),
+    });
   }
 
   private sendKey(kind: "down" | "up", event: KeyboardEvent): void {
@@ -1008,26 +1074,6 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   private permKey(id: string): string {
     return id.replace(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
-  }
-
-  /** Position of the select popup over the stage. */
-  protected popupPosition(): { left: number; top: number; minWidth: number } | undefined {
-    const popup = this.popup();
-    const canvas = this.canvasRef()?.nativeElement;
-    const stage = this.stageRef()?.nativeElement;
-    if (!popup || !canvas || !stage) return undefined;
-    const pageSize = this.page().w > 0 ? this.page() : { w: popup.rect.width, h: popup.rect.height };
-    const position = selectListPosition(
-      popup.rect,
-      pageSize,
-      canvas.getBoundingClientRect(),
-      stage.getBoundingClientRect()
-    );
-    return {
-      left: Math.round(position.left),
-      top: Math.round(position.top),
-      minWidth: Math.round(position.minWidth),
-    };
   }
 
   /** Display label of a preset. */

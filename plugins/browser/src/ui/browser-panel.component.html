@@ -4,6 +4,7 @@
       <div [class]="theme.tabsList" role="tablist" [attr.aria-label]="'browser.tabs' | translate">
         @for (tab of tabs(); track tab.id) {
           <span [class]="theme.tab">
+            <!-- Native button: role="tab" must live on the interactive element; ngx-decaf-button cannot carry role. -->
             <button
               type="button"
               role="tab"
@@ -96,6 +97,7 @@
           @if (currentOrigin(); as origin) {
             <div [class]="theme.menuLabel">{{ origin }}</div>
           }
+          <!-- Native button: role="menuitem" must live on the interactive element; ngx-decaf-button cannot carry role. -->
           <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-perm-menu-item" (click)="handlePermMenuSelect('site-permissions')">
             <ngx-decaf-icon name="settings" [size]="16" aria-hidden="true" />
             <span>{{ 'browser.sitePermissions' | translate }}</span>
@@ -157,6 +159,7 @@
       </ngx-decaf-button>
       @if (menuOpen()) {
         <div [class]="theme.menuEnd" role="menu" [attr.aria-label]="'browser.more' | translate" data-browser-more-menu>
+          <!-- Native button: role="menuitem" must live on the interactive element; ngx-decaf-button cannot carry role. -->
           <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-more-fullscreen" (click)="handleMoreMenu('fullscreen')">
             {{ 'browser.fullscreen' | translate }}
           </button>
@@ -171,12 +174,11 @@
         <select
           [class]="theme.select"
           [attr.aria-label]="'browser.preset' | translate"
-          [value]="device().preset"
           data-testid="browser-preset"
           (change)="handlePresetChange($event)"
         >
           @for (name of presetNames; track name) {
-            <option [value]="name">{{ presetLabel(name) }}</option>
+            <option [value]="name" [selected]="name === device().preset">{{ presetLabel(name) }}</option>
           }
         </select>
       </span>
@@ -205,12 +207,11 @@
         <select
           [class]="theme.select"
           [attr.aria-label]="'browser.zoom' | translate"
-          [value]="zoom()"
           data-testid="browser-zoom"
           (change)="handleZoomChange($event)"
         >
           @for (choice of zoomChoices; track choice) {
-            <option [value]="choice">{{ choice === 'fit' ? ('browser.zoomFit' | translate) : choice + '%' }}</option>
+            <option [value]="choice" [selected]="choice === zoom()">{{ choice === 'fit' ? ('browser.zoomFit' | translate) : choice + '%' }}</option>
           }
         </select>
       </span>
@@ -230,6 +231,7 @@
       }
       <div [class]="theme.blockedActions">
         @if (status() === 'lost') {
+          <!-- Native button: compact blocked-notice action matching dsh pixels; ngx-decaf-button adds its own padding. -->
           <button type="button" [class]="theme.blockedButton" data-testid="browser-retry" (click)="handleRetry()">
             {{ 'browser.retry' | translate }}
           </button>
@@ -243,7 +245,7 @@
       }
       <canvas
         #canvas
-        [class]="scaled() ? theme.canvasDevice : theme.canvas"
+        [class]="canvasClass()"
         tabindex="0"
         contenteditable="true"
         [attr.aria-label]="url() ?? ('browser.start' | translate)"
@@ -264,19 +266,17 @@
         <div [class]="theme.startHint" data-testid="browser-start">{{ 'browser.start' | translate }}</div>
       }
       @if (popup(); as select) {
-        @if (popupPosition(); as position) {
+          <!-- Native listbox option buttons: role="option" must live on the interactive element; ngx-decaf-button cannot carry role. -->
           <ul
             #selectList
             [class]="theme.selectList"
             role="listbox"
             [attr.aria-label]="'browser.selectOptions' | translate"
-            [style.left.px]="position.left"
-            [style.top.px]="position.top"
-            [style.min-width.px]="position.minWidth"
             data-testid="browser-select-list"
           >
             @for (option of select.options; track option.value) {
               <li role="presentation">
+                <!-- Native button: role="option" must live on the interactive element; ngx-decaf-button cannot carry role. -->
                 <button
                   type="button"
                   role="option"
@@ -290,7 +290,6 @@
               </li>
             }
           </ul>
-        }
       }
       @if (dialog(); as currentDialog) {
         <div [class]="theme.overlay">
@@ -314,6 +313,7 @@
             }
             <div [class]="theme.overlayActions">
               @if (currentDialog.kind !== 'alert') {
+                <!-- Native button: form cancel/submit controls styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
                 <button type="button" [class]="theme.cardButton" data-testid="browser-dialog-cancel" (click)="handleDialogCancel()">
                   {{ 'browser.dialogCancel' | translate }}
                 </button>
@@ -356,6 +356,7 @@
               (input)="handleCredentialInput('password', $event)"
             />
             <div [class]="theme.overlayActions">
+              <!-- Native button: form cancel/submit controls styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
               <button type="button" [class]="theme.cardButton" (click)="handleAuthCancel()">
                 {{ 'browser.dialogCancel' | translate }}
               </button>
@@ -377,6 +378,7 @@
           >
             <strong>{{ permAskText() }}</strong>
             <div [class]="theme.overlayActions">
+              <!-- Native button: alertdialog actions styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
               <button type="button" [class]="theme.cardButton" autofocus (click)="handlePermAskAnswer(false)">
                 {{ 'browser.perm.block' | translate }}
               </button>
@@ -443,12 +445,11 @@
                         [class]="theme.permSelect"
                         [attr.aria-label]="permRowLabel(row.id)"
                         [attr.aria-describedby]="descKey !== undefined ? descId : null"
-                        [value]="row.setting"
                         (change)="handlePermChange(row.id, $event)"
                       >
-                        <option value="prompt">{{ 'browser.perm.ask' | translate }}</option>
-                        <option value="granted">{{ 'browser.perm.allow' | translate }}</option>
-                        <option value="denied">{{ 'browser.perm.block' | translate }}</option>
+                        <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
+                        <option value="granted" [selected]="row.setting === 'granted'">{{ 'browser.perm.allow' | translate }}</option>
+                        <option value="denied" [selected]="row.setting === 'denied'">{{ 'browser.perm.block' | translate }}</option>
                       </select>
                     } @else {
                       <select
@@ -457,9 +458,8 @@
                         [attr.title]="state.insecure ? ('browser.perm.insecureRow' | translate) : ('browser.perm.unsupported' | translate)"
                         disabled
                         tabindex="-1"
-                        [value]="row.setting"
                       >
-                        <option value="prompt">{{ 'browser.perm.ask' | translate }}</option>
+                        <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
                       </select>
                     }
                   </div>

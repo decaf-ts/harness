@@ -70,8 +70,12 @@ class TestFeed implements IBrowserFeed {
   handlers: IBrowserFeedHandlers | undefined;
   commands: BrowserClientCommand[] = [];
   closed = false;
+  openCount = 0;
+  closeCount = 0;
 
   open(handlers: IBrowserFeedHandlers): void {
+    this.openCount += 1;
+    this.closed = false;
     this.handlers = handlers;
     handlers.onOpen();
   }
@@ -81,6 +85,7 @@ class TestFeed implements IBrowserFeed {
   }
 
   close(): void {
+    this.closeCount += 1;
     this.closed = true;
   }
 
@@ -182,13 +187,15 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-start')?.textContent?.trim()).toBe('browser.start');
   });
 
-  it('uses the opt-in dev fixture with canned tabs and a static frame', () => {
+  it('uses the opt-in dev fixture with canned tabs and a static frame', async () => {
     const fixture = TestBed.createComponent(BrowserPanelComponent);
     fixture.componentRef.setInput('devFixture', true);
     fixture.detectChanges();
-    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).toHaveLength(2);
+    });
     const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]');
-    expect(tabs).toHaveLength(2);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
     expect(tabs[1]?.getAttribute('aria-selected')).toBe('false');
     expect(byTestId(fixture, 'browser-canvas')?.getAttribute('aria-label')).toBe('https://example.test/');
@@ -256,6 +263,13 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId<HTMLInputElement>(fixture, 'browser-width')?.value).toBe('390');
     expect(byTestId<HTMLInputElement>(fixture, 'browser-height')?.value).toBe('844');
     expect(feed.commands.some((command) => command.t === 'resize' && command.fixed === true && command.w === 390)).toBe(true);
+    expect(preset.value).toBe('phone');
+    const zoom = byTestId<HTMLSelectElement>(fixture, 'browser-zoom')!;
+    expect(zoom.value).toBe('fit');
+    zoom.value = '100';
+    zoom.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(zoom.value).toBe('100');
   });
 
   it('renders dialog, auth, select and permission ask overlays and answers them', () => {
@@ -351,6 +365,8 @@ describe('BrowserPanelComponent', () => {
     feed.emit(success);
     fixture.detectChanges();
     expect(byTestId(fixture, 'browser-perm-fail')).toBeNull();
+    const grantedSelect = modal.querySelector<HTMLSelectElement>('select')!;
+    expect(grantedSelect.value).toBe('granted');
     (modal.querySelector('[data-testid="browser-perm-reset"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(feed.commands).toContainEqual({ t: 'perm-reset' });
@@ -408,27 +424,79 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'text', text: 'café' });
   });
 
-  it('shows blocked notices and retries a lost connection with backoff', () => {
+  it('forwards non-passive wheel input from the canvas', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const canvas = byTestId(fixture, 'browser-canvas') as HTMLCanvasElement;
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: 4, deltaY: 12, clientX: 3, clientY: 4 });
+    canvas.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(feed.commands).toContainEqual(
+      expect.objectContaining({ t: 'wheel', dx: 4, dy: 12, mods: 0 })
+    );
+  });
+
+  it('reacts to later feed and initialUrl changes and closes the replaced feed', async () => {
+    const { fixture, feed } = mount();
+    const replacement = new TestFeed();
+    fixture.componentRef.setInput('feed', replacement);
+    fixture.componentRef.setInput('initialUrl', 'https://example.com/next');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(replacement.openCount).toBe(1);
+    });
+    expect(feed.closeCount).toBe(1);
+    expect(replacement.commands[0]).toMatchObject({ t: 'open', url: 'https://example.com/next' });
+    expect(byTestId<HTMLInputElement>(fixture, 'browser-address')?.value).toBe('https://example.com/next');
+  });
+
+  it('shows blocked notices and retries a lost connection with backoff', async () => {
     vi.useFakeTimers();
     try {
       const { fixture, feed } = mount();
       feed.emitClose(1006);
       fixture.detectChanges();
+      expect(feed.closeCount).toBe(1);
       expect(byTestId(fixture, 'browser-reconnecting')).toBeTruthy();
-      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(500);
       fixture.detectChanges();
+      expect(feed.openCount).toBe(2);
       feed.emitClose(1006);
-      vi.advanceTimersByTime(1000);
       fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      expect(feed.openCount).toBe(3);
       feed.emitClose(4404);
       fixture.detectChanges();
       expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('browser.screencastClosed');
-      feed.emitClose(4503, 'missing chrome');
-      fixture.detectChanges();
-      expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('missing chrome');
     } finally {
       vi.useRealTimers();
     }
+    const second = mount();
+    second.feed.emitClose(4503, 'missing chrome');
+    second.fixture.detectChanges();
+    expect(byTestId(second.fixture, 'browser-blocked')?.textContent).toContain('missing chrome');
+    const third = mount();
+    third.feed.emitClose(4000);
+    third.fixture.detectChanges();
+    expect(byTestId(third.fixture, 'browser-blocked')?.textContent).toContain('browser.screencastLaunchFailed');
+  });
+
+  it('maps url-blocked loopback and link-local reasons to the loopback notice', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    feed.emit({ t: 'error', code: 'url-blocked', message: 'loopback' });
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedLoopback');
+    feed.emit({ t: 'error', code: 'url-blocked', message: 'link-local' });
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedLoopback');
+    feed.emit({ t: 'error', code: 'url-blocked', message: 'harness' });
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedHarness');
   });
 
   it('reacts to the dark palette media signal and toggles inspection', () => {
