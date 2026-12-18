@@ -1,0 +1,41 @@
+:host {
+  display: block;
+  min-height: 0;
+}
+
+/* Forced override: library custom elements default to inline; controls fill their flex slot. */
+:host ::ng-deep ngx-decaf-searchbar,
+:host ::ng-deep ngx-decaf-select {
+  display: block;
+  width: 100%;
+}
+
+/* Forced override: the list renderer owns the ion-list; cards need a responsive grid. */
+:host ::ng-deep ngx-decaf-harness-workspace-card {
+  display: block;
+  height: 100%;
+}
+
+:host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0 !important;
+}
+
+@media (min-width: 640px) {
+  :host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  :host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Forced override: table action cells are clickable cells rendered by the library table. */
+:host ::ng-deep ngx-decaf-table .dcf-table td[role='button'] {
+  cursor: pointer;
+}

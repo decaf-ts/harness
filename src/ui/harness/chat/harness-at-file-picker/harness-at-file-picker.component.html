@@ -1,0 +1,66 @@
+<section
+  [class]="elementClass()"
+  role="group"
+  [attr.aria-label]="'harness.atFile.aria' | translate"
+  data-testid="harness-at-file-picker"
+  (keydown.escape)="dismiss.emit()"
+>
+  <header [class]="theme.header">
+    <span [class]="theme.title" data-testid="harness-at-file-picker-header">{{ 'harness.atFile.header' | translate }}</span>
+  </header>
+
+  @if (error()) {
+    <p [class]="theme.error" role="alert" data-testid="harness-at-file-picker-error">
+      {{ 'harness.atFile.error' | translate }}
+      <span>{{ error() }}</span>
+    </p>
+  } @else if (loading()) {
+    <p [class]="theme.status" role="status" aria-busy="true" data-testid="harness-at-file-picker-loading">
+      {{ 'harness.atFile.loading' | translate }}
+    </p>
+  }
+
+  @if (candidates().length) {
+    <ul
+      [id]="listId()"
+      [class]="theme.list"
+      role="listbox"
+      tabindex="-1"
+      [attr.aria-label]="'harness.atFile.aria' | translate"
+      [attr.aria-activedescendant]="activeOptionId()"
+    >
+      @for (candidate of candidates(); track candidate.relative; let index = $index) {
+        <li
+          [id]="optionId(index)"
+          [class]="rowClass(index)"
+          role="option"
+          [attr.aria-selected]="index === safeActiveIndex()"
+          tabindex="-1"
+          [attr.data-testid]="'harness-at-file-picker-option-' + index"
+          [attr.data-kind]="candidate.kind"
+          [attr.title]="candidate.description || candidate.relative"
+          (mousedown)="$event.preventDefault()"
+          (click)="choose(candidate)"
+          (dblclick)="navigateCandidate(candidate)"
+        >
+          <ngx-decaf-icon
+            [class]="theme.icon"
+            [name]="candidate.kind === 'dir' ? 'folder' : 'file'"
+            [size]="14"
+          />
+          <span [class]="theme.name">{{ candidate.name }}</span>
+        </li>
+      }
+    </ul>
+  } @else if (!loading() && !error()) {
+    <p [class]="theme.empty" role="status" data-testid="harness-at-file-picker-empty">
+      {{ 'harness.atFile.empty' | translate }}
+    </p>
+  }
+
+  @if (truncated()) {
+    <p [class]="theme.truncated" role="note" data-testid="harness-at-file-picker-truncated">
+      {{ 'harness.atFile.truncated' | translate }}
+    </p>
+  }
+</section>
