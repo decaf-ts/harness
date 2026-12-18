@@ -23,4 +23,12 @@
       <ngx-decaf-chat-thinking-message />
     }
   </ngx-decaf-chat-conversation>
+  <ngx-decaf-chat-composer
+    [class]="theme.composer"
+    [value]="draft()"
+    [running]="running()"
+    (valueChange)="handleDraftChange($event)"
+    (send)="handleSend($event)"
+    (stop)="handleStop()"
+  />
 </section>

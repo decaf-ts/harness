@@ -3,7 +3,7 @@
  * @description Route model of the Workspace page.
  * @summary Rendered by the default lazy page through the route's `model` loader. Each shell
  * position declares its part through `@slot()` / `@slotComponent()`; `PageSlotsService` mounts
- * the `top`, `bottom` and `right` parts into the root shell regions and publishes the `left`
+ * the `top` and `right` parts into the root shell regions and publishes the `left`
  * part into the shell menu. Only `main` stays in the page content rendered by the default page.
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
@@ -17,7 +17,6 @@ import { WorkspaceInspectorComponent } from '../../components/workspace-inspecto
 import { WorkspaceSidebarComponent } from '../../components/workspace-sidebar/workspace-sidebar.component';
 import { WorkspaceTopbarComponent } from '../../components/workspace-topbar/workspace-topbar.component';
 import { BasePageModel } from '../../shared/BasePageModel';
-import { DcfChatComposerComponent } from '@harness/agent';
 
 @uilayout('ngx-decaf-section', true, 1)
 @model()
@@ -54,8 +53,4 @@ export class WorkspacePageModel extends BasePageModel {
 
   @slotContribution(browserPanelContribution)
   browserPanel!: string;
-
-  @slot()
-  @slotComponent(DcfChatComposerComponent)
-  override bottom!: string;
 }
