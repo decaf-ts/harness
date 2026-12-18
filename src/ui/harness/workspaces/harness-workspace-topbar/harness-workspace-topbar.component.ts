@@ -15,7 +15,7 @@ import {
   DcfTabComponent,
   Dynamic,
 } from '@decaf-ts/for-angular';
-import { WorkspacePageService } from '../workspace-page.service';
+import { WorkspaceService } from '../workspace.service';
 import { harnessWorkspaceTopbarTheme } from './theme';
 import type { IHarnessWorkspaceTopbarTheme } from './theme';
 
@@ -40,7 +40,7 @@ export class HarnessWorkspaceTopbarComponent {
   /** Tailwind class slots of the component. */
   protected readonly theme: IHarnessWorkspaceTopbarTheme = harnessWorkspaceTopbarTheme;
 
-  private readonly page = inject(WorkspacePageService);
+  private readonly page = inject(WorkspaceService);
 
   /** Open session tabs as library tab items. */
   protected readonly tabItems = computed<IWorkspaceTabItem[]>(() =>

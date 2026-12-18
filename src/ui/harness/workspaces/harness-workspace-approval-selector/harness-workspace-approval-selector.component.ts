@@ -1,7 +1,7 @@
 /**
  * @module harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  * @description Approval-mode selector of the workspace composer.
- * @summary Library dropdown over the {@link WorkspacePageService.approvalMode} state. The backend
+ * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state. The backend
  * has no approval-mode field yet, so the choice stays in page state and is reported as a gap.
  * @class HarnessWorkspaceApprovalSelectorComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
@@ -18,9 +18,9 @@ import {
 } from '@decaf-ts/for-angular';
 import {
   WORKSPACE_APPROVAL_MODES,
-  WorkspacePageService,
-} from '../workspace-page.service';
-import type { WorkspaceApprovalMode } from '../workspace-page.service';
+  WorkspaceService,
+} from '../workspace.service';
+import type { WorkspaceApprovalMode } from '../workspace.service';
 import { harnessWorkspaceApprovalSelectorTheme } from './theme';
 import type { IHarnessWorkspaceApprovalSelectorTheme } from './theme';
 
@@ -43,7 +43,7 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   /** Tailwind class slots of the component. */
   protected readonly theme: IHarnessWorkspaceApprovalSelectorTheme = harnessWorkspaceApprovalSelectorTheme;
 
-  private readonly page = inject(WorkspacePageService);
+  private readonly page = inject(WorkspaceService);
 
   /** Modes in display order. */
   protected readonly modes = WORKSPACE_APPROVAL_MODES;

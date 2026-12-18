@@ -31,16 +31,16 @@ checked first. That is a miss against the rule above.
 | `plugins/right-panel.registration.ts` | none | owner decision: stays in the app |
 | `shell` | none relative; injects `MenuService`, `PageSlotsService` | needs a check |
 | `workspace-panel-stubs` | registry | stays (provisional) |
-| `workspace-inspector` | `HarnessApiClient`, `WorkspacePageService`, registry | blocked by services |
-| `workspace-chat` | `HarnessApiClient`, `WorkspacePageService`, approval selector | blocked by services |
-| `workspace-sidebar`, `workspace-topbar`, `workspace-approval-selector` | `WorkspacePageService` | blocked by service |
+| `workspace-inspector` | `HarnessApiClient`, `WorkspaceService`, registry | blocked by services |
+| `workspace-chat` | `HarnessApiClient`, `WorkspaceService`, approval selector | blocked by services |
+| `workspace-sidebar`, `workspace-topbar`, `workspace-approval-selector` | `WorkspaceService` | blocked by service |
 | `main`, `settings-menu`, `menu-footer` | `PageService`, `MenuService`, `ThemeModeService`, settings registry | stay in the app |
 
 ## Where the logic lives
 
 - `pages/workspace/WorkspacePageModel.ts` has no business logic: it mounts the topbar, sidebar, chat
   and right panel in slots with `@uislot`, and imports the inspector and stub registrations.
-- `services/workspace-page.service.ts` (387 lines) holds the shared state and actions: workspaces,
+- `services/workspace.service.ts` (387 lines) holds the shared state and actions: workspaces,
   sessions, open tabs, models, effort, approval mode, `init()` and the `select*` methods. Chat,
   sidebar, topbar, approval selector and inspector all inject it. It also pulls
   `transport/harness-session-transcript` and `AgentChatService` (`@harness/agent`).
@@ -49,7 +49,7 @@ checked first. That is a miss against the rule above.
 
 1. The registry stays in the app (owner). Consequence: `workspace-right-panel` imports it, so the panel
    cannot move to `src/ui` either unless the registry moves with it.
-2. Moving chat, sidebar, topbar, approval selector or inspector means moving `WorkspacePageService`,
+2. Moving chat, sidebar, topbar, approval selector or inspector means moving `WorkspaceService`,
    `HarnessApiClient` and the transcript transport, or replacing them with an injection token. That is a
    large refactor and first needs the `HarnessApiClient` vs `harness-api.service.ts` comparison.
 

@@ -26,7 +26,7 @@ import {
   DcfSpinnerComponent,
   Dynamic,
 } from '@decaf-ts/for-angular';
-import { WorkspacePageService } from '../workspace-page.service';
+import { WorkspaceService } from '../workspace.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
 import type { CostTotals, HarnessBudgetView } from '../workspace-api';
 import { harnessWorkspaceInspectorTheme } from './theme';
@@ -57,7 +57,7 @@ export class HarnessWorkspaceInspectorComponent {
   /** Tailwind class slots of the component. */
   protected readonly theme: IHarnessWorkspaceInspectorTheme = harnessWorkspaceInspectorTheme;
 
-  private readonly page = inject(WorkspacePageService);
+  private readonly page = inject(WorkspaceService);
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly translate = inject(TranslateService);
 

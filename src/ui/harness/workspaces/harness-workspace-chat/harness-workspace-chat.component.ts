@@ -3,7 +3,7 @@
  * @description Chat of the workspace page: conversation plus composer.
  * @summary Projects the shared {@link AgentChatService} transcript into the library chat conversation and
  * message components and hosts the library chat composer below it: drafts, send and stop go through
- * {@link WorkspacePageService}; the model and approval selectors sit in the composer end slot; the `@`
+ * {@link WorkspaceService}; the model and approval selectors sit in the composer end slot; the `@`
  * workspace path picker loads the Files plugin index once per session, ranks candidates with the dsh
  * rules, forwards keyboard intents and inserts plain-text `@relative` references into the draft.
  * The layout follows the dsh chat region: the root is a width query container with the transcript column
@@ -38,7 +38,7 @@ import { HarnessAtFilePickerComponent } from '../../chat/harness-at-file-picker/
 import type { HarnessAtFileCandidate } from '../../chat/harness-at-file-picker/harness-at-file-picker.component';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../workspace-api';
-import { WorkspacePageService } from '../workspace-page.service';
+import { WorkspaceService } from '../workspace.service';
 import { HarnessWorkspaceApprovalSelectorComponent } from '../harness-workspace-approval-selector/harness-workspace-approval-selector.component';
 import { harnessWorkspaceChatTheme } from './theme';
 import type { IHarnessWorkspaceChatTheme } from './theme';
@@ -70,7 +70,7 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Shared state of the Workspace page slots. */
-  protected readonly page = inject(WorkspacePageService);
+  protected readonly page = inject(WorkspaceService);
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
 

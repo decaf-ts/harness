@@ -6,7 +6,7 @@
  * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
  * The right region is the tabbed panel host (`WorkspaceRightPanelComponent`): importing the panel
  * registration modules exposes the inspector and browser entries it lists as launcher cards and tabs.
- * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
+ * The parts share state through `WorkspaceService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";

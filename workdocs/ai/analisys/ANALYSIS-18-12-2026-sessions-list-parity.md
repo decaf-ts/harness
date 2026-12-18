@@ -392,7 +392,7 @@ For our API: no direct equivalent of `pendingInteraction`, `completionUnread` or
   expose a public `refresh()`; host can trigger after actions; optional later slice subscribes
   to `/workspaces/stream`.
 - New session (§1.2) creates a blank provisional session and navigates once retained. Our host
-  `WorkspacePageService.newSession()` generates a local session id and opens it; the component
+  `WorkspaceService.newSession()` generates a local session id and opens it; the component
   emits `newSession` with `{ workspaceId }`.
 - Reference browser component itself renders no spinner: it renders empty/group states while
   stores settle; shell owns connection state. For our component add explicit loading/error
@@ -515,10 +515,10 @@ only up to days; replace with compact keys (see §5.4).
 | Pin/unpin | `POST /workspaces/sessions/:sessionId/pin|unpin` (`workspace.controller.ts:183-193`) | host prepends/removes id; no client method yet. |
 | Workspace rename/delete | `PATCH /workspaces/:id` (`:277`), `DELETE /workspaces/:id` (`:341`); `HarnessUiApi.deleteWorkspace` exists, rename missing | add `renameWorkspace` method. |
 | Session reorder / workspace reorder | `POST /workspaces/:id/sessions/:sessionId/order` (`:351`), `POST /workspaces/:id/order` (`:337`) | body `{beforeSessionId?}` / `{beforeWorkspaceId?}`; supports drag reorder parity. |
-| New session | `WorkspacePageService.newSession()` (local id until first send; no server blank row) `src/frontend/src/app/services/workspace-page.service.ts:231-238` | host listens to `newSession` output; blank row can be synthesized client-side from activeSessionId while unsaved. |
-| Open session | `WorkspacePageService.openSession(sessionId, title, workspaceId)` (`workspace-page.service.ts:205-219`) | host listens to `sessionSelected` output. |
-| Switch workspace | `WorkspacePageService.selectWorkspace(workspaceId)` (`workspace-page.service.ts:222-228`) | clears session and updates route; host listens to `workspaceSwitch`. |
-| Current session | `WorkspacePageService.activeSessionId` | pass as `activeSessionId` input. |
+| New session | `WorkspaceService.newSession()` (local id until first send; no server blank row) `src/frontend/src/app/services/workspace.service.ts:231-238` | host listens to `newSession` output; blank row can be synthesized client-side from activeSessionId while unsaved. |
+| Open session | `WorkspaceService.openSession(sessionId, title, workspaceId)` (`workspace.service.ts:205-219`) | host listens to `sessionSelected` output. |
+| Switch workspace | `WorkspaceService.selectWorkspace(workspaceId)` (`workspace.service.ts:222-228`) | clears session and updates route; host listens to `workspaceSwitch`. |
+| Current session | `WorkspaceService.activeSessionId` | pass as `activeSessionId` input. |
 | Search content | none (no `/sessions/search` endpoint in `sessions.controller.ts:47-295`) | local title/workspace filter only; placeholder provider hook for later server search. |
 | Session rename | none (no `PATCH /sessions/:id`; `sessions.controller.ts` defines POST/GET only) | gap: add `PATCH /sessions/:id { title }` or hide/disable rename action. |
 | Fork/read-state | none in backend; `/sessions/:id/rewind` exists via rewind plugin if ever needed | omit Fork/Mark read-unread menu items (or gate by capability input default false). |
@@ -531,8 +531,8 @@ only up to days; replace with compact keys (see §5.4).
    `renameWorkspace()`, `reorderWorkspaceSession()`, `reorderWorkspace()`, or
    `workspaceActivity()` — add thin methods to `src/ui/harness/api/harness-api.service.ts` +
    types (`src/ui/harness/api/types.ts`).
-2. `WorkspacePageService.WorkspaceSummary` drops `sessionIds/updatedAt/createdAt/activity`
-   (`workspace-page.service.ts:23-28,258-267`); either keep full `WorkspaceView` or let the new
+2. `WorkspaceService.WorkspaceSummary` drops `sessionIds/updatedAt/createdAt/activity`
+   (`workspace.service.ts:23-28,258-267`); either keep full `WorkspaceView` or let the new
    component consume `HarnessUiApi.workspaces()` directly.
 3. No session rename endpoint, no content search endpoint, no pending-interaction/unread
    subagent status source, no git-status endpoint.
@@ -801,7 +801,7 @@ above. Keep keys stable for existing i18n tests if any.
 | `theme.ts:28-55` Tailwind slot style, focus rings, dark pairs, truncation, empty state class | Reuse conventions; new slot map with `dcfh-` hooks and reference geometry/tokens |
 | Existing i18n `harness.workspace.sidebar.*` / `common.retry` / `relative.*` | Keep compatible keys where sensible; add compact/new keys (§5.5) |
 | Project selector dropdown (`workspace-sidebar.component.html:2-42`) | Map to `WorkspaceSwitchMenu` in scoped mode (same library dropdown) |
-| `WorkspacePageService` (`workspace-page.service.ts:205-238,258-289`) | Host wrapper listens to new outputs (`sessionSelected→openSession`, `newSession→newSession`, `workspaceSwitch→selectWorkspace`) and passes `workspaceId`/`activeSessionId` inputs; no change to other page parts |
+| `WorkspaceService` (`workspace.service.ts:205-238,258-289`) | Host wrapper listens to new outputs (`sessionSelected→openSession`, `newSession→newSession`, `workspaceSwitch→selectWorkspace`) and passes `workspaceId`/`activeSessionId` inputs; no change to other page parts |
 
 Not present today (must be added): Pinned/Sessions sections and collapse, pinned unpin button,
 5-row overflow, row menu/quick actions, pickup/archive actions, context menu, dialogs, search
@@ -817,7 +817,7 @@ turn/workspace switch menus, Orchestration pill.
 2. **Data ownership:** component self-loads via `HarnessUiApi` (matching
    `HarnessWorkspacesList`/`HarnessWorkspaceFilesTab`) vs host-controlled inputs. **Recommend
    self-loading with `workspaceId`/`activeSessionId` inputs and action outputs; app wrapper maps
-   outputs to `WorkspacePageService`/router.** Avoids duplicating data contracts in host;
+   outputs to `WorkspaceService`/router.** Avoids duplicating data contracts in host;
    requires extending `HarnessUiApi` with baseline/pin/unpin/rename/reorder methods (small,
    first slice).
 3. **All-workspaces grouping:** **follow dsh parity:** grouped by workspace by default,
@@ -867,7 +867,7 @@ turn/workspace switch menus, Orchestration pill.
   `00-reference-print.png` before closing.
 - Backend gap for session rename/read-state/fork/live status; component must degrade cleanly
   via capability inputs.
-- Workspace list staleness between `WorkspacePageService` and component; explicit wrapper
+- Workspace list staleness between `WorkspaceService` and component; explicit wrapper
   outputs/refetch avoids drift.
 - i18n test/runners: harness-ui component specs live under `src/ui/harness` and existing
   scripts (`test:unit` regex) only match `/tests/unit|/src/frontend/src/`; verify
@@ -945,7 +945,7 @@ Assumption: implementer follows repo rules: Angular component `theme.ts` with Ta
   `app-workspace-sidebar` and `WorkspacePageModel` slot wiring), maybe `WorkspacePageModel.ts`
   if direct mount; any frontend i18n keys already added; tests `workspace-sidebar` spec? Add
   `src/frontend/src/app/components/workspace-sidebar/workspace-sidebar.component.spec.ts`
-  (Angular spec beside source per repo convention) mocking `HarnessUiApi` and `WorkspacePageService`,
+  (Angular spec beside source per repo convention) mocking `HarnessUiApi` and `WorkspaceService`,
   or integration/e2e update; extend `tests/e2e/workspace-sidebar-journey.e2e.ts` or add a
   workspace-page sessions-list journey using mock server (do not start/stop owner ports; use
   test server on assigned port only).

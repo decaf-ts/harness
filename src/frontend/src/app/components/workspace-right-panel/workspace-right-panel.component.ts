@@ -26,7 +26,7 @@ import {
 import { rightPanelEntries } from '../../plugins/right-panel.registration';
 import type { RightPanelEntry } from '../../plugins/right-panel.registration';
 import { resolveHarnessApiBase } from '../../services/harness-api.client';
-import { WorkspacePageService } from '@harness/ui';
+import { WorkspaceService } from '@harness/ui';
 import { workspaceRightPanelTheme } from './theme';
 import type { IWorkspaceRightPanelTheme } from './theme';
 
@@ -59,7 +59,7 @@ export class WorkspaceRightPanelComponent {
   protected readonly uid = `workspace-right-panel-${generateRandomValue()}`;
 
   private readonly translate = inject(TranslateService);
-  private readonly page = inject(WorkspacePageService);
+  private readonly page = inject(WorkspaceService);
   private readonly apiBaseUrl = resolveHarnessApiBase();
   private tabSeq = 0;
 

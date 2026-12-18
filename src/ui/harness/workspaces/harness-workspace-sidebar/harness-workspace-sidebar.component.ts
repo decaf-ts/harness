@@ -13,7 +13,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { Dynamic } from '@decaf-ts/for-angular';
 import { HarnessWorkspaceSessionsList } from '../harness-workspace-sessions-list/harness-workspace-sessions-list.component';
-import { WorkspacePageService } from '../workspace-page.service';
+import { WorkspaceService } from '../workspace.service';
 import type { WorkspaceSummary } from '../workspace-api';
 import { harnessWorkspaceSidebarTheme } from './theme';
 import type { IHarnessWorkspaceSidebarTheme } from './theme';
@@ -29,7 +29,7 @@ import type { IHarnessWorkspaceSidebarTheme } from './theme';
 export class HarnessWorkspaceSidebarComponent implements OnInit {
   /** Tailwind class slots of the wrapper. */
   protected readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
-  protected readonly page = inject(WorkspacePageService);
+  protected readonly page = inject(WorkspaceService);
 
   /** Workspace choices offered by the sessions list header selector. */
   protected readonly workspaceOptions = computed(() =>

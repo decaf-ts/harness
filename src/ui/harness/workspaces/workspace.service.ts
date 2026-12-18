@@ -139,11 +139,11 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
  * first (fewest dependencies), then (c) tabs, then (e) selectors, then (b) sessions/workspaces,
  * leaving (a) selection and (f) `init()` for last.
  *
- * @class WorkspacePageService
+ * @class WorkspaceService
  * @memberOf module:harness-ui/workspaces/workspace-page
  */
 @Injectable({ providedIn: 'root' })
-export class WorkspacePageService {
+export class WorkspaceService {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly chat = inject(AgentChatService);
   private readonly router = inject(Router);
@@ -234,7 +234,7 @@ export class WorkspacePageService {
     });
   }
 
-  // FUTURE SPLIT -> WorkspacePageService (coordinator): calls each split service's load once; stays the entry point
+  // FUTURE SPLIT -> WorkspaceService (coordinator): calls each split service's load once; stays the entry point
   /** Loads the page data once and applies the route query params. */
   init(): Promise<void> {
     if (!this.initPromise) this.initPromise = this.initialize();

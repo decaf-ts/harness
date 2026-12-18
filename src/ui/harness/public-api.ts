@@ -308,9 +308,9 @@ export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-
 export { HarnessWorkspaceInspectorComponent } from "./workspaces/harness-workspace-inspector/harness-workspace-inspector.component";
 export {
   WORKSPACE_APPROVAL_MODES,
-  WorkspacePageService,
-} from "./workspaces/workspace-page.service";
-export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace-page.service";
+  WorkspaceService,
+} from "./workspaces/workspace.service";
+export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
 export type {
