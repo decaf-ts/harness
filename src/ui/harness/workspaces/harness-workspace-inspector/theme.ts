@@ -1,8 +1,8 @@
 /**
- * @module app/components/workspace-inspector/theme
+ * @module harness-ui/workspaces/harness-workspace-inspector/theme
  * @description Tailwind class map of the Workspace right inspector panel.
  */
-export interface IWorkspaceInspectorTheme {
+export interface IHarnessWorkspaceInspectorTheme {
   readonly root: string;
   readonly scroll: string;
   readonly section: string;
@@ -17,7 +17,7 @@ export interface IWorkspaceInspectorTheme {
   readonly state: string;
 }
 
-export const workspaceInspectorTheme = {
+export const harnessWorkspaceInspectorTheme = {
   root: 'flex h-full min-h-0 w-full flex-col',
   scroll: 'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4',
   section: 'flex flex-col gap-2',
@@ -30,4 +30,4 @@ export const workspaceInspectorTheme = {
   emptyState: 'border-0 bg-transparent p-0 shadow-none',
   progress: 'w-full',
   state: 'flex items-center justify-center gap-2 py-3 text-sm text-gray-500 dark:text-gray-400',
-} as const satisfies IWorkspaceInspectorTheme;
+} as const satisfies IHarnessWorkspaceInspectorTheme;

@@ -1,11 +1,11 @@
 /**
- * @module app/services/workspace-page
+ * @module harness-ui/workspaces/workspace-page
  * @description Shared state of the Workspace page slots.
  * @summary Holds the workspace/session lists, the active workspace and session, the open tabs, the
  * inspector visibility, the curated model/effort selection and the approval mode. Slot components
  * inject it instead of receiving inputs from each other. Chat state stays in the root
  * {@link AgentChatService}; selecting a session resets and configures it and loads the durable
- * transcript through {@link HarnessApiClient.history}.
+ * transcript through {@link HarnessWorkspaceApi.history}.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DestroyRef } from '@angular/core';
@@ -23,16 +23,11 @@ import type {
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
-import { sessionTranscript } from '../transport/harness-session-transcript';
-import { HarnessApiClient } from './harness-api.client';
-import type { HarnessSession } from './harness-api.client';
+import { sessionTranscript } from './harness-session-transcript';
+import { HARNESS_WORKSPACE_API } from './workspace-api';
+import type { HarnessSession, WorkspaceSummary } from './workspace-api';
 
-/** One registered workspace as returned by `GET /workspaces`. */
-export interface WorkspaceSummary {
-  workspaceId: string;
-  title: string;
-  path: string;
-}
+export type { WorkspaceSummary };
 
 /** One open session tab of the Workspace page. */
 export interface WorkspaceTab {
@@ -112,11 +107,11 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 /**
  * @description Root-provided signal store of the Workspace page.
  * @class WorkspacePageService
- * @memberOf module:app/services/workspace-page
+ * @memberOf module:harness-ui/workspaces/workspace-page
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspacePageService {
-  private readonly api = inject(HarnessApiClient);
+  private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly chat = inject(AgentChatService);
   private readonly router = inject(Router);
   private readonly translate = inject(NgxTranslateService);

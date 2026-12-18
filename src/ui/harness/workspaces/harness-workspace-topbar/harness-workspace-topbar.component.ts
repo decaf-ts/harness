@@ -1,10 +1,10 @@
 /**
- * @module app/components/workspace-topbar/workspace-topbar.component
+ * @module harness-ui/workspaces/harness-workspace-topbar/harness-workspace-topbar.component
  * @description Top part of the Workspace page.
  * @summary Tab bar of the open sessions built on the library `ngx-decaf-tab` and a `+` action
  * that starts a new session.
- * @class WorkspaceTopbarComponent
- * @memberOf module:app/components/workspace-topbar/workspace-topbar.component
+ * @class HarnessWorkspaceTopbarComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-topbar/harness-workspace-topbar.component
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
@@ -15,9 +15,9 @@ import {
   DcfTabComponent,
   Dynamic,
 } from '@decaf-ts/for-angular';
-import { WorkspacePageService } from '../../services/workspace-page.service';
-import { workspaceTopbarTheme } from './theme';
-import type { IWorkspaceTopbarTheme } from './theme';
+import { WorkspacePageService } from '../workspace-page.service';
+import { harnessWorkspaceTopbarTheme } from './theme';
+import type { IHarnessWorkspaceTopbarTheme } from './theme';
 
 /** Tab entry shape accepted by the library tab component. */
 interface IWorkspaceTabItem {
@@ -30,15 +30,15 @@ interface IWorkspaceTabItem {
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-topbar',
+  selector: 'ngx-decaf-harness-workspace-topbar',
   standalone: true,
   imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTabComponent],
   templateUrl: './workspace-topbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceTopbarComponent {
+export class HarnessWorkspaceTopbarComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IWorkspaceTopbarTheme = workspaceTopbarTheme;
+  protected readonly theme: IHarnessWorkspaceTopbarTheme = harnessWorkspaceTopbarTheme;
 
   private readonly page = inject(WorkspacePageService);
 

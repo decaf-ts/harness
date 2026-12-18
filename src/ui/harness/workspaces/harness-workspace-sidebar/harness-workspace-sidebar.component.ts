@@ -1,5 +1,5 @@
 /**
- * @module app/components/workspace-sidebar/workspace-sidebar.component
+ * @module harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
  * @description Left part of the Workspace page.
  * @summary Thin wrapper around `ngx-decaf-harness-workspace-sessions-list`. The list receives the
  * active workspace/session plus the workspace choices that drive its scoped header selector, and
@@ -7,28 +7,28 @@
  * (`openSession`, `newSession`, `selectWorkspace`). Route `workspaceId` selection and navigation
  * stay owned by the page service; the list component stays generic and never injects the page
  * service.
- * @class WorkspaceSidebarComponent
- * @memberOf module:app/components/workspace-sidebar/workspace-sidebar.component
+ * @class HarnessWorkspaceSidebarComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
  */
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { Dynamic } from '@decaf-ts/for-angular';
-import { HarnessWorkspaceSessionsList } from '@harness/ui';
-import { WorkspacePageService } from '../../services/workspace-page.service';
-import type { WorkspaceSummary } from '../../services/workspace-page.service';
-import { workspaceSidebarTheme } from './theme';
-import type { IWorkspaceSidebarTheme } from './theme';
+import { HarnessWorkspaceSessionsList } from '../harness-workspace-sessions-list/harness-workspace-sessions-list.component';
+import { WorkspacePageService } from '../workspace-page.service';
+import type { WorkspaceSummary } from '../workspace-api';
+import { harnessWorkspaceSidebarTheme } from './theme';
+import type { IHarnessWorkspaceSidebarTheme } from './theme';
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-sidebar',
+  selector: 'ngx-decaf-harness-workspace-sidebar',
   standalone: true,
   imports: [HarnessWorkspaceSessionsList],
   templateUrl: './workspace-sidebar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceSidebarComponent implements OnInit {
+export class HarnessWorkspaceSidebarComponent implements OnInit {
   /** Tailwind class slots of the wrapper. */
-  protected readonly theme: IWorkspaceSidebarTheme = workspaceSidebarTheme;
+  protected readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
   protected readonly page = inject(WorkspacePageService);
 
   /** Workspace choices offered by the sessions list header selector. */

@@ -1,0 +1,142 @@
+/**
+ * @module harness-ui/workspaces/workspace-api
+ * @description Narrow API contract consumed by the Workspace page components.
+ * @summary Declares the subset of harness REST calls and the pure view types the Workspace page
+ * pieces use, so `src/ui/harness` never imports the app's `HarnessApiClient`. The host application
+ * provides {@link HARNESS_WORKSPACE_API} bound to its own client (for example with `useExisting`).
+ */
+import { InjectionToken } from '@angular/core';
+import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
+
+/** One registered workspace as returned by `GET /workspaces`. */
+export interface WorkspaceSummary {
+  workspaceId: string;
+  title: string;
+  path: string;
+}
+
+/** One durable harness session as returned by `GET /sessions`. */
+export interface HarnessSession {
+  sessionId: string;
+  title: string;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  model: string;
+  /** Provider id associated with the session when known. */
+  provider?: string;
+  status: string;
+  /** Project scope when the session belongs to a project. */
+  projectId?: string;
+  /** Workspace scope when the session is bound to a workspace folder. */
+  workspaceId?: string;
+  /** Task/graph subtree root when the session was opened from a graph. */
+  rootTaskId?: string;
+  /** Session-specific settings; absent when the session has none. */
+  settings?: Record<string, unknown>;
+}
+
+/** One durable session event as returned by `GET /sessions/:id/events`. */
+export interface HarnessSessionEvent {
+  id: string;
+  sessionId: string;
+  seq: number;
+  type: string;
+  payload: Record<string, any>;
+  ts: number;
+}
+
+/** Aggregate cost totals returned by `GET /ai/cost/totals`. */
+export interface CostTotals {
+  totalCost: number;
+  currency: string;
+  inputTokens: number;
+  outputTokens: number;
+  calls: number;
+}
+
+/** Scope of the effective budget view. */
+export type HarnessBudgetScope = 'company' | 'project';
+/** Budget state reported by `GET /ai/budget`. */
+export type HarnessBudgetState = 'unset' | 'ok' | 'warning' | 'hard-stop';
+
+/** Per-provider cap usage folded into a `GET /ai/budget` view. */
+export interface HarnessBudgetProviderUsage {
+  provider: string;
+  cap: number | null;
+  spent: number;
+  currency: string;
+  usageRatio: number | null;
+  state: HarnessBudgetState;
+}
+
+/** Effective budget view returned by `GET /ai/budget`. */
+export interface HarnessBudgetView {
+  scope: HarnessBudgetScope;
+  projectId: string | null;
+  limit: number;
+  currency: string;
+  warningThreshold: number;
+  hardStopThreshold: number;
+  providerCaps: Record<string, number>;
+  spent: number;
+  spentCurrency: string;
+  warningAt: number;
+  hardStopAt: number;
+  usageRatio: number;
+  state: HarnessBudgetState;
+  providerUsage: HarnessBudgetProviderUsage[];
+  updatedAt: string | null;
+}
+
+/** Resolved files plugin settings as returned by `GET /files/settings`. */
+export interface HarnessFilesSettings {
+  enabled: boolean;
+  ignoreFiles: Array<any>;
+  ignoreFilesConfigured?: boolean;
+  workspaceIgnoreFiles: Array<any>;
+  ignorePastedMentions?: boolean;
+}
+
+/** One indexed workspace entry returned by `GET /files/search`. */
+export interface HarnessFileEntry {
+  path: string;
+  relative: string;
+  kind: 'file' | 'dir';
+}
+
+/** Workspace path index returned by `GET /files/search`. */
+export interface HarnessWorkspaceIndex {
+  files: HarnessFileEntry[];
+  truncated: boolean;
+}
+
+/**
+ * @description Harness REST calls used by the Workspace page pieces.
+ * @summary Methods return promises and mirror the signatures of the app's `HarnessApiClient`
+ * subset; the host binds the token to that client or to an adapter.
+ * @interface HarnessWorkspaceApi
+ * @memberOf module:harness-ui/workspaces/workspace-api
+ */
+export interface HarnessWorkspaceApi {
+  /** List registered workspaces. */
+  listWorkspaces(): Promise<Array<{ workspaceId: string; title: string; path: string }>>;
+  /** List durable sessions newest first. */
+  listSessions(): Promise<HarnessSession[]>;
+  /** Read the configured LLM provider catalogue. */
+  aiProviders(): Promise<LlmProviderDescriptor[]>;
+  /** Read a session's durable event history. */
+  history(sessionId: string): Promise<HarnessSessionEvent[]>;
+  /** Whether a plugin id is enabled. */
+  isPluginEnabled(id: string): Promise<boolean>;
+  /** Read the resolved files plugin settings. */
+  filesSettings(options?: { quiet?: boolean }): Promise<HarnessFilesSettings>;
+  /** Read the workspace path index for the `@` picker. */
+  filesSearch(sessionId?: string, options?: { quiet?: boolean }): Promise<HarnessWorkspaceIndex>;
+  /** Read aggregate cost totals, optionally for one session. */
+  costTotals(sessionId?: string): Promise<CostTotals>;
+  /** Read the effective budget/cap view. */
+  aiBudget(options?: { scope?: HarnessBudgetScope; projectId?: string }): Promise<HarnessBudgetView>;
+}
+
+/** Injection token of the Workspace page API contract. */
+export const HARNESS_WORKSPACE_API = new InjectionToken<HarnessWorkspaceApi>('HARNESS_WORKSPACE_API');

@@ -301,6 +301,32 @@ export type {
   RelativeTimeBucket,
 } from "./workspaces/harness-workspace-sessions-list/harness-session-list.model";
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
+export { HarnessWorkspaceChatComponent } from "./workspaces/harness-workspace-chat/harness-workspace-chat.component";
+export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
+export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
+export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
+export { HarnessWorkspaceInspectorComponent } from "./workspaces/harness-workspace-inspector/harness-workspace-inspector.component";
+export {
+  WORKSPACE_APPROVAL_MODES,
+  WorkspacePageService,
+} from "./workspaces/workspace-page.service";
+export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace-page.service";
+export { sessionTranscript } from "./workspaces/harness-session-transcript";
+export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
+export type {
+  CostTotals,
+  HarnessBudgetProviderUsage,
+  HarnessBudgetScope,
+  HarnessBudgetState,
+  HarnessBudgetView,
+  HarnessFileEntry,
+  HarnessFilesSettings,
+  HarnessSession,
+  HarnessSessionEvent,
+  HarnessWorkspaceApi,
+  HarnessWorkspaceIndex,
+  WorkspaceSummary,
+} from "./workspaces/workspace-api";
 export {
   HarnessFilePreviewComponent,
   filePreviewKind,

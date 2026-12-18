@@ -1,11 +1,11 @@
 /**
- * @module app/components/workspace-inspector/workspace-inspector.component
+ * @module harness-ui/workspaces/harness-workspace-inspector/harness-workspace-inspector.component
  * @description Right slot of the Workspace page.
  * @summary Info panel with the sections that have real data: workspace, active session,
  * model/effort/approval selection, session cost and budget usage (`/ai/cost/totals`,
  * `/ai/budget`). Sections without an API (git branch, account) render a library empty state.
- * @class WorkspaceInspectorComponent
- * @memberOf module:app/components/workspace-inspector/workspace-inspector.component
+ * @class HarnessWorkspaceInspectorComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-inspector/harness-workspace-inspector.component
  */
 import { CommonModule } from '@angular/common';
 import {
@@ -26,11 +26,11 @@ import {
   DcfSpinnerComponent,
   Dynamic,
 } from '@decaf-ts/for-angular';
-import { WorkspacePageService } from '../../services/workspace-page.service';
-import { HarnessApiClient } from '../../services/harness-api.client';
-import type { CostTotals, HarnessBudgetView } from '../../services/harness-api.client';
-import { workspaceInspectorTheme } from './theme';
-import type { IWorkspaceInspectorTheme } from './theme';
+import { WorkspacePageService } from '../workspace-page.service';
+import { HARNESS_WORKSPACE_API } from '../workspace-api';
+import type { CostTotals, HarnessBudgetView } from '../workspace-api';
+import { harnessWorkspaceInspectorTheme } from './theme';
+import type { IHarnessWorkspaceInspectorTheme } from './theme';
 
 /** Extracts a readable message from an unknown rejection. */
 function errorMessageOf(error: unknown): string {
@@ -40,7 +40,7 @@ function errorMessageOf(error: unknown): string {
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-inspector',
+  selector: 'ngx-decaf-harness-workspace-inspector',
   standalone: true,
   imports: [
     CommonModule,
@@ -53,12 +53,12 @@ function errorMessageOf(error: unknown): string {
   templateUrl: './workspace-inspector.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceInspectorComponent {
+export class HarnessWorkspaceInspectorComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IWorkspaceInspectorTheme = workspaceInspectorTheme;
+  protected readonly theme: IHarnessWorkspaceInspectorTheme = harnessWorkspaceInspectorTheme;
 
   private readonly page = inject(WorkspacePageService);
-  private readonly api = inject(HarnessApiClient);
+  private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly translate = inject(TranslateService);
 
   /** Session/global cost totals, or `null` while unavailable. */

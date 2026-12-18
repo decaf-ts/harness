@@ -1,8 +1,8 @@
 /**
- * @module app/components/workspace-approval-selector/theme
+ * @module harness-ui/workspaces/harness-workspace-approval-selector/theme
  * @description Tailwind class map of the composer approval-mode selector.
  */
-export interface IWorkspaceApprovalSelectorTheme {
+export interface IHarnessWorkspaceApprovalSelectorTheme {
   readonly root: string;
   readonly trigger: string;
   readonly label: string;
@@ -13,7 +13,7 @@ export interface IWorkspaceApprovalSelectorTheme {
   readonly itemLabel: string;
 }
 
-export const workspaceApprovalSelectorTheme = {
+export const harnessWorkspaceApprovalSelectorTheme = {
   root: 'relative inline-flex flex-col',
   trigger:
     'inline-flex size-9 items-center justify-center rounded-lg text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white',
@@ -25,4 +25,4 @@ export const workspaceApprovalSelectorTheme = {
   itemActive:
     'flex w-full items-center justify-between gap-2 rounded-md bg-gray-100 px-2 py-2 text-left text-xs font-semibold text-gray-900 outline-none focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:bg-gray-700 dark:text-white',
   itemLabel: 'truncate',
-} as const satisfies IWorkspaceApprovalSelectorTheme;
+} as const satisfies IHarnessWorkspaceApprovalSelectorTheme;

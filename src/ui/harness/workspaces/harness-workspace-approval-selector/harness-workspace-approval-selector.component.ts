@@ -1,10 +1,10 @@
 /**
- * @module app/components/workspace-approval-selector/workspace-approval-selector.component
+ * @module harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  * @description Approval-mode selector of the workspace composer.
  * @summary Library dropdown over the {@link WorkspacePageService.approvalMode} state. The backend
  * has no approval-mode field yet, so the choice stays in page state and is reported as a gap.
- * @class WorkspaceApprovalSelectorComponent
- * @memberOf module:app/components/workspace-approval-selector/workspace-approval-selector.component
+ * @class HarnessWorkspaceApprovalSelectorComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
@@ -19,14 +19,14 @@ import {
 import {
   WORKSPACE_APPROVAL_MODES,
   WorkspacePageService,
-} from '../../services/workspace-page.service';
-import type { WorkspaceApprovalMode } from '../../services/workspace-page.service';
-import { workspaceApprovalSelectorTheme } from './theme';
-import type { IWorkspaceApprovalSelectorTheme } from './theme';
+} from '../workspace-page.service';
+import type { WorkspaceApprovalMode } from '../workspace-page.service';
+import { harnessWorkspaceApprovalSelectorTheme } from './theme';
+import type { IHarnessWorkspaceApprovalSelectorTheme } from './theme';
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-approval-selector',
+  selector: 'ngx-decaf-harness-workspace-approval-selector',
   standalone: true,
   imports: [
     CommonModule,
@@ -39,9 +39,9 @@ import type { IWorkspaceApprovalSelectorTheme } from './theme';
   templateUrl: './workspace-approval-selector.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceApprovalSelectorComponent {
+export class HarnessWorkspaceApprovalSelectorComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IWorkspaceApprovalSelectorTheme = workspaceApprovalSelectorTheme;
+  protected readonly theme: IHarnessWorkspaceApprovalSelectorTheme = harnessWorkspaceApprovalSelectorTheme;
 
   private readonly page = inject(WorkspacePageService);
 

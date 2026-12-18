@@ -7,9 +7,9 @@
  */
 import { registerRightPanelEntry } from '../../plugins/right-panel.registration';
 import type { RightPanelEntry } from '../../plugins/right-panel.registration';
-import { WorkspaceInspectorComponent } from './workspace-inspector.component';
+import { HarnessWorkspaceInspectorComponent } from '@harness/ui';
 
-export { WorkspaceInspectorComponent };
+export { HarnessWorkspaceInspectorComponent };
 
 /** Inspector entry of the Workspace right panel. */
 export const WORKSPACE_INSPECTOR_ENTRY: RightPanelEntry = {
@@ -19,7 +19,7 @@ export const WORKSPACE_INSPECTOR_ENTRY: RightPanelEntry = {
   icon: 'layout-sidebar-right',
   order: 10,
   registrant: 'workspace-inspector',
-  component: WorkspaceInspectorComponent,
+  component: HarnessWorkspaceInspectorComponent,
 };
 
 registerRightPanelEntry(WORKSPACE_INSPECTOR_ENTRY);

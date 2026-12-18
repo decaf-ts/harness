@@ -1,5 +1,5 @@
 /**
- * @module app/components/workspace-chat/workspace-chat.component
+ * @module harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  * @description Chat of the workspace page: conversation plus composer.
  * @summary Projects the shared {@link AgentChatService} transcript into the library chat conversation and
  * message components and hosts the library chat composer below it: drafts, send and stop go through
@@ -8,8 +8,8 @@
  * rules, forwards keyboard intents and inserts plain-text `@relative` references into the draft.
  * The layout follows the dsh chat region: the root is a width query container with the transcript column
  * centered at `clamp(680px, 64cqw, 880px)` and the composer card centered at that width plus `32px`.
- * @class WorkspaceChatComponent
- * @memberOf module:app/components/workspace-chat/workspace-chat.component
+ * @class HarnessWorkspaceChatComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  */
 import {
   ChangeDetectionStrategy,
@@ -34,18 +34,18 @@ import {
 } from '@harness/agent';
 import type { AgentChatModel, AgentChatStagedAttachment } from '@harness/agent';
 import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
-import { HarnessAtFilePickerComponent } from '@harness/ui';
-import type { HarnessAtFileCandidate } from '@harness/ui';
-import { HarnessApiClient } from '../../services/harness-api.client';
-import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../../services/harness-api.client';
-import { WorkspacePageService } from '../../services/workspace-page.service';
-import { WorkspaceApprovalSelectorComponent } from '../workspace-approval-selector/workspace-approval-selector.component';
-import { workspaceChatTheme } from './theme';
-import type { IWorkspaceChatTheme } from './theme';
+import { HarnessAtFilePickerComponent } from '../../chat/harness-at-file-picker/harness-at-file-picker.component';
+import type { HarnessAtFileCandidate } from '../../chat/harness-at-file-picker/harness-at-file-picker.component';
+import { HARNESS_WORKSPACE_API } from '../workspace-api';
+import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../workspace-api';
+import { WorkspacePageService } from '../workspace-page.service';
+import { HarnessWorkspaceApprovalSelectorComponent } from '../harness-workspace-approval-selector/harness-workspace-approval-selector.component';
+import { harnessWorkspaceChatTheme } from './theme';
+import type { IHarnessWorkspaceChatTheme } from './theme';
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-chat',
+  selector: 'ngx-decaf-harness-workspace-chat',
   standalone: true,
   imports: [
     DcfChatConversationComponent,
@@ -56,18 +56,18 @@ import type { IWorkspaceChatTheme } from './theme';
     DcfChatAttachmentPreviewComponent,
     DcfChatModelSelectorComponent,
     HarnessAtFilePickerComponent,
-    WorkspaceApprovalSelectorComponent,
+    HarnessWorkspaceApprovalSelectorComponent,
   ],
   templateUrl: './workspace-chat.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class WorkspaceChatComponent implements OnInit {
+export class HarnessWorkspaceChatComponent implements OnInit {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IWorkspaceChatTheme = workspaceChatTheme;
+  protected readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
 
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);
-  private readonly api = inject(HarnessApiClient);
+  private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Shared state of the Workspace page slots. */
   protected readonly page = inject(WorkspacePageService);

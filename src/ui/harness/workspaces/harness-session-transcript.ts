@@ -1,5 +1,5 @@
 import type { DcfAgentChatComponent } from "@harness/agent";
-import type { HarnessSessionEvent } from "../services/harness-api.client";
+import type { HarnessSessionEvent } from "./workspace-api";
 
 type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];
 

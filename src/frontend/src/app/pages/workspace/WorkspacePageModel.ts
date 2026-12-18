@@ -14,28 +14,30 @@ import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
 import "../../components/workspace-inspector/workspace-inspector.registration";
 import "../../components/workspace-panel-stubs/workspace-panel-stubs.registration";
-import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
+import {
+  HarnessWorkspaceChatComponent,
+  HarnessWorkspaceSidebarComponent,
+  HarnessWorkspaceTopbarComponent,
+} from "@harness/ui";
 import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";
-import { WorkspaceSidebarComponent } from "../../components/workspace-sidebar/workspace-sidebar.component";
-import { WorkspaceTopbarComponent } from "../../components/workspace-topbar/workspace-topbar.component";
 import { BasePageModel } from "../../shared/BasePageModel";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
 export class WorkspacePageModel extends BasePageModel {
-  static ngxProviders = [WorkspaceChatComponent];
+  static ngxProviders = [HarnessWorkspaceChatComponent];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {
     super(args);
   }
 
-  @uislot(WorkspaceTopbarComponent)
+  @uislot(HarnessWorkspaceTopbarComponent)
   override top!: string;
 
-  @uislot(WorkspaceSidebarComponent)
+  @uislot(HarnessWorkspaceSidebarComponent)
   override left!: string;
 
-  @uislot(WorkspaceChatComponent)
+  @uislot(HarnessWorkspaceChatComponent)
   override main!: string;
 
   @uislot(WorkspaceRightPanelComponent, "right", undefined, {
