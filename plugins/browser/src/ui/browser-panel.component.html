@@ -1,0 +1,479 @@
+<div #root [class]="elementClass()" data-testid="browser-panel" (keydown.escape)="handleEscape($event)">
+  @if (showTabs()) {
+    <div [class]="theme.tabs" data-testid="browser-tabs">
+      <div [class]="theme.tabsList" role="tablist" [attr.aria-label]="'browser.tabs' | translate">
+        @for (tab of tabs(); track tab.id) {
+          <span [class]="theme.tab">
+            <button
+              type="button"
+              role="tab"
+              [class]="tab.active ? theme.tabPillActive : theme.tabPill"
+              [attr.aria-selected]="tab.active"
+              [attr.title]="tab.url"
+              data-testid="browser-tab"
+              (click)="handleTabSelect(tab.id)"
+            >
+              <ngx-decaf-icon name="world" [size]="16" [className]="theme.tabIcon" aria-hidden="true" />
+              <span [class]="theme.tabLabel">{{ tabTitle(tab) }}</span>
+            </button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.tabClose"
+              [ariaLabel]="('browser.tabClose' | translate) + ' ' + tabTitle(tab)"
+              data-testid="browser-tab-close"
+              (clickEvent)="handleTabClose(tab.id)"
+            >
+              <ngx-decaf-icon name="x" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <div [class]="theme.toolbar" role="toolbar" [attr.aria-label]="'browser.toolbar' | translate" data-testid="browser-toolbar">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.toolButton"
+      [ariaLabel]="'browser.back' | translate"
+      [disabled]="!nav().canBack"
+      data-testid="browser-back"
+      (clickEvent)="handleBack()"
+    >
+      <ngx-decaf-icon name="chevron-left" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.toolButton"
+      [ariaLabel]="'browser.forward' | translate"
+      [disabled]="!nav().canForward"
+      data-testid="browser-forward"
+      (clickEvent)="handleForward()"
+    >
+      <ngx-decaf-icon name="chevron-right" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.toolButton"
+      [ariaLabel]="'browser.reload' | translate"
+      data-testid="browser-reload"
+      (clickEvent)="handleReload()"
+    >
+      <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.toolButton"
+      [ariaLabel]="'browser.tabNew' | translate"
+      data-testid="browser-new-tab"
+      (clickEvent)="handleTabNew()"
+    >
+      <ngx-decaf-icon name="plus" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+
+    <div [class]="theme.addressWrap">
+      <ngx-decaf-button
+        #permButton
+        type="button"
+        [unstyled]="true"
+        [className]="permDot() ? theme.toolButtonWithDot : theme.toolButton"
+        [ariaLabel]="permButtonLabel()"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="permOpen()"
+        [disabled]="pageless()"
+        data-testid="browser-perm-button"
+        (clickEvent)="handleTogglePermMenu()"
+      >
+        <ngx-decaf-icon name="lock" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+      @if (permOpen()) {
+        <div [class]="theme.menu" role="menu" [attr.aria-label]="'browser.sitePermissions' | translate" data-browser-perm-menu>
+          @if (currentOrigin(); as origin) {
+            <div [class]="theme.menuLabel">{{ origin }}</div>
+          }
+          <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-perm-menu-item" (click)="handlePermMenuSelect('site-permissions')">
+            <ngx-decaf-icon name="settings" [size]="16" aria-hidden="true" />
+            <span>{{ 'browser.sitePermissions' | translate }}</span>
+          </button>
+        </div>
+      }
+      <input
+        [class]="theme.addressInput"
+        [value]="input()"
+        [attr.placeholder]="'browser.placeholder' | translate"
+        [attr.aria-label]="'browser.address' | translate"
+        spellcheck="false"
+        data-testid="browser-address"
+        (input)="handleAddressInput($event)"
+        (keydown.enter)="handleNavigate()"
+      />
+    </div>
+
+    @if (agentBusy()) {
+      <span [class]="theme.agent" role="status" data-testid="browser-agent-busy">{{ 'browser.agentBusy' | translate }}</span>
+    }
+
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="device().on ? theme.toolButtonActive : theme.toolButton"
+      [ariaLabel]="'browser.freeSize' | translate"
+      [ariaPressed]="device().on"
+      data-testid="browser-free-size"
+      (clickEvent)="handleToggleFreeSize()"
+    >
+      <ngx-decaf-icon name="devices" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="inspect() ? theme.toolButtonActive : theme.toolButton"
+      [ariaLabel]="'browser.inspect' | translate"
+      [ariaPressed]="inspect()"
+      [disabled]="status() !== 'live'"
+      data-testid="browser-inspect"
+      (clickEvent)="handleToggleInspect()"
+    >
+      <ngx-decaf-icon name="pointer" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    <div class="relative flex-none">
+      <ngx-decaf-button
+        #moreButton
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toolButton"
+        [ariaLabel]="'browser.more' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="menuOpen()"
+        data-testid="browser-more-button"
+        (clickEvent)="handleToggleMoreMenu()"
+      >
+        <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+      @if (menuOpen()) {
+        <div [class]="theme.menuEnd" role="menu" [attr.aria-label]="'browser.more' | translate" data-browser-more-menu>
+          <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-more-fullscreen" (click)="handleMoreMenu('fullscreen')">
+            {{ 'browser.fullscreen' | translate }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (device().on) {
+    <div [class]="theme.viewport" data-testid="browser-viewport">
+      <span [class]="theme.field">
+        <select
+          [class]="theme.select"
+          [attr.aria-label]="'browser.preset' | translate"
+          [value]="device().preset"
+          data-testid="browser-preset"
+          (change)="handlePresetChange($event)"
+        >
+          @for (name of presetNames; track name) {
+            <option [value]="name">{{ presetLabel(name) }}</option>
+          }
+        </select>
+      </span>
+      <input
+        [class]="theme.deviceInput"
+        type="number"
+        min="200"
+        max="1920"
+        [attr.aria-label]="'browser.width' | translate"
+        [value]="device().w"
+        data-testid="browser-width"
+        (input)="handleDeviceWidth($event)"
+      />
+      <span [class]="theme.toolLabel" aria-hidden="true">×</span>
+      <input
+        [class]="theme.deviceInput"
+        type="number"
+        min="200"
+        max="1200"
+        [attr.aria-label]="'browser.height' | translate"
+        [value]="device().h"
+        data-testid="browser-height"
+        (input)="handleDeviceHeight($event)"
+      />
+      <span [class]="theme.field">
+        <select
+          [class]="theme.select"
+          [attr.aria-label]="'browser.zoom' | translate"
+          [value]="zoom()"
+          data-testid="browser-zoom"
+          (change)="handleZoomChange($event)"
+        >
+          @for (choice of zoomChoices; track choice) {
+            <option [value]="choice">{{ choice === 'fit' ? ('browser.zoomFit' | translate) : choice + '%' }}</option>
+          }
+        </select>
+      </span>
+    </div>
+  }
+
+  @if (message(); as text) {
+    <div [class]="theme.message" role="alert" data-testid="browser-message">{{ text }}</div>
+  }
+
+  @if (blocked()) {
+    <div [class]="theme.blocked" role="alert" data-testid="browser-blocked">
+      <ngx-decaf-icon name="alert-triangle" [size]="16" aria-hidden="true" />
+      <div [class]="theme.blockedTitle">{{ noticeTitle() }}</div>
+      @if (status() === 'no-chrome' && noChromeReason() !== '') {
+        <div [class]="theme.blockedDesc">{{ noChromeReason() }}</div>
+      }
+      <div [class]="theme.blockedActions">
+        @if (status() === 'lost') {
+          <button type="button" [class]="theme.blockedButton" data-testid="browser-retry" (click)="handleRetry()">
+            {{ 'browser.retry' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  } @else {
+    <div #stage [class]="scaled() ? theme.stageDevice : theme.stage" data-testid="browser-stage">
+      @if (status() === 'reconnecting') {
+        <div [class]="theme.message" role="status" data-testid="browser-reconnecting">{{ 'browser.reconnecting' | translate }}</div>
+      }
+      <canvas
+        #canvas
+        [class]="scaled() ? theme.canvasDevice : theme.canvas"
+        tabindex="0"
+        contenteditable="true"
+        [attr.aria-label]="url() ?? ('browser.start' | translate)"
+        data-testid="browser-canvas"
+        (pointerdown)="handlePointerDown($event)"
+        (pointermove)="handlePointerMove($event)"
+        (pointerup)="handlePointerUp($event)"
+        (pointercancel)="handlePointerUp($event)"
+        (contextmenu)="handleContextMenu($event)"
+        (keydown)="handleKeydown($event)"
+        (keyup)="handleKeyup($event)"
+        (paste)="handlePaste($event)"
+        (compositionstart)="handleCompositionStart()"
+        (compositionend)="handleCompositionEnd($event)"
+        (blur)="handleBlur()"
+      ></canvas>
+      @if (url() === undefined) {
+        <div [class]="theme.startHint" data-testid="browser-start">{{ 'browser.start' | translate }}</div>
+      }
+      @if (popup(); as select) {
+        @if (popupPosition(); as position) {
+          <ul
+            #selectList
+            [class]="theme.selectList"
+            role="listbox"
+            [attr.aria-label]="'browser.selectOptions' | translate"
+            [style.left.px]="position.left"
+            [style.top.px]="position.top"
+            [style.min-width.px]="position.minWidth"
+            data-testid="browser-select-list"
+          >
+            @for (option of select.options; track option.value) {
+              <li role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  [attr.aria-selected]="option.value === select.selected"
+                  [disabled]="option.disabled"
+                  [class]="option.value === select.selected ? theme.selectOptionSelected : theme.selectOption"
+                  (click)="handleSelectOption(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+      @if (dialog(); as currentDialog) {
+        <div [class]="theme.overlay">
+          <form
+            [class]="theme.overlayCard"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="currentDialog.message"
+            data-testid="browser-dialog"
+            (submit)="handleDialogSubmit($event)"
+          >
+            <div>{{ currentDialog.kind === 'beforeunload' ? ('browser.dialogLeave' | translate) : currentDialog.message }}</div>
+            @if (currentDialog.kind === 'prompt') {
+              <input
+                [class]="theme.dialogInput"
+                [value]="dialogText()"
+                [attr.aria-label]="currentDialog.message"
+                autofocus
+                (input)="handleDialogText($event)"
+              />
+            }
+            <div [class]="theme.overlayActions">
+              @if (currentDialog.kind !== 'alert') {
+                <button type="button" [class]="theme.cardButton" data-testid="browser-dialog-cancel" (click)="handleDialogCancel()">
+                  {{ 'browser.dialogCancel' | translate }}
+                </button>
+              }
+              <button type="submit" [class]="theme.cardButtonPrimary" data-testid="browser-dialog-ok">
+                {{ 'browser.dialogOk' | translate }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+      @if (auth(); as currentAuth) {
+        <div [class]="theme.overlay">
+          <form
+            [class]="theme.overlayCard"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="'browser.authTitle' | translate"
+            data-testid="browser-auth"
+            (submit)="handleAuthSubmit($event)"
+          >
+            <strong>{{ 'browser.authTitle' | translate }}</strong>
+            <div>{{ currentAuth.origin }}{{ currentAuth.realm !== '' ? ' - ' + currentAuth.realm : '' }}</div>
+            <input
+              [class]="theme.dialogInput"
+              [value]="credentials().username"
+              [attr.placeholder]="'browser.authUser' | translate"
+              [attr.aria-label]="'browser.authUser' | translate"
+              autocomplete="off"
+              autofocus
+              (input)="handleCredentialInput('username', $event)"
+            />
+            <input
+              [class]="theme.dialogInput"
+              type="password"
+              [value]="credentials().password"
+              [attr.placeholder]="'browser.authPass' | translate"
+              [attr.aria-label]="'browser.authPass' | translate"
+              autocomplete="off"
+              (input)="handleCredentialInput('password', $event)"
+            />
+            <div [class]="theme.overlayActions">
+              <button type="button" [class]="theme.cardButton" (click)="handleAuthCancel()">
+                {{ 'browser.dialogCancel' | translate }}
+              </button>
+              <button type="submit" [class]="theme.cardButtonPrimary">
+                {{ 'browser.authSignIn' | translate }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+      @if (permAsk(); as ask) {
+        <div [class]="theme.overlay">
+          <div
+            [class]="theme.overlayCard"
+            role="alertdialog"
+            aria-modal="true"
+            [attr.aria-label]="permAskText()"
+            data-testid="browser-perm-ask"
+          >
+            <strong>{{ permAskText() }}</strong>
+            <div [class]="theme.overlayActions">
+              <button type="button" [class]="theme.cardButton" autofocus (click)="handlePermAskAnswer(false)">
+                {{ 'browser.perm.block' | translate }}
+              </button>
+              <button type="button" [class]="theme.cardButtonPrimary" (click)="handlePermAskAnswer(true)">
+                {{ 'browser.perm.allow' | translate }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (permModal()) {
+    <div [class]="theme.modalOverlay" data-testid="browser-perm-modal">
+      <div [class]="theme.modalPanel" role="dialog" aria-modal="true" [attr.aria-label]="permModalTitle()">
+        <div [class]="theme.modalHeader">
+          <span [class]="theme.modalTitle">{{ permModalTitle() }}</span>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.modalClose"
+            [ariaLabel]="'browser.perm.close' | translate"
+            data-testid="browser-perm-close"
+            (clickEvent)="closePermissionsModal()"
+          >
+            <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
+        <div [class]="theme.modalBody">
+          @if (currentPermState(); as state) {
+            <div [class]="theme.permHead">
+              <div [class]="theme.permCellLabel">
+                <span [class]="theme.permSection">{{ 'browser.sitePermissions' | translate }}</span>
+              </div>
+              <button type="button" [class]="theme.cardButton" data-testid="browser-perm-reset" (click)="handlePermReset()">
+                {{ 'browser.perm.reset' | translate }}
+              </button>
+            </div>
+            @if (state.shared) {
+              <div [class]="theme.permNote">{{ 'browser.perm.modalNote' | translate }}</div>
+            }
+            @if (state.insecure) {
+              <div [class]="theme.permNote">{{ 'browser.perm.insecureNote' | translate }}</div>
+            }
+            <div role="table" [attr.aria-label]="'browser.sitePermissions' | translate">
+              @for (row of state.items; track row.id) {
+                @let descKey = permDescriptionKey(row.id);
+                @let desc = permDescription(row.id);
+                @let descId = 'browser-perm-desc-' + row.id;
+                <div role="row" [class]="theme.permRow" data-testid="browser-perm-row">
+                  <div role="cell" [class]="theme.permCellLabel">
+                    <span [class]="theme.permIcon" aria-hidden="true">
+                      <ngx-decaf-icon [name]="permIcon(row.id)" [size]="16" aria-hidden="true" />
+                    </span>
+                    <span [class]="theme.permLabel">{{ permRowLabel(row.id) }}</span>
+                    @if (row.id === failedPermId()) {
+                      <div [class]="theme.permFail" data-testid="browser-perm-fail">{{ permFailText(row.id) }}</div>
+                    }
+                  </div>
+                  <div role="cell" [class]="theme.permCellControl">
+                    @if (permRowEditable(row, state)) {
+                      <select
+                        [class]="theme.permSelect"
+                        [attr.aria-label]="permRowLabel(row.id)"
+                        [attr.aria-describedby]="descKey !== undefined ? descId : null"
+                        [value]="row.setting"
+                        (change)="handlePermChange(row.id, $event)"
+                      >
+                        <option value="prompt">{{ 'browser.perm.ask' | translate }}</option>
+                        <option value="granted">{{ 'browser.perm.allow' | translate }}</option>
+                        <option value="denied">{{ 'browser.perm.block' | translate }}</option>
+                      </select>
+                    } @else {
+                      <select
+                        [class]="theme.permSelect"
+                        [attr.aria-label]="permRowLabel(row.id)"
+                        [attr.title]="state.insecure ? ('browser.perm.insecureRow' | translate) : ('browser.perm.unsupported' | translate)"
+                        disabled
+                        tabindex="-1"
+                        [value]="row.setting"
+                      >
+                        <option value="prompt">{{ 'browser.perm.ask' | translate }}</option>
+                      </select>
+                    }
+                  </div>
+                  @if (descKey !== undefined && desc !== null) {
+                    <span [id]="descId" [class]="theme.permDesc">{{ desc }}</span>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <div [class]="theme.permLoading" role="status" aria-busy="true">{{ 'browser.perm.loading' | translate }}</div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>
