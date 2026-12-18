@@ -8,6 +8,13 @@ tree is a reference-only snapshot that is never modified and may be deleted by
 the user after delivery (see Upstream reference): no runtime, build, or source
 dependency may point at it.
 
+## Project docs
+
+`workdocs/ai/project/instructions.md` holds project-level conventions and
+decisions (commit rules, scope boundaries). Read it before any non-trivial
+work when it exists; the file is optional — its absence means there is
+nothing extra to load.
+
 ## Binding decisions
 
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
