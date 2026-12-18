@@ -14,7 +14,7 @@ import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from '../type
  * @memberOf module:components/root-shell/store/shell-layout.store
  */
 export interface ShellLayoutState {
-  sidebarRight: {
+  right: {
     visibility: boolean;
     width: number;
     height: number;
@@ -39,7 +39,7 @@ export const SHELL_LAYOUT_PERSIST_NAME = 'harness.shell-layout.v1';
  */
 export function defaultShellLayout(): ShellLayoutState {
   return {
-    sidebarRight: {
+    right: {
       visibility: true,
       width: 320,
       height: 260,

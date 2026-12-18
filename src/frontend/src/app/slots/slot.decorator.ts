@@ -18,7 +18,7 @@ const MODEL_SLOT_CONTRIBUTIONS = new WeakMap<object, SlotContribution[]>();
 
 /**
  * @description Additional entry a page model contributes to a shell region.
- * @summary Same region vocabulary as `@slot()` (`right` maps to `shell.sidebarRight`); the
+ * @summary Same region vocabulary as `@slot()` (`right` maps to `shell.right`); the
  * fields mirror `SlotRegistration` so the registry receives the entry unchanged.
  */
 export interface SlotContribution {

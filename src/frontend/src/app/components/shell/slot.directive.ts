@@ -5,7 +5,7 @@
 import { Directive, ElementRef } from '@angular/core';
 
 /** Attribute selectors accepted as root shell region slots. */
-export const SHELL_SLOTS = ['top', 'main', 'bottom', 'footer', 'sidebarRight', 'absolute'] as const;
+export const SHELL_SLOTS = ['top', 'main', 'bottom', 'footer', 'right', 'absolute'] as const;
 
 /** Slot name accepted by the root shell. */
 export type ShellSlot = (typeof SHELL_SLOTS)[number];
@@ -18,7 +18,7 @@ export type ShellSlot = (typeof SHELL_SLOTS)[number];
  * @memberOf module:components/root-shell/slot
  */
 @Directive({
-  selector: '[top],[main],[bottom],[footer],[sidebarRight],[absolute]',
+  selector: '[top],[main],[bottom],[footer],[right],[absolute]',
   standalone: true,
 })
 export class ShellSlotDirective {

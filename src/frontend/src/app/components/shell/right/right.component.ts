@@ -1,5 +1,5 @@
 /**
- * @module components/root-shell/sidebar-right
+ * @module components/root-shell/right
  * @description Movable right sidebar of the root shell.
  */
 import { ChangeDetectionStrategy, Component, HostListener, computed, input, model, signal } from '@angular/core';
@@ -8,11 +8,11 @@ import { ShellRegionMenuComponent } from '../region-menu/region-menu.component';
 import { ShellResizeHandleComponent } from '../resize-handle/resize-handle.component';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition, ShellResizeEdge } from '../types';
 import { clampNumber } from '../types';
-import type { IShellSidebarRightTheme } from './theme';
-import { shellSidebarRightTheme } from './theme';
+import type { IShellRightTheme } from './theme';
+import { shellRightTheme } from './theme';
 
 /** Placement actually rendered, after visibility, narrow drawer and expand are resolved. */
-export type ShellSidebarRightPlacement = ShellDockPosition | 'expanded' | 'floating' | 'drawer' | 'hidden';
+export type ShellRightPlacement = ShellDockPosition | 'expanded' | 'floating' | 'drawer' | 'hidden';
 
 /** Resize edge per docked position (the inner edge, facing the center column). */
 const DOCK_EDGE: Readonly<Record<ShellDockPosition, ShellResizeEdge>> = {
@@ -37,19 +37,19 @@ const MOVE_STEP = 16;
  * and to the viewport. At narrow widths it is the shell drawer (`drawerOpen`).
  * Every state is a model so the shell and its parent react; the host is `display: contents`.
  *
- * @class ShellSidebarRightComponent
+ * @class ShellRightComponent
  */
 @Component({
-  selector: 'app-shell-sidebar-right',
+  selector: 'app-shell-right',
   standalone: true,
   imports: [DcfButtonComponent, DcfIconComponent, ShellRegionMenuComponent, ShellResizeHandleComponent],
-  templateUrl: './sidebar-right.component.html',
-  styleUrl: './sidebar-right.component.scss',
+  templateUrl: './right.component.html',
+  styleUrl: './right.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ShellSidebarRightComponent {
+export class ShellRightComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellSidebarRightTheme = shellSidebarRightTheme;
+  protected readonly theme: IShellRightTheme = shellRightTheme;
 
   /** Whether the region is open. */
   readonly visibility = model(true);
@@ -75,7 +75,7 @@ export class ShellSidebarRightComponent {
   /** Whether the narrow drawer is open. */
   readonly drawerOpen = input(false);
   /** Element id, referenced by the shell toggle `aria-controls`. */
-  readonly regionId = input('root-shell-sidebar-right');
+  readonly regionId = input('root-shell-right');
   /** Width bounds in pixels (the shell passes the max that keeps main's minWidth). */
   readonly minWidth = input(200);
   readonly maxWidth = input(640);
@@ -90,7 +90,7 @@ export class ShellSidebarRightComponent {
   readonly collapseLabel = input('Collapse');
 
   /** Placement actually rendered. */
-  readonly placement = computed<ShellSidebarRightPlacement>(() => {
+  readonly placement = computed<ShellRightPlacement>(() => {
     if (!this.available()) return 'hidden';
     if (this.narrow()) return this.drawerOpen() ? 'drawer' : 'hidden';
     if (!this.visibility()) return 'hidden';

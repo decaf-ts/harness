@@ -31,7 +31,7 @@ export const appConfig: ApplicationConfig = {
       for (const slot of SHELL_SLOTS) {
         const key = `shell.${slot}`;
         if (!registry.spec(key)) {
-          registry.declare(key, { kind: slot === 'sidebarRight' ? 'list' : 'single' }, 'app-root-shell');
+          registry.declare(key, { kind: slot === 'right' ? 'list' : 'single' }, 'app-root-shell');
         }
       }
       inject(PageSlotsService);

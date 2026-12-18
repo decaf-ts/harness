@@ -25,7 +25,7 @@ const SHELL_REGION_OF_SLOT: Readonly<Record<string, string | null>> = {
   main: null,
   bottom: 'bottom',
   footer: 'footer',
-  right: 'sidebarRight',
+  right: 'right',
   absolute: 'absolute',
 };
 

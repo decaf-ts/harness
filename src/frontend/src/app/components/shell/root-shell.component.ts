@@ -3,7 +3,7 @@
  * @description Application root shell of the harness client.
  * @summary Copied from for-angular `src/lib/components/structure/shell/shell.component.ts`
  * (re-sync by hand when the library shell changes) and extended with the harness extras:
- * the `top`, `bottom`, `footer`, movable `sidebarRight` and `absolute` regions, the persisted
+ * the `top`, `bottom`, `footer`, movable `right` and `absolute` regions, the persisted
  * layout store and the header toggles for the footer and right sidebar. The left sidebar is
  * the library `ngx-decaf-imenu`, the header the shell's `app-shell-header` (search and shell
  * toggles; theme and language controls live in the menu footer). The header is narrow-only by
@@ -45,7 +45,7 @@ import { ShellBottomComponent } from './bottom/bottom.component';
 import { ShellFooterComponent } from './footer/footer.component';
 import { ShellHeaderComponent } from './header/header.component';
 import { ShellMainComponent } from './main/main.component';
-import { ShellSidebarRightComponent } from './sidebar-right/sidebar-right.component';
+import { ShellRightComponent } from './right/right.component';
 import { ShellModel } from './ShellModel';
 import { ShellSlotDirective } from './slot.directive';
 import type { ShellSlot } from './slot.directive';
@@ -72,9 +72,9 @@ const PERSIST_DEBOUNCE_MS = 250;
  * name), from the repository when a `modelId` is present, or from class defaults — and maps 1:1
  * onto the hosted components' inputs.
  *
- * On top of the copy, the harness adds the `top`, `bottom`, `footer`, movable `sidebarRight`
+ * On top of the copy, the harness adds the `top`, `bottom`, `footer`, movable `right`
  * and `absolute` regions, projected from the caller (`[top]`, `[main]`/default, `[bottom]`,
- * `[footer]`, `[sidebarRight]`, `[absolute]`). Region state is re-exposed as shell models
+ * `[footer]`, `[right]`, `[absolute]`). Region state is re-exposed as shell models
  * (visibility, resizable, size, minWidth, right sidebar position, floating position, expanded)
  * bound two-way to the regions; the grid tracks are computed from those models and sidebar
  * widths are clamped so the center column keeps `max(mainMinWidth, bottomMinWidth)`. The layout
@@ -97,7 +97,7 @@ const PERSIST_DEBOUNCE_MS = 250;
  *   <section main>...</section>
  *   <div bottom>...</div>
  *   <div footer>...</div>
- *   <div sidebarRight>...</div>
+ *   <div right>...</div>
  *   <div absolute>...</div>
  * </app-root-shell>
  * ```
@@ -117,7 +117,7 @@ const PERSIST_DEBOUNCE_MS = 250;
     ShellFooterComponent,
     ShellHeaderComponent,
     ShellMainComponent,
-    ShellSidebarRightComponent,
+    ShellRightComponent,
     ShellTopComponent,
   ],
   templateUrl: './root-shell.component.html',
@@ -189,14 +189,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   private readonly initial: ShellLayoutState = normalizeShellLayout(this.layoutStore.getSnapshot());
 
   /** Right sidebar state. */
-  readonly sidebarRightVisibility = model(this.initial.sidebarRight.visibility);
-  readonly sidebarRightResizable = model(true);
-  readonly sidebarRightWidth = model(this.initial.sidebarRight.width);
-  readonly sidebarRightHeight = model(this.initial.sidebarRight.height);
-  readonly sidebarRightPosition = model<ShellRegionPosition>(this.initial.sidebarRight.position);
-  readonly sidebarRightLastDocked = model<ShellDockPosition>(this.initial.sidebarRight.lastDocked);
-  readonly sidebarRightFloatingPosition = model<ShellPoint>(this.initial.sidebarRight.floatingPosition);
-  readonly sidebarRightExpanded = model(this.initial.sidebarRight.expanded);
+  readonly rightVisibility = model(this.initial.right.visibility);
+  readonly rightResizable = model(true);
+  readonly rightWidth = model(this.initial.right.width);
+  readonly rightHeight = model(this.initial.right.height);
+  readonly rightPosition = model<ShellRegionPosition>(this.initial.right.position);
+  readonly rightLastDocked = model<ShellDockPosition>(this.initial.right.lastDocked);
+  readonly rightFloatingPosition = model<ShellPoint>(this.initial.right.floatingPosition);
+  readonly rightExpanded = model(this.initial.right.expanded);
   /** Center column state. */
   readonly topVisibility = model(this.initial.top.visibility);
   readonly mainVisibility = model(this.initial.main.visibility);
@@ -280,26 +280,26 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   }
 
   /** Whether the right sidebar is open (docked, floating or drawer). */
-  protected readonly sidebarRightOpen = computed(
+  protected readonly rightOpen = computed(
     () =>
       this.showInspector() &&
-      this.hasSlot('sidebarRight') &&
+      this.hasSlot('right') &&
       !this.minimal() &&
-      (this.narrow() ? this.mobileInspectorOpen() : this.sidebarRightVisibility()),
+      (this.narrow() ? this.mobileInspectorOpen() : this.rightVisibility()),
   );
   /** Whether the right sidebar is docked in the grid (not floating, not the drawer). */
-  private readonly sidebarRightDocked = computed(
-    () => this.sidebarRightOpen() && !this.narrow() && this.sidebarRightPosition() !== 'floating',
+  private readonly rightDocked = computed(
+    () => this.rightOpen() && !this.narrow() && this.rightPosition() !== 'floating',
   );
   /** Whether the expanded layout is active (center column hidden). */
-  protected readonly expanded = computed(() => this.sidebarRightDocked() && this.sidebarRightExpanded());
+  protected readonly expanded = computed(() => this.rightDocked() && this.rightExpanded());
   /** Whether the footer toggle is offered. */
   protected readonly footerToggleOn = computed(
     () => this.showDock() && this.hasSlot('footer') && !this.minimal() && !this.narrow(),
   );
   /** Whether the right-sidebar toggle is offered. */
-  protected readonly showSidebarRightToggle = computed(
-    () => this.showInspector() && this.hasSlot('sidebarRight') && !this.minimal(),
+  protected readonly showRightToggle = computed(
+    () => this.showInspector() && this.hasSlot('right') && !this.minimal(),
   );
   /** Whether the footer takes its track. */
   protected readonly footerOn = computed(
@@ -317,28 +317,28 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   );
   /** Rendered width of a left/right docked right sidebar. */
   private readonly dockColumn = computed(() => {
-    const position = this.sidebarRightPosition();
-    return this.sidebarRightDocked() && !this.expanded() && (position === 'left' || position === 'right')
-      ? this.sidebarRightWidth()
+    const position = this.rightPosition();
+    return this.rightDocked() && !this.expanded() && (position === 'left' || position === 'right')
+      ? this.rightWidth()
       : 0;
   });
 
   /** Width bound of the right sidebar that keeps the center column minimum. */
-  protected readonly maxSidebarRightWidth = computed(() =>
+  protected readonly maxRightWidth = computed(() =>
     Math.max(0, this.shellSize().width - this.centerMin()),
   );
   /** Height bound of the right sidebar docked top or bottom. */
-  protected readonly maxSidebarRightHeight = computed(() => Math.max(120, this.shellSize().height - 200));
+  protected readonly maxRightHeight = computed(() => Math.max(120, this.shellSize().height - 200));
   /** Height bound of the footer. */
   protected readonly maxFooterHeight = computed(() => Math.max(28, Math.floor(this.shellSize().height / 2)));
 
   /** Grid track custom properties bound on the shell root. */
   protected readonly gridVars = computed<Record<string, string>>(() => {
     const px = (value: number) => `${Math.max(0, Math.round(value))}px`;
-    const position = this.sidebarRightPosition();
-    const docked = this.sidebarRightDocked() && !this.expanded();
-    const column = Math.min(this.dockColumn(), this.maxSidebarRightWidth());
-    const row = Math.min(this.sidebarRightHeight(), this.maxSidebarRightHeight());
+    const position = this.rightPosition();
+    const docked = this.rightDocked() && !this.expanded();
+    const column = Math.min(this.dockColumn(), this.maxRightWidth());
+    const row = Math.min(this.rightHeight(), this.maxRightHeight());
     return {
       '--rs-dock-left': px(position === 'left' ? column : 0),
       '--rs-dock-right': px(position === 'right' ? column : 0),
@@ -350,22 +350,22 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   });
 
   /** Id of the right sidebar, referenced by the header toggle `aria-controls`. */
-  protected readonly sidebarRightId = computed(() => `${this.uid()}-sidebar-right`);
+  protected readonly rightId = computed(() => `${this.uid()}-right`);
   /** Id of the footer, referenced by the footer toggle `aria-controls`. */
   protected readonly footerId = computed(() => `${this.uid()}-footer`);
   /** `aria-expanded` of the header toggle. */
-  protected readonly toggleExpanded = computed(() => this.sidebarRightOpen());
+  protected readonly toggleExpanded = computed(() => this.rightOpen());
 
   /** Snapshot of the persisted layout, derived from the models. */
   private readonly layoutSnapshot = computed<ShellLayoutState>(() => ({
-    sidebarRight: {
-      visibility: this.sidebarRightVisibility(),
-      width: this.sidebarRightWidth(),
-      height: this.sidebarRightHeight(),
-      position: this.sidebarRightPosition(),
-      lastDocked: this.sidebarRightLastDocked(),
-      floatingPosition: this.sidebarRightFloatingPosition(),
-      expanded: this.sidebarRightExpanded(),
+    right: {
+      visibility: this.rightVisibility(),
+      width: this.rightWidth(),
+      height: this.rightHeight(),
+      position: this.rightPosition(),
+      lastDocked: this.rightLastDocked(),
+      floatingPosition: this.rightFloatingPosition(),
+      expanded: this.rightExpanded(),
     },
     top: { visibility: this.topVisibility() },
     main: { visibility: this.mainVisibility(), minWidth: this.mainMinWidth() },
@@ -486,15 +486,15 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /**
    * @description Opens or closes the right sidebar from the header toggle.
-   * @summary At 768px and below it toggles the drawer; above it toggles `sidebarRightVisibility`.
+   * @summary At 768px and below it toggles the drawer; above it toggles `rightVisibility`.
    * @returns {void}
    */
-  protected handleToggleSidebarRight(): void {
+  protected handleToggleRight(): void {
     if (this.narrow()) {
       this.toggleMobileInspector();
       return;
     }
-    this.sidebarRightVisibility.update((visible) => !visible);
+    this.rightVisibility.update((visible) => !visible);
   }
 
   /**
@@ -508,8 +508,8 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     if (event.code !== 'BracketRight' && event.key !== ']' && event.key !== '}') return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    if (!this.sidebarRightDocked()) return;
+    if (!this.rightDocked()) return;
     event.preventDefault();
-    this.sidebarRightExpanded.update((expanded) => !expanded);
+    this.rightExpanded.update((expanded) => !expanded);
   }
 }

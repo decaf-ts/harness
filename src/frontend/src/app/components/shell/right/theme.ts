@@ -1,5 +1,5 @@
 /**
- * @module components/root-shell/sidebar-right/theme
+ * @module components/root-shell/right/theme
  * @description Theme of the shell right sidebar (movable panel).
  */
 import type { ShellDockPosition } from '../types';
@@ -22,10 +22,10 @@ import type { ShellDockPosition } from '../types';
  * @property {string} spacer - Pushes the bar actions to the end.
  * @property {string} expand - Expand/collapse button.
  * @property {string} body - Projected content area.
- * @interface IShellSidebarRightTheme
- * @memberOf module:components/root-shell/sidebar-right/theme
+ * @interface IShellRightTheme
+ * @memberOf module:components/root-shell/right/theme
  */
-export interface IShellSidebarRightTheme {
+export interface IShellRightTheme {
   readonly dock: Readonly<Record<ShellDockPosition, string>>;
   readonly expanded: string;
   readonly floating: string;
@@ -47,11 +47,11 @@ const iconButton = `inline-flex size-8 cursor-pointer items-center justify-cente
 
 /**
  * @description Theme of the shell right sidebar.
- * @const shellSidebarRightTheme
- * @type {IShellSidebarRightTheme}
- * @memberOf module:components/root-shell/sidebar-right/theme
+ * @const shellRightTheme
+ * @type {IShellRightTheme}
+ * @memberOf module:components/root-shell/right/theme
  */
-export const shellSidebarRightTheme = {
+export const shellRightTheme = {
   dock: {
     right: `relative ${skin} border-l [grid-column:3] [grid-row:1/-1]`,
     left: `relative ${skin} border-r [grid-column:1] [grid-row:1/-1]`,
@@ -69,4 +69,4 @@ export const shellSidebarRightTheme = {
   spacer: 'flex-1',
   expand: iconButton,
   body: 'min-h-0 flex-1 overflow-auto',
-} as const satisfies IShellSidebarRightTheme;
+} as const satisfies IShellRightTheme;

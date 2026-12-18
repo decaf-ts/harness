@@ -1,7 +1,7 @@
 <aside
   [id]="regionId()"
   [class]="regionClass()"
-  data-testid="root-shell-sidebar-right"
+  data-testid="root-shell-right"
   [attr.data-position]="position()"
   [attr.data-visibility]="placement() === 'hidden' ? 'hidden' : 'visible'"
   [attr.aria-label]="label()"
@@ -12,7 +12,7 @@
 >
   <div
     [class]="placement() === 'floating' ? theme.barFloating : theme.bar"
-    data-testid="root-shell-sidebar-right-bar"
+    data-testid="root-shell-right-bar"
     (pointerdown)="handleBarPointerDown($event)"
     (pointermove)="handleBarPointerMove($event)"
     (pointerup)="handleBarPointerUp($event)"
@@ -25,7 +25,7 @@
         [class]="theme.grip"
         [attr.aria-label]="moveLabel()"
         aria-roledescription="draggable"
-        data-testid="root-shell-sidebar-right-grip"
+        data-testid="root-shell-right-grip"
         (keydown)="handleGripKeydown($event)"
       >
         <ngx-decaf-icon name="grip-horizontal" size="small" aria-hidden="true" />
@@ -45,7 +45,7 @@
         [unstyled]="true"
         [className]="theme.expand"
         [aria-label]="expanded() ? collapseLabel() : expandLabel()"
-        data-testid="root-shell-sidebar-right-expand"
+        data-testid="root-shell-right-expand"
         (clickEvent)="handleToggleExpand()"
       >
         <ngx-decaf-icon [name]="expanded() ? 'arrows-diagonal-minimize-2' : 'arrows-diagonal'" size="small" aria-hidden="true" />

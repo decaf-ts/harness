@@ -18,7 +18,7 @@ import { rootShellTheme } from './theme';
       <p data-testid="p-default">default</p>
       <div bottom data-testid="p-bottom">composer</div>
       <div footer data-testid="p-footer">footer</div>
-      <div sidebarRight data-testid="p-right">right</div>
+      <div right data-testid="p-right">right</div>
       <div absolute data-testid="p-absolute">overlay</div>
     </app-root-shell>
   `,
@@ -58,39 +58,39 @@ describe('RootShellComponent', () => {
     expect(inRegion('p-default', 'root-shell-main')).toBe(true);
     expect(inRegion('p-bottom', 'root-shell-bottom')).toBe(true);
     expect(inRegion('p-footer', 'root-shell-footer')).toBe(true);
-    expect(inRegion('p-right', 'root-shell-sidebar-right')).toBe(true);
+    expect(inRegion('p-right', 'root-shell-right')).toBe(true);
     expect(inRegion('p-absolute', 'root-shell-absolute')).toBe(true);
     for (const token of rootShellTheme.root.split(' ')) expect(grid(el).classList.contains(token), token).toBe(true);
   });
 
-  it('opens and closes sidebarRight with the header toggle; no close button inside it', () => {
+  it('opens and closes right with the header toggle; no close button inside it', () => {
     const { fixture, el, shell } = create();
-    expect(q(el, 'root-shell-header')!.contains(q(el, 'root-shell-sidebar-right-toggle'))).toBe(true);
-    expect(q(el, 'root-shell-sidebar-right-close')).toBeNull();
-    const toggle = btn(el, 'root-shell-sidebar-right-toggle');
-    expect(toggle.getAttribute('aria-controls')).toBe(q(el, 'root-shell-sidebar-right')!.id);
+    expect(q(el, 'root-shell-header')!.contains(q(el, 'root-shell-right-toggle'))).toBe(true);
+    expect(q(el, 'root-shell-right-close')).toBeNull();
+    const toggle = btn(el, 'root-shell-right-toggle');
+    expect(toggle.getAttribute('aria-controls')).toBe(q(el, 'root-shell-right')!.id);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     toggle.click();
     fixture.detectChanges();
-    expect(shell.sidebarRightVisibility()).toBe(false);
-    expect(root(el).dataset['sidebarRight']).toBe('closed');
+    expect(shell.rightVisibility()).toBe(false);
+    expect(root(el).dataset['right']).toBe('closed');
     expect(grid(el).style.getPropertyValue('--rs-dock-right')).toBe('0px');
-    expect(btn(el, 'root-shell-sidebar-right-toggle').getAttribute('aria-expanded')).toBe('false');
-    btn(el, 'root-shell-sidebar-right-toggle').click();
+    expect(btn(el, 'root-shell-right-toggle').getAttribute('aria-expanded')).toBe('false');
+    btn(el, 'root-shell-right-toggle').click();
     fixture.detectChanges();
-    expect(root(el).dataset['sidebarRight']).toBe('open');
+    expect(root(el).dataset['right']).toBe('open');
   });
 
   it('expand hides the center column and collapse restores it', () => {
     const { fixture, el, shell } = create();
     shell.footerVisibility.set(true);
-    btn(el, 'root-shell-sidebar-right-expand').click();
+    btn(el, 'root-shell-right-expand').click();
     fixture.detectChanges();
-    expect(shell.sidebarRightExpanded()).toBe(true);
-    expect(root(el).dataset['sidebarRightExpanded']).toBe('true');
+    expect(shell.rightExpanded()).toBe(true);
+    expect(root(el).dataset['rightExpanded']).toBe('true');
     for (const id of CENTER) expect(q(el, id)!.dataset['visibility'], id).toBe('hidden');
     expect(root(el).dataset['sidebarLeft']).toBe('open');
-    btn(el, 'root-shell-sidebar-right-expand').click();
+    btn(el, 'root-shell-right-expand').click();
     fixture.detectChanges();
     for (const id of CENTER) expect(q(el, id)!.dataset['visibility'], id).toBe('visible');
   });
@@ -106,10 +106,10 @@ describe('RootShellComponent', () => {
     try {
       press(input);
       fixture.detectChanges();
-      expect(root(el).dataset['sidebarRightExpanded']).toBe('false');
+      expect(root(el).dataset['rightExpanded']).toBe('false');
       press(document.body);
       fixture.detectChanges();
-      expect(root(el).dataset['sidebarRightExpanded']).toBe('true');
+      expect(root(el).dataset['rightExpanded']).toBe('true');
     } finally {
       input.remove();
     }
@@ -130,17 +130,17 @@ describe('RootShellComponent', () => {
     expect(document.documentElement.classList.contains('dcf-palette-dark')).toBe(initial);
   });
 
-  it('re-docks sidebarRight through its position model', () => {
+  it('re-docks right through its position model', () => {
     const { fixture, el, shell } = create();
-    const width = `${shell.sidebarRightWidth()}px`;
-    shell.sidebarRightPosition.set('left');
+    const width = `${shell.rightWidth()}px`;
+    shell.rightPosition.set('left');
     fixture.detectChanges();
     expect(grid(el).style.getPropertyValue('--rs-dock-left')).toBe(width);
     expect(root(el).style.getPropertyValue('--rs-dock-right')).toBe('0px');
-    shell.sidebarRightPosition.set('bottom');
+    shell.rightPosition.set('bottom');
     fixture.detectChanges();
-    expect(grid(el).style.getPropertyValue('--rs-dock-bottom')).toBe(`${shell.sidebarRightHeight()}px`);
-    expect(q(el, 'root-shell-sidebar-right')!.dataset['position']).toBe('bottom');
+    expect(grid(el).style.getPropertyValue('--rs-dock-bottom')).toBe(`${shell.rightHeight()}px`);
+    expect(q(el, 'root-shell-right')!.dataset['position']).toBe('bottom');
   });
 
   it('keeps the center minWidth track', () => {
@@ -200,7 +200,7 @@ describe('RootShellComponent', () => {
 
   it('rehydrates the persisted layout', () => {
     const stored = defaultShellLayout();
-    stored.sidebarRight.position = 'top';
+    stored.right.position = 'top';
     stored.footer.visibility = true;
     stored.sidebarLeft.fixed = false;
     stored.sidebarLeft.collapsed = true;
@@ -208,7 +208,7 @@ describe('RootShellComponent', () => {
     const { shell } = create();
     expect(shell.sidebarLeftFixed()).toBe(false);
     expect(shell.sidebarLeftCollapsed()).toBe(true);
-    expect(shell.sidebarRightPosition()).toBe('top');
+    expect(shell.rightPosition()).toBe('top');
     expect(shell.footerVisibility()).toBe(true);
   });
 

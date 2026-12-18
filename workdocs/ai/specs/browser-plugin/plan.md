@@ -78,7 +78,7 @@ them — mirroring dsh's pure-rules split (`screencast-core.ts`,
 **The path (viewer side)**
 
 5. browser panel (`plugins/browser/src/ui` → mounted in the frontend
-   `shell.sidebarRight` slot) opens the viewer stream
+   `shell.right` slot) opens the viewer stream
 6. `BrowserController` (`src/backend/http/`, new) — `@Sse` stream per
    `<sessionId>:<viewId>`: state/tabs/frames/control events; input and
    commands return over REST POST routes
@@ -95,7 +95,7 @@ sequenceDiagram
     participant T as browser_* tools
     participant R as BrowserRuntimeService
     participant C as Chromium (per session)
-    participant V as Browser panel (shell.sidebarRight)
+    participant V as Browser panel (shell.right)
     participant K as BrowserController (SSE + REST)
     M->>T: 1. browser_goto url
     T->>R: 2. manager(sessionId)
@@ -120,7 +120,7 @@ like dsh).
 | --- | --- |
 | domain | "browser capability" does not exist yet; `browserUse` becomes an exclusively-claimed capability id (one provider) — nothing branches on it today |
 | stored data | nothing to migrate; `BrowserSettings` model is new; `browserContext` is additive metadata on tool-result events |
-| readers | settings menu gains a "Browser" entry (`plugin-settings.registry.ts`); `shell.sidebarRight` may render the browser panel entry beside page-contributed parts |
+| readers | settings menu gains a "Browser" entry (`plugin-settings.registry.ts`); `shell.right` may render the browser panel entry beside page-contributed parts |
 | `PARITY.md` | new §4.1 subsection (see Parity impact) |
 
 ## Surface
@@ -142,7 +142,7 @@ the harness tool registry when `enabled` and the `browserUse` slot is free.
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
 | New dependency: `puppeteer-core` + `@puppeteer/browsers` | imported only under `plugins/browser/src/backend/**` (module boundaries table); pinned managed Chrome build `151.0.7922.71` with `.skt-installed` marker | playwright (different API + bigger dep); hand-rolled CDP launch management (re-implementing what puppeteer maintains) |
-| `shell.sidebarRight` slot declared kind `list` (today `single`, `app.config.ts:33`) | `registry.declare("shell.sidebarRight", { kind: "list" }, "app-root-shell")` — page parts and the browser panel coexist as ordered entries; the browser panel registers with `id: "browser.panel"`, `order: 100`, collapsed by default | dedicated `/browser` route (hard-wires the panel to a page — against the owner's scope); a second `single` registration (shadows/hides the page inspector instead of coexisting) |
+| `shell.right` slot declared kind `list` (today `single`, `app.config.ts:33`) | `registry.declare("shell.right", { kind: "list" }, "app-root-shell")` — page parts and the browser panel coexist as ordered entries; the browser panel registers with `id: "browser.panel"`, `order: 100`, collapsed by default | dedicated `/browser` route (hard-wires the panel to a page — against the owner's scope); a second `single` registration (shadows/hides the page inspector instead of coexisting) |
 | Frame transport: SSE `event: frame` carrying base64 JPEG (server-paced, no client ack) | `data: {"t":"frame","seq":N,"w":W,"h":H,"jpeg":"<base64>"}`; drop-oldest above 64 pending frames | raw WebSocket + `ws` dep (faithful binary protocol, but a new server-level dependency and an upgrade path outside Nest; revisit only if SSE overhead measurably hurts) |
 | `browserContext` observation metadata on tool-result session events | `meta.browserContext = {version:1, observation?, imageRuntimeId?, imageDomId?, imageTabId?, accessFailure?}` — consumed by `browser_recall` and the frontend | a separate persistence table (splits the evidence trail from the tool results it annotates) |
 
@@ -317,7 +317,7 @@ The user sees and drives the conversation's browser from the right panel.
 32. WHEN the panel is dragged/resized THEN the cast SHALL pause (no frames
     of intermediate sizes) and resume at the settled size, one resize at a
     time (dsh `screencast.ts:308-334`, `457-479`).
-33. WHEN the panel mounts THEN it SHALL render in the `shell.sidebarRight`
+33. WHEN the panel mounts THEN it SHALL render in the `shell.right`
     region as slot entry `browser.panel` beside page-contributed entries,
     collapsible, available on every page (owner scope: slot, not page).
 34. WHEN the page runs headless THEN the server SHALL fit the OS window to
@@ -409,7 +409,7 @@ The user sees and drives the conversation's browser from the right panel.
 | B5 | The 16 operations + page tools | `src/backend/browser/operations/*`, `page-tools.ts` + extraction guide, output limiter, tool registration + schemas (`ctx.tools.register`), approval wiring via the harness tool settings approvalHandler (terminal pattern), access guard, staleness check, prompt section | tests: schemas, limiter, guard, one integration test per operation against a fake CDP |
 | B6 | Memory/evidence/recall | `browser_recall` tool + facts validator + bundles over the session event log (SessionLogService query), state-change notice, context preparation **within what the harness session API supports** | assumption A3 — verify surface/projection APIs first; simplified fallback documented in Differences |
 | B7 | Screencast registry + controller | `src/backend/services/screencast/` (registry shared/owned modes, pacer, motion, permissions store + page script, auth/dialog/select handling, inspect runtime), `src/backend/http/BrowserController.ts` (SSE + command routes) | pure-rule tests + registry tests with fake CDP/socket |
-| B8 | Frontend panel | `plugins/browser/src/ui/` (decorated `BrowserSettings` model, pure helpers: frame codec, input mapping, reconnect plan, client URL policy), `BrowserPanelComponent` + overlays + theme.ts; frontend wiring: static import, `shell.sidebarRight` list declaration + boot registration, settings entry in `plugin-settings.registry.ts`, i18n `assets/i18n` en | Angular specs beside source; visual verification against the running app |
+| B8 | Frontend panel | `plugins/browser/src/ui/` (decorated `BrowserSettings` model, pure helpers: frame codec, input mapping, reconnect plan, client URL policy), `BrowserPanelComponent` + overlays + theme.ts; frontend wiring: static import, `shell.right` list declaration + boot registration, settings entry in `plugin-settings.registry.ts`, i18n `assets/i18n` en | Angular specs beside source; visual verification against the running app |
 | B9 | Permissions modal + inspect chip + parity gates | permissions modal component, inspect chip into the workspace composer, `PARITY.md` §4.1 subsection, plugin README/AGENTS.md finalization, `npm run parity:*` extension if the gate framework covers new plugins | end-to-end manual checklist ported from dsh `VALIDATE-SKT-BROWSER.txt` |
 
 ## Test strategy
@@ -441,7 +441,7 @@ web-sidebar screencast/client → plugin sub-packages), what was dropped
 (Tauri native view; iframe backend; Cordis browserUse fiber registry →
 harness capability claim; surface-rewrite context policy reduced — see
 Differences), what was added (SSE/REST transport, slot wiring via
-`shell.sidebarRight`), and the maintenance rule pointing at this spec's
+`shell.right`), and the maintenance rule pointing at this spec's
 analysis for the dsh file map. Upstream `upstream/deepseek` has **no** browser
 plugin — the port source is the dsh tree only; `upstream/deepseek` stays
 untouched (reference-only rule).
@@ -481,7 +481,7 @@ an existing reference design, it does not originate one.
 | A2: settings persistence | persisted `BrowserSettings` model + controller (files-plugin pattern), not a JSON file under a home dir | the harness persists plugin settings through models (`FilesSettingsService`); keeps one storage convention | n |
 | A3: context-policy depth | B6 ports recall/evidence over the event log; the dsh surface-rewrite policy (`prepareBrowserContext` replace ops) is ported only to the extent the harness session/projection API supports | the harness owns compaction/projections; duplicating dsh's surface rewrites could fight it | n |
 | A4: approval integration | reuse the harness tool-settings `approvalHandler` (terminal plugin pattern) instead of per-tool approval requests | one approval pipeline already exists; `approvalMode` maps onto it | n |
-| A5: frontend registration | boot-time service registers the panel into `shell.sidebarRight` (list entry) rather than a page-model slot, since the panel must exist on every page | page-model slots are per-route; dsh's browser is global | n |
+| A5: frontend registration | boot-time service registers the panel into `shell.right` (list entry) rather than a page-model slot, since the panel must exist on every page | page-model slots are per-route; dsh's browser is global | n |
 | A6: SSE frame pacing | server-paced (ack Chrome on send after the 100 ms pace; client ack dropped) with drop-oldest at 64 pending | keeps zero new dependencies; dsh's client-ack backpressure is recovered as the pending cap | n |
 
 **Open questions:** none blocking — A1–A6 are assumptions with defaults the

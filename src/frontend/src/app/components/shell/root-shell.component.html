@@ -85,9 +85,9 @@
     [attr.id]="contentId"
     class="contents"
     data-testid="root-shell"
-    [attr.data-sidebar-right]="sidebarRightOpen() ? 'open' : 'closed'"
-    [attr.data-sidebar-right-position]="sidebarRightPosition()"
-    [attr.data-sidebar-right-expanded]="expanded() ? 'true' : 'false'"
+    [attr.data-right]="rightOpen() ? 'open' : 'closed'"
+    [attr.data-right-position]="rightPosition()"
+    [attr.data-right-expanded]="expanded() ? 'true' : 'false'"
     [attr.data-footer]="footerOn() ? 'open' : 'closed'"
     [attr.data-drawer]="mobileInspectorOpen() ? 'open' : 'closed'"
   >
@@ -104,15 +104,15 @@
           [showSearch]="shellModel().header.showSearch"
           [searchBreakpoint]="shellModel().header.searchBreakpoint"
           [showFooterToggle]="footerToggleOn()"
-          [showRightToggle]="showSidebarRightToggle()"
+          [showRightToggle]="showRightToggle()"
           [footerToggleLabel]="footerToggleLabel()"
           [rightToggleLabel]="inspectorLabel()"
           [footerControls]="footerId()"
-          [rightControls]="sidebarRightId()"
+          [rightControls]="rightId()"
           [footerPressed]="footerVisibility()"
           [rightExpanded]="toggleExpanded()"
           (footerToggleEvent)="handleToggleFooter()"
-          (rightToggleEvent)="handleToggleSidebarRight()"
+          (rightToggleEvent)="handleToggleRight()"
         ></app-shell-header>
       }
 
@@ -144,33 +144,33 @@
         ><ng-content select="[footer]"></ng-content></app-shell-footer>
       }
 
-      @if (hasSlot('sidebarRight') && !minimal()) {
-        <app-shell-sidebar-right
-          [regionId]="sidebarRightId()"
+      @if (hasSlot('right') && !minimal()) {
+        <app-shell-right
+          [regionId]="rightId()"
           [available]="showInspector()"
           [narrow]="narrow()"
           [drawerOpen]="mobileInspectorOpen()"
           [label]="inspectorLabel()"
-          [maxWidth]="maxSidebarRightWidth()"
-          [maxHeight]="maxSidebarRightHeight()"
+          [maxWidth]="maxRightWidth()"
+          [maxHeight]="maxRightHeight()"
           [expandLabel]="expandLabel()"
           [collapseLabel]="collapseLabel()"
-          [(visibility)]="sidebarRightVisibility"
-          [(resizable)]="sidebarRightResizable"
-          [(width)]="sidebarRightWidth"
-          [(height)]="sidebarRightHeight"
-          [(position)]="sidebarRightPosition"
-          [(lastDocked)]="sidebarRightLastDocked"
-          [(floatingPosition)]="sidebarRightFloatingPosition"
-          [(expanded)]="sidebarRightExpanded"
-        ><ng-content select="[sidebarRight]"></ng-content></app-shell-sidebar-right>
+          [(visibility)]="rightVisibility"
+          [(resizable)]="rightResizable"
+          [(width)]="rightWidth"
+          [(height)]="rightHeight"
+          [(position)]="rightPosition"
+          [(lastDocked)]="rightLastDocked"
+          [(floatingPosition)]="rightFloatingPosition"
+          [(expanded)]="rightExpanded"
+        ><ng-content select="[right]"></ng-content></app-shell-right>
       }
 
       @if (hasSlot('absolute') && !minimal()) {
         <app-shell-absolute [(visibility)]="absoluteVisibility"><ng-content select="[absolute]"></ng-content></app-shell-absolute>
       }
 
-      @if (narrow() && showSidebarRightToggle() && mobileInspectorOpen()) {
+      @if (narrow() && showRightToggle() && mobileInspectorOpen()) {
         <div
           [class]="shellTheme.backdrop"
           data-testid="root-shell-backdrop"

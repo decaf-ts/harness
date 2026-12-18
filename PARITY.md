@@ -287,7 +287,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
 - Viewer transport: SSE stream + REST command routes replace dsh's WebSocket
   `/sidebar/ws/browser` (server-paced base64 frames, client ack dropped).
 - Frontend wiring: static plugin-UI import registers `BrowserPanelComponent` as list entry
-  `browser.panel` (`order: 100`) in `shell.sidebarRight`; `plugin-settings.registry.ts` adds the
+  `browser.panel` (`order: 100`) in `shell.right`; `plugin-settings.registry.ts` adds the
   Browser settings entry; `browser.*` i18n keys live in `src/frontend/src/assets/i18n/en.json`.
 - Dropped: Tauri native child-webview backend, sandboxed iframe backend, Cordis `browserUse`
   fiber registry (harness capability claim), runtime hot-enable of an open viewer.

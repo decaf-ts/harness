@@ -3,14 +3,14 @@
  * @description Browser plugin UI contribution descriptor.
  * @summary Statically imports the browser plugin UI entry (so the panel and its `@Dynamic`
  * metadata are part of the client bundle) and declares `BrowserPanelComponent` as the
- * `browser.panel` entry of the `shell.sidebarRight` list slot. The page model contributes it
+ * `browser.panel` entry of the `shell.right` list slot. The page model contributes it
  * to the right shell region through `@slotContribution()` so the panel mounts only with that page.
  */
 import type { SlotContribution } from '../slots/slot.decorator';
 import { BrowserPanelComponent } from '@decaf-ts/harness-browser/ui';
 
 /**
- * @description Contribution of the browser panel to the page right region (`shell.sidebarRight`).
+ * @description Contribution of the browser panel to the page right region (`shell.right`).
  * @type {SlotContribution}
  */
 export const browserPanelContribution: SlotContribution = {
