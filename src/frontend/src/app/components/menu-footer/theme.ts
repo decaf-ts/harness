@@ -2,7 +2,7 @@
  * @module app/components/shell-menu-footer/theme
  * @description Tailwind class slots and theme options of the shell menu footer tools.
  */
-import type { ThemeMode } from '../../services/theme-mode.service';
+import type { ThemeMode } from "../../services/theme-mode.service";
 
 /**
  * @description One option of the three-way theme control.
@@ -24,11 +24,16 @@ export interface ShellMenuFooterThemeOption {
  * @type {readonly ShellMenuFooterThemeOption[]}
  * @memberOf module:app/components/shell-menu-footer/theme
  */
-export const SHELL_MENU_FOOTER_THEME_OPTIONS: readonly ShellMenuFooterThemeOption[] = [
-  { mode: 'light', labelKey: 'shell.menuFooter.themeLight', icon: 'sun' },
-  { mode: 'dark', labelKey: 'shell.menuFooter.themeDark', icon: 'moon' },
-  { mode: 'system', labelKey: 'shell.menuFooter.themeSystem', icon: 'device-desktop' },
-];
+export const SHELL_MENU_FOOTER_THEME_OPTIONS: readonly ShellMenuFooterThemeOption[] =
+  [
+    { mode: "light", labelKey: "shell.menuFooter.themeLight", icon: "sun" },
+    { mode: "dark", labelKey: "shell.menuFooter.themeDark", icon: "moon" },
+    {
+      mode: "system",
+      labelKey: "shell.menuFooter.themeSystem",
+      icon: "device-desktop",
+    },
+  ];
 
 /**
  * @description Tailwind class slots of the shell menu footer tools.
@@ -69,23 +74,23 @@ export interface IShellMenuFooterTheme {
  * @memberOf module:app/components/shell-menu-footer/theme
  */
 export const shellMenuFooterTheme = {
-  bar: 'flex flex-col gap-1 px-3 pb-1 text-sm text-gray-600 dark:text-gray-300',
-  barCollapsed: 'flex flex-col items-center gap-1 px-2 pb-1 text-sm text-gray-600 dark:text-gray-300',
-  themeGroup:
-    'flex w-full items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-white/[0.03]',
-  themeGroupCollapsed: 'flex flex-col items-center gap-1',
+  bar: "flex flex-col gap-1 px-3 pb-1 text-sm text-gray-600 dark:text-gray-300",
+  barCollapsed:
+    "flex flex-col items-center gap-1 px-2 pb-1 text-sm text-gray-600 dark:text-gray-300",
+  themeGroup: "flex ",
+  themeGroupCollapsed: "flex flex-col items-center gap-1",
   themeOption:
-    'dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md p-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md p-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
   themeOptionActive:
-    'dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md bg-primary-50 p-1.5 text-xs font-semibold text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400',
+    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md bg-primary-50 p-1.5 text-xs font-semibold text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400",
   themeOptionCollapsed:
-    'dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
   themeOptionActiveCollapsed:
-    'dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary-50 text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400',
-  language: 'w-full',
-  languageCollapsed: 'flex justify-center',
+    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary-50 text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400",
+  language: "w-full",
+  languageCollapsed: "flex justify-center",
   action:
-    'dcf-touch-target flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    "dcf-touch-target flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
   actionCollapsed:
-    'dcf-touch-target flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    "dcf-touch-target flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
 } as const satisfies IShellMenuFooterTheme;

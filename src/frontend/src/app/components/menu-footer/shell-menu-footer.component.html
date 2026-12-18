@@ -22,7 +22,11 @@
           [attr.data-testid]="'shell-menu-footer-theme-' + option.mode"
           (clickEvent)="handleThemeMode(option.mode)"
         >
-          <ngx-decaf-icon [name]="option.icon" size="small" aria-hidden="true" />
+          <ngx-decaf-icon
+            [name]="option.icon"
+            size="small"
+            aria-hidden="true"
+          />
         </ngx-decaf-button>
       }
     </div>
@@ -47,7 +51,7 @@
     >
       <ngx-decaf-icon name="settings" size="small" aria-hidden="true" />
       @if (!collapsed()) {
-        <span>{{ 'shell.menuFooter.settings' | translate }}</span>
+        <span>{{ "shell.menuFooter.settings" | translate }}</span>
       }
     </ngx-decaf-button>
   }
@@ -62,7 +66,7 @@
     >
       <ngx-decaf-icon name="logout" size="small" aria-hidden="true" />
       @if (!collapsed()) {
-        <span>{{ 'shell.menuFooter.logout' | translate }}</span>
+        <span>{{ "shell.menuFooter.logout" | translate }}</span>
       }
     </ngx-decaf-button>
   }
