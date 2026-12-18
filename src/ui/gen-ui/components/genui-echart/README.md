@@ -25,22 +25,22 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 <ngx-decaf-genui-echart [node]="node" [state]="state ?? null" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode` narrowed to `GenuiEChart` (`title`, `height`, `preset`, `data`, `series`, `links`, `option`). |
-| `state` | `null` | Input `GenuiBlockState | null`; re-read so computed data values stay reactive. |
-| `title` | Computed | Node `title`; renders the `figcaption` and the host `aria-label` (fallback `chart`). |
-| `height` | Computed | Node `height` in pixels; drives `[style.height.px]` on the chart host. The stylesheet keeps a `min-height` floor. |
-| `host` | - | Public `viewChild` of the chart host element (`div#host`), where the canvas mounts. |
-| `failed` | `false` | Public signal; `true` after a loader or option failure renders the localized paragraph. |
-| `failureText` | Localized | `chart.failed` text. |
-| `ngOnInit` / `ngOnDestroy` | - | Observes theme attribute mutations; disconnects the observer and disposes the instance. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `uid` | `dcf-genui-echart-<generated>` | `IDecafComponent` instance id. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the chart host. |
+| Member                     | Default                        | Contract                                                                                                          |
+| -------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `node`                     | required                       | Input `GenuiNode` narrowed to `GenuiEChart` (`title`, `height`, `preset`, `data`, `series`, `links`, `option`).   |
+| `state`                    | `null`                         | Input `GenuiBlockState                                                                                            | null`; re-read so computed data values stay reactive. |
+| `title`                    | Computed                       | Node `title`; renders the `figcaption` and the host `aria-label` (fallback `chart`).                              |
+| `height`                   | Computed                       | Node `height` in pixels; drives `[style.height.px]` on the chart host. The stylesheet keeps a `min-height` floor. |
+| `host`                     | -                              | Public `viewChild` of the chart host element (`div#host`), where the canvas mounts.                               |
+| `failed`                   | `false`                        | Public signal; `true` after a loader or option failure renders the localized paragraph.                           |
+| `failureText`              | Localized                      | `chart.failed` text.                                                                                              |
+| `ngOnInit` / `ngOnDestroy` | -                              | Observes theme attribute mutations; disconnects the observer and disposes the instance.                           |
+| `className`                | `''`                           | Caller classes appended to the root slot.                                                                         |
+| `uid`                      | `dcf-genui-echart-<generated>` | `IDecafComponent` instance id.                                                                                    |
+| `locale`                   | `''`                           | Shared `IDecafComponent` locale model.                                                                            |
+| `refreshing`               | `false`                        | Shared `IDecafComponent` refresh model.                                                                           |
+| `enableDarkMode`           | `true`                         | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                 |
+| `elementClass`             | Computed                       | Root slot plus caller classes, bound on the chart host.                                                           |
 
 ## Lazy engine load and the charts option layer
 
@@ -74,13 +74,13 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 `resolveEChartThemeColors` resolves three channels by reading the host computed style
 through token chains that end in the `--dcf-color-*` vocabulary:
 
-| Channel | Chain |
-| --- | --- |
-| primary | `--dsl-g-font` → `--dsw-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9` |
-| secondary | `--dsl-g-font-meta` → `--dsl-g-font-data` → `--dsw-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
-| border | `--dsl-g-border-strong` → `--dsl-g-border` → `--decaf-border-color` → `--dcf-color-gray-3` |
+| Channel   | Chain                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| primary   | `--dcfh-g-font` → `--dcfh-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9`                                |
+| secondary | `--dcfh-g-font-meta` → `--dcfh-g-font-data` → `--dcfh-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
+| border    | `--dcfh-g-border-strong` → `--dcfh-g-border` → `--decaf-border-color` → `--dcf-color-gray-3`                                |
 
-Host tokens come first, so a consumer's `--dsl-g-*` / `--dsw-alias-*` overrides still
+Host tokens come first, so a consumer's `--dcfh-g-*` / `--dcfh-alias-*` overrides still
 win. When no chain member resolves (or there is no view), the palette token expression
 is returned; no literal hex exists in the component.
 
@@ -91,11 +91,11 @@ The only visible chrome string is the failure paragraph, resolved through the ex
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook | Element |
-| --- | --- | --- |
-| `root` | `genui-echart` | Chart host (`div#host`), joined with `className`. |
-| `title` | `genui-echart__title` | Optional `figcaption`. |
-| `empty` | `genui-empty` | Localized failure paragraph. |
+| Slot (`theme.ts`) | Hook                  | Element                                           |
+| ----------------- | --------------------- | ------------------------------------------------- |
+| `root`            | `genui-echart`        | Chart host (`div#host`), joined with `className`. |
+| `title`           | `genui-echart__title` | Optional `figcaption`.                            |
+| `empty`           | `genui-empty`         | Localized failure paragraph.                      |
 
 The hooks are the published selector contract: the story `Default` play queries the
 title and the chart host verbatim.

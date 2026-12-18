@@ -434,7 +434,7 @@ describe("GenuiSocialPostComponent", () => {
         /#[0-9a-f]{3,8}\b/iu
       );
       const token =
-        /var\(--dcfh-static-[a-z0-9-]+, var\(--dcf-color-([a-z0-9-]+)\)\)/u.exec(
+        /var\(--dcf-static-[a-z0-9-]+, var\(--dcf-color-([a-z0-9-]+)\)\)/u.exec(
           fill
         )?.[1];
       expect(

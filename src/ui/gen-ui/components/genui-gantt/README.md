@@ -20,23 +20,23 @@ media service's dark palette; its stylesheet compiles the entry's
 <ngx-decaf-genui-gantt [node]="node" [state]="state" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode` narrowed to `GenuiGantt`. |
-| `state` | required | Input `GenuiBlockState`; task actions fire through `state.fire(action, payload)`. |
-| `collapsed` | `{}` | Public signal; group collapse keyed by row index. |
-| `scrolled` | `false` | Public signal; whether the viewport is scrolled sideways. |
-| `openTask` | `null` | Public signal; key of the expanded detail. |
-| `hoveredTask` | `null` | Public signal; key of the hovered task. |
-| `gantt`, `rows`, `rootAxis`, `rootNow`, `sharedAxis`, `view` | Computed | Node shape, rows, resolved axes, now position and the full template view model. |
-| `t(key, params?)` | - | Localizes a gen-ui chrome key. |
-| `formatAxisRange`, `startPct`, `endPct`, `lengthPct`, `timeText`, `durationText`, `fullDurationText`, `barTag`, `nearEnd`, `canFitProgressInside`, `eventColor`, `ink`, `ariaLabel`, `taskKey`, `isOpen`, `isHovered`, `activate`, `hover`, `clearHover`, `toggleGroup`, `onScroll`, `isToday`, `dayColumnStyle`, `tickStyle`, `nowStyle`, `taskStyle`, `summaryStyle`, `rowKey` | - | Axis, geometry, accessible-name, style-map and interaction helpers. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `uid` | `dcf-genui-gantt-<generated>` | `IDecafComponent` instance id. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
-| `elementClass` | Computed | Root slot plus caller classes. |
+| Member                                                                                                                                                                                                                                                                                                                                                                           | Default                       | Contract                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------- |
+| `node`                                                                                                                                                                                                                                                                                                                                                                           | required                      | Input `GenuiNode` narrowed to `GenuiGantt`.                                       |
+| `state`                                                                                                                                                                                                                                                                                                                                                                          | required                      | Input `GenuiBlockState`; task actions fire through `state.fire(action, payload)`. |
+| `collapsed`                                                                                                                                                                                                                                                                                                                                                                      | `{}`                          | Public signal; group collapse keyed by row index.                                 |
+| `scrolled`                                                                                                                                                                                                                                                                                                                                                                       | `false`                       | Public signal; whether the viewport is scrolled sideways.                         |
+| `openTask`                                                                                                                                                                                                                                                                                                                                                                       | `null`                        | Public signal; key of the expanded detail.                                        |
+| `hoveredTask`                                                                                                                                                                                                                                                                                                                                                                    | `null`                        | Public signal; key of the hovered task.                                           |
+| `gantt`, `rows`, `rootAxis`, `rootNow`, `sharedAxis`, `view`                                                                                                                                                                                                                                                                                                                     | Computed                      | Node shape, rows, resolved axes, now position and the full template view model.   |
+| `t(key, params?)`                                                                                                                                                                                                                                                                                                                                                                | -                             | Localizes a gen-ui chrome key.                                                    |
+| `formatAxisRange`, `startPct`, `endPct`, `lengthPct`, `timeText`, `durationText`, `fullDurationText`, `barTag`, `nearEnd`, `canFitProgressInside`, `eventColor`, `ink`, `ariaLabel`, `taskKey`, `isOpen`, `isHovered`, `activate`, `hover`, `clearHover`, `toggleGroup`, `onScroll`, `isToday`, `dayColumnStyle`, `tickStyle`, `nowStyle`, `taskStyle`, `summaryStyle`, `rowKey` | -                             | Axis, geometry, accessible-name, style-map and interaction helpers.               |
+| `className`                                                                                                                                                                                                                                                                                                                                                                      | `''`                          | Caller classes appended to the root slot.                                         |
+| `uid`                                                                                                                                                                                                                                                                                                                                                                            | `dcf-genui-gantt-<generated>` | `IDecafComponent` instance id.                                                    |
+| `locale`                                                                                                                                                                                                                                                                                                                                                                         | `''`                          | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`                                                                                                                                                                                                                                                                                                                                                                     | `false`                       | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode`                                                                                                                                                                                                                                                                                                                                                                 | `true`                        | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| `elementClass`                                                                                                                                                                                                                                                                                                                                                                   | Computed                      | Root slot plus caller classes.                                                    |
 
 ## Axis scales, day columns and groups
 
@@ -78,19 +78,19 @@ media service's dark palette; its stylesheet compiles the entry's
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook | Element |
-| --- | --- | --- |
-| `root` | `genui-gantt` | Figure root, joined with `className`. |
-| `header` / `title` / `summary` / `summaryNow` | `genui-gantt__header` / `__title` / `__summary` / `__summary-now` | Figcaption, title, task-count summary and now chip. |
-| `empty` | `genui-gantt__empty` | Empty-state paragraph. |
-| `shell` / `viewport` / `board` | `genui-gantt__shell` / `__viewport` / `__board` | Scroll shell, region and sized board. |
-| `ruler` / `tick` / `dayLabel` | `genui-gantt__ruler` / `__tick` / `__day-label` | Root and per-group rulers; the weekend modifier stays `__day-label--weekend`. |
-| `group` / `groupToggle` / `groupCount` | `genui-gantt__group` / `__group-toggle` / `__group-count` | Group container, collapse button and count badge. |
-| `taskRow` / `taskTime` / `track` | `genui-gantt__task-row` / `__task-time` / `__track` | Task row, time label and track (`data-genui-schedule-track`). |
-| `weekend` / `guide` / `nowLine` / `nowDot` | `genui-gantt__weekend-band` / `__guide` / `__now-line` / `__now-dot` | Bands, tick guides and now markers. |
-| `bar` / `barBody` / `barProgress` | `genui-gantt__bar` / `__bar-body` / `__bar-progress` | Bar control (`data-genui-schedule-event`), painted body and progress fill. |
-| `milestone` / `diamond` / `summaryBracket` | `genui-gantt__milestone` / `__diamond` / `__summary-bracket` | Milestone control, diamond marker and collapsed bracket. |
-| `tooltip` | `genui-gantt__tooltip` | Detail popover. |
+| Slot (`theme.ts`)                             | Hook                                                                 | Element                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `root`                                        | `genui-gantt`                                                        | Figure root, joined with `className`.                                         |
+| `header` / `title` / `summary` / `summaryNow` | `genui-gantt__header` / `__title` / `__summary` / `__summary-now`    | Figcaption, title, task-count summary and now chip.                           |
+| `empty`                                       | `genui-gantt__empty`                                                 | Empty-state paragraph.                                                        |
+| `shell` / `viewport` / `board`                | `genui-gantt__shell` / `__viewport` / `__board`                      | Scroll shell, region and sized board.                                         |
+| `ruler` / `tick` / `dayLabel`                 | `genui-gantt__ruler` / `__tick` / `__day-label`                      | Root and per-group rulers; the weekend modifier stays `__day-label--weekend`. |
+| `group` / `groupToggle` / `groupCount`        | `genui-gantt__group` / `__group-toggle` / `__group-count`            | Group container, collapse button and count badge.                             |
+| `taskRow` / `taskTime` / `track`              | `genui-gantt__task-row` / `__task-time` / `__track`                  | Task row, time label and track (`data-genui-schedule-track`).                 |
+| `weekend` / `guide` / `nowLine` / `nowDot`    | `genui-gantt__weekend-band` / `__guide` / `__now-line` / `__now-dot` | Bands, tick guides and now markers.                                           |
+| `bar` / `barBody` / `barProgress`             | `genui-gantt__bar` / `__bar-body` / `__bar-progress`                 | Bar control (`data-genui-schedule-event`), painted body and progress fill.    |
+| `milestone` / `diamond` / `summaryBracket`    | `genui-gantt__milestone` / `__diamond` / `__summary-bracket`         | Milestone control, diamond marker and collapsed bracket.                      |
+| `tooltip`                                     | `genui-gantt__tooltip`                                               | Detail popover.                                                               |
 
 The figure carries `data-genui-gantt`; task controls carry
 `data-genui-schedule-event` and the `--start`/`--length`/`--progress`/
@@ -109,7 +109,7 @@ Every visible string resolves through the existing `block.gantt.*` keys
   `data-genui-gantt` / `data-genui-schedule-*` verbatim, including the
   `data-genui-schedule-track`/`-event` hooks the gantt reuses.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves
-  colors through `--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` → `--dcf-color-*`
+  colors through `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`
   and compiles `_genui-palette.scss`; a literal hex is a palette violation.
 - **Date-axis ends are inclusive.** `endPct` adds one day for the date scale, so
   a task ending on the same day as it starts still has one column of width.

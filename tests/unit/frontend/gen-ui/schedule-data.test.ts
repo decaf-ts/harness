@@ -142,8 +142,8 @@ describe("safeScheduleColor", () => {
       "rgb(1, 2, 3)",
       "rgba(1, 2, 3, 0.5)",
       "hsl(210, 40%, 50%)",
-      "var(--dcfh-static-harness-400)",
-      "var(--dcfh-static-harness-400, #5b6ee1)",
+      "var(--dcf-static-harness-400)",
+      "var(--dcf-static-harness-400, #5b6ee1)",
     ]) {
       expect(safeScheduleColor(value)).toBe(value);
     }

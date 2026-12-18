@@ -84,6 +84,15 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
   sets `body` background, which `ionic.scss` does not declare), and `src/theme/variables.scss`
   still loads after the harness entry, so its Montserrat `--dcf-default-dynamic-font` shadows the
   harness mapping of that name in the app (flagged).
+- **Owner addition — batch B11**: "ngx-decaf-dsw- vira ngx-decaf-agent-". The four `dsw-*` agent
+  shells (`dsw-composer-shell`, `dsw-session-header`, `dsw-settings-drawer`, `dsw-sidebar`) are
+  renamed to `ngx-decaf-agent-*` selectors, `DcfAgent*` classes, `agent-*` folders/files
+  (`git mv`), `Agent*` theme types/markers, `dcf-agent-*` scss hooks, `agent.<suffix>.*` i18n
+  keys and updated READMEs/specs (`evidence/DSW-RENAME.md`; collision check: only
+  `ngx-decaf-agent-chat` exists, all four names are free). B11 runs after S1 (shared
+  `variables.css` `ngx-decaf-agent-sidebar` block) and after the owner commits the 7 uncommitted
+  files in the four folders. Other `dsw` debt (plugin `--dsw-alias-*`, stale INVENTORY/README
+  paths, e2e prose) stays in `TICKET-18-12-2026-03`.
 - **Tailwind 4 constraint**: verified in `dist/client2/browser/styles.css` that `@theme inline`
   scales compile to `var(--dcf-color-primary, #5b2ecc)` expressions (runtime-overridable) and
   `@theme` literals compile to `:root` vars referenced by utilities; only inline literals
@@ -103,6 +112,8 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 
 `DECISION FLAGGED FOR REVIEW: primitives move — copy for-angular src/primitives into src/ui/primitives with @harness/primitives alias (conditional slice S-PRIM) vs keep consuming @decaf-ts/for-angular/primitives / leave it — same-commit creation with slots and the src/ui/slots copy precedent support the move (evidence/PRIMITIVES.md); the owner must confirm and S-PRIM runs only if accepted.`
 
+`DECISION FLAGGED FOR REVIEW: batch B11 renames selector + class + folder/file + theme types + slot markers + i18n keys + dcf-dsw-* scss hooks together (recommended, consistent rename) vs renaming only the selector — renaming everything avoids two vocabularies (ngx-decaf-agent-* selectors still carrying DcfDsw/folders/dsw classes) and satisfies the AGENTS.md dsw- rule; the cost is a larger mechanical diff (315 occurrences in the four folders, git mv for 4 folders/files) and an i18n key move (agent.dsw.* -> agent.sidebar/session/composer/settings.*, no collision with agent.chat/agent.terminal).`
+
 `DECISION FLAGGED FOR REVIEW: raw AO status colours --dcf-color-success (3.16:1) and --dcf-color-status-in-review (3.05:1) stay reference-faithful and are not used as normal text on light surfaces; status text uses the --dcf-alias-state-*-strong mixes (>= 7.18:1 light / 8.23:1 dark) — changing the reference values would break the "values copied verbatim from the reference" rule of tokens.css.`
 
 ## Throughput
@@ -110,18 +121,21 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 - Blocking first steps: owner commits the `--dcfh-` -> `--dcf-` rename of `tokens.css` and the
   renamed `variables.css`; then slice S1 (token layer: `variables.css` importing the for-angular
   sheets then `tokens.css` then the `var(--dcf-harness-*)` overrides, `tokens.css` renamed per
-  TOKEN-MAP Tables A/B, `angular.json` single entry, README, the Jest checks) must land before any element batch so the screenshots capture the new look.
+  TOKEN-MAP Tables A/B, `angular.json` single entry, README, the Jest checks) must land before
+  any element batch and before B11 (shared `variables.css`), so screenshots capture the new look.
+  The owner must also commit the 7 uncommitted files in the four `dsw-*` folders before B11 runs.
 - Independent workstreams: batches B1–B10 touch disjoint files (`evidence/ELEMENTS.md` §4) and
-  run in parallel in the same worktree with per-batch commits; S-PRIM is independent and
-  conditional.
+  run in parallel in the same worktree with per-batch commits; B11 (`evidence/DSW-RENAME.md`) is
+  sequential after S1; S-PRIM is independent and conditional.
 - Shared mutable state: `src/ui/harness/styles/variables.css`, `src/frontend/angular.json`,
-  `src/ui/harness/styles/README.md` and `tests/unit/frontend/harness-ui/**` are owned by S1 only;
-  template batches touch no shared file. `src/ui/harness/styles/tokens.css` is not edited by the
-  implementation (owner rename).
-- Smallest safe decomposition: one implementer does S1 then B1–B10 sequentially (acceptable);
-  several implementers can take B1–B10 in parallel because the file sets are disjoint; B6
-  (workflow/board/graph editors) and B9 (`genui-node`, 24 controls + table) are the highest-risk
-  batches and stay isolated; S-PRIM is one small slice.
+  `src/ui/harness/styles/README.md` and `tests/unit/frontend/harness-ui/**` are owned by S1;
+  B11 edits one block of `variables.css` (`ngx-decaf-dsw-sidebar` -> `ngx-decaf-agent-sidebar`)
+  and the i18n catalogues, so it runs after S1 and touches no batch file. `tokens.css` is
+  edited only in S1 (owner rename per TOKEN-MAP).
+- Smallest safe decomposition: one implementer does S1 then B1–B10 then B11 sequentially
+  (acceptable); several implementers can take B1–B10 in parallel because the file sets are
+  disjoint; B6 (workflow/board/graph editors), B9 (`genui-node`, 24 controls + table) and B11
+  (four-component rename) are the highest-risk batches; S-PRIM is one small slice.
 
 ## Baseline gates
 
@@ -150,8 +164,8 @@ Spec, prompts and evidence written by the planner (all under
 
 - `plan.md`, `checks.md`, `IMPLEMENTER-PROMPT.md`, `REVIEWER-PROMPT.md`, `REPORT.md`
 - `evidence/TOKENS-TODAY.md`, `evidence/TOKEN-MAP.md`, `evidence/ELEMENTS.md`,
-  `evidence/ELEMENTS-scan.json`, `evidence/PRIMITIVES.md`, `evidence/PROPOSALS.md`,
-  `evidence/baseline-ng-build.log`
+  `evidence/ELEMENTS-scan.json`, `evidence/DSW-RENAME.md`, `evidence/PRIMITIVES.md`,
+  `evidence/PROPOSALS.md`, `evidence/baseline-ng-build.log`
 
 Out-of-scope artifact: `workdocs/ai/artifacts/TICKET-18-12-2026-03-harness-ui-pre-existing-token-and-class.md`.
 
@@ -165,10 +179,11 @@ Expected implementation files (guides, never restricts — see `IMPLEMENTER-PROM
 
 ## Complexity
 
-8 — a 70-template UI refactor plus a CSS token layer that must override for-angular for both
-component families in light/dark, with WCAG and cascade risk and an owner-blocked precondition;
-parallel disjoint batches reduce wall time but verification (build, screenshots, grep, AA) is
-broad.
+8 — a 69-template UI refactor plus a CSS token layer that must override for-angular for both
+component families in light/dark, a four-component `dsw-*` -> `ngx-decaf-agent-*` rename with
+its i18n keys and shared token-sheet selector, WCAG/cascade risk and owner-blocked
+preconditions; parallel disjoint batches reduce wall time but verification (build, screenshots,
+grep, AA) is broad.
 
 ## Tokens
 

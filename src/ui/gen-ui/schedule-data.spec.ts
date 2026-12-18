@@ -191,8 +191,8 @@ describe("safeScheduleColor", () => {
       "rgba(1, 2, 3, 0.5)",
       "hsl(210, 40%, 50%)",
       "hsla(210, 40%, 50%, 0.5)",
-      "var(--dcfh-static-harness-400)",
-      "var(--dcfh-static-harness-400, #5b6ee1)",
+      "var(--dcf-static-harness-400)",
+      "var(--dcf-static-harness-400, #5b6ee1)",
     ];
     for (const value of allowed) {
       expect(safeScheduleColor(value)).toBe(value);
@@ -234,7 +234,7 @@ describe("safeScheduleColor", () => {
       "rgba(1,2,3)",
       "rgb(foo)",
       "hsl(foo)",
-      "var(--dcfh-x, #abcde)",
+      "var(--dcf-x, #abcde)",
       "rgba(0;background:url(https://evil.example/leak.gif)",
       "rgba(0;background-image:evil)",
       "hsl(0;background:red",
@@ -242,7 +242,7 @@ describe("safeScheduleColor", () => {
       "hsla(1, 2%, 3%)",
       "rgb(1 2)",
       "hsl(240 100%)",
-      "var(--dcfh-x, #abcdefa)",
+      "var(--dcf-x, #abcdefa)",
       "rgb(1;2;3)",
       "#abcde;background:red",
     ];
@@ -265,9 +265,9 @@ describe("safeScheduleColor", () => {
       "hsl(240, 100%, 50%)",
       "hsla(240, 100%, 50%, 0.5)",
       "hsl(240deg 100% 50% / 50%)",
-      "var(--dcfh-x)",
-      "var(--dcfh-x, #fff)",
-      "var(--dcfh-x, #aabbccdd)",
+      "var(--dcf-x)",
+      "var(--dcf-x, #fff)",
+      "var(--dcf-x, #aabbccdd)",
     ];
     for (const value of accepted) {
       expect(safeScheduleColor(value)).toBe(value);
@@ -275,8 +275,8 @@ describe("safeScheduleColor", () => {
   });
 
   it("accepts exactly 64 characters and rejects anything longer", () => {
-    const atLimit = `var(--dcfh-${"a".repeat(53)})`;
-    const overLimit = `var(--dcfh-${"a".repeat(54)})`;
+    const atLimit = `var(--dcf-${"a".repeat(53)})`;
+    const overLimit = `var(--dcf-${"a".repeat(54)})`;
     expect(atLimit).toHaveLength(64);
     expect(overLimit).toHaveLength(65);
     expect(safeScheduleColor(atLimit)).toBe(atLimit);

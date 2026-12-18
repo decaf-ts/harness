@@ -36,13 +36,13 @@ and `@decaf-ts/ui-decorators`.
 
 ### Compatibility
 
-| Package | Tested range |
-| --- | --- |
-| `@angular/*` | `21.2.17` – `21.2.25` |
-| `@decaf-ts/as-graph` | `^0.6.0` (optional peer) |
-| `ng-diagram` | `^1.4.0` (optional peer) |
-| `@ai-sdk/angular` | `^3.0.166` (optional peer) |
-| `@decaf-ts/for-angular` | `0.11.x` |
+| Package                 | Tested range               |
+| ----------------------- | -------------------------- |
+| `@angular/*`            | `21.2.17` – `21.2.25`      |
+| `@decaf-ts/as-graph`    | `^0.6.0` (optional peer)   |
+| `ng-diagram`            | `^1.4.0` (optional peer)   |
+| `@ai-sdk/angular`       | `^3.0.166` (optional peer) |
+| `@decaf-ts/for-angular` | `0.11.x`                   |
 
 `@decaf-ts/as-graph` is MIT-licensed; `ng-diagram` is Apache-2.0. See the
 package `NOTICE` and the [`/diagrams` install note](../diagrams/README.md)
@@ -51,12 +51,12 @@ for the shared optional-peer guidance.
 ## Usage
 
 ```ts
-import { Component } from '@angular/core';
+import { Component } from "@angular/core";
 import {
   AGENT_CHAT_TRANSPORT,
   DcfAgentChatComponent,
   AgentChatTransport,
-} from '@decaf-ts/for-angular/agent';
+} from "@decaf-ts/for-angular/agent";
 
 @Component({
   standalone: true,
@@ -69,7 +69,7 @@ import {
   `,
 })
 export class WorkflowChatComponent {
-  readonly workflowId = 'my-workflow';
+  readonly workflowId = "my-workflow";
   readonly knowledgeSources = [];
 }
 
@@ -88,14 +88,14 @@ directly (`AgentChatSdkTransport`) is used as-is.
 
 ### API
 
-| Member | Type | Purpose |
-| --- | --- | --- |
-| `workflow` | `GraphWorkflowDocument \| null` (input) | Inline workflow document; overrides `workflowId`. |
-| `workflowId` | `string \| null` (input) | Backend workflow id used when no inline document is set. |
-| `sessionId` | `string \| null` (input) | Conversation session id; generated per service when omitted. |
-| `headerTitleKey` | `string` (input) | i18n key for the header title. |
-| `headerTitleFallback` | `string` (input) | Fallback header title. |
-| `knowledgeSources` | `AgentChatKnowledgeSource[]` (input) | Knowledge-base options in the composer. |
+| Member                | Type                                    | Purpose                                                      |
+| --------------------- | --------------------------------------- | ------------------------------------------------------------ |
+| `workflow`            | `GraphWorkflowDocument \| null` (input) | Inline workflow document; overrides `workflowId`.            |
+| `workflowId`          | `string \| null` (input)                | Backend workflow id used when no inline document is set.     |
+| `sessionId`           | `string \| null` (input)                | Conversation session id; generated per service when omitted. |
+| `headerTitleKey`      | `string` (input)                        | i18n key for the header title.                               |
+| `headerTitleFallback` | `string` (input)                        | Fallback header title.                                       |
+| `knowledgeSources`    | `AgentChatKnowledgeSource[]` (input)    | Knowledge-base options in the composer.                      |
 
 Selector: `<ngx-decaf-agent-chat>`.
 
@@ -198,4 +198,4 @@ vendored.
   `atNavigate`, `atPick`, `atDismiss`, and the methods `acceptAtFileReference`, `setDraft`,
   `removeAtFileToken`, `insertAtCursor`, `clearAtQuery`.
 - `ngx-decaf-dsw-sidebar`, `-session-header`, `-settings-drawer` and `-composer-shell` are layout shells
-  for the DSW harness; their stylesheets read `--dsw-alias-*` tokens supplied by the host application.
+  for the DSW harness; their stylesheets read `--dcfh-alias-*` tokens supplied by the host application.

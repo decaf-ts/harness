@@ -68,6 +68,31 @@ there: reference only, never modified, and nothing in `src/` may import from it.
   status --porcelain` must return empty (zero modifications), and no file
   under `src/` may reference `upstream/deepseek` (grep acceptance check).
 
+## Project Instructions
+
+This file is imported below, so it loads with this file at session start —
+reading it is not optional and does not depend on the agent remembering to open
+it:
+
+@./workdocs/ai/project/instructions.md
+
+`instructions.md` holds human-authored calibration (scope boundaries,
+vocabulary, decisions, gotchas, conventions). Follow the protocols, boundaries
+and conventions defined there. `CONTEXT.md` (same folder) holds the
+shared-language reference.
+
+If the import above resolves to nothing, say so before proceeding on general
+knowledge. Durable project decisions go in `instructions.md` under Decisions.
+
+## Local skills
+
+Project-local skills live in `workdocs/ai/skills/<name>/SKILL.md`, next to the
+global skills (`<global-ai>/skills/`). Invoke them via the `Skill` tool; on
+"Unknown skill", read the `SKILL.md` at that path. **Project-local skills are
+mandatory:** always invoke the matching one before touching its area; its rules
+override the global skills where they differ. The frontend skill table is under
+[Frontend](#frontend-srcfrontend-rebuild-in-progress).
+
 ## Skills setup (creator plugin)
 
 The harness core bundles no creator skills and has **no `@decaf-ts/with-ai`

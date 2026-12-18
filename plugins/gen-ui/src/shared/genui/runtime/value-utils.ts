@@ -28,11 +28,11 @@ export function str(value: unknown, cap: number): string | undefined {
  * literal color formats and host design tokens are accepted.
  */
 const SAFE_COLOR_RE =
-  /^(?:#[\da-fA-F]{3,8}|rgba?\([^)]{0,64}\)|hsla?\([^)]{0,64}\)|var\(--dcfh-[\w-]+(?:,\s*#[0-9a-fA-F]{3,8})?\))$/;
+  /^(?:#[\da-fA-F]{3,8}|rgba?\([^)]{0,64}\)|hsla?\([^)]{0,64}\)|var\(--dcf-[\w-]+(?:,\s*#[0-9a-fA-F]{3,8})?\))$/;
 
 /**
  * @description Validate a color value before it reaches a style or Three.js
- * @summary Accepts hex, rgb/rgba, hsl/hsla, and `--dcfh-*` design tokens only;
+ * @summary Accepts hex, rgb/rgba, hsl/hsla, and `--dcf-*` design tokens only;
  * arbitrary CSS is rejected as an exfiltration channel.
  * @param {unknown} value Candidate color.
  * @returns {string|undefined} The normalized color, or `undefined` when unsafe.

@@ -26,30 +26,30 @@ projection slots (accessory, dock, tools, footer) plus an optional notice and a 
 Import `DswComposerSlotDirective` from `@decaf-ts/for-angular/agent` in the consumer component so the
 marker directives register; without it projected elements are not detected as slots.
 
-| Name | Default | Purpose |
-| --- | --- | --- |
-| `className` | `''` | Caller classes joined to the theme root slot in `elementClass`. |
-| `uid` | generated `dcf-dsw-composer-shell-<id>` | Unique component instance id. |
-| `locale` | `''` | Application locale (model input). |
-| `refreshing` | `false` | Refreshing state (model input). |
-| `enableDarkMode` | `true` | Follows the shared dark palette class through `NgxMediaService`. |
-| `value` | `''` | Composer draft text. |
-| `running` | `false` | Running state; adds the `--running` modifier and reaches the composer. |
-| `disabled` | `false` | Disables the inner composer. |
-| `placeholder` | `null` | Composer placeholder. |
-| `minRows` | `1` | Minimum composer rows. |
-| `maxRows` | `6` | Maximum composer rows. |
-| `notice` | `''` | Literal notice text, rendered when `noticeKey` is missing. |
-| `noticeKey` | `''` | i18n key of the notice; `translateFallback` falls back to `notice`. |
-| `showPermissions` | `false` | Shows the permissions trigger and the tools row. |
-| `permissionsActive` | `false` | Reflected twice: `aria-pressed` and the `--active` modifier. |
-| `permissionsLabelKey` | `agent.dsw.composer.permissions` | i18n key of the permissions label. |
-| `permissionsLabelFallback` | `Permissions` | Fallback label when the key is missing. |
-| `send` | — | Emits the composer's send payload. |
-| `stop` | — | Emits when the composer is stopped. |
-| `valueChange` | — | Emits the composer draft on every change. |
-| `slashQuery` | — | Emits the active slash-command query, or `null`. |
-| `permissionsOpen` | — | Emits when the permissions trigger is clicked. |
+| Name                       | Default                                 | Purpose                                                                |
+| -------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `className`                | `''`                                    | Caller classes joined to the theme root slot in `elementClass`.        |
+| `uid`                      | generated `dcf-dsw-composer-shell-<id>` | Unique component instance id.                                          |
+| `locale`                   | `''`                                    | Application locale (model input).                                      |
+| `refreshing`               | `false`                                 | Refreshing state (model input).                                        |
+| `enableDarkMode`           | `true`                                  | Follows the shared dark palette class through `NgxMediaService`.       |
+| `value`                    | `''`                                    | Composer draft text.                                                   |
+| `running`                  | `false`                                 | Running state; adds the `--running` modifier and reaches the composer. |
+| `disabled`                 | `false`                                 | Disables the inner composer.                                           |
+| `placeholder`              | `null`                                  | Composer placeholder.                                                  |
+| `minRows`                  | `1`                                     | Minimum composer rows.                                                 |
+| `maxRows`                  | `6`                                     | Maximum composer rows.                                                 |
+| `notice`                   | `''`                                    | Literal notice text, rendered when `noticeKey` is missing.             |
+| `noticeKey`                | `''`                                    | i18n key of the notice; `translateFallback` falls back to `notice`.    |
+| `showPermissions`          | `false`                                 | Shows the permissions trigger and the tools row.                       |
+| `permissionsActive`        | `false`                                 | Reflected twice: `aria-pressed` and the `--active` modifier.           |
+| `permissionsLabelKey`      | `agent.dsw.composer.permissions`        | i18n key of the permissions label.                                     |
+| `permissionsLabelFallback` | `Permissions`                           | Fallback label when the key is missing.                                |
+| `send`                     | —                                       | Emits the composer's send payload.                                     |
+| `stop`                     | —                                       | Emits when the composer is stopped.                                    |
+| `valueChange`              | —                                       | Emits the composer draft on every change.                              |
+| `slashQuery`               | —                                       | Emits the active slash-command query, or `null`.                       |
+| `permissionsOpen`          | —                                       | Emits when the permissions trigger is clicked.                         |
 
 Computed members: `elementClass` (root slot plus `className`), `accessory`, `dock`, `tools`,
 `footer` (resolved slot hosts), `hasAccessory`, `hasDock`, `hasTools`, `hasFooter`, `hasNotice`,
@@ -76,8 +76,8 @@ Projection markers: `dswComposerAccessory`, `dswComposerDock`, `dswComposerTools
 
 ## Gotchas
 
-- The stylesheet reads host-supplied `--dsw-*` design tokens (`--dsw-alias-*`, `--dsw-elevation-*`,
-  `--dsw-radius-*`, `--dsw-focus-ring-*`) and transition tokens (`--ds-*`). No `--dsw-*`
+- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`, `--dcfh-elevation-*`,
+  `--dcfh-radius-*`, `--dcfh-focus-ring-*`) and transition tokens (`--ds-*`). No `--dcfh-*`
   definition ships in this repository: the host application must provide them, or the card renders
   without its skin.
 - The card remaps the inner `ngx-decaf-chat-composer` through local `--gx-*` aliases (`--gx-surface`,
@@ -85,7 +85,7 @@ Projection markers: `dswComposerAccessory`, `dswComposerDock`, `dswComposerTools
   do not remove them without re-checking the inner composer skin.
 - The marker slots are read through `DswComposerSlotDirective`; a consumer that projects
   `dswComposer*` elements without importing the directive gets no slot region.
-- Do not move this card's presentation into `theme.ts` utility strings: the `--dsw-*` tokens are the
+- Do not move this card's presentation into `theme.ts` utility strings: the `--dcfh-*` tokens are the
   host theming API of the DSW entry, and `dsw-sidebar` ships in the same shape.
 
 ## Testing

@@ -51,7 +51,7 @@ const HSL_COMMA_SRC = String.raw`hsl\(\s*${COLOR_HUE_SRC}\s*,\s*${COLOR_PCT_SRC}
 const HSLA_COMMA_SRC = String.raw`hsla\(\s*${COLOR_HUE_SRC}\s*,\s*${COLOR_PCT_SRC}\s*,\s*${COLOR_PCT_SRC}\s*,\s*${COLOR_ALPHA_SRC}\s*\)`;
 const HSL_SPACE_SRC = String.raw`hsl\(\s*${COLOR_HUE_SRC}\s+${COLOR_PCT_SRC}\s+${COLOR_PCT_SRC}\s*(?:/\s*${COLOR_ALPHA_SRC}\s*)?\)`;
 const HSLA_SPACE_SRC = String.raw`hsla\(\s*${COLOR_HUE_SRC}\s+${COLOR_PCT_SRC}\s+${COLOR_PCT_SRC}\s*/\s*${COLOR_ALPHA_SRC}\s*\)`;
-const VAR_COLOR_SRC = String.raw`var\(\s*--dcfh-[\w-]+\s*(?:,\s*${HEX_COLOR_SRC}\s*)?\)`;
+const VAR_COLOR_SRC = String.raw`var\(\s*--dcf-[\w-]+\s*(?:,\s*${HEX_COLOR_SRC}\s*)?\)`;
 const SAFE_COLOR_RE = new RegExp(
   `^(?:${HEX_COLOR_SRC}|${RGB_COMMA_SRC}|${RGBA_COMMA_SRC}|${RGB_SPACE_SRC}|${RGBA_SPACE_SRC}|${HSL_COMMA_SRC}|${HSLA_COMMA_SRC}|${HSL_SPACE_SRC}|${HSLA_SPACE_SRC}|${VAR_COLOR_SRC})$`
 );
@@ -64,7 +64,7 @@ const SAFE_COLOR_RE = new RegExp(
  * (`deg`/`grad`/`rad`/`turn`), and the correct arity per function (`rgb` 3–4
  * arguments, `rgba` 4, `hsl` 3–4, `hsla` 4). Function interiors are restricted
  * to a strict value charset, so separators such as `;`, nested `(`, and
- * constructs like `url(` or `expression(` are rejected. `var(--dcfh-*)` host
+ * constructs like `url(` or `expression(` are rejected. `var(--dcf-*)` host
  * tokens are accepted with an optional 3/4/6/8 digit hex fallback. The whole
  * value is capped at 64 characters; everything else, including non-strings,
  * is rejected so model output cannot inject arbitrary CSS colours.

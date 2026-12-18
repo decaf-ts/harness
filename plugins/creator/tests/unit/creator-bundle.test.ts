@@ -397,7 +397,7 @@ describe("creator CSS contract", () => {
     expect(tokens.length).toBeGreaterThan(0);
     for (const token of tokens) {
       expect(
-        token.startsWith("--dcfh-alias-") || token.startsWith("--dsh-")
+        token.startsWith("--dcf-alias-") || token.startsWith("--dsh-")
       ).toBe(true);
     }
 

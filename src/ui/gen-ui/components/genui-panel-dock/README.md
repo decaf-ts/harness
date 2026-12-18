@@ -24,24 +24,24 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `context` | `EMPTY_GENUI_CONTEXT` | Input; session whose published panel spec is displayed. |
-| `action` | - | Output; re-emits every action fired by the docked block. |
-| `openLink` | - | Output; re-emits every validated link request from the docked block. |
-| `closed` | - | Output; emitted after `close()` clears the session panel. |
-| `title` | Localized | `panel.title` heading used when the published spec has no title. |
-| `emptyText` | Localized | `panel.empty` text shown when the session has no panel. |
-| `closeLabel` | Localized | `panel.close` accessible name of the close button. |
-| `badge` | Localized | `panel.badge` text of the header badge. |
-| `spec` | Computed | `panels.forSession(context().sessionId)`; drives the render branches. |
-| `close()` | - | Clears `panels.clear(context().sessionId)` then emits `closed`. |
-| `uid` | Generated | `dcf-genui-panel-dock-<random>` `IDecafComponent` instance id. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the root `aside`. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default               | Contract                                                                          |
+| ---------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `context`        | `EMPTY_GENUI_CONTEXT` | Input; session whose published panel spec is displayed.                           |
+| `action`         | -                     | Output; re-emits every action fired by the docked block.                          |
+| `openLink`       | -                     | Output; re-emits every validated link request from the docked block.              |
+| `closed`         | -                     | Output; emitted after `close()` clears the session panel.                         |
+| `title`          | Localized             | `panel.title` heading used when the published spec has no title.                  |
+| `emptyText`      | Localized             | `panel.empty` text shown when the session has no panel.                           |
+| `closeLabel`     | Localized             | `panel.close` accessible name of the close button.                                |
+| `badge`          | Localized             | `panel.badge` text of the header badge.                                           |
+| `spec`           | Computed              | `panels.forSession(context().sessionId)`; drives the render branches.             |
+| `close()`        | -                     | Clears `panels.clear(context().sessionId)` then emits `closed`.                   |
+| `uid`            | Generated             | `dcf-genui-panel-dock-<random>` `IDecafComponent` instance id.                    |
+| `className`      | `''`                  | Caller classes appended to the root slot.                                         |
+| `elementClass`   | Computed              | Root slot plus caller classes, bound on the root `aside`.                         |
+| `locale`         | `''`                  | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`     | `false`               | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode` | `true`                | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 ## Behavior contract (do not weaken)
 
@@ -59,19 +59,19 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Class hook contract (do not regress)
 
-| Slot | Hook | Element |
-| --- | --- | --- |
-| `root` | `genui-panel` | Root `aside`, joined with `className`. |
-| `header` | `genui-panel__header` | Header row. |
-| `badge` | `genui-panel__badge` | Panel badge, rendered by the library `ngx-decaf-badge` (the hook sits on its host). |
-| `title` | `genui-panel__title` | Title heading. |
-| `close` | `genui-panel__close` | Close button. |
-| `body` | `genui-panel__body` | Body container around the block or empty state. |
-| `empty` | `genui-panel__empty` | Localized empty paragraph. |
+| Slot     | Hook                  | Element                                                                             |
+| -------- | --------------------- | ----------------------------------------------------------------------------------- |
+| `root`   | `genui-panel`         | Root `aside`, joined with `className`.                                              |
+| `header` | `genui-panel__header` | Header row.                                                                         |
+| `badge`  | `genui-panel__badge`  | Panel badge, rendered by the library `ngx-decaf-badge` (the hook sits on its host). |
+| `title`  | `genui-panel__title`  | Title heading.                                                                      |
+| `close`  | `genui-panel__close`  | Close button.                                                                       |
+| `body`   | `genui-panel__body`   | Body container around the block or empty state.                                     |
+| `empty`  | `genui-panel__empty`  | Localized empty paragraph.                                                          |
 
 The hooks are the published selector contract: the component spec, the entry wiring spec and the
 story `play` functions query them verbatim. Colors are not in `theme.ts`; the stylesheet resolves
-them through `--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` → `--dcf-color-*`. The badge and the close
+them through `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`. The badge and the close
 button are library components (`ngx-decaf-badge`, `ngx-decaf-button`) and take their look from the
 library theme.
 

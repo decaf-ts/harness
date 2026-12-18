@@ -1,19 +1,18 @@
 /**
- * Design tokens copied from agent-orchestrator (default "orchestrate" palette).
+ * Design tokens copied from the user suggestion (default "orchestrate" palette).
  *
  * Plain CSS custom properties, prefixed `--dcfh-`. Values, aliases and formulas
- * are copied verbatim from the reference; no value was re-derived or rounded.
- * Light values live on `:root`, dark values on `.dcf-palette-dark` (the
- * reference declares dark on `:root` and light on `:root[data-theme="light"]`;
- * the two selectors were swapped to match the harness dark-mode class).
+ * are copied verbatim from the user suggestion; no value was re-derived or
+ * rounded. Light values live on `:root`, dark values on `.dcf-palette-dark`
+ * (the user suggestion declares dark on `:root` and light on
+ * `:root[data-theme="light"]`; the two selectors were swapped to match the
+ * harness dark-mode class).
  *
- * Reference files:
- *   frontend/src/styles/tokens.css   — base palette and semantic tokens
- *   frontend/src/renderer/components/chat/code-theme.css — --ao-code-* aliases
- *   frontend/src/renderer/styles.css — @theme inline motion tokens
+ * Sources (user suggestion): base palette and semantic tokens, `--ao-code-*`
+ * aliases (identifier names kept as-is), and `@theme inline` motion tokens.
  *
- * See TOKENS.md for the per-token provenance table, the theme mechanism,
- * parity switches and the tokens skipped. Not wired into any app yet.
+ * See TOKENS.md for the theme mechanism, parity switches and the tokens
+ * skipped. Not wired into any app yet.
  */
 :root {
   /* --------------------------------------------------------------------

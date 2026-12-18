@@ -5,7 +5,7 @@
  * slot values are the entry's published class hooks, kept byte for byte because
  * the palette contract spec and the story `play` functions query them. Colors
  * are not carried here: the component resolves its series colors through the
- * `--dsl-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` token chain and
+ * `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` token chain and
  * the stylesheet compiles the `_genui-palette.scss` dark mixin.
  */
 

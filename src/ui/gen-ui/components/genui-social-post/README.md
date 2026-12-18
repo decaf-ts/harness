@@ -20,30 +20,30 @@ and follows the media service's dark palette; its stylesheet compiles the entry'
 <ngx-decaf-genui-social-post [node]="node" [state]="state" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode`; the `x-post` or `linkedin-post` payload. |
-| `state` | required | Input `GenuiBlockState`; the shared block state of the fence. |
-| `deviceOverride` | `null` | Public signal; runtime LinkedIn layout chosen through the device switch. |
-| `expanded` | `false` | Public signal; whether the LinkedIn fold is expanded. |
-| `devices` | `['desktop', 'mobile']` | Selectable LinkedIn feed layouts. |
-| `linkedInLimit` | `3000` | LinkedIn code-point limit exposed to the template. |
-| `isX`, `xPost`, `linkedIn` | Computed | Kind flag and the node narrowed to its `GenuiXPost`/`GenuiLinkedInPost` shape. |
-| `xLimit` | Computed | Effective X weighted budget: node `limit` floored and clamped to `[1, 25000]`, `280` when absent or not finite. |
-| `xPosts`, `xHandle`, `xRejected` | Computed | Thread posts capped by `GENUI_LIMITS.maxXThreadPosts`, display handle, count of rejected posts. |
-| `device`, `fold`, `linkedInTotal` | Computed | Effective LinkedIn layout, estimated fold, code-point body length. |
-| `t(key, params?)` | - | Localizes a gen-ui chrome key. |
-| `mediaSrc`, `mediaSources`, `avatar`, `avatarBackground`, `avatarInitials` | - | Sanitized media sources and the deterministic initials-avatar fill/text. |
-| `handle`, `xImages`, `linkedInImages`, `textParts` | - | Handle formatting, capped image lists and the entity/url text tokenizer. |
-| `charStatus`, `charLabel`, `charText`, `charDash`, `charCircumference`, `xUrlWeight` | - | X weighted counter state and ring geometry. |
-| `linkedInFoldNote`, `linkedInOver` | - | Fold budget note and over-limit predicate. |
-| `setDevice(device)`, `toggleExpanded()` | - | Layout switch (collapses the fold) and fold toggle. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `uid` | `dcf-genui-social-post-<generated>` | `IDecafComponent` instance id. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
-| `elementClass` | Computed | Root slot, active variant modifier (`genui-social--x`/`genui-social--li`) and caller classes. |
+| Member                                                                               | Default                             | Contract                                                                                                        |
+| ------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `node`                                                                               | required                            | Input `GenuiNode`; the `x-post` or `linkedin-post` payload.                                                     |
+| `state`                                                                              | required                            | Input `GenuiBlockState`; the shared block state of the fence.                                                   |
+| `deviceOverride`                                                                     | `null`                              | Public signal; runtime LinkedIn layout chosen through the device switch.                                        |
+| `expanded`                                                                           | `false`                             | Public signal; whether the LinkedIn fold is expanded.                                                           |
+| `devices`                                                                            | `['desktop', 'mobile']`             | Selectable LinkedIn feed layouts.                                                                               |
+| `linkedInLimit`                                                                      | `3000`                              | LinkedIn code-point limit exposed to the template.                                                              |
+| `isX`, `xPost`, `linkedIn`                                                           | Computed                            | Kind flag and the node narrowed to its `GenuiXPost`/`GenuiLinkedInPost` shape.                                  |
+| `xLimit`                                                                             | Computed                            | Effective X weighted budget: node `limit` floored and clamped to `[1, 25000]`, `280` when absent or not finite. |
+| `xPosts`, `xHandle`, `xRejected`                                                     | Computed                            | Thread posts capped by `GENUI_LIMITS.maxXThreadPosts`, display handle, count of rejected posts.                 |
+| `device`, `fold`, `linkedInTotal`                                                    | Computed                            | Effective LinkedIn layout, estimated fold, code-point body length.                                              |
+| `t(key, params?)`                                                                    | -                                   | Localizes a gen-ui chrome key.                                                                                  |
+| `mediaSrc`, `mediaSources`, `avatar`, `avatarBackground`, `avatarInitials`           | -                                   | Sanitized media sources and the deterministic initials-avatar fill/text.                                        |
+| `handle`, `xImages`, `linkedInImages`, `textParts`                                   | -                                   | Handle formatting, capped image lists and the entity/url text tokenizer.                                        |
+| `charStatus`, `charLabel`, `charText`, `charDash`, `charCircumference`, `xUrlWeight` | -                                   | X weighted counter state and ring geometry.                                                                     |
+| `linkedInFoldNote`, `linkedInOver`                                                   | -                                   | Fold budget note and over-limit predicate.                                                                      |
+| `setDevice(device)`, `toggleExpanded()`                                              | -                                   | Layout switch (collapses the fold) and fold toggle.                                                             |
+| `className`                                                                          | `''`                                | Caller classes appended to the root slot.                                                                       |
+| `uid`                                                                                | `dcf-genui-social-post-<generated>` | `IDecafComponent` instance id.                                                                                  |
+| `locale`                                                                             | `''`                                | Shared `IDecafComponent` locale model.                                                                          |
+| `refreshing`                                                                         | `false`                             | Shared `IDecafComponent` refresh model.                                                                         |
+| `enableDarkMode`                                                                     | `true`                              | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                               |
+| `elementClass`                                                                       | Computed                            | Root slot, active variant modifier (`genui-social--x`/`genui-social--li`) and caller classes.                   |
 
 ## X post behavior
 
@@ -78,7 +78,7 @@ and follows the media service's dark palette; its stylesheet compiles the entry'
   rejected. An unsafe avatar falls back to the initials avatar; an unsafe image is dropped.
 - At most `GENUI_LIMITS.maxSocialImages` (4) images are rendered per post.
 - Initials avatars take their fill from the `AVATAR_COLORS` token list
-  (`var(--dsw-static-<name>, var(--dcf-color-<token>))`): no literal hex, and every fallback keeps
+  (`var(--dcfh-static-<name>, var(--dcf-color-<token>))`): no literal hex, and every fallback keeps
   the white initials at 4.5:1 or better (proved in the spec against
   `src/assets/theme/variables.scss`).
 
@@ -92,19 +92,19 @@ Every visible string resolves through the `social.*` keys (`social.xPost`, `xThr
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook | Element |
-| --- | --- | --- |
-| `root` / `rootX` / `rootLinkedIn` | `genui-social` / `genui-social--x` / `genui-social--li` | Article root with its kind modifier, joined with `className`. |
-| `xPost` / `xGutter` / `avatar` / `threadLine` | `genui-social__x-post` / `__x-gutter` / `__avatar` / `__thread-line` | Thread card, gutter, avatar and connector line. |
-| `xBody` / `xHeader` / `xName` / `verified` / `xMeta` / `xText` | `genui-social__x-body` / `__x-header` / `__x-name` / `__verified` / `__x-meta` / `__x-text` | X card body pieces. |
-| `media` / `xMedia` / `liMedia` | `genui-social__media` / `__x-media` / `__li-media` | Attachment grid and its kind modifiers. |
-| `xQuote` / `xQuoteText` / `xFooter` | `genui-social__x-quote` / `__x-quote-text` / `__x-footer` | Quote block and card footer. |
-| `counter` / `counterTrack` / `counterFill` / `counterText` | `genui-social__counter` / `__counter-track` / `__counter-fill` / `__counter-text` | Weighted counter (`role="status"`). |
-| `summary` | `genui-social__summary` | Thread rejection summary. |
-| `liWrap` / `liHeader` / `liAuthor` / `liName` / `liHeadline` / `liMeta` / `globe` | `genui-social__li-wrap` / `__li-header` / `__li-author` / `__li-name` / `__li-headline` / `__li-meta` / `__globe` | LinkedIn wrapper and header. |
-| `liText` / `liInline` / `seeMore` / `liActions` | `genui-social__li-text` / `__li-inline` / `__see-more` / `__li-actions` | LinkedIn body, fold toggle and action row. |
-| `foldBar` / `foldNote` / `deviceSwitch` | `genui-social__fold-bar` / `__fold-note` / `__device-switch` | Fold bar, note and segmented switch. |
-| `entity` | `genui-social__entity` | Auto-linked mention, hashtag or URL span. |
+| Slot (`theme.ts`)                                                                 | Hook                                                                                                              | Element                                                       |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `root` / `rootX` / `rootLinkedIn`                                                 | `genui-social` / `genui-social--x` / `genui-social--li`                                                           | Article root with its kind modifier, joined with `className`. |
+| `xPost` / `xGutter` / `avatar` / `threadLine`                                     | `genui-social__x-post` / `__x-gutter` / `__avatar` / `__thread-line`                                              | Thread card, gutter, avatar and connector line.               |
+| `xBody` / `xHeader` / `xName` / `verified` / `xMeta` / `xText`                    | `genui-social__x-body` / `__x-header` / `__x-name` / `__verified` / `__x-meta` / `__x-text`                       | X card body pieces.                                           |
+| `media` / `xMedia` / `liMedia`                                                    | `genui-social__media` / `__x-media` / `__li-media`                                                                | Attachment grid and its kind modifiers.                       |
+| `xQuote` / `xQuoteText` / `xFooter`                                               | `genui-social__x-quote` / `__x-quote-text` / `__x-footer`                                                         | Quote block and card footer.                                  |
+| `counter` / `counterTrack` / `counterFill` / `counterText`                        | `genui-social__counter` / `__counter-track` / `__counter-fill` / `__counter-text`                                 | Weighted counter (`role="status"`).                           |
+| `summary`                                                                         | `genui-social__summary`                                                                                           | Thread rejection summary.                                     |
+| `liWrap` / `liHeader` / `liAuthor` / `liName` / `liHeadline` / `liMeta` / `globe` | `genui-social__li-wrap` / `__li-header` / `__li-author` / `__li-name` / `__li-headline` / `__li-meta` / `__globe` | LinkedIn wrapper and header.                                  |
+| `liText` / `liInline` / `seeMore` / `liActions`                                   | `genui-social__li-text` / `__li-inline` / `__see-more` / `__li-actions`                                           | LinkedIn body, fold toggle and action row.                    |
+| `foldBar` / `foldNote` / `deviceSwitch`                                           | `genui-social__fold-bar` / `__fold-note` / `__device-switch`                                                      | Fold bar, note and segmented switch.                          |
+| `entity`                                                                          | `genui-social__entity`                                                                                            | Auto-linked mention, hashtag or URL span.                     |
 
 Data hooks: `data-genui-x-post`, `data-genui-linkedin-post`, `data-thread`, `data-count`,
 `data-level`, `data-valid`, `data-device`, `data-truncated`, `data-url`.
@@ -114,7 +114,7 @@ Data hooks: `data-genui-x-post`, `data-genui-linkedin-post`, `data-thread`, `dat
 - **Never rename the published class hooks or the data attributes.** The component spec, the
   story `play` functions and consumers select on `genui-social*` / `data-genui-*` verbatim.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` → `--dcf-color-*` and compiles
+  `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` and compiles
   `_genui-palette.scss`; a literal hex is a palette violation. The avatar fills are the one
   token expression carried in code (`AVATAR_COLORS`), also hex-free.
 - **The template keeps the literal hook class next to the theme binding.** The mechanical

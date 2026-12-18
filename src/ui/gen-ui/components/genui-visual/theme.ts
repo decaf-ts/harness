@@ -5,7 +5,7 @@
  * slot values are the entry's published class hooks, kept byte for byte because
  * the gen-ui wiring spec and the story `play` functions query them. Colors are
  * not carried here: the component stylesheet resolves them through the
- * `--dsl-g-*` → `--decaf-*` / `--dcf-color-*` token chain and compiles the
+ * `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` token chain and compiles the
  * `_genui-palette.scss` dark mixin.
  */
 
@@ -44,9 +44,9 @@ export interface IGenuiVisualTheme {
  * @memberOf module:gen-ui/components/genui-visual/theme
  */
 export const genuiVisualTheme = {
-  root: 'genui-visual',
-  title: 'genui-visual__title',
-  frame: 'genui-visual__frame',
-  error: 'genui-visual__error',
-  invalid: 'genui-visual__invalid',
+  root: "genui-visual",
+  title: "genui-visual__title",
+  frame: "genui-visual__frame",
+  error: "genui-visual__error",
+  invalid: "genui-visual__invalid",
 } as const satisfies IGenuiVisualTheme;

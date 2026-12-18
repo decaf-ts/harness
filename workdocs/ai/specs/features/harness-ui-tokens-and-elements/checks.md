@@ -5,10 +5,10 @@ Run ui: `NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="t
 Run primitives: `NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="tests/unit/frontend/primitives" --runInBand --verbose`
 Plan: `workdocs/ai/specs/features/harness-ui-tokens-and-elements/plan.md`
 
-30 checks in 3 slices · 4 one-way doors · 0 open, of which 0 block
+36 checks in 3 slices · 4 one-way doors · 0 open, of which 0 block
 
 `tests/unit/frontend/harness-ui/` (created by the implementer from these claims) holds
-`tokens-css.test.ts` (`[C1]`-`[C14]`, `[C25]`-`[C30]`), `native-elements.test.ts` (`[C15]`-`[C21]`) and
+`tokens-css.test.ts` (`[C1]`-`[C14]`, `[C25]`-`[C30]`) — `[C31]`-`[C36]` live in `tests/unit/frontend/harness-ui/dsw-rename.test.ts` (static file/grep checks; B11), `native-elements.test.ts` (`[C15]`-`[C21]`) and
 `primitives-state.test.ts` (`[C22]`-`[C24]`). The `Build:` line runs before the proofs; the
 Angular build output `dist/client2/browser/styles.css` is read by `[C1]`, `[C10]` and `[C20]`.
 `npx tsc -p tsconfig.json --noEmit` is green at the base; the Angular build is green at the base
@@ -85,6 +85,24 @@ Proof: run ui | ✓ [C20]
 **C21** - No B1-B10 template or `theme.ts` contains a class name starting with `dsw-` or `dcfh-` or a BEM `__`/`--` class token, and no per-file `data-testid` count decreased versus base `f8b6c20` (AC 21)
 Proof: run ui | ✓ [C21]
 
+**C31** - Batch B11 state: the four folders are `agent-composer-shell`, `agent-session-header`, `agent-settings-drawer`, `agent-sidebar` with `agent-*.component.{ts,html,scss,spec.ts}` (plus `agent-composer-slot.directive.ts`), selectors `ngx-decaf-agent-composer-shell`, `ngx-decaf-agent-session-header`, `ngx-decaf-agent-settings-drawer`, `ngx-decaf-agent-sidebar`, classes `DcfAgentComposerShellComponent`, `DcfAgentSessionHeaderComponent`, `DcfAgentSettingsDrawerComponent`, `DcfAgentSidebarComponent`, and zero `dsw-*` folders/files remain (AC 31)
+Proof: run ui | ✓ [C31]
+
+**C32** - Slot markers are `agentComposerAccessory`/`Dock`/`Tools`/`Footer`, `agentSessionHeaderLeading`/`Actions` and `agentSidebarBrand`/`Sessions`/`Footer` in the directive selector, templates, specs and READMEs; zero `dswComposer`, `dswSessionHeader` or `dswSidebar` remains (AC 32)
+Proof: run ui | ✓ [C32]
+
+**C33** - Zero `ngx-decaf-dsw-`, `DcfDsw`, `dswComposer`, `dswSessionHeader`, `dswSidebar`, `dcf-dsw-`, `dsw-settings-drawer-in` or `agent.dsw` identifiers remain under `src/`, `plugins/` or `tests/` (AC 33)
+Proof: run ui | ✓ [C33]
+
+**C34** - `en.json` and `pt.json` carry `agent.sidebar.*`, `agent.session.*`, `agent.composer.*` and `agent.settings.*` with the same values as the former `agent.dsw.*` keys; the four components and their specs reference the new keys with zero `agent.dsw` references left (AC 34)
+Proof: run ui | ✓ [C34]
+
+**C35** - The four renamed components declare the new `ngx-decaf-agent-*` selectors (the `@Dynamic()` registry key), the compiled app has 0 build errors, and `REPORT.md` records the four updated spec files as run or as blocked by `NG0203` (`BUG-17-12-2026-05`) (AC 35)
+Proof: run ui | ✓ [C35]
+
+**C36** - `src/ui/harness/styles/variables.css` selects `ngx-decaf-agent-sidebar` (zero `ngx-decaf-dsw-sidebar`), and `REPORT.md` records that the owner's uncommitted edits in the four folders were committed before B11 and that B11 ran after S1 (AC 36)
+Proof: run ui | ✓ [C36]
+
 ### S3 - Conditional primitives move
 
 **C22** - Primitives state is consistent: either `src/ui/primitives/{public-api.ts,ng-package.json,field-projection.ts,types.ts}` plus all five `primitive-{text,badge,stack,surface,model}/` folders exist and `src/frontend/tsconfig.json` maps `@harness/primitives`, or none of those paths exists and no alias is mapped (AC 22)(door 4)
@@ -129,10 +147,11 @@ Proof: run ui | ✓ [C30]
 | WCAG text/surface pairs (14) | foreground/bg C7 · foreground/card C7 · foreground/popover C7 · foreground/sidebar C7 · secondary/bg C7 · secondary/card C7 · tertiary/bg C7 · tertiary/card C7 · on-accent/primary C7 · on-danger/danger C7 · state-success-strong/bg C7 · state-warning-strong/bg C7 · state-danger-strong/bg C7 · state-info-strong/bg C7 | - |
 | target native tags (8) | button C15 · input C16 · textarea C17 · select C17 · label C17 · img C17 · fieldset C17 · table C18 | - |
 | allowed native exceptions (13) | a href C19 · svg C19 · canvas C19 · div C19 · span C19 · form C19 · details C19 · summary C19 · h1-h6 C19 · audio C19 · video C19 · iframe C19 · hidden input C19 | - |
-| batches B1-B10 (10) | B1 C20 · B2 C20 · B3 C20 · B4 C20 · B5 C20 · B6 C20 · B7 C20 · B8 C20 · B9 C20 · B10 C20 | - |
-| contribution areas (4) | harness B1-B6 C20 · agent B7-B8 C20 · gen-ui B9-B10 C20 · slots no targets C19 | - |
+| batches B1-B11 (11) | B1 C20 · B2 C20 · B3 C20 · B4 C20 · B5 C20 · B6 C20 · B7 C20 · B8 C20 · B9 C20 · B10 C20 · B11 C31 | - |
+| B11 renames (6) | selectors/folders/classes C31 · markers C32 · residual grep C33 · i18n C34 · Dynamic/build/specs C35 · variables.css selector+order C36 | - |
+| contribution areas (4) | harness B1-B6 C20 · agent B7-B8 + B11 C20 · gen-ui B9-B10 C20 · slots no targets C19 | - |
 | primitives outcomes (2) | move C22 · keep C24 | - |
-| acceptance criteria AC 1-30 (30) | AC 1 C1 · AC 2 C2 · AC 3 C3 · AC 4 C4 · AC 5 C5 · AC 6 C6 · AC 7 C7 · AC 8 C8 · AC 9 C9 · AC 10 C10 · AC 11 C11 · AC 12 C12 · AC 13 C13 · AC 14 C14 · AC 15 C15 · AC 16 C16 · AC 17 C17 · AC 18 C18 · AC 19 C19 · AC 20 C20 · AC 21 C21 · AC 22 C22 · AC 23 C23 · AC 24 C24 · AC 25 C25 · AC 26 C26 · AC 27 C27 · AC 28 C28 · AC 29 C29 · AC 30 C30 | - |
+| acceptance criteria AC 1-36 (36) | AC 1 C1 · AC 2 C2 · AC 3 C3 · AC 4 C4 · AC 5 C5 · AC 6 C6 · AC 7 C7 · AC 8 C8 · AC 9 C9 · AC 10 C10 · AC 11 C11 · AC 12 C12 · AC 13 C13 · AC 14 C14 · AC 15 C15 · AC 16 C16 · AC 17 C17 · AC 18 C18 · AC 19 C19 · AC 20 C20 · AC 21 C21 · AC 22 C22 · AC 23 C23 · AC 24 C24 · AC 25 C25 · AC 26 C26 · AC 27 C27 · AC 28 C28 · AC 29 C29 · AC 30 C30 · AC 31 C31 · AC 32 C32 · AC 33 C33 · AC 34 C34 · AC 35 C35 · AC 36 C36 | - |
 
 - No Surface routes exist in the plan (`Surface` states `None - nothing consumed outside`); no
   route-status coverage row.
@@ -141,19 +160,19 @@ Proof: run ui | ✓ [C30]
 
 ## Swept
 
-- validation: C4, C7, C9, C14, C16, C19, C26, C27, C30
-- failure modes: C14, C18, C20, C28
+- validation: C4, C7, C9, C14, C16, C19, C26, C27, C30, C33
+- failure modes: C14, C18, C20, C28, C36
 - idempotency: n/a - static CSS and template edits; no retries or write endpoints
 - authorization: n/a - no route, permission or credential surface changes
 - concurrency: n/a - one CSS cascade; parallel batches touch disjoint files (C20, ELEMENTS.md §4)
 - data lifecycle: n/a - nothing persisted or migrated (`Data: none`)
 - dependency failure: C14, C10, C26 - stops before touching owner's files; compiled utility keeps its fallback; a missing harness target is caught by the join
-- state transitions: C5, C6, C22, C28, C29
-- observability: C13, C20
+- state transitions: C5, C6, C22, C28, C29, C31
+- observability: C13, C20, C35
 
 ## Handoff
 
-- **Settled mid-build:** none yet (planner amended 2026-12-18 after the owner corrections: single harness entry in `angular.json` replacing the for-angular entries; `@import url()` for the two SCSS sheets verified in the Angular pipeline; owner naming decision: `tokens.css` values renamed to `--dcf-harness-<slug>` by rule N1/N2 and referenced by `variables.css` as `var(--dcf-harness-<slug>)`, rename in S1)
+- **Settled mid-build:** none yet (planner amended 2026-12-18 after the owner corrections: batch B11 `ngx-decaf-dsw-*` -> `ngx-decaf-agent-*` added from the owner addition, after S1 and after the owner commits the uncommitted edits in the four folders; single harness entry in `angular.json` replacing the for-angular entries; `@import url()` for the two SCSS sheets verified in the Angular pipeline; owner naming decision: `tokens.css` values renamed to `--dcf-harness-<slug>` by rule N1/N2 and referenced by `variables.css` as `var(--dcf-harness-<slug>)`, rename in S1)
 - **Dispatched:** fix-proposal subagent (one) wrote `evidence/PROPOSALS.md` in the planner run; returned
 - **Boundary:** plan and checks frozen at base `f8b6c20`; no source file edited
 - **Abandoned:** none

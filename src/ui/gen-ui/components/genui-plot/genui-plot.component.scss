@@ -3,7 +3,11 @@
 @include genui-palette.dark-palette;
 
 :host-context(.dcf-palette-dark) {
-  --genui-plot-chart-4: color-mix(in srgb, var(--dcf-color-primary) 55%, var(--dcf-color-contrast-white));
+  --genui-plot-chart-4: color-mix(
+    in srgb,
+    var(--dcf-color-primary) 55%,
+    var(--dcf-color-contrast-white)
+  );
 }
 
 :host {
@@ -24,7 +28,7 @@
   margin: 0 0 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--dsl-g-text, var(--decaf-text-color, inherit));
+  color: var(--dcfh-g-text, var(--decaf-text-color, inherit));
 }
 
 /* The legend and the fallback live in this component's view, so the host node stylesheet
@@ -39,7 +43,7 @@
   margin: 0.5rem 0 0;
   padding: 0;
   font-size: 0.75rem;
-  color: var(--dsl-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
+  color: var(--dcfh-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
 }
 
 .genui-legend li {
@@ -59,7 +63,10 @@
   margin: 0;
   padding: 0.4rem 0.5rem;
   border-radius: var(--dcf-radius-sm);
-  background: var(--dsl-g-surface-alt, var(--decaf-surface-alt, var(--dcf-color-gray-1)));
-  color: var(--dsl-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
+  background: var(
+    --dcfh-g-surface-alt,
+    var(--decaf-surface-alt, var(--dcf-color-gray-1))
+  );
+  color: var(--dcfh-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
   font-size: 0.8rem;
 }

@@ -34,24 +34,24 @@ import type {
  */
 const TYPE_STYLE: Record<string, { fill: string; stroke: string }> = {
   focal: {
-    fill: "var(--dsl-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
+    fill: "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
     stroke:
-      "var(--dsl-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
+      "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
   },
   backend: {
     fill: "var(--dcf-color-secondary-tint)",
     stroke:
-      "var(--dsl-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
+      "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
   },
   store: {
     fill: "var(--dcf-color-success-tint)",
     stroke:
-      "var(--dcfh-alias-state-success-primary, var(--dcf-color-success-shade))",
+      "var(--dcf-alias-state-success-primary, var(--dcf-color-success-shade))",
   },
   external: {
     fill: "var(--dcf-color-warning-tint)",
     stroke:
-      "var(--dcfh-alias-state-warn-primary, var(--dcf-color-warning-shade))",
+      "var(--dcf-alias-state-warn-primary, var(--dcf-color-warning-shade))",
   },
   input: {
     fill: "var(--dcf-color-primary-tint)",
@@ -63,7 +63,7 @@ const TYPE_STYLE: Record<string, { fill: string; stroke: string }> = {
   },
   security: {
     fill: "var(--dcf-color-danger-tint)",
-    stroke: "var(--dcfh-alias-state-error-primary, var(--dcf-color-danger))",
+    stroke: "var(--dcf-alias-state-error-primary, var(--dcf-color-danger))",
   },
 };
 

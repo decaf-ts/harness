@@ -15,58 +15,218 @@
   --color-danger: #dc2626;
   --color-danger-shade: #b91c1c;
   --color-danger-tint: #fee2e2;
-  --color-error-100: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 20%, white);
-  --color-error-200: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 35%, white);
-  --color-error-300: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 50%, white);
-  --color-error-400: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 70%, white);
-  --color-error-50: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 10%, white);
+  --color-error-100: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 20%,
+    white
+  );
+  --color-error-200: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 35%,
+    white
+  );
+  --color-error-300: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 50%,
+    white
+  );
+  --color-error-400: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 70%,
+    white
+  );
+  --color-error-50: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 10%,
+    white
+  );
   --color-error-500: var(--dcf-color-danger, #dc2626);
-  --color-error-600: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 85%, black);
-  --color-error-700: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 65%, black);
-  --color-error-800: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 45%, black);
-  --color-error-900: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 30%, black);
-  --color-error-950: color-mix(in oklch, var(--dcf-color-danger, #dc2626) 15%, black);
+  --color-error-600: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 85%,
+    black
+  );
+  --color-error-700: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 65%,
+    black
+  );
+  --color-error-800: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 45%,
+    black
+  );
+  --color-error-900: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 30%,
+    black
+  );
+  --color-error-950: color-mix(
+    in oklch,
+    var(--dcf-color-danger, #dc2626) 15%,
+    black
+  );
   --color-info: #2563eb;
   --color-primary: #5b2ecc;
-  --color-primary-100: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 20%, white);
-  --color-primary-200: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 35%, white);
-  --color-primary-300: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 50%, white);
-  --color-primary-400: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 70%, white);
-  --color-primary-50: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 10%, white);
+  --color-primary-100: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 20%,
+    white
+  );
+  --color-primary-200: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 35%,
+    white
+  );
+  --color-primary-300: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 50%,
+    white
+  );
+  --color-primary-400: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 70%,
+    white
+  );
+  --color-primary-50: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 10%,
+    white
+  );
   --color-primary-500: var(--dcf-color-primary, #5b2ecc);
-  --color-primary-600: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 85%, black);
-  --color-primary-700: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 65%, black);
-  --color-primary-800: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 45%, black);
-  --color-primary-900: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 30%, black);
-  --color-primary-950: color-mix(in oklch, var(--dcf-color-primary, #5b2ecc) 15%, black);
+  --color-primary-600: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 85%,
+    black
+  );
+  --color-primary-700: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 65%,
+    black
+  );
+  --color-primary-800: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 45%,
+    black
+  );
+  --color-primary-900: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 30%,
+    black
+  );
+  --color-primary-950: color-mix(
+    in oklch,
+    var(--dcf-color-primary, #5b2ecc) 15%,
+    black
+  );
   --color-primary-shade: #4c25b8;
   --color-primary-tint: #f0eaff;
-  --color-secondary-light-100: color-mix(in oklch, var(--dcf-color-secondary, #2563eb) 20%, white);
-  --color-secondary-light-300: color-mix(in oklch, var(--dcf-color-secondary, #2563eb) 50%, white);
-  --color-secondary-light-400: color-mix(in oklch, var(--dcf-color-secondary, #2563eb) 70%, white);
+  --color-secondary-light-100: color-mix(
+    in oklch,
+    var(--dcf-color-secondary, #2563eb) 20%,
+    white
+  );
+  --color-secondary-light-300: color-mix(
+    in oklch,
+    var(--dcf-color-secondary, #2563eb) 50%,
+    white
+  );
+  --color-secondary-light-400: color-mix(
+    in oklch,
+    var(--dcf-color-secondary, #2563eb) 70%,
+    white
+  );
   --color-secondary-light-500: var(--dcf-color-secondary, #2563eb);
-  --color-secondary-light-600: color-mix(in oklch, var(--dcf-color-secondary, #2563eb) 85%, black);
-  --color-secondary-light-700: color-mix(in oklch, var(--dcf-color-secondary, #2563eb) 65%, black);
+  --color-secondary-light-600: color-mix(
+    in oklch,
+    var(--dcf-color-secondary, #2563eb) 85%,
+    black
+  );
+  --color-secondary-light-700: color-mix(
+    in oklch,
+    var(--dcf-color-secondary, #2563eb) 65%,
+    black
+  );
   --color-success: #00bfa5;
-  --color-success-100: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 20%, white);
-  --color-success-300: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 50%, white);
-  --color-success-400: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 70%, white);
-  --color-success-50: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 10%, white);
+  --color-success-100: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 20%,
+    white
+  );
+  --color-success-300: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 50%,
+    white
+  );
+  --color-success-400: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 70%,
+    white
+  );
+  --color-success-50: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 10%,
+    white
+  );
   --color-success-500: var(--dcf-color-success, #00bfa5);
-  --color-success-600: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 85%, black);
-  --color-success-700: color-mix(in oklch, var(--dcf-color-success, #00bfa5) 65%, black);
+  --color-success-600: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 85%,
+    black
+  );
+  --color-success-700: color-mix(
+    in oklch,
+    var(--dcf-color-success, #00bfa5) 65%,
+    black
+  );
   --color-success-shade: #009e89;
   --color-success-tint: #d9f8f3;
-  --color-warning-100: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 20%, white);
-  --color-warning-300: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 50%, white);
-  --color-warning-400: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 70%, white);
-  --color-warning-50: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 10%, white);
+  --color-warning-100: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 20%,
+    white
+  );
+  --color-warning-300: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 50%,
+    white
+  );
+  --color-warning-400: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 70%,
+    white
+  );
+  --color-warning-50: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 10%,
+    white
+  );
   --color-warning-500: var(--dcf-color-warning, #ffa420);
-  --color-warning-600: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 85%, black);
-  --color-warning-700: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 65%, black);
-  --color-warning-800: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 45%, black);
-  --color-warning-900: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 30%, black);
-  --color-warning-950: color-mix(in oklch, var(--dcf-color-warning, #ffa420) 15%, black);
+  --color-warning-600: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 85%,
+    black
+  );
+  --color-warning-700: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 65%,
+    black
+  );
+  --color-warning-800: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 45%,
+    black
+  );
+  --color-warning-900: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 30%,
+    black
+  );
+  --color-warning-950: color-mix(
+    in oklch,
+    var(--dcf-color-warning, #ffa420) 15%,
+    black
+  );
   --color-warning-shade: #e28600;
   --color-warning-tint: #fff1d6;
   --color-amber-100: oklch(96.2% 0.059 95.617);
@@ -192,12 +352,20 @@ body.dark {
    values for these; light comes from the per-chain fallbacks in gen-ui scss.
    ========================================================================== */
 .dcf-palette-dark {
-  --decaf-accent-color: color-mix(in srgb, var(--dcf-color-secondary) 55%, white);
+  --decaf-accent-color: color-mix(
+    in srgb,
+    var(--dcf-color-secondary) 55%,
+    white
+  );
   --decaf-border-color: var(--dcf-color-gray-7);
   --decaf-device-switch-active: #70b5f9;
   --decaf-device-switch-active-ink: #08243d;
   --decaf-hover-color: rgb(255 255 255 / 10%);
-  --decaf-muted-color: color-mix(in srgb, var(--dcf-color-gray-4) 70%, var(--dcf-color-gray-3));
+  --decaf-muted-color: color-mix(
+    in srgb,
+    var(--dcf-color-gray-4) 70%,
+    var(--dcf-color-gray-3)
+  );
   --decaf-muted-strong-color: var(--decaf-muted-color);
   --decaf-on-accent-color: var(--dcf-color-gray-9);
   --decaf-surface-alt: var(--dcf-color-gray-9);
@@ -227,7 +395,9 @@ body.dark {
   --animate-slide-top: slide-top 0.25s ease-out both;
   --animate-spin: spin 1s linear infinite;
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
   --font-weight-bold: 700;
   --font-weight-extrabold: 800;
   --font-weight-medium: 500;
@@ -242,10 +412,13 @@ body.dark {
   --radius-sm: 0.25rem;
   --radius-xl: 0.75rem;
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --shadow-theme-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-theme-sm:
+    0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --shadow-theme-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-xl:
+    0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --spacing: 0.25rem;
   --text-base: 1rem;
   --text-base--line-height: calc(1.5 / 1);
@@ -268,7 +441,7 @@ body.dark {
    Component-level tokens: harness view aliases
    (src/harness-ui/theme/_tokens.scss). Kept under the for-angular selector
    so the overrides apply only inside harness surfaces; host tokens
-   (--dsw-*, --ds-*) stay external and are listed under Unresolved.
+   (--dcfh-*, --ds-*) stay external and are listed under Unresolved.
    ========================================================================== */
 
 .harness-ui,
@@ -278,57 +451,64 @@ body.dark {
 .harness-project-settings,
 .harness-workspaces,
 .harness-graph {
-  --dcf-alias-surface-canvas: var(--dsw-alias-bg-base, Canvas);
-  --dcf-alias-surface-chrome: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-elevated: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-layer-1: var(--dsw-alias-bg-layer-1, Canvas);
-  --dcf-alias-surface-layer-2: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-layer-3: var(--dsw-alias-bg-layer-3, Canvas);
-  --dcf-alias-surface-rail: var(--dsw-specific-sidebar-fill, Canvas);
+  --dcf-alias-surface-canvas: var(--dcfh-alias-bg-base, Canvas);
+  --dcf-alias-surface-chrome: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-elevated: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-layer-1: var(--dcfh-alias-bg-layer-1, Canvas);
+  --dcf-alias-surface-layer-2: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-layer-3: var(--dcfh-alias-bg-layer-3, Canvas);
+  --dcf-alias-surface-rail: var(--dcfh-specific-sidebar-fill, Canvas);
   --dcf-alias-surface-scrim: var(
-    --dsw-alias-bg-mask-1,
+    --dcfh-alias-bg-mask-1,
     color-mix(in srgb, CanvasText 32%, transparent)
   );
   --dcf-alias-surface-interactive-hover: var(
-    --dsw-alias-interactive-bg-hover,
+    --dcfh-alias-interactive-bg-hover,
     color-mix(in srgb, CanvasText 8%, transparent)
   );
   --dcf-alias-surface-interactive-active: var(
-    --dsw-alias-interactive-bg-active,
+    --dcfh-alias-interactive-bg-active,
     color-mix(in srgb, Highlight 18%, transparent)
   );
 
-  --dcf-alias-text-primary: var(--dsw-alias-label-primary, CanvasText);
+  --dcf-alias-text-primary: var(--dcfh-alias-label-primary, CanvasText);
   --dcf-alias-text-secondary: var(
-    --dsw-alias-label-secondary,
+    --dcfh-alias-label-secondary,
     color-mix(in srgb, CanvasText 78%, Canvas)
   );
   --dcf-alias-text-tertiary: var(
-    --dsw-alias-label-tertiary,
+    --dcfh-alias-label-tertiary,
     color-mix(in srgb, CanvasText 55%, Canvas)
   );
   --dcf-alias-text-disabled: var(
-    --dsw-alias-label-dimmed,
+    --dcfh-alias-label-dimmed,
     color-mix(in srgb, CanvasText 40%, Canvas)
   );
-  --dcf-alias-text-inverse: var(--dsw-alias-label-primary-inverted, Canvas);
-  --dcf-alias-text-on-accent: var(--dsw-alias-label-on-color, #ffffff);
-  --dcf-alias-text-on-danger: var(--dsw-alias-label-on-color, #ffffff);
+  --dcf-alias-text-inverse: var(--dcfh-alias-label-primary-inverted, Canvas);
+  --dcf-alias-text-on-accent: var(--dcfh-alias-label-on-color, #ffffff);
+  --dcf-alias-text-on-danger: var(--dcfh-alias-label-on-color, #ffffff);
   --dcf-alias-text-on-brand: var(--dcf-alias-text-on-accent);
 
   --dcf-alias-border-default: var(
-    --dsw-alias-border-l2,
+    --dcfh-alias-border-l2,
     color-mix(in srgb, CanvasText 12%, transparent)
   );
   --dcf-alias-border-strong: var(
-    --dsw-alias-border-l3,
+    --dcfh-alias-border-l3,
     color-mix(in srgb, CanvasText 18%, transparent)
   );
-  --dcf-alias-border-focus: var(--dsw-alias-border-selected, Highlight);
+  --dcf-alias-border-focus: var(--dcfh-alias-border-selected, Highlight);
 
-  --dcf-alias-brand-primary: var(--dsw-alias-brand-primary, CanvasText);
-  --dcf-alias-brand-accent: var(--dsw-alias-brand-primary-new-colorprimary-new-color, Highlight);
-  --dcf-alias-brand-soft: color-mix(in srgb, var(--dcf-alias-brand-accent) 16%, transparent);
+  --dcf-alias-brand-primary: var(--dcfh-alias-brand-primary, CanvasText);
+  --dcf-alias-brand-accent: var(
+    --dcfh-alias-brand-primary-new-colorprimary-new-color,
+    Highlight
+  );
+  --dcf-alias-brand-soft: color-mix(
+    in srgb,
+    var(--dcf-alias-brand-accent) 16%,
+    transparent
+  );
   --dcf-alias-brand-on-accent: var(--dcf-alias-text-on-accent);
   /* AA-safe accent text for tinted badges: 55% accent over the theme's
      primary text keeps >=4.5:1 on the matching `*-soft` surface in both
@@ -339,22 +519,22 @@ body.dark {
     var(--dcf-alias-text-primary)
   );
 
-  --dcf-alias-state-success: var(--dsw-alias-state-success-primary, LinkText);
+  --dcf-alias-state-success: var(--dcfh-alias-state-success-primary, LinkText);
   --dcf-alias-state-success-soft: var(
-    --dsw-alias-state-success-tertiary,
+    --dcfh-alias-state-success-tertiary,
     color-mix(in srgb, LinkText 16%, transparent)
   );
-  --dcf-alias-state-warning: var(--dsw-alias-state-warn-primary, Mark);
+  --dcf-alias-state-warning: var(--dcfh-alias-state-warn-primary, Mark);
   --dcf-alias-state-warning-soft: var(
-    --dsw-alias-state-warn-tertiary,
+    --dcfh-alias-state-warn-tertiary,
     color-mix(in srgb, Mark 16%, transparent)
   );
-  --dcf-alias-state-danger: var(--dsw-alias-state-error-primary, ActiveText);
+  --dcf-alias-state-danger: var(--dcfh-alias-state-error-primary, ActiveText);
   --dcf-alias-state-danger-soft: var(
-    --dsw-alias-state-error-secondary,
+    --dcfh-alias-state-error-secondary,
     color-mix(in srgb, ActiveText 16%, transparent)
   );
-  --dcf-alias-state-info: var(--dsw-alias-state-business-primary, Highlight);
+  --dcf-alias-state-info: var(--dcfh-alias-state-business-primary, Highlight);
 
   /* AA-safe state text for tinted badges and inline errors. Mixing the state
      color with the theme foreground keeps the hue while reaching 4.5:1 on the
@@ -381,32 +561,37 @@ body.dark {
   );
 
   --dcf-alias-code-bg: var(
-    --dsw-alias-markdown-code-block,
+    --dcfh-alias-markdown-code-block,
     color-mix(in srgb, CanvasText 6%, Canvas)
   );
-  --dcf-alias-code-text: var(--dsw-alias-label-primary, CanvasText);
+  --dcf-alias-code-text: var(--dcfh-alias-label-primary, CanvasText);
   --dcf-alias-code-diff-added: var(
-    --dsw-alias-code-diff-added,
+    --dcfh-alias-code-diff-added,
     color-mix(in srgb, LinkText 16%, transparent)
   );
   --dcf-alias-code-diff-deleted: var(
-    --dsw-alias-code-diff-deleted,
+    --dcfh-alias-code-diff-deleted,
     color-mix(in srgb, ActiveText 16%, transparent)
   );
 
-  --dcf-alias-viz-messages: var(--dsw-alias-chart-messages, Highlight);
-  --dcf-alias-viz-system: var(--dsw-alias-chart-system, color-mix(in srgb, CanvasText 55%, Canvas));
-  --dcf-alias-viz-tools: var(--dsw-alias-chart-tools, LinkText);
+  --dcf-alias-viz-messages: var(--dcfh-alias-chart-messages, Highlight);
+  --dcf-alias-viz-system: var(
+    --dcfh-alias-chart-system,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+  --dcf-alias-viz-tools: var(--dcfh-alias-chart-tools, LinkText);
 
-  --dcf-alias-elevation-overlay: 0 24px 48px color-mix(in srgb, CanvasText 24%, transparent);
-  --dcf-alias-elevation-raised: 0 2px 8px color-mix(in srgb, CanvasText 12%, transparent);
+  --dcf-alias-elevation-overlay: 0 24px 48px
+    color-mix(in srgb, CanvasText 24%, transparent);
+  --dcf-alias-elevation-raised: 0 2px 8px
+    color-mix(in srgb, CanvasText 12%, transparent);
 
   --dcf-alias-motion-fast: 120ms;
   --dcf-alias-motion-normal: 200ms;
   --dcf-alias-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 
   --dcf-alias-font-mono: var(
-    --dsw-static-font-mono,
+    --dcfh-static-font-mono,
     ui-monospace,
     SFMono-Regular,
     Menlo,
@@ -464,7 +649,8 @@ body.dark {
   --dcf-color-danger-text: var(--dcf-alias-state-danger);
   --dcf-color-warning: var(--dcf-alias-state-warning);
   --dcf-color-success: var(--dcf-alias-state-success);
-  --dcf-box-shadow-small: 0 1px 3px color-mix(in srgb, CanvasText 12%, transparent);
+  --dcf-box-shadow-small: 0 1px 3px
+    color-mix(in srgb, CanvasText 12%, transparent);
   --dcf-box-shadow-large: var(--dcf-alias-elevation-overlay);
   --dcf-padding: var(--dcf-alias-space-4);
   --dcf-padding-small: var(--dcf-alias-space-3);
@@ -481,21 +667,30 @@ body.dark {
   --dcf-alias-bg-layer-2: var(--dcf-alias-surface-layer-2);
   --dcf-alias-bg-layer-3: var(--dcf-alias-surface-layer-3);
   --dcf-alias-bg-hover: var(--dcf-alias-surface-interactive-hover);
-  --dcf-alias-bg-overlay: var(--dsw-alias-bg-overlay, var(--dcf-alias-surface-scrim));
+  --dcf-alias-bg-overlay: var(
+    --dcfh-alias-bg-overlay,
+    var(--dcf-alias-surface-scrim)
+  );
 
   --dcf-alias-label-primary: var(--dcf-alias-text-primary);
   --dcf-alias-label-secondary: var(--dcf-alias-text-secondary);
   --dcf-alias-label-tertiary: var(--dcf-alias-text-tertiary);
   --dcf-alias-label-inverted: var(--dcf-alias-text-inverse);
 
-  --dcf-alias-border-l1: var(--dsw-alias-border-l1, var(--dcf-alias-border-default));
+  --dcf-alias-border-l1: var(
+    --dcfh-alias-border-l1,
+    var(--dcf-alias-border-default)
+  );
   --dcf-alias-border-l2: var(--dcf-alias-border-default);
   --dcf-alias-border-l3: var(--dcf-alias-border-strong);
-  --dcf-alias-border-l4: var(--dsw-alias-border-l4, var(--dcf-alias-border-strong));
+  --dcf-alias-border-l4: var(
+    --dcfh-alias-border-l4,
+    var(--dcf-alias-border-strong)
+  );
   --dcf-alias-border-selected: var(--dcf-alias-border-focus);
 
   --dcf-alias-brand-primary-hover: var(
-    --dsw-alias-button-primary-hover,
+    --dcfh-alias-button-primary-hover,
     var(--dcf-alias-brand-accent)
   );
 
@@ -504,7 +699,10 @@ body.dark {
   --dcf-alias-state-error-primary: var(--dcf-alias-state-danger);
   --dcf-alias-state-info-primary: var(--dcf-alias-state-info);
 
-  --dcf-alias-code-inline: var(--dsw-alias-markdown-inline-code, var(--dcf-alias-code-bg));
+  --dcf-alias-code-inline: var(
+    --dcfh-alias-markdown-inline-code,
+    var(--dcf-alias-code-bg)
+  );
 
   --dcf-alias-chart-1: var(--dcf-alias-viz-messages);
   --dcf-alias-chart-2: var(--dcf-alias-viz-tools);
@@ -521,15 +719,19 @@ body.dark {
   --dcf-alias-motion-fast: 120ms;
   --dcf-alias-motion-base: 180ms;
   --dcf-alias-motion-ease: ease-out;
-  --dcf-alias-font-family-text: var(--dsw-static-font-text, ui-sans-serif, system-ui, sans-serif);
+  --dcf-alias-font-family-text: var(
+    --dcfh-static-font-text,
+    ui-sans-serif,
+    system-ui,
+    sans-serif
+  );
 }
-
 
 /* ==========================================================================
    Component-level tokens: dsw sidebar
    (src/agent/components/dsw-sidebar/dsw-sidebar.component.scss)
    ========================================================================== */
 ngx-decaf-dsw-sidebar {
-  --dsw-sidebar-rail-width: 56px;
-  --dsw-sidebar-width: 260px;
+  --dcfh-sidebar-rail-width: 56px;
+  --dcfh-sidebar-width: 260px;
 }

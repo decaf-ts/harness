@@ -8,6 +8,8 @@
 
 **Approved** (amend — owner token naming decision, verbatim): 2026-12-18 - user: "var(--dcf-harness - nome que tenha logica, baseado nos nomes do for angular)" (team mode: plan review waived; verification is the team reviewer's) — `tokens.css` holds the agent-orchestrator VALUES under `--dcf-harness-<role-name>` names derived from the for-angular variable vocabulary (TOKEN-MAP Rules N1–N3), `variables.css` overrides each mapped for-angular variable by name with `var(--dcf-harness-<slug>)` (Rule N4), and the rename of `tokens.css` content from `--dcfh-*` to the `--dcf-harness-*` names is part of slice S1 (Rule N5).
 
+**Approved** (amend — owner addition, verbatim): 2026-12-18 - user: "ngx-decaf-dsw- vira ngx-decaf-agent-" (team mode: plan review waived; verification is the team reviewer's) — batch B11 renames the four `dsw-*` agent shells to `ngx-decaf-agent-*` (selector, class, folder, files, theme symbols, slot markers, i18n keys, scss hooks, specs, READMEs; `evidence/DSW-RENAME.md`).
+
 ## Problem
 
 The frontend loads the `@decaf-ts/for-angular` token layer (`src/frontend/angular.json:23-29`,
@@ -85,7 +87,11 @@ unit-tested CSS invariants and the Angular build, reachable from `tests/unit/fro
    `--dcf-default-dynamic-font` shadows the harness mapping of that name in the app (flagged).
 5. `src/ui/**` templates (exists) — batches B1–B10 replace native elements with
    `@decaf-ts/for-angular` components per `evidence/ELEMENTS.md`, each batch closing on
-   `ng build`, its specs and BEFORE/AFTER screenshots.
+   `ng build`, its specs and BEFORE/AFTER screenshots; batch B11 renames the four `dsw-*` agent
+   shells to `ngx-decaf-agent-*` per `evidence/DSW-RENAME.md` (`git mv` for folders/files;
+   selector, class, theme symbols, slot markers, i18n keys, scss hooks, specs, READMEs), after
+   the owner commits the uncommitted edits in those folders and after S1 (shared
+   `variables.css`).
 6. `src/ui/primitives` (new, door 4, conditional S-PRIM) — copy of for-angular `src/primitives/**`
    with the `@harness/primitives` alias, only when the owner accepts the move.
 
@@ -102,6 +108,7 @@ flowchart LR
     BUILD -->|"for-angular names -> var(--dcf-harness-*) (door 2)"| HUI["src/ui/** templates and harness UI (exists)"]
     BUILD -->|"for-angular names -> var(--dcf-harness-*) (door 2)"| FANG["for-angular components (exists)"]
     HUI -->|"batches B1-B10 replace native elements"| HUI
+    HUI -->|"batch B11 renames dsw-* to ngx-decaf-agent-*"| HUI
     HUI -.->|"conditional S-PRIM (door 4)"| PRIM["src/ui/primitives (new)"]
 ```
 
@@ -114,6 +121,7 @@ flowchart LR
 | stored data | nothing to migrate; CSS custom properties only |
 | readers | `src/frontend/angular.json` styles cascade (`src/tailwind.css` first, then the harness entry, then `src/global.scss` and `src/theme/variables.scss`), every `src/ui/**` component and every `@decaf-ts/for-angular` component compiled into the app; `src/ui/harness/styles/README.md` updated in S1 |
 | templates | 69 `src/ui/**` files across batches B1–B10 swap native elements for library components; `src/ui/agent/**`, `src/ui/gen-ui/**`, `src/ui/slots/**` reported separately in `evidence/ELEMENTS.md` |
+| agent shells | batch B11 renames the four `dsw-*` agent shells (`ngx-decaf-dsw-*`/`DcfDsw*`/folders/theme types/markers/i18n keys/`dcf-dsw-*` scss hooks) to `ngx-decaf-agent-*`/`DcfAgent*`/`agent-*` (`evidence/DSW-RENAME.md`) |
 | primitives | conditional copy into `src/ui/primitives` with `@harness/primitives` (S-PRIM) |
 
 **The data.**
@@ -166,10 +174,12 @@ agent-orchestrator values in light and dark, with one value source and AA text p
 29. The mapped WCAG text/surface pairs from AC 7 SHALL measure at least 4.5:1 in both themes when computed from the resolved `--dcf-harness-*` light/dark values.
 30. WHEN `variables.css` is compared with `evidence/TOKEN-MAP.md` THEN Table C for-angular variable names SHALL remain unchanged (no `var(--dcf-harness-*)` override), and Table A names SHALL carry only `var(--dcf-harness-<slug>)` overrides with the slug derived by Rule N1.
 
-### S2: Native elements replaced by for-angular components (P2)
+### S2: Native elements replaced by for-angular components and `dsw-*` shell rename (P2)
 
 Batches B1–B10 (disjoint files, `evidence/ELEMENTS.md` §4) replace native elements that
-`@decaf-ts/for-angular` provides, preserving behaviour, hooks and translations.
+`@decaf-ts/for-angular` provides, preserving behaviour, hooks and translations; batch B11
+(`evidence/DSW-RENAME.md`) renames the four `dsw-*` agent shells to `ngx-decaf-agent-*` and
+carries every related identifier with them.
 
 **Acceptance Criteria**
 
@@ -180,6 +190,13 @@ Batches B1–B10 (disjoint files, `evidence/ELEMENTS.md` §4) replace native ele
 19. IF a native element is left in a batch file THEN it SHALL be one of `<a href>`, `<svg>`, `<canvas>`, `<div>`, `<span>`, `<form>`, `<details>`, `<summary>`, `<h1>`–`<h6>`, `<audio>`, `<video>`, `<iframe>` or a hidden input.
 20. WHEN a batch completes THEN `cd src/frontend && ../../node_modules/.bin/ng build --configuration development` SHALL exit 0 with 0 errors, every batch file with a sibling `*.component.spec.ts` SHALL have that spec updated in the same batch commit, and BEFORE and AFTER screenshots of each changed screen (at least one before-*.png and one after-*.png pair per screen) SHALL exist under `evidence/screens/<batch-id>/` and be listed in `REPORT.md`.
 21. WHEN a template is edited THEN visual classes SHALL live in the component `theme.ts` with `dcf-` class names, existing i18n keys SHALL remain in use for every label/placeholder, and no `dsw-`, `dcfh-` or BEM class SHALL be introduced.
+
+31. WHEN batch B11 runs THEN the four agent shells SHALL use the selectors `ngx-decaf-agent-composer-shell`, `ngx-decaf-agent-session-header`, `ngx-decaf-agent-settings-drawer` and `ngx-decaf-agent-sidebar`, classes `DcfAgentComposerShellComponent`, `DcfAgentSessionHeaderComponent`, `DcfAgentSettingsDrawerComponent` and `DcfAgentSidebarComponent`, and folders/files named `agent-composer-shell`, `agent-session-header`, `agent-settings-drawer`, `agent-sidebar` renamed with `git mv`.
+32. WHEN B11 changes the slot markers THEN they SHALL be `agentComposerAccessory`/`Dock`/`Tools`/`Footer`, `agentSessionHeaderLeading`/`Actions`, `agentSidebarBrand`/`Sessions`/`Footer` in the directive selector, templates, specs and READMEs.
+33. WHEN B11 changes the harness-owned identifiers THEN no `ngx-decaf-dsw-`, `DcfDsw`, `dswComposer`, `dswSessionHeader`, `dswSidebar`, `dcf-dsw-`, `dsw-settings-drawer-in` or `agent.dsw` identifier SHALL remain under `src/`, `plugins/` or `tests/`.
+34. WHEN B11 renames the i18n keys THEN `en.json` and `pt.json` SHALL carry `agent.sidebar.*`, `agent.session.*`, `agent.composer.*` and `agent.settings.*` with the same values, and the four components and their specs SHALL reference the new keys with zero `agent.dsw` references left.
+35. WHEN B11 renames the registry THEN `@Dynamic()` SHALL register the four new selectors (the selector is the registry key) and no `ngx-decaf-dsw-*` registration SHALL remain; the Angular build SHALL exit 0 with 0 errors, and the four updated component specs SHALL be recorded as run or as blocked by the existing `NG0203` checkout failure (`BUG-17-12-2026-05`).
+36. WHEN B11 edits the shared token sheet THEN `src/ui/harness/styles/variables.css` SHALL select `ngx-decaf-agent-sidebar` (not `ngx-decaf-dsw-sidebar`), B11 SHALL run after S1, and the owner's uncommitted edits in the four folders SHALL be committed before B11 starts.
 
 ### S3: Conditional primitives move (S-PRIM, only if the owner accepts)
 
@@ -205,6 +222,7 @@ planning round.
 | The owner's prefix rename in `tokens.css` and commit of `variables.css` | owner working-tree edits; S1 runs only after they are committed (AC 14) |
 | Changing `src/frontend/src/theme/variables.scss` (Montserrat) to let the agent-orchestrator font win on `html, body, *` | app style file kept after the harness entry per the owner correction; recorded as a flagged decision in `REPORT.md` |
 | Native `<form>`, `<details>/<summary>`, headings, links, media and layout wrappers; the Kanban test stub in `src/ui/harness/testing/harness-ui-testing.ts:339` | no for-angular component equivalent or semantic HTML required (AC 19); the stub is test-only, not a product screen |
+| Other `dsw` debt outside the four agent shells (plugin `--dsw-alias-*` themes/skills, `INVENTORY.md`/`README.md` stale paths, e2e prose comments) | tracked in `TICKET-18-12-2026-03` (`evidence/DSW-RENAME.md` §3.2–3.3); B11 renames the four shells and their identifiers only |
 
 ## Assumptions
 
@@ -216,7 +234,8 @@ planning round.
 | App import point | reuse `variables.css` as the single harness entry registered in `angular.json` in place of the two for-angular entries; it imports the for-angular sheets first, then `tokens.css`; no new `index.css` | owner correction "posso apenas importar em harness e importar de harness em frontend"; one import point and zero new files | y |
 | Default font | `--dcf-default-dynamic-font: var(--dcf-harness-default-dynamic-font)` in `variables.css`; the app's later `src/theme/variables.scss` keeps Montserrat in the app | harness entry loads before the app files; app brand font file untouched (flagged) | n |
 | Primitives owner choice | move copy to `src/ui/primitives` with `@harness/primitives` (S-PRIM), flagged for the owner | same-commit creation with `slots` and the `src/ui/slots` copy precedent; `evidence/PRIMITIVES.md` | n |
-| Precondition | owner commits the `tokens.css` rename and `variables.css` before S1 edits them | stated in the task page; avoids staging owner's work | y |
+| Precondition | owner commits the `tokens.css` rename and `variables.css` before S1 edits them, and commits the 7 uncommitted files in the four `dsw-*` folders before B11 runs | stated in the task page and owner addition; avoids staging owner's work | y |
+| B11 rename scope | rename class/folder/theme/markers/i18n/scss hooks together with the selector (recommended) | one consistent rename; flagged decision in `REPORT.md` | n |
 | Execution order of batches | S1 first; B1–B10 in parallel because files are disjoint | playbook throughput checkpoint | n |
 
 **Open questions:** none - the owner decision closed the value-form question; the primitives move is a flagged decision with a conditional slice (S3), and the remaining flagged design decisions are recorded in `REPORT.md` `## Decision`.

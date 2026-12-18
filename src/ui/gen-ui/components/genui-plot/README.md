@@ -19,18 +19,18 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
 <ngx-decaf-genui-plot [node]="node" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode`; the `plot` payload (`series`, optional `xMin`/`xMax`/`yMin`/`yMax`, `title`). |
-| `fallback` | `plot.failed` | Public field; localized message when no series can be sampled. |
-| `title` | Computed | `node.title`, rendered as `figcaption` and as the SVG accessible name. |
-| `series` | Computed | Rendered series: `label` (falls back to `expr`), `color`, `kind` (default `'line'`), `path` and projected `points`. |
-| `uid` | Generated | `IDecafComponent` instance id, `dcf-genui-plot-<value>`. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default       | Contract                                                                                                            |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `node`           | required      | Input `GenuiNode`; the `plot` payload (`series`, optional `xMin`/`xMax`/`yMin`/`yMax`, `title`).                    |
+| `fallback`       | `plot.failed` | Public field; localized message when no series can be sampled.                                                      |
+| `title`          | Computed      | `node.title`, rendered as `figcaption` and as the SVG accessible name.                                              |
+| `series`         | Computed      | Rendered series: `label` (falls back to `expr`), `color`, `kind` (default `'line'`), `path` and projected `points`. |
+| `uid`            | Generated     | `IDecafComponent` instance id, `dcf-genui-plot-<value>`.                                                            |
+| `className`      | `''`          | Caller classes appended to the root slot.                                                                           |
+| `elementClass`   | Computed      | Root slot plus caller classes.                                                                                      |
+| `locale`         | `''`          | Shared `IDecafComponent` locale model.                                                                              |
+| `refreshing`     | `false`       | Shared `IDecafComponent` refresh model.                                                                             |
+| `enableDarkMode` | `true`        | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                   |
 
 ## Sampling and projection (behavior contract)
 
@@ -51,7 +51,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
 - Series colors paint through style bindings (`[style.stroke]`, `[style.fill]`, and the swatch
   `[style.background]`) so CSS `var()` token expressions resolve.
 - An explicit `entry.color` always wins. Otherwise the six-entry default palette cycles by
-  series index (index 6 wraps to index 0), each entry a `--dsl-g-chart-N` → `--dsw-alias-chart-N`
+  series index (index 6 wraps to index 0), each entry a `--dcfh-g-chart-N` → `--dcfh-alias-chart-N`
   → palette-token chain with these fallbacks: `--dcf-color-secondary` (index 0, also falling
   through `--decaf-accent-color` in dark), `--dcf-color-success-shade` (index 1), 85%
   `--dcf-color-warning-shade` mixed with `--dcf-color-contrast-black` (index 2),
@@ -62,7 +62,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
   pass in dark with the semantic primary, so the stylesheet lifts it under
   `:host-context(.dcf-palette-dark)` through
   `--genui-plot-chart-4: color-mix(in srgb, var(--dcf-color-primary) 55%, var(--dcf-color-contrast-white));`.
-  A host `--dsl-g-chart-N`/`--dsw-alias-chart-N` override still wins first.
+  A host `--dcfh-g-chart-N`/`--dcfh-alias-chart-N` override still wins first.
 
 ## Accessibility
 
@@ -71,12 +71,12 @@ the `figcaption`. Keep both bindings — the story play asserts the `Waveforms` 
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-plot` | Figure root, joined with `className`. |
-| `genui-empty` | Localized fallback paragraph. |
-| `genui-legend` | Legend `ul`. |
-| `genui-legend__swatch` | Legend color `span`. |
+| Hook                   | Element                               |
+| ---------------------- | ------------------------------------- |
+| `genui-plot`           | Figure root, joined with `className`. |
+| `genui-empty`          | Localized fallback paragraph.         |
+| `genui-legend`         | Legend `ul`.                          |
+| `genui-legend__swatch` | Legend color `span`.                  |
 
 The hooks are the published selector contract: the palette contract spec and the story `play`
 function query them verbatim. `theme.ts` holds class names only — never colours.

@@ -26,23 +26,23 @@ badge theme through `badgeColor()`: `sent` → `success`, `pending` → `warning
 The component takes no data input: it is driven entirely by the shared `GenuiActionService`. The
 `IDecafComponent` members are available for styling and registry consumers.
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `provenance` | `null` | Public signal read from `GenuiActionService`; nothing renders while null. |
-| `summary` | Computed | `JSON.stringify(payload)` truncated to `slice(0, 157)` plus `…` above 160 characters; `''` on a throw. |
-| `statusLabel` | Computed | Localized `provenance.pending` / `provenance.failed` / `provenance.sent`. |
-| `badgeColor` | Computed | `ngx-decaf-badge` color for the status: `sent` → `success`, `pending` → `warning`, `failed` → `error`. |
-| `details` | Computed | `JSON.stringify(payload, null, 2)`; `''` on a throw. |
-| `title` | - | Localized `provenance.title`, used as the root `aria-label`. |
-| `actionLabel` | - | Localized `block.actionName` label. |
-| `payloadLabel` | - | Localized `block.payload` details summary. |
-| `emptyLabel` | - | Localized `block.noPayload` fallback. |
-| `uid` | Generated | `IDecafComponent` instance id, `dcf-genui-action-provenance-<generated>`. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default   | Contract                                                                                               |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `provenance`     | `null`    | Public signal read from `GenuiActionService`; nothing renders while null.                              |
+| `summary`        | Computed  | `JSON.stringify(payload)` truncated to `slice(0, 157)` plus `…` above 160 characters; `''` on a throw. |
+| `statusLabel`    | Computed  | Localized `provenance.pending` / `provenance.failed` / `provenance.sent`.                              |
+| `badgeColor`     | Computed  | `ngx-decaf-badge` color for the status: `sent` → `success`, `pending` → `warning`, `failed` → `error`. |
+| `details`        | Computed  | `JSON.stringify(payload, null, 2)`; `''` on a throw.                                                   |
+| `title`          | -         | Localized `provenance.title`, used as the root `aria-label`.                                           |
+| `actionLabel`    | -         | Localized `block.actionName` label.                                                                    |
+| `payloadLabel`   | -         | Localized `block.payload` details summary.                                                             |
+| `emptyLabel`     | -         | Localized `block.noPayload` fallback.                                                                  |
+| `uid`            | Generated | `IDecafComponent` instance id, `dcf-genui-action-provenance-<generated>`.                              |
+| `className`      | `''`      | Caller classes appended to the root slot.                                                              |
+| `elementClass`   | Computed  | Root slot plus caller classes.                                                                         |
+| `locale`         | `''`      | Shared `IDecafComponent` locale model.                                                                 |
+| `refreshing`     | `false`   | Shared `IDecafComponent` refresh model.                                                                |
+| `enableDarkMode` | `true`    | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                      |
 
 ## Behavior contracts (do not regress)
 
@@ -59,17 +59,17 @@ The component takes no data input: it is driven entirely by the shared `GenuiAct
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-provenance` | Status root, joined with `className`. |
-| `genui-provenance__dot` | Status badge host (the library `ngx-decaf-badge`); the hook name is kept from the dot era. |
-| `genui-provenance__label` | Localized action-name label. |
-| `genui-provenance__name` | Action name code. |
-| `genui-provenance__status` | Localized status label. |
-| `genui-provenance__details` | Payload `<details>` block. |
-| `genui-provenance__json` | Pretty-printed payload `<pre>`. |
-| `genui-provenance__empty` | Localized empty-payload fallback. |
-| `genui-provenance__summary` | Truncated payload summary code. |
+| Hook                        | Element                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `genui-provenance`          | Status root, joined with `className`.                                                      |
+| `genui-provenance__dot`     | Status badge host (the library `ngx-decaf-badge`); the hook name is kept from the dot era. |
+| `genui-provenance__label`   | Localized action-name label.                                                               |
+| `genui-provenance__name`    | Action name code.                                                                          |
+| `genui-provenance__status`  | Localized status label.                                                                    |
+| `genui-provenance__details` | Payload `<details>` block.                                                                 |
+| `genui-provenance__json`    | Pretty-printed payload `<pre>`.                                                            |
+| `genui-provenance__empty`   | Localized empty-payload fallback.                                                          |
+| `genui-provenance__summary` | Truncated payload summary code.                                                            |
 
 The hooks are the published selector contract: the component spec, the block spec and the story
 `play` functions query them verbatim.
@@ -80,7 +80,7 @@ The hooks are the published selector contract: the component spec, the block spe
   stories select on `genui-provenance*`.
 - **The status colour is the badge's.** `badgeColor()` feeds `ngx-decaf-badge`; do not repaint the
   status through a stylesheet rule or add a status colour token to `_genui-palette.scss`, and do not
-  introduce an off-palette hex. The rest of the surface resolves `--dsl-g-*` → `--dsw-alias-*` →
+  introduce an off-palette hex. The rest of the surface resolves `--dcfh-g-*` → `--dcfh-alias-*` →
   `--decaf-*` tokens.
 - **Do not add a class to the details `<summary>`.** The element is deliberately unclassed; the
   parent `<details>` hook is the stable selector.

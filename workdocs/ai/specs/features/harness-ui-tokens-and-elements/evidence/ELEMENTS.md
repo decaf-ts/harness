@@ -167,6 +167,11 @@ No template with target native elements (slot-outlet template is a single `ng-co
 
 ## 4. Batching — disjoint file sets (several implementers in parallel, one worktree)
 
+Batch B11 (rename of the four `dsw-*` agent shells to `ngx-decaf-agent-*`, after S1 and after the
+owner commits the uncommitted edits in those folders) is specified in `evidence/DSW-RENAME.md`:
+its files are the four `src/ui/agent/components/dsw-*` folders, `src/ui/agent/index.ts`, the two
+READMEs and the `en.json`/`pt.json` i18n catalogues; it touches no file of B1–B10.
+
 Every batch is a set of disjoint files; batches have no shared file, so they can run in parallel
 in the same worktree with per-implementer commits (`git commit -- <paths>`). The token layer
 (slice S1) must land before any batch so screenshots compare the new look.

@@ -60,7 +60,7 @@ other node, and route author avatars and attached images through the shared
   event carries `label`, optional `hint`, a `tone`
   (`accent`/`success`/`warning`/`danger`/`muted`) or a literal `color` (the
   literal colour wins; it must match the gen-ui colour allowlist — `#hex`,
-  `rgb()`/`rgba()`, `hsl()`/`hsla()`, or `var(--dsw-…)` — and an invalid
+  `rgb()`/`rgba()`, `hsl()`/`hsla()`, or `var(--dcfh-…)` — and an invalid
   value falls back to the default `tone`), and an optional `action` that
   fires the GenUI action; an event without one toggles a detail popover
   instead.
@@ -123,12 +123,12 @@ oversized payload is clamped, never rejected.
 
 **Dependency note:** `twitter-text@3.1.0 (X weighted counting and URL
 extraction) is a bundled runtime dependency of `@decaf-ts/for-angular`, listed
-in `src/ng-package.json` `allowedNonPeerDependencies` — it is not a peer dependency
-and needs no extra install by the host; `@types/twitter-text` is dev-only.
+in `src/ng-package.json` `allowedNonPeerDependencies`— it is not a peer dependency
+and needs no extra install by the host;`@types/twitter-text` is dev-only.
 
 ## Theming and dark palette
 
-Every gen-ui stylesheet resolves colors through optional host tokens (`--dsl-g-*`, `--dsw-alias-*`)
+Every gen-ui stylesheet resolves colors through optional host tokens (`--dcfh-g-*`, `--dcfh-alias-*`)
 that fall back to the `--decaf-*` vocabulary, whose literal fallbacks are the light palette. The dark
 values of `--decaf-*` (surface, surface-alt, border, text, muted, muted-strong, accent, on-accent,
 hover, tint, device-switch-active, device-switch-active-ink) are defined once in
@@ -207,7 +207,7 @@ fetched lazily from the harness plugin's `GET /genui/assets/:file?rev=…` route
 first use. `diagram`, `plot`, `svg`, and `chart` render inline and need no
 engine. The map renderer is offline-only by default.
 
-The ECharts *option layer* — preset builders, the raw-option sanitizer, the theme
+The ECharts _option layer_ — preset builders, the raw-option sanitizer, the theme
 token chains and the runtime typing — lives in the `charts` entry and is imported
 from `@decaf-ts/for-angular/charts`, so a gen-ui consumer resolves that entry
 (whose module graph imports `echarts`) even though the engine asset itself is
@@ -225,7 +225,7 @@ folder `theme.ts` and its own story set under `src/stories/gen-ui/`. It loads th
 `echarts` engine lazily and delegates the option work to `@decaf-ts/for-angular/charts`:
 `buildEChartPresetOption` expands the preset or sanitizes a raw `option`, and
 `resolveEChartThemeColors` resolves its chart text and border colors through the palette
-token chain (`--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` → `--dcf-color-*`). The `map` kind is rendered by `GenuiMapComponent`
+token chain (`--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`). The `map` kind is rendered by `GenuiMapComponent`
 (`components/genui-map/`), also exported with `@Dynamic()`, the `IDecafComponent`
 surface and its folder `theme.ts`; it stays offline-only, projecting coordinates into
 a fixed SVG view box.

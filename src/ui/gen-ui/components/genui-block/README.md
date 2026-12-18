@@ -29,22 +29,22 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `spec` | required | Input; the repaired `GenuiSpec` (title, optional `panel`/`gap`, `items`). |
-| `context` | `EMPTY_GENUI_CONTEXT` | Input; session/block/spec identity used for state scoping and provenance. |
-| `stateKey` | `null` | Input; optional external key hint for persisted state. |
-| `persist` | `true` | Input; persists the interaction snapshot to `localStorage`. |
-| `action` | Output | Emits `{ name, payload, blockId, specId }` for every block action. |
-| `openLink` | Output | Emits `{ href, blockId, specId }` for every validated link. |
-| `state` | `new GenuiBlockState()` | Public reactive state backing the rendered tree. |
-| `t(key)` | - | Localizes a gen-ui chrome key. |
-| `uid` | Generated | `IDecafComponent` instance id, `dcf-genui-block-<generated>`. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default                 | Contract                                                                          |
+| ---------------- | ----------------------- | --------------------------------------------------------------------------------- |
+| `spec`           | required                | Input; the repaired `GenuiSpec` (title, optional `panel`/`gap`, `items`).         |
+| `context`        | `EMPTY_GENUI_CONTEXT`   | Input; session/block/spec identity used for state scoping and provenance.         |
+| `stateKey`       | `null`                  | Input; optional external key hint for persisted state.                            |
+| `persist`        | `true`                  | Input; persists the interaction snapshot to `localStorage`.                       |
+| `action`         | Output                  | Emits `{ name, payload, blockId, specId }` for every block action.                |
+| `openLink`       | Output                  | Emits `{ href, blockId, specId }` for every validated link.                       |
+| `state`          | `new GenuiBlockState()` | Public reactive state backing the rendered tree.                                  |
+| `t(key)`         | -                       | Localizes a gen-ui chrome key.                                                    |
+| `uid`            | Generated               | `IDecafComponent` instance id, `dcf-genui-block-<generated>`.                     |
+| `className`      | `''`                    | Caller classes appended to the root slot.                                         |
+| `elementClass`   | Computed                | Root slot plus caller classes.                                                    |
+| `locale`         | `''`                    | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`     | `false`                 | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode` | `true`                  | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 ## Behavior contracts (do not regress)
 
@@ -62,14 +62,14 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-block` | Section root, joined with `className`. |
-| `genui-block__header` | Optional title header. |
-| `genui-block__badge` | Localized `panel.badge` label, rendered by the library `ngx-decaf-badge` (the hook sits on its host; the look comes from the badge theme). |
-| `genui-block__title` | `spec.title` heading. |
-| `genui-block__items` | Items container holding the node tree. |
-| `genui-block__panel-hint` | `block.panelFallback` paragraph. |
+| Hook                      | Element                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `genui-block`             | Section root, joined with `className`.                                                                                                     |
+| `genui-block__header`     | Optional title header.                                                                                                                     |
+| `genui-block__badge`      | Localized `panel.badge` label, rendered by the library `ngx-decaf-badge` (the hook sits on its host; the look comes from the badge theme). |
+| `genui-block__title`      | `spec.title` heading.                                                                                                                      |
+| `genui-block__items`      | Items container holding the node tree.                                                                                                     |
+| `genui-block__panel-hint` | `block.panelFallback` paragraph.                                                                                                           |
 
 The hooks are the published selector contract: the component spec, the gen-ui palette spec and the
 story `play` functions query them verbatim.
@@ -79,7 +79,7 @@ story `play` functions query them verbatim.
 - **Never rename the published class hooks.** They are the `theme.ts` slot values and the spec,
   wiring and stories select on `genui-block*`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` and compiles `_genui-palette.scss`; a literal hex
+  `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` and compiles `_genui-palette.scss`; a literal hex
   outside pure white/black is a palette violation.
 - **The block surface radius is `--dcf-radius-md` (12px).** The old `--decaf-radius-lg`/14px was a
   token defined nowhere; the 2px difference is not visible.

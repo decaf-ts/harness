@@ -1836,7 +1836,7 @@ export interface GenuiScheduleRange {
  * @property {string} [hint] Secondary line shown in tooltips and cards.
  * @property {GenuiBlockTone} [tone] Semantic colour; a `color` wins over it.
  * @property {string} [color] Literal `#hex`, `rgb()`/`hsl()` or host
- * `var(--dcfh-…)` colour.
+ * `var(--dcf-…)` colour.
  * @property {string} [action] GenUI action id fired when the event is chosen.
  * @memberOf module:gen-ui
  */

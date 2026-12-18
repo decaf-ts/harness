@@ -367,7 +367,7 @@ describe("GenuiScheduleComponent", () => {
       "rgba(1,2,3)",
       "rgb(foo)",
       "hsl(foo)",
-      "var(--dcfh-x, #abcde)",
+      "var(--dcf-x, #abcde)",
       "rgba(0;background:url(https://evil.example/leak.gif)",
       "rgba(0;background-image:evil)",
       "hsl(0;background:red",

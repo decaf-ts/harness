@@ -21,24 +21,24 @@ variant adds a clickable scrim; the `panel` variant renders the dialog in place 
 </ngx-decaf-dsw-settings-drawer>
 ```
 
-| Name | Default | Purpose |
-| --- | --- | --- |
-| `className` | `''` | Caller classes joined to the theme root slot in `elementClass`. |
-| `uid` | generated `dcf-dsw-settings-drawer-<id>` | Unique component instance id. |
-| `locale` | `''` | Application locale (model input). |
-| `refreshing` | `false` | Refreshing state (model input). |
-| `enableDarkMode` | `true` | Follows the shared dark palette class through `NgxMediaService`. |
-| `open` | `false` | Whether the drawer is rendered; nothing renders while false. |
-| `models` | `[]` | `DswSettingsModel[]` = `string \| Model \| Type<Model>`. |
-| `variant` | `'drawer'` | `drawer` (scrim plus dialog) or `panel` (inline dialog). |
-| `titleKey` | `agent.dsw.settings.title` | i18n key of the title and dialog accessible name. |
-| `titleFallback` | `'Settings'` | Fallback title. |
-| `emptyKey` | `agent.dsw.settings.empty` | i18n key of the empty state. |
-| `emptyFallback` | `'No settings available'` | Fallback empty state. |
-| `closeLabelKey` | `agent.dsw.settings.close` | i18n key of the close button name. |
-| `closeLabelFallback` | `'Close settings'` | Fallback close label. |
-| `openChange` | — | Emits `false` when the drawer closes. |
-| `dismiss` | — | Emits when the drawer is dismissed (close button, Escape or scrim). |
+| Name                 | Default                                  | Purpose                                                             |
+| -------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| `className`          | `''`                                     | Caller classes joined to the theme root slot in `elementClass`.     |
+| `uid`                | generated `dcf-dsw-settings-drawer-<id>` | Unique component instance id.                                       |
+| `locale`             | `''`                                     | Application locale (model input).                                   |
+| `refreshing`         | `false`                                  | Refreshing state (model input).                                     |
+| `enableDarkMode`     | `true`                                   | Follows the shared dark palette class through `NgxMediaService`.    |
+| `open`               | `false`                                  | Whether the drawer is rendered; nothing renders while false.        |
+| `models`             | `[]`                                     | `DswSettingsModel[]` = `string \| Model \| Type<Model>`.            |
+| `variant`            | `'drawer'`                               | `drawer` (scrim plus dialog) or `panel` (inline dialog).            |
+| `titleKey`           | `agent.dsw.settings.title`               | i18n key of the title and dialog accessible name.                   |
+| `titleFallback`      | `'Settings'`                             | Fallback title.                                                     |
+| `emptyKey`           | `agent.dsw.settings.empty`               | i18n key of the empty state.                                        |
+| `emptyFallback`      | `'No settings available'`                | Fallback empty state.                                               |
+| `closeLabelKey`      | `agent.dsw.settings.close`               | i18n key of the close button name.                                  |
+| `closeLabelFallback` | `'Close settings'`                       | Fallback close label.                                               |
+| `openChange`         | —                                        | Emits `false` when the drawer closes.                               |
+| `dismiss`            | —                                        | Emits when the drawer is dismissed (close button, Escape or scrim). |
 
 Methods: `closeDrawer()` emits `openChange(false)` plus `dismiss`; `onDocumentKeydown(event)` owns
 the Escape handling. Computed members: `renderables` (models normalized for the renderer) and
@@ -67,9 +67,9 @@ The body region projects arbitrary content after the rendered cards.
 - A model class is instantiated with `{}` for the renderer; when the constructor throws, the drawer
   falls back to the class name string. Do not change that fallback: a model that requires
   constructor arguments would otherwise fail to render.
-- The stylesheet reads host-supplied `--dsw-*` design tokens (`--dsw-alias-*`,
-  `--dsw-elevation-*`, `--dsw-radius-*`, `--dsw-focus-ring-*`) and the `--ds-*` motion tokens. No
-  `--dsw-*` definition ships in this repository: the host application must provide them or the
+- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`,
+  `--dcfh-elevation-*`, `--dcfh-radius-*`, `--dcfh-focus-ring-*`) and the `--ds-*` motion tokens. No
+  `--dcfh-*` definition ships in this repository: the host application must provide them or the
   drawer renders without its skin.
 - The drawer is not a focus trap: only the initial focus move is provided.
 

@@ -22,20 +22,20 @@ entry's `_genui-palette.scss` dark mixin.
 <ngx-decaf-genui-scene3d [node]="node" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode` carrying the validated `GenuiScene3D` payload. |
-| `host` | - | Public `viewChild` of the `div#host` that receives the renderer canvas. |
-| `failed` | `false` | Signal; `true` when the engine load or the render threw. |
-| `failureText` | `scene3d.failed` | Localized failure paragraph resolved at construction. |
-| `title` | - | Callable reader of `node.title`; feeds the caption and the `aria-label`. |
-| `ngOnDestroy` | - | Disposes the renderer and clears it. |
-| `uid` | Generated | `IDecafComponent` instance id (`dcf-genui-scene3d-<random>`). |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the host div. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default          | Contract                                                                          |
+| ---------------- | ---------------- | --------------------------------------------------------------------------------- |
+| `node`           | required         | Input `GenuiNode` carrying the validated `GenuiScene3D` payload.                  |
+| `host`           | -                | Public `viewChild` of the `div#host` that receives the renderer canvas.           |
+| `failed`         | `false`          | Signal; `true` when the engine load or the render threw.                          |
+| `failureText`    | `scene3d.failed` | Localized failure paragraph resolved at construction.                             |
+| `title`          | -                | Callable reader of `node.title`; feeds the caption and the `aria-label`.          |
+| `ngOnDestroy`    | -                | Disposes the renderer and clears it.                                              |
+| `uid`            | Generated        | `IDecafComponent` instance id (`dcf-genui-scene3d-<random>`).                     |
+| `className`      | `''`             | Caller classes appended to the root slot.                                         |
+| `elementClass`   | Computed         | Root slot plus caller classes, bound on the host div.                             |
+| `locale`         | `''`             | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`     | `false`          | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode` | `true`           | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 ## Render contract (do not regress)
 
@@ -61,11 +61,11 @@ entry's `_genui-palette.scss` dark mixin.
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-scene` | Canvas host div, joined with `className`, `role="img"` and the title `aria-label` fallback `'3D scene'`. |
-| `genui-scene__title` | Optional title `figcaption`. |
-| `genui-empty` | Localized failure paragraph. |
+| Hook                 | Element                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `genui-scene`        | Canvas host div, joined with `className`, `role="img"` and the title `aria-label` fallback `'3D scene'`. |
+| `genui-scene__title` | Optional title `figcaption`.                                                                             |
+| `genui-empty`        | Localized failure paragraph.                                                                             |
 
 The hooks are the published selector contract: the component spec and the story `play`
 functions query them verbatim.
@@ -79,7 +79,7 @@ functions query them verbatim.
   `--dcf-radius-md` with `overflow: hidden` and a surface-alt fill (the canvas is
   alpha-rendered, so the stage carries its own surface step in dark mode), and gives
   `.genui-empty` the muted/surface tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves
-  through the `--dsl-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss`
+  through the `--dcfh-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss`
   mixin), so a literal hex is a palette violation, and the Three numeric colors above are
   engine data.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles

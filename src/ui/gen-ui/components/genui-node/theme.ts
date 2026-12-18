@@ -9,7 +9,7 @@
  * through the library alert, badge and tab components and take their look from
  * the library theme, while the `genui-tabs__panel` body keeps its layout in the
  * node stylesheet. Colors are not carried here: the component stylesheet
- * resolves them through the `--dsl-g-*` → `--decaf-*` / `--dcf-color-*` token
+ * resolves them through the `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` token
  * chain and compiles the `_genui-palette.scss` dark mixin.
  */
 
@@ -42,7 +42,7 @@ export interface IGenuiNodeTheme {
  * @memberOf module:gen-ui/components/genui-node/theme
  */
 export const genuiNodeTheme = {
-  root: 'genui-node',
-  gate: 'genui-node__gate',
-  fallback: 'genui-fallback',
+  root: "genui-node",
+  gate: "genui-node__gate",
+  fallback: "genui-fallback",
 } as const satisfies IGenuiNodeTheme;

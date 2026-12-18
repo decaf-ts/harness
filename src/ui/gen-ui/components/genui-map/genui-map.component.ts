@@ -106,7 +106,7 @@ interface MapLibreGlobalLike {
  * carries `@Dynamic()` so the engine registry can render it by tag, and follows
  * the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet resolves every
- * color through the `--dsl-g-*` → `--dcfh-alias-*` → `--decaf-*` chain, ending in
+ * color through the `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` chain, ending in
  * the `--dcf-color-*` tokens, and compiles the `_genui-palette.scss` dark mixin.
  * @class GenuiMapComponent
  * @example

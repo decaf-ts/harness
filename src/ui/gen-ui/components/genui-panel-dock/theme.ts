@@ -7,7 +7,7 @@
  * and `close` hooks sit on the hosts of the library `ngx-decaf-badge` and
  * `ngx-decaf-button`, whose own theme supplies their look. Colors are not
  * carried here: the component stylesheet resolves them through the
- * `--dsl-g-*` → `--decaf-*` / `--dcf-color-*` token chain and compiles the
+ * `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` token chain and compiles the
  * `_genui-palette.scss` dark mixin.
  */
 
@@ -47,11 +47,11 @@ export interface IGenuiPanelDockTheme {
  * @memberOf module:gen-ui/components/genui-panel-dock/theme
  */
 export const genuiPanelDockTheme = {
-  root: 'genui-panel',
-  header: 'genui-panel__header',
-  badge: 'genui-panel__badge',
-  title: 'genui-panel__title',
-  close: 'genui-panel__close',
-  body: 'genui-panel__body',
-  empty: 'genui-panel__empty',
+  root: "genui-panel",
+  header: "genui-panel__header",
+  badge: "genui-panel__badge",
+  title: "genui-panel__title",
+  close: "genui-panel__close",
+  body: "genui-panel__body",
+  empty: "genui-panel__empty",
 } as const satisfies IGenuiPanelDockTheme;

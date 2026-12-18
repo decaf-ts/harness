@@ -21,23 +21,23 @@ menu button, and exposes two projection regions (leading and actions) for host c
 </ngx-decaf-dsw-session-header>
 ```
 
-| Name | Default | Purpose |
-| --- | --- | --- |
-| `className` | `''` | Caller classes joined to the theme root slot in `elementClass`. |
-| `uid` | generated `dcf-dsw-session-header-<id>` | Unique component instance id. |
-| `locale` | `''` | Application locale (model input). |
-| `refreshing` | `false` | Refreshing state (model input). |
-| `enableDarkMode` | `true` | Follows the shared dark palette class through `NgxMediaService`. |
-| `title` | `''` | Explicit title; used when `titleKey` does not resolve. |
-| `titleKey` | `''` | i18n key of the title. |
-| `titleFallback` | `'Session'` | Last resort title when neither the key nor `title` resolves. |
-| `subtitle` | `''` | Optional subtitle; rendered only when non-empty. |
-| `status` | `'idle'` | `DswSessionStatus` = `idle` / `running` / `done` / `error`. |
-| `showStatus` | `true` | Shows the status chip. |
-| `showMenu` | `false` | Shows the menu button. |
-| `menuLabelKey` | `agent.dsw.session.menu` | i18n key of the menu accessible name. |
-| `menuLabelFallback` | `'Session actions'` | Fallback menu label. |
-| `menu` | — | Emits when the menu button is clicked. |
+| Name                | Default                                 | Purpose                                                          |
+| ------------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| `className`         | `''`                                    | Caller classes joined to the theme root slot in `elementClass`.  |
+| `uid`               | generated `dcf-dsw-session-header-<id>` | Unique component instance id.                                    |
+| `locale`            | `''`                                    | Application locale (model input).                                |
+| `refreshing`        | `false`                                 | Refreshing state (model input).                                  |
+| `enableDarkMode`    | `true`                                  | Follows the shared dark palette class through `NgxMediaService`. |
+| `title`             | `''`                                    | Explicit title; used when `titleKey` does not resolve.           |
+| `titleKey`          | `''`                                    | i18n key of the title.                                           |
+| `titleFallback`     | `'Session'`                             | Last resort title when neither the key nor `title` resolves.     |
+| `subtitle`          | `''`                                    | Optional subtitle; rendered only when non-empty.                 |
+| `status`            | `'idle'`                                | `DswSessionStatus` = `idle` / `running` / `done` / `error`.      |
+| `showStatus`        | `true`                                  | Shows the status chip.                                           |
+| `showMenu`          | `false`                                 | Shows the menu button.                                           |
+| `menuLabelKey`      | `agent.dsw.session.menu`                | i18n key of the menu accessible name.                            |
+| `menuLabelFallback` | `'Session actions'`                     | Fallback menu label.                                             |
+| `menu`              | —                                       | Emits when the menu button is clicked.                           |
 
 Computed members: `statusLabelKey` (`agent.dsw.session.status.<status>`) and
 `statusLabelFallback` (`Idle` / `Running` / `Done` / `Error`).
@@ -61,8 +61,8 @@ Projection markers: `dswSessionHeaderLeading`, `dswSessionHeaderActions`.
 
 - Status text is never a literal: `statusLabelKey` plus `statusLabelFallback` are the only source,
   so adding a status member requires a fallback branch and a translated key.
-- The stylesheet reads host-supplied `--dsw-*` design tokens (`--dsw-alias-*`,
-  `--dsw-focus-ring-*`, `--dsw-radius-*`). No `--dsw-*` definition ships in this repository: the
+- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`,
+  `--dcfh-focus-ring-*`, `--dcfh-radius-*`). No `--dcfh-*` definition ships in this repository: the
   host application must provide them or the header renders without its skin.
 - Projection regions render always, but their content only appears when the marker attributes are
   present on projected elements.

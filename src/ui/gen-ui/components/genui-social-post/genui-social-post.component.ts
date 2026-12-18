@@ -59,20 +59,20 @@ const MAX_X_POST_LIMIT = 25_000;
 
 /**
  * Fill palette for initial-only avatars. Every fill resolves through the
- * `--dcfh-static-*` host token and falls back to a `--dcf-color-*` palette token
+ * `--dcf-static-*` host token and falls back to a `--dcf-color-*` palette token
  * with no literal hex, so the palette-only rule holds. Every fallback keeps the
  * white initials at 4.5:1 or better (measured on canvas-composited pixels), in
  * both palettes: the fills are solid, so the surface behind them does not matter.
  */
 const AVATAR_COLORS = [
-  "var(--dcfh-static-harness-400, var(--dcf-color-primary))",
-  "var(--dcfh-static-harness-450, var(--dcf-color-primary-shade))",
-  "var(--dcfh-static-blue-450, var(--dcf-color-secondary))",
-  "var(--dcfh-static-green-400, var(--dcf-color-tertiary-shade))",
-  "var(--dcfh-static-amber-400, var(--dcf-color-secondary-shade))",
-  "var(--dcfh-static-red-400, var(--dcf-color-danger))",
-  "var(--dcfh-static-harness-300, var(--dcf-color-danger-shade))",
-  "var(--dcfh-static-neutral-bluish-400, var(--dcf-color-medium))",
+  "var(--dcf-static-harness-400, var(--dcf-color-primary))",
+  "var(--dcf-static-harness-450, var(--dcf-color-primary-shade))",
+  "var(--dcf-static-blue-450, var(--dcf-color-secondary))",
+  "var(--dcf-static-green-400, var(--dcf-color-tertiary-shade))",
+  "var(--dcf-static-amber-400, var(--dcf-color-secondary-shade))",
+  "var(--dcf-static-red-400, var(--dcf-color-danger))",
+  "var(--dcf-static-harness-300, var(--dcf-color-danger-shade))",
+  "var(--dcf-static-neutral-bluish-400, var(--dcf-color-medium))",
 ];
 
 function avatarColor(name: string): string {
@@ -116,7 +116,7 @@ function handleOf(author: { handle?: string }): string | undefined {
  * the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Its stylesheet compiles the
  * `_genui-palette.scss` dark mixin and resolves every color through the
- * `--dsl-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` token chain, so
+ * `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` token chain, so
  * the published package carries the dark `--decaf-*` vocabulary with no extra
  * consumer `styles` entry.
  * @class GenuiSocialPostComponent

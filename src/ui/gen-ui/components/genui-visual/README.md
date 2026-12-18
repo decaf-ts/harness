@@ -24,24 +24,24 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `html` | `''` | Input `unknown`; the model fragment. Blank, non-string or over `GENUI_LIMITS.maxCode` renders the rejection and never executes. |
-| `title` | `null` | Input; heading rendered as `figcaption` and as the iframe accessible name; falls back to the localized `visual.label`. |
-| `height` | `null` | Public signal; child-reported height clamped to `MAX_VISUAL_FRAME_HEIGHT`. Resets when `html` changes. |
-| `error` | `null` | Public signal; latest child-reported error sliced to `MAX_VISUAL_ERROR_LENGTH`. Resets when `html` changes. |
-| `limit` | `GENUI_LIMITS.maxCode` | Public constant used by the rejection message. |
-| `renderable` | Computed | Whether `html` is a non-blank string within the limit. |
-| `frameTitle` | Computed | Title or the localized fallback. |
-| `document` | Computed | The escaped, fully sandboxed `srcdoc` document. |
-| `t(key, params?)` | - | Localizes a gen-ui chrome key. |
-| `sendTheme()` | - | Posts the bounded host theme tokens to the child; no-ops without a view/frame. |
-| `uid` | Generated | `IDecafComponent` instance id. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member            | Default                | Contract                                                                                                                        |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `html`            | `''`                   | Input `unknown`; the model fragment. Blank, non-string or over `GENUI_LIMITS.maxCode` renders the rejection and never executes. |
+| `title`           | `null`                 | Input; heading rendered as `figcaption` and as the iframe accessible name; falls back to the localized `visual.label`.          |
+| `height`          | `null`                 | Public signal; child-reported height clamped to `MAX_VISUAL_FRAME_HEIGHT`. Resets when `html` changes.                          |
+| `error`           | `null`                 | Public signal; latest child-reported error sliced to `MAX_VISUAL_ERROR_LENGTH`. Resets when `html` changes.                     |
+| `limit`           | `GENUI_LIMITS.maxCode` | Public constant used by the rejection message.                                                                                  |
+| `renderable`      | Computed               | Whether `html` is a non-blank string within the limit.                                                                          |
+| `frameTitle`      | Computed               | Title or the localized fallback.                                                                                                |
+| `document`        | Computed               | The escaped, fully sandboxed `srcdoc` document.                                                                                 |
+| `t(key, params?)` | -                      | Localizes a gen-ui chrome key.                                                                                                  |
+| `sendTheme()`     | -                      | Posts the bounded host theme tokens to the child; no-ops without a view/frame.                                                  |
+| `uid`             | Generated              | `IDecafComponent` instance id.                                                                                                  |
+| `className`       | `''`                   | Caller classes appended to the root slot.                                                                                       |
+| `elementClass`    | Computed               | Root slot plus caller classes.                                                                                                  |
+| `locale`          | `''`                   | Shared `IDecafComponent` locale model.                                                                                          |
+| `refreshing`      | `false`                | Shared `IDecafComponent` refresh model.                                                                                         |
+| `enableDarkMode`  | `true`                 | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                               |
 
 ## Sandbox, CSP and bridge contract (do not weaken)
 
@@ -60,12 +60,12 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-visual` | Figure root, joined with `className`. |
-| `genui-visual__title` | Optional `figcaption`. |
-| `genui-visual__frame` | The sandboxed iframe. |
-| `genui-visual__error` | Child-reported error, rendered by the library `ngx-decaf-alert` (`danger`, permanent, unanimated); the hook is its `className`, so it sits on the alert surface that carries `role="alert"`. |
+| Hook                    | Element                                                                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `genui-visual`          | Figure root, joined with `className`.                                                                                                                                                         |
+| `genui-visual__title`   | Optional `figcaption`.                                                                                                                                                                        |
+| `genui-visual__frame`   | The sandboxed iframe.                                                                                                                                                                         |
+| `genui-visual__error`   | Child-reported error, rendered by the library `ngx-decaf-alert` (`danger`, permanent, unanimated); the hook is its `className`, so it sits on the alert surface that carries `role="alert"`.  |
 | `genui-visual__invalid` | Structured rejection, rendered by the library `ngx-decaf-alert` (`warning`, permanent, unanimated); the hook is its `className`, so it sits on the alert surface that carries `role="alert"`. |
 
 The hooks are the published selector contract: the gen-ui wiring spec
@@ -80,7 +80,7 @@ The hooks are the published selector contract: the gen-ui wiring spec
   belongs to the alert theme. Do not restyle them from this stylesheet: the hook class lands on the
   alert's inner surface, which the component's scoped CSS cannot reach.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slot values are the hook class names;
-  the `.scss` resolves colors through `--dsl-g-*` → `--decaf-*` / `--dcf-color-*` and compiles
+  the `.scss` resolves colors through `--dcfh-g-*` → `--decaf-*` / `--dcf-color-*` and compiles
   `_genui-palette.scss`, which is what gives the published package its dark vocabulary. A literal
   hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles

@@ -40,8 +40,12 @@ native elements; the items below are pre-existing problems the spec neither crea
    `dsw-`): 29 `dcfh-*` class names in `harness-workspaces-list/theme.ts` and
    `harness-workspace-sessions-list/theme.ts`; legacy `dcf-dsw-*`, `ngx-decaf-dsw-*` selectors,
    `dsw-settings-drawer-in` keyframe, `--ds-plugin-*` / `--dsh-*` aliases, `--ds-ease-in-out`,
-   `--ds-transition-duration-slow`, and the `dsw-*` component folder/export names under
-   `src/ui/agent/components/`.
+   `--ds-transition-duration-slow`. The four `dsw-*` agent shells under
+   `src/ui/agent/components/` and their `ngx-decaf-dsw-*`/`DcfDsw*`/`dcf-dsw-*`/`agent.dsw.*`
+   identifiers are moved to `ngx-decaf-agent-*` by batch B11 of the
+   `harness-ui-tokens-and-elements` spec (`evidence/DSW-RENAME.md`); only the remaining `dsw`
+   debt outside those four folders (plugin `--dsw-alias-*` themes/skills, stale
+   `INVENTORY.md`/`README.md` paths, e2e prose comments) stays here.
 5. **Docs drift**: `src/ui/harness/styles/INVENTORY.md` has three duplicate unresolved rows,
    misses `--anchor`/`--dcf-harness-shell-topbar-height`, still lists the four radius tokens now
    resolved by `tokens.css`, and does not cover the 491 agent-orchestrator tokens; `README.md` and

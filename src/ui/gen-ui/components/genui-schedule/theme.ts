@@ -5,7 +5,7 @@
  * slot values are the entry's published class hooks, kept byte for byte because
  * the gen-ui wiring spec, the story `play` functions and consumers query them.
  * Colors are not carried here: the component stylesheet resolves them through
- * the `--dsl-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` token chain
+ * the `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` token chain
  * and compiles the `_genui-palette.scss` dark mixin.
  */
 

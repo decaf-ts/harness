@@ -5,7 +5,7 @@
  * slot values are the entry's published class hooks, kept byte for byte because
  * the fence story spec and the chat-message consumer query them. Colors, radii
  * and the mono family are not carried here: the component stylesheet resolves
- * them through the `--dsl-g-*` → `--decaf-*` token chain and compiles the
+ * them through the `--dcf-g-*` → `--decaf-*` token chain and compiles the
  * `_genui-palette.scss` dark mixin.
  */
 
@@ -39,8 +39,8 @@ export interface IGenuiFenceTheme {
  * @memberOf module:gen-ui/components/genui-fence/theme
  */
 export const genuiFenceTheme = {
-  root: 'genui-fence',
-  text: 'genui-fence__text',
-  panel: 'genui-fence__panel',
-  fallback: 'genui-fence__fallback',
+  root: "genui-fence",
+  text: "genui-fence__text",
+  panel: "genui-fence__panel",
+  fallback: "genui-fence__fallback",
 } as const satisfies IGenuiFenceTheme;

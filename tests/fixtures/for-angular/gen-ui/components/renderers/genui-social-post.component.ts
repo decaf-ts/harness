@@ -38,14 +38,14 @@ interface TextPart {
 const MAX_X_POST_LIMIT = 25_000;
 
 const AVATAR_COLORS = [
-  "var(--dcfh-static-harness-400, #5b6ee1)",
-  "var(--dcfh-static-harness-450, #4f5bd5)",
-  "var(--dcfh-static-blue-450, #2f7de1)",
-  "var(--dcfh-static-green-400, #2f9e68)",
-  "var(--dcfh-static-amber-400, #d99a1f)",
-  "var(--dcfh-static-red-400, #d9534f)",
-  "var(--dcfh-static-harness-300, #7c8bf0)",
-  "var(--dcfh-static-neutral-bluish-400, #64748b)",
+  "var(--dcf-static-harness-400, #5b6ee1)",
+  "var(--dcf-static-harness-450, #4f5bd5)",
+  "var(--dcf-static-blue-450, #2f7de1)",
+  "var(--dcf-static-green-400, #2f9e68)",
+  "var(--dcf-static-amber-400, #d99a1f)",
+  "var(--dcf-static-red-400, #d9534f)",
+  "var(--dcf-static-harness-300, #7c8bf0)",
+  "var(--dcf-static-neutral-bluish-400, #64748b)",
 ];
 
 function avatarColor(name: string): string {

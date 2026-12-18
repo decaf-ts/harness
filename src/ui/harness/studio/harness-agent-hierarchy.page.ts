@@ -177,7 +177,7 @@ function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
           role="status"
           data-testid="hierarchy-status"
         >
-          {{ (message() ?? '') | translate }}
+          {{ message() ?? "" | translate }}
         </p>
       }
 
@@ -1228,7 +1228,7 @@ function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
         min-height: 0;
         overflow-y: auto;
         overflow-x: hidden;
-        --harness-hierarchy-primary-fill: var(--dcfh-static-blue-600, #2563eb);
+        --harness-hierarchy-primary-fill: var(--dcf-static-blue-600, #2563eb);
         --harness-hierarchy-primary-on: var(
           --dcf-alias-brand-on-accent,
           #ffffff

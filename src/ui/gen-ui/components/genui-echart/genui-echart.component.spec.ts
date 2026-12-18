@@ -45,9 +45,9 @@ const proto = GenuiEchartComponent.prototype as unknown as Pick<
 >;
 
 const TOKENS: Record<string, string> = {
-  "--dsl-g-font": "#101010",
-  "--dsl-g-font-meta": "#202020",
-  "--dsl-g-border-strong": "#303030",
+  "--dcf-g-font": "#101010",
+  "--dcf-g-font-meta": "#202020",
+  "--dcf-g-border-strong": "#303030",
 };
 
 const COLORS: EChartThemeColors = {
@@ -206,8 +206,8 @@ describe("GenuiEchartComponent palette token chains", () => {
 
   it("falls through each chain to the next token when a host token is empty", () => {
     const harness = makeHarness(fakeInstance(), {
-      "--dcfh-alias-label-primary": "#111111",
-      "--dsl-g-font-data": "#222222",
+      "--dcf-alias-label-primary": "#111111",
+      "--dcf-g-font-data": "#222222",
       "--decaf-border-color": "#333333",
     });
 

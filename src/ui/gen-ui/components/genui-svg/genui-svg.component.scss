@@ -15,7 +15,7 @@
   margin: 0 0 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--dsl-g-text, var(--decaf-text-color, inherit));
+  color: var(--dcfh-g-text, var(--decaf-text-color, inherit));
 }
 
 .genui-svg__frame {
@@ -38,7 +38,7 @@
   margin: 0;
   padding: 0.4rem 0.5rem;
   border-radius: var(--dcf-radius-sm);
-  background: var(--dsl-g-surface-alt, var(--decaf-surface-alt, transparent));
-  color: var(--dsl-g-muted, var(--decaf-muted-color, inherit));
+  background: var(--dcfh-g-surface-alt, var(--decaf-surface-alt, transparent));
+  color: var(--dcfh-g-muted, var(--decaf-muted-color, inherit));
   font-size: 0.8rem;
 }

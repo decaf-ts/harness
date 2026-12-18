@@ -24,19 +24,19 @@ takes its class hooks from `genuiSvgTheme` (`theme.ts`), implements `IDecafCompo
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `code` | `''` | Input; raw SVG markup, sanitized before rendering. |
-| `title` | `null` | Input; rendered as an unclassed `figcaption` when provided. |
-| `height` | `null` | Input; caps the render: `max-height` in pixels on the figure and the same bound, as `--genui-svg-max-height`, on the injected `svg` so the drawing never paints past the frame. |
-| `fallback` | `image.failed` | Localized fallback text resolved at construction. |
-| `html` | Computed | `SafeHtml | null`; `null` when the cleaned markup is empty. |
-| `uid` | Generated | `IDecafComponent` instance id (`dcf-genui-svg-<random>`). |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the figure. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default        | Contract                                                                                                                                                                        |
+| ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`           | `''`           | Input; raw SVG markup, sanitized before rendering.                                                                                                                              |
+| `title`          | `null`         | Input; rendered as an unclassed `figcaption` when provided.                                                                                                                     |
+| `height`         | `null`         | Input; caps the render: `max-height` in pixels on the figure and the same bound, as `--genui-svg-max-height`, on the injected `svg` so the drawing never paints past the frame. |
+| `fallback`       | `image.failed` | Localized fallback text resolved at construction.                                                                                                                               |
+| `html`           | Computed       | `SafeHtml                                                                                                                                                                       | null`; `null` when the cleaned markup is empty. |
+| `uid`            | Generated      | `IDecafComponent` instance id (`dcf-genui-svg-<random>`).                                                                                                                       |
+| `className`      | `''`           | Caller classes appended to the root slot.                                                                                                                                       |
+| `elementClass`   | Computed       | Root slot plus caller classes, bound on the figure.                                                                                                                             |
+| `locale`         | `''`           | Shared `IDecafComponent` locale model.                                                                                                                                          |
+| `refreshing`     | `false`        | Shared `IDecafComponent` refresh model.                                                                                                                                         |
+| `enableDarkMode` | `true`         | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                                                                               |
 
 ## Sanitizer boundary (do not weaken)
 
@@ -54,11 +54,11 @@ takes its class hooks from `genuiSvgTheme` (`theme.ts`), implements `IDecafCompo
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-svg` | Figure root, joined with `className`, carrying `[style.max-height.px]`. |
-| `genui-svg__frame` | Frame div holding the sanitized SVG through `[innerHTML]`. |
-| `genui-empty` | Localized fallback paragraph. |
+| Hook               | Element                                                                 |
+| ------------------ | ----------------------------------------------------------------------- |
+| `genui-svg`        | Figure root, joined with `className`, carrying `[style.max-height.px]`. |
+| `genui-svg__frame` | Frame div holding the sanitized SVG through `[innerHTML]`.              |
+| `genui-empty`      | Localized fallback paragraph.                                           |
 
 The `figcaption` has no class today and stays unclassed: there is no published title hook.
 The hooks are the published selector contract: the component spec and the story `play`
@@ -72,7 +72,7 @@ functions query them verbatim.
   margin, sets the unclassed `figcaption` at 0.85rem/600 from the text token, centers the
   frame, sizes the injected SVG (`::ng-deep svg`) and gives `.genui-empty` the muted/surface
   tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves through the
-  `--dsl-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss` mixin), so a
+  `--dcfh-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss` mixin), so a
   literal hex is a palette violation.
 - **`[style.max-height.px]` is behavior, not styling.** It applies the caller height; do not
   move it into a class.

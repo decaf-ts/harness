@@ -4,8 +4,8 @@
  * @summary Holds the class slots rendered by {@link GenuiDiagramComponent}. The
  * slot values are the entry's published class hooks, kept byte for byte because
  * the component spec and the story set query them. Colors are not carried here:
- * the component stylesheet resolves them through the `--dsl-g-*` →
- * `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` token chain and compiles the
+ * the component stylesheet resolves them through the `--dcf-g-*` →
+ * `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` token chain and compiles the
  * `_genui-palette.scss` dark mixin.
  */
 

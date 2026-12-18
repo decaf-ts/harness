@@ -19,20 +19,20 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 <ngx-decaf-genui-diagram [node]="node" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode`; the `diagram` payload. |
-| `emptyText` | Localized `diagram.empty` | Public field rendered when there are no nodes. |
-| `title` | `undefined` | Computed; the optional heading (figcaption) and the svg accessible name. |
-| `variant` | `'light'` | Computed; the `data-variant` attribute value. |
-| `layout`, `boxes`, `edges`, `viewBox`, `zones` | Computed | The `layoutDiagram` result, its boxes and routed edges, the viewBox string and the positioned zones. |
-| `styleFor(type)` | - | Public method; resolves `{ fill, stroke }` palette token expressions for a category, defaulting unknown types to `backend`. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `uid` | `dcf-genui-diagram-<generated>` | `IDecafComponent` instance id. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
-| `elementClass` | Computed | Root slot plus caller classes. |
+| Member                                         | Default                         | Contract                                                                                                                    |
+| ---------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `node`                                         | required                        | Input `GenuiNode`; the `diagram` payload.                                                                                   |
+| `emptyText`                                    | Localized `diagram.empty`       | Public field rendered when there are no nodes.                                                                              |
+| `title`                                        | `undefined`                     | Computed; the optional heading (figcaption) and the svg accessible name.                                                    |
+| `variant`                                      | `'light'`                       | Computed; the `data-variant` attribute value.                                                                               |
+| `layout`, `boxes`, `edges`, `viewBox`, `zones` | Computed                        | The `layoutDiagram` result, its boxes and routed edges, the viewBox string and the positioned zones.                        |
+| `styleFor(type)`                               | -                               | Public method; resolves `{ fill, stroke }` palette token expressions for a category, defaulting unknown types to `backend`. |
+| `className`                                    | `''`                            | Caller classes appended to the root slot.                                                                                   |
+| `uid`                                          | `dcf-genui-diagram-<generated>` | `IDecafComponent` instance id.                                                                                              |
+| `locale`                                       | `''`                            | Shared `IDecafComponent` locale model.                                                                                      |
+| `refreshing`                                   | `false`                         | Shared `IDecafComponent` refresh model.                                                                                     |
+| `enableDarkMode`                               | `true`                          | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                           |
+| `elementClass`                                 | Computed                        | Root slot plus caller classes.                                                                                              |
 
 ## Layout delegation
 
@@ -46,7 +46,7 @@ it only slices the payload, styles categories and renders the result.
 
 Seven categories: `focal` (accent), `backend` (tint + accent), `store` (success), `external`
 (warning), `input` (primary), `optional` (neutral) and `security` (danger). Every `styleFor`
-entry is a palette token expression (`--dsl-g-*` → `--dsw-alias-*` → `--decaf-*` →
+entry is a palette token expression (`--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` →
 `--dcf-color-*`); a type outside the map resolves exactly like `backend`. The focal label ink
 is the contrast-white token so it stays readable on the accent fill.
 
@@ -62,15 +62,15 @@ is the contrast-white token so it stays readable on the accent fill.
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook | Element |
-| --- | --- | --- |
-| `root` | `genui-diagram` | Figure root, joined with `className`; carries `data-variant`. |
-| `title` | `genui-diagram__title` | Optional `figcaption`. |
-| `empty` | `genui-empty` | Localized empty-state paragraph. |
-| `zone` | `genui-diagram__zone` | Background zone group (`rect` + `text`). |
-| `edge` / `edgeLabel` | `genui-diagram__edge` / `__edge-label` | Routed connector (`data-kind`) and its label. |
-| `node` | `genui-diagram__node` | Node group (`data-type`). |
-| `label` / `sub` / `tag` | `genui-diagram__label` / `__sub` / `__tag` | Fitted label lines, sub lines and corner tag. |
+| Slot (`theme.ts`)       | Hook                                       | Element                                                       |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `root`                  | `genui-diagram`                            | Figure root, joined with `className`; carries `data-variant`. |
+| `title`                 | `genui-diagram__title`                     | Optional `figcaption`.                                        |
+| `empty`                 | `genui-empty`                              | Localized empty-state paragraph.                              |
+| `zone`                  | `genui-diagram__zone`                      | Background zone group (`rect` + `text`).                      |
+| `edge` / `edgeLabel`    | `genui-diagram__edge` / `__edge-label`     | Routed connector (`data-kind`) and its label.                 |
+| `node`                  | `genui-diagram__node`                      | Node group (`data-type`).                                     |
+| `label` / `sub` / `tag` | `genui-diagram__label` / `__sub` / `__tag` | Fitted label lines, sub lines and corner tag.                 |
 
 Data hooks: `data-variant` (figure), `data-kind` (edge), `data-type` (node). The svg carries
 `role="img"` with the title-based `aria-label`.

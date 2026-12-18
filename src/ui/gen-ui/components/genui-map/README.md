@@ -28,34 +28,34 @@ entry's `_genui-palette.scss` dark mixin. The schematic path makes no network re
 <ngx-decaf-genui-map [node]="node" [state]="state" styleUrl="<style-url>" />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | required | Input `GenuiNode` narrowed to `GenuiMap` (`title`, `id`, `locations`, `routes`). |
-| `state` | required | Input `GenuiBlockState`; holds the selected location id. |
-| `styleUrl` | `''` | Style URL handed to MapLibre. Non-empty activates the live map; empty keeps the offline schematic. A URL string, never markup. |
-| `engineUrl` | `''` | Optional absolute MapLibre engine script URL (for example a CDN build). Overrides the configured asset route; empty uses `GenuiAssetLoaderService`'s default. Only read when `styleUrl` is set. |
-| `emptyText` | Localized | `map.empty` text rendered when there are no locations. |
-| `offlineText` | Localized | `map.offline` note rendered in the schematic fallback and after a failure. |
-| `loadingText` | Localized | `map.loading` note rendered while the live map mounts. |
-| `canvasLabel` | Localized | `map.canvas` accessible name of the SVG canvas / live map container. |
-| `selectLabel` | Localized | `map.select` accessible name of the location list. |
-| `title` | Computed | Node `title`; renders the optional `figcaption`. |
-| `id` | Computed | Node `id`: the block field that stores the selection. |
-| `selected` | Computed | Current value of that field (`''` when unset). |
-| `locations` | Computed | Locations clamped to `GENUI_LIMITS.maxMapLocations`, in node order. |
-| `points` | Computed | Same locations projected into the schematic view box. |
-| `routes` | Computed | Routes clamped to `GENUI_LIMITS.maxMapRoutes` / `maxMapRoutePoints`, as SVG point strings. |
-| `mapHost` | Computed | `#mapHost` view child; present only while the live path is active. |
-| `mapReady` | `false` | The MapLibre map mounted and received its markers. |
-| `failed` | `false` | The last engine attempt failed; the schematic is showing. |
-| `showMap` | Computed | `styleUrl` is non-empty and the engine has not failed. |
-| `select(id)` | - | Writes `id` into the block field named by the node `id`. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `uid` | `dcf-genui-map-<generated>` | `IDecafComponent` instance id. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the `figure`. |
+| Member           | Default                     | Contract                                                                                                                                                                                        |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node`           | required                    | Input `GenuiNode` narrowed to `GenuiMap` (`title`, `id`, `locations`, `routes`).                                                                                                                |
+| `state`          | required                    | Input `GenuiBlockState`; holds the selected location id.                                                                                                                                        |
+| `styleUrl`       | `''`                        | Style URL handed to MapLibre. Non-empty activates the live map; empty keeps the offline schematic. A URL string, never markup.                                                                  |
+| `engineUrl`      | `''`                        | Optional absolute MapLibre engine script URL (for example a CDN build). Overrides the configured asset route; empty uses `GenuiAssetLoaderService`'s default. Only read when `styleUrl` is set. |
+| `emptyText`      | Localized                   | `map.empty` text rendered when there are no locations.                                                                                                                                          |
+| `offlineText`    | Localized                   | `map.offline` note rendered in the schematic fallback and after a failure.                                                                                                                      |
+| `loadingText`    | Localized                   | `map.loading` note rendered while the live map mounts.                                                                                                                                          |
+| `canvasLabel`    | Localized                   | `map.canvas` accessible name of the SVG canvas / live map container.                                                                                                                            |
+| `selectLabel`    | Localized                   | `map.select` accessible name of the location list.                                                                                                                                              |
+| `title`          | Computed                    | Node `title`; renders the optional `figcaption`.                                                                                                                                                |
+| `id`             | Computed                    | Node `id`: the block field that stores the selection.                                                                                                                                           |
+| `selected`       | Computed                    | Current value of that field (`''` when unset).                                                                                                                                                  |
+| `locations`      | Computed                    | Locations clamped to `GENUI_LIMITS.maxMapLocations`, in node order.                                                                                                                             |
+| `points`         | Computed                    | Same locations projected into the schematic view box.                                                                                                                                           |
+| `routes`         | Computed                    | Routes clamped to `GENUI_LIMITS.maxMapRoutes` / `maxMapRoutePoints`, as SVG point strings.                                                                                                      |
+| `mapHost`        | Computed                    | `#mapHost` view child; present only while the live path is active.                                                                                                                              |
+| `mapReady`       | `false`                     | The MapLibre map mounted and received its markers.                                                                                                                                              |
+| `failed`         | `false`                     | The last engine attempt failed; the schematic is showing.                                                                                                                                       |
+| `showMap`        | Computed                    | `styleUrl` is non-empty and the engine has not failed.                                                                                                                                          |
+| `select(id)`     | -                           | Writes `id` into the block field named by the node `id`.                                                                                                                                        |
+| `className`      | `''`                        | Caller classes appended to the root slot.                                                                                                                                                       |
+| `uid`            | `dcf-genui-map-<generated>` | `IDecafComponent` instance id.                                                                                                                                                                  |
+| `locale`         | `''`                        | Shared `IDecafComponent` locale model.                                                                                                                                                          |
+| `refreshing`     | `false`                     | Shared `IDecafComponent` refresh model.                                                                                                                                                         |
+| `enableDarkMode` | `true`                      | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal.                                                                                                               |
+| `elementClass`   | Computed                    | Root slot plus caller classes, bound on the `figure`.                                                                                                                                           |
 
 ## Live map and fallback (do not regress)
 
@@ -105,22 +105,22 @@ Every visible string resolves through the existing `map.empty`, `map.offline`,
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook | Element |
-| --- | --- | --- |
-| `root` | `genui-map` | Figure root, joined with `className`. |
-| `title` | `genui-map__title` | Optional `figcaption`. |
-| `empty` | `genui-empty` | Empty-state paragraph. Every gen-ui node renders `.genui-empty` (entry convention pinned by specs), and the library empty state is card-backed, so this renderer keeps its own bare, token-styled paragraph. |
-| `canvas` | `genui-map__canvas` | Schematic SVG canvas (`viewBox="0 0 100 60"`, `role="img"`). |
-| `surface` | `genui-map__surface` | Schematic surface rectangle. |
-| `route` | `genui-map__route` | Schematic route polyline. |
-| `marker` | `genui-map__marker` | Schematic location marker group (carries the `<title>` label). |
-| `markerSelected` | `genui-map__marker--selected` | Selected schematic marker state, flipped by `selected()`. |
-| `map` | `genui-map__map` | Live MapLibre container (explicit height, framed). |
-| `pin` | `genui-map__marker-pin` | Live marker button; label is `aria-label`/`title`. |
-| `pinSelected` | `genui-map__marker-pin--selected` | Selected live pin state, flipped by `selected()`. |
-| `list` | `genui-map__list` | Location list. |
-| `itemSelected` | `genui-map__item--selected` | Selected list button state (tinted surface plus accent hairline), flipped by `selected()` (and mirrored by `aria-pressed`, not by an extra class). |
-| `note` | `genui-map__note` | Offline (fallback) or loading (live mount) note. |
+| Slot (`theme.ts`) | Hook                              | Element                                                                                                                                                                                                      |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root`            | `genui-map`                       | Figure root, joined with `className`.                                                                                                                                                                        |
+| `title`           | `genui-map__title`                | Optional `figcaption`.                                                                                                                                                                                       |
+| `empty`           | `genui-empty`                     | Empty-state paragraph. Every gen-ui node renders `.genui-empty` (entry convention pinned by specs), and the library empty state is card-backed, so this renderer keeps its own bare, token-styled paragraph. |
+| `canvas`          | `genui-map__canvas`               | Schematic SVG canvas (`viewBox="0 0 100 60"`, `role="img"`).                                                                                                                                                 |
+| `surface`         | `genui-map__surface`              | Schematic surface rectangle.                                                                                                                                                                                 |
+| `route`           | `genui-map__route`                | Schematic route polyline.                                                                                                                                                                                    |
+| `marker`          | `genui-map__marker`               | Schematic location marker group (carries the `<title>` label).                                                                                                                                               |
+| `markerSelected`  | `genui-map__marker--selected`     | Selected schematic marker state, flipped by `selected()`.                                                                                                                                                    |
+| `map`             | `genui-map__map`                  | Live MapLibre container (explicit height, framed).                                                                                                                                                           |
+| `pin`             | `genui-map__marker-pin`           | Live marker button; label is `aria-label`/`title`.                                                                                                                                                           |
+| `pinSelected`     | `genui-map__marker-pin--selected` | Selected live pin state, flipped by `selected()`.                                                                                                                                                            |
+| `list`            | `genui-map__list`                 | Location list.                                                                                                                                                                                               |
+| `itemSelected`    | `genui-map__item--selected`       | Selected list button state (tinted surface plus accent hairline), flipped by `selected()` (and mirrored by `aria-pressed`, not by an extra class).                                                           |
+| `note`            | `genui-map__note`                 | Offline (fallback) or loading (live mount) note.                                                                                                                                                             |
 
 The hooks are the published selector contract: the story `Default` play and the
 palette spec query them verbatim.
@@ -131,7 +131,7 @@ palette spec query them verbatim.
   `genui-map*` / `genui-empty`; renaming breaks the wiring, the palette spec and the
   stories.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slot values are hook class
-  names; the `.scss` resolves colors through `--dsl-g-*` → `--dsw-alias-*` →
+  names; the `.scss` resolves colors through `--dcfh-g-*` → `--dcfh-alias-*` →
   `--decaf-*` → `--dcf-color-*` and compiles `_genui-palette.scss`. A literal hex is a
   palette violation.
 - **No `maplibre-gl` import.** The engine is a script global loaded by

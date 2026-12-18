@@ -13,12 +13,12 @@ import { genuiPlotTheme } from "./theme";
 
 /** The documented surface-aware default series token chains, index for index. */
 const PALETTE = [
-  "var(--dsl-g-chart-1, var(--dcfh-alias-chart-1, var(--decaf-accent-color, var(--dcf-color-secondary))))",
-  "var(--dsl-g-chart-2, var(--dcfh-alias-chart-2, var(--dcf-color-success-shade)))",
-  "var(--dsl-g-chart-3, var(--dcfh-alias-chart-3, color-mix(in srgb, var(--dcf-color-warning-shade) 85%, var(--dcf-color-contrast-black))))",
-  "var(--dsl-g-chart-4, var(--dcfh-alias-chart-4, var(--genui-plot-chart-4, var(--dcf-color-primary))))",
-  "var(--dsl-g-chart-5, var(--dcfh-alias-chart-5, var(--dcf-color-tertiary)))",
-  "var(--dsl-g-chart-6, var(--dcfh-alias-chart-6, var(--dcf-color-danger)))",
+  "var(--dcf-g-chart-1, var(--dcf-alias-chart-1, var(--decaf-accent-color, var(--dcf-color-secondary))))",
+  "var(--dcf-g-chart-2, var(--dcf-alias-chart-2, var(--dcf-color-success-shade)))",
+  "var(--dcf-g-chart-3, var(--dcf-alias-chart-3, color-mix(in srgb, var(--dcf-color-warning-shade) 85%, var(--dcf-color-contrast-black))))",
+  "var(--dcf-g-chart-4, var(--dcf-alias-chart-4, var(--genui-plot-chart-4, var(--dcf-color-primary))))",
+  "var(--dcf-g-chart-5, var(--dcf-alias-chart-5, var(--dcf-color-tertiary)))",
+  "var(--dcf-g-chart-6, var(--dcf-alias-chart-6, var(--dcf-color-danger)))",
 ];
 
 /** The dark-surface lift of the primary ink, keeping WCAG 2.2 SC 1.4.11 3:1. */

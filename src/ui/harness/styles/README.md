@@ -1,6 +1,6 @@
 # Harness CSS variables
 
-`harness-variables.css` is the harness-owned starting stylesheet: one plain CSS
+`variables.css` is the harness-owned starting stylesheet: one plain CSS
 file holding the `@decaf-ts/for-angular` CSS variables (and the Tailwind design
 tokens behind the utilities) that the harness UI, gen-ui, agent, slots and app
 frontend actually use. It is not wired anywhere yet; a later step imports it.
@@ -11,7 +11,7 @@ frontend actually use. It is not wired anywhere yet; a later step imports it.
    `src/ui/gen-ui/**` and `src/frontend/src/**` (`.ts`, `.html`, `.scss`, `.css`,
    production files only) for `var(--x)` references and `--x:` declarations /
    Tailwind arbitrary property syntax.
-2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dsw-*`, `--dsl-g-*`,
+2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dcfh-*`, `--dcfh-g-*`,
    `--dcfh-*`, `--ds-*` and `--ds-plugin-*` name against the library source
    first (`/home/demerson/development/pdm/decaf/for-angular/src`), then the
    built `node_modules/@decaf-ts/for-angular` copy. Component-local variables
@@ -28,16 +28,16 @@ frontend actually use. It is not wired anywhere yet; a later step imports it.
 
 ## Sources in for-angular
 
-| Group in `harness-variables.css` | Source file in for-angular |
-|---|---|
-| Palette base (`--dcf-color-*`, contrast) | `src/assets/theme/variables.scss` |
-| Semantic surface/text/background tokens | `src/assets/theme/variables.scss` |
-| Radius/spacing/typography/effects | `src/assets/theme/variables.scss` |
-| Tailwind theme colours, scales, text, shadows, animation | `src/tailwind.theme.css` (`@theme` and `@theme inline`) |
-| Tailwind default palette/scale/spacing/font tokens | `tailwindcss/theme.css`, imported by `src/assets/tailwind.consumer.css` |
-| Harness-scoped aliases (`--dcf-alias-*`, `--dsh-*`, `--ds-plugin-*`) | `src/harness-ui/theme/_tokens.scss` (selector kept) |
-| Gen-UI dark palette (`--decaf-*`) | `src/gen-ui/components/_genui-palette.scss` (dark values only; light uses per-chain fallbacks) |
-| dsw sidebar component tokens | `src/agent/components/dsw-sidebar/dsw-sidebar.component.scss` |
+| Group in `variables.css`                                     | Source file in for-angular                                                                     |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Palette base (`--dcf-color-*`, contrast)                             | `src/assets/theme/variables.scss`                                                              |
+| Semantic surface/text/background tokens                              | `src/assets/theme/variables.scss`                                                              |
+| Radius/spacing/typography/effects                                    | `src/assets/theme/variables.scss`                                                              |
+| Tailwind theme colours, scales, text, shadows, animation             | `src/tailwind.theme.css` (`@theme` and `@theme inline`)                                        |
+| Tailwind default palette/scale/spacing/font tokens                   | `tailwindcss/theme.css`, imported by `src/assets/tailwind.consumer.css`                        |
+| Harness-scoped aliases (`--dcf-alias-*`, `--dsh-*`, `--ds-plugin-*`) | `src/harness-ui/theme/_tokens.scss` (selector kept)                                            |
+| Gen-UI dark palette (`--decaf-*`)                                    | `src/gen-ui/components/_genui-palette.scss` (dark values only; light uses per-chain fallbacks) |
+| dsw sidebar component tokens                                         | `src/agent/components/dsw-sidebar/dsw-sidebar.component.scss`                                  |
 
 Dark mode is class-based (`.dcf-palette-dark`), never `prefers-color-scheme`.
 Tailwind `@theme inline` tokens are emitted as plain custom properties here
@@ -57,7 +57,7 @@ declaration in the file or appears in the Unresolved table.
 The file can be shipped by referencing it as a plain global stylesheet from the
 harness UI entry point (for example adding it to `src/ui/harness/ng-package.json`
 `assets` and exposing it through an entry-point subpath such as
-`@harness/ui/styles/harness-variables.css`), or imported from a harness shell
+`@harness/ui/styles/variables.css`), or imported from a harness shell
 stylesheet with `@import` once the app's CSS pipeline is ready to load it after
 the for-angular theme; it can also be published as a standalone CSS asset for
 other carriers. None of these are wired in this step.

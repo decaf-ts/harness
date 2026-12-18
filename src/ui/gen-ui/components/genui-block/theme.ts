@@ -6,7 +6,7 @@
  * the component spec, the story `play` functions and the gen-ui wiring query
  * them. The `badge` hook sits on the host of the library `ngx-decaf-badge`,
  * whose own theme supplies its look. Colors are not carried here: the component
- * stylesheet resolves them through the `--dsl-g-*` → `--dcfh-alias-*` →
+ * stylesheet resolves them through the `--dcf-g-*` → `--dcf-alias-*` →
  * `--decaf-*` token chain and compiles the `_genui-palette.scss` dark mixin.
  */
 

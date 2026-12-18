@@ -5,57 +5,64 @@
 .harness-project-settings,
 .harness-workspaces,
 .harness-graph {
-  --dcf-alias-surface-canvas: var(--dsw-alias-bg-base, Canvas);
-  --dcf-alias-surface-chrome: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-elevated: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-layer-1: var(--dsw-alias-bg-layer-1, Canvas);
-  --dcf-alias-surface-layer-2: var(--dsw-alias-bg-layer-2, Canvas);
-  --dcf-alias-surface-layer-3: var(--dsw-alias-bg-layer-3, Canvas);
-  --dcf-alias-surface-rail: var(--dsw-specific-sidebar-fill, Canvas);
+  --dcf-alias-surface-canvas: var(--dcfh-alias-bg-base, Canvas);
+  --dcf-alias-surface-chrome: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-elevated: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-layer-1: var(--dcfh-alias-bg-layer-1, Canvas);
+  --dcf-alias-surface-layer-2: var(--dcfh-alias-bg-layer-2, Canvas);
+  --dcf-alias-surface-layer-3: var(--dcfh-alias-bg-layer-3, Canvas);
+  --dcf-alias-surface-rail: var(--dcfh-specific-sidebar-fill, Canvas);
   --dcf-alias-surface-scrim: var(
-    --dsw-alias-bg-mask-1,
+    --dcfh-alias-bg-mask-1,
     color-mix(in srgb, CanvasText 32%, transparent)
   );
   --dcf-alias-surface-interactive-hover: var(
-    --dsw-alias-interactive-bg-hover,
+    --dcfh-alias-interactive-bg-hover,
     color-mix(in srgb, CanvasText 8%, transparent)
   );
   --dcf-alias-surface-interactive-active: var(
-    --dsw-alias-interactive-bg-active,
+    --dcfh-alias-interactive-bg-active,
     color-mix(in srgb, Highlight 18%, transparent)
   );
 
-  --dcf-alias-text-primary: var(--dsw-alias-label-primary, CanvasText);
+  --dcf-alias-text-primary: var(--dcfh-alias-label-primary, CanvasText);
   --dcf-alias-text-secondary: var(
-    --dsw-alias-label-secondary,
+    --dcfh-alias-label-secondary,
     color-mix(in srgb, CanvasText 78%, Canvas)
   );
   --dcf-alias-text-tertiary: var(
-    --dsw-alias-label-tertiary,
+    --dcfh-alias-label-tertiary,
     color-mix(in srgb, CanvasText 55%, Canvas)
   );
   --dcf-alias-text-disabled: var(
-    --dsw-alias-label-dimmed,
+    --dcfh-alias-label-dimmed,
     color-mix(in srgb, CanvasText 40%, Canvas)
   );
-  --dcf-alias-text-inverse: var(--dsw-alias-label-primary-inverted, Canvas);
-  --dcf-alias-text-on-accent: var(--dsw-alias-label-on-color, #ffffff);
-  --dcf-alias-text-on-danger: var(--dsw-alias-label-on-color, #ffffff);
+  --dcf-alias-text-inverse: var(--dcfh-alias-label-primary-inverted, Canvas);
+  --dcf-alias-text-on-accent: var(--dcfh-alias-label-on-color, #ffffff);
+  --dcf-alias-text-on-danger: var(--dcfh-alias-label-on-color, #ffffff);
   --dcf-alias-text-on-brand: var(--dcf-alias-text-on-accent);
 
   --dcf-alias-border-default: var(
-    --dsw-alias-border-l2,
+    --dcfh-alias-border-l2,
     color-mix(in srgb, CanvasText 12%, transparent)
   );
   --dcf-alias-border-strong: var(
-    --dsw-alias-border-l3,
+    --dcfh-alias-border-l3,
     color-mix(in srgb, CanvasText 18%, transparent)
   );
-  --dcf-alias-border-focus: var(--dsw-alias-border-selected, Highlight);
+  --dcf-alias-border-focus: var(--dcfh-alias-border-selected, Highlight);
 
-  --dcf-alias-brand-primary: var(--dsw-alias-brand-primary, CanvasText);
-  --dcf-alias-brand-accent: var(--dsw-alias-brand-primary-new-colorprimary-new-color, Highlight);
-  --dcf-alias-brand-soft: color-mix(in srgb, var(--dcf-alias-brand-accent) 16%, transparent);
+  --dcf-alias-brand-primary: var(--dcfh-alias-brand-primary, CanvasText);
+  --dcf-alias-brand-accent: var(
+    --dcfh-alias-brand-primary-new-colorprimary-new-color,
+    Highlight
+  );
+  --dcf-alias-brand-soft: color-mix(
+    in srgb,
+    var(--dcf-alias-brand-accent) 16%,
+    transparent
+  );
   --dcf-alias-brand-on-accent: var(--dcf-alias-text-on-accent);
   /* AA-safe accent text for tinted badges: 55% accent over the theme's
      primary text keeps >=4.5:1 on the matching `*-soft` surface in both
@@ -66,22 +73,22 @@
     var(--dcf-alias-text-primary)
   );
 
-  --dcf-alias-state-success: var(--dsw-alias-state-success-primary, LinkText);
+  --dcf-alias-state-success: var(--dcfh-alias-state-success-primary, LinkText);
   --dcf-alias-state-success-soft: var(
-    --dsw-alias-state-success-tertiary,
+    --dcfh-alias-state-success-tertiary,
     color-mix(in srgb, LinkText 16%, transparent)
   );
-  --dcf-alias-state-warning: var(--dsw-alias-state-warn-primary, Mark);
+  --dcf-alias-state-warning: var(--dcfh-alias-state-warn-primary, Mark);
   --dcf-alias-state-warning-soft: var(
-    --dsw-alias-state-warn-tertiary,
+    --dcfh-alias-state-warn-tertiary,
     color-mix(in srgb, Mark 16%, transparent)
   );
-  --dcf-alias-state-danger: var(--dsw-alias-state-error-primary, ActiveText);
+  --dcf-alias-state-danger: var(--dcfh-alias-state-error-primary, ActiveText);
   --dcf-alias-state-danger-soft: var(
-    --dsw-alias-state-error-secondary,
+    --dcfh-alias-state-error-secondary,
     color-mix(in srgb, ActiveText 16%, transparent)
   );
-  --dcf-alias-state-info: var(--dsw-alias-state-business-primary, Highlight);
+  --dcf-alias-state-info: var(--dcfh-alias-state-business-primary, Highlight);
 
   /* AA-safe state text for tinted badges and inline errors. Mixing the state
      color with the theme foreground keeps the hue while reaching 4.5:1 on the
@@ -108,32 +115,37 @@
   );
 
   --dcf-alias-code-bg: var(
-    --dsw-alias-markdown-code-block,
+    --dcfh-alias-markdown-code-block,
     color-mix(in srgb, CanvasText 6%, Canvas)
   );
-  --dcf-alias-code-text: var(--dsw-alias-label-primary, CanvasText);
+  --dcf-alias-code-text: var(--dcfh-alias-label-primary, CanvasText);
   --dcf-alias-code-diff-added: var(
-    --dsw-alias-code-diff-added,
+    --dcfh-alias-code-diff-added,
     color-mix(in srgb, LinkText 16%, transparent)
   );
   --dcf-alias-code-diff-deleted: var(
-    --dsw-alias-code-diff-deleted,
+    --dcfh-alias-code-diff-deleted,
     color-mix(in srgb, ActiveText 16%, transparent)
   );
 
-  --dcf-alias-viz-messages: var(--dsw-alias-chart-messages, Highlight);
-  --dcf-alias-viz-system: var(--dsw-alias-chart-system, color-mix(in srgb, CanvasText 55%, Canvas));
-  --dcf-alias-viz-tools: var(--dsw-alias-chart-tools, LinkText);
+  --dcf-alias-viz-messages: var(--dcfh-alias-chart-messages, Highlight);
+  --dcf-alias-viz-system: var(
+    --dcfh-alias-chart-system,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+  --dcf-alias-viz-tools: var(--dcfh-alias-chart-tools, LinkText);
 
-  --dcf-alias-elevation-overlay: 0 24px 48px color-mix(in srgb, CanvasText 24%, transparent);
-  --dcf-alias-elevation-raised: 0 2px 8px color-mix(in srgb, CanvasText 12%, transparent);
+  --dcf-alias-elevation-overlay: 0 24px 48px
+    color-mix(in srgb, CanvasText 24%, transparent);
+  --dcf-alias-elevation-raised: 0 2px 8px
+    color-mix(in srgb, CanvasText 12%, transparent);
 
   --dcf-alias-motion-fast: 120ms;
   --dcf-alias-motion-normal: 200ms;
   --dcf-alias-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 
   --dcf-alias-font-mono: var(
-    --dsw-static-font-mono,
+    --dcfh-static-font-mono,
     ui-monospace,
     SFMono-Regular,
     Menlo,
@@ -191,7 +203,8 @@
   --dcf-color-danger-text: var(--dcf-alias-state-danger);
   --dcf-color-warning: var(--dcf-alias-state-warning);
   --dcf-color-success: var(--dcf-alias-state-success);
-  --dcf-box-shadow-small: 0 1px 3px color-mix(in srgb, CanvasText 12%, transparent);
+  --dcf-box-shadow-small: 0 1px 3px
+    color-mix(in srgb, CanvasText 12%, transparent);
   --dcf-box-shadow-large: var(--dcf-alias-elevation-overlay);
   --dcf-padding: var(--dcf-alias-space-4);
   --dcf-padding-small: var(--dcf-alias-space-3);
@@ -208,21 +221,30 @@
   --dcf-alias-bg-layer-2: var(--dcf-alias-surface-layer-2);
   --dcf-alias-bg-layer-3: var(--dcf-alias-surface-layer-3);
   --dcf-alias-bg-hover: var(--dcf-alias-surface-interactive-hover);
-  --dcf-alias-bg-overlay: var(--dsw-alias-bg-overlay, var(--dcf-alias-surface-scrim));
+  --dcf-alias-bg-overlay: var(
+    --dcfh-alias-bg-overlay,
+    var(--dcf-alias-surface-scrim)
+  );
 
   --dcf-alias-label-primary: var(--dcf-alias-text-primary);
   --dcf-alias-label-secondary: var(--dcf-alias-text-secondary);
   --dcf-alias-label-tertiary: var(--dcf-alias-text-tertiary);
   --dcf-alias-label-inverted: var(--dcf-alias-text-inverse);
 
-  --dcf-alias-border-l1: var(--dsw-alias-border-l1, var(--dcf-alias-border-default));
+  --dcf-alias-border-l1: var(
+    --dcfh-alias-border-l1,
+    var(--dcf-alias-border-default)
+  );
   --dcf-alias-border-l2: var(--dcf-alias-border-default);
   --dcf-alias-border-l3: var(--dcf-alias-border-strong);
-  --dcf-alias-border-l4: var(--dsw-alias-border-l4, var(--dcf-alias-border-strong));
+  --dcf-alias-border-l4: var(
+    --dcfh-alias-border-l4,
+    var(--dcf-alias-border-strong)
+  );
   --dcf-alias-border-selected: var(--dcf-alias-border-focus);
 
   --dcf-alias-brand-primary-hover: var(
-    --dsw-alias-button-primary-hover,
+    --dcfh-alias-button-primary-hover,
     var(--dcf-alias-brand-accent)
   );
 
@@ -231,7 +253,10 @@
   --dcf-alias-state-error-primary: var(--dcf-alias-state-danger);
   --dcf-alias-state-info-primary: var(--dcf-alias-state-info);
 
-  --dcf-alias-code-inline: var(--dsw-alias-markdown-inline-code, var(--dcf-alias-code-bg));
+  --dcf-alias-code-inline: var(
+    --dcfh-alias-markdown-inline-code,
+    var(--dcf-alias-code-bg)
+  );
 
   --dcf-alias-chart-1: var(--dcf-alias-viz-messages);
   --dcf-alias-chart-2: var(--dcf-alias-viz-tools);
@@ -248,5 +273,10 @@
   --dcf-alias-motion-fast: 120ms;
   --dcf-alias-motion-base: 180ms;
   --dcf-alias-motion-ease: ease-out;
-  --dcf-alias-font-family-text: var(--dsw-static-font-text, ui-sans-serif, system-ui, sans-serif);
+  --dcf-alias-font-family-text: var(
+    --dcfh-static-font-text,
+    ui-sans-serif,
+    system-ui,
+    sans-serif
+  );
 }

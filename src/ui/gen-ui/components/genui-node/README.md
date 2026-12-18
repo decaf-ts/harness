@@ -24,24 +24,24 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `node` | - | Required input; the node to render. |
-| `state` | - | Required input; the shared block state (fields, answers, multi-answers, locked). |
-| `depth` | `0` | Input; current nesting depth, compared against `GENUI_LIMITS.maxDepth`. |
-| `tabIndex` | `0` | Signal; active tab/radio index. |
-| `quizChoice` | `null` | Signal; selected quiz option index. |
-| `grade` | `null` | Signal; local quiz grade after submission. |
-| `selectedChoices` | `[]` | Signal; ungrouped choices selection. |
-| `openPanels` | `Set()` | Signal; open accordion/detail panels by index. |
-| `copied` | `null` | Signal; key of the most recently copied value. |
-| `localRadio` | `null` | Signal; ungrouped radio selection. |
-| `uid` | Generated | `dcf-genui-node-<random>` `IDecafComponent` instance id. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the root `div`. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member            | Default   | Contract                                                                          |
+| ----------------- | --------- | --------------------------------------------------------------------------------- |
+| `node`            | -         | Required input; the node to render.                                               |
+| `state`           | -         | Required input; the shared block state (fields, answers, multi-answers, locked).  |
+| `depth`           | `0`       | Input; current nesting depth, compared against `GENUI_LIMITS.maxDepth`.           |
+| `tabIndex`        | `0`       | Signal; active tab/radio index.                                                   |
+| `quizChoice`      | `null`    | Signal; selected quiz option index.                                               |
+| `grade`           | `null`    | Signal; local quiz grade after submission.                                        |
+| `selectedChoices` | `[]`      | Signal; ungrouped choices selection.                                              |
+| `openPanels`      | `Set()`   | Signal; open accordion/detail panels by index.                                    |
+| `copied`          | `null`    | Signal; key of the most recently copied value.                                    |
+| `localRadio`      | `null`    | Signal; ungrouped radio selection.                                                |
+| `uid`             | Generated | `dcf-genui-node-<random>` `IDecafComponent` instance id.                          |
+| `className`       | `''`      | Caller classes appended to the root slot.                                         |
+| `elementClass`    | Computed  | Root slot plus caller classes, bound on the root `div`.                           |
+| `locale`          | `''`      | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`      | `false`   | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode`  | `true`    | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 Helpers, grouped by concern: localization (`t`); node inspection (`asNode`, `n`, `children`,
 `listItems`, `listText`, `isNodeItem`); conditions (`visible`, `enabled`, `gated`, `withinDepth`);
@@ -74,11 +74,11 @@ actions and fields (`fire`, `fieldValue`, `numericValue`, `onText`, `onNumber`, 
 
 The node reuses the published library components instead of bespoke markup:
 
-| Node | Library component | Tone mapping |
-| --- | --- | --- |
-| `callout` | `ngx-decaf-alert` (`closable`/`animated` off, `borders` on) | `info`/`success`/`warning`/`error` → `info`/`success`/`warning`/`danger`; `data-tone` keeps the authored tone on the host. |
-| `badge` | `ngx-decaf-badge` (light fill, small size) | `accent`/`success`/`warn`/`danger` → `primary`/`success`/`warning`/`error`; `data-tone` keeps the authored tone on the host. |
-| `tabs` | `ngx-decaf-tab` (one items entry per authored `label`; the authored node tree of the active tab is projected as the panel) | - |
+| Node      | Library component                                                                                                          | Tone mapping                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `callout` | `ngx-decaf-alert` (`closable`/`animated` off, `borders` on)                                                                | `info`/`success`/`warning`/`error` → `info`/`success`/`warning`/`danger`; `data-tone` keeps the authored tone on the host.   |
+| `badge`   | `ngx-decaf-badge` (light fill, small size)                                                                                 | `accent`/`success`/`warn`/`danger` → `primary`/`success`/`warning`/`error`; `data-tone` keeps the authored tone on the host. |
+| `tabs`    | `ngx-decaf-tab` (one items entry per authored `label`; the authored node tree of the active tab is projected as the panel) | -                                                                                                                            |
 
 The tab titles go through the translation pipe, which returns the authored label unchanged when no
 key exists; the tab component owns the `role="tablist"`/`role="tab"`/`role="tabpanel"` markup and
@@ -91,11 +91,11 @@ the old tab panel.
 
 ## Class hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-node` | Root `div`, joined with `className`; carries the gated class and the a11y bindings. |
-| `genui-node__gate` | Gated-node reason line. |
-| `genui-fallback` | Unknown-type fallback line. |
+| Hook               | Element                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `genui-node`       | Root `div`, joined with `className`; carries the gated class and the a11y bindings. |
+| `genui-node__gate` | Gated-node reason line.                                                             |
+| `genui-fallback`   | Unknown-type fallback line.                                                         |
 
 The per-type hooks (`genui-text`, `genui-card`, `genui-table`, `genui-button`, `genui-tabs__panel`,
 …) are the node's rendering vocabulary, not theme slots: they stay literal in the template and
@@ -107,7 +107,7 @@ query verbatim.
 - **The root keeps `data-genui-type`.** Observability and specs depend on it; it is not styling.
 - **Per-type hooks are vocabulary, not theme slots.** Do not move them into `theme.ts`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dsl-g-*` → `--decaf-*` / `--dcf-color-*`, tints through `color-mix`, and compiles
+  `--dcfh-g-*` → `--decaf-*` / `--dcf-color-*`, tints through `color-mix`, and compiles
   `_genui-palette.scss`. A literal hex is a palette violation.
 - **Engine nodes stay lazy.** `diagram`/`mermaid`/`echart`/`scene3d`/`map`/`plot` delegate through
   their own components and lazy asset loaders; the node never loads an engine itself.

@@ -23,20 +23,20 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 />
 ```
 
-| Member | Default | Contract |
-| --- | --- | --- |
-| `text` | - | Required input; the assistant message containing zero or more `dsh-ui` fences. |
-| `context` | `EMPTY_GENUI_CONTEXT` | Input; block identity applied to every inline segment and to the panel session. |
-| `action` | - | Output; re-emits every action fired by an inline block. |
-| `openLink` | - | Output; re-emits every validated link request from an inline block. |
-| `panelHint` | Localized | `block.panelFallback` text shown for a panel-routed fence. |
-| `segments` | Computed | `splitGenuiFences(text())` result driving the template branches. |
-| `uid` | Generated | `dcf-genui-fence-<random>` `IDecafComponent` instance id. |
-| `className` | `''` | Caller classes appended to the root slot. |
-| `elementClass` | Computed | Root slot plus caller classes, bound on the wrapper. |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| Member           | Default               | Contract                                                                          |
+| ---------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `text`           | -                     | Required input; the assistant message containing zero or more `dsh-ui` fences.    |
+| `context`        | `EMPTY_GENUI_CONTEXT` | Input; block identity applied to every inline segment and to the panel session.   |
+| `action`         | -                     | Output; re-emits every action fired by an inline block.                           |
+| `openLink`       | -                     | Output; re-emits every validated link request from an inline block.               |
+| `panelHint`      | Localized             | `block.panelFallback` text shown for a panel-routed fence.                        |
+| `segments`       | Computed              | `splitGenuiFences(text())` result driving the template branches.                  |
+| `uid`            | Generated             | `dcf-genui-fence-<random>` `IDecafComponent` instance id.                         |
+| `className`      | `''`                  | Caller classes appended to the root slot.                                         |
+| `elementClass`   | Computed              | Root slot plus caller classes, bound on the wrapper.                              |
+| `locale`         | `''`                  | Shared `IDecafComponent` locale model.                                            |
+| `refreshing`     | `false`               | Shared `IDecafComponent` refresh model.                                           |
+| `enableDarkMode` | `true`                | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 ## Splitting and panel contract (do not weaken)
 
@@ -54,12 +54,12 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 
 ## Class hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-fence` | Root wrapper, joined with `className` (additive hook). |
-| `genui-fence__text` | Plain text segment. |
-| `genui-fence__panel` | Panel-routed hint. |
-| `genui-fence__fallback` | Unresolved-spec `<pre>`. |
+| Hook                    | Element                                                |
+| ----------------------- | ------------------------------------------------------ |
+| `genui-fence`           | Root wrapper, joined with `className` (additive hook). |
+| `genui-fence__text`     | Plain text segment.                                    |
+| `genui-fence__panel`    | Panel-routed hint.                                     |
+| `genui-fence__fallback` | Unresolved-spec `<pre>`.                               |
 
 The hooks are the published selector contract: the fence story play functions query them verbatim.
 `:host` keeps `display: block`; the root `div` carries `white-space: pre-wrap` once for every text
@@ -74,7 +74,7 @@ surfaces.
 - **The root hook is additive.** The three `genui-fence__*` hooks exist byte for byte; `genui-fence`
   arrived with the contract wrapper and is bound through `elementClass()`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slots are class names; the `.scss`
-  resolves colors, radii and the mono family through `--dsl-g-*` → `--decaf-*` and compiles
+  resolves colors, radii and the mono family through `--dcfh-g-*` → `--decaf-*` and compiles
   `_genui-palette.scss`. A literal hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` reacts to it.

@@ -5,7 +5,7 @@
  * {@link GenuiActionProvenanceComponent}. The slot values are the entry's
  * published class hooks, kept byte for byte because the component spec and the
  * story `play` functions query them. Colors are not carried here: the component
- * stylesheet resolves them through the `--dsl-g-*` → `--dcfh-alias-*` →
+ * stylesheet resolves them through the `--dcf-g-*` → `--dcf-alias-*` →
  * `--decaf-*` token chain, the status fill comes from `ngx-decaf-badge`, and the
  * stylesheet compiles the `_genui-palette.scss` dark mixin.
  */
