@@ -106,6 +106,39 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 
 /**
  * @description Root-provided signal store of the Workspace page.
+ *
+ * FUTURE SPLIT: this service stays one service for now. The responsibilities it mixes today,
+ * and the service each should become, are:
+ *
+ * - `WorkspaceSelectionService` (a): active selection from the route, the single shared source of
+ *   truth every other piece reads. Members: `activeWorkspaceId`, `activeSessionId`,
+ *   `selectWorkspace`, `routeSelection`, `routeWorkspaceId`, `navigateToRoute`,
+ *   `applyRouteSelection`, `redirectUnknownWorkspace`, `syncFromRoute`, `isWorkspaceUrl`,
+ *   `redirectingUnknown`, and the `NavigationEnd` subscription in the constructor.
+ * - `WorkspaceSessionsService` (b): workspace and session data for the sidebar. Members:
+ *   `workspaces`, `sessions`, `loading`, `loadError`, `workspacesLoaded`, `loadWorkspaces`,
+ *   `loadSessions`, the list part of `refresh`, `newSession`, `openSession`,
+ *   `openSessionInternal`, `loadTranscript`, `transcriptSeq`, `sdkChat`, and the
+ *   `chat.running` effect that reloads sessions.
+ * - `WorkspaceTabsService` (c): open tabs of the topbar. Members: `openTabs`, `activeTitle`,
+ *   `addTab`, `syncTabTitles`.
+ * - `WorkspaceChatSettingsService` (d): composer model/effort/approval selection. Members:
+ *   `models`, `selectedModel`, `selectedEffort`, `approvalMode`, `modelSelection`, `selectModel`,
+ *   `selectEffort`, `selectApprovalMode`, `loadModels`, `modelsOf`, `REASONING_BY_PROVIDER`.
+ *   `sendMessage` is the chat command bridge and can move with this group or stay on the page
+ *   facade.
+ * - Inspector/right panel selectors (e): `activeWorkspace` and `activeSession` are derived
+ *   selectors (computed from the selection and the lists); they belong with the data services
+ *   that own the source signals, or on a small facade the inspector reads.
+ * - `init()` (f): orchestration only. It stays as the page-facing entry point that calls each
+ *   split service's load in parallel; the page (or a thin coordinator service) calls it once.
+ *
+ * Invariant to preserve across the split: one writer of the active selection
+ * (`WorkspaceSelectionService`); every other piece derives from it and never sets
+ * `activeWorkspaceId`/`activeSessionId` directly. Safest extraction order: (d) chat settings
+ * first (fewest dependencies), then (c) tabs, then (e) selectors, then (b) sessions/workspaces,
+ * leaving (a) selection and (f) `init()` for last.
+ *
  * @class WorkspacePageService
  * @memberOf module:harness-ui/workspaces/workspace-page
  */
@@ -116,6 +149,7 @@ export class WorkspacePageService {
   private readonly router = inject(Router);
   private readonly translate = inject(NgxTranslateService);
 
+  // FUTURE SPLIT -> WorkspaceSessionsService: sidebar workspace/session lists and loading state
   /** Registered workspaces. */
   readonly workspaces = signal<WorkspaceSummary[]>([]);
   /** Durable sessions newest first. */
@@ -125,13 +159,16 @@ export class WorkspacePageService {
   /** Last list load failure, if any. */
   readonly loadError = signal<string | null>(null);
 
+  // FUTURE SPLIT -> WorkspaceSelectionService: single source of truth for the active selection
   /** Active workspace id (route parameter `workspaceId`). */
   readonly activeWorkspaceId = signal<string | null>(null);
   /** Active session id (query param `sessionId`). */
   readonly activeSessionId = signal<string | null>(null);
+  // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
 
+  // FUTURE SPLIT -> WorkspaceChatSettingsService: composer model/effort/approval settings
   /** Models offered by the composer selector. */
   readonly models = signal<AgentChatModel[]>([]);
   /** Selected model, or `null` until the catalogue loads. */
@@ -141,6 +178,7 @@ export class WorkspacePageService {
   /** Selected approval mode. */
   readonly approvalMode = signal<WorkspaceApprovalMode>('edits');
 
+  // FUTURE SPLIT -> inspector/right panel selectors: derived active workspace/session rows
   /** Active workspace descriptor, or `null`. */
   readonly activeWorkspace = computed<WorkspaceSummary | null>(
     () => this.workspaces().find((workspace) => workspace.workspaceId === this.activeWorkspaceId()) ?? null
@@ -168,12 +206,14 @@ export class WorkspacePageService {
     };
   });
 
+  // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
   private transcriptSeq = 0;
   private wasRunning = false;
   private workspacesLoaded = false;
   private redirectingUnknown = false;
 
+  // FUTURE SPLIT -> WorkspaceSelectionService: route-change subscription (sessions effect moves too)
   constructor() {
     this.router.events
       .pipe(
@@ -194,6 +234,7 @@ export class WorkspacePageService {
     });
   }
 
+  // FUTURE SPLIT -> WorkspacePageService (coordinator): calls each split service's load once; stays the entry point
   /** Loads the page data once and applies the route query params. */
   init(): Promise<void> {
     if (!this.initPromise) this.initPromise = this.initialize();
@@ -205,6 +246,7 @@ export class WorkspacePageService {
     await Promise.all([this.loadWorkspaces(), this.loadSessions(), this.loadModels()]);
   }
 
+  // FUTURE SPLIT -> WorkspaceChatSettingsService: model/effort/approval setters and payload
   /** Sets the selected model and resets the effort to the model default. */
   selectModel(model: AgentChatModel): void {
     this.selectedModel.set(model);
@@ -221,6 +263,7 @@ export class WorkspacePageService {
     this.approvalMode.set(mode);
   }
 
+  // FUTURE SPLIT -> WorkspaceSessionsService/WorkspaceSelectionService: session opening and selection
   /** Opens a session into the chat, adds its tab and mirrors it in the route. */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     await this.openSessionInternal(sessionId, title, workspaceId, true);
@@ -273,6 +316,7 @@ export class WorkspacePageService {
     if (navigate) await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
   }
 
+  // FUTURE SPLIT -> WorkspaceSessionsService: initial load orchestration (selection sync stays in WorkspaceSelectionService)
   private async initialize(): Promise<void> {
     this.loading.set(true);
     this.loadError.set(null);
@@ -321,6 +365,7 @@ export class WorkspacePageService {
     }
   }
 
+  // FUTURE SPLIT -> WorkspaceTabsService: tab open/update and title sync
   private addTab(tab: WorkspaceTab): void {
     this.openTabs.update((tabs) => {
       const existing = tabs.find((entry) => entry.sessionId === tab.sessionId);
@@ -344,6 +389,7 @@ export class WorkspacePageService {
     );
   }
 
+  // FUTURE SPLIT -> WorkspaceSelectionService: route selection, redirects and navigation
   private async applyRouteSelection(): Promise<void> {
     if (!this.isWorkspaceUrl(this.router.url)) return;
     const { workspaceId, sessionId } = this.routeSelection();
@@ -420,6 +466,7 @@ export class WorkspacePageService {
     await this.router.navigate(['/workspace', workspaceId], { queryParams });
   }
 
+  // FUTURE SPLIT -> WorkspaceSessionsService: durable transcript loading into the chat
   private sdkChat(): SdkChat | null {
     const service = this.chat as unknown as { chat?: SdkChat };
     return service.chat ?? null;
