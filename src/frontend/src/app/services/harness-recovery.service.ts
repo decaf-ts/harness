@@ -6,7 +6,7 @@ import {
   type SessionAutoResumeDecision,
   type SessionAutoResumeItem,
   type SessionAutoResumeView,
-} from "@decaf-ts/for-angular/harness-ui";
+} from "@harness/ui";
 import { HARNESS_RECOVERY_PLUGIN_ID } from "./harness-recovery.contract";
 import { asError } from "../utils/errors";
 import {

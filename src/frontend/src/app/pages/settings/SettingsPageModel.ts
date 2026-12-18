@@ -1,27 +1,39 @@
 /**
  * @module app/pages/settings/SettingsPageModel
  * @description Route model of the Settings page.
- * @summary Rendered by the default lazy page through the route's `model` loader; hosts the app
- * settings page (plugin side menu and per-plugin placeholder).
+ * @summary Rendered by the default lazy page through the route's `model` loader. Properties are
+ * named after the shell positions: `left` binds the plugin menu (it publishes its items to the
+ * sidebar through `MenuService`), `main` shows the settings card of the selected plugin.
  */
-import { model, Model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
-import { SettingsPageComponent } from "./settings-page.component";
+import { MainComponent } from "../../components/main/main.component";
+import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
+import { BasePageModel } from "../../shared/BasePageModel";
+import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class SettingsPageModel extends Model {
-  static ngxProviders = [SettingsPageComponent];
+export class SettingsPageModel extends BasePageModel {
+  static ngxProviders = [
+    SettingsMenuComponent,
+    DcfCheckboxComponent,
+    MainComponent,
+  ];
 
   constructor(args: ModelArg<SettingsPageModel> = {}) {
     super(args);
   }
 
-  @uielement("app-settings-page", {})
+  @uielement("app-settings-menu", {})
   @uilayoutprop("full")
-  left!: string;
+  override left!: string;
 
-  @uielement("app-settings-page", {})
+  @uielement("app-main", {
+    model: "settings",
+    title: "settings",
+    plugin: "settings",
+  })
   @uilayoutprop("full")
-  main!: string;
+  override main!: string;
 }

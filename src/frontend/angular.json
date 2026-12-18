@@ -23,8 +23,9 @@
             "styles": [
               "src/tailwind.css",
               "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",
-              "src/styles.scss",
-              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss"
+              "src/global.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss",
+              "src/theme/variables.scss"
             ],
             "assets": [
               {

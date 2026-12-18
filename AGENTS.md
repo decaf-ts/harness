@@ -213,9 +213,26 @@ Hard rules (from the library contract):
   `dark:` pair in the same class string; dark mode is the `.dcf-palette-dark`
   class, never `prefers-color-scheme`; no hex/rgb literals.
 - Styles via `styleUrl` only: no `styles:` metadata, no `style` attributes.
-- **Library components first.** Use `@decaf-ts/for-angular` (and its
-  `harness-ui` entry) components before any native element or hand-built
-  markup; a missing capability is a workaround plus a ticket, not a fork.
+- **Class and selector prefix is `dcf-`, never `dsw-`.** Our classes, hooks and
+  `class` props on decorated models (`@uimodel(..., { class: "dcf-..." })`) use
+  `dcf-`. The `dsw-` prefix belongs to the old DeepSeek port and must not be
+  used in new code.
+- **Library components first.** Use `@decaf-ts/for-angular` components before
+  any native element or hand-built markup; a missing capability is a
+  workaround plus a ticket, not a fork.
+- **Harness, gen-ui and slots components live in `src/ui`, not in
+  `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`
+  and `src/ui/slots` are the only copy of those components for this repository
+  (the owner moved them out of the library). Import them through the
+  `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`),
+  `@harness/gen-ui` and `@harness/slots`, never from
+  `@decaf-ts/for-angular/harness-ui`, `.../gen-ui` or `.../slots`: those library
+  entries resolve through the `node_modules` symlink to the old `angular-lib`
+  build and are stale. Look for a ready component in `src/ui/*` first, and
+  change it there; a change made only in the library has to be rebuilt and
+  copied back by hand, which is the work this rule avoids. Other library
+  entries (for example `agent`, `terminal`) stay in `@decaf-ts/for-angular`
+  until the owner moves them.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

@@ -1,64 +1,63 @@
 /**
  * @module app/components/settings-menu
  * @description Settings menu of the harness client.
- * @summary Owns the logic of the plugin menu shown on the settings page: loads the installed
- * plugin list from `GET /plugins`, maps it to the library menu item shape (`IDcfMenuItem`) with a
- * humanized label, and logs the result. Wiring the items into the sidebar comes next.
+ * @summary Owns the logic of the plugin menu shown on the settings page: maps the static plugin
+ * settings registry to the library menu item shape (`IDcfMenuItem`) and publishes it to the sidebar
+ * through `MenuService` while the page route is active. Every registered plugin is listed, enabled
+ * or not. It is also the producer of the model rendered by `main`: on each settings navigation it
+ * clears {@link PageService}, resolves the plugin settings (default `memory`) and publishes a
+ * new model instance.
  * @class SettingsMenuComponent
  * @memberOf module:app/components/settings-menu
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
+import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
+import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
+import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
+import { PageService } from '../../services/page.service';
 
-/**
- * @description Turns an id such as `gen-ui` or `memoryStore` into `Gen Ui` / `Memory Store`.
- * @summary Same rule as the server's `humanize` in `src/server/controllers/plugin-detail.ts`
- * (server code, not importable from the frontend, so the rule is repeated here).
- * @param {string} value - Raw id or name.
- * @returns {string} Title-cased words.
- */
-function humanize(value: string): string {
-  const spaced = value
-    .replace(/[._:/-]+/g, ' ')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .trim();
-  if (!spaced) return value;
-  return spaced
-    .split(/\s+/)
-    .map((word) => (word.length ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(' ');
+/** Page name used to publish the settings model. */
+const PAGE = 'settings';
+
+/** Plugin whose settings model is shown when no plugin is selected. */
+const DEFAULT_PLUGIN = 'memory';
+
+/** Plugin key of `/settings/<plugin>`, or `null` on the bare route or outside settings. */
+function pluginFromUrl(url: string): string | null | undefined {
+  const path = url.split(/[?#]/)[0];
+  const match = /^\/settings(?:\/([^/]+))?\/?$/.exec(path);
+  if (!match) return undefined;
+  if (!match[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
-/** Route key of a plugin: its manifest id, or the package name when the server sends no id. */
-function pluginKey(plugin: HarnessPluginStatus): string {
-  return plugin.id ? plugin.id : plugin.name;
+/** Humanized title published by the plugin's `@panel` metadata, falling back to the registry label. */
+function pluginTitle(entry: PluginSettingsEntry): string {
+  const panel = getPluginContributions(entry.model, 'panel')[0];
+  const title = panel?.title?.trim();
+  return title ? title : entry.label;
 }
 
-/** Name to humanize: the manifest id, or the package name without scope and `harness-` prefix. */
-function pluginBaseName(plugin: HarnessPluginStatus): string {
-  if (plugin.id) return plugin.id;
-  return plugin.name.replace(/^@[^/]+\//, '').replace(/^harness-/, '');
-}
-
-/**
- * @description Maps one installed plugin to a library menu item.
- * @param {HarnessPluginStatus} plugin - Plugin as returned by `GET /plugins`.
- * @returns {IDcfMenuItem} Menu item: humanized `label`, package name as `title`, settings route as `url`.
- */
-function toMenuItem(plugin: HarnessPluginStatus): IDcfMenuItem {
-  return {
-    label: humanize(pluginBaseName(plugin)),
-    title: plugin.name,
-    url: `/settings2/${encodeURIComponent(pluginKey(plugin))}`,
-    icon: 'ti-puzzle',
-  };
+/** Whether a plugin status belongs to the registry key. */
+function statusMatchesKey(status: HarnessPluginStatus, key: string): boolean {
+  return (
+    status.id === key ||
+    status.name === key ||
+    status.name.endsWith(`/${key}`) ||
+    status.name.endsWith(`-${key}`)
+  );
 }
 
 @Dynamic()
@@ -68,44 +67,89 @@ function toMenuItem(plugin: HarnessPluginStatus): IDcfMenuItem {
   templateUrl: './settings-menu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SettingsMenuComponent implements OnInit {
-  private readonly api = inject(HarnessApiClient);
+export class SettingsMenuComponent {
   private readonly menuService = inject(MenuService);
+  private readonly pageService = inject(PageService);
+  private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
-  private loaded: IDcfMenuItem[] = [];
+  /** Route base of the settings page. */
+  private readonly base = '/settings';
+  /** Menu items of the registered plugins. */
+  private readonly items: IDcfMenuItem[] = PLUGIN_SETTINGS.map((entry) => ({
+    label: entry.label,
+    title: entry.label,
+    url: `${this.base}/${encodeURIComponent(entry.key)}`,
+    icon: 'ti-puzzle',
+  }));
+  /** Whether this instance currently owns the sidebar items. */
+  private owns = false;
+  /** Sequence guard for asynchronous plugin settings loads. */
+  private mainSeq = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.menuService.clear());
+    inject(DestroyRef).onDestroy(() => {
+      if (this.owns) this.menuService.clear();
+    });
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(() => this.syncMenu());
+      .subscribe(() => {
+        this.syncMenu();
+        this.syncMain();
+      });
+    this.syncMenu();
+    this.syncMain();
   }
 
-  /** Installed plugins as returned by the API. */
-  readonly plugins = signal<HarnessPluginStatus[]>([]);
-
-  /** Menu items mapped from {@link SettingsMenuComponent.plugins}, sorted by label. */
-  readonly items = signal<IDcfMenuItem[]>([]);
-
-  async ngOnInit(): Promise<void> {
-    try {
-      const list = await this.api.plugins();
-      this.plugins.set(list);
-      const items = list.map(toMenuItem).sort((a, b) => a.label.localeCompare(b.label));
-      this.items.set(items);
-      this.loaded = items;
-      this.syncMenu();
-    } catch {
-      this.menuService.clear();
-    }
-  }
-
-  /** Pushes the plugin menu while on `/settings2`; clears it elsewhere. */
+  /** Pushes the plugin menu while on this page's route; releases it elsewhere. */
   private syncMenu(): void {
-    if (!this.router.url.startsWith('/settings2') || !this.loaded.length) {
-      this.menuService.clear();
+    const path = this.router.url.split(/[?#]/)[0];
+    const mine = path === this.base || path.startsWith(`${this.base}/`);
+    if (mine) {
+      this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.items]);
+      this.owns = true;
       return;
     }
-    this.menuService.set([{ label: 'settings.backToMenu', url: '/home', icon: 'ti-arrow-left' }, ...this.loaded]);
+    if (this.owns) {
+      this.menuService.clear();
+      this.owns = false;
+    }
+  }
+
+  /** Resolves the plugin selected by the route and publishes a new model to `main`. */
+  private syncMain(): void {
+    const plugin = pluginFromUrl(this.router.url);
+    if (plugin === undefined) {
+      this.mainSeq++;
+      this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+      return;
+    }
+    void this.loadMain(plugin ?? DEFAULT_PLUGIN);
+  }
+
+  /** Clears `main`, loads the plugin settings and publishes a fresh model instance. */
+  private async loadMain(key: string): Promise<void> {
+    const seq = ++this.mainSeq;
+    this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+    const entry = findPluginSettings(key);
+    if (!entry) return;
+    try {
+      const [values, statuses] = await Promise.all([
+        entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }),
+        this.api.pluginStatuses().catch((): HarnessPluginStatus[] => []),
+      ]);
+      if (seq !== this.mainSeq) return;
+      const plugin = statuses.find((status) => statusMatchesKey(status, entry.key));
+      const model = new entry.model(values);
+      Object.assign(model, values);
+      this.pageService.set(PAGE, {
+        model,
+        title: pluginTitle(entry),
+        plugin,
+        save: entry.save,
+        reload: () => this.loadMain(key),
+      });
+    } catch {
+      if (seq === this.mainSeq) this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+    }
   }
 }

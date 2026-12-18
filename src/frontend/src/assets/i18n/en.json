@@ -585,6 +585,14 @@
         }
       }
     },
+    "atFile": {
+      "header": "at-file",
+      "aria": "Workspace paths",
+      "loading": "Indexing workspace paths…",
+      "error": "Workspace paths are unavailable.",
+      "empty": "No matching workspace paths",
+      "truncated": "The workspace index is truncated; refine the query."
+    },
     "files": {
       "settings": {
         "id": {
@@ -1332,6 +1340,62 @@
         "title": "Assigned projects",
         "loading": "Loading assigned projects…",
         "empty": "No projects are assigned to this workspace."
+      },
+      "list": {
+        "searchPlaceholder": "Search workspaces by title or path…",
+        "loading": "Loading workspaces…",
+        "empty": "No workspaces yet.",
+        "emptyFiltered": "No workspaces match the search.",
+        "loadError": "Could not load workspaces.",
+        "filter": {
+          "all": "All",
+          "withSessions": "With sessions",
+          "withoutSessions": "Without sessions"
+        },
+        "sort": {
+          "updatedDesc": "Updated: newest",
+          "updatedAsc": "Updated: oldest",
+          "titleAsc": "Title: A–Z"
+        },
+        "tab": {
+          "cards": "Cards",
+          "table": "Table"
+        },
+        "kind": {
+          "code": "Code"
+        },
+        "pinned": "Pinned",
+        "all": "All workspaces",
+        "pin": {
+          "pin": "Pin",
+          "unpin": "Unpin"
+        },
+        "favorite": {
+          "add": "Add to favorites",
+          "remove": "Remove from favorites"
+        },
+        "delete": "Delete",
+        "startSession": "Start session",
+        "deleteTitle": "Delete workspace",
+        "deleteConfirmMessage": "Delete the workspace “{title}”? This cannot be undone.",
+        "table": {
+          "title": "Workspaces",
+          "workspaceTitle": {
+            "label": "Title"
+          },
+          "workspacePath": {
+            "label": "Path"
+          },
+          "workspaceUpdated": {
+            "label": "Updated"
+          },
+          "workspaceStart": {
+            "label": "Actions"
+          },
+          "workspaceRemove": {
+            "label": ""
+          }
+        }
       }
     },
     "credentials": {
@@ -1588,9 +1652,8 @@
   },
   "menu": {
     "home": "Home",
-    "workspaces": "Workspaces",
-    "settings": "Settings",
-    "settings2": "Settings 2"
+    "workspace": "Workspace",
+    "settings": "Settings"
   },
   "login": {
     "token": "Access token",
@@ -1630,20 +1693,12 @@
       "disabled": "Disabled"
     }
   },
-  "settings2": {
-    "backToMenu": "Back to main menu",
-    "pluginMenu": "Plugin settings",
-    "loading": "Loading plugins…",
-    "loadError": "Could not load the plugin contribution catalog.",
-    "retry": "Retry",
-    "empty": "No plugin settings available",
-    "selectPlugin": "Select a plugin",
-    "selectPluginHint": "Choose a plugin from the list to view its settings panel.",
-    "notFound": "Plugin not found",
-    "notFoundHint": "No installed plugin matches this id.",
-    "noSettings": "This plugin has no settings",
-    "noSettingsHint": "The installed plugin does not expose a settings panel.",
-    "panelLoading": "Loading settings…",
-    "panelError": "This settings panel could not be loaded."
+  "main": {
+    "loading": "Loading…",
+    "pluginToggleError": "Could not update the plugin state.",
+    "pluginEnabledToast": "Plugin {{name}} enabled.",
+    "pluginDisabledToast": "Plugin {{name}} disabled.",
+    "settingsSavedToast": "Settings saved.",
+    "settingsSaveError": "Could not save the settings."
   }
 }

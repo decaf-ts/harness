@@ -1,5 +1,4 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
-import { Router } from '@angular/router';
+import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import {
   CPTKN,
   provideDecafDarkMode,
@@ -10,13 +9,13 @@ import {
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HARNESS_UI_API_BASE } from '@decaf-ts/for-angular/harness-ui';
+import { HARNESS_UI_API_BASE } from '@harness/ui';
+import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@decaf-ts/for-angular/agent';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
-import { HarnessApiClient, resolveHarnessApiBase } from './services/harness-api.client';
-import { initSettingsMenu } from './services/settings-menu';
-import { settingsMenuBuildHandler, settingsMenuRefreshHandler } from './services/settings-menu';
+import { resolveHarnessApiBase } from './services/harness-api.client';
+import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
 
 export const AppName = 'Harness';
 
@@ -28,18 +27,11 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
-    provideDecafMenu({
-      handlers: {
-        build: settingsMenuBuildHandler,
-        refresh: settingsMenuRefreshHandler,
-      },
-    }),
-    provideAppInitializer(() => {
-      const deps = { router: inject(Router), api: inject(HarnessApiClient) };
-      initSettingsMenu(deps);
-    }),
+    provideDecafMenu(),
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
     provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
+    { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
+    AgentChatService,
   ],
 };

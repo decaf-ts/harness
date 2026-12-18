@@ -1,0 +1,274 @@
+/**
+ * @module app/components/workspace-composer/workspace-composer.component
+ * @description Composer bar of the workspace page.
+ * @summary Wraps the library chat composer and hands drafts to the shared {@link AgentChatService}, so
+ * messages stream into the conversation rendered by the separate `main` slot. Hosts the `@` workspace
+ * path picker: loads the Files plugin index once per session, ranks candidates with the dsh rules,
+ * forwards keyboard intents and inserts plain-text `@relative` references into the draft.
+ * @class WorkspaceComposerComponent
+ * @memberOf module:app/components/workspace-composer/workspace-composer.component
+ */
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Dynamic } from '@decaf-ts/for-angular';
+import { AgentChatService, DcfChatComposerComponent } from '@decaf-ts/for-angular/agent';
+import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
+import { HarnessAtFilePickerComponent } from '@harness/ui';
+import type { HarnessAtFileCandidate } from '@harness/ui';
+import { HarnessApiClient } from '../../services/harness-api.client';
+import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../../services/harness-api.client';
+import { workspaceComposerTheme } from './theme';
+import type { IWorkspaceComposerTheme } from './theme';
+
+@Dynamic()
+@Component({
+  selector: 'app-workspace-composer',
+  standalone: true,
+  imports: [DcfChatComposerComponent, HarnessAtFilePickerComponent],
+  templateUrl: './workspace-composer.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class WorkspaceComposerComponent implements OnInit {
+  /** Tailwind class slots of the component. */
+  protected readonly theme: IWorkspaceComposerTheme = workspaceComposerTheme;
+
+  /** Shared chat state provided at the application root. */
+  private readonly chat = inject(AgentChatService);
+  private readonly api = inject(HarnessApiClient);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly composer = viewChild(DcfChatComposerComponent);
+  private readonly picker = viewChild(HarnessAtFilePickerComponent);
+
+  /** Composer draft text. */
+  protected readonly draft = signal('');
+  /** Whether a response is running. */
+  protected readonly running = this.chat.running;
+
+  /** Whether the Files plugin is enabled and its settings allow `@path` mentions. */
+  protected readonly atFileEnabled = signal(false);
+  /** Whether pasted `@` tokens stay plain text. */
+  protected readonly ignorePastedMentions = signal(true);
+  /** Active `@` query without the leading `@`, or `null` when the picker is closed. */
+  protected readonly atQuery = signal<string | null>(null);
+  /** Indexed workspace entries for the current session. */
+  private readonly atEntries = signal<readonly HarnessFileEntry[]>([]);
+  /** Whether the workspace index was truncated by the server cap. */
+  protected readonly atTruncated = signal(false);
+  /** Whether the index request is in flight. */
+  protected readonly atLoading = signal(false);
+  /** Last index error message, if any. */
+  protected readonly atError = signal<string | null>(null);
+  /** Highlighted picker row. */
+  protected readonly atActiveIndex = signal(0);
+
+  /** Ranked and display-ready candidates for the active query. */
+  protected readonly atCandidates = computed<readonly HarnessAtFileCandidate[]>(() => {
+    const query = this.atQuery();
+    if (query === null) return [];
+    return candidateRows(rankEntries(this.atEntries(), query, MAX_CANDIDATES)).map((row) => ({
+      relative: row.entry.relative,
+      kind: row.kind,
+      name: row.name,
+      ...(row.description ? { description: row.description } : {}),
+    }));
+  });
+
+  private loadedIndexKey: string | null = null;
+  private indexPromise: Promise<void> | null = null;
+
+  ngOnInit(): void {
+    void this.loadAtFileAvailability();
+  }
+
+  /** Keeps the draft in sync with the textarea. */
+  handleDraftChange(value: string): void {
+    this.draft.set(value);
+  }
+
+  /** Sends the trimmed prompt through the shared chat service. */
+  async handleSend(message: string): Promise<void> {
+    await this.chat.send(message);
+  }
+
+  /** Stops the active run. */
+  async handleStop(): Promise<void> {
+    await this.chat.cancel();
+  }
+
+  /** Tracks the active `@` query and lazily loads the workspace index. */
+  handleAtQuery(query: string | null): void {
+    this.atQuery.set(query);
+    this.atActiveIndex.set(0);
+    if (query !== null && this.atFileEnabled()) {
+      void this.loadIndex();
+    }
+  }
+
+  /** Moves the active picker row with wrap-around. */
+  handleAtNavigate(delta: number): void {
+    const length = this.atCandidates().length;
+    if (length === 0) return;
+    this.atActiveIndex.update((index) => (index + delta + length) % length);
+  }
+
+  /** Accepts the active picker row. */
+  handleAtPick(): void {
+    this.picker()?.pickActive();
+  }
+
+  /** Closes the picker without accepting a candidate. */
+  handleAtDismiss(): void {
+    this.atQuery.set(null);
+    this.atActiveIndex.set(0);
+  }
+
+  /** Inserts the picked reference into the composer draft and closes the picker. */
+  handlePick(candidate: HarnessAtFileCandidate): void {
+    this.composer()?.acceptAtFileReference(candidate.relative, candidate.kind);
+    this.atQuery.set(null);
+    this.atActiveIndex.set(0);
+  }
+
+  /** Replaces the active token with `@relative/` and keeps the picker open inside the folder. */
+  handleNavigate(candidate: HarnessAtFileCandidate): void {
+    if (candidate.kind !== 'dir') return;
+    const textarea = this.textareaElement();
+    const text = this.draft();
+    const caret = textarea?.selectionStart ?? text.length;
+    const token = activeAtQuery(text, caret) ?? activeAtQuery(text, text.length);
+    if (!token) return;
+    const replacement = `@${candidate.relative}/`;
+    const nextCaret = token.start + replacement.length;
+    if (!textarea) {
+      const next = text.slice(0, token.start) + replacement + text.slice(token.end);
+      this.composer()?.setDraft(next);
+      return;
+    }
+    textarea.focus();
+    textarea.setSelectionRange(token.start, token.end);
+    this.composer()?.insertAtCursor(replacement);
+    textarea.setSelectionRange(nextCaret, nextCaret);
+  }
+
+  /** Handles Tab and ArrowRight intents the library composer leaves to the host. */
+  handleKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing || !this.atFileEnabled() || this.atQuery() === null) return;
+    if (!(event.target instanceof HTMLTextAreaElement)) return;
+    if (event.key === 'Tab') {
+      const active = this.activeCandidate();
+      if (!active) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.shiftKey) {
+        this.handleAtDismiss();
+        return;
+      }
+      this.handlePick(active);
+      return;
+    }
+    if (event.key !== 'ArrowRight' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const active = this.activeCandidate();
+    if (!active || active.kind !== 'dir') return;
+    if (event.target.selectionStart !== event.target.selectionEnd) return;
+    const token = activeAtQuery(this.draft(), event.target.selectionStart);
+    if (!token || token.end !== event.target.selectionStart) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.handleNavigate(active);
+  }
+
+  /** Protects pasted `@` tokens with the invisible pasted-mention marker. */
+  handlePaste(event: ClipboardEvent): void {
+    if (!this.atFileEnabled() || !this.ignorePastedMentions()) return;
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (!text.includes('@')) return;
+    const protectedText = protectPastedMentions(text);
+    if (protectedText === text) return;
+    event.preventDefault();
+    this.composer()?.insertAtCursor(protectedText);
+  }
+
+  /** Resolves plugin availability and the files settings enabled flag. */
+  private async loadAtFileAvailability(): Promise<void> {
+    try {
+      const [pluginEnabled, settings] = await Promise.all([
+        this.api.isPluginEnabled('files'),
+        this.api.filesSettings({ quiet: true }).catch(() => null),
+      ]);
+      const enabled = pluginEnabled && settings !== null && settings.enabled !== false;
+      this.ignorePastedMentions.set(settings?.ignorePastedMentions !== false);
+      this.atFileEnabled.set(enabled);
+      if (!enabled) {
+        this.atQuery.set(null);
+        this.atActiveIndex.set(0);
+      }
+    } catch {
+      this.atFileEnabled.set(false);
+    }
+  }
+
+  /** Loads the workspace index once per session and retries after a failed request. */
+  private loadIndex(): Promise<void> {
+    const key = this.chat.sessionId;
+    if (this.loadedIndexKey === key) return Promise.resolve();
+    if (this.indexPromise) return this.indexPromise;
+    this.atLoading.set(true);
+    this.atError.set(null);
+    const pending = this.fetchIndex(key)
+      .then((index) => {
+        this.atEntries.set(Array.isArray(index.files) ? index.files : []);
+        this.atTruncated.set(index.truncated === true);
+        this.loadedIndexKey = key;
+      })
+      .catch((error: unknown) => {
+        this.atError.set(errorMessageOf(error));
+        this.atEntries.set([]);
+      })
+      .finally(() => {
+        this.atLoading.set(false);
+        if (this.indexPromise === pending) this.indexPromise = null;
+      });
+    this.indexPromise = pending;
+    return pending;
+  }
+
+  /** Requests the session index and falls back to the configured workspace before the session exists. */
+  private async fetchIndex(sessionId: string): Promise<HarnessWorkspaceIndex> {
+    try {
+      return await this.api.filesSearch(sessionId, { quiet: true });
+    } catch (error) {
+      if (!errorMessageOf(error).includes('Unknown session')) throw error;
+      return this.api.filesSearch(undefined, { quiet: true });
+    }
+  }
+
+  private activeCandidate(): HarnessAtFileCandidate | null {
+    const candidates = this.atCandidates();
+    if (candidates.length === 0) return null;
+    const index = Math.min(Math.max(this.atActiveIndex(), 0), candidates.length - 1);
+    return candidates[index] ?? null;
+  }
+
+  private textareaElement(): HTMLTextAreaElement | null {
+    return this.host.nativeElement.querySelector<HTMLTextAreaElement>('ngx-decaf-text-area textarea');
+  }
+}
+
+/** Extracts a readable message from an unknown rejection. */
+function errorMessageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (error && typeof error === 'object') {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim().length > 0) return message;
+  }
+  return String(error);
+}

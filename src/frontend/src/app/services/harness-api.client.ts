@@ -15,7 +15,7 @@ import type {
 import type {
   SessionAutoResumeDecision,
   SessionAutoResumeView,
-} from "@decaf-ts/for-angular/harness-ui";
+} from "@harness/ui";
 import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
@@ -370,6 +370,19 @@ export interface HarnessFilesSettings {
   ignoreFilesConfigured?: boolean;
   workspaceIgnoreFiles: Array<any>;
   ignorePastedMentions?: boolean;
+}
+
+/** One indexed workspace entry returned by `GET /files/search`. */
+export interface HarnessFileEntry {
+  path: string;
+  relative: string;
+  kind: "file" | "dir";
+}
+
+/** Workspace path index returned by `GET /files/search`. */
+export interface HarnessWorkspaceIndex {
+  files: HarnessFileEntry[];
+  truncated: boolean;
 }
 
 /** Workflow preferences as returned by `GET /workflow/settings`. */
@@ -1338,6 +1351,33 @@ export class HarnessApiClient {
     return this.request<HarnessFilesSettings>(
       "GET",
       "/files/settings",
+      undefined,
+      options,
+    );
+  }
+
+  /** Update one files settings field through `PUT /files/settings`. */
+  async saveFilesSetting(
+    field: "enabled" | "ignoreFiles" | "ignorePastedMentions" | "workspaceIgnoreFiles",
+    value: unknown,
+  ): Promise<HarnessFilesSettings> {
+    return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
+      field,
+      value,
+    });
+  }
+
+  /** Read the workspace path index for the `@` picker. */
+  async filesSearch(
+    sessionId?: string,
+    options: { quiet?: boolean } = {},
+  ): Promise<HarnessWorkspaceIndex> {
+    const query = sessionId
+      ? `?sessionId=${encodeURIComponent(sessionId)}`
+      : "";
+    return this.request<HarnessWorkspaceIndex>(
+      "GET",
+      `/files/search${query}`,
       undefined,
       options,
     );

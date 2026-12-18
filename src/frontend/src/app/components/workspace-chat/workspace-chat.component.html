@@ -1,0 +1,26 @@
+<section [class]="theme.root" data-testid="workspace-chat">
+  @if (error(); as message) {
+    <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
+  }
+  <ngx-decaf-chat-conversation
+    [className]="theme.conversation"
+    [messages]="messages()"
+    [running]="running()"
+  >
+    @for (message of messages(); track message.id) {
+      <ngx-decaf-chat-message
+        [role]="message.role"
+        [content]="message.content"
+        [createdAt]="message.createdAt"
+        [attachments]="message.attachments"
+        [parts]="message.parts ?? []"
+        [actions]="message.actions ?? []"
+        [streaming]="message.streaming ?? false"
+        [pending]="message.pending ?? false"
+      />
+    }
+    @if (showThinking()) {
+      <ngx-decaf-chat-thinking-message />
+    }
+  </ngx-decaf-chat-conversation>
+</section>

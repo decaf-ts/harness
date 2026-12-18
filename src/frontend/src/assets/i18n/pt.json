@@ -585,6 +585,14 @@
         }
       }
     },
+    "atFile": {
+      "header": "at-file",
+      "aria": "Caminhos do espaço de trabalho",
+      "loading": "A indexar caminhos do espaço de trabalho…",
+      "error": "Os caminhos do espaço de trabalho não estão disponíveis.",
+      "empty": "Nenhum caminho do espaço de trabalho corresponde",
+      "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa."
+    },
     "files": {
       "settings": {
         "id": {
@@ -1237,6 +1245,62 @@
         "title": "Projetos atribuídos",
         "loading": "A carregar projetos atribuídos…",
         "empty": "Nenhum projeto está atribuído a este workspace."
+      },
+      "list": {
+        "searchPlaceholder": "Pesquisar workspaces por título ou caminho…",
+        "loading": "A carregar workspaces…",
+        "empty": "Ainda não existem workspaces.",
+        "emptyFiltered": "Nenhum workspace corresponde à pesquisa.",
+        "loadError": "Não foi possível carregar os workspaces.",
+        "filter": {
+          "all": "Todos",
+          "withSessions": "Com sessões",
+          "withoutSessions": "Sem sessões"
+        },
+        "sort": {
+          "updatedDesc": "Atualizado: mais recente",
+          "updatedAsc": "Atualizado: mais antigo",
+          "titleAsc": "Título: A–Z"
+        },
+        "tab": {
+          "cards": "Cards",
+          "table": "Table"
+        },
+        "kind": {
+          "code": "Code"
+        },
+        "pinned": "Fixados",
+        "all": "Todos os workspaces",
+        "pin": {
+          "pin": "Fixar",
+          "unpin": "Desafixar"
+        },
+        "favorite": {
+          "add": "Adicionar aos favoritos",
+          "remove": "Remover dos favoritos"
+        },
+        "delete": "Excluir",
+        "startSession": "Iniciar sessão",
+        "deleteTitle": "Excluir workspace",
+        "deleteConfirmMessage": "Excluir o workspace “{title}”? Esta ação não pode ser desfeita.",
+        "table": {
+          "title": "Workspaces",
+          "workspaceTitle": {
+            "label": "Título"
+          },
+          "workspacePath": {
+            "label": "Caminho"
+          },
+          "workspaceUpdated": {
+            "label": "Atualizado"
+          },
+          "workspaceStart": {
+            "label": "Ações"
+          },
+          "workspaceRemove": {
+            "label": ""
+          }
+        }
       }
     },
     "credentials": {
@@ -1493,9 +1557,8 @@
   },
   "menu": {
     "home": "Início",
-    "workspaces": "Workspaces",
-    "settings": "Configurações",
-    "settings2": "Configurações 2"
+    "workspace": "Workspace",
+    "settings": "Configurações"
   },
   "login": {
     "token": "Token de acesso",
@@ -1535,20 +1598,12 @@
       "disabled": "Desativado"
     }
   },
-  "settings2": {
-    "backToMenu": "Voltar ao menu principal",
-    "pluginMenu": "Definições de plugins",
-    "loading": "A carregar plugins…",
-    "loadError": "Não foi possível carregar o catálogo de contribuições de plugins.",
-    "retry": "Tentar novamente",
-    "empty": "Não existem definições de plugins disponíveis",
-    "selectPlugin": "Selecionar um plugin",
-    "selectPluginHint": "Escolha um plugin na lista para ver o seu painel de definições.",
-    "notFound": "Plugin não encontrado",
-    "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
-    "noSettings": "Este plugin não tem definições",
-    "noSettingsHint": "O plugin instalado não expõe um painel de definições.",
-    "panelLoading": "A carregar definições…",
-    "panelError": "Não foi possível carregar este painel de definições."
+  "main": {
+    "loading": "A carregar…",
+    "pluginToggleError": "Não foi possível atualizar o estado do plugin.",
+    "pluginEnabledToast": "Plugin {{name}} ativado.",
+    "pluginDisabledToast": "Plugin {{name}} desativado.",
+    "settingsSavedToast": "Definições guardadas.",
+    "settingsSaveError": "Não foi possível guardar as definições."
   }
 }
