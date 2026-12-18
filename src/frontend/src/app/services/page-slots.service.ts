@@ -14,8 +14,9 @@ import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
 import { NgxMenuService } from '@decaf-ts/for-angular';
 import { SLOT_REGISTRY } from '@harness/slots';
+import type { SlotRegistration } from '@harness/slots';
 import { filter } from 'rxjs';
-import { getModelSlotComponents, getModelSlots } from '../slots/slot.decorator';
+import { getModelSlotComponents, getModelSlotContributions, getModelSlots } from '../slots/slot.decorator';
 import { MenuService } from './menu.service';
 
 /** Shell region slot key for a page model slot property, or `null` when the page owns it. */
@@ -115,6 +116,19 @@ export class PageSlotsService {
         // The right sidebar is a `list` slot; page parts need a stable unique entry id.
         id: `page.${region}.${(component as { name?: string }).name ?? 'part'}`,
         registrant: 'page-slots',
+      });
+      this.disposers.push(dispose);
+    }
+    for (const contribution of getModelSlotContributions(model)) {
+      const region = SHELL_REGION_OF_SLOT[contribution.slot];
+      if (!region || typeof contribution.component !== 'function') continue;
+      const dispose = this.registry.register({
+        name: `shell.${region}`,
+        component: contribution.component as SlotRegistration['component'],
+        id: contribution.id,
+        ...(contribution.order !== undefined ? { order: contribution.order } : {}),
+        ...(contribution.label !== undefined ? { label: contribution.label } : {}),
+        ...(contribution.registrant !== undefined ? { registrant: contribution.registrant } : {}),
       });
       this.disposers.push(dispose);
     }

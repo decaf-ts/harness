@@ -19,7 +19,6 @@ import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
 import { resolveHarnessApiBase } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
-import { registerBrowserPanel } from './plugins/browser-panel.registration';
 
 export const AppName = 'Harness';
 
@@ -34,9 +33,6 @@ export const appConfig: ApplicationConfig = {
         if (!registry.spec(key)) {
           registry.declare(key, { kind: slot === 'sidebarRight' ? 'list' : 'single' }, 'app-root-shell');
         }
-      }
-      if (!registry.entries('shell.sidebarRight').some((entry) => entry.id === 'browser.panel')) {
-        registerBrowserPanel(registry);
       }
       inject(PageSlotsService);
     }),
