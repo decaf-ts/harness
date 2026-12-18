@@ -17,6 +17,7 @@ import { filter } from 'rxjs';
 import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
+import { pluginIcon } from '@decaf-ts/harness/shared';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';
@@ -79,7 +80,7 @@ export class SettingsMenuComponent {
     label: entry.label,
     title: entry.label,
     url: `${this.base}/${encodeURIComponent(entry.key)}`,
-    icon: 'ti-puzzle',
+    icon: pluginIcon(entry.key),
   }));
   /** Whether this instance currently owns the sidebar items. */
   private owns = false;
