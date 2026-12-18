@@ -40,7 +40,6 @@ export class WorkspacePageModel extends BasePageModel {
 
   @uislot(WorkspaceRightPanelComponent, "right", undefined, {
     id: "workspace.right.panel",
-    order: 0,
     label: "Panel",
     registrant: "workspace-right-panel",
   })

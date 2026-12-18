@@ -51,6 +51,9 @@ function selectorOf(component: unknown): string | undefined {
 /** Declarations recorded per model constructor, in declaration order. */
 const MODEL_UI_SLOTS = new WeakMap<object, UiSlotEntry[]>();
 
+/** Default properties for uislot decorator. */
+const DEFAULT_SLOT_PROPS = { order: 0};
+
 /**
  * @description Binds a page model property to the component mounted into a shell slot.
  * @param {unknown} component - Standalone Angular component class for the slot.
@@ -72,7 +75,7 @@ export function uislot(
       // The page body belongs to the engine: declare what its renderer reads, record nothing for the shell.
       const tag = selectorOf(component);
       if (!tag) throw new Error(`@uislot: no selector found for the component of "${property}"`);
-      uielement(tag, { ...(props ?? {}) })(target, propertyKey);
+      uielement(tag, { ...DEFAULT_SLOT_PROPS, ...(props ?? {}) })(target, propertyKey);
       uilayoutprop(options?.layout ?? 'full')(target, propertyKey);
       return;
     }
