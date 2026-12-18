@@ -6,6 +6,8 @@
  * {@link WorkspacePageService}; the model and approval selectors sit in the composer end slot; the `@`
  * workspace path picker loads the Files plugin index once per session, ranks candidates with the dsh
  * rules, forwards keyboard intents and inserts plain-text `@relative` references into the draft.
+ * The layout follows the dsh chat region: the root is a width query container with the transcript column
+ * centered at `clamp(680px, 64cqw, 880px)` and the composer card centered at that width plus `32px`.
  * @class WorkspaceChatComponent
  * @memberOf module:app/components/workspace-chat/workspace-chat.component
  */

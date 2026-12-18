@@ -7,21 +7,23 @@
     [messages]="messages()"
     [running]="running()"
   >
-    @for (message of messages(); track message.id) {
-      <ngx-decaf-chat-message
-        [role]="message.role"
-        [content]="message.content"
-        [createdAt]="message.createdAt"
-        [attachments]="message.attachments"
-        [parts]="message.parts ?? []"
-        [actions]="message.actions ?? []"
-        [streaming]="message.streaming ?? false"
-        [pending]="message.pending ?? false"
-      />
-    }
-    @if (showThinking()) {
-      <ngx-decaf-chat-thinking-message />
-    }
+    <div [class]="theme.messageColumn">
+      @for (message of messages(); track message.id) {
+        <ngx-decaf-chat-message
+          [role]="message.role"
+          [content]="message.content"
+          [createdAt]="message.createdAt"
+          [attachments]="message.attachments"
+          [parts]="message.parts ?? []"
+          [actions]="message.actions ?? []"
+          [streaming]="message.streaming ?? false"
+          [pending]="message.pending ?? false"
+        />
+      }
+      @if (showThinking()) {
+        <ngx-decaf-chat-thinking-message />
+      }
+    </div>
   </ngx-decaf-chat-conversation>
   <div
     [class]="theme.composer"
@@ -46,6 +48,7 @@
     }
     <ngx-decaf-chat-composer
       #composer
+      [className]="theme.composerCard"
       [value]="draft()"
       [running]="running()"
       [atFileEnabled]="atFileEnabled()"
