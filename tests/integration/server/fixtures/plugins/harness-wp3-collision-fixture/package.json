@@ -1,0 +1,14 @@
+{
+  "name": "harness-wp3-collision-fixture",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "harness-wp3-collision-fixture",
+      "capabilities": ["controllers"],
+      "entry": "./entry.mjs"
+    }
+  }
+}

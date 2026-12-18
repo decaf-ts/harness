@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants as fsConstants, promises as fs } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import {
   dirname,
   isAbsolute,
@@ -10,17 +9,26 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { CreatorBuildError, CreatorSandboxError } from "./errors.js";
+import { creatorSandboxRoot } from "./config.js";
+import {
+  CreatorBuildError,
+  CreatorPipelineError,
+  CreatorSandboxError,
+} from "./errors.js";
 import { validatePackageName } from "./planner.js";
 import { redactSecrets, scanSecrets } from "./redaction.js";
 import type {
+  CreatorBuildResult,
   CreatorDiff,
   CreatorDiffEntry,
   CreatorPlan,
+  CreatorPolicyDecision,
   CreatorPreview,
   CreatorPreviewFile,
   CreatorPreviewManifest,
   CreatorSecretScan,
+  CreatorSourceFile,
+  CreatorSourceFileMeta,
 } from "./types.js";
 
 /**
@@ -51,6 +59,8 @@ export interface SandboxSettings {
 export interface WorkspacePaths {
   /** Per-request root directory. */
   requestRoot: string;
+  /** Materialized authored `files` source directory, when applicable. */
+  sourceDir: string;
   /** Sandboxed build directory copied or scaffolded for apply. */
   buildDir: string;
   /** Backup directory holding a pre-apply snapshot for rollback. */
@@ -133,7 +143,7 @@ const SKIP_DIRECTORIES = new Set(["node_modules", ".git"]);
 export function sandboxRoot(settings: SandboxSettings): string {
   return settings.sandboxRoot && settings.sandboxRoot.trim().length
     ? resolve(settings.sandboxRoot.trim())
-    : join(tmpdir(), "harness-creator-sandbox");
+    : creatorSandboxRoot(process.env);
 }
 
 function safeToken(value: string): string {
@@ -163,10 +173,165 @@ export function workspacePaths(
   const requestRoot = join(root, token);
   return {
     requestRoot,
+    sourceDir: join(requestRoot, "source"),
     buildDir: join(requestRoot, "build"),
     backupDir: join(requestRoot, "backup"),
     previewPath: join(requestRoot, "preview.json"),
   };
+}
+
+function assertSafeSourcePath(path: unknown, environment: NodeJS.ProcessEnv): string {
+  if (typeof path !== "string" || path.length === 0) {
+    throw new CreatorSandboxError("Each source file requires a non-empty path");
+  }
+  if (path.length > 512) {
+    throw new CreatorSandboxError("A source file path is too long");
+  }
+  if (
+    path.includes("\0") ||
+    path.includes("\\") ||
+    path.startsWith("/") ||
+    /^[A-Za-z]:/.test(path)
+  ) {
+    throw new CreatorSandboxError(
+      `Source file path "${redactSecrets(path, environment)}" must be POSIX-relative`
+    );
+  }
+  const segments = path.split("/");
+  if (
+    segments.some(
+      (segment) => !segment.length || segment === "." || segment === ".."
+    )
+  ) {
+    throw new CreatorSandboxError(
+      `Source file path "${redactSecrets(path, environment)}" must not contain empty, dot, or parent segments`
+    );
+  }
+  return path;
+}
+
+/**
+ * @description Computes a stable SHA-256 digest over sorted source file hashes
+ * @param {ReadonlyArray<Pick<CreatorSourceFileMeta, "path" | "sha256">>} files Source file metadata entries.
+ * @return {string} hex digest identifying the source set.
+ * @function sourceFilesDigest
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export function sourceFilesDigest(
+  files: ReadonlyArray<Pick<CreatorSourceFileMeta, "path" | "sha256">>
+): string {
+  const entries = [...files]
+    .map((file) => [file.path, file.sha256] as const)
+    .sort((left, right) => left[0].localeCompare(right[0]));
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+}
+
+/**
+ * @description Validates and bounds authored source files for a creator proposal
+ * @summary Confines POSIX-relative paths, enforces per-file/total byte and file
+ * count caps, rejects duplicate paths and NUL bytes, and returns normalized
+ * files plus hash metadata and combined digest.
+ * @param {unknown} value Raw `files` payload.
+ * @param {SandboxSettings} settings Active sandbox limits.
+ * @param {NodeJS.ProcessEnv} [environment] Environment used for redaction.
+ * @return {Object} Normalized source files, metadata, and digest (`{ files, meta, digest }`).
+ * @throws {CreatorSandboxError} When the input exceeds limits or is malformed.
+ * @function normalizeSourceFiles
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export function normalizeSourceFiles(
+  value: unknown,
+  settings: SandboxSettings,
+  environment: NodeJS.ProcessEnv = process.env
+): { files: CreatorSourceFile[]; meta: CreatorSourceFileMeta[]; digest: string } {
+  if (!Array.isArray(value)) {
+    throw new CreatorPipelineError("files must be an array of { path, content } objects");
+  }
+  if (value.length > settings.maxFiles) {
+    throw new CreatorSandboxError(
+      `The proposal exceeds the ${settings.maxFiles}-file cap`
+    );
+  }
+  const seen = new Set<string>();
+  const files: CreatorSourceFile[] = [];
+  const meta: CreatorSourceFileMeta[] = [];
+  let total = 0;
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new CreatorSandboxError("Each source file must be an object with path and content");
+    }
+    const record = raw as Record<string, unknown>;
+    const path = assertSafeSourcePath(record.path, environment);
+    if (typeof record.content !== "string") {
+      throw new CreatorSandboxError(
+        `Source file "${redactSecrets(path, environment)}" content must be text`
+      );
+    }
+    if (record.content.includes("\0")) {
+      throw new CreatorSandboxError(
+        `Source file "${redactSecrets(path, environment)}" must not contain NUL bytes`
+      );
+    }
+    if (seen.has(path)) {
+      throw new CreatorSandboxError(
+        `Duplicate source file path "${redactSecrets(path, environment)}"`
+      );
+    }
+    seen.add(path);
+    const bytes = Buffer.byteLength(record.content, "utf8");
+    if (bytes > settings.maxFileBytes) {
+      throw new CreatorSandboxError(
+        `Source file "${redactSecrets(path, environment)}" exceeds the ${settings.maxFileBytes}-byte per-file cap`
+      );
+    }
+    total += bytes;
+    if (total > settings.maxSnapshotBytes) {
+      throw new CreatorSandboxError(
+        `The proposal exceeds the ${settings.maxSnapshotBytes}-byte total cap`
+      );
+    }
+    const sha256 = createHash("sha256").update(record.content, "utf8").digest("hex");
+    files.push({ path, content: record.content });
+    meta.push({ path, size: bytes, sha256 });
+  }
+  meta.sort((left, right) => left.path.localeCompare(right.path));
+  return { files, meta, digest: sourceFilesDigest(meta) };
+}
+
+/**
+ * @description Writes normalized source files into a sandbox directory
+ * @param {string} directory Target directory replaced with the materialized tree.
+ * @param {ReadonlyArray<CreatorSourceFile>} files Source files to write.
+ * @param {NodeJS.ProcessEnv} [environment] Environment used for path validation/redaction.
+ * @return {Promise<CreatorSourceFileMeta[]>} sorted metadata for written files.
+ * @function materializeSourceFiles
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export async function materializeSourceFiles(
+  directory: string,
+  files: ReadonlyArray<CreatorSourceFile>,
+  environment: NodeJS.ProcessEnv = process.env
+): Promise<CreatorSourceFileMeta[]> {
+  await makeTreeWritable(directory);
+  await fs.rm(directory, { recursive: true, force: true });
+  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+  const meta: CreatorSourceFileMeta[] = [];
+  for (const file of files) {
+    const path = assertSafeSourcePath(file.path, environment);
+    const target = ensureInside(directory, join(directory, ...path.split("/")), environment);
+    await fs.mkdir(dirname(target), { recursive: true, mode: 0o700 });
+    await fs.writeFile(target, file.content, { mode: 0o600 });
+    meta.push({
+      path,
+      size: Buffer.byteLength(file.content, "utf8"),
+      sha256: createHash("sha256").update(file.content, "utf8").digest("hex"),
+    });
+  }
+  meta.sort((left, right) => left.path.localeCompare(right.path));
+  return meta;
 }
 
 /**
@@ -250,7 +415,7 @@ export async function confineSource(
       return real;
     }
   }
-  throw new CreatorBuildError(
+  throw new CreatorSandboxError(
     "The source package is outside the configured creator source roots"
   );
 }
@@ -619,19 +784,30 @@ export async function copyPackage(
   const visit = async (srcDirectory: string, dstDirectory: string): Promise<void> => {
     const entries = await fs.readdir(srcDirectory, { withFileTypes: true });
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+      const src = join(srcDirectory, entry.name);
+      const rel = relative(source, src).split(sep).join("/");
+      const info = await fs.lstat(src);
+      if (info.isSymbolicLink()) {
+        await fs.rm(target, { recursive: true, force: true });
+        throw new CreatorSandboxError(
+          `Refusing symlink "${rel}" in the package tree`
+        );
+      }
+      if (!info.isDirectory() && !info.isFile()) {
+        await fs.rm(target, { recursive: true, force: true });
+        throw new CreatorSandboxError(
+          `Refusing non-regular entry "${rel}" in the package tree`
+        );
+      }
       if (entry.name === ".git") continue;
       if (entry.name.startsWith(".staging-") || entry.name.startsWith(".bak-")) continue;
       if (entry.name === "node_modules" && !includeNodeModules) continue;
-      const src = join(srcDirectory, entry.name);
       const dst = join(dstDirectory, entry.name);
-      const info = await fs.lstat(src);
-      if (info.isSymbolicLink()) continue;
       if (info.isDirectory()) {
         await fs.mkdir(dst, { recursive: true, mode: 0o700 });
         await visit(src, dst);
         continue;
       }
-      if (!info.isFile()) continue;
       total += info.size;
       if (total > maxBytes) {
         await fs.rm(target, { recursive: true, force: true });
@@ -646,10 +822,22 @@ export async function copyPackage(
           fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
         );
       } catch (error: unknown) {
-        if ((error as NodeJS.ErrnoException)?.code === "ELOOP") continue;
+        if ((error as NodeJS.ErrnoException)?.code === "ELOOP") {
+          await fs.rm(target, { recursive: true, force: true });
+          throw new CreatorSandboxError(
+            `Refusing non-regular entry "${rel}" in the package tree`
+          );
+        }
         throw error;
       }
       try {
+        const opened = await handle.stat();
+        if (!opened.isFile()) {
+          await fs.rm(target, { recursive: true, force: true });
+          throw new CreatorSandboxError(
+            `Refusing non-regular entry "${rel}" in the package tree`
+          );
+        }
         await fs.writeFile(dst, await handle.readFile(), { mode: 0o600 });
       } finally {
         await handle.close();
@@ -676,30 +864,76 @@ async function walk(
   limits: { maxFiles: number; maxFileBytes: number }
 ): Promise<boolean> {
   const entries = await fs.readdir(directory, { withFileTypes: true });
-  let truncated = false;
   for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-    if (shouldSkip(entry.name)) continue;
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (await walk(root, path, files, limits)) truncated = true;
-      if (files.size >= limits.maxFiles) return true;
+    const rel = relative(root, path).split(sep).join("/");
+    const info = await fs.lstat(path);
+    if (info.isSymbolicLink()) {
+      throw new CreatorSandboxError(
+        `Refusing symlink "${rel}" in the package tree`
+      );
+    }
+    if (!info.isDirectory() && !info.isFile()) {
+      throw new CreatorSandboxError(
+        `Refusing non-regular entry "${rel}" in the package tree`
+      );
+    }
+    if (shouldSkip(entry.name)) continue;
+    if (info.isDirectory()) {
+      await walk(root, path, files, limits);
       continue;
     }
-    if (!entry.isFile()) continue;
-    if (files.size >= limits.maxFiles) return true;
-    const info = await fs.stat(path);
-    const rel = relative(root, path).split(sep).join("/");
-    let sha256: string;
-    if (info.size > limits.maxFileBytes) {
-      sha256 = `unhashed:${info.size}`;
-      truncated = true;
-    } else {
-      const content = await fs.readFile(path);
-      sha256 = createHash("sha256").update(content).digest("hex");
+    if (files.size >= limits.maxFiles) {
+      throw new CreatorSandboxError(
+        `The package tree exceeds the ${limits.maxFiles}-file cap`
+      );
     }
-    files.set(rel, { size: info.size, sha256 });
+    if (info.size > limits.maxFileBytes) {
+      throw new CreatorSandboxError(
+        `File "${rel}" exceeds the ${limits.maxFileBytes}-byte per-file hash cap`
+      );
+    }
+    let handle: FileHandle;
+    try {
+      handle = await fs.open(
+        path,
+        fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
+      );
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException)?.code === "ELOOP") {
+        throw new CreatorSandboxError(
+          `Refusing non-regular entry "${rel}" in the package tree`
+        );
+      }
+      throw error;
+    }
+    try {
+      const opened = await handle.stat();
+      if (!opened.isFile()) {
+        throw new CreatorSandboxError(
+          `Refusing non-regular entry "${rel}" in the package tree`
+        );
+      }
+      if (opened.size > limits.maxFileBytes) {
+        throw new CreatorSandboxError(
+          `File "${rel}" exceeds the ${limits.maxFileBytes}-byte per-file hash cap`
+        );
+      }
+      const content = await handle.readFile();
+      if (content.length > limits.maxFileBytes) {
+        throw new CreatorSandboxError(
+          `File "${rel}" exceeds the ${limits.maxFileBytes}-byte per-file hash cap`
+        );
+      }
+      files.set(rel, {
+        size: content.length,
+        sha256: createHash("sha256").update(content).digest("hex"),
+      });
+    } finally {
+      await handle.close();
+    }
   }
-  return truncated;
+  return false;
 }
 
 /**
@@ -726,7 +960,9 @@ export async function hashTree(
   try {
     truncated = await walk(directory, directory, files, { maxFiles, maxFileBytes });
   } catch (error: unknown) {
-    if (error instanceof CreatorBuildError) throw error;
+    if (error instanceof CreatorBuildError || error instanceof CreatorSandboxError) {
+      throw error;
+    }
     throw new CreatorSandboxError(
       `Cannot hash the package tree: ${
         error instanceof Error ? error.message : String(error)
@@ -859,20 +1095,62 @@ export function previewFiles(tree: TreeResult): CreatorPreviewFile[] {
  * @memberOf module:harness-creator
  * @category Plugins
  */
+export function previewDigest(
+  preview: Pick<CreatorPreview, "pluginName" | "version" | "manifest" | "files"> &
+    Partial<Pick<CreatorPreview, "truncated" | "fileCount">>
+): string {
+  const tree = preview.files
+    .slice()
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .map((file) => [file.path, file.size, file.sha256]);
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        pluginName: preview.pluginName,
+        version: preview.version,
+        manifest: preview.manifest ?? null,
+        fileCount: preview.fileCount ?? tree.length,
+        truncated: preview.truncated ?? false,
+        tree,
+        capabilities: preview.manifest?.capabilities ?? [],
+      })
+    )
+    .digest("hex");
+}
+
+/**
+ * @description Builds a redacted, digest-bound creator preview from build inputs
+ * @param {object} params Identity, tree, diff, secret scan, source kind, build, and policy results.
+ * @return {CreatorPreview} The complete preview including its digest.
+ * @function buildPreview
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
 export function buildPreview(params: {
   identity: PackageIdentity;
   tree: TreeResult;
   diff: CreatorDiff;
   secretScan: CreatorSecretScan;
   sourceKind: CreatorPreview["sourceKind"];
+  build?: CreatorBuildResult;
+  policy?: CreatorPolicyDecision;
 }): CreatorPreview {
   const files = previewFiles(params.tree);
+  if (
+    params.tree.truncated ||
+    params.diff.truncated ||
+    files.some((file) => file.sha256.startsWith("unhashed:"))
+  ) {
+    throw new CreatorBuildError(
+      "The package tree is incomplete (truncated or unhashed files); rebuild with complete file hashes"
+    );
+  }
   const summary = [
     `${params.identity.name}@${params.identity.version}`,
     `${files.length} file${files.length === 1 ? "" : "s"}`,
     params.diff.summary,
   ].join(" · ");
-  return {
+  const base = {
     pluginName: params.identity.name,
     version: params.identity.version,
     sourceKind: params.sourceKind,
@@ -883,7 +1161,13 @@ export function buildPreview(params: {
     truncated: params.tree.truncated || params.diff.truncated,
     secretScan: params.secretScan,
     summary,
+    ...(params.build ? { build: params.build } : {}),
+    ...(params.policy ? { policy: params.policy } : {}),
     generatedAt: Date.now(),
+  };
+  return {
+    ...base,
+    digest: previewDigest(base),
   };
 }
 
@@ -927,7 +1211,252 @@ export async function cleanupWorkspace(
 ): Promise<void> {
   const root = sandboxRoot(settings);
   const target = ensureInside(root, join(root, safeToken(requestId)));
+  await makeTreeWritable(target);
   await fs.rm(target, { recursive: true, force: true });
+}
+
+/**
+ * @description Recursively makes a sandbox directory tree writable for cleanup/replacement
+ * @param {string} directory Directory tree to adjust.
+ * @return {Promise<void>} resolves after attempting to chmod the tree.
+ * @function makeTreeWritable
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export async function makeTreeWritable(directory: string): Promise<void> {
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  await fs.chmod(directory, 0o700).catch(() => undefined);
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await makeTreeWritable(path);
+    } else if (entry.isFile()) {
+      await fs.chmod(path, 0o600).catch(() => undefined);
+    }
+  }
+}
+
+/**
+ * @description Recursively marks a sandbox directory tree read-only
+ * @param {string} directory Directory tree to adjust.
+ * @return {Promise<void>} resolves after attempting to chmod files to `0o400`.
+ * @function makeTreeReadOnly
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export async function makeTreeReadOnly(
+  directory: string,
+  includeDirectories = true
+): Promise<void> {
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await makeTreeReadOnly(path, includeDirectories);
+    } else if (entry.isFile()) {
+      await fs.chmod(path, 0o400).catch(() => undefined);
+    }
+  }
+  if (includeDirectories) {
+    await fs.chmod(directory, 0o500).catch(() => undefined);
+  }
+}
+
+/**
+ * @description Materializes an immutable verified copy of a previewed package
+ * @summary Clears `targetDirectory`, recursively copies only regular files
+ * listed in `expectedFiles` after re-verifying each file's size and SHA-256
+ * digest, rejects symlinks, non-regular entries, unexpected/missing files, and
+ * unsafe paths, then marks the copy read-only. On failure the partial copy is
+ * removed and a {@link CreatorSandboxError} is thrown.
+ * @param {string} sourceDirectory Previewed build tree to copy from.
+ * @param {string} targetDirectory Destination directory for the verified copy.
+ * @param {CreatorPreviewFile[]} expectedFiles Approved file inventory with sizes and SHA-256 hashes.
+ * @return {Promise<void>} resolves after the verified copy is materialized and marked read-only.
+ * @throws {CreatorSandboxError} when the tree is non-regular, unsafe, incomplete, or no longer matches the approved hashes.
+ * @function materializeVerifiedCopy
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export async function materializeVerifiedCopy(
+  sourceDirectory: string,
+  targetDirectory: string,
+  expectedFiles: ReadonlyArray<CreatorPreviewFile>
+): Promise<void> {
+  const expected = new Map<string, CreatorPreviewFile>();
+  const allowedDirectories = new Set<string>();
+  for (const file of expectedFiles) {
+    const rel = typeof file.path === "string" ? file.path : "";
+    const segments = rel.split("/");
+    if (
+      !rel ||
+      rel.includes("\\") ||
+      rel.includes("\0") ||
+      rel.startsWith("/") ||
+      /^[A-Za-z]:/.test(rel) ||
+      segments.some(
+        (segment) =>
+          !segment || segment === "." || segment === ".." || segment.includes("\0")
+      )
+    ) {
+      throw new CreatorSandboxError(
+        `Refusing unsafe previewed file path "${rel}"`
+      );
+    }
+    if (expected.has(rel)) {
+      throw new CreatorSandboxError(
+        `Duplicate previewed file path "${rel}"`
+      );
+    }
+    if (
+      typeof file.size !== "number" ||
+      !Number.isFinite(file.size) ||
+      file.size < 0 ||
+      typeof file.sha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(file.sha256)
+    ) {
+      throw new CreatorSandboxError(
+        `Previewed file "${rel}" has an incomplete hash or size`
+      );
+    }
+    expected.set(rel, file);
+    for (let index = 1; index < segments.length; index += 1) {
+      allowedDirectories.add(segments.slice(0, index).join("/"));
+    }
+  }
+  try {
+    const rootInfo = await fs.lstat(sourceDirectory);
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
+      throw new CreatorSandboxError(
+        "Refusing to copy a non-directory previewed tree"
+      );
+    }
+    await makeTreeWritable(targetDirectory).catch(() => undefined);
+    await fs.rm(targetDirectory, { recursive: true, force: true });
+    await fs.mkdir(targetDirectory, { recursive: true, mode: 0o700 });
+    const seen = new Set<string>();
+    const visit = async (
+      srcDirectory: string,
+      dstDirectory: string,
+      relDirectory: string
+    ): Promise<void> => {
+      const entries = await fs.readdir(srcDirectory, { withFileTypes: true });
+      for (const entry of entries.sort((left, right) =>
+        left.name.localeCompare(right.name)
+      )) {
+        const rel = relDirectory
+          ? `${relDirectory}/${entry.name}`
+          : entry.name;
+        const src = join(srcDirectory, entry.name);
+        const info = await fs.lstat(src);
+        if (info.isSymbolicLink() || (!info.isDirectory() && !info.isFile())) {
+          throw new CreatorSandboxError(
+            `Refusing non-regular entry "${rel}" in the previewed tree`
+          );
+        }
+        if (info.isDirectory()) {
+          if (!allowedDirectories.has(rel)) {
+            throw new CreatorSandboxError(
+              `Unexpected directory "${rel}" in the previewed tree`
+            );
+          }
+          await visit(src, join(dstDirectory, entry.name), rel);
+          continue;
+        }
+        const expectedFile = expected.get(rel);
+        if (!expectedFile) {
+          throw new CreatorSandboxError(
+            `Unexpected file "${rel}" in the previewed tree`
+          );
+        }
+        if (seen.has(rel)) {
+          throw new CreatorSandboxError(
+            `Duplicate file "${rel}" in the previewed tree`
+          );
+        }
+        let handle: FileHandle;
+        try {
+          handle = await fs.open(
+            src,
+            fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
+          );
+        } catch (error: unknown) {
+          if ((error as NodeJS.ErrnoException)?.code === "ELOOP") {
+            throw new CreatorSandboxError(
+              `Refusing non-regular entry "${rel}" in the previewed tree`
+            );
+          }
+          throw error;
+        }
+        try {
+          const opened = await handle.stat();
+          if (!opened.isFile()) {
+            throw new CreatorSandboxError(
+              `Refusing non-regular entry "${rel}" in the previewed tree`
+            );
+          }
+          if (opened.size !== expectedFile.size) {
+            throw new CreatorSandboxError(
+              `Previewed file "${rel}" changed size since preview`
+            );
+          }
+          const content = await handle.readFile();
+          if (content.length !== expectedFile.size) {
+            throw new CreatorSandboxError(
+              `Previewed file "${rel}" changed size since preview`
+            );
+          }
+          const digest = createHash("sha256").update(content).digest("hex");
+          if (digest !== expectedFile.sha256) {
+            throw new CreatorSandboxError(
+              `Previewed file "${rel}" no longer matches the approved content`
+            );
+          }
+          await fs.mkdir(dstDirectory, { recursive: true, mode: 0o700 });
+          const dst = join(dstDirectory, entry.name);
+          await fs.writeFile(dst, content, { mode: 0o600, flag: "wx" });
+          seen.add(rel);
+        } finally {
+          await handle.close();
+        }
+      }
+    };
+    await visit(sourceDirectory, targetDirectory, "");
+    for (const rel of expected.keys()) {
+      if (!seen.has(rel)) {
+        throw new CreatorSandboxError(
+          `Missing approved file "${rel}" in the previewed tree`
+        );
+      }
+    }
+    await makeTreeReadOnly(targetDirectory);
+  } catch (error: unknown) {
+    await makeTreeWritable(targetDirectory).catch(() => undefined);
+    await fs.rm(targetDirectory, { recursive: true, force: true }).catch(
+      () => undefined
+    );
+    if (
+      error instanceof CreatorSandboxError ||
+      error instanceof CreatorBuildError
+    ) {
+      throw error;
+    }
+    throw new CreatorSandboxError(
+      `Cannot materialize the verified package copy: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+  }
 }
 
 /**

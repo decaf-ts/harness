@@ -13,4 +13,6 @@ export * from "./config.js";
 export * from "./redaction.js";
 export * from "./planner.js";
 export * from "./sandbox.js";
+export * from "./build.js";
+export * from "./policy.js";
 export * from "./CreatorPipelineService.js";

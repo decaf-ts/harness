@@ -9,9 +9,9 @@ those live in `src/core`. Current state only; no changelog.
 
 | Path | Responsibility |
 |:--|:--|
-| `env.ts` | `HarnessServerEnvironment` — immutable `Environment.accumulate` config grouped as `harness` (`home`, `host`, `port`, `profile`, `llm.provider`, `guard`, `cors.origins`), `persistence` (`adapter`, `root`, `alias`, `watch`), `logging` (`level`, `style`), and `plugins` (`roots`, `enabled`, `disabled`, `registries`). Runtime overrides use `GROUP__KEY` (`HARNESS__PORT`, `HARNESS__LLM__PROVIDER`, `HARNESS__GUARD`, `HARNESS__CORS__ORIGINS`, `PERSISTENCE__ADAPTER`, `PLUGINS__ROOTS__0`, `PLUGINS__ENABLED__0`, `PLUGINS__REGISTRIES__0`). `resolveToolGuardMode()` validates `harness.guard` and throws `ConfigurationError` for unknown values. |
-| `module.ts` | `HarnessServerModule` plus `createHarnessServerModule({ decaf, flavour, includeWeb })`. Builds `DecafCoreModule.forRoot` and `getModuleFor(flavour).forRoot(...)`, so generated model controllers snapshot `Adapter.models(flavour)` at build time. Custom controllers and `@service` providers are attached here. |
-| `bootstrap.ts` | `bootstrapHarnessServer(...)` / `startHarnessServer(...)`. Boot order: adapter constructed + initialized (`DecafCoreModule.bootPersistence` → `PersistenceService.boot`), then `Service.boot()`, then session log + server models attached to the same adapter alias, then built-in profile bundles, then installed plugin bundles, then the patch overlay, then Nest is created with the Host-header guard and CORS policy applied. `close()` unwinds plugin and bundle effects and shuts the app down. |
+| `env.ts` | `HarnessServerEnvironment` — `Environment.accumulate` config grouped as `harness` (`home`, `host`, `port`, `profile`, `llm.provider`, `guard`, `cors.origins`, `approval.broker`, `pluginStylesheetOrigins`), `persistence` (`adapter`, `root`, `alias`, `watch`), `logging` (`level`, `style`), `plugins` (`mode` = `source\|npm\|auto`, `roots`, `sourceRoots`, `enabled`, `disabled`, `registries`, `watch`, `watchDebounceMs`), and `creator.console` (`sandboxRoot`, `buildStepTimeoutMs`, `buildTimeoutMs`, `buildMaxOutputBytes`, `allowDependencyInstall`, `maxWorkspaces`, `retainAppliedDays`). Runtime overrides use `GROUP__KEY` (`HARNESS__PORT`, `HARNESS__LLM__PROVIDER`, `HARNESS__GUARD`, `HARNESS__CORS__ORIGINS`, `HARNESS__APPROVAL__BROKER`, `PERSISTENCE__ADAPTER`, `PLUGINS__MODE`, `PLUGINS__ROOTS__0`, `PLUGINS__SOURCE_ROOTS__0`, `PLUGINS__ENABLED__0`, `PLUGINS__REGISTRIES__0`, `PLUGINS__WATCH`, `PLUGINS__WATCH_DEBOUNCE_MS`, `CREATOR__CONSOLE__SANDBOX_ROOT`, `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL`, …). Plugin/creator env is read at boot; runtime plugin config updates use `updateConfig`/`POST /plugins/:id/config`. `resolveToolGuardMode()` validates `harness.guard` and throws `ConfigurationError` for unknown values. |
+| `module.ts` | `HarnessServerModule` plus `createHarnessServerModule({ decaf, flavour, includeWeb })`. Builds `DecafCoreModule.forRoot` and `getModuleFor(flavour).forRoot(...)`, so generated model controllers snapshot the built-in `Adapter.models(flavour)` at build time; plugin-contributed models are excluded from the static snapshot and mounted live by the `PluginHttpRegistry` gateway. Custom controllers and `@service` providers are attached here. |
+| `bootstrap.ts` | `bootstrapHarnessServer(...)` / `startHarnessServer(...)`. Boot order: adapter constructed + initialized (`DecafCoreModule.bootPersistence` → `PersistenceService.boot`), then `Service.boot()`, then session log + server models attached to the same adapter alias, then built-in profile bundles, then installed plugin bundles (compatibility/dependency-gated), then the patch overlay, then Nest is created with the Host-header guard, CORS policy, and plugin HTTP gateway mounted with the Host-header guard and CORS middleware. `close()` unwinds plugin and bundle effects (awaited, bounded) and shuts the app down. |
 | `patch.ts` | User overlay at `~/.decaf-harness/harness.patch.json`: append prompt sections, merge settings values, enable/disable plugins. Invalid overlays raise `HarnessError` named `HarnessPatchError` (400). |
 | `events/sse.ts` | `harness-sse` service. Merges `session/event` and the agent channels (`turn/*`, `step/*`, `agent/*`, message/tool/llm channels) into one hot stream; disabled until a profile bundle enables it. Frames are `{ id, type, data }`. |
 | `models/settings.model.ts` | `Settings` (`harness_settings`, singleton row id `global`) carrying user-tunable values. Decorated for the UI model renderer. |
@@ -22,7 +22,9 @@ those live in `src/core`. Current state only; no changelog.
 | `controllers/sessions.controller.ts` | `POST /sessions`, `GET /sessions`, `GET /sessions/:id`, `GET /sessions/:id/events`, `POST /sessions/:id/messages`. |
 | `controllers/settings.controller.ts` | `GET /settings`, `PUT /settings`. |
 | `controllers/skills.controller.ts` | `GET /skills`, `POST /skills/:name` (load, or save when `content` is supplied). |
-| `controllers/plugins.controller.ts` | `GET /plugins`, `GET /plugins/ui-contributions` (revisioned client-plane contribution catalog with the served `catalogRevision` short-circuit), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. Plugin self-management (install/remove/update) is tool-only — the approval-gated `harness_plugins` tool — and has no REST route. |
+| `controllers/plugins.controller.ts` | `GET /plugins` (status includes compatibility, managed/uninstalled, effects, unwind errors, config, missing dependencies/services, approval channel), `GET /plugins/:id/detail` (live surface catalogue + generated README section), `GET /plugins/ui-contributions` (revisioned client-plane contribution catalog with the served `catalogRevision` short-circuit), `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file` (plugin UI/theme assets), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `POST /plugins/:id/config` (runtime config update). Plugin self-management (install/remove/update) is tool-only — the `harness_plugins` tool — and has no REST route. |
+| `auth/approval-access.ts` | `harness-approval-access` service verifying human credentials (`HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, `HARNESS__HOST__TOKEN`, or the desktop secret) and issuing/consuming short-lived single-use approval nonces. Recorded actors derive from `HARNESS__APPROVAL__ACTOR` (default `human`) or the nonce principal. Used by the approval broker, creator controller, and approval-kind terminal interaction routes. |
+| `controllers/approvals.controller.ts` | Approval broker for guarded-tool approvals: `GET /approvals`, `GET /approvals/:id`, `POST /approvals/session` (authenticated single-use nonce issuance), `POST /approvals/:id` (human-only decision), and SSE `/sse/approvals/stream` (`approval/requested`, `approval/resolved`). The web-app bundle installs the broker as the `ToolRegistry` approval handler by default (`HARNESS__APPROVAL__BROKER`); enabling the terminal plugin replaces that handler with `TerminalApprovalService`, routing guarded-tool approvals to approval-kind `POST /terminal/interactions/:id/answer` and `/cancel` (restoring the prior handler on disable). `GET /plugins` reports `approvalChannel`: `interactive` when guard mode is `ask` and a human approval handler is configured (broker or terminal), otherwise `unavailable`. Creator `approve`/`apply`/`rollback` use the dedicated `POST /creator/requests/:id/approve\|apply\|rollback` routes rather than the broker; all human approval mutations share the same credential/nonce check. |
 | `controllers/events.controller.ts` | `GET /sse/events/stream` and `GET /events/stream` as SSE, with optional `?sessionId=` filter. |
 
 ## Transport security
@@ -54,6 +56,30 @@ those live in `src/core`. Current state only; no changelog.
   rejecting every request. Binding to `0.0.0.0` is therefore an explicit
   opt-in, and a non-loopback deployment without a token still requires network
   isolation.
+- Human approval mutations (`POST /approvals/:id`, `POST /approvals/session`,
+  creator `POST /creator/requests/:id/approve|apply|rollback`, and
+  approval-kind `POST /terminal/interactions/:id/answer` and
+  `POST /terminal/interactions/:id/cancel`) are human-only even on loopback:
+  they require `x-harness-approval-token` or `Authorization: Bearer` matching
+  `HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, or
+  `HARNESS__HOST__TOKEN`, a `x-harness-desktop-secret` matching
+  `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`, or a
+  short-lived single-use nonce issued by authenticated
+  `POST /approvals/session` and consumed from `x-harness-approval-token` (or
+  `Authorization: Bearer`). Recorded actors derive from
+  `HARNESS__APPROVAL__ACTOR` (default `human`) or the nonce principal, never
+  from a body-supplied `actor`; approval answers are sanitized to
+  `{ approved: boolean }` and the server records the verified
+  `credentialSource`. Missing, invalid, expired, or reused credentials return
+  `401` and leave the approval pending; the terminal controller also fails
+  closed `401` when the approval-access verifier is unavailable. Question-kind
+  terminal answer/cancel stays unauthenticated. Read-only `GET /approvals`,
+  `GET /approvals/:id`, `GET /terminal/interactions`, and read-only
+  creator/status routes stay usable on loopback. Local-process trust boundary:
+  loopback is not a human identity; possession of the configured
+  secret/session or nonce is treated as human presence, so an agent sharing
+  the same OS user, environment, or filesystem can still obtain a secret that
+  is not held out-of-band in the human UI/desktop channel.
 - `organizationId` on the scoping routes is caller-asserted; it is
   defense-in-depth only, not an authorization boundary. Multi-tenant isolation
   requires a tenant identity source and remains a follow-up.
@@ -71,10 +97,14 @@ those live in `src/core`. Current state only; no changelog.
 - The adapter is created and initialized before any harness service boots. The
   same adapter alias is then reused by `SessionLogService.initialize`, so the
   session log, server models, and plugin models share one adapter.
-- Models must be flavoured for the adapter before the Nest model module is
-  built. `bootstrap.ts` creates repositories for `Session`, `SessionEvent`,
-  `Settings`, and `SkillRecord`; plugin bundles register their models during
-  registration, which happens before `createHarnessServerModule`.
+- Built-in models must be flavoured for the adapter before the Nest model
+  module is built. `bootstrap.ts` creates repositories for `Session`,
+  `SessionEvent`, `Settings`, and `SkillRecord`. Plugin-contributed models are
+  excluded from the static snapshot and served live through the
+  `PluginHttpRegistry` gateway (generated `FromModelController` parity: paths,
+  exposure rules, validation, request context), so enable/disable/update mount
+  and unmount them at runtime. Plugin controllers are mounted through the same
+  gateway and are not in the static OpenAPI/Swagger document.
 - `autoServices` is off; generated controllers resolve repositories through
   `Repository.forModel`. Server services resolve `ModelService.forModel`.
 - One server per process: decaf's persistence boot is process-wide, so a second
@@ -105,42 +135,53 @@ those live in `src/core`. Current state only; no changelog.
   profile `/sse/events/stream` and `/events/stream` are not mounted (404). The
   `SseBridgeService` itself still raises `SseDisabledError` (503) when a caller
   uses it directly without the web surface enabled.
-- Plugin packages declare `package.json#decaf.plugin.bundles`. The
-  loader discovers packages under `plugins.roots` (default: configured roots,
-  `process.cwd()/node_modules`, `~/.decaf-harness/plugins`), resolves bundle
-  entrypoints with `ObjectLoader`, and registers them after built-ins. Failures
-  are wrapped in `PluginLoadError`. Disabling unwinds bundle effects in reverse.
+- Plugin packages declare a v2 `package.json#decaf.plugin` manifest
+  (`apiVersion: 2`, `id`, `entry`, `capabilities`, optional `dependsOn`,
+  `compatibility`/`engines.harness`, `config` schema) or the v1 `bundles`
+  escape hatch. The loader discovers packages under `plugins.roots` + optional
+  `plugins.sourceRoots` (defaults include `process.cwd()/node_modules` and
+  `~/.decaf-harness/plugins`), validates compatibility/entry/capabilities,
+  resolves dependency order (`dependsOn` semver + topological; cycle paths
+  reported; missing dependencies leave the plugin `pending`), scans v2 entries,
+  and registers bundles after built-ins. Failures are wrapped in
+  `PluginLoadError`. Disabling unwinds effects in reverse (dependent-stop order).
 - Boot activation is allowlist-only: `plugins.enabled` (`PLUGINS__ENABLED__0`, ...)
   lists the packages that may activate at boot; `plugins.disabled` remains the
   kill-switch and wins over the allowlist. A discovered plugin that is not
   allowlisted is reported as installed/disabled and is only activated by an
-  explicit operator action (`POST /plugins/:id/enable` or the patch overlay's
-  `plugins.enable`). Built-in profile bundles are unaffected because they mount
-  directly through `registerBundle`, not the loader map.
+  explicit operator action (`POST /plugins/:id/enable`, `harness_plugins`, or
+  the patch overlay's `plugins.enable`). Built-in profile bundles are unaffected
+  because they mount directly through `registerBundle`, not the loader map.
 - Enabling a plugin is full process-level trust: its `register()` runs in the
   harness process with the complete service graph, environment secrets,
   persistence root, and network access. The sandbox boundary is the OS process,
-  not `BundleContext`; out-of-process plugin sandboxing is out of scope.
-  `GET /plugins` reports this as `trustModel: "process"`, and every activation
-  or state change emits a structured log line
-  (`{plugin, version, directory, bundles}`).
+  not `BundleContext`; logical `ServiceScope` isolation is not OS isolation.
+  Out-of-process plugin sandboxing is out of scope. `GET /plugins` reports this
+  as `trustModel: "process"`, and every activation or state change emits a
+  structured log line (`{plugin, version, directory, bundles}`).
 - The base bundle registers two model-facing plugin tools. `harness_plugins`
   (only when the loader is booted) exposes `list`, `enable`, `disable`,
-  `install`, `remove`, and `update`; every call is approval-gated
-  (`requiresApproval: true`) because enable/install are trust-boundary changes.
-  `install` places a package under the managed install root
-  (`~/.decaf-harness/plugins`) or an explicit directory without activating it;
-  remote specs are fetched with `npm install`, trying the configured
-  `plugins.registries` in order, and a failed placement rolls back. `remove`
-  refuses built-in packages; `update` reinstalls while preserving the enable
-  state. `harness_inspect` is registered unconditionally and is read-only:
-  capabilities, event channels, session event types, tools, skills, prompt
-  sections, plugin status, and effective configuration with secret-shaped keys
-  redacted. There is no market discovery surface.
-- Plugin bundles receive a `BundleContext` with `effect(disposer)`,
-  `registerModel(model)`, the decaf services, and an optional server surface
-  (`enableSse`). Plugin model routes exist only if the model was registered
-  before the Nest module was built; tool/prompt/event effects toggle live.
+  `install`, `remove`, `update`, and `update_config`; `list` is read-only and
+  needs no approval, while every mutating action is approval-gated via
+  `requiresApprovalFor`. `install` validates the manifest/compatibility before
+  placement, places a package under the managed install root or explicit
+  directory without activating it, tries configured `plugins.registries`, and
+  rolls back on failure. `remove` refuses built-in packages and supports
+  logical source uninstall; `update` is transactional (versioned snapshot +
+  full-graph reload, rollback on failure) and preserves the enable state;
+  `update_config` validates against the manifest config schema, persists, and
+  notifies `onConfigChange` listeners. `harness_inspect` is registered
+  unconditionally and is read-only: omit arguments for the redacted snapshot,
+  or pass `provider` (`services|events|plugins|tools|skills|prompts|routes|config|api|all`) with optional `id`/`detail`. There is no market discovery surface.
+- Plugin bundles receive a `BundleContext` with `effect(disposer, options?)`,
+  `registerModel(model)`, `registerController(controller)`, `config`,
+  `onConfigChange`, `services` (`provide`/`resolve`/`require`/`replace`),
+  `inject`, optional logical `scope`, the decaf services, and an optional server
+  surface (`enableSse`). Models and controllers mount live through the gateway;
+  tools/prompts/events/services/config toggle live. Plugin event dispatch is
+  confined to the plugin's own `plugin:<id>/*` namespace (`PluginChannelError`
+  otherwise); subscriptions to any channel are allowed and disposed with the
+  plugin.
 
 ## Tests
 

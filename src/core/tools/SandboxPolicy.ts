@@ -75,6 +75,8 @@ export interface SandboxModelContext {
   workingDirectory?: string;
   mode?: SandboxMode;
   additionalWritableRoots?: ReadonlyArray<string>;
+  profile?: "standard" | "build";
+  network?: "none" | "host";
 }
 
 /**
@@ -89,6 +91,8 @@ export interface SandboxExecutionPolicy {
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
   sessionId?: string;
+  profile?: "standard" | "build";
+  network?: "none" | "host";
 }
 
 /**
@@ -621,6 +625,18 @@ export class SandboxPolicyService extends Service {
     return this.configured;
   }
 
+  /**
+   * @description Configures the singleton sandbox policy defaults
+   * @summary Validates and stores the default mode, workspace root, and
+   * additional writable roots; marks the policy as configured so tools know a
+   * real deployment initialized it.
+   * @param {SandboxPolicyConfig} [config] - policy configuration to merge.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {void}
+   * @throws {HarnessError} with `ConfigurationError` (400) for an unknown mode.
+   * @method configure
+   * @memberOf SandboxPolicyService
+   */
   configure(
     config: SandboxPolicyConfig = {},
     ...args: MaybeContextualArg<any>
@@ -655,17 +671,40 @@ export class SandboxPolicyService extends Service {
     });
   }
 
+  /**
+   * @description Returns a copy of the configured sandbox policy defaults
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Readonly<SandboxPolicyConfig>} current default policy settings.
+   * @method settings
+   * @memberOf SandboxPolicyService
+   */
   settings(...args: MaybeContextualArg<any>): Readonly<SandboxPolicyConfig> {
     const { log } = this.logCtx(withHarnessContext(args), this.settings);
     log.debug("Reading harness sandbox policy settings");
     return { ...this.config };
   }
 
+  /**
+   * @description Returns the session-specific sandbox mode override, if any
+   * @param {string | undefined} sessionId - session id to inspect.
+   * @return {SandboxMode | undefined} the override mode, when set.
+   * @method getMode
+   * @memberOf SandboxPolicyService
+   */
   getMode(sessionId: string | undefined): SandboxMode | undefined {
     if (sessionId === undefined) return undefined;
     return this.modeOverrides.get(sessionId);
   }
 
+  /**
+   * @description Sets a per-session sandbox mode override
+   * @param {string} sessionId - session id receiving the override.
+   * @param {SandboxMode} mode - sandbox mode to apply for the session.
+   * @return {SandboxMode | undefined} the previous override, if any.
+   * @throws {HarnessError} with `SANDBOX_INVALID` (400) for invalid input.
+   * @method setMode
+   * @memberOf SandboxPolicyService
+   */
   setMode(sessionId: string, mode: SandboxMode): SandboxMode | undefined {
     if (!sessionId || typeof sessionId !== "string") {
       throw new HarnessError(
@@ -686,12 +725,30 @@ export class SandboxPolicyService extends Service {
     return previous;
   }
 
+  /**
+   * @description Clears a per-session sandbox mode override
+   * @param {string} sessionId - session id whose override is removed.
+   * @return {SandboxMode | undefined} the removed override, if any.
+   * @method clearMode
+   * @memberOf SandboxPolicyService
+   */
   clearMode(sessionId: string): SandboxMode | undefined {
     const previous = this.modeOverrides.get(sessionId);
     this.modeOverrides.delete(sessionId);
     return previous;
   }
 
+  /**
+   * @description Resolves the effective sandbox execution policy for a request
+   * @summary Applies explicit request fields first, then per-session override,
+   * then configured defaults, validating the resulting mode and roots.
+   * @param {SandboxModelContext} [request] - tool/session request context.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {SandboxExecutionPolicy} the resolved enforcement policy.
+   * @throws {HarnessError} with `SANDBOX_INVALID` (400) for invalid mode or roots.
+   * @method resolve
+   * @memberOf SandboxPolicyService
+   */
   resolve(
     request: SandboxModelContext = {},
     ...args: MaybeContextualArg<any>
@@ -730,6 +787,8 @@ export class SandboxPolicyService extends Service {
       ...(request.sessionId === undefined
         ? {}
         : { sessionId: request.sessionId }),
+      ...(request.profile === undefined ? {} : { profile: request.profile }),
+      ...(request.network === undefined ? {} : { network: request.network }),
     };
     log.debug("Resolved sandbox policy", {
       mode: policy.mode,
@@ -739,6 +798,17 @@ export class SandboxPolicyService extends Service {
     return policy;
   }
 
+  /**
+   * @description Appends a sandbox policy record to the session log
+   * @param {string} sessionId - session id owning the record.
+   * @param {SandboxExecutionPolicy} policy - policy actually enforced.
+   * @param {Object} [meta] - optional call metadata (`{ callId, toolName }`).
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<SandboxPolicyRecord>} the persisted record.
+   * @throws {HarnessError} with `SANDBOX_INVALID` (400) without a session id.
+   * @method record
+   * @memberOf SandboxPolicyService
+   */
   async record(
     sessionId: string,
     policy: SandboxExecutionPolicy,
@@ -768,6 +838,15 @@ export class SandboxPolicyService extends Service {
     return record;
   }
 
+  /**
+   * @description Resolves the policy and records it when the request names a session
+   * @param {SandboxModelContext} [request] - tool/session request context.
+   * @param {Object} [meta] - optional call metadata (`{ callId, toolName }`).
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<SandboxExecutionPolicy>} the resolved policy.
+   * @method resolveAndRecord
+   * @memberOf SandboxPolicyService
+   */
   async resolveAndRecord(
     request: SandboxModelContext = {},
     meta: { callId?: string; toolName?: string } = {},
@@ -780,6 +859,13 @@ export class SandboxPolicyService extends Service {
     return policy;
   }
 
+  /**
+   * @description Builds a `tools/post-execute` listener that records the policy
+   * used for each completed tool call
+   * @return {function(object): Promise<void>} post-execute listener.
+   * @method createPolicyRecordingListener
+   * @memberOf SandboxPolicyService
+   */
   createPolicyRecordingListener(): (
     payload: ToolPostExecutionContext
   ) => Promise<void> {
@@ -798,6 +884,13 @@ export class SandboxPolicyService extends Service {
     };
   }
 
+  /**
+   * @description Replaces the fallback OS sandbox provider loader
+   * @param {SandboxProviderLoader} loader - loader used when no plugin provider is registered.
+   * @return {void}
+   * @method setProviderLoader
+   * @memberOf SandboxPolicyService
+   */
   setProviderLoader(loader: SandboxProviderLoader): void {
     this.providerLoader = loader;
     this.providerPromise = undefined;
@@ -892,6 +985,19 @@ export class SandboxPolicyService extends Service {
     return this.providerPromise;
   }
 
+  /**
+   * @description Confines a command-line invocation under the resolved policy
+   * @summary Resolves the policy, delegates confinement to the active sandbox
+   * provider, asserts the policy was enforced, and records the policy when a
+   * session id is present unless `options.record` is false.
+   * @param {ReadonlyArray<string>} argv - argv to confine.
+   * @param {SandboxModelContext} [request] - tool/session request context.
+   * @param {SandboxConfineOptions} [options] - confinement callback/signal options.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<SandboxConfinedArgvLike>} the confined argv and metadata.
+   * @method confine
+   * @memberOf SandboxPolicyService
+   */
   async confine(
     argv: ReadonlyArray<string>,
     request: SandboxModelContext = {},
@@ -913,6 +1019,12 @@ export class SandboxPolicyService extends Service {
     return confined;
   }
 
+  /**
+   * @description Disposes the fallback provider and all registered provider instances
+   * @return {Promise<void>} resolves after every provider has been disposed.
+   * @method dispose
+   * @memberOf SandboxPolicyService
+   */
   async dispose(): Promise<void> {
     const pending = this.providerPromise;
     this.providerPromise = undefined;

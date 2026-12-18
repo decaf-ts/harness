@@ -11,14 +11,24 @@ import {
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
+import {
+  APPROVAL_ACCESS_SERVICE_KEY,
+  type ApprovalAccessGrant,
+  type ApprovalAccessHeaders,
+} from "@decaf-ts/harness-plugin-sdk/shared";
 import { TerminalError } from "../../shared/errors";
 import { TerminalSurfaceService } from "../services/TerminalSurfaceService";
 import { TerminalPtyService } from "../pty/TerminalPtyService";
 import type { TerminalPtySpawnRequest } from "../pty/types";
 import type {
+  TerminalApprovalAuthorization,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
 } from "../../shared/interactions";
+
+interface ApprovalAccessServiceLike {
+  verify(headers?: ApprovalAccessHeaders): ApprovalAccessGrant;
+}
 
 function surface(): TerminalSurfaceService {
   return Service.get<TerminalSurfaceService>("harness-terminal-surface");
@@ -26,6 +36,45 @@ function surface(): TerminalSurfaceService {
 
 function pty(): TerminalPtyService {
   return Service.get<TerminalPtyService>("harness-terminal-pty");
+}
+
+/**
+ * Verify a human approval credential through the server-side approval access
+ * service. Loopback alone is never authentication; a missing verifier fails
+ * closed with 401.
+ */
+function verifyApproval(
+  headers: ApprovalAccessHeaders | undefined
+): TerminalApprovalAuthorization {
+  let service: ApprovalAccessServiceLike | undefined;
+  try {
+    const candidate = Service.get<any>(
+      APPROVAL_ACCESS_SERVICE_KEY
+    ) as ApprovalAccessServiceLike | undefined;
+    if (candidate && typeof candidate.verify === "function") {
+      service = candidate;
+    }
+  } catch {
+    service = undefined;
+  }
+  if (!service) {
+    throw new TerminalError(
+      "Human approval authentication is unavailable; failing closed",
+      "TerminalApprovalUnauthorizedError",
+      401
+    );
+  }
+  const grant = service.verify(headers ?? {});
+  const actor =
+    grant && typeof grant.actor === "string" ? grant.actor.trim() : "";
+  if (!grant || grant.allowed !== true || !actor) {
+    throw new TerminalError(
+      "A valid human approval credential or nonce is required",
+      "TerminalApprovalUnauthorizedError",
+      401
+    );
+  }
+  return { actor, credentialSource: grant.via };
 }
 
 function headerValue(
@@ -126,19 +175,28 @@ export class TerminalController {
 
   /**
    * @description Answer a question or record an approval decision
-   * @summary Rejects a body without an `answer` object before delegating;
-   * validation of the answer shape for the interaction kind happens in
+   * @summary Approval-kind interactions require a verified human credential or
+   * single-use nonce from {@link ApprovalAccessService}; the recorded actor is
+   * derived from that grant and client-supplied identity fields are ignored.
+   * Questions keep the unauthenticated answer contract. Validation of the
+   * answer shape for the interaction kind happens in
    * {@link TerminalSurfaceService.submit}.
    * @param {string} id - the interaction id.
    * @param {TerminalInteractionSubmission} body - the answer body.
+   * @param {object} headers - request headers carrying the human credential.
    * @returns {Promise<TerminalInteractionSnapshot>} the settled snapshot.
+   * @throws {TerminalError} with status 401 when an approval lacks a valid human credential.
    * @throws {TerminalError} when the body has no answer object.
    */
   @Post("interactions/:id/answer")
-  answer(
+  async answer(
     @Param("id") id: string,
-    @Body() body: TerminalInteractionSubmission
+    @Body() body: TerminalInteractionSubmission,
+    @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<TerminalInteractionSnapshot> {
+    const current = await surface().snapshot(id, this.context);
+    const authorization =
+      current.kind === "approval" ? verifyApproval(headers) : undefined;
     if (!body || typeof body !== "object" || !body.answer || typeof body.answer !== "object") {
       throw new TerminalError(
         "An answer submission requires an answer object",
@@ -146,21 +204,30 @@ export class TerminalController {
         400
       );
     }
-    return surface().submit(id, body, this.context);
+    return surface().submit(id, body, authorization, this.context);
   }
 
   /**
    * @description Cancel a pending interaction
+   * @summary Approval-kind cancellations require the same verified human
+   * credential as approval decisions so a pending approval cannot be denied or
+   * withdrawn anonymously. Question cancellation stays unauthenticated.
    * @param {string} id - the interaction id.
    * @param {object} [body] - optional body carrying an optional `reason` for the cancellation.
+   * @param {object} headers - request headers carrying the human credential.
    * @returns {Promise<TerminalInteractionSnapshot>} the cancelled snapshot.
+   * @throws {TerminalError} with status 401 when an approval lack a valid human credential.
    */
   @Post("interactions/:id/cancel")
-  cancel(
+  async cancel(
     @Param("id") id: string,
-    @Body() body: { reason?: string } = {}
+    @Body() body: { reason?: string } = {},
+    @Headers() headers: ApprovalAccessHeaders = {}
   ): Promise<TerminalInteractionSnapshot> {
-    return surface().cancel(id, body?.reason, this.context);
+    const current = await surface().snapshot(id, this.context);
+    const authorization =
+      current.kind === "approval" ? verifyApproval(headers) : undefined;
+    return surface().cancel(id, body?.reason, authorization, this.context);
   }
 
   /**

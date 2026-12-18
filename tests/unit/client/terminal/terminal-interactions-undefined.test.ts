@@ -23,6 +23,7 @@ import { Injector, runInInjectionContext } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { of } from "rxjs";
 import { HarnessApiClient } from "../../../../src/client/app/services/harness-api.client";
+import { HarnessApprovalAccessService } from "../../../../src/client/app/services/harness-approval-access.service";
 import { TerminalPage } from "../../../../src/client/app/pages/terminal/terminal.page";
 
 // The page pulls Angular components through the built `@decaf-ts/for-angular`
@@ -52,11 +53,18 @@ function createApi(body: unknown): {
 function createPage(terminalInteractions: jest.Mock): TerminalPage {
   const route = { paramMap: { subscribe: () => ({ unsubscribe: () => {} }) } };
   const api = { terminalInteractions, startEventStream: jest.fn() };
+  const approvalAccess = {
+    ready: () => false,
+    actionCredential: () => undefined,
+    consume: () => undefined,
+    invalidate: () => undefined,
+  };
   const injector = Injector.create({
     providers: [
       { provide: ActivatedRoute, useValue: route },
       { provide: Router, useValue: {} },
       { provide: HarnessApiClient, useValue: api },
+      { provide: HarnessApprovalAccessService, useValue: approvalAccess },
     ],
   });
   return runInInjectionContext(injector, () => new TerminalPage());

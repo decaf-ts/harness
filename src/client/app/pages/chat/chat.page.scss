@@ -239,6 +239,18 @@
   word-break: break-word;
 }
 
+.harness-chat-page__decision-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-state-error-primary);
+  border-radius: 8px;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 0.82rem;
+}
+
 .harness-chat-page__command-error {
   flex: none;
   margin: 0 24px;

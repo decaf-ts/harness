@@ -1,3 +1,4 @@
+import { approvalErrorKey } from "../../../utils/errors";
 import {
   PLAN_APPROVE_LABEL,
   PLAN_KEEP_PLANNING_LABEL,
@@ -54,7 +55,10 @@ export interface WorkflowActionResult {
 type Listener = (state: WorkflowControllerState) => void;
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return (
+    approvalErrorKey(error) ??
+    (error instanceof Error ? error.message : String(error))
+  );
 }
 
 function emptyWorkflow(now: number): WorkflowState {

@@ -23,6 +23,7 @@ import {
   type TerminalInteractionStatus,
 } from "../../shared/models/terminal-interaction.model";
 import type {
+  TerminalApprovalAuthorization,
   TerminalInteractionCreateInput,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
@@ -80,6 +81,10 @@ export function toTerminalInteractionSnapshot(
     payload: row.payload ?? {},
     ...(row.answer ? { answer: row.answer } : {}),
     ...(row.reason ? { reason: row.reason } : {}),
+    ...(row.actor ? { actor: row.actor } : {}),
+    ...(row.credentialSource
+      ? { credentialSource: row.credentialSource }
+      : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
@@ -231,14 +236,18 @@ export class TerminalInteractionService extends Service {
     }
     if (options.signal) {
       if (options.signal.aborted) {
-        await this.cancel(id, "request aborted", ...args).catch(() => undefined);
+        await this.cancel(id, "request aborted", undefined, ...args).catch(
+          () => undefined
+        );
         throw new TerminalRequestCancelledError(
           `Terminal interaction "${id}" was aborted`
         );
       }
       entry.signal = options.signal;
       entry.abortListener = () => {
-        void this.cancel(id, "request aborted", ...args).catch(() => undefined);
+        void this.cancel(id, "request aborted", undefined, ...args).catch(
+          () => undefined
+        );
       };
       options.signal.addEventListener("abort", entry.abortListener, {
         once: true,
@@ -251,7 +260,7 @@ export class TerminalInteractionService extends Service {
         : this.config.questionTimeoutMs);
     if (timeoutMs > 0) {
       entry.timer = setTimeout(() => {
-        void this.cancel(id, "interaction timed out", ...args).catch(
+        void this.cancel(id, "interaction timed out", undefined, ...args).catch(
           () => undefined
         );
       }, timeoutMs);
@@ -302,9 +311,12 @@ export class TerminalInteractionService extends Service {
    * @description Settle a pending interaction with an answer
    * @summary Validates the answer for the interaction kind (`approved` for
    * approvals, `answers` for questions), sets the terminal status, persists the
-   * row, appends the settlement event, and wakes the pending waiter.
+   * row, appends the settlement event, and wakes the pending waiter. Approval
+   * answers are sanitized to the boolean decision and record only the
+   * server-derived authorization actor, never client-supplied identity fields.
    * @param {string} id - the interaction id.
    * @param {TerminalInteractionSubmission} submission - the answer body.
+   * @param {TerminalApprovalAuthorization} [authorization] - the verified human identity for approval decisions.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteractionSnapshot>} the settled snapshot.
    * @throws {TerminalError} when the interaction is already settled, the answer
@@ -313,6 +325,7 @@ export class TerminalInteractionService extends Service {
   async submit(
     id: string,
     submission: TerminalInteractionSubmission,
+    authorization?: TerminalApprovalAuthorization,
     ...args: MaybeContextualArg<any>
   ): Promise<TerminalInteractionSnapshot> {
     const { log } = (await this.logCtx(args, "submit", true)).for(this.submit);
@@ -356,8 +369,23 @@ export class TerminalInteractionService extends Service {
       );
     }
     row.status = status;
-    row.answer = answer;
+    row.answer = row.kind === "approval" ? { approved: answer.approved } : answer;
     if (submission.reason) row.reason = submission.reason;
+    if (row.kind === "approval" && authorization) {
+      const actor =
+        typeof authorization.actor === "string"
+          ? authorization.actor.trim()
+          : "";
+      if (!actor) {
+        throw new TerminalError(
+          `Approval interaction "${id}" requires a verified actor`,
+          "TerminalValidationError",
+          400
+        );
+      }
+      row.actor = actor;
+      row.credentialSource = authorization.credentialSource;
+    }
     row.updatedAt = Date.now();
     const updated = await this.repo().update(row, ...args);
     await this.appendEvent(
@@ -366,7 +394,13 @@ export class TerminalInteractionService extends Service {
       ...args
     );
     this.settle(updated);
-    log.info(`Settled terminal ${row.kind} interaction "${id}"`, { status });
+    log.info(`Settled terminal ${row.kind} interaction "${id}"`, {
+      status,
+      ...(row.actor ? { actor: row.actor } : {}),
+      ...(row.credentialSource
+        ? { credentialSource: row.credentialSource }
+        : {}),
+    });
     return toTerminalInteractionSnapshot(updated);
   }
 
@@ -375,20 +409,39 @@ export class TerminalInteractionService extends Service {
    * @summary Marks the row `cancelled`, records the reason and a
    * `{ cancelled: true }` answer, appends the settlement event, and wakes the
    * pending waiter. An already-settled interaction is returned unchanged.
+   * Approval cancellations record the server-derived authorization actor when
+   * one is supplied.
    * @param {string} id - the interaction id.
    * @param {string} [reason="cancelled"] - the cancellation reason.
+   * @param {TerminalApprovalAuthorization} [authorization] - the verified human identity for approval cancellations.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteractionSnapshot>} the cancelled snapshot.
    */
   async cancel(
     id: string,
     reason: string = "cancelled",
+    authorization?: TerminalApprovalAuthorization,
     ...args: MaybeContextualArg<any>
   ): Promise<TerminalInteractionSnapshot> {
     const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
     const row = await this.read(id, ...args);
     if (row.status !== "pending") {
       return toTerminalInteractionSnapshot(row);
+    }
+    if (row.kind === "approval" && authorization) {
+      const actor =
+        typeof authorization.actor === "string"
+          ? authorization.actor.trim()
+          : "";
+      if (!actor) {
+        throw new TerminalError(
+          `Approval interaction "${id}" requires a verified actor`,
+          "TerminalValidationError",
+          400
+        );
+      }
+      row.actor = actor;
+      row.credentialSource = authorization.credentialSource;
     }
     row.status = "cancelled";
     row.reason = reason;

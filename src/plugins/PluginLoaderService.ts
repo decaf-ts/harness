@@ -1,27 +1,34 @@
 import "reflect-metadata";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { createRequire } from "node:module";
+import Module, { createRequire, isBuiltin } from "node:module";
 import {
-  copyFile,
   cp,
+  lstat,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   readdir,
+  realpath,
   rename,
   rm,
+  rmdir,
   stat,
+  symlink,
+  writeFile,
 } from "node:fs/promises";
+import { constants as fsConstants, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import {
   basename,
   dirname,
-  extname,
   isAbsolute,
   join,
+  parse,
   relative,
   resolve,
+  sep,
 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -32,6 +39,8 @@ import {
   type MaybeContextualArg,
   type Repo,
 } from "@decaf-ts/core";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { satisfies, validRange } from "semver";
 import type { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import type {
   PluginContribution,
@@ -39,9 +48,24 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import { ObjectLoader } from "@decaf-ts/integrations/loader";
 import { Logging } from "@decaf-ts/logging";
+import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
 import { withHarnessContext } from "../core/context";
-import { asHarnessError, PluginLoadError } from "../core/errors";
+import {
+  asHarnessError,
+  describeError,
+  HarnessError,
+  PluginLoadError,
+  PluginManagementError,
+} from "../core/errors";
 import type { LlmProviderContribution } from "../core/llm/decorators";
+import type {
+  HarnessRegistry,
+  ServiceChangeEvent,
+} from "../core/registry/HarnessRegistry";
+import {
+  CoreSeamCapabilityError,
+  normalizeSeamServiceKey,
+} from "../core/registry/ReplaceableService";
 import {
   collectModuleContributions,
   collectModuleLlmProviders,
@@ -54,18 +78,138 @@ import { CommandRegistry } from "./commands/CommandRegistry";
 import {
   capabilitiesForManifest,
   restrictBundleContext,
+  unknownPluginCapabilities,
 } from "./capabilities";
 import {
   isHarnessBundle,
   PLUGIN_TRUST_MODEL,
   type BundleContext,
+  type EffectDisposer,
+  type EffectOptions,
+  type EffectRecord,
   type HarnessBundle,
+  type HarnessPluginManifest,
   type HarnessPluginPackageManifest,
   type InstalledPlugin,
+  type ManifestCompatibility,
+  type PluginConfigChangeHandler,
+  type PluginConfigStatus,
+  type PluginConfigUpdateOptions,
+  type PluginEffectSummary,
   type PluginLoadingMode,
+  type PluginRuntimeState,
   type PluginStatus,
+  type PluginUnwindFailure,
   type ResolvedBundle,
 } from "./types";
+import {
+  changedConfigKeys,
+  clonePluginConfig,
+  freezePluginConfig,
+  isPlainConfigObject,
+  jsonEqual,
+  mergePluginConfig,
+  validatePluginConfig,
+} from "./config";
+import { redactHarnessConfig } from "./inspect/redaction";
+
+/**
+ * @description Minimal `package.json` shape needed for compatibility checking
+ * @interface ManifestCompatibilityPackage
+ * @category Plugins
+ */
+export interface ManifestCompatibilityPackage {
+  readonly engines?: Readonly<Record<string, string>>;
+  readonly decaf?: {
+    readonly plugin?: {
+      readonly apiVersion?: number | string;
+      readonly compatibility?: { readonly harness?: string };
+    };
+  };
+}
+
+/**
+ * @description Check a plugin package manifest against the harness version
+ * @param pkg - parsed package.json contents.
+ * @param harnessVersion - running harness semver version.
+ * @return the compatibility result.
+ */
+export function checkManifestCompatibility(
+  pkg: ManifestCompatibilityPackage,
+  harnessVersion: string
+): ManifestCompatibility {
+  const plugin = pkg?.decaf?.plugin;
+  const apiVersion = plugin?.apiVersion;
+  if (apiVersion !== undefined && apiVersion !== 1 && apiVersion !== 2) {
+    return {
+      ok: false,
+      harnessVersion,
+      reason: `unsupported plugin apiVersion ${String(apiVersion)}`,
+    };
+  }
+  const range = plugin?.compatibility?.harness ?? pkg?.engines?.harness;
+  if (range !== undefined) {
+    if (typeof range !== "string" || !validRange(range)) {
+      return {
+        ok: false,
+        harnessVersion,
+        ...(typeof range === "string" ? { required: range } : {}),
+        reason: `invalid harness compatibility range "${String(range)}"`,
+      };
+    }
+    const compatible = (() => {
+      try {
+        return satisfies(harnessVersion, range);
+      } catch {
+        return false;
+      }
+    })();
+    if (!compatible) {
+      return {
+        ok: false,
+        harnessVersion,
+        required: range,
+        reason: `harness ${harnessVersion} does not satisfy "${range}"`,
+      };
+    }
+    return { ok: true, harnessVersion, required: range };
+  }
+  return { ok: true, harnessVersion };
+}
+
+const HARNESS_VERSION_FALLBACK = "0.0.0";
+
+function resolveHarnessVersion(explicit?: string): string {
+  if (typeof explicit === "string" && explicit.trim().length) {
+    return explicit.trim();
+  }
+  const candidates: string[] = [];
+  if (typeof __dirname === "string") {
+    candidates.push(
+      resolve(__dirname, "../../package.json"),
+      resolve(__dirname, "../../../package.json")
+    );
+  }
+  candidates.push(resolve(process.cwd(), "package.json"));
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
+        name?: unknown;
+        version?: unknown;
+      };
+      if (
+        parsed?.name === "@decaf-ts/harness" &&
+        typeof parsed.version === "string" &&
+        parsed.version.length
+      ) {
+        return parsed.version;
+      }
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return HARNESS_VERSION_FALLBACK;
+}
 
 /**
  * @description Loader configuration
@@ -96,8 +240,8 @@ export interface PluginLoaderConfig {
   /**
    * How plugins are loaded: `source` from compiled packages in place, `npm`
    * from npm-installed modules, or `auto` to derive the mode from the
-   * configured source roots/directories. The resolved mode gates creator mode,
-   * which is only available in `source` mode.
+   * configured source roots/directories. Creator skills and the creator
+   * console are loading-mode independent.
    */
   loadingMode?: PluginLoadingMode | "auto";
   /** Allowlist of package names that may activate during `activateAll()`. */
@@ -113,6 +257,14 @@ export interface PluginLoaderConfig {
   installRoot?: string;
   /** npm registry URLs tried in order when a remote package install runs. */
   registries?: string[];
+  /**
+   * Maximum time in milliseconds to await a single plugin effect disposer
+   * during activation rollback, disable, removal, update, or discovery prune
+   * before recording a timeout in {@link PluginStatus.unwindErrors} and
+   * continuing with the remaining effects. Defaults to 30000. Set to `0`,
+   * `Infinity`, or any non-positive/non-finite value to wait indefinitely.
+   */
+  effectDisposeTimeoutMs?: number;
   /** Server-plane contribution catalog shared with the catalog endpoint. */
   contributions?: ContributionRegistry;
   /**
@@ -120,6 +272,24 @@ export interface PluginLoaderConfig {
    * Internal unwinding during shutdown, remove, and update never calls it.
    */
   persistEnabled?: (name: string, enabled: boolean) => void | Promise<void>;
+  /** Harness version used for manifest compatibility checks; defaults to package version. */
+  harnessVersion?: string;
+  /** Plugin names logically uninstalled and skipped by discovery. */
+  uninstalled?: string[];
+  /** Persists a logical uninstall/reinstall so the next boot honours it. */
+  persistUninstalled?: (
+    name: string,
+    uninstalled: boolean
+  ) => void | Promise<void>;
+  /** Persisted runtime config overrides keyed by plugin package name or manifest id. */
+  config?: Record<string, Record<string, unknown>>;
+  /** Alias for `config`. */
+  pluginConfig?: Record<string, Record<string, unknown>>;
+  /** Persists a plugin's runtime config override so the next boot honours it. */
+  persistConfig?: (
+    name: string,
+    config: Record<string, unknown>
+  ) => void | Promise<void>;
 }
 
 /**
@@ -158,6 +328,30 @@ interface ResolvedModules {
   contributions: PluginContribution[];
   definitions: PluginDefinition[];
   llmProviders: LlmProviderContribution[];
+  snapshotRoot?: string;
+  snapshotDigest?: string;
+  previousSnapshotRoot?: string;
+}
+
+interface ModuleSnapshot {
+  root: string;
+  digest: string;
+  cacheRoot: string;
+  packageRoot: string;
+}
+
+interface LifecycleLockHandle {
+  readonly held: Set<string>;
+}
+
+interface UpdateSnapshot {
+  name: string;
+  version: string;
+  directory: string;
+  backupDirectory: string;
+  wasEnabled: boolean;
+  wasDesired: boolean;
+  sourceSpec?: string;
 }
 
 interface LoadedPlugin {
@@ -166,22 +360,49 @@ interface LoadedPlugin {
   contributions: PluginContribution[];
   definitions: PluginDefinition[];
   llmProviders: LlmProviderContribution[];
-  disposers: Array<() => void>;
+  disposers: Array<EffectRecord>;
   enabled: boolean;
+  desired: boolean;
+  state: PluginRuntimeState;
+  missingDependencies?: string[];
+  missingServices?: string[];
+  transition?: "activating" | "disabling";
   error?: string;
+  requiresRestart?: boolean;
+  restartReason?: string;
+  unwindErrors?: PluginUnwindFailure[];
+  configHandlers: PluginConfigChangeHandler[];
+}
+
+type CachedPluginModules = Pick<
+  ResolvedModules,
+  "bundles" | "contributions" | "definitions" | "llmProviders"
+>;
+
+interface PluginDependencyCheck {
+  missing: string[];
 }
 
 const MANIFEST_FIELD = "decaf.plugin";
+const MODULE_CACHE_DIR = "module-cache";
+const MODULE_SNAPSHOT_FORMAT_VERSION = 2;
+
+function snapshotResolutionModeKey(): string {
+  const preserveSymlinks =
+    process.execArgv.includes("--preserve-symlinks") ||
+    process.execArgv.includes("--preserve-symlinks-main") ||
+    /(?:^|\s)--preserve-symlinks(?:-main)?(?:\s|$)/.test(
+      process.env.NODE_OPTIONS ?? ""
+    ) ||
+    process.env.NODE_PRESERVE_SYMLINKS === "1";
+  return preserveSymlinks ? "preserve-symlinks" : "";
+}
+const BACKUP_DIR = ".backups";
+const DEFAULT_EFFECT_DISPOSE_TIMEOUT_MS = 30_000;
+const MAX_EFFECT_LABEL_CHARS = 128;
+const MAX_UNWIND_MESSAGE_CHARS = 500;
 const execFileAsync = promisify(execFile);
 const DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS = 120_000;
-
-/**
- * Creator mode is only available when plugins load from compiled source in
- * place. The npm-module loading mode must boot without it and without a boot
- * error.
- */
-const CREATOR_PLUGIN_NAME = "@decaf-ts/harness-creator";
-const CREATOR_PLUGIN_ID = "creator";
 
 const NPM_PACKAGE_NAME_PATTERN =
   /^(?:@[a-z0-9-*~][a-z0-9-*._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
@@ -216,6 +437,928 @@ function isInsideRoot(root: string, target: string): boolean {
   );
 }
 
+/**
+ * @description Whether a path must never trigger plugin hot reloads
+ * @summary Ignores dependency trees (`node_modules`), the vendored `upstream`
+ * checkout, git metadata, loader module-cache snapshots, update backup trees,
+ * and in-flight staging directories so the watcher only reacts to plugin source
+ * changes. The check applies to any path segment, so nested ignored folders are
+ * excluded as well as ignored roots.
+ * @param {string} target - absolute or relative path to classify.
+ * @return {boolean} true when the path must be ignored by the watcher.
+ * @function isIgnoredPluginWatchPath
+ * @category Plugins
+ */
+export function isIgnoredPluginWatchPath(target: string): boolean {
+  const segments = resolve(target).split(/[\\/]+/);
+  return segments.some(
+    (segment) =>
+      segment === "node_modules" ||
+      segment === "upstream" ||
+      segment === ".git" ||
+      segment === "module-cache" ||
+      segment === ".backups" ||
+      segment.startsWith(".staging-") ||
+      segment.startsWith(".bak-")
+  );
+}
+
+function safeToken(value: string): string {
+  const cleaned = value
+    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replace(/^[._]+/, "")
+    .slice(0, 96);
+  if (cleaned) return cleaned;
+  return createHash("sha256").update(value).digest("hex").slice(0, 16);
+}
+
+function clearRequireCacheUnder(root: string): void {
+  if (typeof require === "undefined" || !require?.cache) return;
+  const resolved = resolve(root);
+  const prefix = `${resolved}${sep}`;
+  for (const key of Object.keys(require.cache)) {
+    if (key === resolved || key.startsWith(prefix)) {
+      delete require.cache[key];
+    }
+  }
+}
+
+const snapshotResolutionRoots = new Map<string, string>();
+let snapshotCjsResolverInstalled = false;
+
+function registerSnapshotResolutionRoot(
+  packageRoot: string,
+  sourceRoot: string
+): void {
+  installSnapshotCjsResolver();
+  snapshotResolutionRoots.set(resolve(packageRoot), resolve(sourceRoot));
+}
+
+function unregisterSnapshotResolutionRoot(snapshotRoot: string): void {
+  const root = resolve(snapshotRoot);
+  const prefix = `${root}${sep}`;
+  for (const key of [...snapshotResolutionRoots.keys()]) {
+    if (key === root || key.startsWith(prefix)) {
+      snapshotResolutionRoots.delete(key);
+    }
+  }
+}
+
+function originalSourcePathForSnapshotFile(
+  file: string
+): string | undefined {
+  const resolvedFile = resolve(file);
+  let matched: { root: string; sourceRoot: string } | undefined;
+  for (const [root, sourceRoot] of snapshotResolutionRoots) {
+    if (
+      resolvedFile === root ||
+      resolvedFile.startsWith(`${root}${sep}`)
+    ) {
+      if (!matched || root.length > matched.root.length) {
+        matched = { root, sourceRoot };
+      }
+    }
+  }
+  if (!matched) return undefined;
+  return join(
+    matched.sourceRoot,
+    relative(matched.root, resolvedFile)
+  );
+}
+
+function isSnapshotBareSpecifier(request: unknown): request is string {
+  return (
+    typeof request === "string" &&
+    request.length > 0 &&
+    !request.startsWith(".") &&
+    !request.startsWith("#") &&
+    !request.startsWith("/") &&
+    !isAbsolute(request) &&
+    !isBuiltin(request)
+  );
+}
+
+function installSnapshotCjsResolver(): void {
+  if (snapshotCjsResolverInstalled) return;
+  snapshotCjsResolverInstalled = true;
+  const moduleApi = Module as unknown as {
+    _resolveFilename?: (
+      request: string,
+      parent?: { filename?: string },
+      isMain?: boolean,
+      options?: unknown
+    ) => string;
+  };
+  const original = moduleApi._resolveFilename;
+  if (typeof original !== "function") return;
+  moduleApi._resolveFilename = function (
+    request: string,
+    parent?: { filename?: string },
+    isMain?: boolean,
+    options?: unknown
+  ): string {
+    if (parent?.filename && isSnapshotBareSpecifier(request)) {
+      const originalFile = originalSourcePathForSnapshotFile(
+        parent.filename
+      );
+      if (originalFile) {
+        try {
+          return createRequire(originalFile).resolve(request);
+        } catch {
+          // Fall through to the default resolver when the plugin-local
+          // dependency cannot be resolved from the original package root.
+        }
+      }
+    }
+    return original.call(moduleApi, request, parent, isMain, options);
+  };
+}
+
+interface JsToken {
+  type: "ident" | "string" | "punct" | "number" | "template" | "regex";
+  start: number;
+  end: number;
+  value: string;
+}
+
+interface SnapshotImportReplacement {
+  start: number;
+  end: number;
+  value: string;
+}
+
+interface SnapshotResolutionCache {
+  esm: Map<string, string>;
+  cjs: Map<string, string>;
+  packageJson: Map<string, Record<string, any> | undefined>;
+}
+
+const JS_REGEX_PREFIX_KEYWORDS = new Set([
+  "await",
+  "case",
+  "delete",
+  "do",
+  "else",
+  "in",
+  "instanceof",
+  "new",
+  "of",
+  "return",
+  "throw",
+  "typeof",
+  "void",
+  "yield",
+]);
+
+function decodeJsStringContent(raw: string): string | undefined {
+  let output = "";
+  for (let index = 0; index < raw.length; index += 1) {
+    const character = raw[index];
+    if (character !== "\\") {
+      output += character;
+      continue;
+    }
+    index += 1;
+    if (index >= raw.length) return undefined;
+    const escape = raw[index];
+    switch (escape) {
+      case "n":
+        output += "\n";
+        break;
+      case "r":
+        output += "\r";
+        break;
+      case "t":
+        output += "\t";
+        break;
+      case "b":
+        output += "\b";
+        break;
+      case "f":
+        output += "\f";
+        break;
+      case "v":
+        output += "\v";
+        break;
+      case "0":
+        output += "\0";
+        break;
+      case "\n":
+        break;
+      case "\r":
+        if (raw[index + 1] === "\n") index += 1;
+        break;
+      case "x": {
+        const hex = raw.slice(index + 1, index + 3);
+        if (!/^[0-9a-fA-F]{2}$/.test(hex)) return undefined;
+        output += String.fromCharCode(parseInt(hex, 16));
+        index += 2;
+        break;
+      }
+      case "u": {
+        if (raw[index + 1] === "{") {
+          const end = raw.indexOf("}", index + 2);
+          if (end < 0) return undefined;
+          const hex = raw.slice(index + 2, end);
+          if (!/^[0-9a-fA-F]+$/.test(hex)) return undefined;
+          const codePoint = parseInt(hex, 16);
+          if (codePoint > 0x10ffff) return undefined;
+          output += String.fromCodePoint(codePoint);
+          index = end;
+        } else {
+          const hex = raw.slice(index + 1, index + 5);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) return undefined;
+          output += String.fromCharCode(parseInt(hex, 16));
+          index += 4;
+        }
+        break;
+      }
+      default:
+        output += escape;
+        break;
+    }
+  }
+  return output;
+}
+
+function readJsStringToken(
+  source: string,
+  start: number
+): { end: number; value?: string } {
+  const quote = source[start];
+  let raw = "";
+  let index = start + 1;
+  while (index < source.length) {
+    const character = source[index];
+    if (character === "\\") {
+      raw += character;
+      if (index + 1 < source.length) {
+        raw += source[index + 1];
+        index += 2;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+    if (character === quote) {
+      return { end: index + 1, value: decodeJsStringContent(raw) };
+    }
+    if (character === "\n" || character === "\r") {
+      return { end: index };
+    }
+    raw += character;
+    index += 1;
+  }
+  return { end: index };
+}
+
+function skipJsTemplateLiteral(source: string, start: number): number {
+  let index = start + 1;
+  let mode: "template" | "code" = "template";
+  let braceDepth = 0;
+  while (index < source.length) {
+    const character = source[index];
+    if (mode === "template") {
+      if (character === "\\") {
+        index += 2;
+        continue;
+      }
+      if (character === "`") return index + 1;
+      if (character === "$" && source[index + 1] === "{") {
+        mode = "code";
+        braceDepth = 1;
+        index += 2;
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      index = Math.max(readJsStringToken(source, index).end, index + 1);
+      continue;
+    }
+    if (character === "`") {
+      index = Math.max(skipJsTemplateLiteral(source, index), index + 1);
+      continue;
+    }
+    if (character === "/" && source[index + 1] === "/") {
+      index += 2;
+      while (
+        index < source.length &&
+        source[index] !== "\n" &&
+        source[index] !== "\r"
+      ) {
+        index += 1;
+      }
+      continue;
+    }
+    if (character === "/" && source[index + 1] === "*") {
+      const end = source.indexOf("*/", index + 2);
+      index = end < 0 ? source.length : end + 2;
+      continue;
+    }
+    if (character === "{") {
+      braceDepth += 1;
+      index += 1;
+      continue;
+    }
+    if (character === "}") {
+      braceDepth -= 1;
+      index += 1;
+      if (braceDepth === 0) mode = "template";
+      continue;
+    }
+    index += 1;
+  }
+  return index;
+}
+
+function skipJsRegexLiteral(source: string, start: number): number {
+  let index = start + 1;
+  let inClass = false;
+  while (index < source.length) {
+    const character = source[index];
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === "[") {
+      inClass = true;
+      index += 1;
+      continue;
+    }
+    if (character === "]") {
+      inClass = false;
+      index += 1;
+      continue;
+    }
+    if (character === "/" && !inClass) {
+      index += 1;
+      while (index < source.length && /[A-Za-z]/.test(source[index])) {
+        index += 1;
+      }
+      return index;
+    }
+    if (character === "\n" || character === "\r") return index;
+    index += 1;
+  }
+  return index;
+}
+
+function canStartJsRegex(previous: JsToken | undefined): boolean {
+  if (!previous) return true;
+  if (previous.type === "punct") {
+    return ![")", "]", "}"].includes(previous.value);
+  }
+  if (previous.type === "ident") {
+    return JS_REGEX_PREFIX_KEYWORDS.has(previous.value);
+  }
+  return false;
+}
+
+function tokenizeJs(source: string): JsToken[] {
+  const tokens: JsToken[] = [];
+  let index = 0;
+  while (index < source.length) {
+    const character = source[index];
+    if (/\s/.test(character)) {
+      index += 1;
+      continue;
+    }
+    if (character === "/" && source[index + 1] === "/") {
+      index += 2;
+      while (
+        index < source.length &&
+        source[index] !== "\n" &&
+        source[index] !== "\r"
+      ) {
+        index += 1;
+      }
+      continue;
+    }
+    if (character === "/" && source[index + 1] === "*") {
+      const end = source.indexOf("*/", index + 2);
+      index = end < 0 ? source.length : end + 2;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      const result = readJsStringToken(source, index);
+      tokens.push({
+        type: "string",
+        start: index,
+        end: result.end,
+        value: result.value ?? "",
+      });
+      index = Math.max(result.end, index + 1);
+      continue;
+    }
+    if (character === "`") {
+      const end = skipJsTemplateLiteral(source, index);
+      tokens.push({ type: "template", start: index, end, value: "" });
+      index = Math.max(end, index + 1);
+      continue;
+    }
+    if (
+      character === "/" &&
+      canStartJsRegex(tokens[tokens.length - 1])
+    ) {
+      const end = skipJsRegexLiteral(source, index);
+      tokens.push({ type: "regex", start: index, end, value: "" });
+      index = Math.max(end, index + 1);
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(character)) {
+      let end = index + 1;
+      while (end < source.length && /[A-Za-z0-9_$]/.test(source[end])) {
+        end += 1;
+      }
+      tokens.push({
+        type: "ident",
+        start: index,
+        end,
+        value: source.slice(index, end),
+      });
+      index = end;
+      continue;
+    }
+    if (
+      /[0-9]/.test(character) ||
+      (character === "." && /[0-9]/.test(source[index + 1] ?? ""))
+    ) {
+      let end = index + 1;
+      while (end < source.length && /[0-9A-Za-z_.]/.test(source[end])) {
+        end += 1;
+      }
+      tokens.push({
+        type: "number",
+        start: index,
+        end,
+        value: source.slice(index, end),
+      });
+      index = end;
+      continue;
+    }
+    tokens.push({
+      type: "punct",
+      start: index,
+      end: index + 1,
+      value: character,
+    });
+    index += 1;
+  }
+  return tokens;
+}
+
+function isUnrewritableSpecifier(specifier: string): boolean {
+  return (
+    !specifier ||
+    specifier.startsWith("/") ||
+    specifier.startsWith("#") ||
+    specifier.startsWith("file:") ||
+    specifier.startsWith("data:") ||
+    specifier.startsWith("node:") ||
+    isAbsolute(specifier) ||
+    isBuiltin(specifier)
+  );
+}
+
+function parseBareSpecifier(
+  specifier: string
+): { name: string; subpath: string } | undefined {
+  const parts = specifier.split("/");
+  if (specifier.startsWith("@")) {
+    if (parts.length < 2) return undefined;
+    const name = `${parts[0]}/${parts[1]}`;
+    return {
+      name,
+      subpath: parts.length === 2 ? "." : `./${parts.slice(2).join("/")}`,
+    };
+  }
+  return {
+    name: parts[0],
+    subpath: parts.length === 1 ? "." : `./${parts.slice(1).join("/")}`,
+  };
+}
+
+async function findPackageDirectoryFor(
+  packageName: string,
+  startDirectory: string
+): Promise<string | undefined> {
+  let directory = resolve(startDirectory);
+  for (let depth = 0; depth < 128; depth += 1) {
+    const candidate = join(directory, "node_modules", packageName);
+    try {
+      const info = await stat(candidate);
+      if (info.isDirectory()) return candidate;
+    } catch {
+      // Keep walking up the source ancestors.
+    }
+    const parent = dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  return undefined;
+}
+
+async function readPackageJsonForSnapshot(
+  packageDirectory: string,
+  cache: SnapshotResolutionCache
+): Promise<Record<string, any> | undefined> {
+  if (cache.packageJson.has(packageDirectory)) {
+    return cache.packageJson.get(packageDirectory);
+  }
+  try {
+    const parsed = JSON.parse(
+      await readFile(join(packageDirectory, "package.json"), "utf8")
+    ) as Record<string, any>;
+    cache.packageJson.set(packageDirectory, parsed);
+    return parsed;
+  } catch {
+    cache.packageJson.set(packageDirectory, undefined);
+    return undefined;
+  }
+}
+
+function resolveConditionalExportTarget(
+  value: unknown,
+  conditions: Set<string>,
+  patternMatch?: string
+): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === "string") {
+    if (!value.startsWith("./")) return undefined;
+    return patternMatch !== undefined
+      ? value.split("*").join(patternMatch)
+      : value;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const resolved = resolveConditionalExportTarget(
+        entry,
+        conditions,
+        patternMatch
+      );
+      if (resolved) return resolved;
+    }
+    return undefined;
+  }
+  if (typeof value === "object") {
+    for (const [condition, target] of Object.entries(
+      value as Record<string, unknown>
+    )) {
+      if (condition === "default" || conditions.has(condition)) {
+        const resolved = resolveConditionalExportTarget(
+          target,
+          conditions,
+          patternMatch
+        );
+        if (resolved) return resolved;
+      }
+    }
+  }
+  return undefined;
+}
+
+function resolvePackageExportsTarget(
+  packageDirectory: string,
+  exportsField: unknown,
+  subpath: string
+): string | undefined {
+  const conditions = new Set(["node", "import", "default"]);
+  let matchedValue: unknown;
+  let patternMatch: string | undefined;
+  if (typeof exportsField === "string" || Array.isArray(exportsField)) {
+    if (subpath !== ".") return undefined;
+    matchedValue = exportsField;
+  } else if (exportsField && typeof exportsField === "object") {
+    const record = exportsField as Record<string, unknown>;
+    const keys = Object.keys(record);
+    const isSubpathMap = keys.some((key) => key.startsWith("."));
+    if (!isSubpathMap) {
+      if (subpath !== ".") return undefined;
+      matchedValue = record;
+    } else if (Object.prototype.hasOwnProperty.call(record, subpath)) {
+      matchedValue = record[subpath];
+    } else {
+      let best: { key: string; prefixLength: number; match: string } | undefined;
+      for (const key of keys) {
+        const star = key.indexOf("*");
+        if (star < 0) continue;
+        const prefix = key.slice(0, star);
+        const suffix = key.slice(star + 1);
+        if (
+          subpath.startsWith(prefix) &&
+          subpath.endsWith(suffix) &&
+          subpath.length >= prefix.length + suffix.length &&
+          (!best || prefix.length > best.prefixLength)
+        ) {
+          best = {
+            key,
+            prefixLength: prefix.length,
+            match: subpath.slice(prefix.length, subpath.length - suffix.length),
+          };
+        }
+      }
+      if (best) {
+        matchedValue = record[best.key];
+        patternMatch = best.match;
+      }
+    }
+  }
+  if (matchedValue === undefined) return undefined;
+  const relativeTarget = resolveConditionalExportTarget(
+    matchedValue,
+    conditions,
+    patternMatch
+  );
+  if (!relativeTarget) return undefined;
+  const resolvedTarget = resolve(packageDirectory, relativeTarget);
+  if (!isInsideRoot(packageDirectory, resolvedTarget)) return undefined;
+  return resolvedTarget;
+}
+
+async function resolveOriginalEsmSpecifier(
+  specifier: string,
+  originalFile: string,
+  cache: SnapshotResolutionCache
+): Promise<string | undefined> {
+  const parsed = parseBareSpecifier(specifier);
+  if (!parsed) return undefined;
+  const packageDirectory = await findPackageDirectoryFor(
+    parsed.name,
+    dirname(originalFile)
+  );
+  if (!packageDirectory) return undefined;
+  const packageJson = await readPackageJsonForSnapshot(
+    packageDirectory,
+    cache
+  );
+  if (!packageJson) return undefined;
+  if (packageJson.exports !== undefined) {
+    const target = resolvePackageExportsTarget(
+      packageDirectory,
+      packageJson.exports,
+      parsed.subpath
+    );
+    if (!target) return undefined;
+    try {
+      const info = await stat(target);
+      if (info.isFile()) return target;
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+  try {
+    return createRequire(originalFile).resolve(specifier);
+  } catch {
+    return undefined;
+  }
+}
+
+async function rewriteSnapshotSpecifier(
+  specifier: string,
+  kind: "esm" | "cjs",
+  originalFile: string,
+  sourceRoot: string,
+  cache: SnapshotResolutionCache
+): Promise<string | undefined> {
+  if (isUnrewritableSpecifier(specifier)) return undefined;
+  const key = `${originalFile}\u0000${specifier}`;
+  const cached = kind === "esm" ? cache.esm.get(key) : cache.cjs.get(key);
+  if (cached !== undefined) return cached || undefined;
+  let resolved: string | undefined;
+  if (specifier.startsWith(".")) {
+    const candidate = resolve(dirname(originalFile), specifier);
+    if (isInsideRoot(sourceRoot, candidate)) {
+      (kind === "esm" ? cache.esm : cache.cjs).set(key, "");
+      return undefined;
+    }
+    try {
+      resolved = createRequire(originalFile).resolve(specifier);
+    } catch {
+      resolved = candidate;
+    }
+  } else if (kind === "cjs") {
+    try {
+      resolved = createRequire(originalFile).resolve(specifier);
+    } catch {
+      resolved = undefined;
+    }
+  } else {
+    resolved = await resolveOriginalEsmSpecifier(
+      specifier,
+      originalFile,
+      cache
+    );
+    if (!resolved) {
+      try {
+        resolved = createRequire(originalFile).resolve(specifier);
+      } catch {
+        resolved = undefined;
+      }
+    }
+  }
+  const rewritten = resolved
+    ? kind === "esm"
+      ? pathToFileURL(resolved).href
+      : resolved
+    : undefined;
+  (kind === "esm" ? cache.esm : cache.cjs).set(key, rewritten ?? "");
+  return rewritten;
+}
+
+async function collectSnapshotImportReplacements(
+  source: string,
+  originalFile: string,
+  sourceRoot: string,
+  cache: SnapshotResolutionCache
+): Promise<SnapshotImportReplacement[]> {
+  const tokens = tokenizeJs(source);
+  const replacements: SnapshotImportReplacement[] = [];
+  const seenStarts = new Set<number>();
+  const addReplacement = async (
+    token: JsToken | undefined,
+    kind: "esm" | "cjs"
+  ): Promise<void> => {
+    if (
+      !token ||
+      token.type !== "string" ||
+      !token.value ||
+      seenStarts.has(token.start) ||
+      token.value.includes("\n") ||
+      token.value.includes("\r")
+    ) {
+      return;
+    }
+    const rewritten = await rewriteSnapshotSpecifier(
+      token.value,
+      kind,
+      originalFile,
+      sourceRoot,
+      cache
+    );
+    if (rewritten && rewritten !== token.value) {
+      seenStarts.add(token.start);
+      replacements.push({
+        start: token.start,
+        end: token.end,
+        value: JSON.stringify(rewritten),
+      });
+    }
+  };
+  const isMemberAccess = (index: number): boolean => {
+    const previous = tokens[index - 1];
+    return previous?.type === "punct" && previous.value === ".";
+  };
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token.type !== "ident") continue;
+    if (token.value === "import" && !isMemberAccess(index)) {
+      const next = tokens[index + 1];
+      if (!next) continue;
+      if (next.type === "punct" && next.value === "(") {
+        await addReplacement(tokens[index + 2], "esm");
+        continue;
+      }
+      if (next.type === "punct" && next.value === ".") continue;
+      if (next.type === "string") {
+        await addReplacement(next, "esm");
+        continue;
+      }
+      const plausible =
+        next.type === "ident" ||
+        (next.type === "punct" &&
+          (next.value === "{" || next.value === "*"));
+      if (!plausible) continue;
+      for (let cursor = index + 2; cursor < tokens.length; cursor += 1) {
+        const current = tokens[cursor];
+        if (current.type === "punct" && current.value === ";") break;
+        if (
+          current.type === "ident" &&
+          (current.value === "import" || current.value === "export")
+        ) {
+          break;
+        }
+        if (current.type === "ident" && current.value === "from") {
+          await addReplacement(tokens[cursor + 1], "esm");
+          break;
+        }
+      }
+      continue;
+    }
+    if (token.value === "export" && !isMemberAccess(index)) {
+      let cursor = index + 1;
+      const first = tokens[cursor];
+      if (!first) continue;
+      if (first.type === "ident" && first.value === "type") {
+        const second = tokens[cursor + 1];
+        if (
+          !(
+            second?.type === "punct" &&
+            (second.value === "{" || second.value === "*")
+          )
+        ) {
+          continue;
+        }
+        cursor += 1;
+      }
+      const form = tokens[cursor];
+      if (
+        !(
+          form?.type === "punct" &&
+          (form.value === "*" || form.value === "{")
+        )
+      ) {
+        continue;
+      }
+      for (; cursor < tokens.length; cursor += 1) {
+        const current = tokens[cursor];
+        if (current.type === "punct" && current.value === ";") break;
+        if (current.type === "ident" && current.value === "export") break;
+        if (current.type === "ident" && current.value === "from") {
+          await addReplacement(tokens[cursor + 1], "esm");
+          break;
+        }
+      }
+      continue;
+    }
+    if (token.value === "require" && !isMemberAccess(index)) {
+      const next = tokens[index + 1];
+      if (!next) continue;
+      if (next.type === "punct" && next.value === "(") {
+        await addReplacement(tokens[index + 2], "cjs");
+      } else if (
+        next.type === "punct" &&
+        next.value === "." &&
+        tokens[index + 2]?.type === "ident" &&
+        tokens[index + 2]?.value === "resolve" &&
+        tokens[index + 3]?.type === "punct" &&
+        tokens[index + 3]?.value === "("
+      ) {
+        await addReplacement(tokens[index + 4], "cjs");
+      }
+    }
+  }
+  return replacements.sort((left, right) => right.start - left.start);
+}
+
+async function rewriteSnapshotPackageImports(
+  packageRoot: string,
+  sourceRoot: string
+): Promise<void> {
+  const cache: SnapshotResolutionCache = {
+    esm: new Map(),
+    cjs: new Map(),
+    packageJson: new Map(),
+  };
+  const visit = async (directory: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    entries.sort((left, right) => left.name.localeCompare(right.name));
+    for (const entry of entries) {
+      if (
+        entry.name === "node_modules" ||
+        entry.name === ".git" ||
+        entry.name.startsWith(".staging-") ||
+        entry.name.startsWith(".bak-")
+      ) {
+        continue;
+      }
+      const fullPath = join(directory, entry.name);
+      const info = await lstat(fullPath);
+      if (info.isSymbolicLink()) continue;
+      if (info.isDirectory()) {
+        await visit(fullPath);
+        continue;
+      }
+      if (!info.isFile() || !/\.(?:cjs|mjs|js)$/i.test(entry.name)) continue;
+      const originalFile = join(
+        sourceRoot,
+        relative(packageRoot, fullPath)
+      );
+      const source = await readFile(fullPath, "utf8");
+      const replacements = await collectSnapshotImportReplacements(
+        source,
+        originalFile,
+        sourceRoot,
+        cache
+      );
+      if (replacements.length === 0) continue;
+      let rewritten = source;
+      for (const replacement of replacements) {
+        rewritten =
+          rewritten.slice(0, replacement.start) +
+          replacement.value +
+          rewritten.slice(replacement.end);
+      }
+      if (rewritten !== source) {
+        await writeFile(fullPath, rewritten, { mode: 0o600 });
+      }
+    }
+  };
+  await visit(resolve(packageRoot));
+}
+
 function uniquePaths(values: ReadonlyArray<string>): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -227,6 +1370,13 @@ function uniquePaths(values: ReadonlyArray<string>): string[] {
     result.push(resolved);
   }
   return result;
+}
+
+function firstDefinedConfigMap(
+  primary: Record<string, Record<string, unknown>> | undefined,
+  alias: Record<string, Record<string, unknown>> | undefined
+): Record<string, Record<string, unknown>> | undefined {
+  return primary !== undefined ? primary : alias;
 }
 
 function redactRegistryUrl(value: string): string {
@@ -244,6 +1394,96 @@ function redactRegistryUrl(value: string): string {
 
 function redactCredentials(value: string): string {
   return value.replace(/\/\/[^/\s@]+@/g, "//***@");
+}
+
+function stripDiagnosticControl(text: string): string {
+  let cleaned = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code === 0x1b) {
+      const next = text[index + 1];
+      if (next === "[") {
+        let end = index + 2;
+        while (end < text.length) {
+          const terminator = text.charCodeAt(end);
+          if (terminator >= 0x40 && terminator <= 0x7e) break;
+          end += 1;
+        }
+        index = end;
+        continue;
+      }
+      if (next === "]") {
+        let end = index + 2;
+        while (end < text.length) {
+          if (text.charCodeAt(end) === 0x07) break;
+          if (
+            text.charCodeAt(end) === 0x1b &&
+            text[end + 1] === "\\"
+          ) {
+            end += 1;
+            break;
+          }
+          end += 1;
+        }
+        index = end;
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+    if (code === 0x09 || code === 0x0a || code === 0x0d) {
+      cleaned += " ";
+      continue;
+    }
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) continue;
+    cleaned += text[index];
+  }
+  return cleaned;
+}
+
+function redactDiagnosticText(text: string): string {
+  let current = text;
+  for (let pass = 0; pass < 8; pass += 1) {
+    let redacted: string;
+    try {
+      redacted = redactSecrets(current);
+    } catch {
+      return "";
+    }
+    if (redacted === current) return current;
+    current = stripDiagnosticControl(redacted);
+  }
+  return current;
+}
+
+/**
+ * @description Sanitizes free-form diagnostics before logging or status export
+ * @summary Redacts secret-shaped values with `redactSecrets`, normalizes tabs
+ * and newlines to spaces, strips ANSI CSI escapes and remaining ASCII/Unicode
+ * control characters, trims whitespace, and truncates the result to `maxChars`
+ * with an ellipsis. Returns `undefined` for nullish, empty, or fully stripped
+ * values; failures inside redaction degrade to an empty string.
+ * @param {unknown} value - Raw diagnostic text.
+ * @param {number} maxChars - Maximum retained character count including ellipsis.
+ * @return {string | undefined} Sanitized diagnostic, or `undefined` when empty.
+ * @function sanitizeDiagnostic
+ * @category Plugins
+ */
+function sanitizeDiagnostic(
+  value: unknown,
+  maxChars: number
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  let text = stripDiagnosticControl(String(value));
+  text = redactDiagnosticText(text).trim();
+  if (text.length > maxChars) {
+    text = `${text.slice(0, maxChars - 1)}\u2026`;
+  }
+  return text.length ? text : undefined;
+}
+
+function sanitizeStatusError(value: unknown): string | undefined {
+  return sanitizeDiagnostic(value, MAX_UNWIND_MESSAGE_CHARS);
 }
 
 function validateRegistryUrl(registry: string): string {
@@ -273,6 +1513,28 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   return Object.values(value as Record<string, unknown>).every(
     (entry) => typeof entry === "string"
   );
+}
+
+function isBooleanRecord(value: unknown): value is Record<string, boolean> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every(
+    (entry) => typeof entry === "boolean"
+  );
+}
+
+function newLoadedPlugin(plugin: InstalledPlugin): LoadedPlugin {
+  return {
+    plugin,
+    bundles: [],
+    contributions: [],
+    definitions: [],
+    llmProviders: [],
+    disposers: [],
+    enabled: false,
+    desired: false,
+    state: "inactive",
+    configHandlers: [],
+  };
 }
 
 function packageEntryModule(manifest: Record<string, any>): string | undefined {
@@ -335,8 +1597,18 @@ function requirePluginModule(
  * wins as the kill-switch; a discovered plugin that is not allowlisted stays
  * inactive until an explicit {@link enable} call. Enabling a plugin is full
  * process-level trust (see {@link PLUGIN_TRUST_MODEL}). Failures are wrapped in
- * {@link PluginLoadError}; disabling a plugin unwinds every effect it
- * registered in reverse order.
+ * {@link PluginLoadError}. Lifecycle operations (`activate`/`enable`,
+ * `disable`, `setEnabled`, `update`, `remove`, and discovery prune) are
+ * serialized per plugin; disabling, removing, updating, or pruning unwinds
+ * every effect in reverse order, awaiting each sync or async disposer with a
+ * per-disposer timeout (`PluginLoaderConfig.effectDisposeTimeoutMs`, default
+ * 30000ms; `0`/`Infinity` waits indefinitely) and marking the plugin
+ * non-routable through {@link isEnabled} while a disable transition is in
+ * flight. Disposer timeouts and failures are logged once and surfaced through
+ * {@link PluginStatus.unwindErrors} without skipping the remaining effects;
+ * labels, groups, and unwind messages are secret-redacted, control/ANSI
+ * stripped, and truncated before reporting, and labelled/grouped active
+ * effects are summarized in {@link PluginStatus.effects}.
  * @class PluginLoaderService
  * @category Plugins
  * @example
@@ -354,21 +1626,505 @@ export class PluginLoaderService extends Service {
   private config: PluginLoaderConfig = {};
   private readonly loader = new ObjectLoader({ family: "generic" });
   private readonly installed = new Map<string, LoadedPlugin>();
-  private readonly moduleCacheFiles = new Map<
-    string,
-    { key: string; path: string }
-  >();
+  private readonly moduleSnapshots = new Map<string, ModuleSnapshot>();
   private readonly installSources = new Map<string, string>();
+  private readonly uninstalledNames = new Set<string>();
   private contributions = new ContributionRegistry();
   private readonly commandHandlers = new CommandRegistry();
   private contextFactory?: BundleContextFactory;
   private initialized = false;
   private resolvedLoadingMode: PluginLoadingMode = "npm";
+  private readonly lifecycleLocks = new Map<string, Promise<void>>();
+  private registry?: HarnessRegistry;
+  private unsubscribeServiceChanges?: () => void;
+  private reconciling?: Promise<void>;
+  private reconcileRequested = false;
+  private readonly replacedServices = new Map<string, string | undefined>();
+  private readonly configOverrides = new Map<string, Record<string, unknown>>();
+  private restartRequirement?: { requiresRestart: boolean; restartReason?: string };
 
   constructor() {
     super();
   }
 
+  /**
+   * @description Serializes lifecycle operations for one plugin
+   * @summary Chains `operation` behind any in-flight operation registered for
+   * the same plugin name and releases the queue on completion. Nested calls
+   * from within the same async context re-enter without deadlocking, so
+   * `setEnabled`, `remove`, and `update` can call `enable`/`disable` while
+   * holding the lock. All waiters observe the same per-plugin ordering.
+   * @param {string} name - Plugin package name whose lifecycle is locked.
+   * @param {function(): Promise<T>} operation - Lifecycle work to run under the lock.
+   * @return {Promise<T>} Result of `operation`.
+   */
+  private async withLifecycleLock<T>(
+    name: string,
+    operation: (handle: LifecycleLockHandle) => Promise<T>,
+    handle?: LifecycleLockHandle
+  ): Promise<T> {
+    if (handle?.held.has(name)) return operation(handle);
+    const previous = this.lifecycleLocks.get(name) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.lifecycleLocks.set(name, tail);
+    await previous;
+    const owned = handle ?? { held: new Set<string>() };
+    owned.held.add(name);
+    try {
+      return await operation(owned);
+    } finally {
+      owned.held.delete(name);
+      release();
+      if (this.lifecycleLocks.get(name) === tail) {
+        this.lifecycleLocks.delete(name);
+      }
+    }
+  }
+
+  private harnessVersion(): string {
+    return resolveHarnessVersion(this.config.harnessVersion);
+  }
+
+  private validationReason(plugin: InstalledPlugin): string | undefined {
+    if (plugin.compatibility && !plugin.compatibility.ok) {
+      return plugin.compatibility.reason ?? "incompatible harness version";
+    }
+    return plugin.validationError;
+  }
+
+  private pluginValidationError(
+    plugin: InstalledPlugin
+  ): PluginLoadError | undefined {
+    const reason = this.validationReason(plugin);
+    if (!reason) return undefined;
+    return new PluginLoadError(`Plugin "${plugin.name}" ${reason}`);
+  }
+
+  private async clearUninstalled(
+    name: string,
+    log: { info: (message: string, meta?: any) => void }
+  ): Promise<void> {
+    if (!this.uninstalledNames.has(name)) return;
+    this.uninstalledNames.delete(name);
+    if (this.config.persistUninstalled) {
+      try {
+        await this.config.persistUninstalled(name, false);
+      } catch (error) {
+        throw asHarnessError(
+          error,
+          `Failed to persist reinstall for plugin "${name}"`,
+          "PluginManagementError"
+        );
+      }
+    }
+    log.info(`Cleared uninstalled state for plugin "${name}"`);
+  }
+
+  private isManagedPlugin(plugin: InstalledPlugin): boolean {
+    return (
+      plugin.loadingMode !== "source" &&
+      this.isManagedDirectory(plugin.directory)
+    );
+  }
+
+  private attachRegistry(registry: HarnessRegistry): void {
+    if (this.registry === registry) return;
+    this.unsubscribeServiceChanges?.();
+    this.registry = registry;
+    this.replacedServices.clear();
+    if (typeof registry.onServiceChange === "function") {
+      this.unsubscribeServiceChanges = registry.onServiceChange(
+        (event: ServiceChangeEvent) => {
+          if (!this.initialized) return;
+          if (event.type === "replaced" || event.type === "restored") {
+            this.replacedServices.set(
+              normalizeSeamServiceKey(event.key),
+              event.owner
+            );
+          }
+          this.requestReconcile().catch(() => undefined);
+        }
+      );
+    }
+  }
+
+  private registryHasService(key: string): boolean {
+    if (this.registry) {
+      if (typeof this.registry.hasService === "function") {
+        return this.registry.hasService(key);
+      }
+      if (typeof this.registry.serviceProviders === "function") {
+        if (this.registry.serviceProviders(key).length > 0) return true;
+      }
+      try {
+        this.registry.resolveService(key);
+        return true;
+      } catch {
+        // fall through to injectables
+      }
+    }
+    const injected = Injectables.get(key);
+    return injected !== undefined && injected !== null;
+  }
+
+  private injectedKeys(manifest: InstalledPlugin["manifest"]): string[] {
+    const raw = manifest.inject;
+    if (!raw) return [];
+    if (Array.isArray(raw)) {
+      return raw.filter(
+        (key): key is string => typeof key === "string" && key.length > 0
+      );
+    }
+    return Object.entries(raw)
+      .filter(([, required]) => required !== false)
+      .map(([key]) => key)
+      .filter((key) => typeof key === "string" && key.length > 0);
+  }
+
+  private providerEntry(depId: string): LoadedPlugin | undefined {
+    for (const candidate of this.installed.values()) {
+      if (
+        candidate.plugin.name === depId ||
+        candidate.plugin.manifest.id === depId
+      ) {
+        return candidate;
+      }
+    }
+    return undefined;
+  }
+
+  private assertPluginDependencies(entry: LoadedPlugin): PluginDependencyCheck {
+    const missing: string[] = [];
+    for (const [depId, range] of Object.entries(
+      entry.plugin.manifest.dependsOn ?? {}
+    )) {
+      if (!validRange(range)) {
+        throw new PluginLoadError(
+          `Plugin "${entry.plugin.name}" has an invalid dependsOn range "${range}" for "${depId}"`
+        );
+      }
+      const provider = [...this.installed.values()].find(
+        (candidate) =>
+          candidate.enabled &&
+          (candidate.plugin.name === depId ||
+            candidate.plugin.manifest.id === depId)
+      );
+      if (!provider) {
+        missing.push(depId);
+        continue;
+      }
+      if (!satisfies(provider.plugin.version, range)) {
+        missing.push(
+          `${depId}@${range} (installed ${provider.plugin.version})`
+        );
+      }
+    }
+    return { missing };
+  }
+
+  private assertServiceDependencies(entry: LoadedPlugin): string[] {
+    return this.injectedKeys(entry.plugin.manifest).filter(
+      (key) => !this.registryHasService(key)
+    );
+  }
+
+  private assertNoDependencyCycle(entry: LoadedPlugin): void {
+    const state = new Map<string, "visiting" | "visited">();
+    const stack: string[] = [];
+    const visit = (candidate: LoadedPlugin): void => {
+      const name = candidate.plugin.name;
+      const current = state.get(name);
+      if (current === "visited") return;
+      if (current === "visiting") {
+        const start = stack.indexOf(name);
+        const path = [
+          ...(start >= 0 ? stack.slice(start) : stack),
+          name,
+        ];
+        const failure = new PluginLoadError(
+          `Plugin dependency cycle: ${path.join(" -> ")}`
+        );
+        (failure as unknown as { cycle?: string[] }).cycle = path;
+        throw failure;
+      }
+      state.set(name, "visiting");
+      stack.push(name);
+      for (const dep of Object.keys(candidate.plugin.manifest.dependsOn ?? {})) {
+        const provider = this.providerEntry(dep);
+        if (provider) visit(provider);
+      }
+      stack.pop();
+      state.set(name, "visited");
+    };
+    visit(entry);
+  }
+
+  private orderForActivation(names: string[]): string[] {
+    const byKey = new Map<string, LoadedPlugin>();
+    for (const name of names) {
+      const entry = this.installed.get(name);
+      if (!entry) continue;
+      byKey.set(entry.plugin.name, entry);
+      if (entry.plugin.manifest.id) byKey.set(entry.plugin.manifest.id, entry);
+    }
+    const states = new Map<string, "visiting" | "visited">();
+    const order: string[] = [];
+    const visit = (key: string, stack: string[]): void => {
+      const entry = byKey.get(key);
+      if (!entry) return;
+      const canonical = entry.plugin.name;
+      const state = states.get(canonical);
+      if (state === "visited") return;
+      if (state === "visiting") {
+        const start = stack.indexOf(canonical);
+        const path = [
+          ...(start >= 0 ? stack.slice(start) : stack),
+          canonical,
+        ];
+        const failure = new PluginLoadError(
+          `Plugin dependency cycle: ${path.join(" -> ")}`
+        );
+        (failure as unknown as { cycle?: string[] }).cycle = path;
+        throw failure;
+      }
+      states.set(canonical, "visiting");
+      for (const dep of Object.keys(entry.plugin.manifest.dependsOn ?? {})) {
+        visit(dep, [...stack, canonical]);
+      }
+      states.set(canonical, "visited");
+      order.push(canonical);
+    };
+    for (const name of names) {
+      const entry = this.installed.get(name);
+      visit(entry ? entry.plugin.name : name, []);
+    }
+    return order;
+  }
+
+  private dependentStopOrder(target: LoadedPlugin): LoadedPlugin[] {
+    const entries = [...this.installed.values()];
+    const targetOwners = new Set<string>(
+      [target.plugin.name, target.plugin.manifest.id ?? target.plugin.name]
+    );
+    const reverse = new Map<string, Set<string>>();
+    const addEdge = (providerName: string, dependentName: string): void => {
+      if (providerName === dependentName) return;
+      const set = reverse.get(providerName) ?? new Set<string>();
+      set.add(dependentName);
+      reverse.set(providerName, set);
+    };
+    for (const entry of entries) {
+      for (const dep of Object.keys(entry.plugin.manifest.dependsOn ?? {})) {
+        const provider = this.providerEntry(dep);
+        if (provider) addEdge(provider.plugin.name, entry.plugin.name);
+      }
+      for (const key of this.injectedKeys(entry.plugin.manifest)) {
+        if (!this.registry || typeof this.registry.serviceProviders !== "function") {
+          continue;
+        }
+        const records = this.registry.serviceProviders(key);
+        if (!records.length) continue;
+        const ownedByTarget = records.some((record) =>
+          targetOwners.has(record.owner)
+        );
+        const ownedByOther = records.some(
+          (record) => !targetOwners.has(record.owner)
+        );
+        if (!ownedByTarget || ownedByOther) continue;
+        for (const record of records) {
+          const provider = entries.find(
+            (candidate) =>
+              (candidate.plugin.manifest.id ?? candidate.plugin.name) ===
+                record.owner || candidate.plugin.name === record.owner
+          );
+          if (provider) addEdge(provider.plugin.name, entry.plugin.name);
+        }
+      }
+    }
+    const result: LoadedPlugin[] = [];
+    const visited = new Set<string>();
+    const visit = (name: string): void => {
+      if (visited.has(name)) return;
+      visited.add(name);
+      for (const dependent of reverse.get(name) ?? []) visit(dependent);
+      const entry = this.installed.get(name);
+      if (entry && entry !== target) result.push(entry);
+    };
+    visit(target.plugin.name);
+    return result;
+  }
+
+  private hasTransitionInFlight(): boolean {
+    for (const entry of this.installed.values()) {
+      if (entry.transition) return true;
+    }
+    return false;
+  }
+
+  private requestReconcile(): Promise<void> {
+    if (!this.initialized) return Promise.resolve();
+    this.reconcileRequested = true;
+    if (!this.reconciling && this.hasTransitionInFlight()) {
+      return Promise.resolve();
+    }
+    if (!this.reconciling) {
+      this.reconciling = (async () => {
+        try {
+          while (this.reconcileRequested) {
+            this.reconcileRequested = false;
+            await this.reconcileOnce();
+          }
+        } finally {
+          this.reconciling = undefined;
+        }
+      })();
+    }
+    return this.reconciling;
+  }
+
+  private async reconcileOnce(): Promise<void> {
+    const { log } = (await this.logCtx([], "reconcileServices", true)).for(
+      this.reconcileOnce
+    );
+    const replacedServices = new Map(this.replacedServices);
+    this.replacedServices.clear();
+    let order: LoadedPlugin[];
+    try {
+      const names = [...this.installed.values()]
+        .filter((entry) => entry.desired || entry.enabled)
+        .map((entry) => entry.plugin.name);
+      const ordered = this.orderForActivation(names);
+      order = ordered
+        .map((name) => this.installed.get(name))
+        .filter((entry): entry is LoadedPlugin => !!entry);
+    } catch {
+      order = [...this.installed.values()].filter(
+        (entry) => entry.desired || entry.enabled
+      );
+    }
+    for (const entry of [...order].reverse()) {
+      const current = this.installed.get(entry.plugin.name);
+      if (!current || !current.enabled) continue;
+      const deps = this.assertPluginDependencies(current).missing;
+      const services = this.assertServiceDependencies(current);
+      const identity = current.plugin.manifest.id ?? current.plugin.name;
+      const seamChanged = this.injectedKeys(current.plugin.manifest).some(
+        (key) => {
+          const canonical = normalizeSeamServiceKey(key);
+          if (!replacedServices.has(canonical)) return false;
+          const owner = replacedServices.get(canonical);
+          return !owner || owner !== identity;
+        }
+      );
+      if (!deps.length && !services.length && !seamChanged) continue;
+      await this.stopDependentRuntime(current, log);
+      current.missingDependencies = deps.length ? deps : undefined;
+      current.missingServices = services.length ? services : undefined;
+    }
+    const pending = [...this.installed.values()].filter(
+      (entry) =>
+        entry.desired &&
+        !entry.enabled &&
+        entry.state === "pending" &&
+        !this.isPermanentlyDisabled(entry.plugin.name)
+    );
+    for (const entry of pending) {
+      const deps = this.assertPluginDependencies(entry).missing;
+      const services = this.assertServiceDependencies(entry);
+      entry.missingDependencies = deps.length ? deps : undefined;
+      entry.missingServices = services.length ? services : undefined;
+    }
+    let activationOrder: string[];
+    try {
+      activationOrder = this.orderForActivation(
+        pending
+          .filter((entry) => {
+            const deps = this.assertPluginDependencies(entry).missing;
+            const services = this.assertServiceDependencies(entry);
+            return deps.length === 0 && services.length === 0;
+          })
+          .map((entry) => entry.plugin.name)
+      );
+    } catch (error) {
+      log.error(
+        "Failed to order pending plugin activation",
+        asHarnessError(
+          error,
+          "Failed to order pending plugin activation",
+          "PluginLoadError"
+        )
+      );
+      return;
+    }
+    for (const name of activationOrder) {
+      const entry = this.installed.get(name);
+      if (
+        !entry ||
+        !entry.desired ||
+        entry.enabled ||
+        entry.state !== "pending" ||
+        this.isPermanentlyDisabled(name)
+      ) {
+        continue;
+      }
+      try {
+        await this.activateInternal(name, "boot");
+      } catch (error) {
+        log.error(
+          `Failed to activate pending plugin "${name}"`,
+          asHarnessError(
+            error,
+            `Failed to activate pending plugin "${name}"`,
+            "PluginLoadError"
+          )
+        );
+      }
+    }
+  }
+
+  private isPermanentlyDisabled(name: string): boolean {
+    return (this.config.disabled ?? []).includes(name);
+  }
+
+  private async stopDependentRuntime(
+    entry: LoadedPlugin,
+    log: {
+      error: (message: string, error: unknown) => void;
+      info: (message: string, meta?: any) => void;
+    },
+    handle?: LifecycleLockHandle
+  ): Promise<void> {
+    await this.withLifecycleLock(
+      entry.plugin.name,
+      async () => {
+      const current = this.installed.get(entry.plugin.name);
+      if (!current || !current.enabled) return;
+      current.transition = "disabling";
+      current.unwindErrors = undefined;
+      try {
+        await this.unwind(current, log);
+      } finally {
+        current.enabled = false;
+        current.transition = undefined;
+        current.state = "pending";
+        current.desired = true;
+      }
+      },
+      handle
+    );
+  }
+
+  /**
+   * @description Server-plane contribution catalog owned by the loader
+   * @summary Serves the revisioned client contribution catalog and is shared
+   * with plugin contexts so contributed panels/pages/themes/locales register
+   * reversibly.
+   * @return {ContributionRegistry} the live contribution registry.
+   */
   get contributionRegistry(): ContributionRegistry {
     return this.contributions;
   }
@@ -395,9 +2151,13 @@ export class PluginLoaderService extends Service {
   initialize(
     config: PluginLoaderConfig,
     factory: BundleContextFactory,
+    registry?: HarnessRegistry,
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
+    if (registry !== undefined) {
+      this.attachRegistry(registry);
+    }
     this.config = {
       ...this.config,
       ...config,
@@ -405,7 +2165,33 @@ export class PluginLoaderService extends Service {
       ...(config.disabled ? { disabled: [...config.disabled] } : {}),
       ...(config.roots ? { roots: [...config.roots] } : {}),
       ...(config.registries ? { registries: [...config.registries] } : {}),
+      ...(config.uninstalled
+        ? { uninstalled: [...config.uninstalled] }
+        : {}),
     };
+    this.uninstalledNames.clear();
+    for (const name of config.uninstalled ?? []) {
+      if (typeof name === "string" && name.trim().length) {
+        this.uninstalledNames.add(name.trim());
+      }
+    }
+    const initialConfig = firstDefinedConfigMap(
+      config.config,
+      config.pluginConfig
+    );
+    if (initialConfig !== undefined) {
+      this.configOverrides.clear();
+      if (!isPlainConfigObject(initialConfig)) {
+        throw new PluginLoadError("Plugin loader config must be an object map", {
+          code: 400,
+        });
+      }
+      for (const [name, value] of Object.entries(initialConfig)) {
+        const key = typeof name === "string" ? name.trim() : "";
+        if (!key) continue;
+        this.configOverrides.set(key, clonePluginConfig(value, `config.${key}`));
+      }
+    }
     if (config.contributions) this.contributions = config.contributions;
     this.contextFactory = factory;
     this.resolvedLoadingMode = this.resolveLoadingMode();
@@ -416,6 +2202,8 @@ export class PluginLoaderService extends Service {
       npmRoots: this.roots(),
       enabled: this.config.enabled ?? [],
       disabled: this.config.disabled ?? [],
+      uninstalled: [...this.uninstalledNames],
+      harnessVersion: this.harnessVersion(),
       trustModel: PLUGIN_TRUST_MODEL,
     });
   }
@@ -423,8 +2211,8 @@ export class PluginLoaderService extends Service {
   /**
    * @description Resolved plugin loading mode
    * @summary `source` when plugins load from compiled package folders in
-   * place, `npm` when they load from npm-installed modules. Creator mode is
-   * only available in `source` mode.
+   * place, `npm` when they load from npm-installed modules. Creator skills and
+   * the creator console are independent of the loading mode.
    * @return {PluginLoadingMode} the resolved loading mode.
    * @method
    */
@@ -437,7 +2225,11 @@ export class PluginLoaderService extends Service {
    * @summary Re-scans every configured root and refreshes the cached plugin
    * record only while the plugin is disabled. If an enabled plugin's resolved
    * directory moved, discovery records the failure on the entry and keeps the
-   * active instance instead of silently re-pointing it mid-flight.
+   * active instance instead of silently re-pointing it mid-flight. Stale
+   * entries whose directory disappeared are pruned under the per-plugin
+   * lifecycle lock: an enabled stale plugin is first unwound with awaited,
+   * timeout-bounded disposers under a `disabling` transition (making
+   * {@link isEnabled} false) before its record is removed.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<InstalledPlugin[]>} the discovered plugins.
    * @method
@@ -451,6 +2243,10 @@ export class PluginLoaderService extends Service {
     );
     const found = new Map<string, InstalledPlugin>();
     const consider = (plugin: InstalledPlugin): void => {
+      if (this.uninstalledNames.has(plugin.name)) {
+        log.debug(`Skipping uninstalled plugin "${plugin.name}"`);
+        return;
+      }
       if (found.has(plugin.name)) {
         log.debug(
           `Ignoring duplicate plugin "${plugin.name}" at ${plugin.directory}`
@@ -478,30 +2274,72 @@ export class PluginLoaderService extends Service {
     }
     for (const plugin of found.values()) {
       const entry = this.installed.get(plugin.name);
-      if (!entry || entry.plugin.directory === plugin.directory) continue;
+      if (!entry) continue;
+      const sameDirectory = entry.plugin.directory === plugin.directory;
       if (entry.enabled) {
+        if (sameDirectory) continue;
         const message =
           `Plugin "${plugin.name}" moved from "${entry.plugin.directory}" to ` +
           `"${plugin.directory}" while enabled; refusing to re-point the active instance`;
-        entry.error = message;
+        entry.error = sanitizeStatusError(message);
         log.warn(message);
         continue;
       }
+      const changed =
+        !sameDirectory ||
+        entry.plugin.version !== plugin.version ||
+        JSON.stringify(entry.plugin.manifest) !== JSON.stringify(plugin.manifest) ||
+        JSON.stringify(entry.plugin.compatibility) !==
+          JSON.stringify(plugin.compatibility) ||
+        entry.plugin.validationError !== plugin.validationError;
       entry.plugin = plugin;
+      const validation = this.pluginValidationError(plugin);
+      if (validation) {
+        entry.error = sanitizeStatusError(validation.message);
+        entry.state = "failed";
+      }
+      if (!changed) continue;
       entry.bundles = [];
       entry.contributions = [];
       entry.definitions = [];
       entry.llmProviders = [];
+      entry.missingDependencies = undefined;
+      entry.missingServices = undefined;
+      entry.state = validation
+        ? "failed"
+        : entry.desired
+          ? "pending"
+          : "inactive";
     }
     for (const [name, entry] of [...this.installed]) {
       if (found.has(name)) continue;
       if (await this.pathExists(entry.plugin.directory)) continue;
-      if (entry.enabled) this.unwind(entry, log);
-      this.installed.delete(name);
-      this.moduleCacheFiles.delete(entry.plugin.directory);
-      log.info(`Pruned stale plugin "${name}"`, {
-        directory: entry.plugin.directory,
+      await this.withLifecycleLock(name, async () => {
+        const current = this.installed.get(name);
+        if (!current) return;
+        if (await this.pathExists(current.plugin.directory)) return;
+        if (current.enabled) {
+          current.transition = "disabling";
+          try {
+            await this.unwind(current, log);
+          } finally {
+            current.enabled = false;
+            current.transition = undefined;
+            current.state = "inactive";
+            current.desired = false;
+          }
+        }
+        this.installed.delete(name);
+        await this.removeModuleSnapshots(name, log);
+        log.info(`Pruned stale plugin "${name}"`, {
+          directory: current.plugin.directory,
+        });
       });
+    }
+    for (const plugin of found.values()) {
+      if (!this.installed.has(plugin.name)) {
+        this.installed.set(plugin.name, newLoadedPlugin(plugin));
+      }
     }
     log.info(`Discovered ${found.size} harness plugin(s)`);
     return [...found.values()];
@@ -527,19 +2365,14 @@ export class PluginLoaderService extends Service {
     const plugins = await this.discover(...args);
     const enabled = new Set(this.config.enabled ?? []);
     const disabled = new Set(this.config.disabled ?? []);
+    const requested: string[] = [];
     for (const plugin of plugins) {
       if (!this.installed.has(plugin.name)) {
-        this.installed.set(plugin.name, {
-          plugin,
-          bundles: [],
-          contributions: [],
-          definitions: [],
-          llmProviders: [],
-          disposers: [],
-          enabled: false,
-        });
+        this.installed.set(plugin.name, newLoadedPlugin(plugin));
       }
+      const entry = this.installed.get(plugin.name)!;
       if (disabled.has(plugin.name)) {
+        entry.desired = false;
         log.info(`Plugin "${plugin.name}" is disabled by configuration`);
         continue;
       }
@@ -555,177 +2388,416 @@ export class PluginLoaderService extends Service {
         );
         continue;
       }
-      if (this.isCreatorPlugin(plugin) && !this.creatorModeAvailable()) {
-        // Never fail boot: npm-module mode simply has no creator mode.
-        log.info(
-          `Creator mode is unavailable in ${this.resolvedLoadingMode} loading mode; skipping plugin "${plugin.name}"`
-        );
-        continue;
+      entry.desired = true;
+      requested.push(plugin.name);
+    }
+    let order: string[];
+    try {
+      order = this.orderForActivation(requested);
+    } catch (error) {
+      const failure = asHarnessError(
+        error,
+        "Failed to order plugin activation",
+        "PluginLoadError"
+      );
+      const cycle = (error as { cycle?: string[] } | undefined)?.cycle;
+      for (const name of cycle ?? []) {
+        const entry = this.providerEntry(name);
+        if (!entry) continue;
+        entry.error = sanitizeStatusError(failure.message);
+        entry.state = "failed";
+        entry.desired = false;
       }
+      throw failure;
+    }
+    for (const name of order) {
       try {
-        await this.activate(plugin.name, ...args);
+        await this.activateInternal(name, "boot", ...args);
       } catch (error) {
         const failure = asHarnessError(
           error,
-          `Failed to activate plugin "${plugin.name}"`,
+          `Failed to activate plugin "${name}"`,
           "PluginLoadError"
         );
-        const entry = this.installed.get(plugin.name);
-        if (entry) entry.error = failure.message;
-        log.error(`Failed to activate plugin "${plugin.name}"`, failure);
+        const entry = this.installed.get(name);
+        if (entry) {
+          entry.error = sanitizeStatusError(failure.message);
+          entry.state = "failed";
+          entry.desired = false;
+        }
+        log.error(`Failed to activate plugin "${name}"`, failure);
       }
     }
+    await this.requestReconcile();
     return this.status(...args);
   }
 
   /**
-   * @description Activate one installed plugin
-   * @param {string} name - the plugin package name.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<PluginStatus>} the updated status.
+   * @description Explicitly activates an installed plugin
+   * @summary Runs activation under the per-plugin lifecycle lock, negotiates
+   * allowlist-independent explicit activation, reconciles dependents, and
+   * returns the resulting status.
+   * @param {string} name - plugin package name or manifest id.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginStatus>} the plugin status after activation.
    * @method
-   * @memberOf PluginLoaderService
    */
   async activate(
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
+    return this.activateWithHandle(name, undefined, args);
+  }
+
+  private async activateWithHandle(
+    name: string,
+    handle: LifecycleLockHandle | undefined,
+    args: MaybeContextualArg<any>[]
+  ): Promise<PluginStatus> {
+    const status = await this.activateInternalWithHandle(
+      name,
+      "explicit",
+      handle,
+      args
+    );
+    await this.requestReconcile();
+    const current = this.installed.get(name);
+    return current ? this.toStatus(current) : status;
+  }
+
+  private async activateInternal(
+    name: string,
+    mode: "explicit" | "boot",
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    return this.activateInternalWithHandle(name, mode, undefined, args);
+  }
+
+  private async activateInternalWithHandle(
+    name: string,
+    mode: "explicit" | "boot",
+    handle: LifecycleLockHandle | undefined,
+    args: MaybeContextualArg<any>[]
+  ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "activate", true)).for(
       this.activate
     );
     this.assertInitialized();
-    const entry = await this.entry(name, ...args);
-    if (entry.enabled) return this.toStatus(entry);
-    if (this.isCreatorPlugin(entry.plugin) && !this.creatorModeAvailable()) {
-      throw new PluginLoadError(
-        `Creator mode is only available when plugins load from compiled source ` +
-          `(loading mode "${this.resolvedLoadingMode}"); enable it in source mode or install the harness from source`
-      );
-    }
-    const factory = this.contextFactory;
-    if (!factory) {
-      throw new PluginLoadError(
-        "The plugin loader has no bundle context factory"
-      );
-    }
-    if (
-      entry.bundles.length === 0 &&
-      entry.contributions.length === 0 &&
-      entry.definitions.length === 0 &&
-      entry.llmProviders.length === 0
-    ) {
-      const resolved = await this.resolveModules(entry.plugin, log);
-      entry.bundles = resolved.bundles;
-      entry.contributions = resolved.contributions;
-      entry.definitions = resolved.definitions;
-      entry.llmProviders = resolved.llmProviders;
-    }
-    const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
-    const pending: Array<() => void> = [];
-    const collect = (disposer: () => void) => {
-      pending.push(disposer);
-      entry.disposers.push(disposer);
-    };
-    const fullContext = createPluginContext(
-      { ...factory(entry.plugin), effect: collect },
-      this.contributions,
-      pluginId,
-      this.commandHandlers
-    );
-    const capabilities = capabilitiesForManifest(entry.plugin.manifest);
-    const context = capabilities
-      ? restrictBundleContext(fullContext, capabilities)
-      : fullContext;
-    const allowsPanels = !capabilities || capabilities.has("panels");
-    try {
-      if (allowsPanels) {
-        for (const contribution of entry.contributions) {
-          collect(this.contributions.register(contribution, { pluginId }));
+    return this.withLifecycleLock(name, async () => {
+      const entry = await this.entry(name, ...args);
+      if (entry.enabled) return this.toStatus(entry);
+      const factory = this.contextFactory;
+      if (!factory) {
+        throw new PluginLoadError(
+          "The plugin loader has no bundle context factory"
+        );
+      }
+      const incompatibility = this.pluginValidationError(entry.plugin);
+      if (incompatibility) {
+        entry.error = sanitizeStatusError(incompatibility.message);
+        entry.state = "failed";
+        entry.desired = false;
+        throw incompatibility;
+      }
+      try {
+        this.assertNoDependencyCycle(entry);
+      } catch (error) {
+        const failure = asHarnessError(
+          error,
+          `Failed to resolve plugin dependencies for "${name}"`,
+          "PluginLoadError"
+        );
+        entry.error = sanitizeStatusError(failure.message);
+        entry.state = "failed";
+        entry.desired = false;
+        throw failure;
+      }
+      let pluginCheck: PluginDependencyCheck;
+      try {
+        pluginCheck = this.assertPluginDependencies(entry);
+      } catch (error) {
+        const failure = asHarnessError(
+          error,
+          `Failed to resolve plugin dependencies for "${name}"`,
+          "PluginLoadError"
+        );
+        entry.error = sanitizeStatusError(failure.message);
+        entry.state = "failed";
+        entry.desired = false;
+        throw failure;
+      }
+      if (pluginCheck.missing.length) {
+        const message = `Plugin "${name}" has unmet plugin dependencies: ${pluginCheck.missing.join(", ")}`;
+        if (mode === "explicit") {
+          entry.error = sanitizeStatusError(message);
+          entry.state = "failed";
+          entry.desired = false;
+          entry.missingDependencies = pluginCheck.missing;
+          entry.missingServices = this.assertServiceDependencies(entry);
+          throw new PluginLoadError(message);
         }
+        entry.desired = true;
+        entry.state = "pending";
+        entry.missingDependencies = pluginCheck.missing;
+        entry.missingServices = this.assertServiceDependencies(entry);
+        entry.error = undefined;
+        log.info(`Plugin "${name}" is pending plugin dependencies`, {
+          missingDependencies: pluginCheck.missing,
+        });
+        return this.toStatus(entry);
       }
-      for (const contribution of entry.llmProviders) {
-        collect(context.registerLlmProvider!(contribution));
+      const missingServices = this.assertServiceDependencies(entry);
+      if (missingServices.length) {
+        entry.desired = true;
+        entry.state = "pending";
+        entry.missingDependencies = undefined;
+        entry.missingServices = missingServices;
+        entry.error = undefined;
+        log.info(`Plugin "${name}" is pending service dependencies`, {
+          missingServices,
+        });
+        return this.toStatus(entry);
       }
-      for (const definition of entry.definitions) {
-        const result = await definition.setup(context);
-        if (typeof result === "function") collect(result);
+      const effectiveConfig = this.effectiveConfigForEntry(entry);
+      try {
+        this.assertConfigValid(entry, effectiveConfig);
+      } catch (error: unknown) {
+        const failure = asHarnessError(
+          error,
+          `Invalid config for plugin "${name}"`,
+          "PluginLoadError"
+        );
+        entry.error = sanitizeStatusError(failure.message);
+        entry.state = "failed";
+        entry.desired = false;
+        throw failure;
       }
-      for (const resolved of entry.bundles) {
-        await resolved.bundle.register(context);
-      }
-      pending.length = 0;
-      log.info(`Registered plugin "${name}"`, {
-        bundles: entry.bundles.map((resolved) => resolved.bundle.name),
-        contributions: entry.contributions.length,
-        definitions: entry.definitions.length,
-        llmProviders: entry.llmProviders.length,
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      const failure = asHarnessError(
-        error,
-        `Failed to register plugin "${name}"`,
-        "PluginLoadError"
-      );
-      const wrapped =
-        failure instanceof PluginLoadError
-          ? failure
-          : new PluginLoadError(
-              `Failed to register plugin "${name}": ${detail}`
+      entry.transition = "activating";
+      entry.unwindErrors = undefined;
+      entry.configHandlers = [];
+      let moduleSnapshot:
+        | { root: string; previousRoot?: string }
+        | undefined;
+      try {
+        if (
+          entry.bundles.length === 0 &&
+          entry.contributions.length === 0 &&
+          entry.definitions.length === 0 &&
+          entry.llmProviders.length === 0
+        ) {
+          const resolved = await this.resolveModules(entry.plugin, log);
+          entry.bundles = resolved.bundles;
+          entry.contributions = resolved.contributions;
+          entry.definitions = resolved.definitions;
+          entry.llmProviders = resolved.llmProviders;
+          if (resolved.snapshotRoot) {
+            moduleSnapshot = {
+              root: resolved.snapshotRoot,
+              previousRoot: resolved.previousSnapshotRoot,
+            };
+          }
+        }
+        const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
+        const pending: Array<EffectRecord> = [];
+        const collect = (
+          disposer: EffectDisposer,
+          options?: EffectOptions
+        ) => {
+          const record: EffectRecord = {
+            dispose: disposer,
+            ...(options?.label !== undefined
+              ? {
+                  label: sanitizeDiagnostic(
+                    options.label,
+                    MAX_EFFECT_LABEL_CHARS
+                  ),
+                }
+              : {}),
+            ...(options?.group !== undefined
+              ? {
+                  group: sanitizeDiagnostic(
+                    options.group,
+                    MAX_EFFECT_LABEL_CHARS
+                  ),
+                }
+              : {}),
+          };
+          pending.push(record);
+          entry.disposers.push(record);
+        };
+        const frozenConfig = freezePluginConfig(effectiveConfig);
+        const onConfigChange = (
+          handler: PluginConfigChangeHandler,
+          _options?: EffectOptions
+        ): (() => void) => {
+          if (typeof handler !== "function") {
+            throw new PluginLoadError(
+              `Plugin "${name}" onConfigChange requires a handler function`,
+              { code: 400 }
             );
-      entry.error = wrapped.message;
-      this.unwindPending(entry, pending, log);
-      this.unwind(entry, log);
-      throw wrapped;
-    }
-    entry.enabled = true;
-    entry.error = undefined;
-    log.info("Activated harness plugin", {
-      plugin: name,
-      version: entry.plugin.version,
-      directory: entry.plugin.directory,
-      bundles: entry.bundles.map((resolved) => resolved.bundle.name),
-      trustModel: PLUGIN_TRUST_MODEL,
-    });
-    return this.toStatus(entry);
+          }
+          entry.configHandlers.push(handler);
+          return () => {
+            const index = entry.configHandlers.indexOf(handler);
+            if (index >= 0) entry.configHandlers.splice(index, 1);
+          };
+        };
+        const fullContext = createPluginContext(
+          {
+            ...factory(entry.plugin),
+            effect: collect,
+            config: frozenConfig,
+            onConfigChange,
+          },
+          this.contributions,
+          pluginId,
+          this.commandHandlers
+        );
+        const capabilities = capabilitiesForManifest(entry.plugin.manifest);
+        const context = capabilities
+          ? restrictBundleContext(fullContext, capabilities)
+          : fullContext;
+        const allowsPanels = !capabilities || capabilities.has("panels");
+        try {
+          if (allowsPanels) {
+            for (const contribution of entry.contributions) {
+              collect(this.contributions.register(contribution, { pluginId }));
+            }
+          }
+          for (const contribution of entry.llmProviders) {
+            collect(context.registerLlmProvider!(contribution));
+          }
+          for (const definition of entry.definitions) {
+            const result = await definition.setup(context);
+            if (typeof result === "function") collect(result);
+          }
+          for (const resolved of entry.bundles) {
+            await resolved.bundle.register(context);
+          }
+          pending.length = 0;
+          log.info(`Registered plugin "${name}"`, {
+            bundles: entry.bundles.map((resolved) => resolved.bundle.name),
+            contributions: entry.contributions.length,
+            definitions: entry.definitions.length,
+            llmProviders: entry.llmProviders.length,
+          });
+        } catch (error) {
+          const detail = describeError(error);
+          const failure = asHarnessError(
+            error,
+            `Failed to register plugin "${name}"`,
+            "PluginLoadError"
+          );
+          const capabilityFailure =
+            error instanceof CoreSeamCapabilityError ? error : undefined;
+          const wrapped =
+            capabilityFailure ??
+            (failure instanceof PluginLoadError
+              ? failure
+              : new PluginLoadError(
+                  `Failed to register plugin "${name}": ${detail}`
+                ));
+          entry.error = sanitizeStatusError(wrapped.message);
+          entry.state = "failed";
+          entry.desired = false;
+          entry.missingDependencies = undefined;
+          entry.missingServices = undefined;
+          await this.unwindPending(entry, pending, log);
+          await this.unwind(entry, log);
+          throw wrapped;
+        }
+        entry.enabled = true;
+        entry.desired = true;
+        entry.state = "active";
+        entry.missingDependencies = undefined;
+        entry.missingServices = undefined;
+        entry.error = undefined;
+        if (moduleSnapshot) {
+          await this.pruneModuleSnapshots(
+            name,
+            moduleSnapshot.root,
+            moduleSnapshot.previousRoot,
+            log
+          );
+        }
+        log.info("Activated harness plugin", {
+          plugin: name,
+          version: entry.plugin.version,
+          directory: entry.plugin.directory,
+          bundles: entry.bundles.map((resolved) => resolved.bundle.name),
+          trustModel: PLUGIN_TRUST_MODEL,
+        });
+        return this.toStatus(entry);
+      } finally {
+        if (entry.transition === "activating") entry.transition = undefined;
+      }
+    }, handle);
   }
 
   /**
-   * @description Disable one plugin and unwind its effects
-   * @param {string} name - the plugin package name.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<PluginStatus>} the updated status.
+   * @description Disables an active plugin and unwinds its reversible effects
+   * @summary Stops enabled dependents first, enters the non-routable
+   * `disabling` transition, unwinds effects in reverse order with bounded
+   * timeouts, and returns the resulting status.
+   * @param {string} name - plugin package name or manifest id.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginStatus>} the plugin status after disable.
    * @method
-   * @memberOf PluginLoaderService
    */
   async disable(
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
+    return this.disableWithHandle(name, undefined, args);
+  }
+
+  private async disableWithHandle(
+    name: string,
+    handle: LifecycleLockHandle | undefined,
+    args: MaybeContextualArg<any>[]
+  ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "disable", true)).for(
       this.disable
     );
-    const entry = await this.entry(name, ...args);
-    this.unwind(entry, log);
-    entry.enabled = false;
-    log.info("Disabled harness plugin", {
-      plugin: name,
-      version: entry.plugin.version,
-      directory: entry.plugin.directory,
-      bundles: entry.bundles.length
-        ? entry.bundles.map((resolved) => resolved.bundle.name)
-        : [...entry.plugin.manifest.bundles],
-    });
-    return this.toStatus(entry);
+    const result = await this.withLifecycleLock(name, async (lock) => {
+      const entry = await this.entry(name, ...args);
+      const dependents = this.dependentStopOrder(entry);
+      for (const dependent of dependents) {
+        if (!dependent.enabled) continue;
+        await this.stopDependentRuntime(dependent, log, lock);
+      }
+      entry.unwindErrors = undefined;
+      entry.transition = "disabling";
+      entry.desired = false;
+      try {
+        await this.unwind(entry, log);
+      } finally {
+        entry.enabled = false;
+        entry.transition = undefined;
+        entry.state = "inactive";
+        entry.missingDependencies = undefined;
+        entry.missingServices = undefined;
+      }
+      log.info("Disabled harness plugin", {
+        plugin: name,
+        version: entry.plugin.version,
+        directory: entry.plugin.directory,
+        bundles: entry.bundles.length
+          ? entry.bundles.map((resolved) => resolved.bundle.name)
+          : [...entry.plugin.manifest.bundles],
+      });
+      return this.toStatus(entry);
+    }, handle);
+    await this.requestReconcile();
+    return result;
   }
 
   /**
-   * @description Enable one installed plugin
-   * @param {string} name - the plugin package name.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<PluginStatus>} the updated status.
+   * @description Enables an installed plugin (alias for {@link activate})
+   * @param {string} name - plugin package name or manifest id.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginStatus>} the plugin status after enable.
    * @method
-   * @memberOf PluginLoaderService
    */
   async enable(
     name: string,
@@ -754,11 +2826,15 @@ export class PluginLoaderService extends Service {
    * @description Live activation state of a managed plugin
    * @summary Reads the in-memory loader entry rather than re-scanning disk, so
    * an HTTP gate can decide synchronously whether a plugin's routes should
-   * answer. Returns `undefined` for names the loader does not manage, such as
-   * the built-in harness profile, which callers treat as "not gated".
+   * answer. Returns `false` while the entry is in an `activating` or
+   * `disabling` transition, keeping a plugin's routes and controllers
+   * non-routable throughout disable unwinding rather than only after it
+   * completes. Returns `undefined` for names the loader does not manage, such
+   * as the built-in harness profile, which callers treat as "not gated".
    * @param {string} name - the plugin package name.
-   * @return {boolean | undefined} `true` when active, `false` when installed but
-   * disabled, `undefined` when unmanaged.
+   * @return {boolean | undefined} `true` only when committed enabled with no
+   * transition in flight, `false` when installed but disabled or transitioning,
+   * `undefined` when unmanaged.
    * @method
    */
   isEnabled(name: string): boolean | undefined {
@@ -766,7 +2842,97 @@ export class PluginLoaderService extends Service {
     if (!plugin) return undefined;
     const entry = this.installed.get(plugin);
     if (!entry) return undefined;
-    return entry.enabled === true;
+    return entry.enabled === true && entry.transition === undefined;
+  }
+
+  /**
+   * @description Resolve the plugin that owns a filesystem path
+   * @summary Compares the resolved path against every installed plugin
+   * directory and returns the name of the deepest matching root, so nested
+   * plugins win over their parent roots. Used by the opt-in watcher to map
+   * file events to the plugin that must reload.
+   * @param {string} target - file or directory path to resolve.
+   * @return {string | undefined} owning plugin package name, or `undefined` when no installed plugin contains the path.
+   * @method
+   */
+  manifestFor(nameOrId: string): HarnessPluginManifest | undefined {
+    const key = typeof nameOrId === "string" ? nameOrId.trim() : "";
+    if (!key) return undefined;
+    for (const entry of this.installed.values()) {
+      if (
+        entry.plugin.name === key ||
+        entry.plugin.manifest.id === key
+      ) {
+        return {
+          ...entry.plugin.manifest,
+          bundles: [...entry.plugin.manifest.bundles],
+          ...(entry.plugin.manifest.capabilities
+            ? { capabilities: [...entry.plugin.manifest.capabilities] }
+            : {}),
+          ...(entry.plugin.manifest.dependsOn
+            ? { dependsOn: { ...entry.plugin.manifest.dependsOn } }
+            : {}),
+          ...(entry.plugin.manifest.inject !== undefined
+            ? {
+                inject: Array.isArray(entry.plugin.manifest.inject)
+                  ? [...entry.plugin.manifest.inject]
+                  : { ...entry.plugin.manifest.inject },
+              }
+            : {}),
+          ...(entry.plugin.manifest.config
+            ? { config: { ...entry.plugin.manifest.config } }
+            : {}),
+        };
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Resolves the installed plugin owning a filesystem path
+   * @summary Chooses the plugin with the longest matching install directory.
+   * @param {string} target - absolute or relative filesystem path.
+   * @return {string | undefined} the owning plugin name, when any.
+   * @method
+   */
+  pluginForPath(target: string): string | undefined {
+    if (!target) return undefined;
+    const resolved = resolve(target);
+    let best: { name: string; directory: string } | undefined;
+    for (const entry of this.installed.values()) {
+      const directory = resolve(entry.plugin.directory);
+      if (!this.isInside(directory, resolved)) continue;
+      if (!best || directory.length > best.directory.length) {
+        best = { name: entry.plugin.name, directory };
+      }
+    }
+    return best?.name;
+  }
+
+  /**
+   * @description Resolve the roots the opt-in plugin watcher should watch
+   * @summary Combines configured compiled-source roots, in-place plugin
+   * directories, and the install root, drops any root under `node_modules` or
+   * `upstream` (plus loader cache/backup trees), and removes roots nested
+   * inside another watched root so events are not delivered twice.
+   * @return {string[]} absolute watched root paths.
+   * @method
+   */
+  watchRoots(): string[] {
+    const candidates = uniquePaths([
+      ...this.sourceRoots(),
+      ...(this.config.pluginDirs ?? []),
+      this.installRoot(),
+    ]).filter((root) => !isIgnoredPluginWatchPath(root));
+    return candidates.filter(
+      (root, index) =>
+        !candidates.some(
+          (other, otherIndex) =>
+            otherIndex !== index &&
+            other.length < root.length &&
+            this.isInside(other, root)
+        )
+    );
   }
 
   /**
@@ -781,6 +2947,10 @@ export class PluginLoaderService extends Service {
     roots: string[];
     sourceRoots: string[];
     registries: string[];
+    uninstalled: string[];
+    config: Record<string, Record<string, unknown>>;
+    requiresRestart: boolean;
+    restartReason?: string;
   } {
     return {
       enabled: [...(this.config.enabled ?? [])],
@@ -792,17 +2962,202 @@ export class PluginLoaderService extends Service {
         ...uniquePaths(this.config.pluginDirs ?? []),
       ],
       registries: [...(this.config.registries ?? [])],
+      uninstalled: [...this.uninstalledNames],
+      config: Object.fromEntries(
+        [...this.configOverrides.entries()].map(([key, value]) => [
+          key,
+          clonePluginConfig(value),
+        ])
+      ),
+      requiresRestart: this.restartRequirement?.requiresRestart === true,
+      ...(this.restartRequirement?.restartReason
+        ? { restartReason: this.restartRequirement.restartReason }
+        : {}),
     };
   }
 
   /**
+   * @description Tests whether a plugin is installed by package name or manifest id
+   * @param {string} nameOrId - plugin package name or manifest id.
+   * @return {boolean} true when the plugin is discovered.
+   * @method
+   */
+  hasPlugin(nameOrId: string): boolean {
+    return this.findEntry(nameOrId) !== undefined;
+  }
+
+  /**
+   * @description Returns the stored configuration override for a plugin
+   * @param {string} nameOrId - plugin package name or manifest id.
+   * @return {Record<string, unknown> | undefined} cloned override, when present.
+   * @method
+   */
+  configOverride(nameOrId: string): Record<string, unknown> | undefined {
+    const entry = this.findEntry(nameOrId);
+    if (!entry) return undefined;
+    const override = this.overrideForEntry(entry);
+    return clonePluginConfig(override);
+  }
+
+  /**
+   * @description Returns the effective merged configuration for a plugin
+   * @param {string} nameOrId - plugin package name or manifest id.
+   * @return {Record<string, unknown> | undefined} effective config, when installed.
+   * @method
+   */
+  currentConfig(nameOrId: string): Record<string, unknown> | undefined {
+    const entry = this.findEntry(nameOrId);
+    if (!entry) return undefined;
+    return this.effectiveConfigForEntry(entry);
+  }
+
+  /**
+   * @description Reports whether a harness config change requires a restart
+   * @return {Object} restart state (`{ requiresRestart, restartReason }`).
+   * @method
+   */
+  restartStatus(): { requiresRestart: boolean; restartReason?: string } {
+    return {
+      requiresRestart: this.restartRequirement?.requiresRestart === true,
+      ...(this.restartRequirement?.restartReason
+        ? { restartReason: this.restartRequirement.restartReason }
+        : {}),
+    };
+  }
+
+  /**
+   * @description Marks plugins as requiring a restart with a sanitized reason
+   * @param {string} reason - human-readable reason for the restart requirement.
+   * @return {void}
+   * @method
+   */
+  markRestartRequired(reason: string): void {
+    const sanitized =
+      sanitizeDiagnostic(reason, MAX_UNWIND_MESSAGE_CHARS) ??
+      "A harness config change requires a restart";
+    this.restartRequirement = {
+      requiresRestart: true,
+      restartReason: sanitized,
+    };
+    for (const entry of this.installed.values()) {
+      entry.requiresRestart = true;
+      entry.restartReason = sanitized;
+    }
+  }
+
+  /**
+   * @description Clears the restart requirement from the loader and all plugins
+   * @return {void}
+   * @method
+   */
+  clearRestartRequired(): void {
+    this.restartRequirement = undefined;
+    for (const entry of this.installed.values()) {
+      entry.requiresRestart = undefined;
+      entry.restartReason = undefined;
+    }
+  }
+
+  private findEntry(nameOrId: string): LoadedPlugin | undefined {
+    const key = typeof nameOrId === "string" ? nameOrId.trim() : "";
+    if (!key) return undefined;
+    const direct = this.installed.get(key);
+    if (direct) return direct;
+    return [...this.installed.values()].find(
+      (entry) => entry.plugin.manifest.id === key
+    );
+  }
+
+  private overrideKeyForEntry(entry: LoadedPlugin): string | undefined {
+    const name = entry.plugin.name;
+    const id = entry.plugin.manifest.id;
+    if (this.configOverrides.has(name)) return name;
+    if (id && this.configOverrides.has(id)) return id;
+    return undefined;
+  }
+
+  private overrideForEntry(entry: LoadedPlugin): Record<string, unknown> {
+    const key = this.overrideKeyForEntry(entry);
+    if (!key) return {};
+    return clonePluginConfig(this.configOverrides.get(key) ?? {});
+  }
+
+  private setOverrideForEntry(
+    entry: LoadedPlugin,
+    config: Record<string, unknown>
+  ): void {
+    const existingKey = this.overrideKeyForEntry(entry);
+    const name = entry.plugin.name;
+    const id = entry.plugin.manifest.id;
+    if (existingKey && existingKey !== name) {
+      this.configOverrides.delete(existingKey);
+    }
+    if (id && id !== name && this.configOverrides.has(id)) {
+      this.configOverrides.delete(id);
+    }
+    this.configOverrides.set(name, clonePluginConfig(config));
+  }
+
+  private effectiveConfigForEntry(entry: LoadedPlugin): Record<string, unknown> {
+    const defaults = entry.plugin.manifest.config?.defaults
+      ? clonePluginConfig(entry.plugin.manifest.config.defaults)
+      : {};
+    const override = this.overrideForEntry(entry);
+    return mergePluginConfig(defaults, override);
+  }
+
+  private assertConfigValid(
+    entry: LoadedPlugin,
+    config: Record<string, unknown>
+  ): void {
+    const schema = entry.plugin.manifest.config?.schema;
+    const issues = validatePluginConfig(schema, config, "config");
+    if (issues.length) {
+      const message = `Invalid config for plugin "${entry.plugin.name}": ${issues.join("; ")}`;
+      throw new PluginLoadError(message, {
+        code: 400,
+        details: {
+          plugin: entry.plugin.name,
+          issues,
+        },
+      });
+    }
+  }
+
+  private async resolveEntry(
+    nameOrId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<LoadedPlugin> {
+    const key = typeof nameOrId === "string" ? nameOrId.trim() : "";
+    if (!key) {
+      throw new PluginLoadError("A plugin name is required", { code: 400 });
+    }
+    let entry = this.findEntry(key);
+    if (!entry) {
+      await this.discover(...args);
+      entry = this.findEntry(key);
+    }
+    if (!entry) {
+      throw new PluginLoadError(
+        `No installed harness plugin named "${key}"`,
+        { code: 404, details: { plugin: key } }
+      );
+    }
+    return entry;
+  }
+
+  /**
    * @description Set an operator-controlled enable state and persist it
-   * @summary Updates the in-memory allowlist and kill-switch, activates or
-   * unwinds the plugin, then calls the configured `persistEnabled` hook so the
-   * next boot honours the choice. Enabling removes the name from the
-   * kill-switch; disabling removes it from the allowlist. Internal shutdown,
-   * remove, and update paths keep using {@link disable} directly and therefore
-   * never persist.
+   * @summary Runs under the per-plugin lifecycle lock; nested {@link enable} /
+   * {@link disable} calls re-enter the lock without deadlocking. Updates the
+   * in-memory allowlist and kill-switch, activates or unwinds the plugin
+   * (awaited, timeout-bounded effect disposal), then calls the configured
+   * `persistEnabled` hook so the next boot honours the choice. Enabling removes
+   * the name from the kill-switch; disabling removes it from the allowlist.
+   * Activation, disable, or persistence failures restore the previous
+   * allowlist/kill-switch state before rethrowing. Internal shutdown, remove,
+   * and update paths keep using {@link disable} directly and therefore never
+   * persist.
    * @param {string} name - the plugin package name.
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -818,45 +3173,228 @@ export class PluginLoaderService extends Service {
     if (!plugin) {
       throw new PluginLoadError("A plugin name is required");
     }
-    const beforeEnabled = [...(this.config.enabled ?? [])];
-    const beforeDisabled = [...(this.config.disabled ?? [])];
-    if (enabled) {
-      this.config.disabled = beforeDisabled.filter((entry) => entry !== plugin);
-      this.config.enabled = [
-        ...beforeEnabled.filter((entry) => entry !== plugin),
-        plugin,
-      ];
-    } else {
-      this.config.enabled = beforeEnabled.filter((entry) => entry !== plugin);
-      this.config.disabled = [
-        ...beforeDisabled.filter((entry) => entry !== plugin),
-        plugin,
-      ];
-    }
-    let status: PluginStatus;
-    try {
-      status = enabled
-        ? await this.enable(plugin, ...args)
-        : await this.disable(plugin, ...args);
-    } catch (error) {
-      this.config.enabled = beforeEnabled;
-      this.config.disabled = beforeDisabled;
-      throw error;
-    }
-    if (this.config.persistEnabled) {
+    return this.withLifecycleLock(plugin, async (lock) => {
+      const beforeEnabled = [...(this.config.enabled ?? [])];
+      const beforeDisabled = [...(this.config.disabled ?? [])];
+      if (enabled) {
+        this.config.disabled = beforeDisabled.filter(
+          (entry) => entry !== plugin
+        );
+        this.config.enabled = [
+          ...beforeEnabled.filter((entry) => entry !== plugin),
+          plugin,
+        ];
+      } else {
+        this.config.enabled = beforeEnabled.filter((entry) => entry !== plugin);
+        this.config.disabled = [
+          ...beforeDisabled.filter((entry) => entry !== plugin),
+          plugin,
+        ];
+      }
+      let status: PluginStatus;
       try {
-        await this.config.persistEnabled(plugin, enabled);
+        status = enabled
+          ? await this.activateWithHandle(plugin, lock, args)
+          : await this.disableWithHandle(plugin, lock, args);
       } catch (error) {
         this.config.enabled = beforeEnabled;
         this.config.disabled = beforeDisabled;
-        throw asHarnessError(
-          error,
-          `Failed to persist the enabled state for plugin "${plugin}"`,
-          "PluginManagementError"
-        );
+        throw error;
       }
+      if (this.config.persistEnabled) {
+        try {
+          await this.config.persistEnabled(plugin, enabled);
+        } catch (error) {
+          this.config.enabled = beforeEnabled;
+          this.config.disabled = beforeDisabled;
+          throw asHarnessError(
+            error,
+            `Failed to persist the enabled state for plugin "${plugin}"`,
+            "PluginManagementError"
+          );
+        }
+      }
+      return status;
+    });
+  }
+
+  /**
+   * @description Updates a plugin's runtime configuration override
+   * @summary Clones and validates the patch against the manifest schema, merges
+   * or replaces the override, persists it, and notifies config-change handlers.
+   * @param {string} name - plugin package name or manifest id.
+   * @param {Record<string, unknown>} patchOrConfig - configuration values to apply.
+   * @param {PluginConfigUpdateOptions} [options] - merge/replace/persist controls.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginStatus>} the plugin status after the update.
+   * @method
+   */
+  async updateConfig(
+    name: string,
+    patchOrConfig: Record<string, unknown>,
+    options: PluginConfigUpdateOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginStatus> {
+    const { log } = (await this.logCtx(args, "updateConfig", true)).for(
+      this.updateConfig
+    );
+    this.assertInitialized();
+    const key = typeof name === "string" ? name.trim() : "";
+    if (!key) {
+      throw new PluginLoadError("A plugin name is required", { code: 400 });
     }
-    return status;
+    const resolved = await this.resolveEntry(key, ...args);
+    const canonical = resolved.plugin.name;
+    return this.withLifecycleLock(canonical, async (lock) => {
+      const entry = this.installed.get(canonical) ?? resolved;
+      const patch = clonePluginConfig(patchOrConfig, `config for plugin "${canonical}"`);
+      const defaults = entry.plugin.manifest.config?.defaults
+        ? clonePluginConfig(entry.plugin.manifest.config.defaults)
+        : {};
+      const previousOverride = this.overrideForEntry(entry);
+      const previousEffective = mergePluginConfig(defaults, previousOverride);
+      const replace = options.merge === false || options.replace === true;
+      const nextOverride = replace
+        ? patch
+        : mergePluginConfig(previousOverride, patch);
+      const nextEffective = mergePluginConfig(defaults, nextOverride);
+      this.assertConfigValid(entry, nextEffective);
+      const changedKeys = changedConfigKeys(previousEffective, nextEffective);
+      const overrideChanged = !jsonEqual(previousOverride, nextOverride);
+      if (!changedKeys.length && !overrideChanged) {
+        return this.toStatus(entry);
+      }
+      const wasEnabled = entry.enabled;
+      const volatileKeys = new Set(
+        entry.plugin.manifest.config?.volatile ?? []
+      );
+      const handlers = [...entry.configHandlers];
+      const useVolatile =
+        wasEnabled &&
+        changedKeys.length > 0 &&
+        changedKeys.every((changed) => volatileKeys.has(changed)) &&
+        handlers.length > 0;
+
+      this.setOverrideForEntry(entry, nextOverride);
+      let persistAttempted = false;
+      let persistSucceeded = false;
+      let runtimeAttempted = false;
+      try {
+        if (
+          options.persist !== false &&
+          typeof this.config.persistConfig === "function" &&
+          overrideChanged
+        ) {
+          persistAttempted = true;
+          await this.config.persistConfig(
+            canonical,
+            clonePluginConfig(nextOverride)
+          );
+          persistSucceeded = true;
+        }
+        if (wasEnabled && changedKeys.length > 0) {
+          runtimeAttempted = true;
+          if (useVolatile) {
+            const view = freezePluginConfig(nextEffective);
+            for (const handler of handlers) {
+              await handler(view, changedKeys);
+            }
+          } else {
+            await this.disableWithHandle(canonical, lock, args);
+            await this.activateInternalWithHandle(
+              canonical,
+              "explicit",
+              lock,
+              args
+            );
+          }
+        }
+        entry.error = undefined;
+        if (this.restartRequirement?.requiresRestart) {
+          entry.requiresRestart = true;
+          entry.restartReason = this.restartRequirement.restartReason;
+        } else {
+          entry.requiresRestart = undefined;
+          entry.restartReason = undefined;
+        }
+        await this.requestReconcile();
+        log.info("Updated plugin config", {
+          plugin: canonical,
+          changedKeys,
+          volatile: useVolatile,
+          persisted: persistSucceeded,
+          config: redactHarnessConfig(nextEffective),
+        });
+        return this.toStatus(entry);
+      } catch (error: unknown) {
+        let restoreError: unknown;
+        this.setOverrideForEntry(entry, previousOverride);
+        if (persistAttempted && typeof this.config.persistConfig === "function") {
+          try {
+            await this.config.persistConfig(
+              canonical,
+              clonePluginConfig(previousOverride)
+            );
+          } catch (rollbackError: unknown) {
+            restoreError = rollbackError;
+          }
+        }
+        if (wasEnabled && runtimeAttempted) {
+          try {
+            if (useVolatile) {
+              const view = freezePluginConfig(previousEffective);
+              for (const handler of [...entry.configHandlers]) {
+                try {
+                  await handler(view, changedKeys);
+                } catch (handlerError: unknown) {
+                  restoreError = restoreError ?? handlerError;
+                }
+              }
+            } else {
+              const current = this.installed.get(canonical);
+              if (current?.enabled) {
+                await this.disableWithHandle(canonical, lock, args);
+              }
+              await this.activateInternalWithHandle(
+                canonical,
+                "explicit",
+                lock,
+                args
+              );
+            }
+          } catch (rollbackError: unknown) {
+            restoreError = restoreError ?? rollbackError;
+          }
+        }
+        const base = `Failed to update config for plugin "${canonical}": ${redactSecrets(
+          describeError(error)
+        )}`;
+        const message = restoreError
+          ? `${base}; rollback also failed: ${redactSecrets(
+              describeError(restoreError)
+            )}`
+          : `${base}; previous config restored`;
+        const failure = new PluginLoadError(message, {
+          code: 500,
+          details: {
+            plugin: canonical,
+            changedKeys,
+            rollbackFailed: restoreError !== undefined,
+          },
+          originalError: error,
+          restoreError,
+        });
+        if (restoreError !== undefined) {
+          const current = this.installed.get(canonical);
+          if (current) {
+            current.error = sanitizeStatusError(message);
+            current.state = "failed";
+          }
+        }
+        log.error(message, failure);
+        throw failure;
+      }
+    });
   }
 
   /**
@@ -894,17 +3432,10 @@ export class PluginLoaderService extends Service {
     const root = resolve(options.root ?? this.installRoot());
     const plugin = await this.installPackage(spec, root, false, options, log);
     this.installSources.set(plugin.name, spec);
+    await this.clearUninstalled(plugin.name, log);
     await this.discover(...args);
     if (!this.installed.has(plugin.name)) {
-      this.installed.set(plugin.name, {
-        plugin,
-        bundles: [],
-        contributions: [],
-        definitions: [],
-        llmProviders: [],
-        disposers: [],
-        enabled: false,
-      });
+      this.installed.set(plugin.name, newLoadedPlugin(plugin));
     }
     log.info(`Installed harness plugin "${plugin.name}"`, {
       version: plugin.version,
@@ -946,6 +3477,8 @@ export class PluginLoaderService extends Service {
         `Local plugin source "${directory}" has no ${MANIFEST_FIELD} manifest`
       );
     }
+    const incompatibility = this.pluginValidationError(plugin);
+    if (incompatibility) throw incompatibility;
     const existing = this.installed.get(plugin.name);
     if (existing && resolve(existing.plugin.directory) !== directory) {
       throw new PluginLoadError(
@@ -960,17 +3493,10 @@ export class PluginLoaderService extends Service {
       this.resolvedLoadingMode = this.resolveLoadingMode();
     }
     this.installSources.set(plugin.name, directory);
+    await this.clearUninstalled(plugin.name, log);
     await this.discover(...args);
     if (!this.installed.has(plugin.name)) {
-      this.installed.set(plugin.name, {
-        plugin,
-        bundles: [],
-        contributions: [],
-        definitions: [],
-        llmProviders: [],
-        disposers: [],
-        enabled: false,
-      });
+      this.installed.set(plugin.name, newLoadedPlugin(plugin));
     }
     log.info(`Registered in-place source plugin "${plugin.name}"`, {
       version: plugin.version,
@@ -982,11 +3508,14 @@ export class PluginLoaderService extends Service {
 
   /**
    * @description Remove an installed plugin after unwinding its effects
-   * @summary Disables the plugin first so every registered effect is unwound,
-   * then deletes its package directory. The package must live under a
-   * configured discovery root or the install root; built-in packages such as
-   * the harness itself cannot be removed. Removing a plugin removes its
-   * process-level trust boundary with it.
+   * @summary Runs under the per-plugin lifecycle lock; the nested
+   * {@link disable} call re-enters the lock and awaits timeout-bounded disposal
+   * of every registered effect before the package directory is deleted. Unwind
+   * failures are sanitized and recorded on the status rather than skipping
+   * remaining disposers. The package must live under a configured discovery
+   * root or the install root; built-in packages such as the harness itself
+   * cannot be removed. Removing a plugin removes its process-level trust
+   * boundary with it.
    * @param {string} name - the plugin package name.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the status of the removed plugin.
@@ -1000,106 +3529,830 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
-    const entry = await this.entry(name, ...args);
-    const directory = resolve(entry.plugin.directory);
-    if (!this.isManagedDirectory(directory)) {
-      throw new PluginLoadError(
-        `Plugin "${name}" lives outside the managed plugin roots and cannot be removed`
-      );
-    }
-    const status = this.toStatus(entry);
-    if (entry.enabled) await this.disable(name, ...args);
-    try {
-      await rm(directory, { recursive: true, force: true });
-    } catch (error: unknown) {
-      throw asHarnessError(
-        error,
-        `Failed to remove plugin "${name}" from "${directory}"`,
-        "PluginManagementError"
-      );
-    }
-    this.installed.delete(name);
-    this.installSources.delete(name);
-    log.info(`Removed harness plugin "${name}"`, { directory });
-    return { ...status, enabled: false, bundles: [] };
+    return this.withLifecycleLock(name, async (lock) => {
+      const entry = await this.entry(name, ...args);
+      const directory = resolve(entry.plugin.directory);
+      const managed = this.isManagedPlugin(entry.plugin);
+      if (entry.enabled) await this.disableWithHandle(name, lock, args);
+      if (!managed) {
+        const status = this.toStatus(entry);
+        this.installed.delete(name);
+        this.installSources.delete(name);
+        this.uninstalledNames.add(name);
+        await this.removeModuleSnapshots(name, log);
+        if (this.config.persistUninstalled) {
+          try {
+            await this.config.persistUninstalled(name, true);
+          } catch (error) {
+            throw asHarnessError(
+              error,
+              `Failed to persist uninstall for plugin "${name}"`,
+              "PluginManagementError"
+            );
+          }
+        }
+        log.info(`Logically uninstalled source plugin "${name}"`, {
+          directory,
+        });
+        return {
+          ...status,
+          enabled: false,
+          state: "inactive",
+          bundles: [],
+          uninstalled: true,
+          managed: false,
+        };
+      }
+      const status = this.toStatus(entry);
+      try {
+        await rm(directory, { recursive: true, force: true });
+      } catch (error: unknown) {
+        throw asHarnessError(
+          error,
+          `Failed to remove plugin "${name}" from "${directory}"`,
+          "PluginManagementError"
+        );
+      }
+      this.installed.delete(name);
+      this.installSources.delete(name);
+      await this.removeModuleSnapshots(name, log);
+      log.info(`Removed harness plugin "${name}"`, { directory });
+      return {
+        ...status,
+        enabled: false,
+        state: "inactive",
+        bundles: [],
+        managed: true,
+      };
+    });
   }
 
   /**
-   * @description Reinstall a plugin while preserving its enable state
-   * @summary Disables a running plugin, reinstalls its original install spec,
-   * and re-enables it when it was enabled. When the source is unknown the
-   * resolved version is pinned (`name@<installed version>`) rather than
-   * floating to `latest`, so an update is reproducible unless the caller
-   * installs a new spec explicitly. The replacement is staged and validated
-   * before it swaps into place; when installation fails the previous directory
-   * is restored and the plugin is re-enabled.
+   * @description Reinstall a plugin transactionally while preserving its enable state
+   * @summary Runs under the per-plugin lifecycle lock; nested {@link disable}
+   * and {@link activate} calls re-enter the lock. Before touching the installed
+   * package the loader copies the current tree into a persistent snapshot under
+   * the install root (`.backups/<plugin>/<version>-<ts>-<uuid>`). It then
+   * disables a running plugin, stages and places the replacement package,
+   * discovers it, and re-enables it when it was enabled before. Activation is
+   * followed by a bounded smoke verification. Any failure during placement,
+   * discovery, activation, or verification restores the previous package tree
+   * atomically, re-discovers it, and restores its prior enabled/desired state;
+   * the snapshot is removed only after the update commits. Failures throw
+   * {@link PluginManagementError} carrying both the original failure and any
+   * rollback failure.
    * @param {string} name - the plugin package name.
    * @param {PluginInstallOptions} [options] - registry and root overrides.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<PluginStatus>} the updated status.
-   * @throws {PluginLoadError} when the plugin is unknown or the update fails.
+   * @throws {PluginManagementError} when the update or its rollback fails.
    * @method
    * @memberOf PluginLoaderService
    */
   async update(
     name: string,
     options: PluginInstallOptions = {},
-    ...args: MaybeContextualArg<any>
+    ...args: MaybeContextualArg<any>[]
   ): Promise<PluginStatus> {
-    const { log } = (await this.logCtx(args, "update", true)).for(
-      this.update
-    );
-    const entry = await this.entry(name, ...args);
-    const wasEnabled = entry.enabled;
-    const directory = resolve(entry.plugin.directory);
-    const spec =
-      this.installSources.get(name) ?? `${name}@${entry.plugin.version}`;
-    const root = options.root ?? this.rootFor(directory) ?? this.installRoot();
-    if (wasEnabled) await this.disable(name, ...args);
-    try {
-      const plugin = await this.installPackage(spec, root, true, options, log);
-      this.installSources.set(plugin.name, spec);
-      this.installed.set(plugin.name, {
-        plugin,
-        bundles: [],
-        contributions: [],
-        definitions: [],
-        llmProviders: [],
-        disposers: [],
-        enabled: false,
-      });
-      await this.discover(...args);
-      if (wasEnabled) await this.activate(name, ...args);
-      log.info(`Updated harness plugin "${name}"`, {
-        version: plugin.version,
-        enabled: wasEnabled,
-      });
-      const updated = this.installed.get(plugin.name);
-      return updated
-        ? this.toStatus(updated)
-        : {
-            name: plugin.name,
-            id: plugin.manifest.id ?? plugin.name,
-            version: plugin.version,
-            directory: plugin.directory,
-            bundles: [...plugin.manifest.bundles],
-            enabled: wasEnabled,
-            trustModel: PLUGIN_TRUST_MODEL,
-          };
-    } catch (error: unknown) {
-      if (wasEnabled && this.installed.has(name)) {
-        try {
-          await this.activate(name, ...args);
-        } catch {
-          // The failure below is the authoritative outcome.
-        }
+    const { log } = (await this.logCtx(args, "update", true)).for(this.update);
+    return this.withLifecycleLock(name, async (lock) => {
+      const entry = await this.entry(name, ...args);
+      let snapshot: UpdateSnapshot;
+      try {
+        snapshot = await this.snapshotInstalled(entry, log);
+      } catch (error: unknown) {
+        const failure = new PluginManagementError(
+          `Failed to snapshot plugin "${name}" before update: ${describeError(error)}`,
+          error
+        );
+        log.error(
+          `Failed to snapshot plugin "${name}" before update`,
+          failure
+        );
+        throw failure;
       }
-      throw asHarnessError(
-        error,
-        `Failed to update plugin "${name}"`,
-        "PluginManagementError"
+      const spec = snapshot.sourceSpec ?? `${name}@${snapshot.version}`;
+      const root =
+        options.root ?? this.rootFor(snapshot.directory) ?? this.installRoot();
+      if (snapshot.wasEnabled) {
+        await this.disableWithHandle(name, lock, args);
+      }
+      try {
+        const plugin = await this.installPackage(spec, root, true, options, log);
+        this.installSources.set(plugin.name, spec);
+        this.installed.set(plugin.name, newLoadedPlugin(plugin));
+        await this.discover(...args);
+        if (snapshot.wasEnabled) {
+          await this.activateWithHandle(name, lock, args);
+        } else {
+          await this.smokeVerifyInactive(name, log, ...args);
+          if (snapshot.wasDesired) {
+            const updatedEntry = this.installed.get(plugin.name);
+            if (updatedEntry) {
+              updatedEntry.desired = true;
+              updatedEntry.state = "pending";
+            }
+            await this.requestReconcile();
+          }
+        }
+        await this.verifyActivated(name, snapshot.wasEnabled, log);
+        await this.discardSnapshot(snapshot, log);
+        log.info(`Updated harness plugin "${name}"`, {
+          version: plugin.version,
+          enabled: snapshot.wasEnabled,
+        });
+        const updated = this.installed.get(plugin.name);
+        return updated
+          ? this.toStatus(updated)
+          : {
+              name: plugin.name,
+              id: plugin.manifest.id ?? plugin.name,
+              version: plugin.version,
+              directory: plugin.directory,
+              bundles: [...plugin.manifest.bundles],
+              enabled: snapshot.wasEnabled,
+              trustModel: PLUGIN_TRUST_MODEL,
+            };
+      } catch (error: unknown) {
+        const { restoreError } = await this.rollbackUpdate(
+          snapshot,
+          log,
+          lock,
+          ...args
+        );
+        const base = `Failed to update plugin "${name}": ${describeError(error)}`;
+        const message = restoreError
+          ? `${base}; rollback also failed: ${describeError(restoreError)}`
+          : `${base}; restored previous version ${snapshot.version}`;
+        const failure = new PluginManagementError(
+          message,
+          error,
+          restoreError
+        );
+        if (restoreError) {
+          const current = this.installed.get(name);
+          if (current) {
+            current.error = sanitizeStatusError(message);
+            current.state = "failed";
+            current.enabled = false;
+          }
+        }
+        log.error(`Failed to update plugin "${name}"`, failure);
+        throw failure;
+      }
+    });
+  }
+
+  /**
+   * @description Live-reloads one plugin from its current on-disk source
+   * @summary For a disabled plugin the cached resolved modules are dropped so
+   * the next `enable()` resolves a fresh versioned snapshot without activating
+   * anything. For an enabled plugin the loader unwinds the current runtime,
+   * re-discovers package metadata, re-resolves the module graph from a fresh
+   * content-digest snapshot, re-activates it, and smoke-verifies the result.
+   * When any step fails the previously active modules and module snapshot are
+   * restored and re-activated so the old runtime keeps working, while the
+   * returned status records `error`, `requiresRestart: true`, and
+   * `restartReason` instead of throwing. Runs under the per-plugin lifecycle
+   * lock so watcher reloads serialize with enable/disable/update.
+   * @param {string} name - the plugin package name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus>} the reloaded (or restored) plugin status.
+   * @method
+   */
+  async reload(
+    name: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PluginStatus> {
+    const { log } = (await this.logCtx(args, "reload", true)).for(this.reload);
+    this.assertInitialized();
+    return this.withLifecycleLock(name, async (lock) => {
+      const entry = await this.entry(name, ...args);
+      if (!entry.enabled) {
+        const discovered = await this.discover(...args);
+        const latest = discovered.find((candidate) => candidate.name === name);
+        if (
+          latest &&
+          resolve(latest.directory) === resolve(entry.plugin.directory)
+        ) {
+          entry.plugin = latest;
+        }
+        entry.bundles = [];
+        entry.contributions = [];
+        entry.definitions = [];
+        entry.llmProviders = [];
+        if (entry.desired) entry.state = "pending";
+        else if (entry.state !== "failed") entry.state = "inactive";
+        log.info(`Refreshed disabled plugin "${name}" after source change`, {
+          version: entry.plugin.version,
+          directory: entry.plugin.directory,
+        });
+        return this.toStatus(entry);
+      }
+      const previousPlugin = entry.plugin;
+      const previousModules: CachedPluginModules = {
+        bundles: entry.bundles,
+        contributions: entry.contributions,
+        definitions: entry.definitions,
+        llmProviders: entry.llmProviders,
+      };
+      const previousSnapshot = this.moduleSnapshots.get(name);
+      const previousDesired = entry.desired;
+      await this.disableWithHandle(name, lock, args);
+      entry.bundles = [];
+      entry.contributions = [];
+      entry.definitions = [];
+      entry.llmProviders = [];
+      let failure: unknown;
+      try {
+        const discovered = await this.discover(...args);
+        const latest = discovered.find((candidate) => candidate.name === name);
+        if (
+          latest &&
+          resolve(latest.directory) === resolve(entry.plugin.directory)
+        ) {
+          entry.plugin = latest;
+        }
+        await this.activateInternalWithHandle(
+          name,
+          "explicit",
+          lock,
+          args
+        );
+        await this.verifyActivated(name, true, log);
+        await this.requestReconcile();
+        entry.error = undefined;
+        entry.requiresRestart = undefined;
+        entry.restartReason = undefined;
+        log.info(`Reloaded harness plugin "${name}"`, {
+          version: entry.plugin.version,
+          directory: entry.plugin.directory,
+          bundles: entry.bundles.map((resolved) => resolved.bundle.name),
+        });
+        return this.toStatus(entry);
+      } catch (error: unknown) {
+        failure = error;
+      }
+      const detail = describeError(failure);
+      const safeDetail =
+        sanitizeDiagnostic(detail, MAX_UNWIND_MESSAGE_CHARS) ??
+        "Unknown reload failure";
+      log.warn(`Reload of plugin "${name}" failed; restoring previous runtime`, {
+        reason: safeDetail,
+      });
+      const restoreError = await this.restoreReloadedPlugin(
+        name,
+        entry,
+        previousPlugin,
+        previousModules,
+        previousSnapshot,
+        previousDesired,
+        log,
+        lock,
+        ...args
+      );
+      const safeRestoreDetail = restoreError
+        ? sanitizeDiagnostic(
+            describeError(restoreError),
+            MAX_UNWIND_MESSAGE_CHARS
+          ) ?? "Unknown restore failure"
+        : undefined;
+      const base = `Failed to reload plugin "${name}": ${safeDetail}`;
+      const combined = safeRestoreDetail
+        ? `${base}; previous runtime restore failed: ${safeRestoreDetail}`
+        : `${base}; restored previous runtime`;
+      const message =
+        sanitizeDiagnostic(combined, MAX_UNWIND_MESSAGE_CHARS) ?? combined;
+      entry.error = sanitizeStatusError(message);
+      entry.requiresRestart = true;
+      entry.restartReason = message;
+      if (restoreError) {
+        entry.state = "failed";
+        entry.enabled = false;
+      }
+      log.error(
+        `Failed to reload plugin "${name}"`,
+        new PluginManagementError(
+          message,
+          new Error(safeDetail),
+          safeRestoreDetail ? new Error(safeRestoreDetail) : undefined
+        )
+      );
+      return this.toStatus(entry);
+    });
+  }
+
+  /**
+   * @description Records a watcher-side reload failure on a plugin status
+   * @summary Used by the opt-in watcher when a reload or watcher callback
+   * fails outside the loader's handled rollback path. The message is
+   * secret-redacted, control/ANSI-stripped, and truncated before being stored
+   * on the entry and logged; the plugin is marked `requiresRestart` with the
+   * same reason so `harness_inspect` surfaces it.
+   * @param {string} name - the plugin package name.
+   * @param {unknown} error - the thrown watcher/reload failure.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<void>} resolves after the status and log are updated.
+   * @method
+   */
+  async recordWatcherError(
+    name: string,
+    error: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const detail = describeError(error);
+    const fallback = `Plugin watcher reload failed for "${name}": ${detail}`;
+    const message =
+      sanitizeDiagnostic(fallback, MAX_UNWIND_MESSAGE_CHARS) ?? fallback;
+    const entry = this.installed.get(name);
+    if (entry) {
+      entry.error = sanitizeStatusError(message);
+      entry.requiresRestart = true;
+      entry.restartReason = message;
+    }
+    const { log } = (
+      await this.logCtx(args, "recordWatcherError", true)
+    ).for(this.recordWatcherError);
+    log.error(message, error);
+  }
+
+  private async restoreReloadedPlugin(
+    name: string,
+    entry: LoadedPlugin,
+    previousPlugin: InstalledPlugin,
+    previousModules: CachedPluginModules,
+    previousSnapshot: ModuleSnapshot | undefined,
+    previousDesired: boolean,
+    log: {
+      debug: (message: string, meta?: any) => void;
+      info: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+      error: (message: string, error?: unknown) => void;
+    },
+    handle: LifecycleLockHandle | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<unknown | undefined> {
+    try {
+      const failedSnapshot = this.moduleSnapshots.get(name);
+      if (
+        failedSnapshot &&
+        (!previousSnapshot ||
+          resolve(failedSnapshot.root) !== resolve(previousSnapshot.root))
+      ) {
+        clearRequireCacheUnder(failedSnapshot.root);
+        await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
+          () => undefined
+        );
+      }
+      if (previousSnapshot) this.moduleSnapshots.set(name, previousSnapshot);
+      else this.moduleSnapshots.delete(name);
+      entry.plugin = previousPlugin;
+      entry.bundles = previousModules.bundles;
+      entry.contributions = previousModules.contributions;
+      entry.definitions = previousModules.definitions;
+      entry.llmProviders = previousModules.llmProviders;
+      entry.enabled = false;
+      entry.desired = previousDesired;
+      entry.state = "inactive";
+      entry.error = undefined;
+      entry.missingDependencies = undefined;
+      entry.missingServices = undefined;
+      entry.requiresRestart = undefined;
+      entry.restartReason = undefined;
+      if (entry.disposers.length) {
+        await this.unwind(entry, log);
+      }
+      await this.activateInternalWithHandle(name, "explicit", handle, args);
+      await this.requestReconcile();
+      log.info(`Restored previous runtime for plugin "${name}"`, {
+        version: previousPlugin.version,
+        directory: previousPlugin.directory,
+      });
+      return undefined;
+    } catch (error: unknown) {
+      return error;
+    }
+  }
+
+  private async snapshotInstalled(
+    entry: LoadedPlugin,
+    log: { debug: (message: string, meta?: any) => void }
+  ): Promise<UpdateSnapshot> {
+    const name = entry.plugin.name;
+    const directory = resolve(entry.plugin.directory);
+    const backupRoot = join(this.installRoot(), BACKUP_DIR, safeToken(name));
+    await mkdir(backupRoot, { recursive: true, mode: 0o700 });
+    const backupDirectory = join(
+      backupRoot,
+      `${safeToken(entry.plugin.version)}-${Date.now()}-${randomUUID()}`
+    );
+    await this.copyPackageTree(directory, backupDirectory, {
+      includeNodeModules: true,
+    });
+    log.debug(`Created update snapshot for plugin "${name}"`, {
+      backupDirectory,
+      version: entry.plugin.version,
+    });
+    return {
+      name,
+      version: entry.plugin.version,
+      directory,
+      backupDirectory,
+      wasEnabled: entry.enabled,
+      wasDesired: entry.desired,
+      sourceSpec: this.installSources.get(name),
+    };
+  }
+
+  private async discardSnapshot(
+    snapshot: UpdateSnapshot,
+    log: { debug: (message: string, meta?: any) => void; warn?: (message: string, meta?: any) => void }
+  ): Promise<void> {
+    try {
+      await rm(snapshot.backupDirectory, { recursive: true, force: true });
+      await rmdir(dirname(snapshot.backupDirectory)).catch(() => undefined);
+      log.debug(`Discarded update snapshot`, {
+        plugin: snapshot.name,
+        backupDirectory: snapshot.backupDirectory,
+      });
+    } catch (error: unknown) {
+      log.warn?.(
+        `Failed to discard update snapshot for plugin "${snapshot.name}"`,
+        { reason: describeError(error) }
       );
     }
+  }
+
+  private async smokeVerifyInactive(
+    name: string,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+      error: (message: string, error?: unknown) => void;
+    },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const entry = await this.entry(name, ...args);
+    const factory = this.contextFactory;
+    if (!factory) {
+      throw new PluginLoadError(
+        "The plugin loader has no bundle context factory"
+      );
+    }
+    const pending: Array<EffectRecord> = [];
+    let resolvedRoots:
+      | { root: string; previousRoot?: string }
+      | undefined;
+    try {
+      if (
+        entry.bundles.length === 0 &&
+        entry.contributions.length === 0 &&
+        entry.definitions.length === 0 &&
+        entry.llmProviders.length === 0
+      ) {
+        const resolved = await this.resolveModules(entry.plugin, log);
+        entry.bundles = resolved.bundles;
+        entry.contributions = resolved.contributions;
+        entry.definitions = resolved.definitions;
+        entry.llmProviders = resolved.llmProviders;
+        if (resolved.snapshotRoot) {
+          resolvedRoots = {
+            root: resolved.snapshotRoot,
+            previousRoot: resolved.previousSnapshotRoot,
+          };
+        }
+      }
+      const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
+      const collect = (
+        disposer: EffectDisposer,
+        options?: EffectOptions
+      ) => {
+        const record: EffectRecord = {
+          dispose: disposer,
+          ...(options?.label !== undefined
+            ? {
+                label: sanitizeDiagnostic(
+                  options.label,
+                  MAX_EFFECT_LABEL_CHARS
+                ),
+              }
+            : {}),
+          ...(options?.group !== undefined
+            ? {
+                group: sanitizeDiagnostic(
+                  options.group,
+                  MAX_EFFECT_LABEL_CHARS
+                ),
+              }
+            : {}),
+        };
+        pending.push(record);
+        entry.disposers.push(record);
+      };
+      const frozenConfig = freezePluginConfig(
+        this.effectiveConfigForEntry(entry)
+      );
+      const fullContext = createPluginContext(
+        {
+          ...factory(entry.plugin),
+          effect: collect,
+          config: frozenConfig,
+          onConfigChange: () => () => undefined,
+        },
+        this.contributions,
+        pluginId,
+        this.commandHandlers
+      );
+      const capabilities = capabilitiesForManifest(entry.plugin.manifest);
+      const context = capabilities
+        ? restrictBundleContext(fullContext, capabilities)
+        : fullContext;
+      const allowsPanels = !capabilities || capabilities.has("panels");
+      if (allowsPanels) {
+        for (const contribution of entry.contributions) {
+          collect(this.contributions.register(contribution, { pluginId }));
+        }
+      }
+      for (const contribution of entry.llmProviders) {
+        collect(context.registerLlmProvider!(contribution));
+      }
+      for (const definition of entry.definitions) {
+        const result = await definition.setup(context);
+        if (typeof result === "function") collect(result);
+      }
+      for (const resolved of entry.bundles) {
+        await resolved.bundle.register(context);
+      }
+      pending.length = 0;
+      const failures = await this.unwind(entry, log);
+      if (failures.length) {
+        throw new PluginLoadError(
+          `Plugin "${name}" failed smoke cleanup after update: ${failures
+            .map((failure) => failure.message)
+            .join("; ")}`
+        );
+      }
+      if (resolvedRoots) {
+        await this.pruneModuleSnapshots(
+          name,
+          resolvedRoots.root,
+          resolvedRoots.previousRoot,
+          log
+        );
+      }
+      log.debug(`Smoke-verified disabled plugin "${name}" after update`, {
+        bundles: entry.bundles.map((resolved) => resolved.bundle.name),
+        contributions: entry.contributions.length,
+        definitions: entry.definitions.length,
+        llmProviders: entry.llmProviders.length,
+      });
+    } catch (error: unknown) {
+      const detail = describeError(error);
+      const failure = asHarnessError(
+        error,
+        `Failed to register plugin "${name}"`,
+        "PluginLoadError"
+      );
+      const wrapped =
+        failure instanceof PluginLoadError
+          ? failure
+          : new PluginLoadError(
+              `Failed to register plugin "${name}": ${detail}`
+            );
+      entry.error = sanitizeStatusError(wrapped.message);
+      entry.state = "failed";
+      entry.desired = false;
+      entry.missingDependencies = undefined;
+      entry.missingServices = undefined;
+      await this.unwindPending(entry, pending, log);
+      await this.unwind(entry, log);
+      throw wrapped;
+    }
+  }
+
+  private async verifyActivated(
+    name: string,
+    expectedEnabled: boolean,
+    log: { debug: (message: string, meta?: any) => void }
+  ): Promise<void> {
+    const entry = this.installed.get(name);
+    if (!entry) {
+      throw new PluginLoadError(
+        `Plugin "${name}" is missing from the loader after update placement`
+      );
+    }
+    if (entry.error) {
+      throw new PluginLoadError(
+        `Plugin "${name}" reported an error after update: ${entry.error}`
+      );
+    }
+    if (expectedEnabled) {
+      if (!entry.enabled || entry.state !== "active") {
+        throw new PluginLoadError(
+          `Plugin "${name}" failed smoke verification after update ` +
+            `(state=${entry.state ?? "unknown"}, enabled=${entry.enabled})`
+        );
+      }
+      const declaredEntries = this.entryModules(entry.plugin).length;
+      const resolvedSurfaces =
+        entry.bundles.length +
+        entry.contributions.length +
+        entry.definitions.length +
+        entry.llmProviders.length;
+      if (declaredEntries > 0 && resolvedSurfaces === 0) {
+        throw new PluginLoadError(
+          `Plugin "${name}" declared ${declaredEntries} entry module(s) but resolved no surfaces`
+        );
+      }
+    } else if (entry.enabled || entry.state === "active") {
+      throw new PluginLoadError(
+        `Plugin "${name}" was disabled before update but is enabled afterwards`
+      );
+    }
+    log.debug(`Verified plugin "${name}" after update`, {
+      expectedEnabled,
+      state: entry.state,
+    });
+  }
+
+  private async rollbackUpdate(
+    snapshot: UpdateSnapshot,
+    log: {
+      debug: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+      error: (message: string, error?: unknown) => void;
+    },
+    handle: LifecycleLockHandle | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{ restoreError?: unknown }> {
+    const name = snapshot.name;
+    let restoreError: unknown;
+    try {
+      const current = this.installed.get(name);
+      if (current?.enabled) {
+        try {
+          await this.disableWithHandle(name, handle, args);
+        } catch (error: unknown) {
+          log.warn(
+            `Failed to disable failed replacement of plugin "${name}" during rollback`,
+            { reason: describeError(error) }
+          );
+        }
+      }
+      const targets = new Set<string>([resolve(snapshot.directory)]);
+      if (current?.plugin.directory) {
+        targets.add(resolve(current.plugin.directory));
+      }
+      for (const target of targets) {
+        await rm(target, { recursive: true, force: true }).catch(
+          () => undefined
+        );
+      }
+      const failedSnapshot = this.moduleSnapshots.get(name);
+      if (failedSnapshot) {
+        clearRequireCacheUnder(failedSnapshot.root);
+        this.moduleSnapshots.delete(name);
+        await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
+          () => undefined
+        );
+      }
+      await this.moveIntoPlace(snapshot.backupDirectory, snapshot.directory);
+      await rmdir(dirname(snapshot.backupDirectory)).catch(() => undefined);
+      this.installed.delete(name);
+      const plugins = await this.discover(...args);
+      const restoredPlugin =
+        plugins.find((candidate) => candidate.name === name) ??
+        (await this.readPackage(
+          snapshot.directory,
+          current?.plugin.loadingMode ?? "npm",
+          log
+        ));
+      if (!restoredPlugin) {
+        throw new PluginLoadError(
+          `Restored package for plugin "${name}" could not be rediscovered at "${snapshot.directory}"`
+        );
+      }
+      this.installed.set(name, newLoadedPlugin(restoredPlugin));
+      if (snapshot.wasEnabled) {
+        await this.activateWithHandle(name, handle, args);
+      } else if (snapshot.wasDesired) {
+        const restoredEntry = this.installed.get(name);
+        if (restoredEntry) {
+          restoredEntry.desired = true;
+          restoredEntry.state = "pending";
+        }
+        await this.requestReconcile();
+      }
+      log.warn(`Restored previous version of plugin "${name}"`, {
+        version: snapshot.version,
+        directory: snapshot.directory,
+      });
+    } catch (error: unknown) {
+      restoreError = error;
+      const current = this.installed.get(name);
+      if (current) {
+        current.error = sanitizeStatusError(
+          `Rollback failed: ${describeError(error)}`
+        );
+        current.state = "failed";
+        current.enabled = false;
+      }
+      log.error(
+        `Failed to restore previous version of plugin "${name}"`,
+        error
+      );
+    }
+    return { restoreError };
+  }
+
+  private async moveIntoPlace(source: string, target: string): Promise<void> {
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+    try {
+      await rename(source, target);
+      return;
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException)?.code !== "EXDEV") throw error;
+    }
+    await cp(source, target, { recursive: true });
+    await rm(source, { recursive: true, force: true });
+  }
+
+  private async copyPackageTree(
+    sourceRoot: string,
+    targetRoot: string,
+    options: { includeNodeModules?: boolean; rejectSymlinks?: boolean } = {}
+  ): Promise<void> {
+    let root = resolve(sourceRoot);
+    const destination = resolve(targetRoot);
+    let rootInfo = await lstat(root);
+    if (rootInfo.isSymbolicLink()) {
+      if (options.rejectSymlinks) {
+        throw new PluginLoadError(
+          `Local plugin source "${root}" is a symbolic link and is rejected`
+        );
+      }
+      root = await realpath(root);
+      rootInfo = await lstat(root);
+    }
+    if (!rootInfo.isDirectory()) {
+      throw new PluginLoadError(
+        `Local plugin source "${root}" is not a directory`
+      );
+    }
+    await mkdir(destination, { recursive: true, mode: 0o700 });
+    const visit = async (source: string, target: string): Promise<void> => {
+      const entries = await readdir(source, { withFileTypes: true });
+      entries.sort((left, right) => left.name.localeCompare(right.name));
+      for (const entry of entries) {
+        const src = join(source, entry.name);
+        const dst = join(target, entry.name);
+        const info = await lstat(src);
+        if (info.isSymbolicLink()) {
+          if (options.rejectSymlinks) {
+            throw new PluginLoadError(
+              `Local plugin source "${root}" contains a symbolic link at "${src}" and is rejected`
+            );
+          }
+          continue;
+        }
+        if (entry.name === ".git") continue;
+        if (entry.name.startsWith(".staging-") || entry.name.startsWith(".bak-")) {
+          continue;
+        }
+        if (entry.name === "node_modules" && !options.includeNodeModules) {
+          continue;
+        }
+        if (info.isDirectory()) {
+          await mkdir(dst, { recursive: true, mode: 0o700 });
+          await visit(src, dst);
+          continue;
+        }
+        if (!info.isFile()) continue;
+        let handle;
+        try {
+          handle = await open(
+            src,
+            fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
+          );
+        } catch (error: unknown) {
+          if ((error as NodeJS.ErrnoException)?.code === "ELOOP") {
+            if (options.rejectSymlinks) {
+              throw new PluginLoadError(
+                `Local plugin source "${root}" contains an unreadable symlink at "${src}" and is rejected`
+              );
+            }
+            continue;
+          }
+          throw error;
+        }
+        try {
+          await writeFile(dst, await handle.readFile(), { mode: 0o600 });
+        } finally {
+          await handle.close();
+        }
+      }
+    };
+    await visit(root, destination);
   }
 
   /**
@@ -1116,18 +4369,11 @@ export class PluginLoaderService extends Service {
       this.status
     );
     if (!this.initialized) return [];
+    if (this.reconciling) await this.reconciling.catch(() => undefined);
     const plugins = await this.discover(...args);
     for (const plugin of plugins) {
       if (!this.installed.has(plugin.name)) {
-        this.installed.set(plugin.name, {
-          plugin,
-          bundles: [],
-          contributions: [],
-          definitions: [],
-          llmProviders: [],
-          disposers: [],
-          enabled: false,
-        });
+        this.installed.set(plugin.name, newLoadedPlugin(plugin));
       }
     }
     const statuses = [...this.installed.values()]
@@ -1173,24 +4419,6 @@ export class PluginLoaderService extends Service {
     if ((this.config.sourceRoots?.length ?? 0) > 0) return "source";
     if ((this.config.pluginDirs?.length ?? 0) > 0) return "source";
     return "npm";
-  }
-
-  /**
-   * @description Whether creator mode can be offered
-   * @summary Creator mode is only available when plugins load from compiled
-   * source in place. In npm-module mode it is unavailable and must never fail
-   * boot.
-   * @return {boolean} true when creator mode is available.
-   */
-  private creatorModeAvailable(): boolean {
-    return this.resolvedLoadingMode === "source";
-  }
-
-  private isCreatorPlugin(plugin: InstalledPlugin): boolean {
-    return (
-      plugin.manifest.id === CREATOR_PLUGIN_ID ||
-      plugin.name === CREATOR_PLUGIN_NAME
-    );
   }
 
   private installRoot(): string {
@@ -1309,6 +4537,8 @@ export class PluginLoaderService extends Service {
             `Local plugin source "${localSource}" has no ${MANIFEST_FIELD} manifest`
           );
         }
+        const candidateFailure = this.pluginValidationError(candidate);
+        if (candidateFailure) throw candidateFailure;
         name = validatePluginPackageName(candidate.name);
         staged = join(staging, "package");
       } else {
@@ -1329,7 +4559,9 @@ export class PluginLoaderService extends Service {
         );
       }
       if (localSource) {
-        await cp(localSource, staged, { recursive: true, dereference: true });
+        await this.copyPackageTree(localSource, staged, {
+          rejectSymlinks: true,
+        });
       } else {
         await this.runNpmInstall(spec, staging, options, log);
       }
@@ -1339,6 +4571,8 @@ export class PluginLoaderService extends Service {
           `Package "${spec}" does not declare a valid ${MANIFEST_FIELD} manifest`
         );
       }
+      const stagedFailure = this.pluginValidationError(stagedPlugin);
+      if (stagedFailure) throw stagedFailure;
       const installedName = validatePluginPackageName(stagedPlugin.name);
       if (installedName !== name) {
         throw new PluginLoadError(
@@ -1428,9 +4662,7 @@ export class PluginLoaderService extends Service {
         lastError = error;
       }
     }
-    const detail = redactCredentials(
-      lastError instanceof Error ? lastError.message : String(lastError)
-    );
+    const detail = redactCredentials(describeError(lastError));
     throw new PluginLoadError(
       `Failed to install plugin "${spec}": ${detail}`
     );
@@ -1469,52 +4701,237 @@ export class PluginLoaderService extends Service {
     return entry;
   }
 
-  private unwindPending(
+  /**
+   * @description Unwinds effects collected during a failed activation
+   * @summary Drains the in-flight records in reverse order through
+   * {@link runEffectStack}, awaiting each disposer within the configured
+   * per-disposer timeout, and detaches every record from the plugin's
+   * registered effect list by object identity so a failed activation leaks no
+   * effects. Throw, rejection, and timeout failures are sanitized and
+   * accumulated on the entry without stopping the remaining disposers.
+   * @param {LoadedPlugin} entry - Plugin entry whose diagnostics are updated.
+   * @param {Array<EffectRecord>} pending - In-flight effect records to unwind.
+   * @param {Object} log - Logger used to report disposer failures.
+   * @return {Promise<PluginUnwindFailure[]>} Failures recorded during unwind.
+   */
+  private async unwindPending(
     entry: LoadedPlugin,
-    pending: Array<() => void>,
+    pending: Array<EffectRecord>,
     log: { error: (message: string, error: unknown) => void }
-  ): void {
-    while (pending.length) {
-      const dispose = pending.pop()!;
-      const index = entry.disposers.lastIndexOf(dispose);
-      if (index >= 0) entry.disposers.splice(index, 1);
-      try {
-        dispose();
-      } catch (error) {
-        log.error(
-          `Failed to unwind an in-flight effect of plugin "${entry.plugin.name}"`,
-          asHarnessError(
-            error,
-            `Failed to unwind an in-flight effect of plugin "${entry.plugin.name}"`,
-            "PluginUnloadError"
-          )
-        );
-      }
+  ): Promise<PluginUnwindFailure[]> {
+    const stack = pending;
+    const failures = await this.runEffectStack(stack, entry, log, "in-flight", {
+      detach: (record) => {
+        const index = entry.disposers.lastIndexOf(record);
+        if (index >= 0) entry.disposers.splice(index, 1);
+      },
+    });
+    return failures;
+  }
+
+  /**
+   * @description Unwinds every registered effect of a plugin
+   * @summary Drains the plugin's registered effect list in reverse order through
+   * {@link runEffectStack}, awaiting each disposer within the configured
+   * per-disposer timeout and recording sanitized throw, rejection, and timeout
+   * failures on the entry without blocking the remaining effects.
+   * @param {LoadedPlugin} entry - Plugin entry whose effects are unwound.
+   * @param {Object} log - Logger used to report disposer failures.
+   * @return {Promise<PluginUnwindFailure[]>} Failures recorded during unwind.
+   */
+  private async unwind(
+    entry: LoadedPlugin,
+    log: { error: (message: string, error: unknown) => void }
+  ): Promise<PluginUnwindFailure[]> {
+    const failures = await this.runEffectStack(
+      entry.disposers,
+      entry,
+      log,
+      "registered"
+    );
+    entry.configHandlers = [];
+    return failures;
+  }
+
+  /**
+   * @description Resolves the per-disposer effect timeout
+   * @summary Returns the configured `PluginLoaderConfig.effectDisposeTimeoutMs`
+   * when provided, otherwise the 30000ms default. Non-finite values and values
+   * at or below zero signal the caller to await disposers indefinitely.
+   * @return {number} Timeout in milliseconds, or a non-positive/non-finite value for no bound.
+   */
+  private effectDisposeTimeoutMs(): number {
+    const configured = this.config.effectDisposeTimeoutMs;
+    return configured === undefined
+      ? DEFAULT_EFFECT_DISPOSE_TIMEOUT_MS
+      : configured;
+  }
+
+  /**
+   * @description Awaits one effect disposer with the configured timeout bound
+   * @summary Races the disposer against an unref'd timer of
+   * {@link effectDisposeTimeoutMs} milliseconds and clears the timer once the
+   * disposer settles. A non-positive or non-finite timeout awaits the disposer
+   * indefinitely. A timeout rejects with an `Error` that {@link runEffectStack}
+   * records as a {@link PluginUnwindFailure}.
+   * @param {EffectRecord} record - Effect record whose `dispose` callback is awaited.
+   * @return {Promise<void>} Resolves when the disposer settles; rejects on disposer error or timeout.
+   */
+  private async disposeWithTimeout(record: EffectRecord): Promise<void> {
+    const timeoutMs = this.effectDisposeTimeoutMs();
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      await record.dispose();
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.resolve().then(() => record.dispose()),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(new Error(`Disposer timed out after ${timeoutMs}ms`)),
+            timeoutMs
+          );
+          (timer as { unref?: () => void }).unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
-  private unwind(
+  /**
+   * @description Drains an effect stack in reverse order, awaiting each disposer
+   * @summary Pops records until the stack is empty, optionally detaching each
+   * record before disposal, and awaits every sync or async disposer through
+   * {@link disposeWithTimeout}. A throwing, rejecting, or timed-out disposer is
+   * logged once with the phase and sanitized effect label, then recorded as a
+   * {@link PluginUnwindFailure} whose label and message are secret-redacted,
+   * control/ANSI-stripped, and truncated (128 and 500 characters respectively).
+   * Disposal continues with the remaining records, and diagnostic/logging
+   * failures are swallowed so they cannot abort the stack. When any failure
+   * occurs the new failures are appended to the entry so they appear in
+   * {@link PluginStatus.unwindErrors}.
+   * @param {Array<EffectRecord>} stack - Effect records to drain in reverse order.
+   * @param {LoadedPlugin} entry - Plugin entry whose unwind errors are updated.
+   * @param {Object} log - Logger used to report disposer failures.
+   * @param {"in-flight" | "registered"} phase - Phase name included in log messages.
+   * @param {Object} [options] - Optional hooks for stack handling.
+   * @param {function(EffectRecord): void} [options.detach] - Callback invoked for each popped record before disposal.
+   * @return {Promise<PluginUnwindFailure[]>} Failures recorded during the drain.
+   */
+  private async runEffectStack(
+    stack: Array<EffectRecord>,
     entry: LoadedPlugin,
-    log: { error: (message: string, error: unknown) => void }
-  ): void {
-    while (entry.disposers.length) {
-      const dispose = entry.disposers.pop()!;
+    log: { error: (message: string, error: unknown) => void },
+    phase: "in-flight" | "registered",
+    options: { detach?: (record: EffectRecord) => void } = {}
+  ): Promise<PluginUnwindFailure[]> {
+    const failures: PluginUnwindFailure[] = [];
+    while (stack.length) {
+      const record = stack.pop()!;
+      options.detach?.(record);
       try {
-        dispose();
+        await this.disposeWithTimeout(record);
       } catch (error) {
-        log.error(
-          `Failed to unwind an effect of plugin "${entry.plugin.name}"`,
-          asHarnessError(
-            error,
-            `Failed to unwind an effect of plugin "${entry.plugin.name}"`,
-            "PluginUnloadError"
-          )
-        );
+        try {
+          const message =
+            sanitizeDiagnostic(describeError(error), MAX_UNWIND_MESSAGE_CHARS) ??
+            "Unknown error";
+          const label = sanitizeDiagnostic(
+            record.label,
+            MAX_EFFECT_LABEL_CHARS
+          );
+          failures.push({ label, message });
+          const context = `Failed to unwind ${phase} effect${
+            label ? ` "${label}"` : ""
+          } of plugin "${entry.plugin.name}"`;
+          log.error(
+            context,
+            new HarnessError(`${context}: ${message}`, "PluginUnloadError")
+          );
+        } catch {
+          // Diagnostic failures must never abort the remaining disposers.
+        }
       }
     }
+    if (failures.length) {
+      entry.unwindErrors = [...(entry.unwindErrors ?? []), ...failures];
+    }
+    return failures;
   }
 
+  /**
+   * @description Groups the plugin's active effects for status diagnostics
+   * @summary Aggregates active {@link EffectRecord} entries by their optional
+   * `group` and `label` pair after secret redaction, control/ANSI stripping,
+   * and truncation to 128 characters, while preserving first-seen order. The
+   * returned counts describe only effects still registered on the entry.
+   * @param {LoadedPlugin} entry - Plugin entry whose active effects are summarized.
+   * @return {PluginEffectSummary[]} Grouped, sanitized effect counts for {@link PluginStatus.effects}.
+   */
+  private effectSummary(entry: LoadedPlugin): PluginEffectSummary[] {
+    const groups = new Map<string, PluginEffectSummary>();
+    for (const record of entry.disposers) {
+      const label = sanitizeDiagnostic(record.label, MAX_EFFECT_LABEL_CHARS);
+      const group = sanitizeDiagnostic(record.group, MAX_EFFECT_LABEL_CHARS);
+      const key = `${group ?? ""}\u0000${label ?? ""}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.count += 1;
+        continue;
+      }
+      groups.set(key, {
+        ...(label !== undefined ? { label } : {}),
+        ...(group !== undefined ? { group } : {}),
+        count: 1,
+      });
+    }
+    return [...groups.values()];
+  }
+
+  /**
+   * @description Builds the public status projection for one plugin entry
+   * @summary Includes the grouped, sanitized active effect tree and any
+   * sanitized recorded unwind failures only when non-empty, so cleanly disabled
+   * plugins omit both diagnostics fields. Effect labels/groups and unwind
+   * messages are redacted, control/ANSI stripped, and bounded before export.
+   * @param {LoadedPlugin} entry - Plugin entry to project.
+   * @return {PluginStatus} Public status snapshot.
+   */
   private toStatus(entry: LoadedPlugin): PluginStatus {
+    const effects = this.effectSummary(entry);
+    const compatibility = entry.plugin.compatibility ?? {
+      ok: true,
+      harnessVersion: this.harnessVersion(),
+    };
+    const validationError = this.pluginValidationError(entry.plugin)?.message;
+    const error = sanitizeStatusError(entry.error ?? validationError);
+    const manifestConfig = entry.plugin.manifest.config;
+    const override = this.overrideForEntry(entry);
+    const hasConfig =
+      manifestConfig !== undefined || Object.keys(override).length > 0;
+    const configStatus: PluginConfigStatus | undefined = hasConfig
+      ? {
+          ...(manifestConfig?.schema
+            ? { schema: { ...manifestConfig.schema } }
+            : {}),
+          ...(manifestConfig?.defaults
+            ? {
+                defaults: redactHarnessConfig(
+                  manifestConfig.defaults
+                ) as Record<string, unknown>,
+              }
+            : {}),
+          current: redactHarnessConfig(
+            this.effectiveConfigForEntry(entry)
+          ) as Record<string, unknown>,
+          ...(manifestConfig?.volatile
+            ? { volatile: [...manifestConfig.volatile] }
+            : {}),
+        }
+      : undefined;
     return {
       name: entry.plugin.name,
       id: entry.plugin.manifest.id ?? entry.plugin.name,
@@ -1524,11 +4941,53 @@ export class PluginLoaderService extends Service {
         ? entry.bundles.map((resolved) => resolved.bundle.name)
         : [...entry.plugin.manifest.bundles],
       enabled: entry.enabled,
+      state: entry.state,
+      ...(entry.plugin.manifest.capabilities
+        ? { capabilities: [...entry.plugin.manifest.capabilities] }
+        : {}),
+      ...(entry.plugin.manifest.dependsOn
+        ? { dependsOn: { ...entry.plugin.manifest.dependsOn } }
+        : {}),
+      ...(entry.plugin.manifest.inject !== undefined
+        ? {
+            inject: Array.isArray(entry.plugin.manifest.inject)
+              ? [...entry.plugin.manifest.inject]
+              : { ...entry.plugin.manifest.inject },
+          }
+        : {}),
+      ...(configStatus ? { config: configStatus } : {}),
       trustModel: PLUGIN_TRUST_MODEL,
+      compatibility,
+      harnessVersion: compatibility.harnessVersion,
+      ...(compatibility.required
+        ? { required: compatibility.required }
+        : {}),
+      managed: this.isManagedPlugin(entry.plugin),
       ...(entry.plugin.loadingMode
         ? { loadingMode: entry.plugin.loadingMode }
         : {}),
-      ...(entry.error ? { error: entry.error } : {}),
+      ...(error ? { error } : {}),
+      ...((entry.requiresRestart || this.restartRequirement?.requiresRestart) &&
+      (entry.restartReason ?? this.restartRequirement?.restartReason)
+        ? {
+            requiresRestart: true,
+            restartReason: sanitizeStatusError(
+              entry.restartReason ?? this.restartRequirement?.restartReason
+            ),
+          }
+        : entry.requiresRestart || this.restartRequirement?.requiresRestart
+          ? { requiresRestart: true }
+          : {}),
+      ...(entry.missingDependencies?.length
+        ? { missingDependencies: [...entry.missingDependencies] }
+        : {}),
+      ...(entry.missingServices?.length
+        ? { missingServices: [...entry.missingServices] }
+        : {}),
+      ...(effects.length ? { effects } : {}),
+      ...(entry.unwindErrors?.length
+        ? { unwindErrors: [...entry.unwindErrors] }
+        : {}),
     };
   }
 
@@ -1617,63 +5076,167 @@ export class PluginLoaderService extends Service {
     const plugin = manifest?.decaf?.plugin;
     if (!plugin) return undefined;
     const raw = manifest as Record<string, any>;
+    const pluginRecord = plugin as Record<string, any>;
     const name = typeof raw.name === "string" ? raw.name : directory;
-    const declaredBundles = (plugin as Record<string, any>).bundles;
+    const compatibility = checkManifestCompatibility(
+      raw as unknown as ManifestCompatibilityPackage,
+      this.harnessVersion()
+    );
+    let validationError: string | undefined = compatibility.ok
+      ? undefined
+      : compatibility.reason ?? "is incompatible with this harness";
+    const declaredBundles = pluginRecord.bundles;
     const bundles =
       Array.isArray(declaredBundles) &&
       declaredBundles.every((entry) => typeof entry === "string")
         ? [...declaredBundles]
         : [];
     const apiVersion =
-      typeof (plugin as Record<string, any>).apiVersion === "number" &&
-      Number.isInteger((plugin as Record<string, any>).apiVersion)
-        ? (plugin as Record<string, any>).apiVersion
+      typeof pluginRecord.apiVersion === "number" &&
+      Number.isInteger(pluginRecord.apiVersion)
+        ? pluginRecord.apiVersion
         : undefined;
     const id =
-      typeof (plugin as Record<string, any>).id === "string" &&
-      (plugin as Record<string, any>).id.trim().length
-        ? (plugin as Record<string, any>).id.trim()
+      typeof pluginRecord.id === "string" && pluginRecord.id.trim().length
+        ? pluginRecord.id.trim()
         : undefined;
-    const capabilities = Array.isArray((plugin as Record<string, any>).capabilities)
-      ? ((plugin as Record<string, any>).capabilities as unknown[]).filter(
+    const rawCapabilities = pluginRecord.capabilities;
+    const capabilities = Array.isArray(rawCapabilities)
+      ? (rawCapabilities as unknown[]).filter(
           (entry): entry is string => typeof entry === "string"
         )
       : undefined;
-    const dependsOn = isStringRecord(
-      (plugin as Record<string, any>).dependsOn
-    )
-      ? { ...((plugin as Record<string, any>).dependsOn as Record<string, string>) }
-      : undefined;
-    let entry =
-      typeof (plugin as Record<string, any>).entry === "string"
-        ? ((plugin as Record<string, any>).entry as string)
-        : undefined;
-    if (!bundles.length) {
-      if (apiVersion === undefined || !id) {
-        log.debug(
-          `${MANIFEST_FIELD} on "${name}" has no bundle list or v2 manifest; skipping`
-        );
-        return undefined;
-      }
-      entry = entry ?? packageEntryModule(raw);
-      if (!entry) {
-        log.debug(`${MANIFEST_FIELD} on "${name}" has no scannable entry; skipping`);
-        return undefined;
+    if (apiVersion === 2) {
+      if (rawCapabilities !== undefined && !Array.isArray(rawCapabilities)) {
+        validationError =
+          validationError ?? "declares a malformed capabilities list";
+      } else {
+        const unknown = unknownPluginCapabilities(rawCapabilities);
+        if (unknown.length) {
+          validationError =
+            validationError ??
+            `declares unknown v2 capability(s): ${unknown.join(", ")}`;
+        }
       }
     }
+    const dependsOn = isStringRecord(pluginRecord.dependsOn)
+      ? { ...(pluginRecord.dependsOn as Record<string, string>) }
+      : undefined;
+    const rawInject = pluginRecord.inject;
+    const inject = Array.isArray(rawInject)
+      ? rawInject.filter(
+          (entry): entry is string =>
+            typeof entry === "string" && entry.length > 0
+        )
+      : isBooleanRecord(rawInject)
+        ? { ...(rawInject as Record<string, boolean>) }
+        : undefined;
+    const rawConfig =
+      pluginRecord.config &&
+      typeof pluginRecord.config === "object" &&
+      !Array.isArray(pluginRecord.config)
+        ? (pluginRecord.config as Record<string, unknown>)
+        : undefined;
+    const configSchema =
+      rawConfig?.schema &&
+      typeof rawConfig.schema === "object" &&
+      !Array.isArray(rawConfig.schema)
+        ? { ...(rawConfig.schema as Record<string, unknown>) }
+        : undefined;
+    const configDefaults =
+      rawConfig?.defaults &&
+      typeof rawConfig.defaults === "object" &&
+      !Array.isArray(rawConfig.defaults)
+        ? { ...(rawConfig.defaults as Record<string, unknown>) }
+        : undefined;
+    const configVolatile = Array.isArray(rawConfig?.volatile)
+      ? (rawConfig.volatile as unknown[]).filter(
+          (entry): entry is string => typeof entry === "string"
+        )
+      : undefined;
+    const config =
+      configSchema || configDefaults || configVolatile
+        ? {
+            ...(configSchema ? { schema: configSchema } : {}),
+            ...(configDefaults ? { defaults: configDefaults } : {}),
+            ...(configVolatile ? { volatile: configVolatile } : {}),
+          }
+        : undefined;
+    let entry =
+      typeof pluginRecord.entry === "string" &&
+      pluginRecord.entry.trim().length
+        ? pluginRecord.entry.trim()
+        : undefined;
+    if (!bundles.length) {
+      if (apiVersion === 2) {
+        if (!id) {
+          validationError =
+            validationError ?? "is missing a v2 manifest id";
+        }
+        entry = entry ?? packageEntryModule(raw);
+        if (!entry) {
+          validationError =
+            validationError ?? "is missing a v2 entry module";
+        }
+      } else if (apiVersion === undefined && id) {
+        entry = entry ?? packageEntryModule(raw);
+        if (!entry) {
+          validationError =
+            validationError ?? "is missing an entry module";
+        }
+      } else if (apiVersion === 1 || apiVersion === undefined) {
+        validationError =
+          validationError ??
+          "declares neither bundles nor a scannable entry module";
+      }
+    }
+    const specs = bundles.length ? bundles : entry ? [entry] : [];
+    if (specs.length) {
+      try {
+        const requireFromPackage = createRequire(
+          join(directory, "package.json")
+        );
+        for (const spec of specs) {
+          try {
+            requireFromPackage.resolve(spec);
+          } catch (error) {
+            validationError =
+              validationError ??
+              `entry "${spec}" cannot be resolved: ${describeError(error)}`;
+            break;
+          }
+        }
+      } catch (error) {
+        validationError =
+          validationError ??
+          `entry resolution failed: ${describeError(error)}`;
+      }
+    }
+    const rawCompatibility =
+      pluginRecord.compatibility &&
+      typeof pluginRecord.compatibility === "object" &&
+      !Array.isArray(pluginRecord.compatibility) &&
+      typeof pluginRecord.compatibility.harness === "string"
+        ? { harness: pluginRecord.compatibility.harness }
+        : undefined;
     log.debug(`Discovered harness plugin "${name}"`, { loadingMode });
     return {
       name,
       version: typeof raw.version === "string" ? raw.version : "0.0.0",
       directory,
       loadingMode,
+      compatibility,
+      ...(validationError ? { validationError } : {}),
       manifest: {
         bundles,
         ...(apiVersion !== undefined ? { apiVersion } : {}),
         ...(id ? { id } : {}),
         ...(capabilities ? { capabilities } : {}),
         ...(dependsOn ? { dependsOn } : {}),
+        ...(inject !== undefined ? { inject } : {}),
         ...(entry ? { entry } : {}),
+        ...(rawCompatibility ? { compatibility: rawCompatibility } : {}),
+        ...(config ? { config } : {}),
       },
     };
   }
@@ -1683,91 +5246,272 @@ export class PluginLoaderService extends Service {
     return plugin.manifest.entry ? [plugin.manifest.entry] : [];
   }
 
-  // Node keys its ESM cache by the full module URL and its CJS cache by the
-  // resolved filename. An in-place update reinstalls to the same path, so
-  // importing the bare path would return the previously cached namespace.
-  // A `?v=` query cannot bust the cache here: the ts-jest CommonJS loader
-  // resolves the specifier as a filesystem path, so the query becomes part of
-  // the filename and the read fails with ENOENT. Instead, copy the entry to a
-  // uniquely named sibling file (same directory, so relative imports still
-  // resolve) and import that real path. The copy is keyed by the package
-  // version plus the entry file's identity, so changed bundle code loads on
-  // update while an unchanged plugin keeps its cached module.
-  private async cacheBustedModuleSpecifier(
-    resolved: string,
-    version: string,
-    require: ReturnType<typeof createRequire>
-  ): Promise<string> {
-    let stamp: string;
-    try {
-      const info = await stat(resolved);
-      stamp = `${info.mtimeMs}-${info.size}`;
-    } catch {
-      stamp = `${Date.now()}-${randomUUID()}`;
-    }
-    const key = `${version}:${stamp}`;
-    const cached = this.moduleCacheFiles.get(resolved);
-    if (cached && cached.key === key) {
-      // The staged copy can disappear without the key changing (for example a
-      // remove followed by a same-version reinstall deletes the plugin
-      // directory). Re-stage rather than return a path that no longer exists.
-      try {
-        await stat(cached.path);
-        return pathToFileURL(cached.path).href;
-      } catch {
-        this.moduleCacheFiles.delete(resolved);
+  private async digestPackageTree(sourceRoot: string): Promise<string> {
+    const records: string[] = [];
+    const visit = async (directory: string, prefix: string): Promise<void> => {
+      const entries = await readdir(directory, { withFileTypes: true });
+      entries.sort((left, right) => left.name.localeCompare(right.name));
+      for (const entry of entries) {
+        if (entry.name === ".git") continue;
+        if (entry.name === "node_modules") continue;
+        if (
+          entry.name.startsWith(".staging-") ||
+          entry.name.startsWith(".bak-")
+        ) {
+          continue;
+        }
+        const path = join(directory, entry.name);
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const info = await lstat(path);
+        if (info.isSymbolicLink()) continue;
+        if (info.isDirectory()) {
+          await visit(path, rel);
+          continue;
+        }
+        if (!info.isFile()) continue;
+        let handle;
+        try {
+          handle = await open(
+            path,
+            fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
+          );
+        } catch (error: unknown) {
+          if ((error as NodeJS.ErrnoException)?.code === "ELOOP") continue;
+          throw error;
+        }
+        let content: Buffer;
+        try {
+          content = await handle.readFile();
+        } finally {
+          await handle.close();
+        }
+        const sha256 = createHash("sha256").update(content).digest("hex");
+        records.push(`${rel}\u0000${info.size}\u0000${sha256}`);
       }
-    }
-    let uniquePath: string;
-    try {
-      uniquePath = await this.copyEntryForCacheBust(resolved, key);
-    } catch (error) {
-      throw new PluginLoadError(
-        `Failed to stage cache-busted module for "${resolved}": ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
-    }
-    this.moduleCacheFiles.set(resolved, { key, path: uniquePath });
-    delete require.cache[resolved];
-    if (cached) delete require.cache[cached.path];
-    if (cached?.path && cached.path !== uniquePath) {
-      await rm(cached.path, { force: true }).catch(() => undefined);
-    }
-    return pathToFileURL(uniquePath).href;
+    };
+    await visit(resolve(sourceRoot), "");
+    return createHash("sha256").update(records.join("\n")).digest("hex");
   }
 
-  private async copyEntryForCacheBust(
-    resolved: string,
-    key: string
-  ): Promise<string> {
-    const directory = dirname(resolved);
-    const extension = extname(resolved);
-    const stem = extension
-      ? basename(resolved, extension)
-      : basename(resolved);
-    const digest = createHash("sha256")
-      .update(key)
-      .digest("hex")
-      .slice(0, 16);
-    const uniquePath = join(
-      directory,
-      `.${stem}.harness-${digest}${extension}`
+  private snapshotPackageRoot(snapshotRoot: string, sourceRoot: string): string {
+    const sourceRelative = relative(parse(sourceRoot).root, sourceRoot);
+    return join(snapshotRoot, "fs", sourceRelative);
+  }
+
+  private async snapshotPackageForImport(
+    plugin: InstalledPlugin,
+    log: { debug: (message: string, meta?: any) => void }
+  ): Promise<ModuleSnapshot> {
+    const sourceRoot = resolve(plugin.directory);
+    const sourceDigest = await this.digestPackageTree(sourceRoot);
+    const modeKey = snapshotResolutionModeKey();
+    const digestSeed = modeKey
+      ? `snapshot-v${MODULE_SNAPSHOT_FORMAT_VERSION}\n${modeKey}\n${sourceDigest}`
+      : `snapshot-v${MODULE_SNAPSHOT_FORMAT_VERSION}\n${sourceDigest}`;
+    const digest = createHash("sha256").update(digestSeed).digest("hex");
+    const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
+    const cacheRoot = join(cacheRootBase, safeToken(plugin.name));
+    const snapshotRoot = join(cacheRoot, digest);
+    if (!isInsideRoot(cacheRootBase, snapshotRoot)) {
+      throw new PluginLoadError(
+        `Module snapshot for plugin "${plugin.name}" escapes the module cache root`
+      );
+    }
+    const packageRoot = this.snapshotPackageRoot(snapshotRoot, sourceRoot);
+    if (!isInsideRoot(snapshotRoot, packageRoot)) {
+      throw new PluginLoadError(
+        `Module snapshot for plugin "${plugin.name}" escapes its cache directory`
+      );
+    }
+    const stamp = join(snapshotRoot, ".ready");
+    try {
+      const ready = await readFile(stamp, "utf8");
+      if (
+        ready.trim() === digest &&
+        (await this.pathExists(packageRoot))
+      ) {
+        log.debug(`Reusing versioned module snapshot for "${plugin.name}"`, {
+          digest,
+          snapshotRoot,
+        });
+        registerSnapshotResolutionRoot(packageRoot, sourceRoot);
+        return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+      }
+    } catch {
+      // No ready marker yet; materialize the snapshot below.
+    }
+    await mkdir(cacheRoot, { recursive: true, mode: 0o700 });
+    await rm(snapshotRoot, { recursive: true, force: true }).catch(
+      () => undefined
     );
-    await copyFile(resolved, uniquePath);
-    return uniquePath;
+    const staging = join(
+      cacheRoot,
+      `.staging-${digest}-${randomUUID()}`
+    );
+    try {
+      const stagingPackageRoot = this.snapshotPackageRoot(
+        staging,
+        sourceRoot
+      );
+      await this.copyPackageTree(sourceRoot, stagingPackageRoot);
+      await rewriteSnapshotPackageImports(stagingPackageRoot, sourceRoot);
+      const nodeModules = join(sourceRoot, "node_modules");
+      try {
+        const info = await lstat(nodeModules);
+        if (info.isDirectory() || info.isSymbolicLink()) {
+          const real = await realpath(nodeModules);
+          if ((await stat(real)).isDirectory()) {
+            await symlink(
+              nodeModules,
+              join(stagingPackageRoot, "node_modules"),
+              "dir"
+            );
+          }
+        }
+      } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          log.debug(
+            `Could not link package-local node_modules for snapshot of "${plugin.name}"`,
+            { reason: describeError(error) }
+          );
+        }
+      }
+      await writeFile(join(staging, ".ready"), digest, { mode: 0o600 });
+      try {
+        await rename(staging, snapshotRoot);
+      } catch (error: unknown) {
+        try {
+          if ((await readFile(stamp, "utf8")).trim() === digest) {
+            await rm(staging, { recursive: true, force: true }).catch(
+              () => undefined
+            );
+            log.debug(
+              `Reusing versioned module snapshot for "${plugin.name}"`,
+              { digest, snapshotRoot }
+            );
+            registerSnapshotResolutionRoot(packageRoot, sourceRoot);
+            return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+          }
+        } catch {
+          // Re-throw the original rename failure below.
+        }
+        throw error;
+      }
+      log.debug(`Prepared versioned module snapshot for "${plugin.name}"`, {
+        digest,
+        snapshotRoot,
+      });
+      registerSnapshotResolutionRoot(packageRoot, sourceRoot);
+      return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+    } catch (error: unknown) {
+      await rm(staging, { recursive: true, force: true }).catch(
+        () => undefined
+      );
+      throw new PluginLoadError(
+        `Failed to prepare versioned module snapshot for "${plugin.name}": ${describeError(
+          error
+        )}`
+      );
+    }
+  }
+
+  private async pruneModuleSnapshots(
+    name: string,
+    activeRoot: string,
+    previousRoot: string | undefined,
+    log: {
+      debug?: (message: string, meta?: any) => void;
+      warn?: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    const cacheRoot = dirname(activeRoot);
+    const keep = new Set<string>([basename(activeRoot)]);
+    if (previousRoot && resolve(dirname(previousRoot)) === resolve(cacheRoot)) {
+      keep.add(basename(previousRoot));
+    }
+    let entries;
+    try {
+      entries = await readdir(cacheRoot, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (keep.has(entry.name)) continue;
+      await rm(join(cacheRoot, entry.name), {
+        recursive: true,
+        force: true,
+      })
+        .then(() => {
+          unregisterSnapshotResolutionRoot(join(cacheRoot, entry.name));
+        })
+        .catch((error: unknown) => {
+          log.warn?.(
+            `Failed to remove stale module snapshot for plugin "${name}"`,
+            { reason: describeError(error) }
+          );
+        });
+    }
+    log.debug?.(`Retained module snapshots for plugin "${name}"`, {
+      snapshots: [...keep],
+    });
+  }
+
+  private async removeModuleSnapshots(
+    name: string,
+    log: {
+      debug?: (message: string, meta?: any) => void;
+      warn?: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    this.moduleSnapshots.delete(name);
+    const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
+    const cacheRoot = join(cacheRootBase, safeToken(name));
+    if (!isInsideRoot(cacheRootBase, cacheRoot)) return;
+    await rm(cacheRoot, { recursive: true, force: true })
+      .then(() => {
+        unregisterSnapshotResolutionRoot(cacheRoot);
+      })
+      .catch((error: unknown) => {
+        log.warn?.(
+          `Failed to remove module snapshots for plugin "${name}"`,
+          { reason: describeError(error) }
+        );
+      });
   }
 
   private async resolveModules(
     plugin: InstalledPlugin,
-    log: { info: (message: string) => void; debug: (message: string, meta?: any) => void }
+    log: {
+      info: (message: string) => void;
+      debug: (message: string, meta?: any) => void;
+    }
   ): Promise<ResolvedModules> {
-    const require = createRequire(join(plugin.directory, "package.json"));
+    const snapshot = await this.snapshotPackageForImport(plugin, log);
+    const cacheSnapshotRoot = snapshot.root;
+    const snapshotRoot = snapshot.packageRoot;
+    const previousSnapshot = this.moduleSnapshots.get(plugin.name);
+    const previousRoot =
+      previousSnapshot &&
+      resolve(previousSnapshot.root) !== resolve(cacheSnapshotRoot)
+        ? previousSnapshot.root
+        : undefined;
+    if (previousRoot) clearRequireCacheUnder(previousRoot);
+    const require = createRequire(join(snapshotRoot, "package.json"));
     const bundles: ResolvedBundle[] = [];
     const contributions: PluginContribution[] = [];
     const definitions: PluginDefinition[] = [];
     const llmProviders: LlmProviderContribution[] = [];
-    const modules = this.entryModules(plugin);
+    const sourceRoot = resolve(plugin.directory);
+    const modules = this.entryModules(plugin).map((entry) => {
+      if (isAbsolute(entry) && isInsideRoot(sourceRoot, entry)) {
+        return resolve(snapshotRoot, relative(sourceRoot, entry));
+      }
+      if (entry.startsWith(".")) {
+        return resolve(snapshotRoot, entry);
+      }
+      return entry;
+    });
     if (modules.length === 0) {
       throw new PluginLoadError(
         `Plugin "${plugin.name}" declares neither a bundle entrypoint nor a scannable entry module`
@@ -1781,8 +5525,16 @@ export class PluginLoaderService extends Service {
       } catch (error) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" cannot be resolved: ${
-            error instanceof Error ? error.message : String(error)
+            describeError(error)
           }`
+        );
+      }
+      if (
+        (entry.startsWith(".") || isAbsolute(entry)) &&
+        !isInsideRoot(snapshotRoot, resolved)
+      ) {
+        throw new PluginLoadError(
+          `Plugin "${plugin.name}" entry "${entry}" resolves outside its package snapshot`
         );
       }
       const cjsEntry = commonJsHost
@@ -1792,17 +5544,11 @@ export class PluginLoaderService extends Service {
       try {
         namespace = cjsEntry
           ? requirePluginModule(cjsEntry, require)
-          : await this.loader.loadModule(
-              await this.cacheBustedModuleSpecifier(
-                resolved,
-                plugin.version,
-                require
-              )
-            );
+          : await this.loader.loadModule(pathToFileURL(resolved).href);
       } catch (error) {
         throw new PluginLoadError(
           `Plugin "${plugin.name}" entry "${entry}" failed to import: ${
-            error instanceof Error ? error.message : String(error)
+            describeError(error)
           }`
         );
       }
@@ -1832,6 +5578,9 @@ export class PluginLoaderService extends Service {
       contributions: [...uniqueContributions.values()],
       definitions,
       llmProviders: [...uniqueLlmProviders.values()],
+      snapshotRoot: cacheSnapshotRoot,
+      snapshotDigest: snapshot.digest,
+      previousSnapshotRoot: previousRoot,
     };
     if (
       result.bundles.length === 0 &&
@@ -1843,8 +5592,15 @@ export class PluginLoaderService extends Service {
         `Plugin "${plugin.name}" does not export a HarnessBundle, a plugin definition, or decorated contributions`
       );
     }
+    this.moduleSnapshots.set(plugin.name, {
+      root: cacheSnapshotRoot,
+      digest: snapshot.digest,
+      cacheRoot: snapshot.cacheRoot,
+      packageRoot: snapshotRoot,
+    });
     return result;
   }
+
 }
 
 /**
@@ -1865,9 +5621,26 @@ export function collectBundles(
   if (explicit.length) return explicit;
   const fromDefault = fromList(namespace.default);
   if (fromDefault.length) return fromDefault;
+  const defaultRecord =
+    namespace.default && typeof namespace.default === "object"
+      ? (namespace.default as Record<string, unknown>)
+      : undefined;
+  const cjsRecord =
+    namespace["module.exports"] && typeof namespace["module.exports"] === "object"
+      ? (namespace["module.exports"] as Record<string, unknown>)
+      : undefined;
+  const fromDefaultList = fromList(defaultRecord?.bundles);
+  if (fromDefaultList.length) return fromDefaultList;
+  const fromCjsList = fromList(cjsRecord?.bundles);
+  if (fromCjsList.length) return fromCjsList;
   if (isHarnessBundle(namespace.default)) return [namespace.default];
   const named = Object.entries(namespace)
-    .filter(([key]) => key !== "default" && key !== "__esModule")
+    .filter(
+      ([key]) =>
+        key !== "default" &&
+        key !== "__esModule" &&
+        key !== "module.exports"
+    )
     .map(([, value]) => value)
     .filter(isHarnessBundle);
   return named;

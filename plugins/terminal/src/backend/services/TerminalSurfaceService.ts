@@ -5,11 +5,16 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { TerminalError } from "../../shared/errors";
 import type {
+  TerminalApprovalAuthorization,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
 } from "../../shared/interactions";
-import { TerminalInteractionService } from "./TerminalInteractionService";
+import {
+  TerminalInteractionService,
+  toTerminalInteractionSnapshot,
+} from "./TerminalInteractionService";
 
 function withTerminalContext(args: any[]): any[] {
   const list = [...args];
@@ -79,47 +84,62 @@ export class TerminalSurfaceService extends Service {
   ): Promise<TerminalInteractionSnapshot> {
     return this.interactions
       .read(id, ...args)
-      .then((row) => ({
-        id: row.id,
-        sessionId: row.sessionId,
-        kind: row.kind,
-        status: row.status,
-        payload: row.payload ?? {},
-        ...(row.answer ? { answer: row.answer } : {}),
-        ...(row.reason ? { reason: row.reason } : {}),
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
-      }));
+      .then((row) => toTerminalInteractionSnapshot(row));
   }
 
   /**
    * @description Settle a pending interaction with an answer
+   * @summary Approval-kind submissions require a server-verified human
+   * authorization so the surface fails closed even when called directly.
    * @param {string} id - the interaction id.
    * @param {TerminalInteractionSubmission} submission - the answer body.
+   * @param {TerminalApprovalAuthorization} [authorization] - the verified human identity for approval decisions.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteractionSnapshot>} the settled snapshot.
+   * @throws {TerminalError} with status 401 when an approval lacks authorization.
    */
-  submit(
+  async submit(
     id: string,
     submission: TerminalInteractionSubmission,
+    authorization?: TerminalApprovalAuthorization,
     ...args: MaybeContextualArg<any>
   ): Promise<TerminalInteractionSnapshot> {
-    return this.interactions.submit(id, submission, ...args);
+    const row = await this.interactions.read(id, ...args);
+    if (row.kind === "approval" && !authorization) {
+      throw new TerminalError(
+        `Approval interaction "${id}" requires a verified human credential`,
+        "TerminalApprovalUnauthorizedError",
+        401
+      );
+    }
+    return this.interactions.submit(id, submission, authorization, ...args);
   }
 
   /**
    * @description Cancel a pending interaction
+   * @summary Approval-kind cancellations require a server-verified human
+   * authorization so the surface cannot withdraw an approval anonymously.
    * @param {string} id - the interaction id.
    * @param {string} [reason] - the cancellation reason.
+   * @param {TerminalApprovalAuthorization} [authorization] - the verified human identity for approval cancellations.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<TerminalInteractionSnapshot>} the cancelled snapshot.
+   * @throws {TerminalError} with status 401 when an approval lacks authorization.
    */
-  cancel(
+  async cancel(
     id: string,
     reason?: string,
+    authorization?: TerminalApprovalAuthorization,
     ...args: MaybeContextualArg<any>
   ): Promise<TerminalInteractionSnapshot> {
-    return this.interactions.cancel(id, reason, ...args);
+    const row = await this.interactions.read(id, ...args);
+    if (row.kind === "approval" && !authorization) {
+      throw new TerminalError(
+        `Approval interaction "${id}" requires a verified human credential`,
+        "TerminalApprovalUnauthorizedError",
+        401
+      );
+    }
+    return this.interactions.cancel(id, reason, authorization, ...args);
   }
 }

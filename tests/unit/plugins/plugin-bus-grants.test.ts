@@ -7,7 +7,10 @@ import type { BundleContext } from "../../../src/plugins/types";
 
 const PLUGIN_ID = "demo";
 
-function createContext(): ReturnType<typeof createPluginContext> {
+function createContextWithBus(): {
+  ctx: ReturnType<typeof createPluginContext>;
+  bus: EventBus;
+} {
   const bus = new EventBus();
   const contributions = new ContributionRegistry();
   const base = {
@@ -22,7 +25,14 @@ function createContext(): ReturnType<typeof createPluginContext> {
     skills: { registerProvider: () => () => undefined },
     effect: () => undefined,
   } as unknown as BundleContext;
-  return createPluginContext(base, contributions, PLUGIN_ID);
+  return {
+    ctx: createPluginContext(base, contributions, PLUGIN_ID),
+    bus,
+  };
+}
+
+function createContext(): ReturnType<typeof createPluginContext> {
+  return createContextWithBus().ctx;
 }
 
 function capture(fn: () => unknown): unknown {
@@ -78,10 +88,31 @@ describe("createPluginContext: plugin event bus grants", () => {
     }
   });
 
-  it("still allows listeners on core channels", () => {
-    const ctx = createContext();
-    const dispose = ctx.bus.register("agent/request", "emit", () => undefined);
+  it("still allows register listeners on core channels and disposal removes them", async () => {
+    const { ctx, bus } = createContextWithBus();
+    const received: unknown[] = [];
+    const dispose = ctx.bus.register("agent/request", "emit", (payload) => {
+      received.push(payload);
+    });
     expect(typeof dispose).toBe("function");
+    await bus.dispatch("agent/request", { hello: "core" });
+    expect(received).toEqual([{ hello: "core" }]);
     dispose();
+    await bus.dispatch("agent/request", { hello: "after" });
+    expect(received).toEqual([{ hello: "core" }]);
+  });
+
+  it("allows on() on core channels and removes the listener when disposed", async () => {
+    const { ctx, bus } = createContextWithBus();
+    const received: unknown[] = [];
+    const dispose = ctx.bus.on("step/start", (payload) => {
+      received.push(payload);
+    });
+    expect(typeof dispose).toBe("function");
+    await bus.dispatch("step/start", { step: 1 });
+    expect(received).toEqual([{ step: 1 }]);
+    dispose();
+    await bus.dispatch("step/start", { step: 2 });
+    expect(received).toEqual([{ step: 1 }]);
   });
 });

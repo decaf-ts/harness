@@ -204,9 +204,9 @@ describe("harness server integration: base profile, patch overlay and plugin tog
         { id: "widget-patch", label: "Patched Widget" }
       );
       report.assertToBe(
-        201,
+        404,
         created.status,
-        "plugin model route stays mounted after the patch disabled the plugin"
+        "plugin model route is unmounted after the patch disabled the plugin"
       );
 
       const enabled = await request<Record<string, any>>(
@@ -224,6 +224,15 @@ describe("harness server integration: base profile, patch overlay and plugin tog
         assembled.system,
         "FIXTURE PROMPT SECTION",
         "re-enabled plugin prompt restored"
+      );
+      const restored = await postJson<Record<string, any>>(
+        `${baseUrl}/harness-fixture-widgets`,
+        { id: "widget-patch", label: "Patched Widget" }
+      );
+      report.assertToBe(
+        201,
+        restored.status,
+        "re-enabled plugin model route restored"
       );
 
       const broken = plugins.body.filter((plugin) =>

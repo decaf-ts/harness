@@ -1,0 +1,14 @@
+{
+  "name": "harness-wp3-gateway-fixture",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "harness-wp3-gateway-fixture",
+      "capabilities": ["models", "controllers"],
+      "entry": "./entry.mjs"
+    }
+  }
+}

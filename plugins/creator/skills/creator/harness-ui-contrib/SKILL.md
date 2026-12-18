@@ -161,7 +161,7 @@ export default notesBundle;
 "decaf": { "plugin": {
   "apiVersion": 2,
   "id": "notes",
-  "capabilities": ["panels", "pages", "theme", "i18n", "models"],
+  "capabilities": ["panels", "models"],
   "entry": "./dist/index.js"
 } }
 ```

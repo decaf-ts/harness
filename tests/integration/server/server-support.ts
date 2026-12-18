@@ -173,11 +173,12 @@ export async function request<T = any>(
  */
 export function postJson<T = any>(
   url: string,
-  body: unknown
+  body: unknown,
+  headers: Record<string, string> = {}
 ): Promise<JsonResponse<T>> {
   return request<T>(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body ?? {}),
   });
 }

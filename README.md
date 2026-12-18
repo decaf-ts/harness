@@ -153,6 +153,8 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
 | `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
+| `harness.approval.broker` | `HARNESS__APPROVAL__BROKER` | `true` (web profile) | Register the approval broker (`/approvals`, SSE `/sse/approvals/stream`); set `false` to disable it. |
+| `harness.pluginStylesheetOrigins` | `HARNESS_PLUGIN_STYLESHEET_ORIGINS` | *(empty)* | Comma-separated extra origins allowed for plugin theme stylesheets (harness/document origin and root-relative URLs are always allowed). |
 | `harness.tools.*` | `HARNESS__TOOLS__*` | see below | Built-in tool limits (see below) |
 
 The `harness.tools` subgroup defaults:
@@ -191,6 +193,17 @@ The `harness.tools` subgroup defaults:
 | `plugins.enabled` | `PLUGINS__ENABLED__0`, `PLUGINS__ENABLED__1`, ... | *(empty)* | Allowlist of plugin package names that may activate at boot; a discovered plugin not listed here stays inactive until an operator enables it |
 | `plugins.disabled` | `PLUGINS__DISABLED__0`, `PLUGINS__DISABLED__1`, ... | *(empty)* | Kill-switch: plugin package names that never activate at boot, even when allowlisted |
 | `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
+| `plugins.watch` | `PLUGINS__WATCH` (also `HARNESS__PLUGINS__WATCH`) | `false` | Opt-in source-plugin file watcher; off by default (D8) |
+| `plugins.watchDebounceMs` | `PLUGINS__WATCH_DEBOUNCE_MS` | `150` | Watcher debounce window in milliseconds |
+| `creator.console.sandboxRoot` | `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Persistent creator workspace root (D7) |
+| `creator.console.buildStepTimeoutMs` | `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` | `120000` | Per-step build/typecheck/test timeout |
+| `creator.console.buildTimeoutMs` | `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` | `300000` | Total build-stage timeout |
+| `creator.console.buildMaxOutputBytes` | `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` | `16384` | Bounded stdout/stderr tail size |
+| `creator.console.allowDependencyInstall` | `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` | `false` | Explicit opt-in for `npm install --ignore-scripts` during builds (D4 default off) |
+| `creator.console.maxWorkspaces` | `CREATOR__CONSOLE__MAX_WORKSPACES` | `20` | Creator workspace retention cap |
+| `creator.console.retainAppliedDays` | `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` | `30` | Retention window for finished creator workspaces |
+
+Plugin and creator environment values are read **once at boot** and are immutable for the process. Runtime plugin configuration changes use the manifest `config` schema through `harness_plugins { action: "update_config" }` or `POST /plugins/:id/config` (validated, persisted, and broadcast via `onConfigChange`); see [Plugins](#plugins).
 
 The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
 
@@ -360,8 +373,8 @@ With the default `web` profile the server exposes:
 | `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`) and a concurrent second resume gets `409` |
 | `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
-| `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin) |
-| `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending interaction (terminal plugin) |
+| `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin); approval-kind answers require a human credential/nonce |
+| `/terminal/interactions/:id/cancel` | `POST` | Cancel a pending interaction (terminal plugin); approval-kind cancels require the same human credential/nonce |
 | `/workflow/catalogue` | `GET` | Live model route catalogue, optional `?provider=` filter (workflow plugin) |
 | `/workflow/roles` | `GET` | Role manifest with configured routes and served effort annotations (workflow plugin) |
 | `/workflow/roles/:role` | `PUT` | Save one role's route list, body `{ "routes": [...] }` (workflow plugin) |
@@ -489,6 +502,8 @@ The `jira` and `github` sources exist only while
 CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard: a loopback name with the actual listening port is accepted only when the peer address is itself loopback (a remote client sending `Host: localhost` gets `403`), which closes the DNS-rebinding gap. Otherwise the hostname must equal the configured host or the server's own local interface address, so a configured bind and a non-wildcard local address are accepted. Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working.
 
 REST and live event streams share one bearer token. `HARNESS__AUTH__TOKEN` (`harness.auth.token`, empty by default) guards every REST request and `/events/stream` plus everything under `/sse` (stream matching is canonicalized — case-insensitive, trailing slashes normalized). When a token is configured, every request on those surfaces must carry `Authorization: Bearer <token>` (constant-time comparison; `401` otherwise). With no token configured, REST and streams are trusted only on a loopback bind: a non-loopback bind fails closed — boot logs a warning and every REST request and stream is rejected with `401` until `HARNESS__AUTH__TOKEN` is set. The `/host` surface keeps its own host auth (below), and CORS preflight `OPTIONS` requests pass through. On an authenticated event stream, `sessionId` is required (`400` without it): the unfiltered merged stream is only available on a loopback bind without a token. Binding to `0.0.0.0` remains an explicit opt-in and still requires network isolation; REST is no longer unauthenticated once a token is configured.
+
+Human approval mutations are human-only even on loopback. The approval broker (`POST /approvals/:id`), creator `approve`/`apply`/`rollback` (`POST /creator/requests/:id/approve|apply|rollback`), and approval-kind terminal interactions (`POST /terminal/interactions/:id/answer` and `/cancel`) require `x-harness-approval-token` or `Authorization: Bearer` matching `HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, or `HARNESS__HOST__TOKEN`, a `x-harness-desktop-secret` matching `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`, or a short-lived single-use nonce minted by authenticated `POST /approvals/session` and sent as `x-harness-approval-token` (or `Authorization: Bearer`). The recorded actor and credential source are server-derived (`HARNESS__APPROVAL__ACTOR`, default `human`, or the nonce principal), never a body-supplied `actor`; an approval answer is sanitized to `{ approved: boolean }`. Missing, invalid, expired, or reused credentials return `401` and leave the approval pending; loopback alone is not authentication, so an unconfigured loopback server fails closed `401`. Approval-kind terminal cancellation follows the same rule; question-kind terminal answer/cancel remains unauthenticated. Read-only `GET /approvals`, `GET /approvals/:id`, `GET /terminal/interactions`, and read-only creator/status routes stay usable on loopback.
 
 Plugin controllers and runtime `ctx.registerRoute` descriptors are mounted before the Nest router. The harness reserves `/host`, `/sse`, and `/events`: a plugin cannot register an exact reserved root, and a plugin route mounted under a reserved prefix is authenticated by the plugin middleware itself because the REST guard exempts `/host` and the stream guard owns `/sse`/`/events`. Plugin routes accept a bearer `HARNESS__AUTH__TOKEN` or the host token (`HARNESS__HOST__TOKEN`, which falls back to `HARNESS__AUTH__TOKEN`); on a reserved path the desktop session secret is also accepted through the `x-harness-desktop-secret` header (configured with `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`). When no token is configured and the server is bound to loopback, non-reserved plugin routes are open, but a reserved path requires the desktop secret as soon as one is configured; a non-loopback bind without a token rejects every plugin route with `401`. A browser CORS preflight (`OPTIONS` with no registered route) passes through, while an explicit plugin `options` route authenticates like any other method. Disabling a plugin makes its runtime route and gated controller answer `404` on the next request, without a restart; the controller gate matches request paths case-insensitively (Nest/Express routing is case-insensitive), so a mixed-case prefix cannot leak a disabled plugin's routes.
 
@@ -869,11 +884,13 @@ A harness plugin is an npm package whose `package.json` declares a `decaf.plugin
 }
 ```
 
-The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` is the scan target: the loader resolves it from the plugin directory and imports it through `ObjectLoader` (`@decaf-ts/integrations-loader`). The scan collects decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@generator` from `@decaf-ts/ui-decorators/plugin`, `@llmProvider` from `@decaf-ts/harness`), the plugin definitions, and any exported `{ name, register }` bundle objects (as a `bundles` array, a default export, or named exports). The collected metadata registers through the `ContributionRegistry` and is served at `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames; `capabilities` and `dependsOn` are recorded on the plugin status (`dependsOn` is informational). The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under the configured `plugins.roots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins` and registers the bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`.
+The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` is the scan target: the loader resolves it from the plugin directory and imports it through `ObjectLoader` (`@decaf-ts/integrations-loader`). The scan collects decorator contributions (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@generator` from `@decaf-ts/ui-decorators/plugin`, `@llmProvider` from `@decaf-ts/harness`), the plugin definitions, and any exported `{ name, register }` bundle objects (as a `bundles` array, a default export, or named exports). The collected metadata registers through the `ContributionRegistry` and is served at `GET /plugins/ui-contributions` with `plugin.catalog` SSE frames.
+
+Manifest capabilities are validated against `PLUGIN_CAPABILITIES` (`panels`, `models`, `tools`, `services`, `controllers`, `events`, `skills`, `llm`, `generator`, `commands`; shorthand aliases normalize to these and unknown names are rejected). `dependsOn` is **enforced**: semver ranges are validated, activation follows deterministic topological order, missing dependencies leave the plugin `pending` (`missingDependencies`), cycles report the cycle path, and service `inject` is reactive. Compatibility is checked against `decaf.plugin.compatibility.harness` or `engines.harness` and `apiVersion` `1|2`; failures surface in `PluginStatus.compatibility`/`harnessVersion`. A manifest `config` object declares runtime configuration (bounded JSON) read as `ctx.config`, updated via `updateConfig` and broadcast through `onConfigChange`. The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under `plugins.roots`/`plugins.sourceRoots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins`, validates manifests before placement, and registers bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`. Set `PLUGINS__WATCH=true` to opt into debounced source hot reload (off by default; loader-internal paths ignored).
 
 Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
 
-**Runtime HTTP routes.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The registry (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
+**Runtime HTTP routes and models.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The gateway (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. Plugin Nest controllers (`ctx.registerController`) and persisted models (`ctx.registerModel`) mount **live at any point in the plugin lifecycle** through the same gateway, including their generated for-nest REST routes on disable/enable/update (no `@routePrefix` needed). Plugin routes are intentionally not part of the static OpenAPI/Swagger document; enumerate them with `harness_inspect` (`provider: "routes"`) or `GET /plugins`. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
 
 ### Trust model
 
@@ -904,21 +921,27 @@ export const bundles = [bundle];
 
 `register` receives a `BundleContext` with:
 
-- `effect(disposer)` — collect a reversible effect; disabling the bundle unwinds them in reverse order;
-- `registerModel(model)` — register a persisted model with the active adapter so the server generates its REST routes (models must register before the Nest module is built);
+- `effect(disposer, options?)` — collect a reversible effect; sync or async disposers unwound in reverse order under a per-disposer timeout, with optional `{ label, group }` diagnostics surfaced in `PluginStatus.effects`/`unwindErrors`;
+- `registerModel(model)` — register a persisted model with the active adapter; generated REST routes mount **live** through the gateway and unmount on disable;
+- `registerController(controller)` — mount a plugin Nest controller live through the gateway;
+- `config` and `onConfigChange(listener)` — the validated runtime config and config-change notifications;
+- `services` (`provide`/`resolve`/`require`/`replace`) and `inject` — service registration, reactive lookup, and reversible replacement of allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`); protected seams (`guard`, `approval`, `secrets`, `credentials`, `evaluator`, `loader`, `config`, `audit`, `policy`, `creator-policy`) are refused;
+- optional `scope` — logical `ServiceScope` (`extend`, `isolate`), which is **not** OS isolation;
 - the decaf services — `bus` (EventBus), `registry`, `sessions`, `tools`, `prompts`, `skills`, `agents`, `llm`, and `secrets` (the encrypted provider-credential store, `ProviderSecretStoreLike`, exposed when the manifest declares the `services` capability and used to store, rotate, test existence of, and delete provider API keys);
-- optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates, and `registerController(controller)` mounts a plugin Nest controller before the Nest module is built.
+- optional server surfaces — `enableSse()` mounts the SSE bridge for plugins that stream live updates.
 
-Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`); tool, prompt, and event effects apply or unwind immediately, while model routes exist only for models registered before boot.
+Plugin event dispatch (`ctx.bus.dispatch`/`emit`/`observable`) is confined to the plugin's own `plugin:<id>/*` namespace and throws `PluginChannelError` otherwise; `register`/`on` may subscribe to any channel, subscriptions are disposed with the plugin, and `clear()` is not exposed.
+
+Plugins are toggled live over REST (`POST /plugins/:id/enable`, `POST /plugins/:id/disable`) and configured at runtime via `POST /plugins/:id/config`; models, routes, tools, prompts, events, services, and UI contributions apply or unwind immediately.
 
 ### Plugin self-management tools
 
 The base bundle registers two model-facing tools for the agent itself (and for operators driving the agent):
 
-- **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, and `update`, backed by `PluginLoaderService`. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, stages the package under the managed install root (`~/.decaf-harness/plugins`), re-validates the `decaf.plugin` manifest after placement, and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; `update` reinstalls the original spec (or `name@latest`) while preserving the enable state. **Every call requires tool approval**: enabling or installing a plugin is a trust-boundary change (process-level trust; see [Trust model](#trust-model)), not an ordinary file edit.
-- **`harness_inspect`** — read-only runtime snapshot of the running harness: registered services/capabilities, event channels, session event types, tools, skills, prompt sections, plugin status, and the effective configuration with secret-shaped keys (`apiKey`, `token`, `secret`, …) redacted. It takes no arguments and has no mutation path.
+- **`harness_plugins`** — `list`, `enable`, `disable`, `install`, `remove`, `update`, and `update_config`, backed by `PluginLoaderService`. `list` is read-only and **not** approval-gated. `enable`/`disable`/`install`/`remove`/`update`/`update_config` are approval-gated via `requiresApprovalFor` because they cross the process trust boundary or change persisted config. `install` accepts an npm spec (`name`, `name@version`, scoped names) or an absolute/relative directory, validates the manifest/compatibility before placement, stages the package under the managed install root (`~/.decaf-harness/plugins`), and rolls back on failure; remote specs are fetched with `npm install`, trying the configured `plugins.registries` (`PLUGINS__REGISTRIES__0`, …) in order. **Installation never activates a plugin** — activation stays allowlist-gated and an explicit `enable` (tool or `POST /plugins/:id/enable`) is always required. `remove` refuses built-in packages; source plugins are logically uninstalled (`uninstalled` status) without deleting source files; managed copies are deleted. `update` is transactional (versioned module snapshot + full-graph reload + rollback on failure) and preserves the enable state. `update_config` validates/merges (or replaces with `merge: false`), persists, and notifies `onConfigChange`.
+- **`harness_inspect`** — read-only runtime inspection with no mutation path and no approval requirement. Call it with no arguments for the redacted snapshot, or pass `provider` (`services|events|plugins|tools|skills|prompts|routes|config|api|all`) plus optional `id` and `detail` (`summary|full`) for a bounded query (config, route, effect, and plugin catalogs included; secret-shaped keys redacted).
 
-There is deliberately **no upstream `plugin-market` registry discovery**: the optional `extensions.marketplace` plugin serves a curated, first-party catalog over `/marketplace/catalog` (see [the marketplace/inbox/audit plugins](#shipped-plugins-decaf-ts-harness-extensions-marketplace-decaf-ts-harness-inbox-and-decaf-ts-harness-audit)), and install still routes through the approval-gated `harness_plugins` tool rather than a browsing-and-install registry. Plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security.
+There is deliberately **no upstream `plugin-market` registry discovery**: the optional `extensions.marketplace` plugin serves a curated, first-party catalog over `/marketplace/catalog` (see [the marketplace/inbox/audit plugins](#shipped-plugins-decaf-ts-harness-extensions-marketplace-decaf-ts-harness-inbox-and-decaf-ts-harness-audit)), and install still routes through the approval-gated `harness_plugins` tool rather than a browsing-and-install registry. Plugins always run in-process: the dynamic vm-based plugin runner stays dropped for security (D8), and logical scopes/sandbox limits are not OS isolation.
 
 ### Plugin configuration in the web UI
 
@@ -998,6 +1021,12 @@ capability-surface port of the upstream `dsh-tui` terminal front-door (audit
   wired as the tool guard's `ask`-mode approval handler. The guard modes
   (`auto`/`ask`/`never`) are unchanged; a timeout, abort, cancellation, or
   missing interaction fails closed (`APPROVAL_UNAVAILABLE`), never allows.
+  When this handler is active it replaces the approval broker as the guard's
+  approval handler, so guarded-tool approvals use approval-kind
+  `/terminal/interactions/:id/answer` and `/cancel` rather than
+  `/approvals/:id`; approval-kind answer/cancel require a verified human
+  credential or single-use nonce (`401` on loopback without one) and record a
+  server-derived actor. Question answers/cancels stay unauthenticated.
 - **Web surface** — `TerminalSurfaceService` (`harness-terminal-surface`) +
   `TerminalController` mount the `/terminal/interactions` routes and append
   durable `terminal/question`, `terminal/approval`, `terminal/answer`, and
@@ -1603,14 +1632,47 @@ still register and the console is simply absent. Set
 | Variable | Default | Meaning |
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
-| `CREATOR__CONSOLE__SANDBOX_ROOT` | *(empty → OS temp dir)* | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
 | `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
-| `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree. |
-| `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files hash as `unhashed:<size>`. |
+| `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
+| `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
 | `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
+| `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` | `120000` | Per-step build/typecheck/test timeout. |
+| `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` | `300000` | Total build stage timeout. |
+| `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` | `16384` | Bounded stdout/stderr tail size. |
+| `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` | `false` | Explicit operator approval for `npm install --ignore-scripts` (D4 default no). |
+| `CREATOR__CONSOLE__MAX_WORKSPACES` | `20` | Workspace retention cap. |
+| `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` | `30` | Retention window for finished workspaces. |
 
 The state machine is `draft → planned → preview → approved → applied →
-rolled_back` (plus `failed`/`cancelled`). Drive it over HTTP:
+rolled_back` (plus `failed`/`cancelled`). The `/creator` console provides the
+same flow with `creator-diagnostics` (why creator is blocked), `creator-policy`,
+`creator-plan-source-kind`/`creator-preview-source-kind`,
+`creator-preview-digest`, `creator-build`, `creator-confirm`,
+`creator-approval-channel`/`creator-approval-warning`,
+`creator-apply`, `creator-rollback`, and `creator-rollback-unavailable`, plus
+an embedded `<ngx-harness-approval-broker>` widget for broker-routed
+guarded-tool approvals. `approvalChannel` is `interactive` when guard mode is
+`ask` and a human approval handler is configured (broker or terminal),
+otherwise `unavailable`. Creator
+`approve`/`apply`/`rollback` are human-only (D3) and use
+`POST /creator/requests/:id/approve|apply|rollback`; they require a verified
+human credential (`HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`,
+`HARNESS__HOST__TOKEN`, or the desktop secret) or a single-use session nonce
+minted by `POST /approvals/session`. The console sends that nonce in
+`x-harness-approval-token`; a body-supplied `actor` is ignored and the recorded
+actor is server-derived (`HARNESS__APPROVAL__ACTOR`, default `human`). Loopback
+with no configured credential fails closed with `401`; read-only routes remain
+usable. Guarded-tool approvals use the broker (`GET /approvals`,
+`GET /approvals/:id`, `POST /approvals/session`, `POST /approvals/:id`, SSE
+`/sse/approvals/stream`) by default, and approval-kind
+`/terminal/interactions/:id/{answer,cancel}` when the terminal plugin replaces
+the approval handler; both paths enforce the same human credential/nonce,
+server-derived actor, and loopback `401` fail-closed rules, and approval-kind
+terminal cancellation follows the same auth rule. The creator pipeline is loading-mode independent
+(D5), dependency installation/network is off by default (D4), and workspaces
+persist under `HARNESS__HOME/creator-sandbox` with boot reconciliation (D7).
+Drive it over HTTP:
 
 ```bash
 BASE=http://127.0.0.1:3080
@@ -1621,22 +1683,45 @@ id=$(curl -s -X POST "$BASE/creator/requests" -H 'content-type: application/json
 curl -s -X POST "$BASE/creator/requests/$id/plan" >/dev/null
 curl -s -X POST "$BASE/creator/requests/$id/build" >/dev/null
 curl -s "$BASE/creator/requests/$id/preview"; curl -s "$BASE/creator/requests/$id/diff"
-# 3. approve explicitly, then apply
-curl -s -X POST "$BASE/creator/requests/$id/approve" -H 'content-type: application/json' \
-  -d '{"approved":true,"actor":"operator"}' >/dev/null
-curl -s -X POST "$BASE/creator/requests/$id/apply"
-# 4. roll back when needed, and read the audit trail
-curl -s -X POST "$BASE/creator/requests/$id/rollback"
+# 3. approve explicitly with a human credential (or a session nonce), then apply
+APPROVAL_TOKEN=...  # static HARNESS__APPROVAL__TOKEN, desktop secret, or nonce
+curl -s -X POST "$BASE/creator/requests/$id/approve" \
+  -H 'content-type: application/json' -H "x-harness-approval-token: $APPROVAL_TOKEN" \
+  -d '{"approved":true}' >/dev/null
+curl -s -X POST "$BASE/creator/requests/$id/apply" \
+  -H "x-harness-approval-token: $APPROVAL_TOKEN" >/dev/null
+# 4. roll back when needed (same human auth), and read the audit trail
+curl -s -X POST "$BASE/creator/requests/$id/rollback" \
+  -H "x-harness-approval-token: $APPROVAL_TOKEN" >/dev/null
 curl -s "$BASE/creator/requests/$id/audit"
 ```
 
-`plan` accepts optional `{ action, target, registry, source }` overrides. `build`
-scaffolds a package from the prompt when no local `source` is given, or copies
-and validates the confined local source; `install` refuses an already-installed
-plugin and `update`/`remove` refuse a missing one. `approve` requires an explicit
-boolean (`{}` is rejected, not treated as approval), and `apply` requires
-`approved` **and** a persisted preview, so a request can never jump from preview
-to apply. Apply installs without enabling; update/remove preserve the prior
+`plan` accepts optional `{ action, target, registry, source, files }` overrides.
+`build` scaffolds a package from the prompt when no local `source` or `files`
+are given, copies the confined local source, or materializes authored `files`;
+it then runs allowlisted `build`/`typecheck`/`test` scripts inside the hardened
+confined sandbox (network off, env scrubbed, fail closed when bwrap is
+unavailable). `install` refuses an already-installed plugin and
+`update`/`remove` refuse a missing one. `approve` requires an explicit boolean
+(`{}` is rejected, not treated as approval) and a stored, complete preview
+digest (a mismatched supplied `previewDigest` returns 409); truncated or
+unhashed previews are rejected. `apply` re-verifies the digest and build tree
+before touching the installed plugin, requires `approved` **and** a persisted
+preview, and rejects extras, missing files, symlinks, or content tampering with
+`CreatorPreviewDigestMismatch` (409); it installs only an immutable verified
+copy of the approved regular files. Build hashing and policy fail closed:
+symlinks and non-regular entries are rejected, trees or files over the caps are
+rejected, and policy scans every file (failing closed on unreadable, unsupported,
+or oversized content). The model-facing `harness_improve` tool exposes
+create/plan/build/preview/diff/get/list/audit/cancel only; human approval and
+apply stay on the console or HTTP API. The web profile registers the approval
+broker by default (`HARNESS__APPROVAL__BROKER=false` disables it), exposing
+`GET /approvals`, `GET /approvals/:id`, `POST /approvals/session`,
+`POST /approvals/:id`, and `/sse/approvals/stream` (`approval/requested`
+and `approval/resolved` SSE frames) for guarded-tool approvals; enabling the
+terminal plugin replaces the guard's approval handler so guarded-tool approvals
+use approval-kind `/terminal/interactions/:id/{answer,cancel}` instead, with
+the same human credential/nonce contract. Apply installs without enabling; update/remove preserve the prior
 enabled state and take a backup, and rollback restores it, refusing if the
 installed version changed out of band. Apply and rollback are idempotent
 (idempotency keys derive from the request, plan hash, and approval/apply time)
@@ -1653,8 +1738,8 @@ environment variables match on whole or `_`-delimited segments (`KEY`,
 `OAUTH_ISSUER`, `TOKENIZER`, and `MONKEY` are not treated as secrets. Local
 `source` is `realpath`-
 confined to the process cwd, the sandbox root, or
-`CREATOR__CONSOLE__SOURCE_ROOTS`; symlinks that escape the root and
-`node_modules`/`.git` are skipped. A `registry` must be an `http(s)` URL without
+`CREATOR__CONSOLE__SOURCE_ROOTS`; symlinks and non-regular entries are rejected
+rather than followed or skipped. A `registry` must be an `http(s)` URL without
 embedded credentials and must not target a literal loopback, private,
 link-local, or metadata host.
 
@@ -2044,9 +2129,11 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Tools** — implement a `Tool` subclass and `ctx.tools.register(...)`.
 - **Prompt sections and tool schemas** — `ctx.prompts.section(...)` and `ctx.prompts.tools(...)`.
 - **Event listeners** — subscribe on `ctx.bus` and dispose via `ctx.effect`.
-- **Persisted models** — `ctx.registerModel(Model)` to join the generated REST surface.
+- **Persisted models** — `ctx.registerModel(Model)` to mount its generated REST routes live through the `PluginHttpRegistry` gateway (not in the static OpenAPI document).
 - **Skill providers** — implement the `SkillProvider` contract (`discover`/`load`, optional `save`/`watch`) and `ctx.skills.registerProvider(...)`.
-- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` to mount a plugin Nest controller before the Nest module is built (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it).
+- **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
+- **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
+- **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them).
 - **Plugin UI** — ship Angular components as a `@decaf-ts/for-angular/<name>` subpath export compiled into the client build (never runtime-loaded); pin dynamic components through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, and use the genui fence renderer (`@decaf-ts/for-angular/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

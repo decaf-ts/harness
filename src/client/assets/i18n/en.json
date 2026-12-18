@@ -833,31 +833,111 @@
         "sourceKind": "Source",
         "hash": "Plan hash",
         "risks": "Risks",
-        "secrets": "Secret references"
+        "secrets": "Secret references",
+        "filesDigest": "Files digest"
       },
       "preview": {
         "title": "Preview",
         "version": "Version",
         "files": "Files",
         "secrets": "Secrets",
-        "none": "None detected"
+        "none": "None detected",
+        "sourceKind": "Source kind",
+        "digest": "Preview digest"
       },
       "diff": {
         "title": "Diff",
         "added": "Added",
         "changed": "Changed",
-        "removed": "Removed"
+        "removed": "Removed",
+        "before": "Before SHA-256",
+        "after": "After SHA-256"
       },
       "result": {
         "title": "Result",
         "plugin": "Plugin version",
         "enabled": "Enabled",
         "noop": "No change",
-        "rolledBack": "The request was rolled back."
+        "rolledBack": "The request was rolled back.",
+        "rollback": "Rollback"
       },
       "audit": {
         "title": "Audit trail",
         "empty": "No audit events yet."
+      },
+      "dismiss": "Dismiss",
+      "yes": "Yes",
+      "no": "No",
+      "sourceFiles": "Source files",
+      "sourceKind": {
+        "scaffold": "Scaffold",
+        "local": "Local",
+        "files": "Files"
+      },
+      "approvalChannel": {
+        "label": "approvalChannel",
+        "interactive": "Interactive approval channel available.",
+        "unavailable": "approvalChannel: \"unavailable\" — no interactive approval handler is configured (guard mode \"ask\"). Agent-initiated approval-gated tool calls and creator apply requests cannot proceed until you enable the terminal plugin or the web approval broker."
+      },
+      "approvalAuth": {
+        "required": "Human approval authentication is required before approving, applying, or rolling back creator requests. Enter an approval credential in the approval broker section."
+      },
+      "policy": {
+        "allowed": "Policy checks passed",
+        "rejected": "Policy rejected",
+        "checked": "Files checked",
+        "violations": "Policy violations"
+      },
+      "build": {
+        "title": "Build and test results",
+        "total": "Total duration",
+        "command": "Command",
+        "exitCode": "Exit code",
+        "duration": "Duration",
+        "timedOutLabel": "Timed out",
+        "stdout": "stdout tail",
+        "stderr": "stderr tail",
+        "passed": "passed",
+        "failed": "failed",
+        "timedOut": "timed out",
+        "none": "No build or test scripts were declared."
+      },
+      "rollback": {
+        "available": "Rollback available",
+        "unavailable": "Rollback unavailable"
+      },
+      "approval": {
+        "title": "Approval record",
+        "decision": "Decision",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "actor": "Actor",
+        "at": "Recorded at",
+        "previewDigest": "Approval preview digest",
+        "note": "Note",
+        "digestMismatch": "Digest mismatch: the recorded approval digest does not match the current preview digest. The preview changed after approval; rebuild the preview and approve the new digest."
+      },
+      "errors": {
+        "digest-mismatch": "Preview digest mismatch (409)",
+        "digestMismatchHint": "The approval or preview digest did not match the stored preview (409). Nothing was applied. Rebuild the preview and approve the new digest.",
+        "approval-unavailable": "Approval unavailable (APPROVAL_UNAVAILABLE)",
+        "unauthorized": "Human approval authentication failed (401/403)",
+        "unauthorizedHint": "Configure or enter a valid human approval credential or nonce in the approval broker section, then retry. Nothing was applied.",
+        "conflict": "The action conflicts with the current request state (409).",
+        "error": "The action failed."
+      },
+      "confirm": {
+        "approve": "Confirm approval against this preview digest? The request will be marked approved for apply.",
+        "reject": "Confirm rejection of this preview request?",
+        "apply": "Confirm applying this approved preview to the running harness?",
+        "rollback": "Confirm rolling back this applied request to the previous program snapshot?",
+        "confirm": {
+          "approve": "Confirm approve",
+          "reject": "Confirm reject",
+          "apply": "Confirm apply",
+          "rollback": "Confirm rollback"
+        },
+        "cancel": "Cancel"
       }
     },
     "inbox": {
@@ -1452,6 +1532,66 @@
         "project": "Open project form",
         "workspace": "Open workspace folder form",
         "session": "Open workspace sessions"
+      }
+    },
+    "approvals": {
+      "title": "Pending approvals",
+      "subtitle": "Human approval requests from the web approval broker. Tool calls and creator applies wait until a person explicitly approves or denies them.",
+      "loading": "Loading pending approvals…",
+      "empty": "No pending approval requests.",
+      "pending": "Pending",
+      "pendingCount": "pending",
+      "refresh": "Refresh",
+      "approve": "Approve",
+      "deny": "Deny",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "Optional reason recorded with the decision",
+      "hint": "Deny is the default. Approve only if you trust this exact action.",
+      "arguments": "Arguments",
+      "previewDigest": "Preview digest",
+      "diff": "Diff",
+      "surfaces": "Surfaces",
+      "session": "Session",
+      "dismiss": "Dismiss",
+      "disabled": "The approval broker is not available.",
+      "auth": {
+        "ready": "Human approval access is configured for this session.",
+        "required": "Human approval authentication is required. Configure HARNESS__APPROVAL__TOKEN (or the desktop secret) for the UI, or enter an approval credential below to continue.",
+        "kindLabel": "Credential type",
+        "credentialLabel": "Human approval credential",
+        "credentialPlaceholder": "Approval token, desktop secret, or one-time nonce",
+        "submit": "Verify credential",
+        "hint": "Approvals are recorded under the verified human identity. The credential is kept in memory only and is never logged.",
+        "kind": {
+          "approvalToken": "Approval token",
+          "desktopSecret": "Desktop secret",
+          "nonce": "One-time nonce"
+        },
+        "errors": {
+          "unauthorized": "Human approval authentication failed (401/403). Enter a valid approval credential or nonce.",
+          "expired": "The approval credential or nonce expired or was already used. Enter a fresh approval credential or nonce.",
+          "verify": "The approval credential could not be verified."
+        }
+      },
+      "stream": {
+        "idle": "Stream idle",
+        "connecting": "Connecting…",
+        "live": "Live",
+        "closed": "Stream closed",
+        "error": "Stream error"
+      },
+      "notice": {
+        "new": "New approval request received.",
+        "approved": "Approval granted.",
+        "rejected": "Approval denied."
+      },
+      "errors": {
+        "load": "Pending approvals could not be loaded.",
+        "respond": "The approval decision could not be recorded.",
+        "resolved": "This approval was already resolved (409).",
+        "missing": "This approval request no longer exists (404).",
+        "unauthorized": "Human approval authentication failed (401/403). The decision was not recorded.",
+        "expired": "The approval credential or nonce expired or was already used. Authenticate again and retry."
       }
     }
   },

@@ -1,5 +1,16 @@
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 import type { HarnessBundle, BundleContext } from "../types";
+import type { ApprovalBrokerService } from "../../core/tools/ApprovalBrokerService";
+
+function approvalBrokerEnabled(
+  environment: NodeJS.ProcessEnv = process.env
+): boolean {
+  const raw = environment.HARNESS__APPROVAL__BROKER;
+  if (typeof raw !== "string" || !raw.trim().length) return true;
+  const value = raw.trim().toLowerCase();
+  return !(value === "false" || value === "0" || value === "no");
+}
 
 /**
  * @description Web application bundle
@@ -14,6 +25,12 @@ export const webAppBundle: HarnessBundle = {
   register(ctx: BundleContext): void {
     if (ctx.enableSse) {
       ctx.effect(ctx.enableSse());
+    }
+    if (approvalBrokerEnabled()) {
+      const broker = Service.get<ApprovalBrokerService>(
+        "harness-approval-broker"
+      );
+      ctx.effect(broker.install(ctx.tools, ctx.context));
     }
     ctx.effect(
       ctx.prompts.section(

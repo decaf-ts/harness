@@ -51,7 +51,10 @@
 
   @if (status() === "error") {
     <p class="harness-terminal-page__error" role="alert">
-      {{ "harness.terminal.errorMessage" | translate }}
+      {{ errorMessageKey() | translate }}
+      @if (errorDetail()) {
+        <span>{{ errorDetail() }}</span>
+      }
     </p>
   }
 
@@ -71,6 +74,10 @@
     <div class="harness-terminal-page__tabs">
       <ngx-harness-terminal-tabs [owner]="sessionId() || 'default'" />
     </div>
+
+    @if (hasApprovalPending()) {
+      <ngx-harness-approval-credential-prompt />
+    }
 
     <div class="harness-terminal-page__surface">
       <ngx-decaf-terminal-surface

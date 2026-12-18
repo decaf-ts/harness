@@ -31,6 +31,22 @@ export interface SandboxBwrapPolicy {
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
   sessionId?: string;
+  /** Hardened profile selector. `build` uses the minimal-root, network-off profile. */
+  profile?: "standard" | "build";
+  /** Build profile network policy. Defaults to `none` (network namespace unshared). */
+  network?: "none" | "host";
+}
+
+/**
+ * @description Build-stage Bubblewrap policy with a hardened minimal-root profile
+ * @interface SandboxBwrapBuildPolicy
+ * @category Plugins
+ */
+export interface SandboxBwrapBuildPolicy extends SandboxBwrapPolicy {
+  network?: "none" | "host";
+  minimalRoot?: boolean;
+  env?: Readonly<Record<string, string>>;
+  runtimeRoots?: ReadonlyArray<string>;
 }
 
 /**
@@ -237,6 +253,96 @@ export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
  */
 export function bwrapRunnerArgv(policy: SandboxBwrapPolicy): string[] {
   return [BWRAP_PROGRAM, ...bwrapProfileArgs(policy)];
+}
+
+/**
+ * @description Default read-only runtime roots mounted by the build profile
+ * @const BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS
+ * @category Plugins
+ */
+export const BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS: ReadonlyArray<string> = [
+  "/usr",
+  "/lib",
+  "/lib64",
+  "/bin",
+];
+
+/**
+ * @description Builds Bubblewrap arguments for the hardened build profile
+ * @summary Mounts only the configured runtime roots read-only, unshares the
+ * network unless `policy.network === "host"`, gives a private `/tmp` and `/proc`,
+ * and binds writable roots only for `workspace-write` mode.
+ * @param {SandboxBwrapBuildPolicy} policy - the build policy to translate.
+ * @return {string[]} Bubblewrap profile arguments.
+ * @function bwrapBuildProfileArgs
+ * @category Plugins
+ */
+export function bwrapBuildProfileArgs(
+  policy: SandboxBwrapBuildPolicy
+): string[] {
+  const runtimeRoots = [
+    ...new Set(
+      [
+        ...(policy.runtimeRoots ?? BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS),
+      ].filter((root): root is string => typeof root === "string" && root.length > 0)
+    ),
+  ];
+  const args: string[] = [];
+  for (const root of runtimeRoots) {
+    args.push("--ro-bind", root, root);
+  }
+  args.push(
+    "--ro-bind-try",
+    "/etc/ld.so.cache",
+    "/etc/ld.so.cache",
+    "--ro-bind-try",
+    "/etc/alternatives",
+    "/etc/alternatives",
+    "--dev",
+    "/dev",
+    "--unshare-pid"
+  );
+  if ((policy.network ?? "none") !== "host") {
+    args.push("--unshare-net");
+  }
+  args.push("--proc", "/proc", "--die-with-parent", "--tmpfs", "/tmp");
+  if (policy.mode === "workspace-write") {
+    for (const root of writableRootsOf(policy)) {
+      args.push("--bind", root, root);
+    }
+  }
+  return args;
+}
+
+/**
+ * @description Alias of {@link bwrapBuildProfileArgs} for build profile arguments
+ * @const bwrapBuildArgs
+ * @category Plugins
+ */
+export const bwrapBuildArgs = bwrapBuildProfileArgs;
+
+/**
+ * @description Builds the full Bubblewrap runner argv for the build profile
+ * @param {SandboxBwrapBuildPolicy} policy - the build policy to confine.
+ * @return {string[]} `bwrap` program plus build profile arguments.
+ * @function bwrapBuildRunnerArgv
+ * @category Plugins
+ */
+export function bwrapBuildRunnerArgv(
+  policy: SandboxBwrapBuildPolicy
+): string[] {
+  return [BWRAP_PROGRAM, ...bwrapBuildProfileArgs(policy)];
+}
+
+/**
+ * @description Lists the sorted environment keys bundled into a build profile
+ * @param {SandboxBwrapBuildPolicy} policy - policy carrying the bundled environment.
+ * @return {string[]} sorted environment variable names.
+ * @function bundledEnvKeys
+ * @category Plugins
+ */
+export function bundledEnvKeys(policy: SandboxBwrapBuildPolicy): string[] {
+  return Object.keys(policy.env ?? {}).sort();
 }
 
 /**

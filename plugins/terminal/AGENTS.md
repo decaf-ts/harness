@@ -57,6 +57,13 @@ SAA-2194): nothing here imports or reads it at runtime.
 - Approval handling preserves the harness guard modes. A missing handler,
   timeout, abort, or cancellation is a deny (`APPROVAL_UNAVAILABLE`), never an
   allow.
+- Approval-kind `/terminal/interactions/:id/answer` and `/cancel` are
+  human-authenticated through `harness-approval-access` (static credential,
+  configured desktop secret, or a single-use `POST /approvals/session` nonce)
+  with a server-derived actor; loopback alone and missing, invalid, expired, or
+  reused credentials return `401` and leave the interaction pending. Question
+  answer/cancel stays unauthenticated. When active, the plugin's approval
+  handler replaces the approval broker for guarded-tool approvals.
 - The question-provider seat is exclusive. A private symbol marks the host
   provider; an unverified incumbent produces an alert, never a silent
   replacement.

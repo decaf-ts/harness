@@ -301,4 +301,83 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
       });
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 5 - plugins.uninstalled normalizes, round-trips, and validates plugin name lists",
+    async () => {
+      const report = newReport();
+      const {
+        patchSetPluginUninstalled,
+        readHarnessPatch,
+        writeHarnessPatch,
+      } = await import("../../../src/server/patch");
+
+      const written = await writeHarnessPatch(patchPath, {
+        plugins: {
+          enable: ["plugin-a"],
+          disable: ["plugin-b"],
+          uninstalled: [" plugin-c ", "plugin-c"],
+        },
+      });
+      const reread = await readHarnessPatch(patchPath, log);
+      report.assertToEqual(
+        ["plugin-c"],
+        (reread as any)?.plugins?.uninstalled,
+        "uninstalled trimmed and deduped"
+      );
+      report.assertToEqual(written as any, reread as any, "written == reread");
+
+      const uninstalled = patchSetPluginUninstalled(
+        reread as any,
+        "plugin-a",
+        true
+      );
+      report.assertToContain(
+        uninstalled.plugins?.uninstalled ?? [],
+        "plugin-a",
+        "uninstalled list contains plugin-a"
+      );
+      report.assertToBe(
+        false,
+        (uninstalled.plugins?.enable ?? []).includes("plugin-a"),
+        "enable list removed plugin-a"
+      );
+      report.assertToBe(
+        false,
+        (uninstalled.plugins?.disable ?? []).includes("plugin-a"),
+        "disable list removed plugin-a"
+      );
+
+      const reinstalled = patchSetPluginUninstalled(
+        uninstalled,
+        "plugin-a",
+        false
+      );
+      report.assertToBe(
+        false,
+        (reinstalled.plugins?.uninstalled ?? []).includes("plugin-a"),
+        "reinstall clears uninstalled"
+      );
+
+      await writeFile(
+        patchPath,
+        JSON.stringify({ plugins: { uninstalled: "plugin-a" } }),
+        "utf8"
+      );
+      const badShape = await captureAsync(() =>
+        readHarnessPatch(patchPath, log)
+      );
+      report.assertToBeDefined(badShape, "string plugins.uninstalled throws");
+      report.assertToContain(
+        String(badShape?.message ?? ""),
+        "HarnessPatchError",
+        "uninstalled shape error name"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { written, reread, uninstalled, reinstalled, badShape },
+      });
+    }
+  );
 });

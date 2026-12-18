@@ -33,12 +33,12 @@ with decaf-ts services, decorated models, and explicit boot sequencing.
 | Plugin = `Service` with `inject` + `apply(ctx)` | npm package with `package.json#decaf.plugin` manifest; `HarnessBundle.register(BundleContext)`; loaded by `PluginLoaderService` (plan §0.4) | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts` |
 | Plugin admission: `dsh.plugin.json` manifest + `cordis.yml`/`cordis.patch.yml` overlay composition | `package.json#decaf.plugin` manifest (v2 `apiVersion`/`id`/`entry`, v1 `bundles`) + `PluginLoaderService` discovery/allowlist + the `harness.patch.json` patch overlay `plugins.enable`/`plugins.disable` | `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/server/patch.ts`; manifest schema below |
 | Context = service repository; capability via `ctx.<key>` (`ctx.tools`, `ctx.llm`, …) | `HarnessRegistry` capability locator + core `@service("<key>")` wiring | `src/core/registry/HarnessRegistry.ts`; service keys in `src/core/AGENTS.md` |
-| Declarative `inject` dependency resolution | Explicit boot order: adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest (plan §4) | `src/server/bootstrap.ts` |
+| Declarative `inject` dependency resolution | Explicit boot order (adapter init → `Service.boot()` → built-in bundles → plugin bundles → patch overlay → Nest) plus manifest `dependsOn` semver/topological ordering and reactive `inject`/service re-resolution (`PluginLoaderService`, `BundleContext.services`/`inject`) | `src/server/bootstrap.ts`; `src/plugins/PluginLoaderService.ts`; `src/plugins/contributions/context.ts`; WP2 |
 | Typed events with five dispatch modes (`emit`/`waterfall`/`parallel`/`serial`/`bail`) | `EventBus` with the same five modes, reversible `register(...)` disposers, `observable(event)` live stream | `src/core/events/EventBus.ts` (plan §3.1); event vocabulary mirrors upstream (`turn/start`, `step/start`, `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*`, `session/event`, …) |
-| `ctx.effect()` / `ctx.on()` reversible registrations | `BundleContext.effect(disposer)` plus reversible `register(...)` on every capability service | `src/plugins/types.ts`; each `src/core/**` service |
+| `ctx.effect()` / `ctx.on()` reversible registrations | `BundleContext.effect(disposer, options?)` with sync/async `EffectDisposer`, optional `{ label, group }` diagnostics, awaited reverse-order unwind, plus reversible `register(...)` on every capability service | `src/plugins/types.ts`; `src/plugins/PluginLoaderService.ts`; each `src/core/**` service |
 | Loader `!!js` expressions and overlays | `integrations-loader` `ObjectLoader` + JSON patch overlay `~/.decaf-harness/harness.patch.json` + env profile selection | `src/server/patch.ts`, `src/server/env.ts` |
-| Isolated realms / per-plugin contexts (client `script-realm`, `script-realm-iframe`) | **Dropped** — one shared service graph; the OS process is the trust boundary | plan §0.4; trust model in `src/server/AGENTS.md` |
-| `core/scope` per-agent isolated scopes | **Dropped** in the phase-1 port — single registry scope | plan §3.2 anticipated an `AgentScope` wrapper; not shipped |
+| Isolated realms / per-plugin contexts (client `script-realm`, `script-realm-iframe`) | **Divergent by decision (D1)** — one shared service graph; logical `ServiceScope` (`extend`/`isolate`) and replaceable allowed core seams only; the OS process remains the trust boundary and OS-level isolation is not provided | plan §0.4; `src/plugins/scope.ts`; `src/core/registry/ReplaceableService.ts`; trust model in `src/server/AGENTS.md` |
+| `core/scope` per-agent isolated scopes | **Logical scopes supported** via `PluginServiceScope` (`extend`, `isolate`) per plugin; not per-agent realm isolation | `src/plugins/scope.ts` (WP5) |
 
 The v2 plugin manifest (`apiVersion: 2` plus a stable `id` and an `entry`
 module) is the standard; the v1 `bundles` field stays supported as the imperative
@@ -59,6 +59,22 @@ The loader v2 scan registers the collected contributions through the server
 `ContributionRegistry` and publishes the revisioned client-plane catalog at
 `GET /plugins/ui-contributions` (SSE channel `plugin.catalog`); §4.1 records
 each ported plugin's decorator contribution.
+
+Cordis runtime lifecycle parity is tracked against the SAA-4800 comparison
+matrix (report §3). The rows closed by async effect lifecycle work are:
+
+| # | Behavior | Status | Harness implementation |
+|:--|:--|:--|:--|
+| 8 | Runtime unload | **Supported** | `disable()` unwinds registered effects in reverse order and awaits each disposer before resolving. Per-plugin lifecycle operations (`activate`/`enable`, `disable`, `setEnabled`, `update`, `remove`, and discovery prune) are serialized; a `disabling` transition makes `isEnabled` — and therefore plugin routes and controllers — non-routable while unwinding. `PluginStatus.effects` reports the active effect tree with redacted, control/ANSI-stripped labels/groups truncated to 128 characters. |
+| 9 | Cleanup ordering / partial failure | **Supported** | Effects carry optional `label`/`group` metadata (`EffectRecord`); a throwing, rejecting, or timed-out disposer is logged once with sanitized diagnostics and recorded in `PluginStatus.unwindErrors` while remaining disposers still run. Labels/groups are secret-redacted, control/ANSI-stripped, and capped at 128 characters; unwind messages are sanitized and capped at 500 characters. Activation failure unwinds pending and registered stacks by object identity with no leaked effects. |
+| 10 | Async cleanup / awaited disposers | **Supported** | `EffectDisposer = () => void | Promise<void>`; activation, disable, discovery prune, update, and bootstrap bundle unwinders await reverse-order disposal (sync `() => void` disposers remain assignable). Plugin disposers are bounded by `PluginLoaderConfig.effectDisposeTimeoutMs` (default 30000ms; `0`/`Infinity` waits indefinitely), bootstrap bundle unwinders use a fixed 30000ms bound, and a timeout is recorded as an unwind failure while remaining disposers continue. `server.close()` awaits bounded bundle unwinds and secret-redacts failure details before logging without aborting the remaining unwinds. |
+
+G-16 (no effect labels/tree diagnostics; cleanup errors swallowed after
+logging) is addressed with security-remediated diagnostics: sanitized,
+redacted, bounded labels/groups appear in `PluginStatus.effects` (and therefore
+`harness_inspect`), and sanitized, redacted, bounded unwind failures (including
+timeout failures) surface in `PluginStatus.unwindErrors` as well as logs;
+diagnostic failures cannot abort the remaining disposers.
 
 Session persistence and the LLM seam are replaced at the same level:
 
@@ -617,21 +633,21 @@ contribution catalog but different application points.
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | catalog query `flowForPhase` (`contribution-registry.ts:317-325`) | test fixture `tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs:31-43` |
 | Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host vocabulary `src/client/app/plugins/slot-vocabulary.ts:19-25` | `decaf-slot` / `decaf-desktop-overlay` outlets | `plugins/memory/src/shared/models/memory-settings.model.ts:37-48` |
 | Services | decaf `@service("key")` class; optional `ctx.registerService` (`src/plugins/contributions/context.ts:408-414`) | `Service.get` from any bundle | `plugins/terminal/src/backend/services/TerminalInteractionService.ts:115`, `plugins/terminal/src/backend/bundle.ts:55-66` |
-| Controllers / routes | `ctx.registerController` (`src/plugins/types.ts:32-40,80`) | added to the Nest module after activation (`src/server/bootstrap.ts:628,653-661`, `src/server/module.ts:109-112`) | `plugins/terminal/src/backend/http/TerminalController.ts:41` |
-| Models | `ctx.registerModel` (`src/plugins/types.ts:71-75`), `registerAdapterModel` (`PluginLoaderService.ts:1380-1389`) | flavoured before the adapter model snapshot (`src/server/module.ts:94-103`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
+| Controllers / routes | `ctx.registerController` (`src/plugins/types.ts`) | mounted live through the `PluginHttpRegistry` gateway and unmounted on disable (`src/plugins/PluginHttpRegistry.ts`) | `plugins/terminal/src/backend/http/TerminalController.ts:41` |
+| Models | `ctx.registerModel` (`src/plugins/types.ts`), `registerAdapterModel` (`PluginLoaderService.ts`) | excluded from the static Nest snapshot and mounted live as gateway-generated `FromModelController` routes (`PluginHttpRegistry.ts`, `src/server/module.ts`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
 | UI screens / components | `PanelContribution.component` / page + flow `component` (`ui-decorators/src/plugin/types.ts:82-85,104-107,125-128`) | `contribution-renderer.component.ts:110-171` (model → `ModelRendererComponent`, component → `NgxRenderingEngine`) | `src/client/app/pages/chat/chat.page.ts:14` |
 | Themes | `@theme` (`ui-decorators/src/plugin/decorators.ts:377-392`), `registerTheme` (`ContributionRegistry.ts:236-241`) | `ThemeService` reconciles `<link data-theme>` (`src/client/app/plugins/theme.service.ts:142-202`) | `sample-contributions.ts:201-207` |
 | Locales | `@locale` (`decorators.ts:445-460`), `registerLocaleNamespace` (`ContributionRegistry.ts:251-256`) | `PluginI18nService` merges namespaces (`src/client/app/plugins/plugin-i18n.service.ts:72-114`) | `sample-contributions.ts:217-223` |
-| Assets | no catalog kind/API: client-only reference resolver with `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` roots (`src/client/app/plugins/plugin-asset-resolver.ts:7-58`) | resolved to `/plugins/<id>/...` URLs | `plugins/gen-ui/src/backend/http/GenuiController.ts:78-91` serves its own assets |
+| Assets | client reference resolver with `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` roots (`src/client/app/plugins/plugin-asset-resolver.ts`) | resolved to `/plugins/<id>/...` URLs; the server serves `/plugins/:id/ui/index.js` and `/plugins/:id/theme/:file` (`src/server/controllers/plugins.controller.ts`) | `plugins/gen-ui/src/backend/http/GenuiController.ts:78-91` serves its own assets |
 | LLM providers | `@llmProvider` (`src/core/llm/decorators.ts:183-206`), `ctx.registerLlmProvider` (`src/plugins/types.ts:88-93`) | `LlmSelector.registerProvider` (`src/core/llm/LlmSelector.ts:122-183`) | `src/plugins/builtin/provider.bundle.ts:18-27` |
 | Tools | `ToolRegistry.register` (`src/core/tools/ToolRegistry.ts:304-329`) | tool loop | `plugins/terminal/src/backend/bundle.ts:84-86` |
 | Skills | `SkillRegistryService.registerProvider` (`src/core/skills/SkillRegistryService.ts:256-300`) | prompt assembly; rank precedence at `:444-469` | `plugins/workflow/src/backend/bundle.ts:109-112` |
-| Capability replacement | `HarnessRegistry` replace/restore one of the six fixed services (`src/core/registry/HarnessRegistry.ts:108-156`) | injected consumers | — |
+| Capability replacement | `HarnessRegistry` replace/restore allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`) via `ReplaceableService`; protected seams refused (`src/core/registry/ReplaceableService.ts`, `src/core/registry/HarnessRegistry.ts`) | injected consumers | WP5 / D1 |
 
-**Plugins extending plugins.** The manifest has no `extends`/`overrides` field
-and `dependsOn` is recorded but never consulted for activation order; discovery
-activates in discovery order (`PluginLoaderService.ts:373-403`). Composition is
-therefore explicit rather than declarative:
+**Plugins extending plugins.** The manifest has no `extends`/`overrides` field;
+`dependsOn` is enforced for activation order (semver-gated, cycle-checked,
+topological) and service injection is reactive. Composition combines declarative
+dependency ordering with explicit nesting:
 
 - A bundle can compose nested plugin definitions through `defineBundle({ plugins })`;
   the SDK runs each nested `setup` and unwinds them in reverse
@@ -657,14 +673,15 @@ therefore explicit rather than declarative:
   (`ToolRegistry.ts:310-313`, `SystemPromptService.ts:425-428`,
   `SkillRegistryService.ts:274-278`).
 
-**Boot-time limits.** Controllers and models must be registered before
-`createHarnessServerModule` snapshots them (`src/server/module.ts:94-112`);
-enabling a plugin later adds tools/skills/prompt sections/UI contributions but
-cannot mount generated REST routes. There is no harness route that serves
-`/plugins/:id/ui/index.js`; the client expects it from
-`HARNESS_PLUGIN_UI_BASE` or the API base
-(`src/client/app/plugins/plugin-module-loader.ts:91-99`), so dynamic UI modules
-need an external/static host and build-time components are the working path.
+**Runtime mounting (WP3).** Plugin models and controllers are excluded from the
+static Nest snapshot and mounted live through `PluginHttpRegistry` at any point
+in the plugin lifecycle; disable/update unmount them (`404`) and re-enable
+restores them. Plugin routes are intentionally not part of the static
+OpenAPI/Swagger document. `/plugins/:id/ui/index.js` and
+`/plugins/:id/theme/:file` are served by the plugins controller, so plugin UI
+modules and themes load from the harness host rather than an external static
+host. The logical core seams are documented above; OS-level isolation remains
+out of scope (D1/D8), and the dynamic VM runner was intentionally dropped (D8).
 
 ### 4.3.2 Do `@panel`s also have `@slot`s?
 
@@ -1062,3 +1079,62 @@ DOM renderers are the remaining follow-up.**
 **Outcome: pin refresh only; still NOT ported.** The tree is vendored for
 reference; its client workbench capability remains absorbed by the harness
 client shell (§4.1 intro).
+
+## 8. Cordis gap-closure traceability (SAA-4800 delivery)
+
+This section maps every gap from the SAA-4800 Cordis comparison report
+(G-01…G-17) and every behavior-matrix row (1–25) to its implementation and
+documented stance. Work packages are WP1–WP10; decisions D1–D10 are the
+reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
+
+### 8.1 Report gaps G-01…G-17
+
+| Gap | Status | WP | Implementation / stance |
+|:--|:--|:--|:--|
+| G-01 Core not replaceable | **Addressed (D1)** | WP5 | `ReplaceableService` + `HarnessRegistry` seams allow reversible replacement of `tools`, `prompts`, `llm`, `sessions`, `agents`; `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy) always raise `CoreSeamCapabilityError`. |
+| G-02 `dependsOn` informational + skill drift | **Addressed** | WP2 + WP8.3 | `PluginLoaderService` enforces semver ranges, topological order, cycle paths, `missingDependencies`, and reactive `inject`; bundled creator skills and docs use the canonical `PLUGIN_CAPABILITIES` set with a freshness check. |
+| G-03 Creator not model-facing + fixed scaffold | **Addressed** | WP6.1/6.2 | `harness_improve` exposes `create`, `plan`, `build`, `preview`, `diff`, `get`, `list`, `audit`, `cancel`; generic `files` proposal source; scaffold retained as the smoke template. |
+| G-04 Entry-only cache bust / stale nested modules | **Addressed** | WP4.1 | Versioned full-package module snapshots under `plugins/module-cache/<name>/<digest>`; multi-file ESM/CJS update reloads nested modules from a fresh snapshot. |
+| G-05 `update()` no activation rollback | **Addressed** | WP4.2 | Transactional `update()`: snapshot swap, full-graph reload, verification, and restore of the previous snapshot on failure; `PluginManagementError` carries both original and restore errors. |
+| G-06 Approval not bound to preview / TOCTOU | **Addressed** | WP6.4 | Preview digest is recorded and bound to the approval and apply; apply re-hashes and rejects a mismatch with `409`; approval/apply are idempotent. |
+| G-07 No build/test stage | **Addressed** | WP6.3 | Sandboxed build/typecheck/test stage under the creator sandbox with scrubbed environment, no network by default, timeouts/output caps, and failure blocking preview. |
+| G-08 Coarse `harness_inspect` | **Addressed** | WP7 | `harness_inspect` query providers (`services|events|plugins|tools|skills|prompts|routes|config|api|all`) with `id`/`detail`, bounded output, and secret redaction; no-arg snapshot retained. |
+| G-09 Boot-only models / no-op model disposer | **Addressed** | WP3 | `PluginHttpRegistry` gateway mounts plugin-generated model routes live at any time (for-nest controller parity: paths, exposure, request context); no `@routePrefix` needed; disable/enable/update are live. |
+| G-10 Event doc mismatch | **Addressed** | WP8.2 | Policy and docs align: plugin bus `dispatch`/`emit`/`observable` confined to `plugin:<id>/*` (`PluginChannelError`), `register`/`on` may subscribe to any channel, subscriptions disposed with the plugin, `clear()` removed. |
+| G-11 Creator skill/PARITY drift | **Addressed** | WP8.3 | Bundled creator skills, `PARITY.md`, module AGENTS docs, and how-to docs updated to match code; capability-name freshness check added. |
+| G-12 Approval channel availability | **Addressed** | WP6.7 | Approval broker (`/approvals`, SSE `/sse/approvals/stream`) plus console widget, or the terminal plugin's approval handler (`/terminal/interactions/:id/{answer,cancel}`) when active; both paths require a verified human credential or single-use nonce with a server-derived actor and fail closed `401` on loopback without one; `approvalChannel` reported; fail-closed diagnostics; guard stays `ask` for self-modification with no `auto` path. |
+| G-13 Creator backups in OS temp | **Addressed** | WP6.5 | Default persistent `<HARNESS__HOME>/creator-sandbox` (override `CREATOR__CONSOLE__SANDBOX_ROOT`), bounded retention (`RETAIN_APPLIED_DAYS`, `MAX_WORKSPACES`), boot reconciliation. |
+| G-14 Creator gated to source mode | **Addressed** | WP6.6 | Creator console/skills are loading-mode independent (D5); npm-mode deployments can run creator; source-only proposals remain confined. |
+| G-15 No compatibility gate | **Addressed** | WP8.1 | `decaf.plugin.compatibility.harness` / `engines.harness` range and `apiVersion` 1\|2 checked pre-placement; entry/capability validation rejects unknown capabilities; status exposes `compatibility`/`harnessVersion`. |
+| G-16 No effect labels/tree; swallowed errors | **Addressed** | WP1 + WP7 | Labelled `EffectRecord` tree in `PluginStatus.effects`/`harness_inspect`; awaited reverse-order unwind; `unwindErrors` reports sanitized failures/timeouts while remaining disposers continue. |
+| G-17 Read-only list approval-gated | **Addressed** | WP8.4 | `harness_plugins` uses `requiresApprovalFor`: read-only `list` needs no approval; every mutating action is approval-gated. |
+
+### 8.2 Behavior-matrix rows 1–25
+
+| Row | Behavior | Status | Coverage |
+|:--|:--|:--|:--|
+| 1 | Runtime load | **Supported** | Async activation/unwind (WP1), dependency gate (WP2), live routes/models (WP3). |
+| 2 | Runtime enable of discovered plugin | **Supported** | Allowlist + explicit `enable`; persistent state; reconciled at boot. |
+| 3 | Runtime registration (tools/prompts/skills/UI/LLM/commands) | **Supported** | Reversible `effect()` registrations; async disposers (WP1); scope (WP2/WP5). |
+| 4 | Runtime registration — services | **Supported** | `BundleContext.services` provider registry + `ServiceScope` + replaceable core seams (WP2/WP5). |
+| 5 | Runtime routes/controllers | **Supported** | `PluginHttpRegistry` gateway ownership + runtime invoker parity; not in static OpenAPI (WP3). |
+| 6 | Persisted models/generated REST | **Supported** | Boot exclusion from the static snapshot + runtime gateway mount of for-nest generated controllers; live gating (WP3). |
+| 7 | Event API | **Supported (divergent by policy)** | Five dispatch modes unchanged; plugin dispatch confined to its namespace, arbitrary-channel subscribe allowed, `clear()` hidden (WP8.2). |
+| 8 | Runtime unload | **Supported** | Awaited reverse unwind, non-routable `disabling` transition (WP1). |
+| 9 | Cleanup ordering/partial failure | **Supported** | Labelled effect stack; `unwindErrors` surfacing; remaining disposers continue (WP1). |
+| 10 | Async cleanup/awaited disposers | **Supported** | `EffectDisposer` sync/async, bounded per-disposer timeout (WP1). |
+| 11 | Runtime uninstallation | **Supported** | Managed removal from the install root + logical source uninstall reporting `uninstalled` (WP8.5/WP4). |
+| 12 | Reload/hot-swap explicit | **Supported** | Transactional `update()` with versioned full-graph snapshot reload (WP4.1/4.2). |
+| 13 | File-watch HMR | **Supported (opt-in)** | `PLUGINS__WATCH=true` watcher, debounced, ignored internal paths; off by default (WP4.3, D8). |
+| 14 | Dependency resolution/reactive coeffects | **Supported** | Manifest `dependsOn` semver/topological ordering + reactive `inject` (WP2). |
+| 15 | Scoping/isolation/per-plugin context | **Supported (logical)** | `extend`/`isolate` logical scopes; OS isolation is a documented accepted gap (WP5/WP10, D1/D8). |
+| 16 | Service replacement/precedence | **Supported** | Provider stacks + reversible allowed core seams; protected seams refused (WP2/WP5). |
+| 17 | Persistence across restart | **Supported** | Preserved persistence + versioned update backups + persistent creator sandbox + persisted plugin config (WP4/WP6/WP9). |
+| 18 | Permission/sandbox boundaries | **Supported (process trust)** | Trust model unchanged; hardened creator build profile; no OS-level isolation (WP6/WP10). |
+| 19 | Approval gating of mutation | **Supported** | Approval broker + guard `ask`; human-only approval; no self-approval (WP6.7, D3). |
+| 20 | Config/profile layering/runtime change | **Supported (documented mapping)** | Manifest config schema + patch overlay + runtime `updateConfig`/`onConfigChange`; harness profiles remain compiled lists, not Cordis row trees; boot-time env read once (WP9). |
+| 21 | Agent-facing inspection | **Supported** | `harness_inspect` provider queries + config/route/effect catalogues, redacted (WP7). |
+| 22 | Dynamic runtime packages | **Documented drop (D8)** | Dynamic VM runner intentionally dropped; runtime improvement uses approved plugin packages + confined creator builds (WP10). |
+| 23 | Creator-mode authoring | **Supported** | `harness_improve` + generic `files` source + build/test + digest-bound approval + rollback (WP6). |
+| 24 | Rollback/atomic replacement | **Supported** | Transactional `update()` + shared creator snapshot/rollback path (WP4.2/WP6). |
+| 25 | Runtime mutation approval integrity | **Supported** | Preview digest binding + human-only approval + apply-time re-hash (WP6.4/WP6.7). |

@@ -46,8 +46,10 @@ import { HarnessError } from "../../../../core/errors";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { CostTotals, HarnessSession } from "../../services/harness-api.client";
 import { HarnessRecoveryService } from "../../services/harness-recovery.service";
+import { HarnessApprovalAccessService } from "../../services/harness-approval-access.service";
+import { HarnessApprovalCredentialPromptComponent } from "../plugins/approval-credential-prompt.component";
 import { DecafSlotComponent } from "../../plugins/decaf-slot.component";
-import { asError } from "../../utils/errors";
+import { approvalErrorKey, asError } from "../../utils/errors";
 import { planStepsFromEvents } from "./chat-plan";
 import { projectSessionInvolvement } from "./session-involvement";
 import { restoreSessionHistory } from "../../transport/harness-session-transcript";
@@ -182,6 +184,7 @@ interface PendingRewind {
     HarnessPlanTableComponent,
     HarnessRecoveryCardComponent,
     HarnessRewindConfirmComponent,
+    HarnessApprovalCredentialPromptComponent,
     CurrencyPipe,
   ],
   standalone: true,
@@ -191,6 +194,8 @@ export class ChatPage implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(HarnessApiClient);
   private readonly log = Logging.for("HarnessChatPage");
+  /** Shared human approval credential service gating approval decisions. */
+  readonly approvalAccess = inject(HarnessApprovalAccessService);
   /**
    * @description Shared session auto-resume state
    * @summary Backs the inline recovery card. The same root service powers the
@@ -341,6 +346,26 @@ export class ChatPage implements OnInit {
    * @type {Signal<HarnessDecision[]>}
    */
   readonly decisions = signal<HarnessDecision[]>([]);
+
+  /**
+   * @description Whether the active session has a pending approval decision
+   * @summary Used to prompt for a human approval credential before approval
+   * decisions can be answered from the chat surface.
+   * @type {Signal<boolean>}
+   */
+  readonly hasPendingApprovalDecision = computed(() =>
+    this.decisions().some(
+      (decision) =>
+        decision.kind === "approval" && decision.status === "pending",
+    ),
+  );
+
+  /**
+   * @description Last approval decision error shown in the chat surface
+   * @summary Carries the i18n translation key and optional server detail.
+   * @type {Signal<object | null>}
+   */
+  readonly decisionError = signal<{ key: string; detail?: string } | null>(null);
 
   /**
    * @description Prioritized plan steps for the active session
@@ -561,6 +586,7 @@ export class ChatPage implements OnInit {
       } else {
         this.sessionId.set(null);
         this.decisions.set([]);
+        this.decisionError.set(null);
         this.planSteps.set([]);
         this.sessionInvolved.set(false);
         this.sessionCost.set(null);
@@ -1396,7 +1422,10 @@ export class ChatPage implements OnInit {
 
   private async loadDecisions(sessionId: string): Promise<void> {
     if (!(await this.api.isPluginEnabled("terminal"))) {
-      if (this.sessionId() === sessionId) this.decisions.set([]);
+      if (this.sessionId() === sessionId) {
+        this.decisions.set([]);
+        this.decisionError.set(null);
+      }
       return;
     }
     try {
@@ -1527,13 +1556,25 @@ export class ChatPage implements OnInit {
   protected answerDecision(event: { id: string; option: string }): void {
     const decision = this.decisions().find((entry) => entry.id === event.id);
     if (!decision) return;
-    const answer =
-      decision.kind === "approval"
-        ? { approved: event.option === "Approve" }
-        : { answers: [{ selected: [event.option] }] };
+    const approval = decision.kind === "approval";
+    if (approval && !this.approvalAccess.ready()) {
+      this.decisionError.set({ key: "harness.approvals.auth.required" });
+      return;
+    }
+    this.decisionError.set(null);
+    const answer = approval
+      ? { approved: event.option === "Approve" }
+      : { answers: [{ selected: [event.option] }] };
+    const credential = approval
+      ? this.approvalAccess.actionCredential()
+      : undefined;
     void this.api
-      .answerTerminalInteraction(event.id, answer)
+      .answerTerminalInteraction(event.id, answer, undefined, {
+        kind: decision.kind,
+        ...(credential ? { credential } : {}),
+      })
       .then((updated) => {
+        if (approval) this.approvalAccess.consume();
         const mapped = this.toDecision(updated);
         this.decisions.update((list) =>
           list.map((entry) =>
@@ -1541,9 +1582,14 @@ export class ChatPage implements OnInit {
           ),
         );
       })
-      .catch((error: unknown) =>
-        this.log.error("Failed to answer a chat decision", asError(error)),
-      );
+      .catch((error: unknown) => {
+        const key = approval ? approvalErrorKey(error) : null;
+        if (approval && key) this.approvalAccess.invalidate(error);
+        if (key) {
+          this.decisionError.set({ key, detail: asError(error).message });
+        }
+        this.log.error("Failed to answer a chat decision", asError(error));
+      });
   }
 
   protected discussDecision(id: string): void {

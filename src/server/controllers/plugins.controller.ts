@@ -1,8 +1,10 @@
 import "reflect-metadata";
-import { Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
 import { readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Service } from "@decaf-ts/core";
+import { HarnessError } from "../../core/errors";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";
@@ -33,8 +35,22 @@ export class PluginsController {
    * @memberOf PluginsController
    */
   @Get()
-  list(): Promise<PluginStatus[]> {
-    return this.loader.status(this.context);
+  async list(): Promise<PluginStatus[]> {
+    const statuses = await this.loader.status(this.context);
+    let approvalChannel: "interactive" | "unavailable" = "unavailable";
+    try {
+      const tools = Service.get<any>("harness-tools");
+      approvalChannel =
+        tools && typeof tools.approvalChannel === "function"
+          ? tools.approvalChannel(this.context)
+          : tools?.settings?.()?.guardMode === "ask" &&
+              typeof tools?.settings?.()?.approvalHandler === "function"
+            ? "interactive"
+            : "unavailable";
+    } catch {
+      approvalChannel = "unavailable";
+    }
+    return statuses.map((status) => ({ ...status, approvalChannel }));
   }
 
   /**
@@ -190,6 +206,59 @@ export class PluginsController {
   @Post(":id/disable")
   disable(@Param("id") id: string): Promise<PluginStatus> {
     return this.loader.setEnabled(id, false, this.context);
+  }
+
+  /**
+   * @description Update a plugin's runtime configuration
+   * @param {string} id - the plugin package name or manifest id.
+   * @param {Record<string, unknown>} body - configuration patch plus merge/persist flags.
+   * @return {Promise<PluginStatus>} the updated plugin status.
+   * @method
+   * @memberOf PluginsController
+   */
+  @Post(":id/config")
+  updateConfig(
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown> = {}
+  ): Promise<PluginStatus> {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new HarnessError(
+        "Plugin config updates require an object body",
+        "ValidationError",
+        400
+      );
+    }
+    if (body.merge !== undefined && typeof body.merge !== "boolean") {
+      throw new HarnessError(
+        "Plugin config `merge` must be a boolean",
+        "ValidationError",
+        400
+      );
+    }
+    let config: Record<string, unknown>;
+    if (
+      body.config !== undefined &&
+      body.config !== null &&
+      typeof body.config === "object" &&
+      !Array.isArray(body.config)
+    ) {
+      config = body.config as Record<string, unknown>;
+    } else if (body.config !== undefined) {
+      throw new HarnessError(
+        "Plugin config `config` must be an object",
+        "ValidationError",
+        400
+      );
+    } else {
+      const { merge: _merge, ...rest } = body;
+      config = rest;
+    }
+    return this.loader.updateConfig(
+      id,
+      config,
+      { merge: body.merge === undefined ? true : body.merge === true },
+      this.context
+    );
   }
 }
 

@@ -151,6 +151,22 @@ export class TerminalInteraction extends Model {
   })
   reason?: string;
 
+  /** Verified human actor recorded on an approval decision. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.terminal.interaction.actor.label",
+    type: "text",
+  })
+  actor?: string;
+
+  /** Credential source that authorized an approval decision. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.terminal.interaction.credentialSource.label",
+    type: "text",
+  })
+  credentialSource?: string;
+
   /** Creation timestamp in epoch milliseconds. */
   @prop()
   @uielement("ngx-decaf-crud-field", {

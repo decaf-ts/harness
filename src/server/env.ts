@@ -87,8 +87,8 @@ export interface HarnessServerEnvironmentShape {
     /**
      * Plugin loading mode. `source` loads plugins from their compiled package
      * folders in place, `npm` loads them from npm-installed modules, and
-     * `auto` derives the mode from the configured source roots. Creator mode
-     * is only available in `source` mode. A harness workspace (a folder an
+     * `auto` derives the mode from the configured source roots. Creator skills
+     * and the creator console load independently of this mode. A harness workspace (a folder an
      * agent can browse) is unrelated to npm workspaces; this mode only
      * describes how plugin packages are resolved.
      */
@@ -99,6 +99,14 @@ export interface HarnessServerEnvironmentShape {
     enabled: string[];
     disabled: string[];
     registries: string[];
+    /**
+     * Whether the opt-in plugin file watcher is started at boot. Defaults to
+     * false so no runtime behavior changes unless the operator opts in (for
+     * example with `PLUGINS__WATCH=true` or `HARNESS__PLUGINS__WATCH=true`).
+     */
+    watch: boolean;
+    /** Per-plugin watcher debounce window in milliseconds; defaults to 150. */
+    watchDebounceMs: number;
   };
 }
 
@@ -156,6 +164,8 @@ export const HarnessServerEnvironment =
       enabled: [],
       disabled: [],
       registries: [],
+      watch: false,
+      watchDebounceMs: 150,
     },
   });
 

@@ -1,0 +1,14 @@
+{
+  "name": "harness-wp5-seam-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "wp5-seam",
+      "capabilities": ["services", "tools", "llm"],
+      "entry": "./entry.mjs"
+    }
+  }
+}

@@ -39,10 +39,16 @@ const harnessHome = mkdtempSync(
   join(tmpdir(), "harness-creator-runtime-apply-home-")
 );
 
+const APPROVAL_TOKEN = "saa-4861-creator-runtime-approval-token";
+const APPROVAL_ACTOR = "saa-4861-human";
+const approvalHeaders = { "x-harness-approval-token": APPROVAL_TOKEN };
+
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
+process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
+process.env.HARNESS__APPROVAL__ACTOR = APPROVAL_ACTOR;
 
 // An ambient ENCRYPTION_KEY unlocks the gated decaf subset at boot; this test
 // only exercises the console/apply path, so drop it for determinism.
@@ -75,6 +81,8 @@ describe("harness server integration: creator runtime apply (SAA-3773)", () => {
     await server?.close();
     await removeDir(workspaceRoot);
     await removeDir(harnessHome);
+    delete process.env.HARNESS__APPROVAL__TOKEN;
+    delete process.env.HARNESS__APPROVAL__ACTOR;
     for (const [name, value] of previousAmbientKeys) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
@@ -124,16 +132,71 @@ describe("harness server integration: creator runtime apply (SAA-3773)", () => {
     expect(built.body.status).toBe("preview");
     expect(built.body.preview?.fileCount).toBeGreaterThan(0);
 
-    const approved = await postJson<Record<string, any>>(
+    const unauthenticatedApprove = await postJson<Record<string, any>>(
       `${baseUrl}/creator/requests/${requestId}/approve`,
       { approved: true, actor: "tester" }
     );
+    expect(unauthenticatedApprove.status).toBe(401);
+    expect(
+      (
+        await request<Record<string, any>>(
+          `${baseUrl}/creator/requests/${requestId}`
+        )
+      ).body.status
+    ).toBe("preview");
+
+    const wrongTokenApprove = await postJson<Record<string, any>>(
+      `${baseUrl}/creator/requests/${requestId}/approve`,
+      { approved: true, actor: "tester" },
+      { "x-harness-approval-token": "wrong-approval-token" }
+    );
+    expect(wrongTokenApprove.status).toBe(401);
+
+    const approveSession = await postJson<Record<string, any>>(
+      `${baseUrl}/approvals/session`,
+      {},
+      approvalHeaders
+    );
+    expect(approveSession.status).toBe(201);
+    const approved = await postJson<Record<string, any>>(
+      `${baseUrl}/creator/requests/${requestId}/approve`,
+      { approved: true, actor: "spoofed-attacker" },
+      { "x-harness-approval-token": String(approveSession.body.token) }
+    );
     expect(approved.status).toBe(201);
     expect(approved.body.status).toBe("approved");
+    expect(approved.body.approval?.actor).toBe(APPROVAL_ACTOR);
 
-    const applied = await postJson<Record<string, any>>(
+    const unauthenticatedApply = await postJson<Record<string, any>>(
       `${baseUrl}/creator/requests/${requestId}/apply`,
       {}
+    );
+    expect(unauthenticatedApply.status).toBe(401);
+
+    const replayApply = await postJson<Record<string, any>>(
+      `${baseUrl}/creator/requests/${requestId}/apply`,
+      {},
+      { "x-harness-approval-token": String(approveSession.body.token) }
+    );
+    expect(replayApply.status).toBe(401);
+    expect(
+      (
+        await request<Record<string, any>>(
+          `${baseUrl}/creator/requests/${requestId}`
+        )
+      ).body.status
+    ).toBe("approved");
+
+    const applySession = await postJson<Record<string, any>>(
+      `${baseUrl}/approvals/session`,
+      {},
+      approvalHeaders
+    );
+    expect(applySession.status).toBe(201);
+    const applied = await postJson<Record<string, any>>(
+      `${baseUrl}/creator/requests/${requestId}/apply`,
+      {},
+      { "x-harness-approval-token": String(applySession.body.token) }
     );
     expect(applied.status).toBe(201);
     expect(applied.body.status).toBe("applied");
@@ -170,12 +233,26 @@ describe("harness server integration: creator runtime apply (SAA-3773)", () => {
     expect(ping.text.trim()).toBe("DUMMY PLUGIN OK");
 
     // Creator rollback removes the installed plugin and its route.
-    const rolledBack = await postJson<Record<string, any>>(
+    const unauthenticatedRollback = await postJson<Record<string, any>>(
       `${baseUrl}/creator/requests/${requestId}/rollback`,
       {}
     );
+    expect(unauthenticatedRollback.status).toBe(401);
+
+    const rollbackSession = await postJson<Record<string, any>>(
+      `${baseUrl}/approvals/session`,
+      {},
+      approvalHeaders
+    );
+    expect(rollbackSession.status).toBe(201);
+    const rolledBack = await postJson<Record<string, any>>(
+      `${baseUrl}/creator/requests/${requestId}/rollback`,
+      {},
+      { "x-harness-approval-token": String(rollbackSession.body.token) }
+    );
     expect(rolledBack.status).toBe(201);
     expect(rolledBack.body.status).toBe("rolled_back");
+    expect(rolledBack.body.rollback?.actor).toBe(APPROVAL_ACTOR);
 
     const pingAfterRollback = await request(`${baseUrl}${PING_PATH}`);
     expect(pingAfterRollback.status).toBe(404);

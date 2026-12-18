@@ -1,4 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, signal } from "@angular/core";
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DecafTranslatePipe } from "@decaf-ts/for-angular";
 import {
@@ -14,7 +21,9 @@ import {
   type HarnessSession,
   type HarnessSseFrame,
 } from "../../services/harness-api.client";
-import { asError } from "../../utils/errors";
+import { HarnessApprovalAccessService } from "../../services/harness-approval-access.service";
+import { HarnessApprovalCredentialPromptComponent } from "../plugins/approval-credential-prompt.component";
+import { approvalErrorKey, asError } from "../../utils/errors";
 import { HarnessTerminalTabsComponent } from "./terminal-tabs.component";
 
 type TerminalPageStatus = "loading" | "ready" | "error";
@@ -34,7 +43,12 @@ type TerminalPageStatus = "loading" | "ready" | "error";
   selector: "ngx-harness-terminal-page",
   templateUrl: "./terminal.page.html",
   styleUrls: ["./terminal.page.scss"],
-  imports: [DecafTranslatePipe, TerminalSurfaceComponent, HarnessTerminalTabsComponent],
+  imports: [
+    DecafTranslatePipe,
+    TerminalSurfaceComponent,
+    HarnessTerminalTabsComponent,
+    HarnessApprovalCredentialPromptComponent,
+  ],
   standalone: true,
 })
 export class TerminalPage implements OnInit, OnDestroy {
@@ -42,6 +56,8 @@ export class TerminalPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly api = inject(HarnessApiClient);
   private readonly log = Logging.for("HarnessTerminalPage");
+  /** Shared human approval credential service gating approval actions. */
+  readonly approvalAccess = inject(HarnessApprovalAccessService);
   private readonly subscriptions = new Subscription();
 
   /**
@@ -95,6 +111,29 @@ export class TerminalPage implements OnInit, OnDestroy {
    */
   readonly notice = signal<string | null>(null);
 
+  /**
+   * @description Translation key of the last terminal page error, or `null`
+   * @type {Signal<string | null>}
+   */
+  readonly errorKey = signal<string | null>(null);
+  /**
+   * @description Raw server detail accompanying the last terminal page error
+   * @type {Signal<string | null>}
+   */
+  readonly errorDetail = signal<string | null>(null);
+  /**
+   * @description Whether the selected session has a pending approval interaction
+   * @summary Used to prompt for a human approval credential before approval
+   * decisions can be submitted.
+   * @type {Signal<boolean>}
+   */
+  readonly hasApprovalPending = computed(() =>
+    this.interactions().some(
+      (interaction) =>
+        interaction.kind === "approval" && interaction.status === "pending",
+    ),
+  );
+
   private stream?: { controller: AbortController; ready: Promise<void> };
 
   /**
@@ -111,6 +150,7 @@ export class TerminalPage implements OnInit, OnDestroy {
         this.sessionId.set(id);
         this.activeId.set(null);
         this.notice.set(null);
+        this.clearError();
         this.stopStream();
         this.interactions.set([]);
         if (id) {
@@ -179,16 +219,36 @@ export class TerminalPage implements OnInit, OnDestroy {
   async answer(submission: TerminalAnswerSubmission): Promise<void> {
     this.busy.set(submission.id);
     this.notice.set(null);
+    this.clearError();
+    const kind = this.kindOf(submission.id, submission.answer);
     try {
+      if (kind === "approval" && !this.approvalAccess.ready()) {
+        this.setError("harness.approvals.auth.required");
+        this.status.set("error");
+        return;
+      }
+      const credential =
+        kind === "approval"
+          ? this.approvalAccess.actionCredential()
+          : undefined;
       await this.api.answerTerminalInteraction(
         submission.id,
         submission.answer,
         submission.reason,
+        { kind, ...(credential ? { credential } : {}) },
       );
+      if (kind === "approval") this.approvalAccess.consume();
       this.remove(submission.id);
       this.notice.set("harness.terminal.answered");
     } catch (error) {
       this.log.error(`Failed to answer terminal interaction "${submission.id}"`, asError(error));
+      const key = approvalErrorKey(error);
+      if (kind === "approval" && key) {
+        this.approvalAccess.invalidate(error);
+        this.setError(key, asError(error).message);
+      } else {
+        this.setError("harness.terminal.errorMessage", asError(error).message);
+      }
       this.status.set("error");
     } finally {
       this.busy.set(null);
@@ -206,12 +266,35 @@ export class TerminalPage implements OnInit, OnDestroy {
   async cancel(request: TerminalCancelRequest): Promise<void> {
     this.busy.set(request.id);
     this.notice.set(null);
+    this.clearError();
+    const kind = this.kindOf(request.id);
     try {
-      await this.api.cancelTerminalInteraction(request.id, request.reason);
+      if (kind === "approval" && !this.approvalAccess.ready()) {
+        this.setError("harness.approvals.auth.required");
+        this.status.set("error");
+        return;
+      }
+      const credential =
+        kind === "approval"
+          ? this.approvalAccess.actionCredential()
+          : undefined;
+      await this.api.cancelTerminalInteraction(
+        request.id,
+        request.reason,
+        { kind, ...(credential ? { credential } : {}) },
+      );
+      if (kind === "approval") this.approvalAccess.consume();
       this.remove(request.id);
       this.notice.set("harness.terminal.cancelled");
     } catch (error) {
       this.log.error(`Failed to cancel terminal interaction "${request.id}"`, asError(error));
+      const key = approvalErrorKey(error);
+      if (kind === "approval" && key) {
+        this.approvalAccess.invalidate(error);
+        this.setError(key, asError(error).message);
+      } else {
+        this.setError("harness.terminal.errorMessage", asError(error).message);
+      }
       this.status.set("error");
     } finally {
       this.busy.set(null);
@@ -259,14 +342,54 @@ export class TerminalPage implements OnInit, OnDestroy {
       if (!interactions.some((interaction) => interaction.id === this.activeId())) {
         this.activeId.set(interactions[0]?.id ?? null);
       }
+      this.clearError();
       this.status.set("ready");
     } catch (error) {
       this.log.error(
         `Failed to load terminal interactions for session "${sessionId}"`,
         asError(error),
       );
-      if (this.sessionId() === sessionId) this.status.set("error");
+      if (this.sessionId() === sessionId) {
+        this.setError("harness.terminal.errorMessage", asError(error).message);
+        this.status.set("error");
+      }
     }
+  }
+
+  /**
+   * @description Translation key for the current terminal page error
+   * @return {string} the recorded error key, falling back to the generic terminal error key.
+   * @method
+   */
+  errorMessageKey(): string {
+    return this.errorKey() ?? "harness.terminal.errorMessage";
+  }
+
+  private kindOf(
+    id: string,
+    answer?: unknown,
+  ): "question" | "approval" {
+    if (
+      answer &&
+      typeof answer === "object" &&
+      typeof (answer as { approved?: unknown }).approved === "boolean"
+    ) {
+      return "approval";
+    }
+    return (
+      this.interactions().find((interaction) => interaction.id === id)?.kind ??
+      "question"
+    );
+  }
+
+  private setError(key: string, detail?: string): void {
+    this.errorKey.set(key);
+    this.errorDetail.set(detail ?? null);
+  }
+
+  private clearError(): void {
+    this.errorKey.set(null);
+    this.errorDetail.set(null);
   }
 
   private startStream(sessionId: string): void {

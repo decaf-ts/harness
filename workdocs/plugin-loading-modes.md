@@ -38,19 +38,73 @@ path. `discover()` scans compiled-source packages first, so an in-place build
 wins over an npm copy of the same package name. Every plugin status reports its
 `loadingMode`.
 
+### Module snapshots and reloads
+
+Managed reloads never import over the previous files. `update()` installs a
+versioned, full-package snapshot under
+`plugins/module-cache/<name>/<digest>/` (multi-file ESM and CJS entries,
+including nested required modules) and switches atomically; if activation or
+verification fails, the previous snapshot is restored and
+`PluginManagementError` reports both the update and rollback failures. A
+successful update discards the backup snapshot.
+
+### Source vs managed uninstall
+
+- **Managed** (installed under the install root or a managed snapshot): `remove`
+  disables the plugin (awaited, bounded unwind) and deletes the managed copy and
+  its module-cache snapshots.
+- **Source** (loaded in place from a development checkout): the loader never
+  deletes source files. `remove` performs a logical uninstall and reports the
+  plugin as `uninstalled`, so it stays out of discovery/activation until
+  re-installed. Built-in packages are always refused.
+
+### Watcher (opt-in)
+
+File-watch hot reload is available but **off by default**. Set
+`PLUGINS__WATCH=true` (or `HARNESS__PLUGINS__WATCH=true`) and optionally
+`PLUGINS__WATCH_DEBOUNCE_MS` (default `150`). `PluginWatcherService` watches
+`watchRoots()`, ignores loader-internal paths (`node_modules`, `upstream`,
+`module-cache`, backups, in-flight staging), and serializes reloads under the
+per-plugin lifecycle lock. A watcher reload failure is recorded on the plugin
+status without stopping the server.
+
+### Configuration is boot-time from env; runtime via config updates
+
+Environment variables (mode, roots, enabled/disabled, registries, watcher,
+sandbox limits) are read once at boot and are immutable for the process. Runtime
+changes use a plugin's manifest `config` schema through
+`harness_plugins { action: "update_config" }` or `POST /plugins/:id/config`,
+which validates/merges (or replaces), persists, and notifies `onConfigChange`
+listeners. `harness.patch.json` remains the boot-time overlay for prompt
+sections, settings, and plugin enable/disable.
+
+### Harness profiles vs Cordis row trees
+
+Harness profiles (`base`, `web`) are compiled `BUILTIN_PROFILES`/bundle lists,
+not Cordis `cordis.yml` row trees; there is no row/patch expression compiler
+(no `!!js`). The practical equivalent is the patch overlay + manifest config
+schema + runtime config updates. Row-level composition would require a
+dedicated `plugins.entries` patch design and is intentionally not implemented.
+
 ## Creator mode gating
 
-Creator mode is only available in **`source`** loading mode, because creator
-scaffolding works against plugin source folders.
+Creator skills and the creator console are loading-mode independent: the
+`@decaf-ts/harness-creator` plugin activates in both `source` and `npm` loading
+modes.
 
-- In `npm` mode the `@decaf-ts/harness-creator` bundle is never registered: no
-  creator skills, no creator theme, no creator bundle. Boot activation skips it
-  with an informational log and does **not** fail.
-- An explicit `enable("@decaf-ts/harness-creator")` in `npm` mode raises a
-  `PluginLoadError` so the caller gets a clear reason; this never happens during
-  boot.
-- In `source` mode creator mode behaves as before and still degrades
-  gracefully when the gated decaf subset is locked.
+- In `npm` mode the creator plugin boots and can be enabled like any other
+  plugin; its skills, theme, console controller, models, and `harness_improve`
+  tool register normally (D5).
+- Creator workspaces default to the persistent
+  `<HARNESS__HOME>/creator-sandbox` root (`CREATOR__CONSOLE__SANDBOX_ROOT`
+  override), with retention (`RETAIN_APPLIED_DAYS`, `MAX_WORKSPACES`) and boot
+  reconciliation (D7). Dependency installation and network stay off by default
+  (`ALLOW_DEPENDENCY_INSTALL=false`, D4).
+- Local `source` proposals still require the path to be inside the configured
+  creator source roots (`confineSource`); outside paths fail with a clear
+  `CreatorSandboxError`.
+- `files` proposals, scaffolded proposals, and registry packages work in npm
+  mode without a local source directory.
 
 ## `mmpm`
 
@@ -72,7 +126,7 @@ It boots the clean harness with every built plugin enabled:
 npm run build            # build the harness
 npm run build:plugins    # build the plugins
 npm run mmpm             # source mode, all plugins enabled, clean data dir
-MMPM_PLUGIN_MODE=npm npm run mmpm   # npm-module mode, creator unavailable
+MMPM_PLUGIN_MODE=npm npm run mmpm   # npm-module mode
 ```
 
 ## Verification

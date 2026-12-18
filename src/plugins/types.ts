@@ -22,8 +22,11 @@ import type { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher
 import type { SkillRegistryService } from "../core/skills/SkillRegistryService";
 import type { ToolRegistry } from "../core/tools/ToolRegistry";
 import type { PluginLoaderService } from "./PluginLoaderService";
+import type { PluginWatcherService } from "./PluginWatcherService";
 import type { CommandRegistration } from "./commands/types";
+import type { CommandRegistry } from "./commands/CommandRegistry";
 import type { ContributionRegistry } from "./contributions/ContributionRegistry";
+import type { PluginHttpRegistry } from "./PluginHttpRegistry";
 
 /**
  * @description Server capability a bundle may toggle from a plugin
@@ -61,6 +64,50 @@ export interface HarnessServerSurface {
 }
 
 /**
+ * @description Presentation metadata attached to a registered plugin surface
+ * @interface PluginSurfaceMetadata
+ * @category Plugins
+ */
+export interface PluginSurfaceMetadata {
+  readonly description?: string;
+  readonly label?: string;
+  readonly location?: string;
+  readonly order?: number;
+  readonly version?: string;
+}
+
+/**
+ * @description Scoped service operations exposed on a bundle context
+ * @summary Provides, resolves, requires, and replaces services through the
+ * plugin's scope while keeping seam replacement restricted to allowed seams.
+ * @interface BundleServices
+ * @category Plugins
+ */
+export interface BundleServices {
+  provide<T>(
+    key: string,
+    value: T,
+    metadata?: PluginSurfaceMetadata
+  ): () => void;
+  resolve<T = unknown>(key: string): T;
+  require<T = unknown>(key: string): T;
+  replace<T extends object>(seamKey: string, impl: T): () => void;
+}
+
+/**
+ * @description Handler invoked when a plugin's runtime configuration changes
+ * @param {Readonly<Record<string, unknown>>} config - full effective configuration.
+ * @param {ReadonlyArray<string>} changedKeys - top-level keys that changed.
+ * @return {void | Promise<void>}
+ * @typedef PluginConfigChangeHandler
+ * @category Plugins
+ */
+export type PluginConfigChangeHandler = (
+  config: Readonly<Record<string, unknown>>,
+  changedKeys: ReadonlyArray<string>
+) => void | Promise<void>;
+
+/**
  * @description Runtime handed to every bundle registration
  * @summary Bundles receive the decaf services they are allowed to extend plus
  * an effect collector. Every registration a bundle performs must push its
@@ -71,6 +118,11 @@ export interface HarnessServerSurface {
  */
 export interface BundleContext extends HarnessServerSurface {
   readonly context: Context<any>;
+  readonly config?: Readonly<Record<string, unknown>>;
+  readonly onConfigChange?: (
+    handler: PluginConfigChangeHandler,
+    options?: EffectOptions
+  ) => () => void;
   readonly bus: EventBus;
   readonly registry: HarnessRegistry;
   readonly sessions: SessionLogService;
@@ -85,12 +137,30 @@ export interface BundleContext extends HarnessServerSurface {
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;
+  /** Opt-in plugin file watcher, when the server wired one. */
+  readonly pluginWatcher?: PluginWatcherService;
   /** Server-plane contribution catalog, when the loader mounted one. */
   readonly contributions?: ContributionRegistry;
+  /** Live plugin route/controller registry, when the server wired one. */
+  readonly pluginHttp?: PluginHttpRegistry;
+  /** Executable command handler registry, when the loader mounted one. */
+  readonly commands?: CommandRegistry;
   /** Package id of the plugin being registered, when known. */
   readonly pluginId?: string;
   /** Negotiated plugin API version, when the loader negotiated one. */
   readonly apiVersion?: number;
+  /** Scoped service resolution/registration/replacement wrappers. */
+  readonly services?: BundleServices;
+  /** Creates a child context whose service resolution is overridden by `overrides`. */
+  extend?(
+    overrides: Partial<BundleContext> & Record<string, unknown>
+  ): BundleContext;
+  /** Creates a child context that hides the named parent service keys. */
+  isolate?(keys: readonly string[]): BundleContext;
+  /** Resolves a service through the current context scope. */
+  resolve?<T = unknown>(key: string): T;
+  /** Resolves a required service through the current context scope. */
+  require?<T = unknown>(key: string): T;
   /**
    * Registers an additional persisted model with the active adapter flavour so
    * the server can expose its generated REST routes.
@@ -130,9 +200,112 @@ export interface BundleContext extends HarnessServerSurface {
    */
   registerCommand?(registration: CommandRegistration): () => void;
   /**
-   * Collects a reversible effect for the current bundle registration.
+   * @description Collects a reversible effect for the current bundle registration.
+   * @summary Pushes the sync or async disposer onto the plugin's effect stack.
+   * Effects unwind in reverse registration order when the plugin is disabled,
+   * removed, updated, pruned, or fails activation, and the loader awaits each
+   * disposer (bounded by `PluginLoaderConfig.effectDisposeTimeoutMs`, default
+   * 30000ms) before continuing with the next one. A throwing, rejecting, or
+   * timed-out disposer is logged once and recorded in
+   * {@link PluginStatus.unwindErrors} without blocking the remaining effects.
+   * Optional `label` and `group` metadata feed {@link PluginStatus.effects} and
+   * unwind error reporting after secret redaction, control/ANSI stripping, and
+   * truncation to 128 characters. Every registration a bundle performs should
+   * route its cleanup through this method.
+   * @param {EffectDisposer} disposer - Sync or async cleanup callback.
+   * @param {EffectOptions} [options] - Optional label/group diagnostics metadata.
    */
-  effect(disposer: () => void): void;
+  effect(disposer: EffectDisposer, options?: EffectOptions): void;
+}
+
+/**
+ * @description A disposer for one reversible bundle effect
+ * @summary Sync or async cleanup callback collected through
+ * {@link BundleContext.effect}. Disposers run in reverse registration order
+ * when their plugin is disabled, removed, updated, pruned, or fails
+ * activation, and the loader awaits any returned promise (bounded by
+ * `PluginLoaderConfig.effectDisposeTimeoutMs`, default 30000ms) before running
+ * the next disposer. A timeout is treated as a disposer failure. A synchronous
+ * `() => void` disposer remains assignable.
+ * @typedef {function(): (void|Promise<void>)} EffectDisposer
+ * @category Plugins
+ * @memberOf module:harness
+ */
+export type EffectDisposer = () => void | Promise<void>;
+
+/**
+ * @description Optional diagnostics metadata for a reversible bundle effect
+ * @summary `label` and `group` only affect status reporting and unwind error
+ * diagnostics; they do not change disposal order or behavior. Both are passed
+ * through secret redaction, control/ANSI stripping, and truncated to 128
+ * characters before storage or reporting. Effects that share the same `group`
+ * and `label` are aggregated with a count in {@link PluginStatus.effects}.
+ * @interface EffectOptions
+ * @category Plugins
+ * @memberOf module:harness
+ */
+export interface EffectOptions {
+  /** Human-readable name used in logs and {@link PluginUnwindFailure.label}. */
+  label?: string;
+  /** Grouping key used to bucket the effect in {@link PluginStatus.effects}. */
+  group?: string;
+}
+
+/**
+ * @description A collected effect together with its diagnostics metadata
+ * @summary Stored on the plugin's effect stack in registration order and popped
+ * from the end during unwind. `dispose` is awaited on unwind with the configured
+ * per-disposer timeout; `label` and `group` mirror the {@link EffectOptions}
+ * supplied through {@link BundleContext.effect} after diagnostic sanitization.
+ * @interface EffectRecord
+ * @category Plugins
+ * @memberOf module:harness
+ */
+export interface EffectRecord {
+  /** Sanitized, redacted effect label truncated to 128 characters when supplied. */
+  label?: string;
+  /** Sanitized, redacted grouping key truncated to 128 characters when supplied. */
+  group?: string;
+  /** Sync or async disposer awaited when the effect is unwound. */
+  dispose: EffectDisposer;
+}
+
+/**
+ * @description One disposer failure recorded while unwinding a plugin
+ * @summary Report of a throwing synchronous disposer, a rejecting async
+ * disposer, or a disposer that exceeded the effect dispose timeout. Unwinding
+ * continues past the failure, and accumulated failures are exposed through
+ * {@link PluginStatus.unwindErrors} in unwind order. `label` and `message` are
+ * secret-redacted, control/ANSI stripped, and truncated to 128 and 500
+ * characters respectively.
+ * @interface PluginUnwindFailure
+ * @category Plugins
+ * @memberOf module:harness
+ */
+export interface PluginUnwindFailure {
+  /** Sanitized label of the failing effect, truncated to 128 characters, when registered with one. */
+  label?: string;
+  /** Secret-redacted, control/ANSI-stripped error message truncated to 500 characters. */
+  message: string;
+}
+
+/**
+ * @description Grouped count of a plugin's active effects
+ * @summary The loader groups active {@link EffectRecord} entries by their
+ * optional `group` and `label` pair after diagnostic sanitization and reports
+ * one summary per distinct pair, preserving first-seen order. `count` is the
+ * number of active effects in that bucket.
+ * @interface PluginEffectSummary
+ * @category Plugins
+ * @memberOf module:harness
+ */
+export interface PluginEffectSummary {
+  /** Sanitized label shared by the effects in this bucket, truncated to 128 characters, when present. */
+  label?: string;
+  /** Sanitized group shared by the effects in this bucket, truncated to 128 characters, when present. */
+  group?: string;
+  /** Number of active effects in this bucket. */
+  count: number;
 }
 
 /**
@@ -176,9 +349,40 @@ export interface HarnessPluginManifest {
   readonly capabilities?: ReadonlyArray<string>;
   /** Dependency ranges keyed by plugin id from a v2 plugin manifest. */
   readonly dependsOn?: Readonly<Record<string, string>>;
+  /** Service keys that must be provided (reactively) before activation. */
+  readonly inject?: ReadonlyArray<string> | Readonly<Record<string, boolean>>;
   /** Entry module scanned for decorator contributions when no bundles are declared. */
   readonly entry?: string;
+  /** Optional harness compatibility declaration. */
+  readonly compatibility?: {
+    readonly harness?: string;
+  };
+  /** Optional plugin config schema/defaults metadata. */
+  readonly config?: {
+    readonly schema?: Readonly<Record<string, unknown>>;
+    readonly defaults?: Readonly<Record<string, unknown>>;
+    readonly volatile?: ReadonlyArray<string>;
+  };
 }
+
+/**
+ * @description Result of checking a plugin manifest against the harness version
+ * @interface ManifestCompatibility
+ * @category Plugins
+ */
+export interface ManifestCompatibility {
+  readonly ok: boolean;
+  readonly harnessVersion: string;
+  readonly required?: string;
+  readonly reason?: string;
+}
+
+/**
+ * @description Lifecycle state of a loaded plugin entry
+ * @typedef PluginRuntimeState
+ * @category Plugins
+ */
+export type PluginRuntimeState = "inactive" | "pending" | "active" | "failed";
 
 /**
  * @description Plugin manifest block as read from `package.json`
@@ -216,6 +420,8 @@ export interface InstalledPlugin {
   readonly manifest: HarnessPluginManifest;
   /** Whether the package was loaded in place from source or from an npm module tree. */
   readonly loadingMode?: PluginLoadingMode;
+  compatibility?: ManifestCompatibility;
+  validationError?: string;
 }
 
 /**
@@ -237,22 +443,147 @@ export const PLUGIN_TRUST_MODEL = "process" as const;
 export type PluginTrustModel = typeof PLUGIN_TRUST_MODEL;
 
 /**
+ * @description Options controlling a runtime plugin configuration update
+ * @interface PluginConfigUpdateOptions
+ * @category Plugins
+ */
+export interface PluginConfigUpdateOptions {
+  merge?: boolean;
+  replace?: boolean;
+  persist?: boolean;
+}
+
+/**
+ * @description Current configuration state of a plugin
+ * @interface PluginConfigStatus
+ * @category Plugins
+ */
+export interface PluginConfigStatus {
+  readonly schema?: Readonly<Record<string, unknown>>;
+  readonly defaults?: Readonly<Record<string, unknown>>;
+  readonly current?: Readonly<Record<string, unknown>>;
+  readonly volatile?: ReadonlyArray<string>;
+}
+
+/**
  * @description Public status of one installed plugin
  * @interface PluginStatus
  * @category Plugins
  */
 export interface PluginStatus {
+  /** Installed package name. */
   readonly name: string;
   /** Stable manifest id (`decaf.plugin.id`), falling back to the package name. */
   readonly id: string;
+  /** Installed package version. */
   readonly version: string;
+  /** Absolute directory of the installed plugin package. */
   readonly directory: string;
+  /** Resolved bundle names, falling back to the manifest bundle specifiers. */
   readonly bundles: ReadonlyArray<string>;
+  /**
+   * Whether the plugin is currently activated. The committed flag flips to
+   * `true` only after activation completes and flips to `false` after disable
+   * unwinding finishes; use {@link PluginLoaderService.isEnabled} for live route
+   * gating, which also treats in-flight transitions as not routable.
+   */
   readonly enabled: boolean;
+  /** Trust posture for the plugin; always `"process"`. */
   readonly trustModel: PluginTrustModel;
+  /** Whether an interactive tool approval channel is currently available. */
+  readonly approvalChannel?: "interactive" | "unavailable";
   /** How the plugin package was loaded: in-place source or npm module. */
   readonly loadingMode?: PluginLoadingMode;
+  compatibility?: ManifestCompatibility;
+  harnessVersion?: string;
+  required?: string;
+  uninstalled?: boolean;
+  managed?: boolean;
+  /** Failure message from the last activation failure, when present. */
   readonly error?: string;
+  /** Runtime lifecycle state for this plugin entry. */
+  readonly state?: PluginRuntimeState;
+  /** Declared manifest capabilities. */
+  readonly capabilities?: ReadonlyArray<string>;
+  /** Declared manifest plugin dependency ranges. */
+  readonly dependsOn?: Readonly<Record<string, string>>;
+  /** Declared manifest service injection requirements. */
+  readonly inject?: ReadonlyArray<string> | Readonly<Record<string, boolean>>;
+  /** Declared, redacted plugin config schema, defaults, current values, and volatile keys. */
+  readonly config?: PluginConfigStatus;
+  /** Unmet `dependsOn` plugin ids/ranges when the plugin is pending or failed. */
+  readonly missingDependencies?: ReadonlyArray<string>;
+  /** Unmet `inject` service keys when the plugin is pending. */
+  readonly missingServices?: ReadonlyArray<string>;
+  /**
+   * Whether a live change could not be applied and needs a restart to take
+   * effect. Set by the opt-in watcher reload path while the previous runtime
+   * keeps serving traffic.
+   */
+  readonly requiresRestart?: boolean;
+  /** Human-readable reason why the plugin requires a restart. */
+  readonly restartReason?: string;
+  /**
+   * Failures recorded while unwinding the plugin's effects, in unwind order.
+   * Present only when at least one disposer threw, rejected, or timed out;
+   * labels and messages are secret-redacted, control/ANSI stripped, and
+   * truncated to 128 and 500 characters respectively.
+   */
+  readonly unwindErrors?: ReadonlyArray<PluginUnwindFailure>;
+  /**
+   * Grouped summary of the plugin's active effects, with labels, groups, and
+   * counts. Labels and groups are secret-redacted, control/ANSI stripped, and
+   * truncated to 128 characters. Present only while the plugin has registered
+   * effects; cleared after a clean unwind.
+   */
+  readonly effects?: ReadonlyArray<PluginEffectSummary>;
+}
+
+/**
+ * @description One watcher failure or reload failure recorded by the plugin watcher
+ * @interface PluginWatcherError
+ * @category Plugins
+ */
+export interface PluginWatcherError {
+  /** Plugin package name involved, when resolvable. */
+  readonly plugin?: string;
+  /** Watched root that produced the event, when known. */
+  readonly root?: string;
+  /** File path that triggered the reload, when available. */
+  readonly path?: string;
+  /** Secret-redacted, control/ANSI-stripped failure message. */
+  readonly message: string;
+  /** ISO timestamp when the failure was recorded. */
+  readonly at: string;
+}
+
+/**
+ * @description Public status of the opt-in plugin file watcher
+ * @interface PluginWatcherStatus
+ * @category Plugins
+ */
+export interface PluginWatcherStatus {
+  /** Whether watching is currently enabled and active. */
+  readonly enabled: boolean;
+  /** Alias of {@link PluginWatcherStatus.enabled}. */
+  readonly active: boolean;
+  /** Resolved roots currently watched. */
+  readonly roots: ReadonlyArray<string>;
+  /** Per-plugin coalescing debounce window in milliseconds. */
+  readonly debounceMs: number;
+  /** Plugin names with a coalesced reload pending. */
+  readonly pending: ReadonlyArray<string>;
+  /** Completed reload attempts since the watcher started. */
+  readonly reloads: number;
+  /** Bounded recent watcher/reload errors, oldest first. */
+  readonly errors: ReadonlyArray<PluginWatcherError>;
+  /** Most recent reload outcome, when at least one reload ran. */
+  readonly lastReload?: {
+    readonly plugin: string;
+    readonly at: string;
+    readonly ok: boolean;
+    readonly message?: string;
+  };
 }
 
 /**

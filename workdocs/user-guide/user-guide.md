@@ -4,12 +4,13 @@ A guided walkthrough of **every user-visible feature, knob and plugin** in the
 final Phase-2 harness UI. The guide is authored as a runnable Decaf storyboard
 (`storyboard.scenario.ts`) and this document is its companion.
 
-- **Authoritative click-by-click guide:** [`live/live-guide.md`](./live/live-guide.md)
-  — regenerated from a **live run** (real backend + live DeepSeek). It has a
-  table of contents, one chapter per story, a generated per-plugin contribution
+- **Live click-by-click guide (generated):** `live/live-guide.md` — produced by
+  the live recorder (real backend + live DeepSeek) and **not committed** in this
+  tree; run the recorder commands below to regenerate it. It has a table of
+  contents, one chapter per story, a generated per-plugin contribution
   catalogue, troubleshooting and known gaps.
-- **Live screenshots:** [`live/`](./live/) (`guide-NN-<step>.png`), copied to
-  [`images/`](./images/) for the committed style guide.
+- **Committed screenshots:** [`images/`](./images/) (copied from the recorder's
+  `live/` output on the last successful live run).
 - **Storyboard definition:** [`storyboard.scenario.ts`](./storyboard.scenario.ts)
   — 121 actioned steps across 15 chapters, consumed by
   `@decaf-ts/for-angular/storyboard`.
@@ -98,6 +99,351 @@ agents, hierarchy, workflow, scoped credentials and tasks it depends on.
 `run-guide.mts` then walks the same scenario through the real storyboard engine,
 copies `live/` into `images/`, verifies every PNG, and recaptures
 `live-smoke.png` to prove the built client still boots.
+
+---
+
+## User stories
+
+These are the user-visible stories the Cordis gap-closure delivery added. Each
+story lists **who** it is for, **what** they do, the **entry points** (UI, model
+tool, or HTTP), the concrete steps, and the **expected result**. Decisions
+referenced as D1–D10 are summarised at the end of this section and originate in
+the delivery document plan
+(`/SAA/issues/SAA-4800#document-plan`, section "Document plan").
+
+### US-1 — Run a plugin lifecycle without a restart (runtime plugin lifecycle)
+
+**Who / what:** A harness operator (or an agent acting for them) enables,
+disables, installs, updates, configures, or removes a plugin while the server
+is running.
+
+**Entry points**
+
+- UI: `/extensions` → plugin card actions; `/extensions/:id` detail page.
+- Model tool: `harness_plugins` with actions
+  `list | enable | disable | install | remove | update | update_config`.
+- HTTP: `GET /plugins` (status), `POST /plugins/:id/enable`,
+  `POST /plugins/:id/disable`, `POST /plugins/:id/config`.
+
+**Steps**
+
+1. Ask the model to call `harness_plugins` with `{ "action": "list" }`. This is
+   read-only and is **not** approval-gated.
+2. Enable a disabled plugin with `{ "action": "enable", "target": "dummy" }`.
+   The call requests approval because it crosses the process trust boundary.
+3. Disable it again with `{ "action": "disable", "target": "dummy" }`.
+4. Install a package with `{ "action": "install", "target": "@scope/name" }`
+   (local path or npm spec accepted). Installation places files on disk but
+   never activates the plugin; call `enable` explicitly.
+5. Change runtime settings with
+   `{ "action": "update_config", "target": "dummy", "config": { ... }, "merge": true }`.
+   The config is validated against the plugin's manifest schema and persisted;
+   `merge: false` replaces instead of deep-merging.
+6. Remove with `{ "action": "remove", "target": "dummy" }`.
+
+**Expected result:** `list` shows each plugin's `state` (`active`,
+`inactive`, `pending`, `failed`), `compatibility`, `effects`,
+`missingDependencies`, `missingServices`, `uninstalled`, `managed`, and
+`approvalChannel` (`interactive` when guard mode is `ask` with a configured
+human approval handler, otherwise `unavailable`). Enabling activates bundles,
+tools, panels, and routes without
+restarting the server; disabling unwinds them in reverse dependency order and
+reports any `unwindErrors`. Mutating actions require approval; `list` does not.
+
+### US-2 — Let a plugin contribute models and HTTP routes live (plugin-authored models/routes)
+
+**Who / what:** A plugin author ships models and controller routes in a bundle
+and expects them to appear, update, and disappear with the plugin lifecycle —
+not only when they were registered before the Nest module was built.
+
+**Entry points**
+
+- Plugin bundle `register(ctx)` using the `models` and `controllers`
+  capabilities.
+- UI: plugin-specific pages/panels mounted from `/plugins/<path>`.
+
+**Steps**
+
+1. In the bundle, register a model/controller contribution (or a
+   `@Controller(...)`-decorated controller through the gateway capability). The
+   contribution is stamped with the loader's `pluginId`; a mismatched declared
+   identity is rejected with `ContributionOwnershipError`.
+2. Enable the plugin. `harness_inspect` with
+   `{ "provider": "routes" }` lists the mounted routes.
+3. Disable the plugin. The routes unmount and requests to them return `404`.
+
+**Expected result:** Model and controller routes are mounted at runtime through
+the gateway (`PluginHttpRegistry`) and removed on disable/uninstall. Plugin
+controllers appear outside the static OpenAPI/Swagger document (see Known gaps),
+which is a documented limitation rather than a defect.
+
+### US-3 — Compose plugins with explicit dependencies and services (runtime composition)
+
+**Who / what:** A plugin author declares dependencies on other plugins and on
+harness services, and expects deterministic ordering and reactive injection.
+
+**Entry points**
+
+- Manifest `decaf.plugin.dependsOn` (semver ranges).
+- `register(ctx)` using `ctx.services.provide / resolve / require / replace`,
+  `ctx.inject`, `ctx.effect(disposer, options?)`, and `ctx.onConfigChange`.
+
+**Steps**
+
+1. Declare `dependsOn` in the plugin manifest using semver ranges. The loader
+   validates the ranges and orders activation topologically; missing
+   dependencies surface as `missingDependencies` and leave the plugin
+   `pending`.
+2. Declare a dependency cycle to see the cycle path reported in the error.
+3. Provide a service from one plugin and inject it from another. When the
+   provider enables, disables, or replaces the service, dependent plugins
+   reactively re-resolve it rather than staying bound to a stale instance.
+4. Register cleanup with `ctx.effect(...)`. Disposal runs on disable/remove in
+   reverse activation order with a bounded effect-dispose timeout.
+
+**Expected result:** Activation follows deterministic `orderForActivation`
+order; stop follows `dependentStopOrder`. Missing services are reported in
+`missingServices`; cycles fail loudly with the path. `harness_inspect` with
+`{ "provider": "services" }` shows the live service graph.
+
+### US-4 — Creator mode: improve the harness through an LLM-driven pipeline (emphasized)
+
+**Who / what:** A developer or operator asks the running harness to build or
+change a plugin in natural language, reviews the plan and diff, approves it,
+applies it live, and can roll it back.
+
+**Entry points**
+
+- UI: `/creator` console (request composer, plan/build/diff/preview, approve,
+  apply, rollback, audit, diagnostics, and an embedded approval-broker widget
+  for broker-routed guarded-tool approvals; when the terminal plugin is
+  enabled, guarded-tool approvals appear as approval-kind terminal interactions
+  instead) and the `/plugins` page to enable the produced plugin.
+- Model tool: `harness_improve` with actions
+  `create | plan | build | preview | diff | get | list | audit | cancel`.
+- HTTP (`@Controller("creator")`): `GET/POST /creator/requests`,
+  `GET/DELETE /creator/requests/:id`,
+  `POST /creator/requests/:id/{plan,build,approve,apply,rollback,cancel}`,
+  `GET /creator/requests/:id/{preview,diff,audit}`; plus `GET /creator/status`,
+  `POST /creator/unlock`, `POST /creator/lock` for the creator gate.
+
+**Steps**
+
+1. Confirm creator mode is unlocked on `/creator` (`creator-diagnostics`
+   explains any blocking reason; `creator-mode` is decoupled from source mode
+   per D5).
+2. Enter a natural-language request and create it (`POST /creator/requests`).
+3. **Plan** the request. Review the planned files, capabilities, scope, and
+   permissions; `creator-plan-source-kind` and `creator-policy` show the source
+   kind and effective policy.
+4. **Build** the preview in the isolated workspace under
+   `<HARNESS__HOME>/creator-sandbox` (D7). Build runs declared
+   `build`/`typecheck`/`test` scripts inside the confined sandbox with timeouts
+   (`BUILD_STEP_TIMEOUT_MS`, `BUILD_TIMEOUT_MS`) and capped output
+   (`BUILD_MAX_OUTPUT_BYTES`); dependency installation is off by default
+   (`ALLOW_DEPENDENCY_INSTALL=false`, D4). Hashing and policy fail closed:
+   symlinks, non-regular entries, and trees or files over the configured caps
+   are rejected rather than skipped or truncated, and policy scans every file
+   (including unreadable, unsupported/binary, and oversized files).
+5. Review **preview** and **diff** (`creator-preview-digest`,
+   `creator-preview-source-kind`). Diffs are boot-scope and confined to the
+   approved scope; protected seams are never editable (D1). The preview digest
+   binds the complete sorted file set, file count, and truncation flag;
+   truncated or unhashed previews are rejected rather than approved.
+6. **Approve** the request through the creator console or
+   `POST /creator/requests/:id/approve`, not the approval broker. Approval is
+   human-only (D3): `approve`, `apply`, and `rollback` require a verified human
+   credential (`HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`,
+   `HARNESS__HOST__TOKEN`, or the desktop secret) or a short-lived single-use
+   nonce minted by `POST /approvals/session`. The console prompts for a
+   credential when needed and sends the session nonce in
+   `x-harness-approval-token` on each mutation; a body-supplied `actor` is
+   ignored and the recorded actor is server-derived (`HARNESS__APPROVAL__ACTOR`,
+   default `human`). Loopback with no configured credential fails closed with
+   `401`, while read-only routes stay available. Approval requires an explicit
+   boolean and is bound to the stored preview digest (a mismatched supplied
+   `previewDigest` returns `409`). Guarded-tool approvals (for example
+   `harness_plugins` mutations) are separate: by default they use the approval
+   broker (`GET /approvals`, `GET /approvals/:id`,
+   `POST /approvals/session`, `POST /approvals/:id`, SSE
+   `/sse/approvals/stream`) and the `<ngx-harness-approval-broker>` widget
+   embedded in `/creator`. When the terminal plugin is enabled it replaces the
+   guard's approval handler, so guarded-tool approvals use approval-kind
+   terminal interactions instead: `GET /terminal/interactions`, answer via
+   `POST /terminal/interactions/:id/answer`, and cancel via
+   `POST /terminal/interactions/:id/cancel`. Both paths enforce the same
+   human-only contract: a static credential in `x-harness-approval-token`
+   (or `Authorization: Bearer`), the configured desktop secret in
+   `x-harness-desktop-secret`, or a single-use nonce minted by
+   `POST /approvals/session` and sent in `x-harness-approval-token`. The
+   recorded actor and credential source are server-derived (body-supplied
+   identity fields are ignored; an approval answer stores only
+   `{ approved: boolean }`). Unauthenticated, invalid, expired, or reused
+   credentials return `401` and leave the approval pending; loopback alone is
+   not authentication, so a loopback call with no configured credential also
+   fails closed with `401`. Approval-kind cancellation follows the same
+   authentication rule, while question interactions keep the unauthenticated
+   answer/cancel contract. `approvalChannel` from `GET /plugins` remains
+   `interactive` when guard mode is `ask` and a human approval handler is
+   configured (broker or terminal), otherwise `unavailable`. The
+   model-facing `harness_improve` tool has no approve, apply, or rollback
+   action and cannot self-approve.
+7. **Apply** the request (`creator-apply`). Apply re-verifies the approval
+   digest and build tree immediately before installing, rejects extras, missing
+   files, symlinks, or content tampering with `CreatorPreviewDigestMismatch`
+   (`409`), and hands only an immutable verified copy of the approved regular
+   files to the loader. It installs the produced plugin **disabled**; enable it
+   from `/plugins` or with `harness_plugins`.
+8. Open the new panel/route and verify it works live (no full reload).
+9. **Roll back** (`creator-rollback`) to remove the plugin and its
+   contributions in one step; `creator-rollback-unavailable` appears when
+   rollback is not possible (for example after the request is superseded).
+10. Inspect the audit trail (`GET /creator/requests/:id/audit`) or
+    `harness_improve { "action": "audit", ... }` at any time.
+
+**Expected result:** The request moves through
+request → plan → build → preview/diff → approval → apply → enable, and
+rollback removes the plugin, its panel, and its route (a rolled-back route
+returns `404`). Creator runs are explicit and request-scoped: no background
+improvement loop runs (D2). Creator HTTP routes and generated capabilities are
+bounded by the plugin-scoped scope (D1) — logical scope is **not** OS-level
+isolation. The optional eval integration is not added (D10).
+
+### US-5 — Inspect the running harness and evaluate changes (inspection & evaluation)
+
+**Who / what:** A user or agent needs a read-only, redacted snapshot of live
+state or a bounded query over one provider.
+
+**Entry points**
+
+- Model tool: `harness_inspect` (read-only, no approval). Parameters:
+  `provider` = `services | events | plugins | tools | skills | prompts | routes | config | api | all`,
+  optional `id`, optional `detail` = `summary | full`.
+
+**Steps**
+
+1. Call `harness_inspect` with no arguments for the full redacted snapshot.
+2. Call `harness_inspect` with `{ "provider": "tools", "detail": "summary" }` or
+   `{ "provider": "routes", "id": "/runtime-feature/ping" }` for a bounded
+   query.
+3. Use the snapshot to confirm a plugin's effects, mounted routes, registered
+   tools/skills/prompts, or effective config after a change.
+
+**Expected result:** A stable, redacted response; secrets are never returned.
+`plugins` provider includes compatibility, pending/failed state, dependency and
+service gaps, config, and effects. `harness_improve` covers creator authoring
+and preview; evaluations remain the existing evals plugin.
+
+### US-6 — Configure plugins and creator mode (configuration)
+
+**Who / what:** An operator sets plugin modes, roots, allowlists, watcher
+behaviour, creator sandbox limits, and approval broker settings through
+environment variables and runtime config updates.
+
+**Entry points**
+
+- Environment (`PLUGINS__*`, `CREATOR__CONSOLE__*`, `HARNESS__*`):
+  - `PLUGINS__MODE` = `source | npm | auto`, `PLUGINS__ROOTS`,
+    `PLUGINS__SOURCE_ROOTS`, `PLUGINS__ENABLED`, `PLUGINS__DISABLED`,
+    `PLUGINS__REGISTRIES`;
+  - `PLUGINS__WATCH` / `HARNESS__PLUGINS__WATCH` (boolean, off by default) and
+    `PLUGINS__WATCH_DEBOUNCE_MS` (default `150`);
+  - `CREATOR__CONSOLE__SANDBOX_ROOT` (default `<HARNESS__HOME>/creator-sandbox`),
+    `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` (120000),
+    `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` (300000),
+    `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` (16384),
+    `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` (false),
+    `CREATOR__CONSOLE__MAX_WORKSPACES` (20),
+    `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` (30);
+  - `HARNESS__APPROVAL__BROKER`, `HARNESS__APPROVAL__TOKEN`,
+    `HARNESS__APPROVAL__ACTOR` (default `human`),
+    `HARNESS__APPROVAL__NONCE_TTL_MS` (default `300000`),
+    `HARNESS__AUTH__TOKEN`, `HARNESS__HOST__TOKEN`,
+    `HARNESS__HOST__DESKTOP_SECRET`, and `HARNESS_PLUGIN_STYLESHEET_ORIGINS`.
+- Runtime: `harness_plugins { "action": "update_config", ... }` or
+  `POST /plugins/:id/config`.
+
+**Steps**
+
+1. Set the environment variables before boot for boot-time settings (mode,
+   roots, watcher, sandbox defaults). Boot-time env is read once at startup.
+2. Use `update_config` / `POST /plugins/:id/config` for runtime config changes;
+   they merge or replace and persist, and dependents are notified via
+   `onConfigChange`.
+3. Boot watcher with `PLUGINS__WATCH=true` to live-reload source plugins;
+   loader-internal paths (`node_modules`, `upstream`, `module-cache`, backups)
+   are ignored.
+
+**Expected result:** Runtime config updates take effect without a restart;
+sensitive values are redacted in inspect output. Watcher is opt-in (off by
+default). Managed plugin snapshots live under the plugin install root; creator
+workspaces live under the creator sandbox root and are reconciled/retained at
+boot per D7.
+
+### US-7 — Stay compatible and safe across versions (compatibility & safety)
+
+**Who / what:** An operator upgrades the harness or installs third-party
+plugins and needs compatibility checks, trust-boundary approval, effect
+unwinding, and a safe creator sandbox.
+
+**Entry points**
+
+- Manifest compatibility:
+  `decaf.plugin.compatibility.harness` or `engines.harness`, with
+  `apiVersion` `1` or `2`.
+- Error codes surfaced in status/errors: `PluginLoadError`, `PluginChannelError`,
+  and loader-reported `unwindErrors` / `missingDependencies` / `missingServices`.
+- Guarded-tool approvals: the approval broker by default (`GET /approvals`,
+  `GET /approvals/:id`, `POST /approvals/session`, `POST /approvals/:id`, SSE
+  `/sse/approvals/stream`), or approval-kind terminal interactions when the
+  terminal plugin is enabled (`GET /terminal/interactions`,
+  `POST /terminal/interactions/:id/{answer,cancel}`); creator
+  `approve`/`apply`/`rollback` use
+  `POST /creator/requests/:id/approve|apply|rollback`. All three paths require
+  a verified human credential (or configured desktop secret) or a single-use
+  session nonce, derive the actor server-side, and fail closed with `401` on
+  loopback when no credential is configured; approval-kind terminal
+  cancellation follows the same rule.
+- Creator sandbox policy (`SandboxPolicy`) and confined file scope.
+
+**Steps**
+
+1. Install a plugin whose manifest declares an incompatible
+   `compatibility.harness` range or `apiVersion`. Its status reports the
+   compatibility failure and it does not activate.
+2. Attempt a mutating plugin action; confirm it is approval-gated while `list`
+   and `harness_inspect` are not.
+3. Enable a plugin that registers effects (intervals/timers/streams). On
+   disable, the loader unwinds them and reports `unwindErrors` if any disposer
+   fails.
+4. Attempt a plugin event dispatch outside its own namespace
+   (`plugin:<id>/*`). It fails with `PluginChannelError`; plugins may still
+   subscribe (`register`/`on`) to any channel, and the plugin bus hides `clear()`.
+5. Run creator builds and confirm network/dependency install is off by default
+   and writes stay inside the sandbox scope.
+
+**Expected result:** Incompatible plugins are blocked with a clear status; trust
+actions are human-approved; effects and subscriptions are disposed with the
+plugin; event channels are namespaced; creator sandbox defaults are the safe
+ones (D4, D7). Logical scope is not OS isolation; the sandbox depends on the
+deployment environment.
+
+### Delivery decisions (D1–D10)
+
+Full text and rationale live in `/SAA/issues/SAA-4800#document-plan`.
+
+| ID | Decision |
+|:--|:--|
+| D1 | Plugin-scoped creator MVP with explicit allowed seams; protected seams are never editable. Logical scope is not OS isolation. |
+| D2 | Creator improvements are explicit and request-scoped; no background improvement loop. |
+| D3 | Approval is human-only; the model cannot self-approve. |
+| D4 | Network and dependency installation are off by default (`ALLOW_DEPENDENCY_INSTALL=false`). |
+| D5 | Creator mode is decoupled from source mode. |
+| D6 | Plugin HTTP uses the gateway (`PluginHttpRegistry`). |
+| D7 | Persistent creator workspace under `<HARNESS__HOME>/creator-sandbox` with retention and boot reconciliation. |
+| D8 | The dynamic VM runner was intentionally dropped; the optional file watcher is opt-in. |
+| D9 | `dependsOn` uses semver and `inject` is reactive. |
+| D10 | Creator builds run declared `build`/`typecheck`/`test` scripts in the confined sandbox, and applied plugins are inspectable via `harness_inspect`; optional evals integration was not added. |
 
 ---
 
@@ -631,6 +977,10 @@ Settings is a standalone page (not a drawer) with a header, a back link to
 
 - Terminal tabs/sessions, pending approval cards with approve/reject, agent
   questions answered in place, approval timeout and per-tool permissions.
+  Approval cards authenticate like the approval broker: approval-kind answers
+  and cancels require a verified human credential or single-use nonce
+  (`401` on loopback without one), the recorded actor is server-derived, and
+  question-kind answers/cancels remain unauthenticated.
 
 ![Terminal — approval](images/terminal-approval.png)
 
@@ -767,18 +1117,51 @@ This is the reference lifecycle every plugin follows.
 ## Chapter 13 — Creator mode: add a feature live
 
 Creator mode lets the running program change itself safely: request → plan →
-sandboxed build → diff review → approval → apply → rollback.
+sandboxed build → preview/diff review → human approval → apply → enable →
+rollback. It is **explicit and request-scoped** (D2), approval is
+**human-only** (D3), dependency installation and network are **off by default**
+(D4), and it is **decoupled from source mode** (D5). The full click/story
+contract is in [US-4](#us-4--creator-mode-improve-the-harness-through-an-llm-driven-pipeline-emphasized).
 
-1. **Console** (`/creator`): enter a natural-language request.
-2. **Plan** the files/capabilities/permissions to change.
-3. **Build preview** in an isolated sandbox.
-4. **Diff review**, then **Approve**.
-5. **Apply** to the running app.
-6. **Enable** the new plugin from `/plugins`.
-7. The new **backend route** and **UI panel** mount live (no full reload) and
-   return `DUMMY PLUGIN OK`.
-8. **Roll back** in one click; the plugin card, panel and route are removed and
-   the route `404`s.
+1. **Console** (`/creator`): unlock if needed (`creator-diagnostics` explains
+   any blocker), then enter a natural-language request
+   (`POST /creator/requests`).
+2. **Plan** the request (`POST /creator/requests/:id/plan`): review the files,
+   capabilities, scope, and permissions; `creator-plan-source-kind` and
+   `creator-policy` show the source kind and effective policy.
+3. **Build preview** (`POST /creator/requests/:id/build`) in the isolated
+   workspace under `<HARNESS__HOME>/creator-sandbox` (D7), bounded by
+   `BUILD_STEP_TIMEOUT_MS`, `BUILD_TIMEOUT_MS`, and `BUILD_MAX_OUTPUT_BYTES`.
+4. **Preview / diff review** (`GET .../preview`, `GET .../diff`;
+   `creator-preview-digest`, `creator-preview-source-kind`), then **Approve**
+   (`POST /creator/requests/:id/approve`). Approval is human-only: the console
+   authenticates with an approval token, desktop secret, or one-time nonce
+   (exchanging a static credential for a single-use `POST /approvals/session`
+   token sent as `x-harness-approval-token`), the server derives the actor, and
+   the decision is bound to the stored preview digest. The model cannot
+   self-approve. Guarded-tool approvals use the approval broker and its
+   embedded `<ngx-harness-approval-broker>` widget by default; when the
+   terminal plugin is enabled they use approval-kind
+   `/terminal/interactions/:id/{answer,cancel}` instead, with the same human
+   credential/nonce contract (`401` on loopback without one; question
+   interactions remain unauthenticated).
+5. **Apply** to the running app (`creator-apply` → `POST .../apply`). Apply
+   re-verifies the preview digest and build tree, rejects tampered, extra,
+   missing, or symlinked files, installs only an immutable verified copy of the
+   approved regular files, and installs the produced plugin **disabled**.
+6. **Enable** the new plugin from `/plugins` (or `harness_plugins`).
+7. The new **backend route** and **UI panel** mount live through the gateway
+   (D6, no full reload).
+8. **Roll back** in one click (`creator-rollback` →
+   `POST .../rollback`); the plugin card, panel and route are removed and the
+   route `404`s. `creator-rollback-unavailable` is shown when rollback is no
+   longer possible.
+9. Inspect the audit trail (`GET /creator/requests/:id/audit`) or use
+   `harness_inspect` for the live state.
+
+The same pipeline is available to the model through `harness_improve`
+(`create | plan | build | preview | diff | get | list | audit | cancel`) and to
+clients through `@Controller("creator")` HTTP routes.
 
 Worked example from the verified run: `add a plugin called
 @decaf-ts/harness-runtime-feature` registers `/runtime-feature/ping` and the
@@ -901,23 +1284,50 @@ Full log: [`verification.md`](./verification.md) and
 ## Known gaps
 
 1. **Creator apply/rollback is now recorded.** The live guide walks request →
-   plan → build preview → approve → apply; apply installs the scaffolded plugin
-   **disabled** (no approval key is required), the guide enables and uses it,
-   then rolls it back and shows the plugin and its contributions are gone.
+   plan → build preview → approve → apply; approve/apply/rollback require a
+   configured human credential or single-use nonce (the console prompts when
+   none is configured), apply installs the scaffolded plugin **disabled**, the
+   guide enables and uses it, then rolls it back and shows the plugin and its
+   contributions are gone. The expanded creator console
+   (`creator-diagnostics`, `creator-policy`, human-auth prompt, preview digest,
+   rollback-unavailable state) is documented in
+   [US-4](#us-4--creator-mode-improve-the-harness-through-an-llm-driven-pipeline-emphasized);
+   the committed screenshots predate some of those controls, so re-run the
+   recorder (commands above) to refresh them.
 2. **Board workflow routing is now recorded.** The live guide routes a task to
    an agent, routes it to a configured workflow, and opens a task chat from the
    board.
-3. **Exhaustive matrix rows.** The 143 UI rows, 229 routes and 132 plugin
+3. **Gateway controllers are not in OpenAPI/Swagger.** Model and controller
+   routes contributed by plugins are mounted at runtime through
+   `PluginHttpRegistry` and work live, but they are deliberately invisible to
+   the static API document. Use `harness_inspect` (`provider: "routes"`) or
+   `GET /plugins` to enumerate them.
+4. **Logical scope is not OS isolation.** Creator sandbox and plugin scope
+   limits constrain files, capabilities, and seams inside the harness, but they
+   do not provide operating-system process/container isolation. Run untrusted
+   third-party plugin code at your own risk; a plugin bundle executes in the
+   harness process with the full service graph, environment, and network access.
+5. **Dynamic VM runner dropped; watcher is opt-in.** Per D8 the dynamic VM
+   runner was intentionally removed. The source file watcher is available but
+   off by default (`PLUGINS__WATCH=true` to opt in) and ignores loader-internal
+   paths (`node_modules`, `upstream`, `module-cache`, backups).
+6. **Exhaustive matrix rows.** The 143 UI rows, 229 routes and 132 plugin
    contributions are enumerated in the P9-V `feature-matrix` (SAA-3632). This
    guide covers the required stories end to end; P9-V maps the remaining rows to
    chapters and will drive any that are still missing.
-4. **Published-registry boot (P9-H).** The tree is symlink-free (`npm run
+7. **Published-registry boot (P9-H).** The tree is symlink-free (`npm run
    check:deps`: 0 package symlinks, one physical copy of each of 44 `@decaf-ts`
    packages), but a clean boot from published registry packages still waits on
    the ordered release plan in SAA-4286; this guide ran on the configured
    working tree. The former `/terminal`
    `TypeError: Cannot read properties of undefined (reading 'filter')` was fixed
    by SAA-3819 and no longer appears in the live run-log.
+8. **Evidence status for this revision.** The story, configuration, and
+   decision documentation above was updated from source and tests; the live
+   UI/screenshot capture was **not** re-run during this documentation pass
+   (it needs a built client, live API, and live DeepSeek credentials, as shown
+   in "Regenerate the guide from a live run"). Existing committed images remain
+   from the last successful live run; use that command to refresh them.
 
 Full log: [`verification.md`](./verification.md), [`run-log.md`](./run-log.md)
 and the generated [`live/live-guide.md`](./live/live-guide.md).

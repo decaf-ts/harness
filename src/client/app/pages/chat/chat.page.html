@@ -140,6 +140,21 @@
         >
           @if (decisions().length || planSteps().length) {
             <div agentChatTrailing class="harness-chat-page__trailing">
+              @if (hasPendingApprovalDecision()) {
+                <ngx-harness-approval-credential-prompt />
+              }
+              @if (decisionError(); as failure) {
+                <p
+                  class="harness-chat-page__decision-error"
+                  role="alert"
+                  data-testid="chat-decision-error"
+                >
+                  {{ failure.key | translate }}
+                  @if (failure.detail) {
+                    <span>{{ failure.detail }}</span>
+                  }
+                </p>
+              }
               @if (decisions().length) {
                 <ngx-decaf-harness-decisions
                   [decisions]="decisions()"

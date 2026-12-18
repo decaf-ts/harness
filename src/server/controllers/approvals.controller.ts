@@ -1,0 +1,132 @@
+import "reflect-metadata";
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+} from "@nestjs/common";
+import { Service } from "@decaf-ts/core";
+import {
+  APPROVAL_ACCESS_SERVICE_KEY,
+  type ApprovalAccessHeaders,
+} from "@decaf-ts/harness-plugin-sdk/shared";
+import { HarnessError } from "../../core/errors";
+import type {
+  ApprovalBrokerService,
+  ApprovalDecision,
+} from "../../core/tools/ApprovalBrokerService";
+import type { ApprovalAccessService } from "../auth/approval-access";
+
+function broker(): ApprovalBrokerService {
+  return Service.get<ApprovalBrokerService>("harness-approval-broker");
+}
+
+function approvalAccess(): ApprovalAccessService {
+  return Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY);
+}
+
+/**
+ * @description REST controller exposing pending tool approvals and decisions
+ * @summary Serves `GET /approvals`, `GET /approvals/:id`,
+ * `POST /approvals/session`, and human-only `POST /approvals/:id` over the
+ * approval broker service.
+ * @class ApprovalsController
+ * @category Server
+ */
+@Controller("approvals")
+export class ApprovalsController {
+  static readonly description =
+    "Serves pending tool approvals and accepts explicit human approval decisions under /approvals.";
+
+  /**
+   * @description Lists currently pending approval requests
+   * @return {ApprovalRequest[]} pending requests in creation order.
+   * @method
+   * @memberOf ApprovalsController
+   */
+  @Get()
+  list() {
+    return broker().pending();
+  }
+
+  /**
+   * @description Returns one approval snapshot by id
+   * @param {string} id - approval request id.
+   * @return {ApprovalSnapshot} the current approval snapshot.
+   * @throws {HarnessError} with `ApprovalNotFoundError` (404) when unknown.
+   * @method
+   * @memberOf ApprovalsController
+   */
+  @Get(":id")
+  get(@Param("id") id: string) {
+    const snapshot = broker().get(id);
+    if (!snapshot) {
+      throw new HarnessError(
+        `Approval request "${id}" was not found`,
+        "ApprovalNotFoundError",
+        404
+      );
+    }
+    return snapshot;
+  }
+
+  /**
+   * @description Issues a short-lived single-use approval session token
+   * @param {ApprovalAccessHeaders} [headers] - request headers carrying a static human credential.
+   * @return {ApprovalSession} the issued token, expiry, derived actor, and header name.
+   * @throws {HarnessError} with `ApprovalUnauthorizedError` (401) when the credential is missing or invalid.
+   * @method
+   * @memberOf ApprovalsController
+   */
+  @Post("session")
+  createSession(@Headers() headers?: ApprovalAccessHeaders) {
+    return approvalAccess().issueSession(headers ?? {});
+  }
+
+  /**
+   * @description Records an explicit human approval or rejection
+   * @param {string} id - approval request id.
+   * @param {object} body - decision payload requiring a boolean `approved` flag.
+   * @param {ApprovalAccessHeaders} [headers] - request headers carrying the human credential or nonce.
+   * @return {Promise<ApprovalSnapshot>} the resolved approval snapshot.
+   * @throws {HarnessError} with `ApprovalValidationError` (400) for invalid bodies.
+   * @method
+   * @memberOf ApprovalsController
+   */
+  @Post(":id")
+  respond(
+    @Param("id") id: string,
+    @Body()
+    body: {
+      approved?: unknown;
+      actor?: unknown;
+      reason?: unknown;
+      at?: unknown;
+    },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const grant = approvalAccess().verify(headers ?? {});
+    if (!body || typeof body !== "object" || typeof body.approved !== "boolean") {
+      throw new HarnessError(
+        "Approval responses require an explicit boolean approved flag",
+        "ApprovalValidationError",
+        400
+      );
+    }
+    const decision: ApprovalDecision = {
+      id,
+      approved: body.approved,
+      actor: grant.actor,
+      ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
+      at:
+        typeof body.at === "number" && Number.isFinite(body.at)
+          ? body.at
+          : Date.now(),
+    };
+    return broker()
+      .respond(id, decision)
+      .then(() => broker().get(id));
+  }
+}

@@ -289,6 +289,181 @@ const SCENARIOS: Scenario[] = [
       await page.waitForTimeout(250);
     },
   },
+  {
+    id: "creator-console",
+    description: "Creator console -- populated request list with approval channel diagnostics",
+    before: async (page) => {
+      await emptyApprovals(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("ngx-harness-creator-console", { timeout: 30_000 });
+      await page.waitForSelector('ngx-harness-creator-console .plugin-list__item', {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "creator-console-detail",
+    description: "Creator console -- preview request detail with plan, digest, policy, build, diff, and audit",
+    before: async (page) => {
+      await emptyApprovals(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('ngx-harness-creator-console .plugin-list__item', {
+        timeout: 30_000,
+      });
+      await page
+        .locator("ngx-harness-creator-console")
+        .getByRole("button", { name: "Open", exact: true })
+        .first()
+        .click();
+      await page.waitForSelector("#creator-plan-title", { timeout: 30_000 });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "creator-console-approval-unavailable",
+    description: "Creator console -- unavailable approval channel warning banner",
+    before: async (page) => {
+      await emptyApprovals(page);
+      await unavailableApprovalChannel(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-testid="creator-approval-warning"]', {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: "approval-broker-pending",
+    description: "Approval broker -- pending approval row with digest, diff, surfaces, arguments, and decision controls",
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("ngx-harness-approval-broker", { timeout: 30_000 });
+      await page.waitForSelector('[data-approval-id="approval-fixture-1"]', {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "creator-console-confirm",
+    description: "Creator console -- explicit approve confirmation dialog over a preview request",
+    before: async (page) => {
+      await emptyApprovals(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('ngx-harness-creator-console .plugin-list__item', {
+        timeout: 30_000,
+      });
+      await page
+        .locator("ngx-harness-creator-console")
+        .getByRole("button", { name: "Open", exact: true })
+        .first()
+        .click();
+      await page.waitForSelector("#creator-plan-title", { timeout: 30_000 });
+      await page
+        .locator("ngx-harness-creator-console")
+        .getByRole("button", { name: "Approve", exact: true })
+        .click();
+      await page.waitForSelector('[data-testid="creator-confirm"]', {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: "creator-console-applied",
+    description: "Creator console -- applied request with approval digest mismatch, rollback availability, and result",
+    before: async (page) => {
+      await emptyApprovals(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('ngx-harness-creator-console .plugin-list__item', {
+        timeout: 30_000,
+      });
+      await page
+        .locator("ngx-harness-creator-console")
+        .getByRole("button", { name: "Open", exact: true })
+        .nth(1)
+        .click();
+      await page.waitForSelector('[data-testid="creator-approval"]', {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "creator-console-empty",
+    description: "Creator console -- empty request list with empty approval broker",
+    before: async (page) => {
+      await emptyApprovals(page);
+      await emptyCreatorRequests(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#creator-prompt", { timeout: 30_000 });
+      await page.waitForSelector("ngx-harness-creator-console .plugin-empty", {
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(250);
+    },
+  },
+  {
+    id: "creator-console-loading",
+    description: "Creator console -- loading state before creator requests resolve",
+    before: async (page) => {
+      await emptyApprovals(page);
+      await delayCreatorRequests(page, 15_000);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(
+        "ngx-harness-creator-console .plugin-surface__state",
+        { timeout: 30_000 },
+      );
+      await page.waitForTimeout(150);
+    },
+  },
+  {
+    id: "creator-console-error",
+    description: "Creator console -- error state with retry when requests cannot be loaded",
+    before: async (page) => {
+      await emptyApprovals(page);
+      await failCreatorRequests(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(
+        "ngx-harness-creator-console .plugin-surface__state--error",
+        { timeout: 30_000 },
+      );
+      await page.waitForTimeout(250);
+    },
+  },
+  {
+    id: "creator-console-disabled",
+    description: "Creator console -- disabled state when the creator console is not mounted",
+    before: async (page) => {
+      await emptyApprovals(page);
+      await disabledCreatorRequests(page);
+    },
+    setup: async (page) => {
+      await page.goto("/creator", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(
+        "ngx-harness-creator-console .plugin-surface__banner",
+        { timeout: 30_000 },
+      );
+      await page.waitForTimeout(250);
+    },
+  },
 ];
 
 test.describe("UI i18n screenshots", () => {
@@ -571,6 +746,100 @@ async function failSettingsRequest(page: Page): Promise<void> {
       contentType: "application/json",
       body: JSON.stringify({ message: "settings unavailable" }),
     });
+  });
+}
+
+async function emptyApprovals(page: Page): Promise<void> {
+  await page.route("**/approvals", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "[]",
+    });
+  });
+}
+
+async function unavailableApprovalChannel(page: Page): Promise<void> {
+  await page.route("**/plugins", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([
+        {
+          name: "@decaf-ts/harness-creator",
+          version: "0.1.0",
+          directory: "/plugins/creator",
+          bundles: ["base"],
+          enabled: true,
+          approvalChannel: "unavailable",
+        },
+      ]),
+    });
+  });
+}
+
+async function emptyCreatorRequests(page: Page): Promise<void> {
+  await page.route("**/creator/requests", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "[]",
+    });
+  });
+}
+
+async function failCreatorRequests(page: Page): Promise<void> {
+  await page.route("**/creator/requests", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "creator requests unavailable" }),
+    });
+  });
+}
+
+async function disabledCreatorRequests(page: Page): Promise<void> {
+  await page.route("**/creator/requests", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "creator console not mounted" }),
+    });
+  });
+}
+
+async function delayCreatorRequests(page: Page, delayMs: number): Promise<void> {
+  await page.route("**/creator/requests", async (route: Route, request: Request) => {
+    if (request.resourceType() === "document") {
+      await route.continue();
+      return;
+    }
+    try {
+      await new Promise((done) => setTimeout(done, delayMs));
+      await route.continue();
+    } catch {
+      // The scenario finishes and closes the page before the delayed response.
+    }
   });
 }
 

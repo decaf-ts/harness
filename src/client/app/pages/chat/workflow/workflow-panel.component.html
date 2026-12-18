@@ -172,7 +172,7 @@
                   }
                 }
                 @if (errorFor(card); as message) {
-                  <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                  <p class="harness-workflow__card-error" role="alert">{{ message | translateFallback: message }}</p>
                 }
               </article>
             }
@@ -292,6 +292,9 @@
             <h3 class="harness-workflow__subheading">
               {{ "harness.workflow.permission.approvals" | translateFallback: "Approvals" }}
             </h3>
+            @if (approvalCards().length > 0) {
+              <ngx-harness-approval-credential-prompt />
+            }
             @if (approvalCards().length === 0) {
               <p class="harness-workflow__empty">
                 {{ "harness.workflow.permission.empty" | translateFallback: "No pending approvals." }}
@@ -322,7 +325,7 @@
                       type="button"
                       class="harness-workflow__button"
                       data-variant="primary"
-                      [disabled]="!actionable(card) || pending(card)"
+                      [disabled]="!actionable(card) || pending(card) || !approvalAccess.ready()"
                       (click)="answerApproval(card, true)"
                     >
                       {{ "harness.workflow.action.approve" | translateFallback: "Approve" }}
@@ -330,14 +333,14 @@
                     <button
                       type="button"
                       class="harness-workflow__button"
-                      [disabled]="!actionable(card) || pending(card)"
+                      [disabled]="!actionable(card) || pending(card) || !approvalAccess.ready()"
                       (click)="answerApproval(card, false)"
                     >
                       {{ "harness.workflow.action.reject" | translateFallback: "Reject" }}
                     </button>
                   </div>
                   @if (errorFor(card); as message) {
-                    <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                    <p class="harness-workflow__card-error" role="alert">{{ message | translateFallback: message }}</p>
                   }
                 </article>
               }
@@ -377,7 +380,7 @@
                     }
                   }
                   @if (errorFor(card); as message) {
-                    <p class="harness-workflow__card-error" role="alert">{{ message }}</p>
+                    <p class="harness-workflow__card-error" role="alert">{{ message | translateFallback: message }}</p>
                   }
                 </article>
               }

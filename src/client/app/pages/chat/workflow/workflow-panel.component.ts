@@ -18,6 +18,8 @@ import {
   type SseFrame,
 } from "../../../core/connection";
 import { HarnessApiClient } from "../../../services/harness-api.client";
+import { HarnessApprovalAccessService } from "../../../services/harness-approval-access.service";
+import { HarnessApprovalCredentialPromptComponent } from "../../plugins/approval-credential-prompt.component";
 import { asError } from "../../../utils/errors";
 import { HarnessWorkflowApi } from "./workflow-api";
 import {
@@ -59,12 +61,18 @@ let workflowPanelSequence = 0;
   selector: "ngx-harness-workflow-panel",
   templateUrl: "./workflow-panel.component.html",
   styleUrls: ["./workflow-panel.component.scss"],
-  imports: [AgentTranslateFallbackPipe, ChatIconComponent],
+  imports: [
+    AgentTranslateFallbackPipe,
+    ChatIconComponent,
+    HarnessApprovalCredentialPromptComponent,
+  ],
   standalone: true,
 })
 export class HarnessWorkflowPanelComponent {
   private readonly api = inject(HarnessApiClient);
   private readonly workflowApi = inject(HarnessWorkflowApi);
+  /** Shared human approval credential service gating approval actions. */
+  readonly approvalAccess = inject(HarnessApprovalAccessService);
   private readonly log = Logging.for("HarnessWorkflowPanel");
 
   readonly sessionId = input<string | null>(null);
@@ -125,10 +133,29 @@ export class HarnessWorkflowPanelComponent {
       history: { history: (sessionId) => this.api.history(sessionId) },
       interactions: {
         list: (sessionId) => this.workflowApi.interactions(sessionId),
-        answer: (id, answer, reason) =>
-          this.workflowApi.answerInteraction(id, answer, reason),
-        cancel: (id, reason) =>
-          this.workflowApi.cancelInteraction(id, reason),
+        answer: (id, answer, reason) => {
+          const card = this.state().workflow.interactions.find(
+            (entry) => entry.id === id
+          );
+          const kind =
+            card?.kind ??
+            (typeof answer["approved"] === "boolean"
+              ? "approval"
+              : "question");
+          return this.workflowApi.answerInteraction(id, answer, reason, {
+            kind,
+          });
+        },
+        cancel: (id, reason) => {
+          const card = this.state().workflow.interactions.find(
+            (entry) => entry.id === id
+          );
+          return this.workflowApi.cancelInteraction(
+            id,
+            reason,
+            card ? { kind: card.kind } : {}
+          );
+        },
       },
       jobs: { list: (sessionId) => this.workflowApi.jobs(sessionId) },
       now: () => Date.now(),
@@ -204,7 +231,16 @@ export class HarnessWorkflowPanelComponent {
     void this.controller.refresh();
   }
 
+  /**
+   * @description Answer a pending approval card with an explicit decision
+   * @summary Does nothing until a human approval credential is ready.
+   * @param {InteractionCard} card The approval interaction card.
+   * @param {boolean} approved Whether the human approved the request.
+   * @return {void}
+   * @method
+   */
   answerApproval(card: InteractionCard, approved: boolean): void {
+    if (!this.approvalAccess.ready()) return;
     void this.controller.answerApproval(card.id, approved);
   }
 
@@ -221,7 +257,16 @@ export class HarnessWorkflowPanelComponent {
     ]);
   }
 
+  /**
+   * @description Cancel a pending interaction card
+   * @summary Approval cancellations do nothing until a human approval
+   * credential is ready; question cancellations stay unauthenticated.
+   * @param {InteractionCard} card The interaction card to cancel.
+   * @return {void}
+   * @method
+   */
   cancelInteraction(card: InteractionCard): void {
+    if (card.kind === "approval" && !this.approvalAccess.ready()) return;
     void this.controller.cancelInteraction(card.id);
   }
 

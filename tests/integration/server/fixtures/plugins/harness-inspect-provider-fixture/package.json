@@ -1,0 +1,29 @@
+{
+  "name": "harness-inspect-provider-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "wp7-inspect-provider-fixture",
+      "capabilities": ["controllers", "tools"],
+      "bundles": ["./bundle.mjs"],
+      "config": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string" },
+            "apiKey": { "type": "string" }
+          },
+          "required": ["endpoint"]
+        },
+        "defaults": {
+          "endpoint": "https://fixture-plugin.example.test",
+          "apiKey": "sk-fixture-default-secret-abcdefgh"
+        },
+        "volatile": ["apiKey"]
+      }
+    }
+  }
+}

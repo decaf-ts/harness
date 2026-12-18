@@ -2,7 +2,6 @@ import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginLoadError } from "../../../src/core/errors";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
 import { removeDir } from "../core/tools/support";
@@ -153,7 +152,7 @@ describe("PluginLoaderService loading modes", () => {
     expect(creator?.loadingMode).toBe("source");
   });
 
-  it("keeps creator mode unavailable in npm mode without failing boot", async () => {
+  it("enables the creator plugin in npm mode and allows explicit activation", async () => {
     const npmRoot = await emptyRoot(base, "npm");
     await writeEntryPlugin(npmRoot, CREATOR_PLUGIN, {
       id: "creator",
@@ -173,19 +172,19 @@ describe("PluginLoaderService loading modes", () => {
       factory
     );
 
-    // Boot activation must not throw and must not enable creator mode.
     const creator = (await loader.activateAll()).find(
       (entry) => entry.name === CREATOR_PLUGIN
     );
     expect(creator).toBeDefined();
-    expect(creator?.enabled).toBe(false);
+    expect(creator?.enabled).toBe(true);
     expect(creator?.loadingMode).toBe("npm");
     expect(creator?.error).toBeUndefined();
+    expect(creator?.bundles).toEqual(["creator"]);
 
-    // An explicit enable still fails clearly, but boot already succeeded.
-    await expect(loader.activate(CREATOR_PLUGIN)).rejects.toBeInstanceOf(
-      PluginLoadError
-    );
+    const explicit = await loader.activate(CREATOR_PLUGIN);
+    expect(explicit.enabled).toBe(true);
+    expect(explicit.loadingMode).toBe("npm");
+    expect(explicit.error).toBeUndefined();
   });
 
   it("registers a local plugin directory in place instead of copying it", async () => {

@@ -9,10 +9,37 @@ import {
   type HarnessCreatorAuditEvent,
   type HarnessCreatorRequest,
 } from "../../services/harness-api.client";
-import { asError, isNotFound } from "../../utils/errors";
+import {
+  asError,
+  isApprovalUnauthorized,
+  isApprovalUnavailable,
+  isConflict,
+  isDigestMismatch,
+  isNotFound,
+} from "../../utils/errors";
+import { HarnessApprovalAccessService } from "../../services/harness-approval-access.service";
+import { ApprovalBrokerComponent } from "./approval-broker.component";
 
 type SurfaceState = "loading" | "ready" | "disabled" | "error";
 type Action = "install" | "update" | "remove";
+type ConfirmKind = "approve" | "reject" | "apply" | "rollback";
+type ApprovalChannel = "interactive" | "unavailable" | "unknown";
+type ActionErrorKind =
+  | "digest-mismatch"
+  | "approval-unavailable"
+  | "unauthorized"
+  | "conflict"
+  | "error";
+
+interface PendingConfirmation {
+  id: string;
+  kind: ConfirmKind;
+}
+
+interface ActionFailure {
+  kind: ActionErrorKind;
+  message: string;
+}
 
 /**
  * @description Creator console panel
@@ -28,7 +55,7 @@ type Action = "install" | "update" | "remove";
 @Component({
   selector: "ngx-harness-creator-console",
   standalone: true,
-  imports: [DatePipe, DecafTranslatePipe],
+  imports: [DatePipe, DecafTranslatePipe, ApprovalBrokerComponent],
   styleUrls: ["./plugin-surfaces.scss"],
   template: `
     <section class="plugin-surface" aria-labelledby="creator-console-title">
@@ -39,7 +66,83 @@ type Action = "install" | "update" | "remove";
         <p class="plugin-surface__subtitle">
           {{ "harness.creatorConsole.subtitle" | translate }}
         </p>
+        @if (approvalChannel() !== "unknown") {
+          <div class="plugin-surface__toolbar" data-testid="creator-diagnostics">
+            <span
+              class="plugin-surface__badge"
+              [class.plugin-surface__badge--active]="approvalChannel() === 'interactive'"
+              [class.plugin-surface__badge--warning]="approvalChannel() === 'unavailable'"
+              data-testid="creator-approval-channel"
+              [attr.data-approval-channel]="approvalChannel()"
+            >
+              {{ "harness.creatorConsole.approvalChannel.label" | translate }}:
+              {{ approvalChannel() }}
+            </span>
+          </div>
+        }
       </header>
+
+      @if (approvalChannel() === "unavailable") {
+        <div
+          class="plugin-surface__banner plugin-surface__banner--warning"
+          role="status"
+          data-testid="creator-approval-warning"
+        >
+          {{ "harness.creatorConsole.approvalChannel.unavailable" | translate }}
+        </div>
+      }
+
+      @if (approvalAccess.requiresAuthentication()) {
+        <div
+          class="plugin-surface__banner plugin-surface__banner--warning"
+          role="status"
+          data-testid="creator-approval-auth-warning"
+        >
+          {{ "harness.creatorConsole.approvalAuth.required" | translate }}
+        </div>
+      }
+
+      @if (actionError(); as failure) {
+        <div
+          class="plugin-surface__state plugin-surface__state--error"
+          role="alert"
+          data-testid="creator-action-error"
+          [attr.data-error-kind]="failure.kind"
+        >
+          <div>
+            <p class="plugin-card__name">
+              {{ ("harness.creatorConsole.errors." + failure.kind) | translate }}
+            </p>
+            @if (failure.message) {
+              <p class="plugin-card__desc">{{ failure.message }}</p>
+            }
+            @if (failure.kind === "digest-mismatch") {
+              <p class="plugin-card__desc">
+                {{ "harness.creatorConsole.errors.digestMismatchHint" | translate }}
+              </p>
+            }
+            @if (failure.kind === "approval-unavailable") {
+              <p class="plugin-card__desc">
+                {{ "harness.creatorConsole.approvalChannel.unavailable" | translate }}
+              </p>
+            }
+            @if (failure.kind === "unauthorized") {
+              <p class="plugin-card__desc">
+                {{ "harness.creatorConsole.errors.unauthorizedHint" | translate }}
+              </p>
+            }
+          </div>
+          <button
+            type="button"
+            class="plugin-button plugin-button--small"
+            (click)="actionError.set(null)"
+          >
+            {{ "harness.creatorConsole.dismiss" | translate }}
+          </button>
+        </div>
+      }
+
+      <ngx-harness-approval-broker />
 
       @if (state() === "loading") {
         <p class="plugin-surface__state" role="status">
@@ -192,22 +295,41 @@ type Action = "install" | "update" | "remove";
                   </button>
                 }
                 @if (request.status === "preview") {
-                  <button type="button" class="plugin-button plugin-button--small plugin-button--primary" [disabled]="busy() === request.id" (click)="approve(request, true)">
+                  <button type="button" class="plugin-button plugin-button--small plugin-button--primary" [disabled]="busy() === request.id || !approvalAccess.ready()" (click)="requestConfirm(request, 'approve')">
                     {{ "harness.creatorConsole.stage.approve" | translate }}
                   </button>
-                  <button type="button" class="plugin-button plugin-button--small" [disabled]="busy() === request.id" (click)="approve(request, false)">
+                  <button type="button" class="plugin-button plugin-button--small" [disabled]="busy() === request.id || !approvalAccess.ready()" (click)="requestConfirm(request, 'reject')">
                     {{ "harness.creatorConsole.stage.reject" | translate }}
                   </button>
                 }
-                @if (request.status === "approved" || request.status === "preview") {
-                  <button type="button" class="plugin-button plugin-button--small plugin-button--primary" [disabled]="busy() === request.id" (click)="stage(request, 'apply')">
+                @if (request.status === "approved" || request.status === "preview" || request.status === "failed") {
+                  <button
+                    type="button"
+                    class="plugin-button plugin-button--small plugin-button--primary"
+                    data-testid="creator-apply"
+                    [disabled]="busy() === request.id || !canApply(request) || !approvalAccess.ready()"
+                    [attr.aria-disabled]="!canApply(request) || !approvalAccess.ready()"
+                    (click)="requestConfirm(request, 'apply')"
+                  >
                     {{ "harness.creatorConsole.stage.apply" | translate }}
                   </button>
                 }
                 @if (request.status === "applied") {
-                  <button type="button" class="plugin-button plugin-button--small plugin-button--danger" [disabled]="busy() === request.id" (click)="stage(request, 'rollback')">
+                  <button
+                    type="button"
+                    class="plugin-button plugin-button--small plugin-button--danger"
+                    data-testid="creator-rollback"
+                    [disabled]="busy() === request.id || !rollbackAvailable(request) || !approvalAccess.ready()"
+                    [attr.aria-disabled]="!rollbackAvailable(request) || !approvalAccess.ready()"
+                    (click)="requestConfirm(request, 'rollback')"
+                  >
                     {{ "harness.creatorConsole.stage.rollback" | translate }}
                   </button>
+                  @if (!rollbackAvailable(request)) {
+                    <span class="plugin-surface__badge plugin-surface__badge--warning" data-testid="creator-rollback-unavailable">
+                      {{ "harness.creatorConsole.rollback.unavailable" | translate }}
+                    </span>
+                  }
                 }
                 @if (request.status !== "applied" && request.status !== "rolled_back" && request.status !== "cancelled") {
                   <button type="button" class="plugin-button plugin-button--small plugin-button--ghost" [disabled]="busy() === request.id" (click)="stage(request, 'cancel')">
@@ -215,6 +337,49 @@ type Action = "install" | "update" | "remove";
                   </button>
                 }
               </div>
+
+              @if (pendingConfirmation(request); as confirmation) {
+                <div class="plugin-confirm" role="group" aria-live="polite" data-testid="creator-confirm" [attr.data-confirm-kind]="confirmation.kind">
+                  <p class="plugin-card__desc">
+                    {{ ("harness.creatorConsole.confirm." + confirmation.kind) | translate }}
+                  </p>
+                  @if ((confirmation.kind === "approve" || confirmation.kind === "apply") && request.preview?.digest) {
+                    <div class="plugin-facts">
+                      <div class="plugin-fact">
+                        <span class="plugin-fact__label">
+                          {{ "harness.creatorConsole.preview.digest" | translate }}
+                        </span>
+                        <span class="plugin-fact__value plugin-digest">{{ request.preview?.digest }}</span>
+                      </div>
+                    </div>
+                  }
+                  @if (confirmation.kind === "apply" && approvalChannel() === "unavailable") {
+                    <p class="plugin-card__desc">
+                      {{ "harness.creatorConsole.approvalChannel.unavailable" | translate }}
+                    </p>
+                  }
+                  @if (confirmation.kind === "rollback" && !rollbackAvailable(request)) {
+                    <p class="plugin-card__desc">
+                      {{ "harness.creatorConsole.rollback.unavailable" | translate }}
+                    </p>
+                  }
+                  <div class="plugin-surface__toolbar">
+                    <button
+                      type="button"
+                      class="plugin-button plugin-button--small"
+                      [class.plugin-button--primary]="confirmation.kind === 'approve' || confirmation.kind === 'apply'"
+                      [class.plugin-button--danger]="confirmation.kind === 'reject' || confirmation.kind === 'rollback'"
+                      [disabled]="busy() === request.id || !approvalAccess.ready() || (confirmation.kind === 'apply' && !canApply(request)) || (confirmation.kind === 'rollback' && !rollbackAvailable(request))"
+                      (click)="confirmPending()"
+                    >
+                      {{ ("harness.creatorConsole.confirm.confirm." + confirmation.kind) | translate }}
+                    </button>
+                    <button type="button" class="plugin-button plugin-button--small plugin-button--ghost" [disabled]="busy() === request.id" (click)="cancelConfirm()">
+                      {{ "harness.creatorConsole.confirm.cancel" | translate }}
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
 
             @if (request.plan; as plan) {
@@ -230,12 +395,18 @@ type Action = "install" | "update" | "remove";
                   </div>
                   <div class="plugin-fact">
                     <span class="plugin-fact__label">{{ "harness.creatorConsole.plan.sourceKind" | translate }}</span>
-                    <span class="plugin-fact__value">{{ plan.sourceKind }}</span>
+                    <span class="plugin-fact__value" data-testid="creator-plan-source-kind">{{ plan.sourceKind }}</span>
                   </div>
                   <div class="plugin-fact">
                     <span class="plugin-fact__label">{{ "harness.creatorConsole.plan.hash" | translate }}</span>
-                    <span class="plugin-fact__value">{{ plan.planHash }}</span>
+                    <span class="plugin-fact__value plugin-digest">{{ plan.planHash }}</span>
                   </div>
+                  @if (plan.filesDigest) {
+                    <div class="plugin-fact">
+                      <span class="plugin-fact__label">{{ "harness.creatorConsole.plan.filesDigest" | translate }}</span>
+                      <span class="plugin-fact__value plugin-digest">{{ plan.filesDigest }}</span>
+                    </div>
+                  }
                 </div>
                 <ol class="plugin-steps">
                   @for (step of plan.steps; track step.id; let index = $index) {
@@ -264,6 +435,30 @@ type Action = "install" | "update" | "remove";
                     }
                   </p>
                 }
+                @if (request.sourceFiles; as sourceFiles) {
+                  @if (sourceFiles.length) {
+                    <div class="plugin-facts">
+                      <div class="plugin-fact">
+                        <span class="plugin-fact__label">{{ "harness.creatorConsole.sourceFiles" | translate }}</span>
+                        <span class="plugin-fact__value">{{ sourceFiles.length }}</span>
+                      </div>
+                    </div>
+                    <ul class="plugin-steps">
+                      @for (file of sourceFiles; track file.path) {
+                        <li class="plugin-steps__item">
+                          <span class="plugin-card__tag">{{ "harness.creatorConsole.sourceKind.files" | translate }}</span>
+                          <div>
+                            <p class="plugin-steps__title">{{ file.path }}</p>
+                            <p class="plugin-steps__detail">
+                              {{ file.size }} B ·
+                              <span class="plugin-digest">{{ file.sha256 }}</span>
+                            </p>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
               </section>
             }
 
@@ -279,6 +474,10 @@ type Action = "install" | "update" | "remove";
                     <span class="plugin-fact__value">{{ preview.version }}</span>
                   </div>
                   <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.preview.sourceKind" | translate }}</span>
+                    <span class="plugin-fact__value" data-testid="creator-preview-source-kind">{{ preview.sourceKind }}</span>
+                  </div>
+                  <div class="plugin-fact">
                     <span class="plugin-fact__label">{{ "harness.creatorConsole.preview.files" | translate }}</span>
                     <span class="plugin-fact__value">{{ preview.fileCount }}</span>
                   </div>
@@ -288,7 +487,103 @@ type Action = "install" | "update" | "remove";
                       {{ preview.secretScan.found ? preview.secretScan.kinds.join(", ") : ("harness.creatorConsole.preview.none" | translate) }}
                     </span>
                   </div>
+                  <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.preview.digest" | translate }}</span>
+                    <span class="plugin-fact__value plugin-digest" data-testid="creator-preview-digest">{{ preview.digest || "—" }}</span>
+                  </div>
                 </div>
+                @if (preview.policy; as policy) {
+                  <div class="plugin-policy" data-testid="creator-policy">
+                    <p class="plugin-card__desc">
+                      <span
+                        class="plugin-surface__badge"
+                        [class.plugin-surface__badge--active]="policy.allowed"
+                        [class.plugin-surface__badge--error]="!policy.allowed"
+                      >
+                        {{ (policy.allowed ? "harness.creatorConsole.policy.allowed" : "harness.creatorConsole.policy.rejected") | translate }}
+                      </span>
+                      <span>
+                        {{ "harness.creatorConsole.policy.checked" | translate }}: {{ policy.checkedFiles }}
+                      </span>
+                    </p>
+                    @if (policy.violations.length) {
+                      <p class="plugin-surface__state plugin-surface__state--error" role="alert">
+                        <strong>{{ "harness.creatorConsole.policy.violations" | translate }}:</strong>
+                        {{ policy.violations.join(" · ") }}
+                      </p>
+                    }
+                  </div>
+                }
+                @if (preview.build; as build) {
+                  <div class="plugin-build" data-testid="creator-build">
+                    <h5 class="plugin-card__name">
+                      {{ "harness.creatorConsole.build.title" | translate }}
+                    </h5>
+                    @if (build.note) {
+                      <p class="plugin-card__desc">{{ build.note }}</p>
+                    }
+                    @if (build.durationMs !== undefined) {
+                      <p class="plugin-card__desc">
+                        {{ "harness.creatorConsole.build.total" | translate }}: {{ build.durationMs }} ms
+                      </p>
+                    }
+                    @if (build.commands.length) {
+                      <ul class="plugin-steps">
+                        @for (command of build.commands; track $index) {
+                          <li class="plugin-steps__item plugin-build__step" [attr.data-build-script]="command.script">
+                            <span class="plugin-steps__n">{{ $index + 1 }}</span>
+                            <div class="plugin-build__body">
+                              <p class="plugin-steps__title">
+                                {{ command.script }} —
+                                @if (command.timedOut) {
+                                  {{ "harness.creatorConsole.build.timedOut" | translate }}
+                                } @else if (command.exitCode === 0) {
+                                  {{ "harness.creatorConsole.build.passed" | translate }}
+                                } @else {
+                                  {{ "harness.creatorConsole.build.failed" | translate }}
+                                }
+                              </p>
+                              <div class="plugin-facts">
+                                <div class="plugin-fact">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.command" | translate }}</span>
+                                  <span class="plugin-fact__value plugin-digest">{{ command.argv.join(" ") }}</span>
+                                </div>
+                                <div class="plugin-fact">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.exitCode" | translate }}</span>
+                                  <span class="plugin-fact__value">{{ command.exitCode === null ? "—" : command.exitCode }}</span>
+                                </div>
+                                <div class="plugin-fact">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.duration" | translate }}</span>
+                                  <span class="plugin-fact__value">{{ command.durationMs }} ms</span>
+                                </div>
+                                <div class="plugin-fact">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.timedOutLabel" | translate }}</span>
+                                  <span class="plugin-fact__value">
+                                    {{ command.timedOut ? ("harness.creatorConsole.yes" | translate) : ("harness.creatorConsole.no" | translate) }}
+                                  </span>
+                                </div>
+                              </div>
+                              @if (command.stdoutTail) {
+                                <div class="plugin-output">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.stdout" | translate }}</span>
+                                  <pre class="plugin-code">{{ command.stdoutTail }}</pre>
+                                </div>
+                              }
+                              @if (command.stderrTail) {
+                                <div class="plugin-output">
+                                  <span class="plugin-fact__label">{{ "harness.creatorConsole.build.stderr" | translate }}</span>
+                                  <pre class="plugin-code">{{ command.stderrTail }}</pre>
+                                </div>
+                              }
+                            </div>
+                          </li>
+                        }
+                      </ul>
+                    } @else if (!build.note) {
+                      <p class="plugin-card__desc">{{ "harness.creatorConsole.build.none" | translate }}</p>
+                    }
+                  </div>
+                }
                 @if (preview.truncated) {
                   <p class="plugin-surface__banner">{{ "harness.plugins.detail.truncated" | translate }}</p>
                 }
@@ -322,6 +617,18 @@ type Action = "install" | "update" | "remove";
                         <span class="plugin-card__tag">{{ entry.kind }}</span>
                         <div>
                           <p class="plugin-steps__title">{{ entry.path }}</p>
+                          @if (entry.beforeSha256) {
+                            <p class="plugin-steps__detail">
+                              {{ "harness.creatorConsole.diff.before" | translate }}:
+                              <span class="plugin-digest">{{ entry.beforeSha256 }}</span>
+                            </p>
+                          }
+                          @if (entry.afterSha256) {
+                            <p class="plugin-steps__detail">
+                              {{ "harness.creatorConsole.diff.after" | translate }}:
+                              <span class="plugin-digest">{{ entry.afterSha256 }}</span>
+                            </p>
+                          }
                         </div>
                       </li>
                     }
@@ -330,9 +637,54 @@ type Action = "install" | "update" | "remove";
               </section>
             }
 
+            @if (request.approval; as approval) {
+              <section class="plugin-card" aria-labelledby="creator-approval-title" data-testid="creator-approval">
+                <h4 class="plugin-card__name" id="creator-approval-title">
+                  {{ "harness.creatorConsole.approval.title" | translate }}
+                </h4>
+                <div class="plugin-facts">
+                  <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.approval.decision" | translate }}</span>
+                    <span class="plugin-fact__value">
+                      <span
+                        class="plugin-surface__badge"
+                        [class.plugin-surface__badge--active]="approval.approved"
+                        [class.plugin-surface__badge--error]="!approval.approved"
+                      >
+                        {{ (approval.approved ? "harness.creatorConsole.approval.approved" : "harness.creatorConsole.approval.rejected") | translate }}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.approval.actor" | translate }}</span>
+                    <span class="plugin-fact__value">{{ approval.actor }}</span>
+                  </div>
+                  <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.approval.at" | translate }}</span>
+                    <span class="plugin-fact__value">{{ approval.at | date: "short" }}</span>
+                  </div>
+                  <div class="plugin-fact">
+                    <span class="plugin-fact__label">{{ "harness.creatorConsole.approval.previewDigest" | translate }}</span>
+                    <span class="plugin-fact__value plugin-digest" data-testid="creator-approval-digest">{{ approval.previewDigest || "—" }}</span>
+                  </div>
+                </div>
+                @if (approval.note) {
+                  <p class="plugin-card__desc">
+                    <strong>{{ "harness.creatorConsole.approval.note" | translate }}:</strong>
+                    {{ approval.note }}
+                  </p>
+                }
+                @if (approvalDigestMismatch(request)) {
+                  <p class="plugin-surface__state plugin-surface__state--error" role="alert" data-testid="creator-approval-digest-mismatch">
+                    {{ "harness.creatorConsole.approval.digestMismatch" | translate }}
+                  </p>
+                }
+              </section>
+            }
+
             @if (request.apply || request.rollback) {
-              <section class="plugin-card">
-                <h4 class="plugin-card__name">{{ "harness.creatorConsole.result.title" | translate }}</h4>
+              <section class="plugin-card" aria-labelledby="creator-result-title">
+                <h4 class="plugin-card__name" id="creator-result-title">{{ "harness.creatorConsole.result.title" | translate }}</h4>
                 @if (request.apply; as applied) {
                   <div class="plugin-facts">
                     <div class="plugin-fact">
@@ -341,11 +693,17 @@ type Action = "install" | "update" | "remove";
                     </div>
                     <div class="plugin-fact">
                       <span class="plugin-fact__label">{{ "harness.creatorConsole.result.enabled" | translate }}</span>
-                      <span class="plugin-fact__value">{{ applied.plugin?.enabled ? "yes" : "no" }}</span>
+                      <span class="plugin-fact__value">{{ applied.plugin?.enabled ? ("harness.creatorConsole.yes" | translate) : ("harness.creatorConsole.no" | translate) }}</span>
                     </div>
                     <div class="plugin-fact">
                       <span class="plugin-fact__label">{{ "harness.creatorConsole.result.noop" | translate }}</span>
-                      <span class="plugin-fact__value">{{ applied.noop ? "yes" : "no" }}</span>
+                      <span class="plugin-fact__value">{{ applied.noop ? ("harness.creatorConsole.yes" | translate) : ("harness.creatorConsole.no" | translate) }}</span>
+                    </div>
+                    <div class="plugin-fact">
+                      <span class="plugin-fact__label">{{ "harness.creatorConsole.result.rollback" | translate }}</span>
+                      <span class="plugin-fact__value" data-testid="creator-rollback-availability">
+                        {{ (rollbackAvailable(request) ? "harness.creatorConsole.rollback.available" : "harness.creatorConsole.rollback.unavailable") | translate }}
+                      </span>
                     </div>
                   </div>
                 }
@@ -368,6 +726,9 @@ type Action = "install" | "update" | "remove";
                       @if (event.message) {
                         <p class="plugin-list__text">{{ event.message }}</p>
                       }
+                      @if (event.metadata) {
+                        <pre class="plugin-code">{{ formatMetadata(event.metadata) }}</pre>
+                      }
                     </div>
                   </div>
                 } @empty {
@@ -385,6 +746,7 @@ export class CreatorConsoleComponent implements OnInit {
   private readonly api = inject(HarnessApiClient);
   private readonly route = inject(ActivatedRoute);
   private readonly log = Logging.for("HarnessCreatorConsole");
+  readonly approvalAccess = inject(HarnessApprovalAccessService);
 
   readonly state = signal<SurfaceState>("loading");
   readonly requests = signal<HarnessCreatorRequest[]>([]);
@@ -392,6 +754,9 @@ export class CreatorConsoleComponent implements OnInit {
   readonly audit = signal<HarnessCreatorAuditEvent[]>([]);
   readonly busy = signal<string | null>(null);
   readonly notice = signal("");
+  readonly approvalChannel = signal<ApprovalChannel>("unknown");
+  readonly confirmation = signal<PendingConfirmation | null>(null);
+  readonly actionError = signal<ActionFailure | null>(null);
 
   readonly prompt = signal("");
   readonly action = signal<"" | Action>("");
@@ -430,17 +795,19 @@ export class CreatorConsoleComponent implements OnInit {
    */
   async load(): Promise<void> {
     this.state.set("loading");
+    const channel = this.loadApprovalChannel();
     try {
       this.requests.set(await this.api.creatorRequests());
       this.state.set("ready");
     } catch (error) {
       if (isNotFound(error)) {
         this.state.set("disabled");
-        return;
+      } else {
+        this.log.error("Failed to load creator requests", asError(error));
+        this.state.set("error");
       }
-      this.log.error("Failed to load creator requests", asError(error));
-      this.state.set("error");
     }
+    await channel;
   }
 
   /**
@@ -457,6 +824,7 @@ export class CreatorConsoleComponent implements OnInit {
     if (!prompt || this.busy()) return;
     this.busy.set("create");
     this.notice.set("");
+    this.actionError.set(null);
     try {
       const input: HarnessCreateCreatorRequestInput = { prompt };
       if (this.action()) input.action = this.action() as Action;
@@ -483,6 +851,8 @@ export class CreatorConsoleComponent implements OnInit {
   open(request: HarnessCreatorRequest): void {
     this.selectedId.set(request.id);
     this.audit.set([]);
+    this.confirmation.set(null);
+    this.actionError.set(null);
     void this.loadAudit(request.id);
   }
 
@@ -494,6 +864,71 @@ export class CreatorConsoleComponent implements OnInit {
   back(): void {
     this.selectedId.set(null);
     this.audit.set([]);
+    this.confirmation.set(null);
+    this.actionError.set(null);
+  }
+
+  /**
+   * @description Opens an inline confirmation for a creator request action
+   * @param {HarnessCreatorRequest} request - request being acted on.
+   * @param {ConfirmKind} kind - approve, reject, apply, or rollback confirmation.
+   * @return {void}
+   * @method
+   */
+  requestConfirm(
+    request: HarnessCreatorRequest,
+    kind: ConfirmKind,
+  ): void {
+    if (this.busy()) return;
+    this.actionError.set(null);
+    this.confirmation.set({ id: request.id, kind });
+  }
+
+  /**
+   * @description Closes any open inline confirmation
+   * @return {void}
+   * @method
+   */
+  cancelConfirm(): void {
+    this.confirmation.set(null);
+  }
+
+  /**
+   * @description Returns the pending confirmation for a request, when it matches
+   * @param {HarnessCreatorRequest} request - request rendered in the list.
+   * @return {PendingConfirmation | null} the matching pending confirmation.
+   * @method
+   */
+  pendingConfirmation(
+    request: HarnessCreatorRequest,
+  ): PendingConfirmation | null {
+    const pending = this.confirmation();
+    return pending && pending.id === request.id ? pending : null;
+  }
+
+  /**
+   * @description Executes the action for the currently pending confirmation
+   * @return {Promise<void>} resolves after the approval or apply/rollback stage completes.
+   * @method
+   */
+  async confirmPending(): Promise<void> {
+    const pending = this.confirmation();
+    const request = this.selected();
+    if (!pending || !request || pending.id !== request.id) return;
+    this.confirmation.set(null);
+    if (pending.kind === "approve") {
+      await this.approve(request, true);
+      return;
+    }
+    if (pending.kind === "reject") {
+      await this.approve(request, false);
+      return;
+    }
+    if (pending.kind === "apply") {
+      await this.stage(request, "apply");
+      return;
+    }
+    await this.stage(request, "rollback");
   }
 
   /**
@@ -511,8 +946,18 @@ export class CreatorConsoleComponent implements OnInit {
     stage: "plan" | "build" | "apply" | "rollback" | "cancel",
   ): Promise<void> {
     if (this.busy()) return;
+    if (
+      (stage === "apply" || stage === "rollback") &&
+      !this.approvalAccess.ready()
+    ) {
+      this.actionError.set({ kind: "unauthorized", message: "" });
+      return;
+    }
     this.busy.set(request.id);
     this.notice.set("");
+    this.actionError.set(null);
+    this.confirmation.set(null);
+    const credential = this.approvalAccess.actionCredential();
     try {
       let updated: HarnessCreatorRequest;
       switch (stage) {
@@ -523,10 +968,16 @@ export class CreatorConsoleComponent implements OnInit {
           updated = await this.api.buildCreatorRequest(request.id);
           break;
         case "apply":
-          updated = await this.api.applyCreatorRequest(request.id);
+          updated = credential
+            ? await this.api.applyCreatorRequest(request.id, { credential })
+            : await this.api.applyCreatorRequest(request.id);
+          this.approvalAccess.consume();
           break;
         case "rollback":
-          updated = await this.api.rollbackCreatorRequest(request.id);
+          updated = credential
+            ? await this.api.rollbackCreatorRequest(request.id, { credential })
+            : await this.api.rollbackCreatorRequest(request.id);
+          this.approvalAccess.consume();
           break;
         case "cancel":
           updated = await this.api.cancelCreatorRequest(request.id);
@@ -536,7 +987,7 @@ export class CreatorConsoleComponent implements OnInit {
       await this.loadAudit(updated.id);
     } catch (error) {
       this.log.error(`Creator request stage "${stage}" failed`, asError(error));
-      this.notice.set("The stage action failed. Reload and try again.");
+      this.setActionError(error, stage);
       await this.load();
     } finally {
       this.busy.set(null);
@@ -552,19 +1003,36 @@ export class CreatorConsoleComponent implements OnInit {
    */
   async approve(request: HarnessCreatorRequest, approved: boolean): Promise<void> {
     if (this.busy()) return;
+    if (!this.approvalAccess.ready()) {
+      this.actionError.set({ kind: "unauthorized", message: "" });
+      return;
+    }
     this.busy.set(request.id);
     this.notice.set("");
+    this.actionError.set(null);
+    this.confirmation.set(null);
     try {
-      const updated = await this.api.approveCreatorRequest(request.id, {
+      const body: {
+        approved: boolean;
+        previewDigest?: string;
+      } = {
         approved,
-        actor: "creator-console",
-      });
+      };
+      if (approved && request.preview?.digest) {
+        body.previewDigest = request.preview.digest;
+      }
+      const credential = this.approvalAccess.actionCredential();
+      const updated = credential
+        ? await this.api.approveCreatorRequest(request.id, body, { credential })
+        : await this.api.approveCreatorRequest(request.id, body);
+      this.approvalAccess.consume();
       this.upsert(updated);
       await this.loadAudit(updated.id);
       this.notice.set(approved ? "Request approved." : "Request rejected.");
     } catch (error) {
       this.log.error("Creator request approval failed", asError(error));
-      this.notice.set("The approval decision could not be recorded.");
+      this.setActionError(error, approved ? "approve" : "reject");
+      await this.load();
     } finally {
       this.busy.set(null);
     }
@@ -578,6 +1046,110 @@ export class CreatorConsoleComponent implements OnInit {
    */
   statusLabel(status: HarnessCreatorRequest["status"]): string {
     return `harness.creatorConsole.status.${status}`;
+  }
+
+  /**
+   * @description Tests whether a creator request is approved and ready to apply
+   * @param {HarnessCreatorRequest} request - request to inspect.
+   * @return {boolean} true when approval is present and the channel is interactive.
+   * @method
+   */
+  canApply(request: HarnessCreatorRequest): boolean {
+    if (this.approvalChannel() === "unavailable") return false;
+    return request.approval?.approved === true;
+  }
+
+  /**
+   * @description Tests whether a creator request can be rolled back
+   * @param {HarnessCreatorRequest} request - request to inspect.
+   * @return {boolean} true unless already rolled back or explicitly unavailable.
+   * @method
+   */
+  rollbackAvailable(request: HarnessCreatorRequest): boolean {
+    if (request.status === "rolled_back") return false;
+    if (request.rollbackAvailable === false) return false;
+    if (request.apply?.rollbackAvailable === false) return false;
+    return true;
+  }
+
+  /**
+   * @description Tests whether approval was granted for a different preview digest
+   * @param {HarnessCreatorRequest} request - request to inspect.
+   * @return {boolean} true when both digests exist and differ.
+   * @method
+   */
+  approvalDigestMismatch(request: HarnessCreatorRequest): boolean {
+    const approvedDigest = request.approval?.previewDigest;
+    const previewDigest = request.preview?.digest;
+    return (
+      typeof approvedDigest === "string" &&
+      approvedDigest.length > 0 &&
+      typeof previewDigest === "string" &&
+      previewDigest.length > 0 &&
+      approvedDigest !== previewDigest
+    );
+  }
+
+  /**
+   * @description Formats creator request metadata as bounded pretty-printed JSON
+   * @param {Record<string, unknown>} metadata - metadata map to display.
+   * @return {string} JSON text truncated to 2000 characters.
+   * @method
+   */
+  formatMetadata(metadata: Record<string, unknown>): string {
+    try {
+      const encoded = JSON.stringify(metadata, null, 2);
+      return encoded.length > 2000 ? `${encoded.slice(0, 2000)}…` : encoded;
+    } catch {
+      return String(metadata);
+    }
+  }
+
+  private async loadApprovalChannel(): Promise<void> {
+    if (typeof this.api.plugins !== "function") return;
+    try {
+      const statuses = await this.api.plugins({ quiet: true });
+      if (!Array.isArray(statuses)) return;
+      const status = statuses.find(
+        (entry) =>
+          entry.approvalChannel === "interactive" ||
+          entry.approvalChannel === "unavailable",
+      );
+      if (status?.approvalChannel) {
+        this.approvalChannel.set(status.approvalChannel);
+      }
+    } catch (error) {
+      this.log.debug(
+        `Creator approval channel diagnostics unavailable: ${asError(error).message}`,
+      );
+    }
+  }
+
+  private setActionError(error: unknown, stage: string): void {
+    const message = asError(error).message;
+    if (isApprovalUnauthorized(error)) {
+      this.approvalAccess.invalidate(error);
+      this.actionError.set({ kind: "unauthorized", message });
+      return;
+    }
+    if (isApprovalUnavailable(error)) {
+      this.actionError.set({ kind: "approval-unavailable", message });
+      return;
+    }
+    if (
+      isDigestMismatch(error) ||
+      ((stage === "approve" || stage === "apply") &&
+        isConflict(error) &&
+        /digest|preview/i.test(message))
+    ) {
+      this.actionError.set({ kind: "digest-mismatch", message });
+      return;
+    }
+    if (isConflict(error)) {
+      this.actionError.set({ kind: "conflict", message });
+      return;
+    }
+    this.actionError.set({ kind: "error", message });
   }
 
   private planOverrides(request: HarnessCreatorRequest): {

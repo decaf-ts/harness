@@ -50,7 +50,8 @@ export class NotesTheme {}
 
 There is no `ThemeModel`, no `createThemeModel`, and no generated
 `*-theme.model.ts`; the contribution above is the whole registration. The
-`package.json#decaf.plugin` needs `"capabilities": ["theme"]`, and `theme/<id>.css` must be listed
+`package.json#decaf.plugin` needs `"capabilities": ["panels"]` (`theme` is an
+accepted alias that normalizes to `panels`), and `theme/<id>.css` must be listed
 in the package `files` array.
 
 | Option | Required | Meaning |

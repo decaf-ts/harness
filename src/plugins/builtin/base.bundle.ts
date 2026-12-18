@@ -520,6 +520,10 @@ export const baseBundle: HarnessBundle = {
           skills: ctx.skills,
           prompts: ctx.prompts,
           plugins: ctx.plugins,
+          pluginWatcher: ctx.pluginWatcher,
+          pluginHttp: ctx.pluginHttp,
+          contributions: ctx.contributions,
+          commands: ctx.commands,
         },
         ctx.context
       )

@@ -9,6 +9,7 @@ import type {
 import { HarnessError, asHarnessError } from "../core/errors";
 import type { PromptSection } from "../core/prompt/SystemPromptService";
 import type { PluginLoaderService } from "../plugins/PluginLoaderService";
+import { clonePluginConfig, isPlainConfigObject } from "../plugins/config";
 import type { SettingsService } from "./services/SettingsService";
 
 /**
@@ -28,6 +29,8 @@ export interface HarnessPatch {
   plugins?: {
     enable?: string[];
     disable?: string[];
+    uninstalled?: string[];
+    config?: Record<string, Record<string, unknown>>;
   };
   /**
    * Default model selection for agents, with optional per-agent overrides.
@@ -74,10 +77,19 @@ export function normalizeHarnessPatch(patch: HarnessPatch): HarnessPatch {
   }
   const enable = normalizeNameList(patch.plugins?.enable);
   const disable = normalizeNameList(patch.plugins?.disable);
-  if (enable.length || disable.length) {
+  const uninstalled = normalizeNameList(patch.plugins?.uninstalled);
+  const config = normalizePluginConfigMap(patch.plugins?.config);
+  if (
+    enable.length ||
+    disable.length ||
+    uninstalled.length ||
+    Object.keys(config).length
+  ) {
     normalized.plugins = {
       ...(enable.length ? { enable } : {}),
       ...(disable.length ? { disable } : {}),
+      ...(uninstalled.length ? { uninstalled } : {}),
+      ...(Object.keys(config).length ? { config } : {}),
     };
   }
   if (patch.agentDefaultModel) {
@@ -115,6 +127,32 @@ function normalizeNameList(values?: string[]): string[] {
     if (!name || seen.has(name)) continue;
     seen.add(name);
     out.push(name);
+  }
+  return out;
+}
+
+function normalizePluginConfigMap(
+  values?: Record<string, Record<string, unknown>>
+): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  if (values === undefined) return out;
+  if (!values || typeof values !== "object" || Array.isArray(values)) {
+    throw new HarnessError(
+      "Harness patch `plugins.config` must be an object keyed by plugin name",
+      "HarnessPatchError",
+      400
+    );
+  }
+  for (const [rawName, rawConfig] of Object.entries(values)) {
+    const name = typeof rawName === "string" ? rawName.trim() : "";
+    if (!name || !isPlainConfigObject(rawConfig)) {
+      throw new HarnessError(
+        "Harness patch `plugins.config` values must be JSON objects keyed by plugin name",
+        "HarnessPatchError",
+        400
+      );
+    }
+    out[name] = clonePluginConfig(rawConfig, `plugins.config.${name}`);
   }
   return out;
 }
@@ -241,7 +279,42 @@ export function patchSetPluginEnabled(
   else disable.push(plugin);
   return normalizeHarnessPatch({
     ...patch,
-    plugins: { enable, disable },
+    plugins: { ...patch.plugins, enable, disable },
+  });
+}
+
+/**
+ * @description Set a plugin's logical uninstall state in a patch overlay
+ * @summary Uninstalling adds the name to `plugins.uninstalled` and removes it
+ * from the enable/disable lists; installing clears the name from the
+ * uninstalled list.
+ * @param {HarnessPatch} patch - the overlay to update.
+ * @param {string} name - the plugin package name.
+ * @param {boolean} uninstalled - whether the plugin is logically uninstalled.
+ * @return {HarnessPatch} the updated overlay.
+ * @function patchSetPluginUninstalled
+ * @category Server
+ */
+export function patchSetPluginUninstalled(
+  patch: HarnessPatch,
+  name: string,
+  uninstalled: boolean
+): HarnessPatch {
+  const plugin = name.trim();
+  if (!plugin) return patch;
+  const enable = normalizeNameList(patch.plugins?.enable).filter(
+    (entry) => entry !== plugin
+  );
+  const disable = normalizeNameList(patch.plugins?.disable).filter(
+    (entry) => entry !== plugin
+  );
+  const list = normalizeNameList(patch.plugins?.uninstalled).filter(
+    (entry) => entry !== plugin
+  );
+  if (uninstalled) list.push(plugin);
+  return normalizeHarnessPatch({
+    ...patch,
+    plugins: { enable, disable, uninstalled: list },
   });
 }
 
@@ -262,15 +335,61 @@ export async function applyHarnessPatch(
   if (patch.settings && Object.keys(patch.settings).length) {
     await targets.settings.update(patch.settings, ...args);
   }
+  const uninstalled = new Set(patch.plugins?.uninstalled ?? []);
   for (const name of patch.plugins?.disable ?? []) {
+    if (uninstalled.has(name)) continue;
     await targets.loader.disable(name, ...args);
   }
   for (const name of patch.plugins?.enable ?? []) {
+    if (uninstalled.has(name)) continue;
     await targets.loader.enable(name, ...args);
+  }
+  for (const [name, config] of Object.entries(patch.plugins?.config ?? {})) {
+    if (uninstalled.has(name)) continue;
+    if (
+      typeof targets.loader.hasPlugin === "function" &&
+      !targets.loader.hasPlugin(name)
+    ) {
+      continue;
+    }
+    await targets.loader.updateConfig(
+      name,
+      config,
+      { merge: true, persist: false },
+      ...args
+    );
   }
   if (patch.agentDefaultModel && targets.agentDefaultModel) {
     targets.agentDefaultModel.applyConfig(patch.agentDefaultModel);
   }
+}
+
+/**
+ * @description Returns a patch with one plugin's configuration entry replaced
+ * @param {HarnessPatch} patch - the overlay to update.
+ * @param {string} name - plugin package name or manifest id.
+ * @param {Record<string, unknown>} config - configuration map; an invalid or
+ * empty value removes the plugin's entry.
+ * @return {HarnessPatch} a normalized copy of the overlay.
+ * @function patchSetPluginConfig
+ */
+export function patchSetPluginConfig(
+  patch: HarnessPatch,
+  name: string,
+  config: Record<string, unknown>
+): HarnessPatch {
+  const plugin = name.trim();
+  if (!plugin) return patch;
+  const configMap = { ...(patch.plugins?.config ?? {}) };
+  if (!config || !isPlainConfigObject(config)) {
+    delete configMap[plugin];
+  } else {
+    configMap[plugin] = clonePluginConfig(config, `plugins.config.${plugin}`);
+  }
+  return normalizeHarnessPatch({
+    ...patch,
+    plugins: { ...patch.plugins, config: configMap },
+  });
 }
 
 /**
@@ -347,7 +466,18 @@ function assertPatchShape(patch: HarnessPatch): void {
     );
   }
   if (patch.plugins !== undefined) {
-    for (const key of ["enable", "disable"] as const) {
+    if (
+      !patch.plugins ||
+      typeof patch.plugins !== "object" ||
+      Array.isArray(patch.plugins)
+    ) {
+      throw new HarnessError(
+        "Harness patch `plugins` must be an object",
+        "HarnessPatchError",
+        400
+      );
+    }
+    for (const key of ["enable", "disable", "uninstalled"] as const) {
       const value = patch.plugins[key];
       if (
         value !== undefined &&
@@ -359,6 +489,29 @@ function assertPatchShape(patch: HarnessPatch): void {
           "HarnessPatchError",
           400
         );
+      }
+    }
+    if (patch.plugins.config !== undefined) {
+      const config = patch.plugins.config;
+      if (
+        !config ||
+        typeof config !== "object" ||
+        Array.isArray(config)
+      ) {
+        throw new HarnessError(
+          "Harness patch `plugins.config` must be an object keyed by plugin name",
+          "HarnessPatchError",
+          400
+        );
+      }
+      for (const [name, value] of Object.entries(config)) {
+        if (!name.trim() || !isPlainConfigObject(value)) {
+          throw new HarnessError(
+            "Harness patch `plugins.config` values must be JSON objects keyed by plugin name",
+            "HarnessPatchError",
+            400
+          );
+        }
       }
     }
   }

@@ -833,31 +833,111 @@
         "sourceKind": "Origem",
         "hash": "Hash do plano",
         "risks": "Riscos",
-        "secrets": "Referências a segredos"
+        "secrets": "Referências a segredos",
+        "filesDigest": "Resumo dos ficheiros"
       },
       "preview": {
         "title": "Pré-visualização",
         "version": "Versão",
         "files": "Ficheiros",
         "secrets": "Segredos",
-        "none": "Nenhum detetado"
+        "none": "Nenhum detetado",
+        "sourceKind": "Tipo de origem",
+        "digest": "Resumo da pré-visualização"
       },
       "diff": {
         "title": "Diferenças",
         "added": "Adicionados",
         "changed": "Alterados",
-        "removed": "Removidos"
+        "removed": "Removidos",
+        "before": "SHA-256 anterior",
+        "after": "SHA-256 seguinte"
       },
       "result": {
         "title": "Resultado",
         "plugin": "Versão do plugin",
         "enabled": "Ativado",
         "noop": "Sem alterações",
-        "rolledBack": "O pedido foi revertido."
+        "rolledBack": "O pedido foi revertido.",
+        "rollback": "Reversão"
       },
       "audit": {
         "title": "Registo de auditoria",
         "empty": "Ainda não há eventos de auditoria."
+      },
+      "dismiss": "Dispensar",
+      "yes": "Sim",
+      "no": "Não",
+      "sourceFiles": "Ficheiros de origem",
+      "sourceKind": {
+        "scaffold": "Andaime",
+        "local": "Local",
+        "files": "Ficheiros"
+      },
+      "approvalChannel": {
+        "label": "approvalChannel",
+        "interactive": "Canal de aprovação interativo disponível.",
+        "unavailable": "approvalChannel: \"unavailable\" — não há um manipulador de aprovação interativo configurado (modo de guarda \"ask\"). As chamadas de ferramentas e os pedidos de aplicação do criador iniciados pelo agente não podem prosseguir até ativar o plugin de terminal ou o broker de aprovação web."
+      },
+      "approvalAuth": {
+        "required": "É necessária autenticação humana de aprovação antes de aprovar, aplicar ou reverter pedidos do criador. Introduza uma credencial de aprovação na secção do broker de aprovação."
+      },
+      "policy": {
+        "allowed": "Verificações de política aprovadas",
+        "rejected": "Rejeitado pela política",
+        "checked": "Ficheiros verificados",
+        "violations": "Violações de política"
+      },
+      "build": {
+        "title": "Resultados de compilação e testes",
+        "total": "Duração total",
+        "command": "Comando",
+        "exitCode": "Código de saída",
+        "duration": "Duração",
+        "timedOutLabel": "Tempo esgotado",
+        "stdout": "fim de stdout",
+        "stderr": "fim de stderr",
+        "passed": "aprovado",
+        "failed": "falhou",
+        "timedOut": "tempo esgotado",
+        "none": "Não foram declarados scripts de compilação ou teste."
+      },
+      "rollback": {
+        "available": "Reversão disponível",
+        "unavailable": "Reversão indisponível"
+      },
+      "approval": {
+        "title": "Registo de aprovação",
+        "decision": "Decisão",
+        "approved": "Aprovado",
+        "rejected": "Rejeitado",
+        "actor": "Ator",
+        "at": "Registado em",
+        "previewDigest": "Resumo da pré-visualização aprovada",
+        "note": "Nota",
+        "digestMismatch": "Resumo não corresponde: o resumo da aprovação registada não corresponde ao resumo atual da pré-visualização. A pré-visualização mudou após a aprovação; reconstrua e aprove o novo resumo."
+      },
+      "errors": {
+        "digest-mismatch": "Resumo da pré-visualização não corresponde (409)",
+        "digestMismatchHint": "O resumo da aprovação ou da pré-visualização não corresponde à pré-visualização armazenada (409). Nada foi aplicado. Reconstrua a pré-visualização e aprove o novo resumo.",
+        "approval-unavailable": "Aprovação indisponível (APPROVAL_UNAVAILABLE)",
+        "unauthorized": "A autenticação humana de aprovação falhou (401/403)",
+        "unauthorizedHint": "Configure ou introduza uma credencial ou nonce de aprovação humana válido na secção do broker de aprovação e tente novamente. Nada foi aplicado.",
+        "conflict": "A ação entra em conflito com o estado atual do pedido (409).",
+        "error": "A ação falhou."
+      },
+      "confirm": {
+        "approve": "Confirmar a aprovação com este resumo da pré-visualização? O pedido será marcado como aprovado para aplicação.",
+        "reject": "Confirmar a rejeição deste pedido de pré-visualização?",
+        "apply": "Confirmar a aplicação desta pré-visualização aprovada ao harness em execução?",
+        "rollback": "Confirmar a reversão deste pedido aplicado para o instantâneo anterior do programa?",
+        "confirm": {
+          "approve": "Confirmar aprovação",
+          "reject": "Confirmar rejeição",
+          "apply": "Confirmar aplicação",
+          "rollback": "Confirmar reversão"
+        },
+        "cancel": "Cancelar"
       }
     },
     "inbox": {
@@ -1357,6 +1437,66 @@
         "project": "Abrir formulário de projeto",
         "workspace": "Abrir formulário de pasta de workspace",
         "session": "Abrir sessões do workspace"
+      }
+    },
+    "approvals": {
+      "title": "Aprovações pendentes",
+      "subtitle": "Pedidos de aprovação humana do broker de aprovação web. As chamadas de ferramentas e as aplicações do criador aguardam até uma pessoa aprovar ou rejeitar explicitamente.",
+      "loading": "A carregar aprovações pendentes…",
+      "empty": "Não há pedidos de aprovação pendentes.",
+      "pending": "Pendente",
+      "pendingCount": "pendentes",
+      "refresh": "Atualizar",
+      "approve": "Aprovar",
+      "deny": "Rejeitar",
+      "reason": "Motivo (opcional)",
+      "reasonPlaceholder": "Motivo opcional registado com a decisão",
+      "hint": "Rejeitar é o padrão. Aprove apenas se confiar nesta ação exata.",
+      "arguments": "Argumentos",
+      "previewDigest": "Resumo da pré-visualização",
+      "diff": "Diferenças",
+      "surfaces": "Superfícies",
+      "session": "Sessão",
+      "dismiss": "Dispensar",
+      "disabled": "O broker de aprovação não está disponível.",
+      "auth": {
+        "ready": "O acesso humano de aprovação está configurado para esta sessão.",
+        "required": "É necessária autenticação humana de aprovação. Configure HARNESS__APPROVAL__TOKEN (ou o segredo da área de trabalho) para a interface, ou introduza uma credencial de aprovação abaixo para continuar.",
+        "kindLabel": "Tipo de credencial",
+        "credentialLabel": "Credencial de aprovação humana",
+        "credentialPlaceholder": "Token de aprovação, segredo da área de trabalho ou nonce de uso único",
+        "submit": "Verificar credencial",
+        "hint": "As aprovações são registadas sob a identidade humana verificada. A credencial é mantida apenas em memória e nunca é registada.",
+        "kind": {
+          "approvalToken": "Token de aprovação",
+          "desktopSecret": "Segredo da área de trabalho",
+          "nonce": "Nonce de uso único"
+        },
+        "errors": {
+          "unauthorized": "A autenticação humana de aprovação falhou (401/403). Introduza uma credencial ou nonce de aprovação válido.",
+          "expired": "A credencial ou nonce de aprovação expirou ou já foi utilizado. Introduza uma nova credencial ou nonce de aprovação.",
+          "verify": "Não foi possível verificar a credencial de aprovação."
+        }
+      },
+      "stream": {
+        "idle": "Fluxo inativo",
+        "connecting": "A ligar…",
+        "live": "Em direto",
+        "closed": "Fluxo fechado",
+        "error": "Erro no fluxo"
+      },
+      "notice": {
+        "new": "Novo pedido de aprovação recebido.",
+        "approved": "Aprovação concedida.",
+        "rejected": "Aprovação recusada."
+      },
+      "errors": {
+        "load": "Não foi possível carregar as aprovações pendentes.",
+        "respond": "Não foi possível registar a decisão de aprovação.",
+        "resolved": "Esta aprovação já foi resolvida (409).",
+        "missing": "Este pedido de aprovação já não existe (404).",
+        "unauthorized": "A autenticação humana de aprovação falhou (401/403). A decisão não foi registada.",
+        "expired": "A credencial ou nonce de aprovação expirou ou já foi utilizado. Autentique-se novamente e tente outra vez."
       }
     }
   },

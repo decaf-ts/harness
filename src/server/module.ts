@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Module, type DynamicModule, type Type } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
+import type { ModelConstructor } from "@decaf-ts/decorator-validation";
 import {
   DecafCoreModule,
   getModuleFor,
@@ -8,6 +9,9 @@ import {
 } from "@decaf-ts/for-nest";
 import { Session, SessionEvent } from "../core/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
+import { ApprovalsController } from "./controllers/approvals.controller";
+import "../core/tools/ApprovalBrokerService";
+import "./auth/approval-access";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SettingsController } from "./controllers/settings.controller";
 import { SkillsController } from "./controllers/skills.controller";
@@ -159,6 +163,7 @@ export interface HarnessServerModuleOptions {
   flavour: string;
   includeWeb?: boolean;
   controllerExposure?: Record<string, boolean | string[]>;
+  controllerFilter?: (model: ModelConstructor<any>) => boolean;
   extraControllers?: readonly Type<any>[];
   contributions?: ContributionRegistry;
 }
@@ -190,6 +195,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     SettingsController,
     SkillsController,
     PluginsController,
+    ApprovalsController,
     JobsController,
     WorkspaceController,
     WorkspaceFilesController,
@@ -256,53 +262,71 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * @function createHarnessServerModule
  * @category Server
  */
+export function resolveHarnessControllerExposure(
+  overrides?: Record<string, boolean | string[]>
+): Record<string, boolean | string[]> {
+  return {
+    Session: false,
+    SessionEvent: false,
+    Settings: false,
+    SkillRecord: false,
+    Task: false,
+    TaskDependency: false,
+    Project: false,
+    AgentProfile: false,
+    AgentProfileVersion: false,
+    AgentHierarchy: false,
+    AgentHierarchyNode: false,
+    Workflow: false,
+    WorkflowVersion: false,
+    WorkflowRun: false,
+    WorkflowRunEvent: false,
+    CreatorRequest: false,
+    CreatorAuditEvent: false,
+    AuditEntry: false,
+    InboxItem: false,
+    FilesSettings: false,
+    MemoryEntry: false,
+    MemorySkillVersion: false,
+    MemorySkillAlias: false,
+    TerminalInteraction: false,
+    WorkflowRoleConfiguration: false,
+    WorkflowPreferences: false,
+    WorkflowPotetoMode: false,
+    EvalSuite: false,
+    EvalCase: false,
+    EvalRun: false,
+    EvalCaseResult: false,
+    PromptEvalRun: false,
+    Secret: false,
+    CredentialBinding: false,
+    IntegrationBinding: false,
+    ...(overrides ?? {}),
+    Attachment: false,
+  };
+}
+
+/**
+ * @description Builds the Nest dynamic module for the harness server
+ * @summary Assembles the decaf core module, generated model controllers for the
+ * configured flavour, harness REST/SSE controllers, plugin-contributed
+ * controllers, and provided services.
+ * @param {HarnessServerModuleOptions} options - decaf config, flavour, controller exposure, and contributed controllers.
+ * @return {DynamicModule} the composable harness server module.
+ * @function createHarnessServerModule
+ */
 export function createHarnessServerModule(
   options: HarnessServerModuleOptions
 ): DynamicModule {
   const includeWeb = options.includeWeb !== false;
   const core = DecafCoreModule.forRoot(options.decaf);
-  const controllerExposure = {
-    Session: false as const,
-    SessionEvent: false as const,
-    Settings: false as const,
-    SkillRecord: false as const,
-    Task: false as const,
-    TaskDependency: false as const,
-    Project: false as const,
-    AgentProfile: false as const,
-    AgentProfileVersion: false as const,
-    AgentHierarchy: false as const,
-    AgentHierarchyNode: false as const,
-    Workflow: false as const,
-    WorkflowVersion: false as const,
-    WorkflowRun: false as const,
-    WorkflowRunEvent: false as const,
-    CreatorRequest: false as const,
-    CreatorAuditEvent: false as const,
-    AuditEntry: false as const,
-    InboxItem: false as const,
-    FilesSettings: false as const,
-    MemoryEntry: false as const,
-    MemorySkillVersion: false as const,
-    MemorySkillAlias: false as const,
-    TerminalInteraction: false as const,
-    WorkflowRoleConfiguration: false as const,
-    WorkflowPreferences: false as const,
-    WorkflowPotetoMode: false as const,
-    EvalSuite: false as const,
-    EvalCase: false as const,
-    EvalRun: false as const,
-    EvalCaseResult: false as const,
-    PromptEvalRun: false as const,
-    Secret: false as const,
-    CredentialBinding: false as const,
-    IntegrationBinding: false as const,
-    ...(options.controllerExposure ?? {}),
-    Attachment: false as const,
-  };
+  const controllerExposure = resolveHarnessControllerExposure(
+    options.controllerExposure
+  );
   const models = getModuleFor(options.flavour).forRoot(options.flavour, {
     autoServices: false,
     controllerExposure,
+    controllerFilter: options.controllerFilter,
     aggregations: false,
   });
   const contributions =
