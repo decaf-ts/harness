@@ -3,7 +3,7 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginManagementError } from "../../../src/core/errors";
+import { PluginManagementError } from "../../../src/shared/errors";
 import {
   installReporter,
   newReport,
@@ -198,12 +198,13 @@ describe("plugin transactional update rollback (WP4.2)", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 2 - failed update while the plugin is disabled stays disabled, restores v1, and never activates or registers v2",
+    "STEP 2 - update while the plugin is disabled installs v2 without activating or running register",
     async () => {
       const report = newReport();
       const { harness, installRoot, sourceRoot } = await setupHarness();
       const name = "wp4-rollback-disabled";
       const failureMessage = "wp4-v2-disabled-register-failure";
+      const markerKey = `__wp4DisabledRegister_${randomUUID()}`;
       const source = join(sourceRoot, name);
       const target = join(installRoot, name);
       const toolV1 = "wp4_rollback_disabled_v1_tool";
@@ -232,6 +233,7 @@ describe("plugin transactional update rollback (WP4.2)", () => {
         nestedValue: "disabled-v2",
         toolName: toolV2,
         failureMessage,
+        markerKey,
         extraFile: { name: "v2-marker.txt", content: "v2 only" },
       });
 
@@ -241,23 +243,24 @@ describe("plugin transactional update rollback (WP4.2)", () => {
       } catch (error: unknown) {
         thrown = error;
       }
+      const markerValue = (globalThis as Record<string, any>)[markerKey];
+      delete (globalThis as Record<string, any>)[markerKey];
 
-      report.assertToBeDefined(thrown, "update rejected");
       report.assertToBe(
-        true,
-        thrown instanceof PluginManagementError,
-        "rejection is PluginManagementError"
+        undefined,
+        thrown,
+        "disabled update succeeds without executing the v2 register failure"
       );
-      report.assertToContain(
-        String(thrown),
-        failureMessage,
-        "error carries the register failure"
+      report.assertToBe(
+        undefined,
+        markerValue,
+        "disabled v2 register body never executed"
       );
 
       const status = (await harness.loader.status()).find(
         (entry) => entry.name === name
       );
-      report.assertToBe("1.0.0", status?.version, "status restored to v1");
+      report.assertToBe("2.0.0", status?.version, "v2 installed");
       report.assertToBe(false, status?.enabled, "plugin remains disabled");
       report.assertToBe("inactive", status?.state, "state remains inactive");
       report.assertToBe(undefined, status?.error, "status error cleared");
@@ -272,23 +275,23 @@ describe("plugin transactional update rollback (WP4.2)", () => {
         "v2 tool never registered"
       );
 
-      const restoredManifest = JSON.parse(
+      const installedManifest = JSON.parse(
         await readFile(join(target, "package.json"), "utf8")
       );
       report.assertToBe(
-        "1.0.0",
-        restoredManifest.version,
-        "installed package tree restored to v1"
+        "2.0.0",
+        installedManifest.version,
+        "installed package tree updated to v2"
       );
       report.assertToBe(
-        false,
+        true,
         await pathExists(join(target, "v2-marker.txt")),
-        "v2 files removed from plugin directory"
+        "v2 files installed"
       );
       report.assertToEqual(
         [],
         await backupSnapshots(installRoot, name),
-        "backup snapshot cleaned after rollback"
+        "backup snapshot cleaned after update"
       );
       report.assertToEqual(
         [],
@@ -298,7 +301,7 @@ describe("plugin transactional update rollback (WP4.2)", () => {
 
       await submitReport(reporter, report, {
         status: 200,
-        data: { failure: String(thrown), status, restoredManifest },
+        data: { status, installedManifest },
       });
     }
   );

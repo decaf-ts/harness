@@ -12,7 +12,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type { AgentLoopService } from "../core/agent/AgentLoopService";
 import type { EventBus } from "../core/events/EventBus";
-import type { LlmProviderContribution } from "../core/llm/decorators";
+import type { LlmProviderContribution } from "../shared/llm/decorators";
 import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService";
@@ -42,9 +42,14 @@ export interface HarnessServerSurface {
    * after plugin activation, so every controller registered here participates
    * in the generated HTTP surface. A controller mounted this way is gated by
    * the live plugin state: disabling the plugin makes its routes answer `404`
-   * on the next request without a restart.
+   * on the next request without a restart. Pass `{ always: true }` for a
+   * controller that must stay reachable while the plugin is disabled (the
+   * plugin settings routes).
    */
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
   /**
    * Adds a plain HTTP route that is mounted before the framework router and
    * can be added or removed while the server is running. The returned disposer
@@ -151,21 +156,47 @@ export interface BundleContext extends HarnessServerSurface {
   readonly apiVersion?: number;
   /** Scoped service resolution/registration/replacement wrappers. */
   readonly services?: BundleServices;
-  /** Creates a child context whose service resolution is overridden by `overrides`. */
+  /**
+   * Creates a child context whose service resolution is overridden by `overrides`.
+   * @param {Partial<BundleContext>} overrides - service overrides applied in the child context; arbitrary service keys may also be overridden.
+   * @return {BundleContext} the child context.
+   */
   extend?(
     overrides: Partial<BundleContext> & Record<string, unknown>
   ): BundleContext;
-  /** Creates a child context that hides the named parent service keys. */
+  /**
+   * Creates a child context that hides the named parent service keys.
+   * @param {string[]} keys - parent service keys to hide.
+   * @return {BundleContext} the child context.
+   */
   isolate?(keys: readonly string[]): BundleContext;
-  /** Resolves a service through the current context scope. */
+  /**
+   * Resolves a service through the current context scope.
+   * @template T The resolved service type; defaults to `unknown`.
+   * @param {string} key - service key to resolve.
+   * @return {T} the resolved service instance.
+   */
   resolve?<T = unknown>(key: string): T;
-  /** Resolves a required service through the current context scope. */
+  /**
+   * Resolves a required service through the current context scope.
+   * @template T The resolved service type; defaults to `unknown`.
+   * @param {string} key - service key to resolve.
+   * @return {T} the resolved service instance.
+   */
   require?<T = unknown>(key: string): T;
   /**
-   * Registers an additional persisted model with the active adapter flavour so
+   * @description Registers an additional persisted model with the active adapter flavour so
    * the server can expose its generated REST routes.
+   * @template M - the persisted model type.
+   * @param {ModelConstructor<M>} model - the persisted model class to register.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - keep the model registered while the plugin is disabled.
+   * @returns {Function} a disposer that unregisters the model.
    */
-  registerModel<M extends Model<boolean>>(model: ModelConstructor<M>): () => void;
+  registerModel<M extends Model<boolean>>(
+    model: ModelConstructor<M>,
+    options?: { always?: boolean }
+  ): () => void;
   /**
    * Registers any contribution, including open generic kinds, and collects its
    * disposer as an effect. The loader stamps the owning `pluginId`.
@@ -318,6 +349,20 @@ export interface PluginEffectSummary {
  */
 export interface HarnessBundle {
   readonly name: string;
+  /**
+   * @description Registers the part of the bundle that stays active while the
+   * plugin is disabled
+   * @summary The loader never runs this hook for every discovered plugin. It
+   * runs only for a plugin that is currently authorized and trusted (an
+   * allowlisted or explicitly enabled plugin that is not disabled by the boot
+   * or patch kill-switch), and only when any configured `PluginLoaderConfig.always`
+   * trust list also includes it. Its effects stay mounted across disable/enable
+   * toggles while the plugin remains trusted, so always-reachable surfaces (a
+   * plugin's settings controller, model, and service imports) stay available.
+   * The regular `register` still owns everything that only runs while the
+   * plugin is enabled.
+   */
+  registerAlways?(ctx: BundleContext): void | Promise<void>;
   register(ctx: BundleContext): void | Promise<void>;
 }
 

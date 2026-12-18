@@ -186,7 +186,7 @@ export class CreatorPipelineService extends Service {
   /**
    * @description Configures the service with the plugin loader and settings.
    * @param {CreatorPipelineConfig} config The runtime wiring.
-   * @return {void}
+   * @return {Promise<void>} resolves after the pipeline state is reconciled.
    * @throws {CreatorSandboxError} when no loader is supplied.
    */
   configure(config: CreatorPipelineConfig): Promise<void> {
@@ -2032,6 +2032,19 @@ export class CreatorPipelineService extends Service {
   }
 
   /**
+   * @description Resolves the redacted actor label for a mutation request.
+   * @param {CreatorMutationInput | undefined} input The mutation input carrying the optional actor.
+   * @return {string | undefined} the redacted actor label, or `undefined` when no usable actor was supplied.
+   * @method mutationActor
+   */
+  private mutationActor(input: CreatorMutationInput | undefined): string | undefined {
+    const supplied = optionalString(input?.actor, "actor", 120);
+    if (!supplied) return undefined;
+    const redacted = redactSecrets(supplied, this.environment);
+    return redacted.length ? redacted : undefined;
+  }
+
+  /**
    * @description Writes a redacted audit event, swallowing persistence errors.
    * @param {string} requestId The request the event belongs to.
    * @param {string} stage The pipeline stage.
@@ -2042,13 +2055,6 @@ export class CreatorPipelineService extends Service {
    * @param {MaybeContextualArg<any>[]} [args] Trailing decaf contextual arguments.
    * @return {Promise<void>} resolves after the attempt; failures are logged.
    */
-  private mutationActor(input: CreatorMutationInput | undefined): string | undefined {
-    const supplied = optionalString(input?.actor, "actor", 120);
-    if (!supplied) return undefined;
-    const redacted = redactSecrets(supplied, this.environment);
-    return redacted.length ? redacted : undefined;
-  }
-
   private async audit(
     requestId: string,
     stage: string,

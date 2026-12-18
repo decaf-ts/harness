@@ -422,10 +422,10 @@ describe("harness server integration: WP4 module reload and update rollback", ()
   );
 
   void itReportsOnFailure(
-    "STEP 4 - failed register while disabled rolls back to v1 inactive, keeps v2 unroutable, and cleans backup",
+    "STEP 4 - disabled update skips inactive v2 execution, installs v2 unroutable, and leaves plugin inactive",
     async () => {
       const report = newReport();
-      const name = "wp4-int-rollback-off-register";
+      const name = "wp4-int-disabled-update";
       const failureMessage = "wp4-integration-disabled-register-boom";
       const source = await writeRoutePlugin(name, {
         version: "1.0.0",
@@ -463,58 +463,47 @@ describe("harness server integration: WP4 module reload and update rollback", ()
       } catch (error: unknown) {
         thrown = error;
       }
-      report.assertToBeDefined(thrown, "update rejected");
-      report.assertToContain(
-        String(thrown),
-        "PluginManagementError",
-        "error type reported"
-      );
-      report.assertToContain(
-        String(thrown),
-        failureMessage,
-        "error contains original register failure"
-      );
-      report.assertToContain(
-        String(thrown),
-        "restored previous version 1.0.0",
-        "error reports restored version"
+      report.assertToBe(
+        undefined,
+        thrown,
+        "disabled update succeeds without executing the v2 throwing register"
       );
 
       const status = (await server.loader.status()).find(
         (entry) => entry.name === name
       );
-      report.assertToBe("1.0.0", status?.version, "status restored to v1");
+      report.assertToBe("2.0.0", status?.version, "status updated to v2");
       report.assertToBe(false, status?.enabled, "plugin remains disabled");
       report.assertToBe("inactive", status?.state, "state remains inactive");
       report.assertToBe(undefined, status?.error, "status error cleared");
 
-      const restoredManifest = JSON.parse(
+      const installedManifest = JSON.parse(
         await readFile(join(installRoot, name, "package.json"), "utf8")
       );
       report.assertToBe(
-        "1.0.0",
-        restoredManifest.version,
-        "installed tree restored to v1"
+        "2.0.0",
+        installedManifest.version,
+        "installed tree updated to v2"
       );
       report.assertToBe(
-        false,
+        true,
         existsSync(join(installRoot, name, "v2-marker.txt")),
-        "v2 files removed from plugin directory"
+        "v2 files installed"
       );
       report.assertToBe(
         404,
         (await request(`${baseUrl}${routePath(name, "v1")}`)).status,
-        "restored v1 stays inactive and non-routable"
+        "v1 route stays inactive and non-routable"
       );
       report.assertToBe(
         404,
         (await request(`${baseUrl}${routePath(name, "v2")}`)).status,
-        "failed v2 route never mounted"
+        "unexecuted v2 register never mounted a route"
       );
       report.assertToEqual(
         snapshotsBefore,
         await snapshotDigests(name),
-        "failed v2 snapshot removed"
+        "disabled v2 module was never imported"
       );
       report.assertToEqual([], await backupSnapshots(name), "backup cleaned");
       report.assertToEqual(
@@ -526,9 +515,8 @@ describe("harness server integration: WP4 module reload and update rollback", ()
       await submitReport(reporter, report, {
         status: 200,
         data: {
-          failure: String(thrown),
           status,
-          restoredManifest,
+          installedManifest,
           snapshotsBefore,
         },
       });

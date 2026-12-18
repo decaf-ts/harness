@@ -44,17 +44,17 @@ Version 2 is the standard manifest:
 | `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The 26 shipped packages under `plugins/*` are working v2 examples. They split
+The 27 shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `memory`, `modlens`), the merged `creator` skill plugin, the backend-only
 `office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
 `workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
-session plugins (`providers`, `rewind`, `session-auto-resume`, `sandbox-bwrap`),
-and the `dummy` acceptance demo. All use `apiVersion: 2`; the capability plugins
-point at `entry: "./lib/esm/index.js"` while `creator` builds to
-`entry: "./dist/index.js"`. For what each package adds and how to enable it, see
-the [plugin catalog](./plugin-catalog.md).
+session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
+`sandbox-bwrap`), and the `dummy` acceptance demo. All use `apiVersion: 2`; most
+point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
+build to `entry: "./dist/index.js"`. For what each package adds and how to
+enable it, see the [plugin catalog](./plugin-catalog.md).
 
 ## Loading modes and activation
 
@@ -68,8 +68,12 @@ are resolved:
 - `auto` (default) resolves to `source` when compiled-source roots or plugin
   directories are configured, otherwise `npm`.
 
-Activation is still allowlist-only in every mode: add the package name to
-`PLUGINS__ENABLED__<n>`, and remember `plugins.disabled` wins. `npm run mmpm`
+Activation is still allowlist-only in every mode with disabled-wins
+precedence: the effective boot allowlist is
+`(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+folded before `activateAll()`. Add the package name to `PLUGINS__ENABLED__<n>`
+(or the patch overlay's `plugins.enable`), and remember both `plugins.disabled`
+and the patch overlay's `plugins.disable` win. `npm run mmpm`
 boots every built plugin from source with a clean data directory, which is the
 fastest way to exercise the whole catalog. Source roots can be scoped with
 `PLUGINS__SOURCE_ROOTS__<n>`; optional file watching is opt-in via
@@ -340,18 +344,14 @@ through `ctx.effect(...)`.
 | Services | decaf `@service("key")` on the class, `ctx.services.provide(key, value)`, or `ctx.registerService(key, value)`. Allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`) can be replaced reversibly with `ctx.services.replace(...)`; protected seams are refused. |
 | Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. |
 | Message actions | Register a `message-action` contribution (`MESSAGE_ACTION_KIND`) with `messageActionKindDefinition()`; the host renders it in the per-message overflow menu and emits the selected action. See [`user-guide/rewind.md`](./user-guide/rewind.md#message-action-contribution-contract-plugin-authors). |
-| Assets | Resolve `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` references through `PluginAssetResolver`. |
+| Assets | Server-served plugin UI/theme assets: `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file`; plugins with own assets serve them from their controllers. The pre-merge client `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` resolution) is not ported into the merged shell. |
 
 ## Theming: data + CSS
 
 A theme is **data plus CSS**, not a model or wrapper class. The contribution is
-just `{ kind: "theme", id, name, stylesheets: string[] }`. Same-origin
-stylesheets are applied as ordered `<link data-plugin data-theme data-plugin-id
-data-theme-id rel="stylesheet">` elements after the core token layer;
-cross-origin stylesheets are fetched and validated first and attached as
-`<style>` elements with the same identity metadata once they pass. There is no
+just `{ kind: "theme", id, name, stylesheets: string[] }`. There is no
 `ThemeModel`/`createThemeModel` and no generated `*-theme.model.ts` — the
-`@theme` decorator and `ctx.registerTheme` remain for compatibility, but the
+`@theme` decorator and `ctx.registerTheme` remain for compatibility, while the
 imperative or decorator-free data path is the default:
 
 ```ts
@@ -371,78 +371,43 @@ export function registerBackend(context: BackendPluginContext): void {
 ```
 
 All visual work is in `theme/<id>.css`, which the plugin `package.json` ships
-under `"files"` and `PluginAssetResolver` maps from `theme:` to
-`/plugins/<id>/theme/...`.
+under `"files"`. The server publishes registered themes in the contribution
+catalog (`GET /plugins/ui-contributions`) and serves each referenced stylesheet
+through `GET /plugins/:id/theme/:file`, resolved inside the plugin's `theme/`
+directory with a realpath containment check so a traversal attempt cannot read
+outside the plugin. The scaffold generates this layout (`theme/<id>.css`, no
+theme model).
 
-### Active theme and token allowlist (security boundary)
-
-A theme may restyle the host only while it is the active theme. The client
-`ThemeService` sets `html[data-harness-plugin-theme="<themeId>"]` through
-`activateTheme(id)` (or `setActiveTheme(id | name)`); `deactivateTheme()` clears
-it and switching replaces it, so exactly one theme's host-token overrides apply
-at a time. A compliant stylesheet:
-
-- scopes every host-token override under
-  `:root[data-harness-plugin-theme="<themeId>"]` and never emits an unscoped
-  `:root` block;
-- overrides only the allowlisted host token families `--dsw-alias-*` and
-  `--dsh-*`;
-- keeps plugin-private tokens (`--ds-plugin-<id>-*`) and plugin-owned DOM rules
-  under `[data-plugin-id="<id>"]`.
-
-`theme-token-policy.ts` owns that policy: `HOST_THEME_TOKEN_FAMILIES` /
-`HOST_THEME_TOKEN_ALLOWLIST`, the activation-selector helpers
-(`activeThemeRootSelector`, `isActiveThemeRootSelector`), and
-`validateThemeCss(css, { themeId, pluginId? })`, which returns deterministic
-`unscoped-root`, `non-allowlisted-token`, and
-`host-token-outside-active-selector` findings. Run it before shipping a theme.
-
-The stylesheet URL is a second boundary. `PluginAssetResolver.resolveStylesheet`
-accepts only an `http`/`https` URL on the harness or document origin, a
-root-relative URL, or an origin listed in the comma-separated
-`HARNESS_PLUGIN_STYLESHEET_ORIGINS` global; `data:`, `javascript:`, and
-third-party origins resolve to an empty string and are skipped. Author-time
-validation is advisory, so `ThemeService` also re-runs `validateThemeCss` on a
-same-origin sheet's readable `cssRules` on `load` and detaches the link
-immediately when it finds an unscoped `:root`, a non-allowlisted
-`--dsw-alias-*`/`--dsh-*` token, or unreadable rules (fail-closed). A
-cross-origin sheet (document origin differs from the stylesheet origin, for
-example the creator theme served from the API origin under a dev client) is
-never attached as a `<link>` before validation: `ThemeService` fetches the CSS
-once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
-timeout), validates that exact text, and only then attaches it as a `<style>`
-element with the same identity metadata; a fetch failure, timeout, or policy
-violation attaches nothing.
-
-```css
-/* theme/creator.css — host tokens only while this theme is active */
-:root[data-harness-plugin-theme="creator"] {
-  --dsw-alias-bg-base: #0f1115;
-  --dsw-alias-label-primary: #f4f6fb;
-  --dsw-alias-border-l3: #2a2f3a;
-}
-
-/* Plugin-owned DOM and plugin-private tokens */
-[data-plugin-id="creator"] {
-  --ds-plugin-creator-accent: #7c5cff;
-}
-[data-plugin-id="creator"] .creator-card {
-  border: 1px solid var(--dsw-alias-border-l3);
-}
-```
-
-The scaffold generates exactly this layout (`theme/<id>.css`, no theme model).
-Because CSS can restyle the whole shell, treat the active-theme selector and the
-token allowlist as security boundaries, not just style conventions.
+**Not ported into the merged shell.** The pre-merge client theme pipeline —
+`PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:`
+resolution and `resolveStylesheet` origin checks), the client `ThemeService`
+(`activateTheme`/`setActiveTheme`/`deactivateTheme` and
+`html[data-harness-plugin-theme]` switching), `theme-token-policy.ts`
+(`HOST_THEME_TOKEN_FAMILIES`/`HOST_THEME_TOKEN_ALLOWLIST`,
+`validateThemeCss`, and the unscoped-root/non-allowlisted-token findings), and
+the cross-origin CSS fetch-and-validate flow are not part of the merged
+`src/frontend` shell. The merged app theme is
+`src/frontend/src/app/app.theme.ts` plus per-component Tailwind class maps over
+Tailwind 4 tokens (dark mode via the `.dcf-palette-dark` class); plugin theme
+stylesheets are published in the server catalog and served from
+`/plugins/:id/theme/:file` but are not loaded by the client. See `PARITY.md`
+§4.3 for the authoritative gap list.
 
 ## Panels, slots, and dynamic rendering
 
-A panel targets a host slot through `PanelContribution.slot`. The v1 vocabulary
-is frozen at `sidebar`, `dock`, `chat-region`, `pages`, and `desktop.overlay`.
-A dotted target resolves to its root outlet. The `/plugin-demo` page mounts the
-`sidebar` and `dock` outlets (the shell renders no global dock); `chat-region`
-mounts in the chat page (and on `/plugin-demo`), `pages` through
-`decaf-page-outlet`, and the desktop overlay at the app root.
+A panel targets a host slot through `PanelContribution.slot`. The v1 slot
+vocabulary published in the server catalog is `sidebar`, `dock`, `chat-region`,
+`pages`, and `desktop.overlay`; dotted targets resolve to their root. In the
+merged shell there is no plugin panel outlet (`decaf-slot`), page outlet
+(`decaf-page-outlet`), `/plugin-demo` page, or desktop overlay
+(`decaf-desktop-overlay`) — those pre-merge client surfaces were not ported.
+The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
+`/workspace`, `/settings`, `/settings/:plugin`), and the host shell slots
+(`shell.top|main|bottom|footer|right|absolute` in `@harness/slots`) are filled
+by `@uislot` page models through `PageSlotsService` and rendered by
+`SlotOutletComponent`. Plugin catalog contributions are consumed by
+`ContributionCatalog` and the workspace right-panel registry; a contributed
+component payload has no generic client renderer yet in the merged shell.
 
 There is no `@slot` decorator, no slot registry, and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:
@@ -450,12 +415,12 @@ class. The panel body is a decorated decaf model rendered through:
 `@uimodel`/`@uilayout`/`@uielement`/`@uilayoutprop` → `ModelRendererComponent`
 → `Renderable.render` → `RenderingEngine` → `NgxRenderingEngine`.
 
-Ordering uses `order` (server and client) and `weight` (client only). Width uses
-a preset or CSS width. Layer/stacking controls (`layer`, `z`, `position`,
-`pointerEvents`) apply to the desktop overlay. Same-plugin keys replace;
-different plugins partition by `pluginId`, so two plugins can ship the same
-`kind:id` without either disappearing. See `PARITY.md` §4.3 for the exact
-precedence and known gaps.
+Ordering uses `order` (server catalog sorts by `order`, then `id`); `weight`,
+`width`, `layer`, `z`, `position`, and `pointerEvents` were consumed by the
+pre-merge client panel outlet and desktop overlay, which are not ported into
+the merged shell. Same-plugin keys replace; different plugins partition by
+`pluginId`, so two plugins can ship the same `kind:id` without either
+disappearing. See `PARITY.md` §4.3 for the exact precedence and known gaps.
 
 ## Plugin detail and the generated contribution catalogue
 
@@ -529,8 +494,11 @@ Use [the plugin catalog](./plugin-catalog.md) for the cross-package view.
    Stale entries whose directory disappeared are pruned under the per-plugin
    lifecycle lock; an enabled stale plugin is first unwound (awaited, bounded
    disposer timeouts) under a `disabling` transition before removal.
-2. **Allowlist.** Only `plugins.enabled` packages activate; `plugins.disabled`
-   wins. Discovery alone never runs a plugin.
+2. **Allowlist.** The effective boot allowlist is
+   `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+   excluding uninstalled names, folded into the loader's trust state before
+   `activateAll()`; boot `plugins.disabled` is the immutable kill-switch and
+   wins over every enable source. Discovery alone never runs a plugin.
 3. **Activate.** Lifecycle operations (`activate`/`enable`, `disable`,
    `setEnabled`, `update`, `updateConfig`, `remove`, and discovery prune) are
    serialized per plugin. Dependencies are resolved first (`dependsOn` semver,

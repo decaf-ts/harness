@@ -8,11 +8,11 @@ import {
   type LlmServiceConfig,
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import type {
   LlmProviderContribution,
   LlmProviderServiceConstructor,
-} from "../../../../src/core/llm/decorators";
+} from "../../../../src/shared/llm/decorators";
 
 const CONTRIBUTED_ID = "fixture-contributed";
 
@@ -96,10 +96,11 @@ describe("LlmSelector provider registration", () => {
     await selector.shutdown().catch(() => undefined);
   });
 
-  it("starts with the built-in deepseek and mock providers only", () => {
+  it("starts with the built-in deepseek, mock, and custom providers only", () => {
     expect(selector.providers().map((provider) => provider.id)).toEqual([
       "deepseek",
       "mock",
+      "custom",
     ]);
   });
 
@@ -125,7 +126,8 @@ describe("LlmSelector provider registration", () => {
     ]);
     expect(selector.models()).toEqual(
       expect.arrayContaining([
-        "deepseek-chat",
+        "deepseek-flash",
+        "deepseek-v4-pro",
         "mock-model",
         "fixture-mini",
         "fixture-large",
@@ -143,6 +145,7 @@ describe("LlmSelector provider registration", () => {
     expect(selector.providers().map((provider) => provider.id)).toEqual([
       "deepseek",
       "mock",
+      "custom",
     ]);
   });
 
@@ -260,13 +263,13 @@ describe("LlmSelector provider registration", () => {
     await selector.selectProvider("deepseek", {
       baseUrl: "https://api.deepseek.com",
       apiKey: "deepseek-key",
-      model: "deepseek-chat",
+      model: "deepseek-flash",
     });
     expect(selector.provider).toBe("deepseek");
-    expect(selector.modelName).toBe("deepseek-chat");
+    expect(selector.modelName).toBe("deepseek-flash");
     expect(selector.providerService).toBeInstanceOf(BaseLlmService);
     expect(selector.providers().map((provider) => provider.id)).toEqual(
-      expect.arrayContaining(["deepseek", "mock", CONTRIBUTED_ID])
+      expect.arrayContaining(["deepseek", "mock", "custom", CONTRIBUTED_ID])
     );
   });
 });

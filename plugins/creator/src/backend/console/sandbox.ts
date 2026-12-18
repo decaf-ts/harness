@@ -1081,17 +1081,18 @@ export function previewFiles(tree: TreeResult): CreatorPreviewFile[] {
 }
 
 /**
- * @description Assembles a creator preview from a tree, diff, and secret scan.
- * @summary Produces the manifest projection, file list, counts, truncation, and
- * a human-readable summary; it never includes file contents or secret values.
- * @param {object} params The preview parts.
- * @param {PackageIdentity} params.identity The built package identity.
- * @param {TreeResult} params.tree The hashed tree being previewed.
- * @param {CreatorDiff} params.diff The diff against the installed state.
- * @param {CreatorSecretScan} params.secretScan The secret scan result.
- * @param {CreatorPreview["sourceKind"]} params.sourceKind The content provenance.
- * @return {CreatorPreview} the assembled preview.
- * @function buildPreview
+ * @description Computes the deterministic SHA-256 digest binding a creator preview
+ * @summary Hashes the plugin identity, manifest, capabilities, file count,
+ * truncation flag, and sorted file path, size, and hash tree.
+ * @param {object} preview The preview fields to bind.
+ * @param {string} preview.pluginName The plugin package name.
+ * @param {string} preview.version The plugin version.
+ * @param {CreatorPreviewManifest} [preview.manifest] The preview manifest.
+ * @param {CreatorPreviewFile[]} preview.files The previewed files.
+ * @param {boolean} [preview.truncated] Whether file enumeration was truncated.
+ * @param {number} [preview.fileCount] The total number of previewed files.
+ * @return {string} the hex-encoded SHA-256 digest.
+ * @function previewDigest
  * @memberOf module:harness-creator
  * @category Plugins
  */
@@ -1244,7 +1245,8 @@ export async function makeTreeWritable(directory: string): Promise<void> {
 /**
  * @description Recursively marks a sandbox directory tree read-only
  * @param {string} directory Directory tree to adjust.
- * @return {Promise<void>} resolves after attempting to chmod files to `0o400`.
+ * @param {boolean} [includeDirectories=true] Whether directory entries are also marked read-only (`0o500`); `false` leaves directories writable.
+ * @return {Promise<void>} resolves after attempting to chmod files to `0o400` and, when `includeDirectories` is `true`, directories to `0o500`.
  * @function makeTreeReadOnly
  * @memberOf module:harness-creator
  * @category Plugins
@@ -1474,7 +1476,7 @@ const SCANNABLE_FILE = /\.(?:md|txt|json|jsonc|js|mjs|cjs|ts|tsx|jsx|ya?ml|toml|
  * each and merges their detected secret kinds and `env:`/`secret:` references.
  * Oversized and unhashed files are skipped; contents are never returned.
  * @param {string} directory The package root.
- * @param {Iterable<[string, FileStamp]>} files The files to consider.
+ * @param {Iterable} files Iterable of `[relativePath, FileStamp]` entries to consider.
  * @param {number} [maxScannedFiles] Maximum files to scan, defaults to `50`.
  * @param {number} [maxBytes] Maximum bytes per scanned file, defaults to `200000`.
  * @param {NodeJS.ProcessEnv} [environment] Environment used to detect secret values, defaults to `process.env`.

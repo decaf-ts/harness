@@ -1,0 +1,53 @@
+<div [class]="theme.root">
+  <ngx-decaf-button
+    [unstyled]="true"
+    [className]="theme.trigger"
+    [aria-label]="menuLabel()"
+    [aria-expanded]="open()"
+    data-testid="shell-region-menu-trigger"
+    (clickEvent)="handleToggle()"
+  >
+    <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+  </ngx-decaf-button>
+  <ngx-decaf-dropdown
+    [isOpen]="open()"
+    [ariaLabel]="menuLabel()"
+    [baseClassName]="theme.panel"
+    data-testid="shell-region-menu"
+    (closeEvent)="open.set(false)"
+  >
+    <div [class]="theme.heading" aria-hidden="true">{{ moveToLabel() }}</div>
+    <div [class]="theme.positions">
+      @for (dock of docks; track dock) {
+        <ngx-decaf-dropdown-item
+          [baseClassName]="position() === dock ? theme.positionCurrent : theme.position"
+          [attr.data-testid]="'shell-region-menu-position-' + dock"
+          (clickEvent)="handleMove(dock)"
+        >
+          <ngx-decaf-icon [name]="icons[dock]" size="small" aria-hidden="true" />
+          <span class="sr-only">{{ moveToLabel() }} {{ positionLabels()[dock] }}{{ position() === dock ? ' (' + currentLabel() + ')' : '' }}</span>
+        </ngx-decaf-dropdown-item>
+      }
+    </div>
+    <div [class]="theme.separator" role="separator"></div>
+    <ngx-decaf-dropdown-item
+      [baseClassName]="theme.item"
+      [disabled]="!canExpand()"
+      data-testid="shell-region-menu-expand"
+      (clickEvent)="handleExpand()"
+    >
+      <ngx-decaf-icon [name]="expanded() ? 'arrows-diagonal-minimize-2' : 'arrows-diagonal'" size="small" aria-hidden="true" />
+      <span [class]="theme.itemLabel">{{ expanded() ? collapseLabel() : expandLabel() }}</span>
+      <kbd [class]="theme.shortcut">{{ shortcutLabel() }}</kbd>
+    </ngx-decaf-dropdown-item>
+    <div [class]="theme.separator" role="separator"></div>
+    <ngx-decaf-dropdown-item
+      [baseClassName]="theme.item"
+      data-testid="shell-region-menu-detach"
+      (clickEvent)="handleDetach()"
+    >
+      <ngx-decaf-icon name="app-window" size="small" aria-hidden="true" />
+      <span [class]="theme.itemLabel">{{ position() === 'floating' ? dockLabel() : detachLabel() }}</span>
+    </ngx-decaf-dropdown-item>
+  </ngx-decaf-dropdown>
+</div>

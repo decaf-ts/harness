@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import {
   HARNESS_SERVICE_PROVIDED_EVENT,
   HARNESS_SERVICE_WITHDRAWN_EVENT,

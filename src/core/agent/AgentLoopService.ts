@@ -7,9 +7,9 @@ import {
 } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
-import type { SessionEvent } from "../session/models";
-import type { LlmMessage } from "../session/models";
-import { HarnessError, SessionNotFoundError } from "../errors";
+import type { SessionEvent } from "../../shared/session/models";
+import type { LlmMessage } from "../../shared/session/models";
+import { HarnessError, SessionNotFoundError } from "../../shared/errors";
 import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
 import {

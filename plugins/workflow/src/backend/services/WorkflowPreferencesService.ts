@@ -16,7 +16,7 @@ import {
 import {
   WORKFLOW_PREFERENCES_ID,
   WorkflowPreferences,
-} from "../../shared/models/workflow-preferences.model";
+} from "../../shared/models/WorkflowPreferences";
 import { withWorkflowConfigLock } from "./WorkflowConfigLock";
 
 /**

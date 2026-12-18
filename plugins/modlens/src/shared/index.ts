@@ -10,7 +10,7 @@ export * from "./config";
 export * from "./contracts";
 export * from "./defaults";
 export * from "./errors";
-export * from "./models/modlens-settings.model";
+export * from "./models/ModlensSettings";
 export * from "./prompt";
 export * from "./redact";
 export * from "./schema";

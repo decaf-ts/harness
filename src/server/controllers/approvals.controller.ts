@@ -12,12 +12,14 @@ import {
   APPROVAL_ACCESS_SERVICE_KEY,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import type {
   ApprovalBrokerService,
   ApprovalDecision,
 } from "../../core/tools/ApprovalBrokerService";
 import type { ApprovalAccessService } from "../auth/approval-access";
+
+const MAX_APPROVAL_REASON_CHARS = 512;
 
 function broker(): ApprovalBrokerService {
   return Service.get<ApprovalBrokerService>("harness-approval-broker");
@@ -115,15 +117,22 @@ export class ApprovalsController {
         400
       );
     }
+    if (
+      typeof body.reason === "string" &&
+      body.reason.length > MAX_APPROVAL_REASON_CHARS
+    ) {
+      throw new HarnessError(
+        `Approval reason must be at most ${MAX_APPROVAL_REASON_CHARS} characters`,
+        "ApprovalValidationError",
+        400
+      );
+    }
     const decision: ApprovalDecision = {
       id,
       approved: body.approved,
       actor: grant.actor,
       ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
-      at:
-        typeof body.at === "number" && Number.isFinite(body.at)
-          ? body.at
-          : Date.now(),
+      at: Date.now(),
     };
     return broker()
       .respond(id, decision)

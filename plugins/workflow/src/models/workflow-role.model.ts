@@ -1,1 +1,1 @@
-export * from "../shared/models/workflow-role.model";
+export * from "../shared/models/WorkflowRoleConfiguration";

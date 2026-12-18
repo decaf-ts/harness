@@ -8,7 +8,7 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import { WorkspaceFiles } from "../../core/workspace/WorkspaceFiles";
 
 /**

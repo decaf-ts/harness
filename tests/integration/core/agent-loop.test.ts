@@ -19,7 +19,7 @@ import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
 } from "../../../src/core/llm/LlmService";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import { EchoTool } from "./fixtures/echo.tool";
 
 function installReporter(suite: string): TestReporter {

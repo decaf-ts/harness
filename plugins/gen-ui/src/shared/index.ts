@@ -34,4 +34,4 @@ export * from "./genui/schedule-data";
 export * from "./genui/submission-registry";
 export * from "./genui/table-details";
 export * from "./genui/walk-spec";
-export * from "./models/genui-settings.model";
+export * from "./models/GenuiSettings";

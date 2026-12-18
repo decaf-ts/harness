@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import { DEFAULT_LLM_API_KEY_ENV } from "../../core/llm/LlmService";
 import type { CredentialBindingService } from "../../core/scoping/CredentialBindingService";
 import {

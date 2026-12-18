@@ -1,0 +1,280 @@
+/**
+ * @module app/components/main/main.component
+ * @description Renders the model currently bound to the settings page `main` slot.
+ * @summary Receives only the `model`, `title` and `plugin` inputs: while the model is absent the
+ * component shows the library spinner, otherwise it renders the card heading and the model
+ * through the library model renderer. The model's own `enabled` field drives the installed
+ * plugin status; changes call the plugin enable/disable endpoint. It knows nothing about routes
+ * or the plugin registry.
+ * @class MainComponent
+ * @memberOf module:app/components/main/main.component
+ */
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from "@angular/core";
+import type { Model } from "@decaf-ts/decorator-validation";
+import {
+  DcfCardComponent,
+  DcfCardTitleComponent,
+  DcfContainerComponent,
+  DcfRendererComponent,
+  DcfSpinnerComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  getNgxToast,
+} from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
+import { ComponentEventNames } from "@decaf-ts/ui-decorators";
+import { HarnessApiClient } from "../../services/harness-api.client";
+import type { HarnessPluginStatus } from "../../services/harness-api.client";
+import { PageService } from "../../services/page.service";
+import { asError } from "../../utils/errors";
+import type { IMainTheme } from "./main.theme";
+import { mainTheme } from "./main.theme";
+
+@Dynamic()
+@Component({
+  selector: "app-main",
+  standalone: true,
+  imports: [
+    DcfCardComponent,
+    DcfCardTitleComponent,
+    DcfContainerComponent,
+    DcfRendererComponent,
+    DcfSpinnerComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: "./main.component.html",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MainComponent {
+  /** Page-scoped property store publishing the settings model. */
+  private readonly pageService = inject(PageService);
+  /** REST client used to toggle the selected plugin. */
+  private readonly api = inject(HarnessApiClient);
+
+  /** Tailwind class slots of the component. */
+  protected readonly theme: IMainTheme = mainTheme;
+
+  /** Render globals of the model renderer: an editable form. */
+  protected readonly renderGlobals: Record<string, unknown> = {
+    operation: "update",
+  };
+
+  /** Renderer event handlers: the submit action calls the page's save function. */
+  protected readonly renderHandlers: Record<
+    string,
+    (event: unknown, data?: unknown) => Promise<void>
+  > = {
+    [ComponentEventNames.Submit]: (
+      _event: unknown,
+      data?: unknown
+    ): Promise<void> =>
+      this.handleSubmit((data ?? {}) as Record<string, unknown>),
+  };
+
+  /**
+   * Model rendered by `main`, or the page key whose `model` property in {@link PageService} is
+   * rendered; `undefined` while it has not arrived yet.
+   */
+  readonly model = input<Model | string | undefined>();
+
+  /** Card title, or the page key whose `title` property in {@link PageService} holds it. */
+  readonly title = input<string | undefined>();
+
+  /**
+   * Installed plugin status of the selected plugin, or the page key whose `plugin` property in
+   * {@link PageService} holds it; `undefined` when the plugin is not installed.
+   */
+  readonly plugin = input<HarnessPluginStatus | string | undefined>();
+
+  readonly page = input<string>("settings");
+
+  /** Sequence guard for asynchronous plugin toggles. */
+  private toggleSeq = 0;
+
+  /** Whether a plugin toggle request is in flight. */
+  private togglePending = false;
+
+  /** Bumped to rebuild the rendered model instance from the current plugin status. */
+  private readonly modelRevision = signal(0);
+
+  /** Resolved model, reading the page store when `model` carries a page key. */
+  protected readonly resolvedModel = computed<Model | undefined>(() => {
+    const value = this.model();
+    return typeof value === "string"
+      ? this.pageService.select<Model>(value, "model")()
+      : value;
+  });
+
+  /** Resolved card title, reading the page store when `title` carries a page key. */
+  protected readonly resolvedTitle = computed<string | undefined>(() => {
+    const value = this.title();
+    return typeof value === "string"
+      ? this.pageService.select<string>(value, "title")()
+      : value;
+  });
+
+  /** Resolved plugin status, reading the page store when `plugin` carries a page key. */
+  protected readonly resolvedPlugin = computed<HarnessPluginStatus | undefined>(
+    () => {
+      const value = this.plugin();
+      return typeof value === "string"
+        ? this.pageService.select<HarnessPluginStatus>(value, "plugin")()
+        : value;
+    }
+  );
+
+  /** Persists the submitted values, reading the page store when `model` carries a page key. */
+  private readonly resolvedSave = computed<
+    | ((
+        api: HarnessApiClient,
+        values: Record<string, unknown>
+      ) => Promise<void>)
+    | undefined
+  >(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<
+          (
+            api: HarnessApiClient,
+            values: Record<string, unknown>
+          ) => Promise<void>
+        >(key, "save")()
+      : undefined;
+  });
+
+  /** Reloads the model from the server after a save, reading the page store by page key. */
+  private readonly resolvedReload = computed<(() => Promise<void>) | undefined>(
+    () => {
+      const key = this.model();
+      return typeof key === "string"
+        ? this.pageService.select<() => Promise<void>>(key, "reload")()
+        : undefined;
+    }
+  );
+
+  /**
+   * Model handed to the renderer, with its `enabled` field reflecting the installed plugin
+   * status when the model declares that field.
+   */
+  protected readonly renderModel = computed<Model | undefined>(() => {
+    this.modelRevision();
+    const model = this.resolvedModel();
+    if (!model) return undefined;
+    const plugin = this.resolvedPlugin();
+    if (!plugin || !("enabled" in model)) return model;
+    const ModelCtor = model.constructor as new () => Model;
+    return Object.assign(
+      new ModelCtor(),
+      model as unknown as Record<string, unknown>,
+      {
+        enabled: plugin.enabled,
+      }
+    );
+  });
+
+  /** Translates the toast messages. */
+  private readonly translate = inject(TranslateService);
+
+  constructor() {
+    effect(() => {
+      this.resolvedPlugin();
+      this.toggleSeq++;
+      this.togglePending = false;
+    });
+  }
+
+  /**
+   * Routes renderer events: only a change of the model's `enabled` field toggles the plugin.
+   * @param {unknown} event - Event bubbled through the renderer's `listenEvent` output.
+   * @returns {void}
+   */
+  protected handleRendererEvent(event: unknown): void {
+    const payload = event as {
+      name?: unknown;
+      value?: unknown;
+      event?: unknown;
+    } | null;
+    if (!payload || payload.name !== "changeEvent") return;
+    const target = (
+      payload.event as { target?: { name?: unknown } } | null | undefined
+    )?.target;
+    if (target?.name !== "enabled") return;
+    const plugin = this.resolvedPlugin();
+    if (!plugin || this.togglePending) return;
+    const next = payload.value === true || String(payload.value) === "true";
+    const seq = ++this.toggleSeq;
+    this.togglePending = true;
+    void this.applyPluginEnabled(plugin, next, seq);
+  }
+
+  /** Saves the submitted form values through the page's save function and reloads the model. */
+  private async handleSubmit(values: Record<string, unknown>): Promise<void> {
+    const save = this.resolvedSave();
+    if (!save) return;
+    try {
+      await save(this.api, values);
+      const reload = this.resolvedReload();
+      if (reload) await reload();
+      this.modelRevision.update((value) => value + 1);
+      void getNgxToast().success(
+        this.translate.instant("main.settingsSavedToast")
+      );
+    } catch (error) {
+      void getNgxToast().error(
+        `${this.translate.instant("main.settingsSaveError")} ${asError(error).message}`
+      );
+    }
+  }
+
+  /** Calls the toggle endpoint, refreshes and republishes the status, and rolls back on failure. */
+  private async applyPluginEnabled(
+    plugin: HarnessPluginStatus,
+    enabled: boolean,
+    seq: number
+  ): Promise<void> {
+    try {
+      const result = await this.api.setPluginEnabled(plugin.name, enabled);
+      const statuses = await this.api
+        .pluginStatuses()
+        .catch((): HarnessPluginStatus[] => []);
+      if (seq !== this.toggleSeq) return;
+      const refreshed = statuses.find(
+        (status) => status.name === plugin.name
+      ) ??
+        statuses.find((status) => status.id === plugin.id) ?? {
+          ...plugin,
+          ...(result ?? {}),
+          enabled,
+        };
+      this.republishPlugin(refreshed);
+      void getNgxToast().success(
+        this.translate.instant(
+          enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
+          { name: plugin.id }
+        )
+      );
+    } catch (error) {
+      if (seq !== this.toggleSeq) return;
+      void getNgxToast().error(
+        `${this.translate.instant("main.pluginToggleError")} ${asError(error).message}`
+      );
+      this.modelRevision.update((value) => value + 1);
+    } finally {
+      if (seq === this.toggleSeq) this.togglePending = false;
+    }
+  }
+
+  /** Publishes the refreshed plugin status back through the page store when `plugin` is a key. */
+  private republishPlugin(plugin: HarnessPluginStatus): void {
+    const key = this.plugin();
+    if (typeof key === "string") this.pageService.set(key, { plugin });
+  }
+}

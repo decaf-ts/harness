@@ -1,0 +1,44 @@
+FAIL tests/unit/bin/ng-serve.test.ts (23.045 s)
+  ng-serve.mjs
+    ✓ uses .env.local by default and composes the concurrently command (38 ms)
+    ✓ falls back to .env.local when --env names a missing file (31 ms)
+    ✓ rejects an invalid --env name with exit 2 (22 ms)
+    ✓ propagates the concurrently exit code (32 ms)
+    ✓ uses a free port as is (30 ms)
+    ✓ prefers HARNESS__PORT from the process environment over the env file (29 ms)
+    ✓ merges CORS origins from the env file with the resolved web origins and drops duplicates (29 ms)
+    ✓ prefers HARNESS__CORS__ORIGINS from the process environment over the env file (32 ms)
+    ✓ passes a CORS origin with a single quote through the environment without breaking the command (31 ms)
+    ✓ kills a repository process holding the port and restarts on it (6118 ms)
+    ✓ moves to the next free port when a foreign process holds it (88 ms)
+    ✓ treats a holder under a sibling <root>-suffix path as foreign (89 ms)
+    ✓ exits 3 when the next 20 ports are also unavailable (87 ms)
+    ✕ feeds a moved API port to the frontend patch (83 ms)
+    ✓ passes --port to ng serve when the web port moves (87 ms)
+    ✓ opens the frontend in Chrome after the delay with an unref'ed timer (4033 ms)
+    ✓ logs the manual URL when Chrome is not installed (4033 ms)
+    ✓ logs the manual URL and keeps the exit code when the browser cannot start (4035 ms)
+    ✓ skips Chrome when HARNESS__OPEN_BROWSER is false (4035 ms)
+
+  ● ng-serve.mjs › feeds a moved API port to the frontend patch
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      563 |     const result = runServe(project);
+      564 |
+    > 565 |     expect(result.status).toBe(0);
+          |                           ^
+      566 |     const generated = readFileSync(
+      567 |       join(project.dir, "src", "frontend", "src", "environments", "environment.ts"),
+      568 |       "utf8",
+
+      at Object.<anonymous> (tests/unit/bin/ng-serve.test.ts:565:27)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 18 passed, 19 total
+Snapshots:   0 total
+Time:        23.506 s
+Ran all test suites matching tests/unit/bin/ng-serve.test.ts.

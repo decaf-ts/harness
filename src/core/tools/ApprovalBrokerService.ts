@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { withHarnessContext } from "../context";
 import type {
   ToolApprovalAnswer,
@@ -125,6 +125,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
   /**
    * @description Updates broker configuration such as the request timeout
    * @param {Partial<ApprovalBrokerConfig>} config - partial configuration to merge.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {void}
    * @method
    */
@@ -319,6 +320,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
   /**
    * @description Installs the broker as a tool host's approval handler
    * @param {ApprovalHandlerHost} tools - host exposing settings and configure.
+   * @param {...any} args - optional arguments forwarded to the host's `settings` and `configure` calls.
    * @return {function(): void} idempotent disposer restoring the prior handler.
    * @method
    */

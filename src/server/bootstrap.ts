@@ -77,7 +77,7 @@ import {
   HarnessError,
   asHarnessError,
   describeError,
-} from "../core/errors";
+} from "../shared/errors";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
 import {
@@ -165,7 +165,7 @@ import {
   harnessHomePath,
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
-} from "./env";
+} from "../core/config";
 
 /**
  * @description Optional bootstrap overrides
@@ -563,7 +563,10 @@ export interface HarnessServer {
   config: ResolvedHarnessBootConfig;
   /** Agent default-model registry, including patch-supplied overrides. */
   defaultModel: AgentDefaultModelRegistry;
-  /** Starts listening on the configured host and port, resolving with this server. */
+  /**
+   * Starts listening on the configured host and port, resolving with this server.
+   * @returns {Promise<HarnessServer>} this server once it is listening.
+   */
   listen(): Promise<HarnessServer>;
   /**
    * Stops the server: disables active plugins under their per-plugin lifecycle
@@ -573,6 +576,7 @@ export interface HarnessServer {
    * disposer, disposes the contribution catalog, and closes the Nest
    * application. Bundle unwind failures are secret-redacted and logged without
    * aborting the remaining unwinds.
+   * @returns {Promise<void>} resolves once the server has closed.
    */
   close(): Promise<void>;
 }
@@ -940,7 +944,9 @@ export function tokensMatch(provided: string, expected: string): boolean {
  * {@link canonicalStreamPath}), so `/SSE/Events/Stream` and `/events/stream/`
  * are guarded exactly like their canonical spellings; authenticated event
  * streams (`/events/stream`, `/sse/events/stream`) additionally require a
- * `?sessionId=` query parameter.
+ * `?sessionId=` query parameter. CORS preflight is answered by the CORS
+ * middleware, which is registered ahead of this guard (see
+ * `bootstrapHarnessServer`).
  * @param {string} configuredHost - the bound host.
  * @param {string} configuredToken - the configured bearer token.
  * @return {function} the connect-style middleware.
@@ -991,9 +997,10 @@ export function createStreamAuthGuard(
  * the guard only allows REST while the server is bound to loopback, so a
  * non-loopback bind fails closed instead of exposing REST routes. Requests
  * that belong to the other surfaces are delegated untouched: live event
- * streams (see {@link isStreamPath}) are handled by the stream guard, the
- * `/host` surface keeps its own host auth, and CORS preflight `OPTIONS`
- * requests pass through so the browser can negotiate them.
+ * streams (see {@link isStreamPath}) are handled by the stream guard and the
+ * `/host` surface keeps its own host auth. CORS preflight is answered by the
+ * CORS middleware, which is registered ahead of this guard (see
+ * `bootstrapHarnessServer`).
  * @param {string} configuredHost - the bound host.
  * @param {string} configuredToken - the configured bearer token.
  * @return {function} the connect-style middleware.
@@ -1009,10 +1016,6 @@ export function createRestAuthGuard(
   const required = token.length > 0 || !isLoopbackHostname(host);
   return (req, res, next) => {
     if (isStreamPath(req.url) || isHostSurfacePath(req.url)) {
-      next();
-      return;
-    }
-    if ((req.method ?? "").toUpperCase() === "OPTIONS") {
       next();
       return;
     }
@@ -1800,7 +1803,10 @@ export async function bootstrapHarnessServer(
       require<T = unknown>(key: string): T {
         return scope.resolve<T>(key);
       },
-      registerModel: (model: any) => {
+      registerModel: (
+        model: any,
+        options?: { always?: boolean }
+      ) => {
         const releaseFlavour = registerAdapterModel(adapter.alias, model);
         if (plugin.name === BUILTIN_OWNER) return releaseFlavour;
         pluginOwnedModels.add(model);
@@ -1808,6 +1814,7 @@ export async function bootstrapHarnessServer(
         if (!controller) return releaseFlavour;
         const unmount = pluginHttp.mountController(plugin.name, controller, {
           surface: "model",
+          ...(options?.always === true ? { always: true } : {}),
         });
         let disposed = false;
         return () => {
@@ -1827,12 +1834,17 @@ export async function bootstrapHarnessServer(
           disposeProvider();
         };
       },
-      registerController: (controller: any) => {
+      registerController: (
+        controller: any,
+        options?: { always?: boolean }
+      ) => {
         if (plugin.name !== BUILTIN_OWNER) {
-          return pluginHttp.mountController(plugin.name, controller);
+          return pluginHttp.mountController(plugin.name, controller, {
+            ...(options?.always === true ? { always: true } : {}),
+          });
         }
         extraControllers.push(controller);
-        pluginHttp.registerController(plugin.name, controller);
+        pluginHttp.registerController(plugin.name, controller, options);
         let disposed = false;
         return () => {
           if (disposed) return;
@@ -1939,6 +1951,8 @@ export async function bootstrapHarnessServer(
       pluginDirs: unique([...compiledPluginDirs, ...(options.pluginDirs ?? [])]),
       enabled: config.enabledPlugins,
       disabled: config.disabledPlugins,
+      patchEnabled: patch?.plugins?.enable ?? [],
+      patchDisabled: patch?.plugins?.disable ?? [],
       adapterAlias: adapter.alias,
       installRoot: harnessHomePath("plugins"),
       registries: envStringArray(env.plugins.registries),
@@ -2240,9 +2254,15 @@ export async function bootstrapHarnessServer(
     pluginAuth.tokens.length > 0 ||
     !isLoopbackHostname(host.trim().toLowerCase());
   app.use(createHostGuard(host, corsOrigins));
+  // CORS is registered before the auth guards so the express `cors` middleware
+  // answers preflight `OPTIONS` for every surface, including the live event
+  // streams, without each guard having to special-case it. The Host guard stays
+  // first because it is the DNS-rebinding and CSRF fence, and it also sees
+  // `OPTIONS`. The authenticated request that follows the preflight still
+  // passes both auth guards.
+  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   app.use(createRestAuthGuard(host, authToken));
   app.use(createStreamAuthGuard(host, authToken));
-  app.enableCors(corsOrigins.length ? { origin: corsOrigins } : { origin: false });
   // Registered after the CORS, host, and auth middleware but before the Nest
   // router initializes on listen(). Runtime plugin routes therefore inherit
   // `Access-Control-Allow-Origin` and the same host/auth gates as controller

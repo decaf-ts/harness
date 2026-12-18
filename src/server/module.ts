@@ -7,7 +7,7 @@ import {
   getModuleFor,
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
-import { Session, SessionEvent } from "../core/session/models";
+import { Session, SessionEvent } from "../shared/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
 import { ApprovalsController } from "./controllers/approvals.controller";
 import "../core/tools/ApprovalBrokerService";
@@ -23,8 +23,8 @@ import {
   RootSseController,
   SseController,
 } from "./controllers/events.controller";
-import { Settings } from "./models/settings.model";
-import { SkillRecord } from "./models/skill-record.model";
+import { Settings } from "./models/Settings";
+import { SkillRecord } from "./models/SkillRecord";
 import { Attachment } from "../core/attachment/models";
 import { Secret } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";
@@ -224,17 +224,16 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
 }
 
 /**
- * @description Build the dynamic Nest module for the harness server
- * @summary Persistence must already be booted and every model (core, server,
- * and plugin) must already be flavoured for `options.flavour`; the generated
- * model module snapshots `Adapter.models(flavour)` at build time. Generated
- * model routes are off by default for every registered model whose writes must
- * go through a service invariant or whose reads have a hand-written controller:
- * `Session`/`SessionEvent` (append-only log), `TaskDependency` (cycle and
- * dedup validation in `TaskService.setDependencies`), `Project` (unique key,
- * workspace existence, server timestamps), `Settings`/`SkillRecord` (server
- * read models with merge/catalog semantics), `Secret` (encrypted secret store;
- * generated CRUD and statement routes are suppressed), `Task`, `AgentProfile`,
+ * @description Resolves the generated controller exposure map for the harness server
+ * @summary Starts from the default exposure map and applies caller overrides.
+ * Generated model routes are off by default for every registered model whose
+ * writes must go through a service invariant or whose reads have a
+ * hand-written controller: `Session`/`SessionEvent` (append-only log),
+ * `TaskDependency` (cycle and dedup validation in
+ * `TaskService.setDependencies`), `Project` (unique key, workspace existence,
+ * server timestamps), `Settings`/`SkillRecord` (server read models with
+ * merge/catalog semantics), `Secret` (encrypted secret store; generated CRUD
+ * and statement routes are suppressed), `Task`, `AgentProfile`,
  * `AgentProfileVersion`, `AgentHierarchy`, `AgentHierarchyNode`, `Workflow`,
  * `WorkflowVersion`, `WorkflowRun`, `WorkflowRunEvent`, `EvalSuite`,
  * `EvalCase`, `EvalRun`, `EvalCaseResult`, `PromptEvalRun`,
@@ -242,24 +241,21 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * therefore cannot mass-assign server-owned fields such as `revision`,
  * `contentHash`, `status`, `costByBlock`, `totalCost`, the session event
  * sequence, or the `Task` routing refs (`agentProfileId`, `workflowId`,
- * `sessionId`, `runId`) that only `TaskRoutingService` may write;
- * `options.controllerExposure` can override the defaults, and the
- * hand-written controllers carry the validated CRUD and reads. The creator
- * console models (`CreatorRequest`, `CreatorAuditEvent`) are registered for
- * persistence but kept off the generated CRUD surface so requests can only
- * advance through the approval-gated creator pipeline and the audit trail
- * stays append-only. The projection models `AuditEntry` and `InboxItem` are
- * likewise registered for persistence but kept off (exposed as `false`) so
- * their generated CRUD and statement routes are suppressed: rows are written
- * only by {@link AuditProjectionService}/{@link InboxProjectionService} and
- * read only through the `/audit` and `/inbox` controllers. Plugin state models
- * (`FilesSettings`, `MemoryEntry`, `TerminalInteraction`,
- * `WorkflowRoleConfiguration`, `WorkflowPreferences`, `WorkflowPotetoMode`)
- * stay off as well: their bundle services own validation, event append, and
- * merge-on-update behavior, and each has a hand-written HTTP or tool surface.
- * @param {HarnessServerModuleOptions} options - persistence and surface options.
- * @return {DynamicModule} the harness module.
- * @function createHarnessServerModule
+ * `sessionId`, `runId`) that only `TaskRoutingService` may write. The creator
+ * console models (`CreatorRequest`, `CreatorAuditEvent`) stay off so requests
+ * can only advance through the approval-gated creator pipeline and the audit
+ * trail stays append-only. The projection models `AuditEntry` and `InboxItem`
+ * stay off: rows are written only by {@link AuditProjectionService}/{@link
+ * InboxProjectionService} and read only through the `/audit` and `/inbox`
+ * controllers. Plugin state models (`FilesSettings`, `MemoryEntry`,
+ * `TerminalInteraction`, `WorkflowRoleConfiguration`, `WorkflowPreferences`,
+ * `WorkflowPotetoMode`) stay off as well: their bundle services own
+ * validation, event append, and merge-on-update behavior, and each has a
+ * hand-written HTTP or tool surface. Caller `overrides` are merged on top of
+ * the defaults except `Attachment`, which is always forced off.
+ * @param {Record<string, boolean | string[]>} [overrides] - optional per-model exposure overrides.
+ * @return {Record<string, boolean | string[]>} the resolved controller exposure map.
+ * @function resolveHarnessControllerExposure
  * @category Server
  */
 export function resolveHarnessControllerExposure(
@@ -314,6 +310,7 @@ export function resolveHarnessControllerExposure(
  * @param {HarnessServerModuleOptions} options - decaf config, flavour, controller exposure, and contributed controllers.
  * @return {DynamicModule} the composable harness server module.
  * @function createHarnessServerModule
+ * @category Server
  */
 export function createHarnessServerModule(
   options: HarnessServerModuleOptions

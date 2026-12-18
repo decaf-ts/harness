@@ -18,7 +18,7 @@ import {
   asHarnessError,
   HarnessError,
   SessionNotFoundError,
-} from "../errors";
+} from "../../shared/errors";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
@@ -31,7 +31,7 @@ import {
   sessionEventTypes,
   type LlmMessage,
   type SessionStatus,
-} from "./models";
+} from "../../shared/session/models";
 import {
   SESSION_END_SEED_EVENT,
   findRewindBoundary,

@@ -5,7 +5,7 @@ import {
   type CompactionProjectionEntry,
 } from "./CompactionService";
 import type { CompactionBuildContext } from "./compaction";
-import type { LlmContent, LlmMessage } from "./models";
+import type { LlmContent, LlmMessage } from "../../shared/session/models";
 
 const PER_MESSAGE_CHARS = 240;
 

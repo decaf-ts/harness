@@ -46,9 +46,9 @@ the harness change that reconciles it (see
 - **Port status:** **NOT ported.** Its capability is a client workbench UI (a
   per-conversation side column of file tree, editor, workspace changes, tasks,
   and side chat, plus a service other plugins use to register sidebar tabs and
-  file viewers) that is absorbed by the harness client shell (`src/client/` —
+  file viewers) that is absorbed by the harness client shell (`src/frontend/` —
   session sidebar, chat, composer, transcript, settings drawer). Nothing in
-  `src/` or `plugins/` ports it; the tree is vendored for reference only.
+  `plugins/` ports it; the tree is vendored for reference only.
 
 ### `upstream/plugins/memory`
 

@@ -21,7 +21,7 @@ import type {
 import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import * as timeoutPrimitive from "@decaf-ts/integrations";
 import {
   ProbeTool,

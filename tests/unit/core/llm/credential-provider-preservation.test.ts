@@ -10,7 +10,7 @@ import {
   type LlmCredentialResolver,
 } from "../../../../src/core/credentials";
 import { ScopeError } from "../../../../src/core/scoping/errors";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 
 const BASE_URL = "https://api.deepseek.com";
 const MODEL = "deepseek-chat";

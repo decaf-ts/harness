@@ -58,3 +58,39 @@ export const DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS = 64 * 1024;
  * @memberOf module:harness-memory
  */
 export const DEFAULT_MEMORY_RECALL_LIMIT = 10;
+
+/**
+ * @description Table name of the {@link MemorySettings} model
+ * @const MEMORY_SETTINGS_TABLE
+ * @type {string}
+ * @category Plugins
+ * @memberOf module:harness-memory
+ */
+export const MEMORY_SETTINGS_TABLE = "harness_memory_settings";
+
+/**
+ * @description Table name of the {@link MemoryEntry} model
+ * @const MEMORY_ENTRY_TABLE
+ * @type {string}
+ * @category Plugins
+ * @memberOf module:harness-memory
+ */
+export const MEMORY_ENTRY_TABLE = "harness_memory_entries";
+
+/**
+ * @description Table name of the {@link MemorySkillVersion} model
+ * @const MEMORY_SKILL_VERSION_TABLE
+ * @type {string}
+ * @category Plugins
+ * @memberOf module:harness-memory
+ */
+export const MEMORY_SKILL_VERSION_TABLE = "harness_memory_skill_versions";
+
+/**
+ * @description Table name of the {@link MemorySkillAlias} model
+ * @const MEMORY_SKILL_ALIAS_TABLE
+ * @type {string}
+ * @category Plugins
+ * @memberOf module:harness-memory
+ */
+export const MEMORY_SKILL_ALIAS_TABLE = "harness_memory_skill_aliases";

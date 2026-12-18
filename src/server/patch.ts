@@ -6,7 +6,7 @@ import type {
   AgentDefaultModelConfig,
   AgentDefaultModelRegistry,
 } from "../core/agent/agent-default-model";
-import { HarnessError, asHarnessError } from "../core/errors";
+import { HarnessError, asHarnessError } from "../shared/errors";
 import type { PromptSection } from "../core/prompt/SystemPromptService";
 import type { PluginLoaderService } from "../plugins/PluginLoaderService";
 import { clonePluginConfig, isPlainConfigObject } from "../plugins/config";
@@ -320,6 +320,11 @@ export function patchSetPluginUninstalled(
 
 /**
  * @description Apply a patch overlay
+ * @summary Applies settings, folds the overlay plugin lists into the loader's
+ * persisted overlay state (strict disabled-wins; `plugins.disable` beats
+ * `plugins.enable`, uninstalled names are skipped, and the immutable boot
+ * kill-switch always wins), applies plugin config overrides, and updates the
+ * agent default model.
  * @param {HarnessPatch} patch - the overlay to apply.
  * @param {HarnessPatchTargets} targets - the settings and plugin services.
  * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -336,14 +341,17 @@ export async function applyHarnessPatch(
     await targets.settings.update(patch.settings, ...args);
   }
   const uninstalled = new Set(patch.plugins?.uninstalled ?? []);
-  for (const name of patch.plugins?.disable ?? []) {
-    if (uninstalled.has(name)) continue;
-    await targets.loader.disable(name, ...args);
-  }
-  for (const name of patch.plugins?.enable ?? []) {
-    if (uninstalled.has(name)) continue;
-    await targets.loader.enable(name, ...args);
-  }
+  const disable = (patch.plugins?.disable ?? []).filter(
+    (name) => !uninstalled.has(name)
+  );
+  const disableSet = new Set(disable);
+  const enable = (patch.plugins?.enable ?? []).filter(
+    (name) => !uninstalled.has(name) && !disableSet.has(name)
+  );
+  await targets.loader.applyPatchOverlay(
+    { enable, disable, uninstalled: [...uninstalled] },
+    ...args
+  );
   for (const [name, config] of Object.entries(patch.plugins?.config ?? {})) {
     if (uninstalled.has(name)) continue;
     if (

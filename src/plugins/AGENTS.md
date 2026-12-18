@@ -66,10 +66,21 @@ V2 is the standard (`apiVersion: 2`; no legacy fields required):
   checked against the running harness version and `apiVersion` must be `1` or
   `2`; entry and capability validation runs before placement. Failures are
   reported in `PluginStatus.compatibility` / `harnessVersion`.
-- A manifest declares capability only. Activation is allowlist-only:
-  `plugins.enabled` / `plugins.disabled` (config or the `harness.patch.json`
-  patch overlay; `disabled` wins). A discovered, non-allowlisted plugin stays
-  inactive until `enable()` or `POST /plugins/:id/enable`.
+- A manifest declares capability only. Activation is allowlist-only with
+  strict disabled-wins precedence: effective boot allowlist is
+  `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+  excluding `uninstalled`. Boot config/env/CLI `plugins.disabled` is the
+  immutable operator kill-switch and wins over every enable source (boot
+  `plugins.enabled`, patch overlay `plugins.enable`, and runtime `enable()` /
+  `POST /plugins/:id/enable` / `setEnabled(name, true)`); a name in that list
+  never resolves, imports, or registers at boot and cannot be enabled at
+  runtime. The `harness.patch.json` overlay `plugins.disable` is a persisted
+  boot kill-switch folded into the loader's trust state before `activateAll()`,
+  so it wins over boot `plugins.enabled` and patch `plugins.enable` without
+  resolving or importing the package; it is lifted only by an explicit operator
+  runtime enable that moves the name from `plugins.disable` to
+  `plugins.enable` and persists, while the name is not boot-disabled. A
+  discovered, non-allowlisted or disabled plugin stays inactive.
 - The v1 `bundles` field stays supported: package-relative specifiers or
   absolute paths, each imported through `ObjectLoader`, each exporting one or
   more `{ name, register }` bundle objects. It is the imperative escape hatch
@@ -96,8 +107,8 @@ collector:
 | `plugins` | `harness-plugins` | optional: the live `PluginLoaderService`, present only when the harness booted with plugin management |
 | `plugin` | — | `InstalledPlugin` identity (name, version, directory, manifest) |
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |
-| `registerController(c)` | — | optional: mount a plugin Nest controller live through the `PluginHttpRegistry` gateway; disabling unmounts it (`404`) |
-| `registerModel(M)` | — | register a persisted model with the active adapter flavour; the gateway mounts its generated REST routes live at any point in the plugin lifecycle (disable/enable/update are live, no `@routePrefix` needed) |
+| `registerController(c, options?)` | — | optional: mount a plugin Nest controller live through the `PluginHttpRegistry` gateway; disabling unmounts it (`404`); `{ always: true }` keeps it reachable while the plugin is disabled for explicitly trusted plugins (used by the bundle's `registerAlways` hook for settings routes) |
+| `registerModel(M, options?)` | — | register a persisted model with the active adapter flavour; the gateway mounts its generated REST routes live at any point in the plugin lifecycle (disable/enable/update are live, no `@routePrefix` needed); `{ always: true }` keeps a settings model reachable while disabled for explicitly trusted plugins |
 | `config` | — | current validated plugin configuration object (read-only view) |
 | `onConfigChange(listener)` | — | subscribe to runtime config updates (`updateConfig` / `POST /plugins/:id/config`); returns a disposer |
 | `services` | — | `provide(key, impl)`, `resolve(key)`, `require(key)`, `replace(key, impl)` for service registration/replacement |
@@ -130,7 +141,14 @@ per-plugin lock, so concurrent toggles cannot interleave. While a plugin is in
 its `activating` or `disabling` transition, `isEnabled` returns `false`, keeping
 its runtime routes and gated controllers non-routable; during disable this
 starts before effects unwind rather than waiting for completion.
-
+A bundle may also expose `registerAlways(ctx)`, which the loader runs only for
+currently trusted and authorized plugins (never every discovered plugin; see
+**Trust model** below) and keeps mounted across disable/enable toggles while
+that grant holds (the plugin settings controller, model, and service imports);
+regular `register(ctx)` stays gated by the live enabled state. Discovery alone
+never imports a plugin module or runs `registerAlways`, and both disabled
+sources (boot `plugins.disabled` and patch overlay `plugins.disable`) always
+win.
 ## Extension points
 
 - **Tools** — implement a `Tool` subclass and `ctx.tools.register(...)`. The
@@ -141,7 +159,7 @@ starts before effects unwind rather than waiting for completion.
 - **Event listeners** — `ctx.bus.register(event, mode, handler)`; dispose via
   `ctx.effect`.
 - **Session event types** — `sessionEventTypes.register(definition)` from
-  `src/core/session/models.ts`. The registry is open and advisory: `append`
+  `src/shared/session/models.ts`. The registry is open and advisory: `append`
   accepts any type, and a definition's `messageRole`/`messageField` make the
   type message-producing in `deriveMessages` (see `PARITY.md` §2).
 - **Persisted models + REST** — `ctx.registerModel(Model)`; generated routes
@@ -179,9 +197,15 @@ starts before effects unwind rather than waiting for completion.
    `plugins.sourceRoots` scopes source-mode roots), reads every `package.json`
    carrying the manifest field, de-duplicates by package name, and validates
    manifest, compatibility, entry, and capabilities.
-2. **Allowlist** — `activateAll()` activates only packages listed in
-   `plugins.enabled`; `plugins.disabled` is the kill-switch and wins.
-   Non-allowlisted plugins stay installed and inactive.
+2. **Allowlist** — `activateAll()` activates only packages in the effective
+   boot allowlist `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+   excluding uninstalled names. Both disabled sources win, and the patch overlay
+   `plugins.disable` list is folded into the loader's trust state before
+   `activateAll()` so no module resolution, import, `registerAlways`, or
+   `register` happens for those packages. Boot `plugins.disabled` is immutable
+   and also wins at runtime. Non-allowlisted and disabled plugins stay installed
+   and inactive; `registerAlways` never runs for them at boot, `activateAll`,
+   `update`, or `reload`.
 3. **Activate** — runs under the per-plugin lifecycle lock with an
    `activating` transition until registration completes. Dependencies are
    resolved first (`orderForActivation`, topological); a plugin with missing
@@ -193,16 +217,23 @@ starts before effects unwind rather than waiting for completion.
    sanitized diagnostics, records the error on the plugin status, and raises
    `PluginLoadError`.
 4. **Disable / enable** — runs under the per-plugin lifecycle lock.
-   `disable()` (or `POST /plugins/:id/disable`) enters a `disabling` transition
-   so `isEnabled` returns `false` and plugin routes/controllers answer `404`
-   while unwinding, then pops effect records in reverse order (or
-   `dependentStopOrder`) and awaits each disposer within
+   `disable()` (or `POST /plugins/:id/disable` via `setEnabled(false)`) enters a
+   `disabling` transition so `isEnabled` returns `false` and plugin
+   routes/controllers answer `404` while unwinding, then pops effect records in
+   reverse order (or `dependentStopOrder`) and awaits each disposer within
    `effectDisposeTimeoutMs` (default 30000ms; `0`/`Infinity` waits
    indefinitely). Throw, rejection, and timeout failures are logged once with
    redacted, control/ANSI-stripped labels/messages, surfaced in
    `PluginStatus.unwindErrors` (truncated to 128/500 characters), and never skip
-   the remaining disposers. `enable()` re-activates. Tools, prompts, events,
-   services, models, and routes apply or unwind live.
+   the remaining disposers. Both `disable()` and dependent stops clear the
+   entry's live `trusted` grant; operator `setEnabled(name, false)` also
+   persists the name to `harness.patch.json` `plugins.disable` (removing it from
+   `plugins.enable`) so the next boot stays disabled. `setEnabled(name, true)`
+   lifts a patch-overlay disable (adding the name to `plugins.enable` and
+   persisting) only when the name is not boot-disabled; it never overrides the
+   immutable boot `plugins.disabled` kill-switch. `enable()` re-activates an
+   authorized plugin. Tools, prompts, events, services, models, and routes
+   apply or unwind live.
 5. **Self-management** — `install(spec)` validates manifest/compatibility/entry
    before placement, stages the package under the install root
    (`~/.decaf-harness/plugins` or the configured root) or a managed copy, and
@@ -211,8 +242,13 @@ starts before effects unwind rather than waiting for completion.
    `remove(name)` disables (awaited, bounded unwind) then removes; built-in
    packages are refused. `update(name)` is transactional: it installs a
    versioned full-package snapshot, reloads the whole module graph (multi-file
-   ESM/CJS), swaps atomically, and restores the previous snapshot on
-   activation/verification failure while preserving the enable state.
+   ESM/CJS) for trusted enabled plugins, swaps atomically, and restores the
+   previous snapshot on activation/verification failure while preserving the
+   enable state. Updating a disabled (boot kill-switch or patch overlay) or
+   non-allowlisted plugin never resolves or imports its modules, never runs
+   `registerAlways` or `register`, and never runs inactive smoke verification:
+   `disable()` and dependent stops clear trust, so stale grants are not carried
+   into the replacement.
    `updateConfig(target, config, merge)` validates against the manifest config
    schema, persists the result, and notifies dependents via `onConfigChange`.
    All operations run under the per-plugin lifecycle lock and are exposed
@@ -231,21 +267,29 @@ The full validated model with code references is `PARITY.md` §4.3; this is the
 short contract.
 
 - **No `@slot` decorator.** A panel targets a host slot through
-  `PanelContribution.slot` (`@decaf-ts/ui-decorators/plugin` types). The host
-  vocabulary is frozen at `sidebar`, `dock`, `chat-region`, `pages`,
-  `desktop.overlay` (`src/client/app/plugins/slot-vocabulary.ts`); dotted
-  targets resolve to the root outlet, and only `sidebar`/`dock`/the overlay are
-  mounted by the shell.
+  `PanelContribution.slot` (`@decaf-ts/ui-decorators/plugin` types). The plugin
+  v1 vocabulary published in the server catalog is `sidebar`, `dock`,
+  `chat-region`, `pages`, `desktop.overlay` (dotted targets resolve to their
+  root); the merged client shell has no plugin panel outlet, so the pre-merge
+  `decaf-slot`/`decaf-page-outlet`/`decaf-desktop-overlay` outlets are not
+  ported. The host shell slots (`shell.top|main|bottom|footer|right|absolute`
+  in `src/ui/slots`) are filled through `@uislot` page models and
+  `PageSlotsService` (`src/frontend/src/app/slots/slot.decorator.ts`,
+  `src/frontend/src/app/services/page-slots.service.ts`), and the workspace
+  right panel is the separate `registerRightPanelEntry` registry
+  (`src/frontend/src/app/plugins/right-panel.registration.ts`).
 - **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
   `@uilayoutprop` metadata is rendered by `ModelRendererComponent` →
   `Renderable.render` → `NgxRenderingEngine`. There is no `DynamicModelBuilding`
   class; components contributed with a `component` are mounted directly through
-  `NgxRenderingEngine.createComponent`.
+  `NgxRenderingEngine.createComponent`. A contributed component payload has no
+  generic client renderer in the merged shell yet.
 - **Control = contribution control.** Add/replace/remove via
-  `registerPanel`/disposers; order via `order` (server + client) and `weight`
-  (client only); width via the `width` preset/CSS; layer/z/position/
-  pointerEvents only through the desktop overlay. There is no imperative
-  reorder API and no slot registry.
+  `registerPanel`/disposers; order via `order` (the server catalog sorts by
+  `order`, then `id`); `weight`, `width`, `layer`, `z`, `position`, and
+  `pointerEvents` have no client consumer in the merged shell because the
+  pre-merge panel outlet and desktop overlay are not ported. There is no
+  imperative reorder API and no plugin slot API.
 - **Precedence.** Server key `${pluginId}:${kind}:${id}`; same-plugin
   re-registration replaces, different plugins partition (both entries survive).
   LLM providers and session event types are globally keyed and *do* replace,
@@ -319,6 +363,27 @@ discovery surface (a deliberate gap pending a user decision). Logical scopes
 (`ServiceScope`) and creator sandbox limits constrain service/file reach inside
 the process but are **not** OS isolation; only run plugins trusted as much as
 the harness itself.
+
+### Always-registration trust list
+
+Discovery never grants trust, and `registerAlways` never runs for every
+discovered plugin. Module resolution, import, `registerAlways(ctx)`, and
+inactive update smoke verification require current authorization and live trust:
+the plugin name is in the effective allowlist (boot `plugins.enabled` or
+persisted patch `plugins.enable`, minus both disabled sources) or was explicitly
+enabled by the operator (`enable` / `setEnabled(name, true)`), and it is not
+disabled by the boot or patch kill-switch. Boot `plugins.disabled` is checked
+first and always wins; a patch-overlay disable is lifted only by an explicit
+operator runtime enable that updates and persists the overlay while the name is
+not boot-disabled. `disable()` and dependent stops clear `trusted`, so a
+disabled entry never retains a stale module-execution grant. `PluginLoaderConfig.always`
+is an optional explicit operator-approved trust list for always-served surfaces:
+when present, only names in that list that are also currently authorized and
+not disabled may run `registerAlways`. `registerAlways` re-checks this trust
+gate before `ensureResolved`, so a defense-in-depth failure cannot import an
+untrusted package. Always-registered effects run with the full process-level
+privilege of an enabled plugin; listing a plugin for always registration grants
+that same process-level trust.
 
 ## Errors, logging, conventions
 

@@ -9,7 +9,7 @@ import { SessionTitleService } from "../../../../src/core/session/titles";
 import {
   projectSessionStats,
   rebuildSessionProjections,
-} from "../../../../src/core/session/projections";
+} from "../../../../src/shared/session/projections";
 import {
   installReporter,
   newReport,

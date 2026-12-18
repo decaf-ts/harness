@@ -1,4 +1,4 @@
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 import type { ToolRegistry } from "../ToolRegistry";
 import { normalizeStringArray } from "../string-array";
 import {

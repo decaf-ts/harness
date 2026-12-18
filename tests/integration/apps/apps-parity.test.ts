@@ -11,7 +11,7 @@
  * processes and diffs the emitted transcripts to prove cross-process
  * determinism (see `harness/workdocs/parity/apps/`).
  *
- * The scenario needs the compiled CLI (`lib/cjs/bin/cli.cjs`) and compiled SDK
+ * The scenario needs the compiled CLI (`lib/cjs/cli/bin.cjs`) and compiled SDK
  * stdio runtime (`lib/cjs/sdk/server.cjs`); on a checkout before `npm run
  * build` the suite is reported as skipped, never a false failure.
  */

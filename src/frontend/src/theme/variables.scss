@@ -1,0 +1,7 @@
+// Brand font override, loaded after the library theme so :root wins.
+@use "brand-font";
+
+:root {
+  --dcf-default-dynamic-font:
+    "Montserrat", ui-sans-serif, system-ui, sans-serif;
+}

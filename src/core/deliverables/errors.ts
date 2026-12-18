@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * Machine-routable reasons a deliverable operation can fail.

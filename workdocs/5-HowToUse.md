@@ -38,24 +38,29 @@ npm run build        # library build (development) -> lib/ (ESM + CJS + types)
 npm run build:prod   # library build (production)
 ```
 
-The Angular client is built separately with the Angular CLI from `src/client` (the CLI resolves from the sibling `for-angular` install, `../../../for-angular/node_modules/.bin/ng`):
+The Angular client is a separate Angular CLI project in `src/frontend` (excluded from the root library program). From the harness root:
 
 ```bash
-cd src/client
-../../../for-angular/node_modules/.bin/ng serve   # dev server on http://127.0.0.1:4210
-../../../for-angular/node_modules/.bin/ng build   # static bundle -> dist/client/browser
+npm run start                  # API + Angular dev server together (bin/ng-serve.mjs)
+npm run start:web              # Angular dev server only, port 4220: cd src/frontend && ng serve --port 4220
+cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 ```
 
 ## Scripts
 
 | Script | Purpose |
 |:--|:--|
-| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` |
-| `build:plugins` | Build every first-party plugin npm-workspace package into its `lib/` build (ESM entry `lib/esm/index.js`): the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`), the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), `@decaf-ts/harness-creator`, `@decaf-ts/harness-dummy`, the board/projects/workspaces plugins (`@decaf-ts/harness-board`, `@decaf-ts/harness-board-jira`, `@decaf-ts/harness-board-github`, `@decaf-ts/harness-projects`, `@decaf-ts/harness-workspaces`), the AI screens (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`, `@decaf-ts/harness-cost`), and the attention/extension plugins (`@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, `@decaf-ts/harness-audit`); required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
+| `build` / `build:prod` | Library build via `build-scripts` (`--dev` / `--prod`), output in `lib/` (`build:prod` also runs `build:plugins`; both run `patch-env` first) |
+| `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
+| `init` | Install, build plugins, build library, and run onboarding |
+| `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
+| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `cost`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
-| `test:unit` | Jest over `tests/unit` |
+| `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
 | `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
-| `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
+| `test` / `test:all` | All tests (`tests/unit` + `tests/integration` + `src/frontend/src/` specs) |
+| `test:cli` | Jest over `tests/unit/cli` and `tests/integration/cli` |
+| `test:frontend` | Frontend unit runner (`node bin/vite-runner.mjs`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
 | `check:deps` / `check:deps:strict` | Dependency-layout gate (also `prestart`). Start mode requires one physical copy of every runtime `@decaf-ts/*` package while allowing this repo's declared workspace links; strict mode requires a zero-symlink registry install |
@@ -72,7 +77,9 @@ cd src/client
 
 ## Configuration
 
-The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/server/env.ts`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in defaults.
+The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`, `HarnessServerEnvironment`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in code defaults.
+
+`npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the built-in `deepseek` provider and `60000` ms timeout below until edited.
 
 ### `harness` group
 
@@ -82,15 +89,15 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
-| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek` or `mock` |
-| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | `https://api.deepseek.com` (deepseek) / `mock://llm` (mock) | Provider base URL |
-| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` provider |
-| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-chat` (deepseek) / `mock-model` (mock) | Model identifier |
+| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek`, `custom` (OpenAI-compatible), or `mock`; an unknown id with a configured base URL falls back to the OpenAI-compatible service |
+| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | *(empty)* (provider default: `https://api.deepseek.com` / `mock://llm`) | Provider base URL; required for `custom` |
+| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` and `custom` providers |
+| `harness.llm.model` | `HARNESS__LLM__MODEL` | *(empty)* (provider default: `deepseek-flash` / `mock-model`) | Model identifier |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
 | `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
-| `harness.approval.broker` | `HARNESS__APPROVAL__BROKER` | `true` (web profile) | Register the approval broker (`/approvals`, SSE `/sse/approvals/stream`); set `false` to disable it. |
-| `harness.pluginStylesheetOrigins` | `HARNESS_PLUGIN_STYLESHEET_ORIGINS` | *(empty)* | Comma-separated extra origins allowed for plugin theme stylesheets (harness/document origin and root-relative URLs are always allowed). |
+| `HARNESS__APPROVAL__BROKER` | raw env (web-app bundle) | `true` | Registers the approval broker (`/approvals`, SSE `/sse/approvals/stream`); `false`/`0`/`no` disables it |
+| `harness.cors.origins` | `HARNESS__CORS__ORIGINS` | *(empty)* | Allowed CORS origins, resolved by `bin/ng-serve.mjs` for dev |
 | `harness.tools.*` | `HARNESS__TOOLS__*` | see below | Built-in tool limits (see below) |
 
 The `harness.tools` subgroup defaults:
@@ -117,7 +124,7 @@ The `harness.tools` subgroup defaults:
 | `persistence.alias` | `PERSISTENCE__ALIAS` | `harness` | Adapter alias shared by the session log, server models, and plugin models |
 | `persistence.watch` | `PERSISTENCE__WATCH` | `false` | Watch the persistence root for external changes |
 
-### Other groups
+### `logging` and `plugins` groups
 
 | Key | Env override | Default | Description |
 |:--|:--|:--|:--|
@@ -131,17 +138,29 @@ The `harness.tools` subgroup defaults:
 | `plugins.registries` | `PLUGINS__REGISTRIES__0`, `PLUGINS__REGISTRIES__1`, ... | *(empty)* | npm registry URLs tried in order when a `harness_plugins install`/`update` runs for a remote package spec |
 | `plugins.watch` | `PLUGINS__WATCH` (also `HARNESS__PLUGINS__WATCH`) | `false` | Opt-in source-plugin file watcher; off by default (D8) |
 | `plugins.watchDebounceMs` | `PLUGINS__WATCH_DEBOUNCE_MS` | `150` | Watcher debounce window in milliseconds |
-| `creator.console.sandboxRoot` | `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Persistent creator workspace root (D7) |
-| `creator.console.buildStepTimeoutMs` | `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` | `120000` | Per-step build/typecheck/test timeout |
-| `creator.console.buildTimeoutMs` | `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` | `300000` | Total build-stage timeout |
-| `creator.console.buildMaxOutputBytes` | `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` | `16384` | Bounded stdout/stderr tail size |
-| `creator.console.allowDependencyInstall` | `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` | `false` | Explicit opt-in for `npm install --ignore-scripts` during builds (D4 default off) |
-| `creator.console.maxWorkspaces` | `CREATOR__CONSOLE__MAX_WORKSPACES` | `20` | Creator workspace retention cap |
-| `creator.console.retainAppliedDays` | `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` | `30` | Retention window for finished creator workspaces |
 
-Plugin and creator environment values are read **once at boot** and are immutable for the process. Runtime plugin configuration changes use the manifest `config` schema through `harness_plugins { action: "update_config" }` or `POST /plugins/:id/config` (validated, persisted, and broadcast via `onConfigChange`); see [Plugins](#plugins).
+Plugin environment values are read **once at boot** and are immutable for the process. Runtime plugin configuration changes use the manifest `config` schema through `harness_plugins { action: "update_config" }` or `POST /plugins/:id/config` (validated, persisted, and broadcast via `onConfigChange`); see [Plugins](#plugins).
 
 The `llm` group (`LLM__BASE_URL`, `LLM__API_KEY`, `LLM__MODEL`) is a legacy alias read when the `harness.llm` equivalents are unset.
+
+### Creator console environment
+
+The creator plugin's console settings are a separate `CreatorEnvironment` (`plugins/creator/src/backend/console/config.ts`) read directly from `CREATOR__CONSOLE__*` variables, not through `HarnessServerEnvironment`.
+
+| Variable | Default | Meaning |
+|:--|:--|:--|
+| `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SOURCE_ROOTS` | *(empty)* | Comma-separated extra roots a local `source` may live under (the process cwd and the sandbox root are always allowed). |
+| `CREATOR__CONSOLE__MAX_FILES` | `2000` | Maximum files hashed per tree; trees beyond the cap are rejected, never truncated. |
+| `CREATOR__CONSOLE__MAX_FILE_BYTES` | `2000000` | Per-file size cap; larger files are rejected, never left unhashed. |
+| `CREATOR__CONSOLE__MAX_SNAPSHOT_BYTES` | `50000000` | Total bytes copied into a snapshot or backup. |
+| `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` | `120000` | Per-step build/typecheck/test timeout. |
+| `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` | `300000` | Total build stage timeout. |
+| `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` | `16384` | Bounded stdout/stderr tail size. |
+| `CREATOR__CONSOLE__ALLOW_DEPENDENCY_INSTALL` | `false` | Explicit operator approval for `npm install --ignore-scripts` (D4 default no). |
+| `CREATOR__CONSOLE__MAX_WORKSPACES` | `20` | Workspace retention cap. |
+| `CREATOR__CONSOLE__RETAIN_APPLIED_DAYS` | `30` | Retention window for finished workspaces. |
 
 ### Workspace policy environment
 
@@ -209,11 +228,22 @@ Boot order, exactly as implemented in `bootstrap.ts`:
 2. Registered decaf `ClientBasedService` instances boot (including the LLM selector, which resolves the provider from configuration).
 3. The session log and server models (`Session`, `SessionEvent`, `Settings`, `SkillRecord`) attach to the same adapter alias.
 4. Built-in profile bundles register their effects.
-5. The plugin loader resolves packages in `PLUGINS__MODE` (`source` reads
-   built packages under `plugins/*` in place, `npm` reads installed module
-   trees, `auto` prefers source when source roots are configured), activates
-   only allowlisted ids, and registers their contributions.
-6. The user patch overlay (`~/.decaf-harness/harness.patch.json`) applies.
+5. The boot patch overlay (`~/.decaf-harness/harness.patch.json`) is read
+   first and its `plugins.enable`/`plugins.disable` lists are folded into the
+   effective boot allowlist
+   `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`
+   (excluding uninstalled names) before `activateAll()`. Boot
+   `plugins.disabled` is the immutable operator kill-switch and wins over every
+   enable source, and the patch `plugins.disable` list is folded into the
+   loader's trust state before activation so disabled packages are never
+   resolved, imported, or registered. The plugin loader then resolves packages
+   in `PLUGINS__MODE` (`source` reads built packages under `plugins/*` in
+   place, `npm` reads installed module trees, `auto` prefers source when source
+   roots are configured), activates only effective-allowlisted ids, and
+   registers their contributions.
+6. The patch overlay's prompt sections, settings values, and plugin
+   configuration apply after activation (`plugins.enable`/`plugins.disable`
+   were already folded into the effective allowlist in step 5).
 7. The Nest application is created, so generated model routes include plugin models, then the Host/Origin write guard and the fixed CORS policy are applied.
 
 One server per process: decaf's persistence boot is process-wide, so a second bootstrap in the same process reuses the first adapter. `server.close()` unwinds plugin and bundle effects and shuts the app down.
@@ -492,7 +522,7 @@ sequenceDiagram
 
 ## Running the client
 
-The client talks to the harness server over REST + SSE. Its API base URL defaults to `http://127.0.0.1:3080` and can be overridden by defining `globalThis.HARNESS_API_BASE_URL` before the app bootstraps (for example with an inline script in `src/client/index.html`). If the server runs with `HARNESS__AUTH__TOKEN`, the embedding page or build must define `globalThis.HARNESS_API_TOKEN` with the same value — the client sends it as `Authorization: Bearer` on its event-stream requests and always passes the session's `sessionId`.
+The client (`src/frontend`, UI libraries in `src/ui`) talks to the harness server over REST + SSE. Its API base URL is resolved by `resolveHarnessApiBase`: the `globalThis.HARNESS_API_BASE_URL` global wins, then the generated frontend environment (`Environment.api`, written by `bin/patch-env.mjs` from the selected `.env.*` file), then the loopback default `http://127.0.0.1:3080`. If the server runs with `HARNESS__AUTH__TOKEN`, define `globalThis.HARNESS_API_TOKEN` with the same value — `harnessApiBaseInterceptor` attaches `Authorization: Bearer` to requests targeting the harness base, and SSE requests always pass the session's `sessionId`.
 
 Development (Angular dev server on `http://127.0.0.1:4210`, talking to the server's CORS-enabled API):
 
@@ -519,7 +549,7 @@ each — run it against a tarball/consumer install, not this working tree.
 `npm run start:creator` is the same two-process boot with `@decaf-ts/harness-creator`
 allowlisted and the gated decaf-ts skill subset unlocked from the git-ignored
 `.with-ai` key: API on `http://127.0.0.1:3080`, UI on
-`http://127.0.0.1:4210`, creator console at `http://127.0.0.1:4210/creator`.
+`http://127.0.0.1:4210` (the creator console is mounted over REST at `/creator/*`; the merged client shell does not yet route a `/creator` page).
 `GET /creator/status` reports `unlocked: true` with 118 decrypted skills; with no
 `.with-ai` file the plugin still boots with its five first-party skills and the decaf subset
 locked. Both scripts assume the library (`npm run build`) and the creator package
@@ -532,142 +562,108 @@ To run the processes separately:
 HARNESS__CORS__ORIGINS=http://127.0.0.1:4210 node bin/harness.cjs web
 
 # terminal 2 — client dev server
-cd src/client
-../../../for-angular/node_modules/.bin/ng serve
+cd src/frontend
+npx ng serve
 ```
 
-Production bundle: `cd src/client && ../../../for-angular/node_modules/.bin/ng build` produces the static app in `dist/client/browser`; serve it with any static file server pointed at the same harness API.
+Production bundle: `cd src/frontend && npx ng build` produces the static app in `dist/client2`; serve it with any static file server pointed at the same harness API.
 
 `workdocs/comparison/compare.mjs` is a self-contained reference wiring (internal tooling, not published): it boots the built server with the mock provider, serves the built client, drives one real turn through the SSE transport, and captures light/dark UI evidence. Ports are controlled with `HARNESS_SERVER_PORT` (default `3080`) and `HARNESS_COMPARE_PORT` (default `4210`).
 
-### First-open flow: provider, project, workspace, and `@` references
+### Client routes and the workspace flow
 
-The root route `/` is the first-open gate (`FirstProviderPage`). It checks the
-`providers` plugin and `GET /providers`; when the plugin is disabled or at least
-one provider is configured it redirects to `/chat`. Otherwise it renders
-"Configure your first provider" with the 4-step checklist (provider → project →
-workspace folder → workspace session with `@` file reference) and opens the
-provider form prefilled for `pdm.ai` (`id`/`label` `pdm.ai`, `baseUrl`
-`https://router.ai.pdmfc.com/v1`). The form accepts a raw `apiKey` once; the
-harness encrypts it server-side through its secret store and the response and
-`GET /providers` expose only `credentialRef` plus `hasCredential`. After saving
-the provider, the screen sets it as the default (`PUT /providers/default`) and
-navigates to `/chat?providerConfigured=<id>`, which starts or opens a new
-session prefilled with the default provider and model (the composer shows both
-chips and a configured notice).
+The merged client shell (`src/frontend`) exposes five route patterns in
+`AppRoutes.ts`: `/` redirects to `/login`; `/login` renders `LoginForm`;
+`/home` lists workspaces (`HomePageModel` → `@harness/ui` workspaces list);
+`/workspace` is the main product surface (`WorkspacePageModel` composed through
+`@uislot` into topbar, sidebar, chat, and tabbed right panel); `/settings` and
+`/settings/:plugin` render `SettingsPageModel` over the `PLUGIN_SETTINGS`
+registry. The old first-open wizard (`FirstProviderPage`), `/chat`, `/plugins`,
+`/projects`, `/workspaces`, and plugin deep-link pages are not mounted in this
+merged shell; the REST APIs and plugin backends behind them remain. The
+`LoginForm` submit handler and logout action are still placeholders, so the app
+authenticates through the configured `HARNESS_API_TOKEN` interceptor.
 
-- **New session and default selection.** `/chat` without a session id resolves
-  the persisted default via `GET /providers/default` (falling back to the first
-  enabled custom provider), creates a session with its `provider`/`model`, and
-  reuses an empty active `New conversation` draft for the same
-  project/workspace/provider/model instead of creating duplicate sessions. A
-  provider configured on `/providers` also becomes the default when no default is
-  selected yet and shows a success notice.
-- **Projects.** `/projects` → New project captures name, key, description,
-  default branch, and visibility (`private`, `team`, or `public`) and persists
-  them through `POST /projects`.
-- **Workspaces.** `/workspaces` → New workspace captures an absolute folder path
-  (typed or chosen with the folder browser backed by
-  `GET /workspaces/picker/list` and `POST /workspaces/picker/create`), an
-  optional title, and an optional project to assign. Creation persists the real
-  folder path via `POST /workspaces` and assigns the project through
-  `PUT /projects/:projectId/workspaces`. Both workspace creation and the picker
-  resolve the path with `realpath` and enforce the allowed/forbidden-root policy
-  from `HARNESS__WORKSPACES__ROOTS`: `GET /workspaces/picker/list` without
-  `path` starts at the first allowed root, protected system/secret locations
-  answer `403 WORKSPACE_FORBIDDEN_ROOT`, and paths outside every allowed root or
-  symlinks pointing outside them answer `403 WORKSPACE_PATH_NOT_ALLOWED`.
-  `POST /workspaces/picker/create` applies the same checks before creating the
-  directory. Selecting a workspace shows a folder explorer; its **New session**
-  action (also on the workspace session page) opens `/chat?workspaceId=<id>` so
-  the new session is scoped to that workspace.
-- **Explorer and in-harness previews.** The workspace explorer navigates folders
-  and opens files in place: markdown renders as markdown, code and plain text
-  render with their preview kind, and raster images (`png`, `jpg`, `jpeg`,
-  `gif`, `webp`, `bmp`, `ico`, `avif`, extension matched case-insensitively)
-  load through `GET /workspaces/:workspaceId/files/raw`. The raw endpoint serves
-  only those raster formats, rejects SVG and every other type with `415`, reads
-  the bytes through a handle-based bounded read (`HARNESS__TOOLS__FS__MAX_READ_BYTES`;
-  `413` above the limit), and returns `Content-Type`, `Content-Length`,
+- **Workspace page.** The topbar carries the session tabs and new-session
+  action; the sidebar lists sessions; the chat area projects
+  `AgentChatService` through `@harness/agent` and hosts the model and approval
+  selectors in the composer, plus the `@` workspace file picker backed by the
+  Files plugin index; the right panel is a tabbed host fed by
+  `rightPanelEntries()` (workspace inspector and browser panel register on
+  import). Page state is shared through `WorkspacePageService`, and the
+  composer sends drafts/stop through it into the `/agent` + SSE flow below.
+- **Providers (API).** Configure providers through `POST /providers` /
+  `PUT /providers/:id` (and `PUT /providers/default`). A raw `apiKey` is
+  accepted once, encrypted server-side through the secret store, and never
+  returned: responses and `GET /providers` expose `credentialRef` and
+  `hasCredential`. `GET /providers/default` resolves the persisted default
+  (falling back to the first enabled custom provider) and sessions carry the
+  chosen `provider`/`model`.
+- **Projects and workspaces (API).** `POST /projects` captures name, key,
+  description, default branch, and visibility (`private`, `team`, `public`).
+  `POST /workspaces` captures an absolute folder path (typed or chosen through
+  `GET /workspaces/picker/list` / `POST /workspaces/picker/create`), an optional
+  title, and an optional project (`PUT /projects/:projectId/workspaces`). Both
+  workspace creation and the picker resolve the path with `realpath` and
+  enforce the allowed/forbidden-root policy from `HARNESS__WORKSPACES__ROOTS`:
+  `GET /workspaces/picker/list` without `path` starts at the first allowed root,
+  protected system/secret locations answer `403 WORKSPACE_FORBIDDEN_ROOT`, and
+  paths outside every allowed root or symlinks pointing outside them answer
+  `403 WORKSPACE_PATH_NOT_ALLOWED`; `POST /workspaces/picker/create` applies the
+  same checks before creating the directory.
+- **Explorer and previews (API).** Raster images (`png`, `jpg`, `jpeg`, `gif`,
+  `webp`, `bmp`, `ico`, `avif`, case-insensitive) load through
+  `GET /workspaces/:workspaceId/files/raw`. The raw endpoint serves only those
+  formats, rejects SVG and every other type with `415`, reads bytes through a
+  handle-based bounded read (`HARNESS__TOOLS__FS__MAX_READ_BYTES`; `413` above
+  the limit), and returns `Content-Type`, `Content-Length`,
   `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
   'none'; sandbox`, `Cache-Control: no-store`, and a sanitized inline
-  `Content-Disposition`. SVG files are classified as code/text and previewed as
-  text rather than as images in both the workspace explorer and chat sidebar.
-  Markdown is rendered through a safe subset (never raw HTML) that only renders
-  links using `http(s)://…`, `mailto:`, `#fragment`, root-relative `/…`, or
-  `./…`/`../…` relative paths — protocol-relative (`//…`), backslash targets
-  (`\…` or `https://\…`), bare relative paths, and `javascript:`/other schemes
-  stay plain text. The chat sidebar file tree opens
-  the same markdown/text/code/image previews for the active or session
-  workspace. A workspace-scoped chat session opens the explorer by default
-  unless you previously closed it for that workspace; the open/closed
-  preference is remembered per workspace in `localStorage`
-  (`harness.chat.explorer.workspace.<workspaceId>`, general key
-  `harness.chat.explorer.general`), and the sidebar selects the session's
-  workspace when present. The file tree exposes `role="tree"` with row
-  `role="treeitem"` on the `<li>` carrying `aria-level`, folder
-  `aria-expanded`, and `aria-selected`, roving tabindex keyboard navigation
-  (Arrow Up/Down move, Arrow Right/Left expand-collapse or move to parent,
-  Enter/Space activate), and labelled `@` insert/copy action buttons with
-  24×24 px targets; provider form fields expose inline errors through
-  `aria-invalid` and `role="alert"`.
-- **Session context.** The chat header exposes a session context selector
-  (`No context`, `Project`, `Workspace`). Changing it calls
-  `POST /sessions/:id/context` with the chosen `projectId` or `workspaceId` (the
-  other is cleared), and the selected scope persists on the session. Switching
-  or clearing a workspace also detaches the session from its previous workspace
-  (best-effort `DELETE /workspaces/:workspaceId/sessions/:sessionId` after the
-  durable context write), so workspace session lists do not keep stale
-  attachments.
+  `Content-Disposition`. SVG is classified as code/text. Markdown rendering in
+  the UI uses a safe subset (never raw HTML) allowing only `http(s)://…`,
+  `mailto:`, `#fragment`, root-relative `/…`, and `./…`/`../…` links;
+  protocol-relative, backslash, bare-relative, and other schemes stay plain
+  text.
+- **Session context (API).** `POST /sessions/:id/context` sets the session's
+  `projectId` or `workspaceId` (clearing the other); switching or clearing a
+  workspace detaches the previous attachment (`DELETE
+  /workspaces/:workspaceId/sessions/:sessionId` after the durable context
+  write).
 - **`@` file references.** Typing `@` in the composer opens the workspace file
-  picker, and the selected reference is inserted into the prompt. Both
+  picker and inserts plain-text `@relative` references into the draft. Both
   `GET /files/search?sessionId=` and the `agent/request` mention rewrite resolve
   the root from the session's `workspaceId` through
-  `WorkspaceRegistry.requireRoot()`; the configured
-  `HARNESS__TOOLS__WORKSPACE_ROOT` is used only when the session is unscoped or
-  no session is supplied. A session whose workspace is unknown, deleted from
-  disk, or symlink-swapped outside the allowed roots fails closed (`404`/`403`)
-  instead of falling back. Mention resolution realpaths both root and target and
-  rejects absolute tokens, `..` traversal, and symlink escapes, leaving the
-  token as plain prose. The agent's built-in tools — `fs`, `glob`, `grep`,
-  `shell`, `str_replace`, `apply_patch`, persistent `bash_persistent`, `pty`,
-  and `job_create` — receive and enforce the same session workspace root (with
-  a per-session working directory under `<root>/.harness/sessions/`); a session
-  whose workspace binding cannot be resolved fails closed before any tool runs,
-  and persistent bash restarts when the bound workspace changes. Resolved `@`
-  tokens become existence-only
+  `WorkspaceRegistry.requireRoot()`; `HARNESS__TOOLS__WORKSPACE_ROOT` is used
+  only when the session is unscoped or no session is supplied. A session whose
+  workspace is unknown, deleted from disk, or symlink-swapped outside the
+  allowed roots fails closed (`404`/`403`) instead of falling back. Mention
+  resolution realpaths both root and target and rejects absolute tokens, `..`
+  traversal, and symlink escapes, leaving the token as plain prose. The agent's
+  built-in tools — `fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`,
+  persistent `bash_persistent`, `pty`, and `job_create` — receive and enforce
+  the same session workspace root (with a per-session working directory under
+  `<root>/.harness/sessions/`); a session whose binding cannot be resolved
+  fails closed before any tool runs, and persistent bash restarts when the
+  bound workspace changes. Resolved `@` tokens become existence-only
   `<workspace-reference path="…" kind="file|directory" />` markers; file bytes
-  are still never inlined by the mention rewrite.
+  are never inlined by the mention rewrite.
 
-The clean-state flow is covered end to end by
-`tests/e2e/saa-4622-first-open-flow.e2e.ts`:
+The pre-merge first-open flow end-to-end gate lives at
+`tests/e2e/saa-4622-first-open-flow.e2e.ts` (config
+`tests/e2e/playwright.saa-4622-first-open.config.ts`); it targets the previous
+client routes and is not part of the merged shell's route set.
 
-```bash
-cd harness
-npx playwright test -c tests/e2e/playwright.saa-4622-first-open.config.ts --reporter=list
-```
+### Terminal surfaces
 
-The config boots the static fixture host, a loopback HTTPS OpenAI-compatible
-provider fixture, and the harness server (providers, projects, workspaces, and
-files plugins enabled) against a temporary workspace, runs serially, and writes
-screenshots to the gitignored `workdocs/screenshots/SAA-4567-first-open/`. Build
-the library and the client bundle first. It also enforces a baseline-free
-axe-core gate requiring zero violations on all 12 audited surfaces (first-open
-gate and provider forms/errors, provider catalog, explorer root and
-text/code/markdown/image previews, workspace session page, and chat sidebar
-markdown preview), writing evidence to `workdocs/reports/saa-4664-a11y/`.
-
-### Terminal page
-
-The client sidebar has a Terminal link — `/terminal`, or `/terminal/:sessionId`
-for a single session. The page lists the pending `TerminalInteraction` rows for
-the selected session (model questions raised by `ask_user_question` and tool
-approvals raised by the guard's `ask` mode), lets an operator answer or cancel
-them, and stays live over the session's SSE stream (frames on the
-`session/event` channel whose `type` starts with `terminal/`). The web
-components come from the `@decaf-ts/for-angular/terminal` secondary entry
-point, so the sibling `for-angular` module must be built (see
-[Requirements](#requirements)) before the client compiles.
+The terminal plugin exposes pending `TerminalInteraction` rows (model questions
+raised by `ask_user_question` and tool approvals raised by the guard's `ask`
+mode) over `GET /terminal/interactions` and the `session/event` stream (frames
+whose `type` starts with `terminal/`), and lets an operator answer or cancel
+them through `POST /terminal/interactions/:id/{answer,cancel}`. The pre-merge
+client's `/terminal` page is not mounted in the merged `AppRoutes`; drive the
+REST routes directly or from the `@harness/agent` chat composer, and use the
+`@decaf-ts/for-angular/terminal` secondary entry when building a dedicated
+terminal screen.
 
 Demo flow with the offline mock provider (no network, no LLM key):
 
@@ -681,13 +677,15 @@ Demo flow with the offline mock provider (no network, no LLM key):
    node bin/harness.cjs web
    ```
 
-2. Serve the client (`ng serve` as above) and open `http://127.0.0.1:4210`.
-3. Create a session in the chat and send a prompt that makes the model ask a
-   question or call an approval-requiring tool; the turn blocks while the
-   pending interaction waits, and the sidebar's Terminal page shows it.
-4. Answer or cancel it on the Terminal page — the turn resumes with the
-   decision. `HARNESS__GUARD=never` denies approvals without prompting;
-   `auto` approves them silently and only questions still surface.
+2. Serve the client (`npm run start` or `ng serve` from `src/frontend`).
+3. Create a session and send a prompt that makes the model ask a question or
+   call an approval-requiring tool; the turn blocks while the pending
+   interaction waits, and `GET /terminal/interactions` (or the approved
+   terminal UI) shows it.
+4. Answer or cancel it (`POST /terminal/interactions/:id/answer` or `/cancel`)
+   — the turn resumes with the decision. `HARNESS__GUARD=never` denies approvals
+   without prompting; `auto` approves them silently and only questions still
+   surface.
 
 ## Tools and guard mode
 
@@ -777,30 +775,20 @@ template cannot read or write outside its tree.
 
 **Theming is data + CSS.** A theme is a `ThemeContribution`
 (`{ kind: "theme", id, name, stylesheets }`) plus a stylesheet — no theme model
-class or wrapper is needed. The client `ThemeService` activates one theme at a
-time via `html[data-harness-plugin-theme="<id>"]`; a compliant stylesheet
-overrides only the allowlisted `--dsw-alias-*` / `--dsh-*` host tokens under
-`:root[data-harness-plugin-theme="<id>"]`, and keeps plugin-private
-`--ds-plugin-<id>-*` tokens and DOM rules under `[data-plugin-id="<id>"]`.
-Unscoped `:root` overrides are rejected; `theme-token-policy.ts`'s
-`validateThemeCss` reports the violations. A theme stylesheet is also
-origin-restricted: it may load from the harness or document origin, a
-root-relative URL, or an origin listed in the comma-separated
-`HARNESS_PLUGIN_STYLESHEET_ORIGINS` global, and any other `http(s)` origin is
-blocked. Same-origin stylesheets are attached as `<link>` elements and, on
-`load`, `ThemeService` re-runs `validateThemeCss` on their readable `cssRules`
-and detaches the link immediately on a violation or unreadable rules
-(fail-closed). A stylesheet whose origin differs from the document origin (for
-example the creator theme served from the API origin under a dev client) is
-never attached as a `<link>` before validation: `ThemeService` fetches the CSS
-once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
-timeout), validates that exact text against the same host-token policy, and
-only then attaches it as a `<style>` element with the same `data-plugin` /
-`data-theme` identity metadata. A fetch failure, non-OK response, timeout, or
-policy violation attaches nothing, so violating CSS is never transiently
-applied and a compliant creator theme loads without a cross-origin `cssRules`
-console error. The scaffold emits this layout as `theme/<id>.css`. See
-[`workdocs/plugin-development.md`](./plugin-development.md#theming-data--css).
+class or wrapper is needed. The server publishes registered themes in the
+contribution catalog (`GET /plugins/ui-contributions`) and serves each
+referenced stylesheet through `GET /plugins/:id/theme/:file` (resolved inside
+the plugin's `theme/` directory with a realpath containment check). The
+pre-merge client theme pipeline — `ThemeService`, `PluginAssetResolver` /
+`theme-token-policy.ts` (`validateThemeCss`, host-token allowlist,
+`html[data-harness-plugin-theme]` activation), and cross-origin stylesheet
+fetch/validation — is **not ported** into the merged `src/frontend` shell: the
+merged client uses `src/frontend/src/app/app.theme.ts` plus per-component
+Tailwind class maps over Tailwind 4 tokens (dark mode via `.dcf-palette-dark`),
+and plugin theme stylesheets are not loaded by the client. The scaffold emits
+`theme/<id>.css`. See
+[`workdocs/plugin-development.md`](./plugin-development.md#theming-data--css)
+and `PARITY.md` §4.3.
 
 A harness plugin is an npm package whose `package.json` declares a `decaf.plugin` manifest:
 
@@ -824,7 +812,7 @@ The v2 manifest is the standard: `apiVersion: 2` with `id` and `entry`. `entry` 
 
 Manifest capabilities are validated against `PLUGIN_CAPABILITIES` (`panels`, `models`, `tools`, `services`, `controllers`, `events`, `skills`, `llm`, `generator`, `commands`; shorthand aliases normalize to these and unknown names are rejected). `dependsOn` is **enforced**: semver ranges are validated, activation follows deterministic topological order, missing dependencies leave the plugin `pending` (`missingDependencies`), cycles report the cycle path, and service `inject` is reactive. Compatibility is checked against `decaf.plugin.compatibility.harness` or `engines.harness` and `apiVersion` `1|2`; failures surface in `PluginStatus.compatibility`/`harnessVersion`. A manifest `config` object declares runtime configuration (bounded JSON) read as `ctx.config`, updated via `updateConfig` and broadcast through `onConfigChange`. The v1 `bundles` array stays supported as the imperative escape hatch: each listed path is imported directly and no decorator metadata is scanned. The loader (`PluginLoaderService`, on top of `integrations-loader`) discovers packages under `plugins.roots`/`plugins.sourceRoots` plus `process.cwd()/node_modules` and `~/.decaf-harness/plugins`, validates manifests before placement, and registers bundles **after** the built-in profile bundles. Load failures are wrapped in `PluginLoadError`. Set `PLUGINS__WATCH=true` to opt into debounced source hot reload (off by default; loader-internal paths ignored).
 
-Activation is **allowlist-only**: boot activates a discovered plugin only when its package name is listed in `plugins.enabled` (`PLUGINS__ENABLED__0`, ...), or when an operator explicitly enables it through `POST /plugins/:id/enable` or the patch overlay's `plugins.enable`. Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. `plugins.disabled` is the kill-switch and wins over the allowlist at boot.
+Activation is **allowlist-only** with disabled-wins precedence: the effective boot allowlist is `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`, excluding uninstalled names, folded before `activateAll()`. Boot activates a discovered plugin only when its package name is in that effective allowlist, or when an operator explicitly enables it at runtime through `POST /plugins/:id/enable` (or the patch overlay's `plugins.enable`). Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. Boot `plugins.disabled` is the immutable operator kill-switch and wins over every enable source, including the patch overlay and runtime enable; the patch overlay's `plugins.disable` is a persisted boot kill-switch folded into the loader's trust state before `activateAll()`, so those packages are never resolved, imported, or registered.
 
 **Runtime HTTP routes and models.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The gateway (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. Plugin Nest controllers (`ctx.registerController`) and persisted models (`ctx.registerModel`) mount **live at any point in the plugin lifecycle** through the same gateway, including their generated for-nest REST routes on disable/enable/update (no `@routePrefix` needed). Plugin routes are intentionally not part of the static OpenAPI/Swagger document; enumerate them with `harness_inspect` (`provider: "routes"`) or `GET /plugins`. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
 
@@ -881,68 +869,58 @@ There is deliberately **no upstream `plugin-market` registry discovery**: the op
 
 ### Plugin configuration in the web UI
 
-The plugins page (`/plugins`) renders a **Plugin configuration** section with the decorated config models of the mounted plugins — currently the files plugin's `FilesSettings` (`GET/PUT /files/settings`) and the workflow plugin's `WorkflowPreferences` (`GET/PUT /workflow/settings`) — through the shared model renderer. The models carry additive `@uimodel`/`@uielement` decoration (labels, field types, hidden primary keys) so the cards are schema-projected from the same classes the plugins persist. Interaction-log models (`TerminalInteraction`, `MemoryEntry`) carry the same metadata for future surfaces but are not rendered. The cards are read-only today: the `PUT` routes exist, but the UI does not wire write-back or revision-conflict handling yet.
+`/settings` and `/settings/:plugin` render `SettingsPageModel`, which binds the
+settings menu (`SettingsMenuComponent`, published through `MenuService`) and a
+main renderer (`MainComponent`) driven by the static `PLUGIN_SETTINGS` registry
+(`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`). Each entry
+maps a plugin key (`browser`, `files`, `genui`, `memory`, `modlens`, `terminal`,
+`workflow`) to a decorated settings model (for example the files plugin's
+`FilesSettings` over `GET/PUT /files/settings` and the workflow plugin's
+`WorkflowPreferences` over `GET/PUT /workflow/settings`), renders the model
+through the shared decaf renderer, persists writes, and toggles the plugin's
+`enabled` flag through the plugin enable/disable API. The models carry additive
+`@uimodel`/`@uielement` decoration so the form is schema-projected from the same
+classes the plugins persist. Enable/disable and config changes apply live
+through `PluginHttpRegistry`.
 
-### Extension surfaces in the web UI
+### Extension surfaces and per-plugin detail
 
-The marketplace, creator console, inbox, audit, and integrations surfaces render
-both as tabs/links on the Plugins page and as their own deep-link routes, so a
-link, bookmark, or the back button works without going through `/plugins` first:
+The plugin backends keep their extension surfaces: marketplace
+(`GET /marketplace/catalog`), creator console (`/creator/requests…`),
+inbox (`GET /inbox…`), audit (`GET /audit…`), and integrations bindings
+(`GET /credentials…`, `GET /integrations…`) all answer only while their owning
+plugin is enabled. The merged client shell (`src/frontend`) mounts only
+`/login`, `/home`, `/workspace`, `/settings`, and `/settings/:plugin`; the
+pre-merge Plugins page, onboarding panel, deep-link surface routes
+(`/extensions`, `/creator`, `/inbox`, `/audit`, `/integrations`), and status
+rail badges are not yet ported, so use the REST APIs or the plugin screens under
+`src/ui/harness` when integrating them.
 
-| Route | Surface | Backing plugin | Enabled-only API |
-|:--|:--|:--|:--|
-| `/extensions` | Marketplace | `extensions.marketplace` | `GET /marketplace/catalog` |
-| `/creator` | Creator console | `@decaf-ts/harness-creator` (console mounted) | `/creator/requests…` |
-| `/inbox` | Inbox | `@decaf-ts/harness-inbox` | `GET /inbox…` |
-| `/audit` | Audit | `@decaf-ts/harness-audit` | `GET /audit…` |
-| `/integrations` | Integrations | `extensions.marketplace` or `@decaf-ts/harness-board-jira` | scoped `GET /credentials…` and `GET /integrations…` bindings |
+**Per-plugin detail (API).** `GET /plugins/:id/detail` returns the plugin's own
+`README.md`/`CHANGELOG.md` (redacted for secrets, bounded and truncated at
+256 KiB with truncation flags), a contribution map grouped by kind (pages,
+panels, themes, locale namespaces, LLM providers, …, assembled from the live
+catalog and therefore empty while disabled/uninstalled), and info fields with
+declared capabilities, bundles, versions, trust model, compatibility, and any
+load error. A successful `/plugins/:id/ui/index.js` probe answers an empty ES
+module for plugins that ship no client bundle.
 
-The Plugins page shows **Installed** always, plus one tab per enabled plugin
-(**Marketplace**, **Creator**, **Inbox**, **Audit**) and an **Integrations** link
-whenever the marketplace or Jira board plugin is active. The tab set is derived
-from the live plugin list, so enabling a plugin adds its tab and disabling it
-removes exactly that tab and nothing else; the Integrations link follows the same
-rule (`hasIntegrations` = marketplace **or** board-jira). The sidebar links and
-command-palette entries for the five routes appear only while their plugin is
-active, and the Installed tab always renders the first-run **onboarding** panel,
-which links to all five surfaces even when a plugin is disabled.
-
-**Installed fallback.** Each surface degrades instead of failing when its plugin
-is off: the marketplace panel falls back to the core installed-plugin list
-(`GET /plugins`) after a `404`, and the creator console shows a disabled banner.
-Both detect the disabled state from the mapped `HarnessError` code (`404`) — the
-API client re-wraps every HTTP failure, so a raw `HttpErrorResponse` check would
-never match.
-
-**Per-plugin detail.** Each installed-plugin card has an **Open** action that
-loads `GET /plugins/:id/detail` and shows the plugin's own README, rendered
-through a safe markdown subset (never raw HTML; links are restricted to
-`http(s)://`, `mailto:`, fragment, root-relative, and `./`/`../` relative
-targets, with protocol-relative `//…`, backslash targets (`\…`/`https://\…`),
-and bare relative paths rejected), a **contribution map** grouped
-by kind (pages, panels, themes, locale namespaces, LLM providers, …), and an
-**info** tab with the declared capabilities, bundles, versions, trust model, and
-any load error. The payload carries only manifest metadata and package-shipped
-`README.md`/`CHANGELOG.md` text, redacted for secrets, bounded and truncated at
-256 KiB (with a truncation flag) so a hostile or oversized document cannot
-exhaust the server. A
-plugin that owns contributions but ships no client bundle still gets a
-successful `/plugins/:id/ui/index.js` probe — the server answers an empty ES
-module rather than a `404`.
-
-**Install from the marketplace** never calls a REST install route: the card's
-Install action navigates to `/creator?action=install&target=<package>&prompt=…`,
-prefilling the creator console, where install stays approval-gated by the same
-request → plan → sandbox → diff → approve → apply/rollback pipeline (see
+**Install without a REST route.** There is no REST install endpoint: installs go
+through the approval-gated `harness_plugins` tool (or the creator console API),
+following the request → plan → sandbox → diff → approve → apply/rollback
+pipeline where the creator console is mounted (see
 [the creator plugin](#shipped-plugin-decaf-ts-harness-creator-creator-console)).
 
 ### Shipped plugin: `@decaf-ts/harness-terminal`
 
-The harness ships six plugin packages under `plugins/*` (npm workspaces built
-by `npm run build:plugins`): `@decaf-ts/harness-terminal`,
-`@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`,
-`@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, and
-`@decaf-ts/harness-modlens`. The first is `@decaf-ts/harness-terminal`, the
+`plugins/*` holds the first-party plugin npm workspaces (built by
+`npm run build:plugins`): the six parity capability plugins
+(`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`,
+`@decaf-ts/harness-files`, `@decaf-ts/harness-genui`,
+`@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`) plus the AI screens,
+board/projects/workspaces, Studio, creator, browser, compliance/session, evals,
+and extensions packages (see the [plugin catalog](./plugin-catalog.md)).
+`@decaf-ts/harness-terminal` is the
 capability-surface port of the upstream `dsh-tui` terminal front-door (audit
 `SAA-1886`; the upstream→decaf map lives in `PARITY.md` §4.1, package docs in
 `plugins/terminal/README.md`). It adds three seams:
@@ -1001,7 +979,7 @@ sequenceDiagram
     participant TI as TerminalInteractionService
     participant SL as SessionEvent log
     participant SV as TerminalController<br/>(/terminal/interactions)
-    participant UI as Terminal page
+    participant UI as Terminal UI / API client
 
     TL->>+TQ: ask(request)
     TQ->>+TI: create(question)
@@ -1184,9 +1162,8 @@ channel, all registered as reversible bundle effects:
   an explicit JavaScript content type, and `X-Content-Type-Options: nosniff`
   (audit A-2).
 
-The browser renderer ships separately as the `@decaf-ts/for-angular/gen-ui`
-subpath export (sources in the sibling `for-angular` module, see
-[Requirements](#requirements)): it renders the repaired spec from a `dsh-ui`
+The browser renderer lives in `src/ui/gen-ui`, imported through the
+`@harness/gen-ui` tsconfig alias: it renders the repaired spec from a `dsh-ui`
 fence or a `render_ui` tool row (`ngx-decaf-genui-fence` /
 `ngx-decaf-genui-block`), displays each action's provenance (audit A-4/A-5),
 and relays interactions back to `POST /genui/actions`. Heavy engines are not
@@ -1427,8 +1404,8 @@ The workflows screen is a single mixed-block canvas over the nine block kinds
 an inspector, client and server validation, versioned publish, run, and the
 human-gate decision buttons. The agents screen is an agent library, a
 persona/model/tools editor, the published-version list, and the test bench.
-Both call the `/agents` and `/workflows` routes above through
-`for-angular/harness-ui`'s `HarnessUiApi`.
+Both call the `/agents` and `/workflows` routes above through the
+`@harness/ui` API layer.
 
 Enable them through the normal allowlist (after `npm run build:plugins`):
 
@@ -1687,7 +1664,7 @@ installed plugins stay installed.
 
 ### Patch overlay
 
-At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it.
+At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `patchPath: false`). The overlay can append prompt sections, merge settings values, and enable/disable plugins; an invalid overlay raises a `HarnessPatchError` (400) and the server refuses to boot with it. Its `plugins.enable`/`plugins.disable` lists are folded into the effective boot allowlist `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable` before `activateAll()`, so disabled-wins precedence applies before activation; `plugins.disabled` remains the immutable operator kill-switch and the prompt/settings payload applies after activation.
 
 ## AI plane: providers, routing, and cost
 
@@ -2010,11 +1987,12 @@ through the shared secret-redaction helper before they are stored or returned.
 
 Providers, Runners, and Usage are composable plugins
 (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
-`@decaf-ts/harness-cost`), each contributing one `page`
-(`/providers`, `/runners`, `/usage`) rendered by `HarnessProvidersPage`,
-`HarnessRunnersPage`, and `HarnessUsagePage` in
-`@decaf-ts/for-angular/harness-ui`. Enable them through the allowlist or patch
-overlay:
+`@decaf-ts/harness-cost`), each contributing one `page` contribution
+(`/providers`, `/runners`, `/usage`) whose screens are the providers, runners,
+and cost pages under `src/ui/harness` (`@harness/ui`). The pre-merge host routes
+are not mounted in the merged `AppRoutes`; the servers, `/providers`,
+`/runners`, and `/ai/cost|budget` APIs, and the shared screens remain. Enable
+them through the allowlist or patch overlay:
 
 ```text
 PLUGINS__ENABLED__0=providers
@@ -2070,6 +2048,6 @@ All extension points funnel through the bundle API described in [Plugins](#plugi
 - **Services and seams** — `ctx.services.provide/resolve/require/replace`, reactive `inject`, and optional logical `scope` (`extend`/`isolate`); allowed core seams are replaceable, protected seams are refused.
 - **Config** — manifest `config` schema with `ctx.config` and `ctx.onConfigChange(...)`; update at runtime via `update_config` or `POST /plugins/:id/config`.
 - **Server surfaces** — `ctx.enableSse()` for plugins that stream live frames, and `ctx.registerController(...)` / `ctx.registerRoute(...)` to mount plugin HTTP surfaces live through the gateway (the terminal plugin's `/terminal/interactions` routes and the workflow plugin's `/workflow` controller use it; disable unmounts them).
-- **Plugin UI** — ship Angular components as a `@decaf-ts/for-angular/<name>` subpath export compiled into the client build (never runtime-loaded); pin dynamic components through `HARNESS_DYNAMIC_COMPONENTS_TOKEN`, and use the genui fence renderer (`@decaf-ts/for-angular/gen-ui`) as the generic model-emitted UI path.
+- **Plugin UI** — ship Angular components compiled into the client build (never runtime-loaded), imported through the `@harness/*` aliases (`@harness/ui`, `@harness/agent`, `@harness/slots`, `@harness/gen-ui`); register workspace right-panel entries through `registerRightPanelEntry`, keep dynamic components in the Angular dynamic-component plumbing, and use the genui fence renderer (`@harness/gen-ui`) as the generic model-emitted UI path.
 
 Services follow the decaf conventions throughout: core `@service(...)` classes with trailing contextual arguments resolved via `logCtx(...)`, all failures as harness `BaseError` subclasses, and no `console.*`.

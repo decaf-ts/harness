@@ -8,8 +8,9 @@ import type {
   MentionMessage,
 } from "../shared/contracts";
 import { rewriteRequestMentions } from "./mention";
-import { FilesSettings } from "../shared/models/files-settings.model";
+import { FilesSettings } from "../shared/models/FilesSettings";
 import { FilesController } from "./http/FilesController";
+import { FilesSettingsController } from "./http/FilesSettingsController";
 import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
 import { resolveSessionWorkspaceRoot } from "./workspace-root";
@@ -74,6 +75,14 @@ const log = Logging.for("HarnessFilesPlugin");
  */
 export const filesBundle: FilesHarnessBundle = {
   name: "files",
+  async registerAlways(ctx: FilesBundleContext): Promise<void> {
+    ctx.effect(ctx.registerModel(FilesSettings, { always: true }));
+    if (ctx.registerController) {
+      ctx.effect(
+        ctx.registerController(FilesSettingsController, { always: true })
+      );
+    }
+  },
   async register(ctx: FilesBundleContext): Promise<void> {
     const config = FilesEnvironment.files;
     const settings = Service.get<FilesSettingsService>(

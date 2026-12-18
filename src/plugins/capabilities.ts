@@ -1,4 +1,4 @@
-import { HarnessError } from "../core/errors";
+import { HarnessError } from "../shared/errors";
 import type { HarnessPluginManifest } from "./types";
 import type { BundleContext } from "./types";
 
@@ -144,7 +144,7 @@ export function normalizePluginCapabilities(
  * @summary Used by manifest validation to reject unknown v2 capability names
  * while still accepting the documented singular/legacy aliases. Non-string
  * entries are reported as unknown so malformed capability arrays fail closed.
- * @param {unknown[]} [raw] - declared capability entries.
+ * @param {unknown[]} raw - declared capability entries.
  * @return {string[]} the raw unknown entries in declaration order.
  * @function unknownPluginCapabilities
  * @category Plugins

@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { EventBus } from "../../../src/core/events/EventBus";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";

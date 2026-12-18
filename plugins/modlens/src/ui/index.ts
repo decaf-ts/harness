@@ -9,4 +9,4 @@
 export {
   MODLENS_SETTINGS_PANEL_ID,
   ModlensSettings,
-} from "../shared/models/modlens-settings.model";
+} from "../shared/models/ModlensSettings";

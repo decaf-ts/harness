@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import type { CostTotals } from "../../core/cost/CostService";
 import type { CostRow } from "../../core/cost/CostRow";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import {
   budgetValidationError,
   defaultBudgetLayer,

@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 
 /** Status of a persistent PTY session. */
 export type PtySessionStatusLike =

@@ -1,8 +1,22 @@
-# with-ai harness — Phase-2 user guide
+# with-ai harness — Phase-2 user guide (pre-merge UI reference)
+
+> **Authoritative UI scope (merged refactoring shell).** The merged client
+> shell defines only `/login`, `/home`, `/workspace`, `/settings`, and
+> `/settings/:plugin` (`src/frontend/src/app/AppRoutes.ts`). Pre-merge pages
+> referenced in this historical walkthrough — `/chat`, `/extensions`,
+> `/extensions/:extensionId`, `/plugin-demo`, `/projects`, `/workspaces`,
+> `/graph`, `/studio/...`, `/usage`, `/routing`, `/evals/...`, `/terminal`,
+> `/inbox`, `/audit`, `/creator`, `/plugins`, and plugin-contributed deep-link
+> pages — were **not ported** into the merged shell and are **not planned**;
+> do not treat the page descriptions, selectors, or screenshots below as
+> current routes. Their backend APIs, plugin loader, and model tools remain
+> available, and the merged shell composes `/workspace`, `/home`, and
+> `/settings` with `@uislot` page models and `@harness/slots`. See
+> `workdocs/architecture.md` and `workdocs/5-HowToUse.md` for the current UI.
 
 A guided walkthrough of **every user-visible feature, knob and plugin** in the
-final Phase-2 harness UI. The guide is authored as a runnable Decaf storyboard
-(`storyboard.scenario.ts`) and this document is its companion.
+pre-merge Phase-2 harness UI. The guide is authored as a runnable Decaf
+storyboard (`storyboard.scenario.ts`) and this document is its companion.
 
 - **Live click-by-click guide (generated):** `live/live-guide.md` — produced by
   the live recorder (real backend + live DeepSeek) and **not committed** in this
@@ -30,7 +44,7 @@ the numbered highlight, performs the exact action, and writes
 ```bash
 cd harness
 # 1. build the client
-( cd src/client && node ../../node_modules/@angular/cli/bin/ng.js build --configuration production )
+( cd src/frontend && npx ng build )
 # 2. boot the live API (all plugins, live DeepSeek) on :3191 and the static client on :4498
 #    with window.HARNESS_API_BASE_URL=http://127.0.0.1:3191 injected into index.html
 # 3. record
@@ -83,8 +97,8 @@ import { GUIDE_SCENARIO } from "./storyboard.scenario";
 
 ## Evidence and provenance
 
-Every committed screenshot in [`live/`](./live/) comes from a single **live
-run**: `run-guide-recorder.mts` drives the built client (`dist/client/browser`)
+Every committed screenshot in [`images/`](./images/) comes from a single **live
+run**: `run-guide-recorder.mts` drives the built client (`dist/client2`)
 against the real harness API and a live DeepSeek model. The recorder performs
 each interaction itself and captures the result, so a step is never illustrated
 by a fixture-only image.
@@ -119,7 +133,9 @@ is running.
 
 **Entry points**
 
-- UI: `/extensions` → plugin card actions; `/extensions/:id` detail page.
+- UI (pre-merge only; `/extensions` and `/extensions/:id` were not ported
+  into the merged shell — use the model tool or HTTP there): `/extensions` →
+  plugin card actions; `/extensions/:id` detail page.
 - Model tool: `harness_plugins` with actions
   `list | enable | disable | install | remove | update | update_config`.
 - HTTP: `GET /plugins` (status), `POST /plugins/:id/enable`,
@@ -160,7 +176,8 @@ not only when they were registered before the Nest module was built.
 
 - Plugin bundle `register(ctx)` using the `models` and `controllers`
   capabilities.
-- UI: plugin-specific pages/panels mounted from `/plugins/<path>`.
+- UI (pre-merge only; not ported into the merged shell): plugin-specific
+  pages/panels mounted from `/plugins/<path>`.
 
 **Steps**
 
@@ -214,11 +231,13 @@ applies it live, and can roll it back.
 
 **Entry points**
 
-- UI: `/creator` console (request composer, plan/build/diff/preview, approve,
-  apply, rollback, audit, diagnostics, and an embedded approval-broker widget
-  for broker-routed guarded-tool approvals; when the terminal plugin is
-  enabled, guarded-tool approvals appear as approval-kind terminal interactions
-  instead) and the `/plugins` page to enable the produced plugin.
+- UI (pre-merge only; `/creator` and `/plugins` pages were not ported into the
+  merged shell — use the model tool or HTTP there): `/creator` console
+  (request composer, plan/build/diff/preview, approve, apply, rollback, audit,
+  diagnostics, and an embedded approval-broker widget for broker-routed
+  guarded-tool approvals; when the terminal plugin is enabled, guarded-tool
+  approvals appear as approval-kind terminal interactions instead) and the
+  `/plugins` page to enable the produced plugin.
 - Model tool: `harness_improve` with actions
   `create | plan | build | preview | diff | get | list | audit | cancel`.
 - HTTP (`@Controller("creator")`): `GET/POST /creator/requests`,
@@ -229,9 +248,10 @@ applies it live, and can roll it back.
 
 **Steps**
 
-1. Confirm creator mode is unlocked on `/creator` (`creator-diagnostics`
-   explains any blocking reason; `creator-mode` is decoupled from source mode
-   per D5).
+1. Confirm creator mode is unlocked (`GET /creator/status`; the pre-merge
+   `/creator` console showed `creator-diagnostics` and any blocking reason, and
+   is not ported into the merged shell). `creator-mode` is decoupled from
+   source mode per D5.
 2. Enter a natural-language request and create it (`POST /creator/requests`).
 3. **Plan** the request. Review the planned files, capabilities, scope, and
    permissions; `creator-plan-source-kind` and `creator-policy` show the source
@@ -267,7 +287,8 @@ applies it live, and can roll it back.
    broker (`GET /approvals`, `GET /approvals/:id`,
    `POST /approvals/session`, `POST /approvals/:id`, SSE
    `/sse/approvals/stream`) and the `<ngx-harness-approval-broker>` widget
-   embedded in `/creator`. When the terminal plugin is enabled it replaces the
+   embedded in the pre-merge `/creator` console (not ported into the merged
+   shell). When the terminal plugin is enabled it replaces the
    guard's approval handler, so guarded-tool approvals use approval-kind
    terminal interactions instead: `GET /terminal/interactions`, answer via
    `POST /terminal/interactions/:id/answer`, and cancel via
@@ -293,7 +314,8 @@ applies it live, and can roll it back.
    files, symlinks, or content tampering with `CreatorPreviewDigestMismatch`
    (`409`), and hands only an immutable verified copy of the approved regular
    files to the loader. It installs the produced plugin **disabled**; enable it
-   from `/plugins` or with `harness_plugins`.
+   with `harness_plugins` (the pre-merge `/plugins` page is not ported into the
+   merged shell).
 8. Open the new panel/route and verify it works live (no full reload).
 9. **Roll back** (`creator-rollback`) to remove the plugin and its
    contributions in one step; `creator-rollback-unavailable` appears when
@@ -458,16 +480,18 @@ CORS origins pre-set for `127.0.0.1`/`localhost:4210`.
 1. **API and web are up.** `GET /sessions` and `GET /` both answer `200`.
 2. **First paint.** The shell (`.harness-shell`) and navigation rail render with
    zero uncaught page errors, zero failed responses and zero console errors.
-3. **Navigation.** The rail reaches settings, plugins/extensions and the Phase-2
-   destinations; deep links restore selection ids from path params.
+3. **Navigation.** The pre-merge rail reached settings, plugins/extensions and
+   the Phase-2 destinations; in the merged shell the only routes are `/login`,
+   `/home`, `/workspace`, `/settings`, and `/settings/:plugin` (the pre-merge
+   `/extensions` and other deep-link pages are not ported).
 4. **Command palette.** `⌘K`/`Ctrl+K` opens the global palette, which unifies
    navigation and plugin-contributed commands.
 5. **Theme switch.** Light/dark is a body attribute
    (`body[data-ds-dark-theme]`); a system-preference mode follows
    `prefers-color-scheme`.
 6. **Disabled optional plugins stay silent.** With terminal/files disabled,
-   `/chat` issues no request to their endpoints and logs no 404 or placeholder
-   banner.
+   the workspace chat view (pre-merge `/chat`; merged shell `/workspace`)
+   issues no request to their endpoints and logs no 404 or placeholder banner.
 
 ### First-open flow (no provider configured)
 
@@ -481,23 +505,28 @@ shows the **Configure your first provider** gate (step 1 of 4) with an inline
    show inline errors (`aria-invalid`, `role="alert"`). Saving creates the
    provider, sets its default model, and lands on the new-session chat with the
    provider/model chips and a configured notice.
-2. **Create a project.** The gate links to `/projects`; **New project** captures
+2. **Create a project.** The pre-merge gate linked to `/projects` (not ported
+   into the merged shell; use the projects API/plugin); **New project** captures
    name, key, description, default branch, and visibility.
-3. **Create a workspace folder.** The gate links to `/workspaces`; **New
+3. **Create a workspace folder.** The pre-merge gate linked to `/workspaces`
+   (not ported into the merged shell; `/home` lists workspaces); **New
    workspace** records a real folder path (type it or use the folder browser /
    create-folder controls, which start at the first allowed root and reject
    protected, outside-root, or symlink-escaping paths with `403` errors), a
    title, and an optional project to assign.
 4. **Open a session and reference a file with `@`.** Select the workspace, use
-   **New session** (or open one from the explorer) to reach `/chat` scoped to
-   that workspace, expand the file explorer, preview files in place (markdown,
+   **New session** (or open one from the explorer) to reach the chat view
+   scoped to that workspace (pre-merge `/chat`; merged shell `/workspace`),
+   expand the file explorer, preview files in place (markdown,
    code/plain text, and raster images; SVG is shown as code/text), and type `@`
    in the composer to pick a workspace file for the prompt. Session-bound tools
    are confined to that workspace folder and fail closed if its binding is
    invalid.
 
-With a provider configured, opening `/` skips the gate and goes straight to a
-new-session chat prefilled with the default provider/model.
+In the pre-merge UI, with a provider configured, opening `/` skipped the gate
+and went straight to a new-session chat prefilled with the default
+provider/model (the merged shell starts at `/login`; its shell routes are
+`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`).
 
 | Step | Screenshot |
 |:--|:--|
@@ -522,7 +551,10 @@ new-session chat prefilled with the default provider/model.
 
 ---
 
-## Chapter 1 — Chat, navigation and theme
+## Chapter 1 — Chat, navigation and theme (pre-merge UI reference)
+
+> Pre-merge chat route `/chat` was not ported into the merged shell; the merged
+> `/workspace` page hosts the workspace chat/composer, sidebar, and right panel.
 
 The chat surface is the calm single-column transcript plus a persistent
 inspector.
@@ -532,14 +564,16 @@ inspector.
   the cost plugin is active, the always-visible EN/PT language toggle
   (`#harness-language-toggle`), and the command-palette trigger. The sessions
   sidebar opens by mouse or keyboard (`[`), closes via its close button,
-  backdrop click, or Escape, and is hidden off `/chat`; on narrow viewports it
-  is an overlay drawer that starts closed.
+  backdrop click, or Escape, and is hidden off the chat route (pre-merge
+  `/chat`; not ported into the merged shell); on narrow viewports it is an
+  overlay drawer that starts closed.
 - **Session header:** inline-editable title, model badge, branch chip, status
   pill, Share, and the **Session context** selector (`No context`, `Project`,
   `Workspace`) that updates the session scope on the server.
 - **Transcript:** user/assistant messages, reasoning blocks, tool cards
   (read/edit/search/run/approval), diff cards, artifact cards, citation cards
-  and an inline run-graph summary linking to `/graph/:rootTaskId`.
+  and an inline run-graph summary linking to `/graph/:rootTaskId` (pre-merge
+  route; not ported into the merged shell).
 - **Composer:** multiline, `Shift+Enter` newline, `/` commands, `@` file
   mentions resolved against the session's workspace folder (absolute, traversal,
   and symlink-escape tokens are left as plain text), attachment drop,
@@ -558,10 +592,12 @@ inspector.
 
 ---
 
-## Chapter 2 — Workspaces
+## Chapter 2 — Workspaces (pre-merge UI reference)
 
-`/workspaces` is the coding surface: file tree, editor, diff review, checks and
-branches.
+The pre-merge `/workspaces` page was not ported into the merged shell; the
+merged `/home` lists workspaces and `/workspace` hosts the workspace surface.
+The historical page was the coding surface: file tree, editor, diff review,
+checks and branches.
 
 - **Create workspace:** **New workspace** records an absolute folder path (typed
   or chosen through the folder browser, which starts at the first allowed root
@@ -599,17 +635,20 @@ branches.
 
 ---
 
-## Chapter 3 — Projects
+## Chapter 3 — Projects (pre-merge UI reference)
 
-`/projects` is the isolation and billing unit.
+The pre-merge `/projects` page was not ported into the merged shell; the
+projects API and plugin remain available. In that UI `/projects` was the
+isolation and billing unit.
 
 - **Portfolio overview:** KPI strip (active projects, open tasks, spend MTD,
   budget left), project grid, cross-project activity table.
 - **New project form:** captures name, key, description, default branch, and
   visibility (`private`, `team`, or `public`).
 - **Project card:** workspaces, open tasks, spend/budget, health, paused state.
-- **Switcher:** pinned projects first; switching is URL state
-  (`/projects/:id/<destination>`) so the current destination survives.
+- **Switcher:** pinned projects first; switching was URL state
+  (`/projects/:id/<destination>`, pre-merge route not ported into the merged
+  shell) so the current destination survived.
 - **Isolation:** workspaces, sessions, tasks, agents, credentials, integrations,
   budgets and board columns are project-scoped.
 - **Bulk operations:** pause/resume all runs, archive, export usage, rotate
@@ -622,7 +661,10 @@ branches.
 
 ---
 
-## Chapter 4 — Board and Graph
+## Chapter 4 — Board and Graph (pre-merge UI reference)
+
+> The pre-merge Board and `/graph` pages were not ported into the merged shell;
+> the board backend, graph APIs, and `ngx-decaf-graph-canvas` library remain.
 
 ### Board
 
@@ -646,8 +688,9 @@ branches.
 
 ### Graph
 
-`/graph` is a rail destination; `/graph/:rootTaskId` scopes the canvas to a
-task's subtree. Both mount the real `ngx-decaf-graph-canvas`
+In the pre-merge UI, `/graph` was a rail destination and `/graph/:rootTaskId`
+scoped the canvas to a task's subtree (neither page is ported into the merged
+shell). Both mounted the real `ngx-decaf-graph-canvas`
 (`GraphCanvas` from `@decaf-ts/for-angular/harness-ui` through the
 `pages/graph/graph.page.ts` host), fed by `GET /graph` and cycle-checked through
 `POST /graph/validate`. The screen draws the layered task DAG — nodes coloured
@@ -660,7 +703,10 @@ run-graph summary's **Open full graph** action lands here too.
 
 ---
 
-## Chapter 5 — Studio: agents and workflows
+## Chapter 5 — Studio: agents and workflows (pre-merge UI reference)
+
+> The pre-merge Studio pages (`/studio/workflows/:id` and related deep links)
+> were not ported into the merged shell; the Studio APIs and plugins remain.
 
 ### Agents
 
@@ -705,7 +751,8 @@ mode switch.
   approval before destructive actions. **Save** persists the draft and
   **Publish** creates the version a run pins.
 - **Run:** enter an input and **Run**, or open `/studio/workflows/:id` to select
-  a workflow and open a run from its history. Each run shows overall status,
+  a workflow and open a run from its history (pre-merge UI route; not ported
+  into the merged shell). Each run shows overall status,
   total cost, tokens and start/finish timestamps.
 - **Live block states:** the block table marks each node `succeeded`,
   `running`, `awaiting_human`, `failed` or `cancelled` with its tokens and cost;
@@ -724,9 +771,16 @@ mode switch.
 
 ---
 
-## Chapter 6 — Extensions, plugin detail and Integrations
+## Chapter 6 — Extensions, plugin detail and Integrations (pre-merge UI reference)
 
-### Extensions
+> **Not ported into the merged shell.** The `/extensions` page,
+> `/extensions/:extensionId` detail page, and Integrations UI described below
+> were not ported and are not planned. The marketplace, plugin-detail, inbox,
+> audit, and integration APIs remain available; the merged shell routes
+> `/settings/:plugin` for plugin settings and uses REST APIs or tools for the
+> rest.
+
+### Extensions (pre-merge `/extensions`; not ported)
 
 Tabs: **Installed**, **Marketplace**, **Contribution map**, **Integrations**,
 **Secrets**, **Skills & tools**.
@@ -740,7 +794,7 @@ Tabs: **Installed**, **Marketplace**, **Contribution map**, **Integrations**,
 
 ![Extensions — Marketplace](images/extensions.png)
 
-### Plugin detail (`/extensions/:extensionId`)
+### Plugin detail (pre-merge `/extensions/:extensionId`; not ported; API is `GET /plugins/:id/detail`)
 
 Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 **Changelog**, **Versions**, **Logs**.
@@ -767,7 +821,11 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ---
 
-## Chapter 7 — Providers and runners
+## Chapter 7 — Providers and runners (pre-merge UI reference)
+
+> The pre-merge Providers and Runners pages were not ported into the merged
+> shell; the `/ai/providers`, `/ai/routing`, and `/runners` APIs and plugins
+> remain.
 
 ### Providers
 
@@ -800,7 +858,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ---
 
-## Chapter 8 — Chat decisions and Usage/cost
+## Chapter 8 — Chat decisions and Usage/cost (pre-merge UI reference)
+
+> The pre-merge `/usage` and `/routing` pages were not ported into the merged
+> shell; the `/ai/cost`, `/ai/budget`, and `/ai/routing` APIs remain.
 
 ### Decisions and rich content
 
@@ -822,7 +883,8 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 - **Cost attribution:** drill-down project → task → agent → model/runner/provider;
   tokens, retries, cost-per-success, budget.
 - **Provider limits** sit beside project spend.
-- **Budgets:** the `/usage` page loads the persisted company/project budget
+- **Budgets:** the pre-merge `/usage` page (not ported into the merged shell)
+  loads the persisted company/project budget
   from `GET /ai/budget` and feeds the budget meter, warning/hard-stop amounts,
   and per-provider limits from it. The **Budgets & caps** editor edits the spend
   limit, currency, warning and hard-stop thresholds (percent of the limit), and
@@ -832,8 +894,9 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
   `Hard stop reached` from persisted spend; it is a reporting signal, not a
   model-call gate.
 - **Model fallback:** editing the primary/cheap/fallback chain is not duplicated
-  on `/usage`; the editor's **Open routing editor** action navigates to
-  `/routing`, the UI-119 routing/fallback editor.
+  on `/usage`; the editor's **Open routing editor** action navigated to `/routing`
+  (both pre-merge routes; not ported into the merged shell), the UI-119
+  routing/fallback editor.
 - **Export:** the accessible export group beside the KPIs downloads the same
   attributed `GET /ai/cost` rows the page aggregates, with billing codes
   preserved.
@@ -852,10 +915,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ![Usage — CSV/JSON export](images/usage-export.png)
 
-### UI-124 — Budgets and caps (`/usage`)
+### UI-124 — Budgets and caps (pre-merge `/usage`; not ported)
 
-The `/usage` route composes the cost attribution surface with a **Budgets &
-caps** editor. On load it reads cost rows from `GET /ai/cost` and the effective
+The pre-merge `/usage` route composed the cost attribution surface with a **Budgets &
+caps** editor; the budget APIs (`GET/PUT /ai/budget`) remain in the merged shell. On load it reads cost rows from `GET /ai/cost` and the effective
 budget from `GET /ai/budget`; the page's budget meter, warning/hard-stop
 amounts, and per-provider limits are fed from that persisted view rather than a
 fixture or hard-coded value. Editing the spend limit, currency, warning and
@@ -865,8 +928,9 @@ re-populates from the server's recomputed view, and shows **Budget saved**.
 Invalid input (limit not positive, currency not three letters, warning above
 hard stop, negative cap) shows inline validation and never fires the save. A
 load failure shows the error with **Retry**; a save failure shows a save error
-instead of a false success. **Open routing editor** navigates to `/routing` (the
-UI-119 editor) for the model fallback chain rather than duplicating it here.
+instead of a false success. **Open routing editor** navigated to the pre-merge
+`/routing` page (not ported into the merged shell; the UI-119 editor) for the
+model fallback chain rather than duplicating it here.
 
 | Surface | `data-testid` |
 |:--|:--|
@@ -895,9 +959,12 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ---
 
-## Chapter 9 — Evals and prompt evaluation
+## Chapter 9 — Evals and prompt evaluation (pre-merge UI reference)
 
-### Suite management (`/evals`, `/evals/:suiteId`)
+> The pre-merge `/evals/*` pages were not ported into the merged shell; the
+> evals plugin and `/evals/*` APIs remain.
+
+### Suite management (pre-merge `/evals`, `/evals/:suiteId`; not ported)
 
 - Suite = target (agent / workflow LLM node / plain prompt) + frozen dataset +
   graders + regression gate.
@@ -916,7 +983,7 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ![Evals — suites](images/evals-suites.png)
 
-### Run execution (`/evals/runs/:runId`)
+### Run execution (pre-merge `/evals/runs/:runId`; not ported)
 
 - Live case list (pass/fail/running/queued), per-case trace (input → output →
   grader scores → judge note), run bar (progress, pass counts, spend, model/runner).
@@ -924,7 +991,7 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ![Evals — run](images/evals-run.png)
 
-### Results (`/evals/runs/:runId/results`)
+### Results (pre-merge `/evals/runs/:runId/results`; not ported)
 
 - Headline tiles: pass rate, weighted score, gate PASS/FAIL, cost/run.
 - Model/prompt comparison on the same frozen dataset; score trend;
@@ -933,7 +1000,7 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ![Evals — results](images/evals-results.png)
 
-### Prompt evaluation (`/evals/prompt`)
+### Prompt evaluation (pre-merge `/evals/prompt`; not ported)
 
 - Entry from the composer "Evaluate" action and from an LLM block inspector, with
   the prompt pre-filled.
@@ -952,12 +1019,18 @@ records the row as `driven` with `saa-3803/UI-124-budget-controls.png`.
 
 ---
 
-## Chapter 10 — Settings, Terminal, Inbox and Audit
+## Chapter 10 — Settings, Terminal, Inbox and Audit (pre-merge UI reference)
 
-### Settings (`/settings`, `/settings/:section`)
+> The merged shell routes `/settings` and `/settings/:plugin`. The pre-merge
+> `/settings/:section`, `/terminal`, `/terminal/:sessionId`, `/inbox`, and
+> `/audit` pages were not ported and are not planned; their APIs and plugins
+> remain.
 
-Settings is a standalone page (not a drawer) with a header, a back link to
-`/chat`, and Save/Cancel actions.
+### Settings (merged shell: `/settings`, `/settings/:plugin`; pre-merge `/settings/:section` not ported)
+
+In the pre-merge UI, settings is a standalone page (not a drawer) with a
+header, a back link to `/chat` (not ported; the merged shell uses
+`/workspace`), and Save/Cancel actions.
 
 - **Models:** the model selector. It reads persisted settings first and falls
   back to the persisted default provider (`GET /providers/default`, then the
@@ -973,7 +1046,7 @@ Settings is a standalone page (not a drawer) with a header, a back link to
 
 ![Settings](images/settings.png)
 
-### Terminal (`/terminal`, `/terminal/:sessionId`)
+### Terminal (pre-merge `/terminal`, `/terminal/:sessionId`; not ported; API `/terminal/interactions` remains)
 
 - Terminal tabs/sessions, pending approval cards with approve/reject, agent
   questions answered in place, approval timeout and per-tool permissions.
@@ -988,10 +1061,12 @@ Settings is a standalone page (not a drawer) with a header, a back link to
 
 ### Inbox and Audit
 
-- **Inbox (`/inbox`):** approvals, failures, completed runs and mentions; rail
-  unread badge; mark read.
-- **Audit (`/audit`):** who changed what and when across tasks, budgets,
-  credentials and plugins; filter by actor/entity.
+- **Inbox (pre-merge `/inbox` page; not ported; plugin API `/inbox` remains):**
+  approvals, failures, completed runs and mentions; rail unread badge; mark
+  read.
+- **Audit (pre-merge `/audit` page; not ported; plugin API `/audit` remains):**
+  who changed what and when across tasks, budgets, credentials and plugins;
+  filter by actor/entity.
 
 ![Inbox](images/inbox.png)
 
@@ -999,8 +1074,9 @@ Settings is a standalone page (not a drawer) with a header, a back link to
 
 ### Sessions sidebar and session panel
 
-- **Sessions context sidebar:** shown only on `/chat` routes (hidden on other
-  pages) and toggled from the topbar button or the `[` shortcut; the toggle
+- **Sessions context sidebar:** shown only on the chat route (pre-merge
+  `/chat`; merged shell `/workspace`) and hidden on other pages, toggled from
+  the topbar button or the `[` shortcut; the toggle
   reports truthful `aria-expanded`/`aria-controls`, and the panel closes with
   its close button, the backdrop, or Escape. On narrow viewports it is an
   overlay drawer that starts closed. It lists sessions grouped by recency with
@@ -1022,21 +1098,28 @@ Settings is a standalone page (not a drawer) with a header, a back link to
 
 ---
 
-## Chapter 11 — Every plugin
+## Chapter 11 — Every plugin (pre-merge UI reference)
 
-Each plugin is toggled through the **real `/plugins` switch**. Enabling shows
-exactly its surfaces and contributions; disabling removes its route/tab/panel and
-its backend endpoint **with no placeholder** or "not enabled" banner, and leaves
-other plugins untouched.
+> **Not ported into the merged shell.** The `/plugins` page and the
+> plugin-contributed pages, tabs, and panels listed below were not ported and
+> are not planned; their backend endpoints and contribution catalog remain. In
+> the merged shell, enable/disable plugins through
+> `POST /plugins/:id/enable|disable` or the approval-gated `harness_plugins`
+> tool, and configure them under `/settings/:plugin`.
 
-| # | Plugin | Adds to the UI | Backend | Enabled capture |
+In the pre-merge UI, each plugin was toggled through the **real `/plugins`
+switch**. Enabling showed exactly its surfaces and contributions; disabling
+removed its route/tab/panel and its backend endpoint **with no placeholder** or
+"not enabled" banner, and left other plugins untouched.
+
+| # | Plugin | Adds to the pre-merge UI (not ported) | Backend | Enabled capture |
 |--:|:--|:--|:--|:--|
 | 1 | `@decaf-ts/harness-board` | Board page, `local` source, `todo` column | `/board`, `/board/sources`, `/tasks` | ![board](images/plugin-board.png) |
 | 2 | `@decaf-ts/harness-board-github` | GitHub board source | `/board/sources` | ![board-github](images/plugin-board-github.png) |
 | 3 | `@decaf-ts/harness-board-jira` | Jira board source + status mapping | `/board/sources`, `/integrations` | ![board-jira](images/plugin-board-jira.png) |
 | 4 | `@decaf-ts/harness-cost` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
 | 5 | `@decaf-ts/harness-creator` | Creator console + theme | `/creator/requests`, `/creator/status` | ![creator](images/plugin-creator.png) |
-| 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel (rendered on `/plugin-demo` only) | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
+| 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel (pre-merge `/plugin-demo`; not ported) | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
 | 7 | `@decaf-ts/harness-evals` | Evals page + prompt evaluation | `/evals` | ![evals](images/plugin-evals.png) |
 | 8 | `@decaf-ts/harness-extensions-marketplace` | Extensions/Marketplace tab | `/marketplace/catalog` | ![marketplace](images/plugin-extensions-marketplace.png) |
 | 9 | `@decaf-ts/harness-files` | Files settings panel (`files.settings`) | `/files/settings` | ![files](images/plugin-files.png) |
@@ -1055,20 +1138,25 @@ other plugins untouched.
 | 22 | `@decaf-ts/harness-workflow` | Workflow settings panel (`workflow.settings`) | `/workflow/settings` | ![workflow](images/plugin-workflow.png) |
 | 23 | `@decaf-ts/harness-workspaces` | Workspaces page + files inspector tab | `/workspaces`, `/workspaces/:id/files/*` | ![workspaces](images/plugin-workspaces.png) |
 
-**Enable / disable procedure**
+**Enable / disable procedure (pre-merge UI; the `/plugins` page is not ported)**
 
-1. Open `/plugins`.
+The merged shell uses `POST /plugins/:id/enable|disable` or `harness_plugins`
+instead of this page. In the pre-merge UI:
+
+1. Open `/plugins` (pre-merge route; not ported into the merged shell).
 2. Find the plugin card (`article[data-plugin-name="<package>"]`).
 3. Toggle the switch (`button[role="switch"]`); the state persists across reload
    and requires no restart.
 4. Confirm its route/tab/panel appears, and its backend endpoint answers.
-5. Disable and confirm the route redirects to `/chat`, the tab disappears, the
-   panel unmounts, the endpoint answers `404`, and **no placeholder text leaks**.
+5. Disable and confirm the route redirects to the chat route (pre-merge
+   `/chat`), the tab disappears, the panel unmounts, the endpoint answers
+   `404`, and **no placeholder text leaks**.
 
 ### Plugin behaviour classes (generated from the live run)
 
-The generated guide's [plugin catalogue](./live/live-guide.md#plugin-catalogue--every-contribution-from-the-live-run)
-classifies every plugin from the surfaces it reported during the run, so a reader
+The generated guide's plugin catalogue (from the live run; `live/live-guide.md`
+is not committed in this tree) classifies every plugin from the surfaces it
+reported during the run, so a reader
 can tell what a plugin is responsible for before enabling it:
 
 - **backend-only** — controllers, models, event handlers, tools, prompts, skills
@@ -1084,21 +1172,32 @@ can tell what a plugin is responsible for before enabling it:
   `harness-workflow`, `harness-extensions-marketplace`.
 
 A disabled plugin reports no contributions, so it belongs to none of these
-classes and contributes no row outside `/plugins`.
+classes and contributes no row outside the pre-merge `/plugins` page.
 
 ---
 
-## Chapter 12 — Dummy plugin: discover → install → enable → use → disable
+## Chapter 12 — Dummy plugin: discover → install → enable → use → disable (pre-merge UI reference)
 
-This is the reference lifecycle every plugin follows.
+> **Not ported into the merged shell.** The `/extensions` Marketplace,
+> `/plugin-demo` dock route, and `/plugins` switch described here were not
+> ported and are not planned; use the `harness_plugins` tool or REST APIs (and
+> `/settings/:plugin` for plugin settings) in the merged shell.
 
-1. **Discover** the Dummy card in the curated Marketplace (`/extensions`).
+In the pre-merge UI this was the reference lifecycle every plugin follows.
+
+1. **Discover** the Dummy card in the curated Marketplace (pre-merge
+   `/extensions`; not ported into the merged shell; the catalog API is
+   `GET /marketplace/catalog`).
 2. **Install** hands off to the creator console pre-filled with
-   `action=install` and `target=@decaf-ts/harness-dummy`.
-3. **Enable** the plugin from `/plugins` and reload; the persisted switch stays on.
-4. **Use** the `dummy.ping` dock panel on `/plugin-demo` (the shell renders no
-   global dock, so this is the only place the dock slot mounts) — "Click me"
-   calls `/dummy/ping` and renders `DUMMY PLUGIN OK`.
+   `action=install` and `target=@decaf-ts/harness-dummy` (pre-merge console;
+   use the `harness_plugins` tool or `POST /creator/requests` in the merged
+   shell).
+3. **Enable** the plugin from `/plugins` (pre-merge page; not ported) or with
+   `harness_plugins`; the persisted state stays on.
+4. **Use** the `dummy.ping` dock panel on the pre-merge `/plugin-demo` route
+   (not ported into the merged shell; the shell renders no global dock, so this
+   was the only place the dock slot mounted) — "Click me" calls `/dummy/ping`
+   and renders `DUMMY PLUGIN OK`.
 5. **Disable** — the panel unmounts, the catalog drops `dummy.ping`, and
    `/dummy/ping` returns `404` immediately (no restart, no placeholder).
 
@@ -1114,7 +1213,13 @@ This is the reference lifecycle every plugin follows.
 
 ---
 
-## Chapter 13 — Creator mode: add a feature live
+## Chapter 13 — Creator mode: add a feature live (pre-merge UI reference)
+
+> The pre-merge `/creator` console and `/plugins` page were not ported into the
+> merged shell and are not planned; the creator HTTP routes,
+> `harness_improve`/`harness_plugins` tools, and `/settings/:plugin` remain.
+> The steps below are the pre-merge click path; the API/tool contract they
+> exercise is current.
 
 Creator mode lets the running program change itself safely: request → plan →
 sandboxed build → preview/diff review → human approval → apply → enable →
@@ -1123,9 +1228,10 @@ rollback. It is **explicit and request-scoped** (D2), approval is
 (D4), and it is **decoupled from source mode** (D5). The full click/story
 contract is in [US-4](#us-4--creator-mode-improve-the-harness-through-an-llm-driven-pipeline-emphasized).
 
-1. **Console** (`/creator`): unlock if needed (`creator-diagnostics` explains
-   any blocker), then enter a natural-language request
-   (`POST /creator/requests`).
+1. **Console** (pre-merge `/creator`; not ported into the merged shell): unlock
+   if needed (`creator-diagnostics` explained any blocker), then enter a
+   natural-language request (`POST /creator/requests`). In the merged shell use
+   `GET /creator/status` and `POST /creator/requests`.
 2. **Plan** the request (`POST /creator/requests/:id/plan`): review the files,
    capabilities, scope, and permissions; `creator-plan-source-kind` and
    `creator-policy` show the source kind and effective policy.
@@ -1149,7 +1255,8 @@ contract is in [US-4](#us-4--creator-mode-improve-the-harness-through-an-llm-dri
    re-verifies the preview digest and build tree, rejects tampered, extra,
    missing, or symlinked files, installs only an immutable verified copy of the
    approved regular files, and installs the produced plugin **disabled**.
-6. **Enable** the new plugin from `/plugins` (or `harness_plugins`).
+6. **Enable** the new plugin with `harness_plugins` (the pre-merge `/plugins`
+   page is not ported into the merged shell).
 7. The new **backend route** and **UI panel** mount live through the gateway
    (D6, no full reload).
 8. **Roll back** in one click (`creator-rollback` →
@@ -1177,12 +1284,13 @@ Worked example from the verified run: `add a plugin called
 
 ---
 
-## Chapter 14 — with-ai skills: import and navigation
+## Chapter 14 — with-ai skills: import and navigation (pre-merge UI reference)
 
 - The **with-ai skill catalogue** is gated: skills from `with-ai://` are marked
   with the `with-ai` tag and stay locked until the decryption key is entered.
 - The key is kept in memory only and is **never stored**.
-- **Unlock** at runtime from the plugins page; the imported skills appear in the
+- **Unlock** at runtime through the plugins API/tool (the pre-merge plugins
+  page is not ported into the merged shell); the imported skills appear in the
   catalogue and can be selected/navigated like any other skill.
 - **Lock** again wipes the key and returns to the locked catalogue.
 
@@ -1192,10 +1300,15 @@ Worked example from the verified run: `add a plugin called
 
 ---
 
-## Chapter 15 — User-visible tasks you can perform
+## Chapter 15 — User-visible tasks you can perform (pre-merge UI reference)
 
-Grouped by surface; every task is exercised by the P6 e2e matrix or the guide
-runner.
+> The merged shell's UI is limited to `/login`, `/home`, `/workspace`,
+> `/settings`, and `/settings/:plugin`; page tasks below marked with pre-merge
+> routes are not available as screens in the merged shell, though their APIs
+> and tools remain.
+
+Grouped by surface; in the pre-merge UI every task was exercised by the P6 e2e
+matrix or the guide runner.
 
 **Boot and shell**
 
@@ -1225,8 +1338,9 @@ runner.
 
 - Create a task; open the drawer; move a task between columns (drag or keyboard);
   bulk-import tickets; decompose a ticket; approve/retry/cancel a run; inspect
-  evidence. Open the `/graph` destination to read the live task DAG with nodes,
-  dependency edges, an inspector and zoom.
+  evidence. Open the pre-merge `/graph` destination (not ported into the merged
+  shell) to read the live task DAG with nodes, dependency edges, an inspector
+  and zoom.
 
 **Studio**
 
@@ -1272,7 +1386,7 @@ runner.
 |:--|:--|
 | Storyboard engine walk | ✅ `completed`, 121/121 steps; assembled guide 227/227 |
 | Images | ✅ 121 live PNGs copied into `images/` (227 guide screenshots), all non-empty |
-| Live shell smoke (built client + fixture host) | ✅ `/chat` shell + composer |
+| Live shell smoke (built client + fixture host) | ✅ pre-merge `/chat` shell + composer (merged shell route is `/workspace`) |
 | Residual-control journey (P8) | ✅ 6/6 R1–R3 + plugin-absence tests |
 | Chapter coverage | 15 scenario chapters (boot → with-ai); 31 assembled guide chapters |
 | Plugin coverage | 23/23 first-party plugins |
@@ -1329,5 +1443,4 @@ Full log: [`verification.md`](./verification.md) and
    in "Regenerate the guide from a live run"). Existing committed images remain
    from the last successful live run; use that command to refresh them.
 
-Full log: [`verification.md`](./verification.md), [`run-log.md`](./run-log.md)
-and the generated [`live/live-guide.md`](./live/live-guide.md).
+Full log: [`verification.md`](./verification.md) and [`run-log.md`](./run-log.md).

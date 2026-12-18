@@ -17,7 +17,7 @@ import type { EventBus } from "../../core/events/EventBus";
 import {
   collectLlmProviderContributions,
   type LlmProviderContribution,
-} from "../../core/llm/decorators";
+} from "../../shared/llm/decorators";
 import { AI_CONTRIBUTION_KINDS } from "../../core/ai/models";
 import type {
   HarnessCapability,
@@ -46,7 +46,7 @@ import type {
   ContributionRegistry,
   PluginSurfaceEntry,
 } from "./ContributionRegistry";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Bundle context enriched with the plugin contribution surface
@@ -1090,8 +1090,8 @@ export function createPluginContext(
     require<T = unknown>(key: string): T {
       return rootScope.resolve<T>(key);
     },
-    registerModel(model: any) {
-      const dispose = base.registerModel(model);
+    registerModel(model: any, options?: { always?: boolean }) {
+      const dispose = base.registerModel(model, options);
       collectEffect(dispose);
       const id = nameOf(model, "model");
       recordSurface(
@@ -1101,8 +1101,11 @@ export function createPluginContext(
     },
     ...(typeof base.registerController === "function"
       ? {
-          registerController(controller: any) {
-            const dispose = base.registerController!(controller);
+          registerController(
+            controller: any,
+            options?: { always?: boolean }
+          ) {
+            const dispose = base.registerController!(controller, options);
             collectEffect(dispose);
             const id = nameOf(controller, "controller");
             recordSurface(

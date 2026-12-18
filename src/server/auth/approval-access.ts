@@ -10,7 +10,7 @@ import {
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { withHarnessContext } from "../../core/context";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 
 interface NonceRecord {
   actor: string;

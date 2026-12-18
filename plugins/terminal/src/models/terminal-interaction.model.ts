@@ -1,1 +1,1 @@
-export * from "../shared/models/terminal-interaction.model";
+export * from "../shared/models/TerminalInteraction";

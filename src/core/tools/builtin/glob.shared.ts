@@ -1,5 +1,5 @@
 import { relative, resolve } from "node:path";
-import { HarnessError } from "../../errors";
+import { HarnessError } from "../../../shared/errors";
 import { isPathInside } from "./fs.tool";
 
 export interface GlobSearchRequest {

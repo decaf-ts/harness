@@ -13,8 +13,8 @@ import {
 import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Observable } from "rxjs";
-import type { Session, SessionEvent } from "../../core/session/models";
-import { HarnessError } from "../../core/errors";
+import type { Session, SessionEvent } from "../../shared/session/models";
+import { HarnessError } from "../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
   buildHistoryPage,

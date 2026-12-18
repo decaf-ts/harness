@@ -44,7 +44,9 @@ const TRANSLATIONS: Record<"en" | "pt", Record<string, any>> = {
 };
 
 /** Flattened harness-owned translation keys (never for-angular's `agent.*`). */
-const HARNESS_KEYS = flattenKeys(TRANSLATIONS.en).filter((key) => key.startsWith("harness."));
+const HARNESS_KEYS = flattenKeys(TRANSLATIONS.en).filter((key) =>
+  key.startsWith("harness.")
+);
 
 // Decorated settings/plugin/skill models expose their field labels as
 // `harness.<area>.<field>.label` keys, but the model renderer resolves them
@@ -115,18 +117,25 @@ const SCENARIOS: Scenario[] = [
     description: "Chat -- new conversation before the first message",
     setup: async (page) => {
       await page.goto("/chat", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+      await page.waitForSelector(".chat-composer__input:visible", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(500);
     },
   },
   {
     id: "chat-conversation",
-    description: "Chat -- completed exchange with reasoning, tools, and assistant answer",
+    description:
+      "Chat -- completed exchange with reasoning, tools, and assistant answer",
     setup: async (page) => {
       await page.goto("/chat/chat-fixture", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+      await page.waitForSelector(".chat-composer__input:visible", {
+        timeout: 30_000,
+      });
       await sendMessage(page, "Show me the harness status.");
-      await page.waitForSelector(".agent-chat__message--assistant", { timeout: 30_000 });
+      await page.waitForSelector(".agent-chat__message--assistant", {
+        timeout: 30_000,
+      });
       await page.waitForFunction(
         () => !document.querySelector(".chat-composer--running"),
         undefined,
@@ -139,16 +148,23 @@ const SCENARIOS: Scenario[] = [
     id: "chat-running",
     description: "Chat -- response in flight (running composer state)",
     setup: async (page) => {
-      await page.goto("/chat/running-fixture", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+      await page.goto("/chat/running-fixture", {
+        waitUntil: "domcontentloaded",
+      });
+      await page.waitForSelector(".chat-composer__input:visible", {
+        timeout: 30_000,
+      });
       await sendMessage(page, "Keep working on the harness status.");
       // The page renders the files-aware composer when the files surface is
       // mounted and the DSW shell otherwise; both expose the running state on
       // the underlying chat composer, so wait on that page-composer marker
       // instead of a wrapper-specific class.
-      await page.waitForSelector(".harness-chat-page__composer .chat-composer--running", {
-        timeout: 30_000,
-      });
+      await page.waitForSelector(
+        ".harness-chat-page__composer .chat-composer--running",
+        {
+          timeout: 30_000,
+        }
+      );
       await page.waitForTimeout(250);
     },
   },
@@ -157,43 +173,58 @@ const SCENARIOS: Scenario[] = [
     description: "Settings -- standalone settings page in its ready state",
     setup: async (page) => {
       await page.goto("/settings", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('[data-testid="settings-page"]', { timeout: 30_000 });
+      await page.waitForSelector('[data-testid="settings-page"]', {
+        timeout: 30_000,
+      });
       // Settings is a real page now, not the retired settings drawer.
-      await expect(page.locator("ngx-decaf-dsw-settings-drawer")).toHaveCount(0);
-      await page.waitForSelector(".harness-settings-page__save", { timeout: 30_000 });
+      await expect(page.locator("ngx-decaf-dcfh-settings-drawer")).toHaveCount(
+        0
+      );
+      await page.waitForSelector(".harness-settings-page__save", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(400);
     },
   },
   {
     id: "settings-loading",
-    description: "Settings -- loading state before the settings document resolves",
+    description:
+      "Settings -- loading state before the settings document resolves",
     before: async (page) => {
       await delaySettingsResponse(page, 15_000);
     },
     setup: async (page) => {
       await page.goto("/settings", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".harness-settings-page__status", { timeout: 30_000 });
+      await page.waitForSelector(".harness-settings-page__status", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(150);
     },
   },
   {
     id: "settings-error",
-    description: "Settings -- error state when the settings document cannot be loaded",
+    description:
+      "Settings -- error state when the settings document cannot be loaded",
     before: async (page) => {
       await failSettingsRequest(page);
     },
     setup: async (page) => {
       await page.goto("/settings", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".harness-settings-page__status--error", { timeout: 30_000 });
+      await page.waitForSelector(".harness-settings-page__status--error", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(200);
     },
   },
   {
     id: "plugins-populated",
-    description: "Plugins -- installed plugins and catalogued skills (populated)",
+    description:
+      "Plugins -- installed plugins and catalogued skills (populated)",
     setup: async (page) => {
       await page.goto("/plugins", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".harness-plugins-page__grid", { timeout: 30_000 });
+      await page.waitForSelector(".harness-plugins-page__grid", {
+        timeout: 30_000,
+      });
       await page.waitForFunction(
         () => document.querySelectorAll(".harness-card").length >= 3,
         undefined,
@@ -210,7 +241,9 @@ const SCENARIOS: Scenario[] = [
     },
     setup: async (page) => {
       await page.goto("/plugins", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".harness-plugins-page__empty", { timeout: 30_000 });
+      await page.waitForSelector(".harness-plugins-page__empty", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(250);
     },
   },
@@ -218,17 +251,24 @@ const SCENARIOS: Scenario[] = [
     id: "terminal-question",
     description: "Terminal -- pending agent question with labelled options",
     setup: async (page) => {
-      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.goto("/terminal/chat-fixture", {
+        waitUntil: "domcontentloaded",
+      });
       await page.waitForSelector(".terminal-question", { timeout: 30_000 });
       await page.waitForTimeout(400);
     },
   },
   {
     id: "terminal-approval",
-    description: "Terminal -- pending tool approval selected from the interaction rail",
+    description:
+      "Terminal -- pending tool approval selected from the interaction rail",
     setup: async (page) => {
-      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".terminal-surface__item", { timeout: 30_000 });
+      await page.goto("/terminal/chat-fixture", {
+        waitUntil: "domcontentloaded",
+      });
+      await page.waitForSelector(".terminal-surface__item", {
+        timeout: 30_000,
+      });
       await page
         .locator(".terminal-surface__item", { hasText: "shell" })
         .first()
@@ -244,19 +284,26 @@ const SCENARIOS: Scenario[] = [
       await emptyTerminalInteractions(page);
     },
     setup: async (page) => {
-      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".terminal-surface__empty", { timeout: 30_000 });
+      await page.goto("/terminal/chat-fixture", {
+        waitUntil: "domcontentloaded",
+      });
+      await page.waitForSelector(".terminal-surface__empty", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(250);
     },
   },
   {
     id: "terminal-loading",
-    description: "Terminal -- loading state before the pending interactions resolve",
+    description:
+      "Terminal -- loading state before the pending interactions resolve",
     before: async (page) => {
       await delayTerminalResponse(page, 15_000);
     },
     setup: async (page) => {
-      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.goto("/terminal/chat-fixture", {
+        waitUntil: "domcontentloaded",
+      });
       await page.waitForSelector(".harness-terminal-page__loading", {
         timeout: 30_000,
       });
@@ -265,12 +312,15 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "terminal-error",
-    description: "Terminal -- error state when the pending interactions cannot be loaded",
+    description:
+      "Terminal -- error state when the pending interactions cannot be loaded",
     before: async (page) => {
       await failTerminalInteractions(page);
     },
     setup: async (page) => {
-      await page.goto("/terminal/chat-fixture", { waitUntil: "domcontentloaded" });
+      await page.goto("/terminal/chat-fixture", {
+        waitUntil: "domcontentloaded",
+      });
       await page.waitForSelector(".harness-terminal-page__error", {
         timeout: 30_000,
       });
@@ -279,13 +329,16 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "plugins-error",
-    description: "Plugins -- error state when the plugin catalog cannot be loaded",
+    description:
+      "Plugins -- error state when the plugin catalog cannot be loaded",
     before: async (page) => {
       await failCatalog(page);
     },
     setup: async (page) => {
       await page.goto("/plugins", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".harness-plugins-page__error", { timeout: 30_000 });
+      await page.waitForSelector(".harness-plugins-page__error", {
+        timeout: 30_000,
+      });
       await page.waitForTimeout(250);
     },
   },
@@ -485,7 +538,9 @@ test.describe("UI i18n screenshots", () => {
   }
 
   test.afterAll(async () => {
-    const missing = SCENARIOS.filter((scenario) => !records.some((record) => record.id === scenario.id));
+    const missing = SCENARIOS.filter(
+      (scenario) => !records.some((record) => record.id === scenario.id)
+    );
     if (missing.length > 0) {
       throw new Error(
         `UI i18n screenshot test did not cover: ${missing.map((scenario) => scenario.id).join(", ")}`
@@ -495,7 +550,10 @@ test.describe("UI i18n screenshots", () => {
     const mode = isReportMode ? "report" : "normal";
     const outDir = path.join(OUTPUT_ROOT, mode);
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(path.join(outDir, "mapping.json"), JSON.stringify(records, null, 2));
+    writeFileSync(
+      path.join(outDir, "mapping.json"),
+      JSON.stringify(records, null, 2)
+    );
   });
 });
 
@@ -510,7 +568,10 @@ async function installBootstrapFlags(page: Page): Promise<void> {
   );
 }
 
-async function captureNormal(page: Page, scenario: Scenario): Promise<ScenarioRecord> {
+async function captureNormal(
+  page: Page,
+  scenario: Scenario
+): Promise<ScenarioRecord> {
   const mode = "normal";
   const outDir = path.join(OUTPUT_ROOT, mode);
   mkdirSync(outDir, { recursive: true });
@@ -540,7 +601,10 @@ async function captureNormal(page: Page, scenario: Scenario): Promise<ScenarioRe
   };
 }
 
-async function captureReport(page: Page, scenario: Scenario): Promise<ScenarioRecord> {
+async function captureReport(
+  page: Page,
+  scenario: Scenario
+): Promise<ScenarioRecord> {
   const mode = "report";
   const outDir = path.join(OUTPUT_ROOT, mode);
   mkdirSync(outDir, { recursive: true });
@@ -583,16 +647,23 @@ async function waitForLocale(page: Page, language: Language): Promise<void> {
   const expected = TRANSLATIONS[language].harness.language.toggle as string;
   const label = page.locator(LANGUAGE_LABEL_SELECTOR);
   await label.waitFor({ state: "visible", timeout: 30_000 });
-  const known = [TRANSLATIONS.en.harness.language.toggle, TRANSLATIONS.pt.harness.language.toggle];
+  const known = [
+    TRANSLATIONS.en.harness.language.toggle,
+    TRANSLATIONS.pt.harness.language.toggle,
+  ];
   await page.waitForFunction(
-    ({ selector, values }) => values.includes((document.querySelector(selector)?.textContent ?? "").trim()),
+    ({ selector, values }) =>
+      values.includes(
+        (document.querySelector(selector)?.textContent ?? "").trim()
+      ),
     { selector: LANGUAGE_LABEL_SELECTOR, values: known },
     { timeout: 30_000 }
   );
   if ((await label.innerText()).trim() !== expected) {
     await page.locator("#harness-language-toggle").click();
     await page.waitForFunction(
-      ({ selector, text }) => (document.querySelector(selector)?.textContent ?? "").trim() === text,
+      ({ selector, text }) =>
+        (document.querySelector(selector)?.textContent ?? "").trim() === text,
       { selector: LANGUAGE_LABEL_SELECTOR, text: expected },
       { timeout: 30_000 }
     );
@@ -601,67 +672,83 @@ async function waitForLocale(page: Page, language: Language): Promise<void> {
 }
 
 async function applyReportOverlay(page: Page): Promise<Numbering[]> {
-  return page.evaluate(({ keys, labelValues }) => {
-    const keySet = new Set(keys as string[]);
-    const labelMap = labelValues as Record<string, string[]>;
-    const all = Array.from(document.querySelectorAll("*"));
-    const matches = all.filter((element) => {
-      const text = (element.textContent ?? "").trim();
-      if (!text || (!keySet.has(text) && !labelMap[text])) return false;
-      const rect = element.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    });
-    const innermost = matches.filter(
-      (element) => !matches.some((other) => other !== element && element.contains(other))
-    );
+  return page.evaluate(
+    ({ keys, labelValues }) => {
+      const keySet = new Set(keys as string[]);
+      const labelMap = labelValues as Record<string, string[]>;
+      const all = Array.from(document.querySelectorAll("*"));
+      const matches = all.filter((element) => {
+        const text = (element.textContent ?? "").trim();
+        if (!text || (!keySet.has(text) && !labelMap[text])) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+      const innermost = matches.filter(
+        (element) =>
+          !matches.some((other) => other !== element && element.contains(other))
+      );
 
-    return innermost.map((element, index) => {
-      const number = index + 1;
-      const text = (element.textContent ?? "").trim();
-      const key = keySet.has(text) ? text : pickLabelKey(element, text, labelMap);
-      const rect = element.getBoundingClientRect();
+      return innermost.map((element, index) => {
+        const number = index + 1;
+        const text = (element.textContent ?? "").trim();
+        const key = keySet.has(text)
+          ? text
+          : pickLabelKey(element, text, labelMap);
+        const rect = element.getBoundingClientRect();
 
-      const badge = document.createElement("div");
-      badge.textContent = String(number);
-      badge.setAttribute("data-ui-report-badge", "true");
-      badge.style.position = "absolute";
-      badge.style.left = `${rect.left + window.scrollX}px`;
-      badge.style.top = `${rect.top + window.scrollY - 14}px`;
-      badge.style.background = "#ff0055";
-      badge.style.color = "#fff";
-      badge.style.font = "10px/1.2 monospace";
-      badge.style.padding = "1px 4px";
-      badge.style.zIndex = "999999";
-      document.body.appendChild(badge);
+        const badge = document.createElement("div");
+        badge.textContent = String(number);
+        badge.setAttribute("data-ui-report-badge", "true");
+        badge.style.position = "absolute";
+        badge.style.left = `${rect.left + window.scrollX}px`;
+        badge.style.top = `${rect.top + window.scrollY - 14}px`;
+        badge.style.background = "#ff0055";
+        badge.style.color = "#fff";
+        badge.style.font = "10px/1.2 monospace";
+        badge.style.padding = "1px 4px";
+        badge.style.zIndex = "999999";
+        document.body.appendChild(badge);
 
-      const outline = document.createElement("div");
-      outline.setAttribute("data-ui-report-outline", "true");
-      outline.style.position = "absolute";
-      outline.style.left = `${rect.left + window.scrollX}px`;
-      outline.style.top = `${rect.top + window.scrollY}px`;
-      outline.style.width = `${rect.width}px`;
-      outline.style.height = `${rect.height}px`;
-      outline.style.boxSizing = "border-box";
-      outline.style.border = "1px solid #ff0055";
-      outline.style.pointerEvents = "none";
-      outline.style.zIndex = "999998";
-      document.body.appendChild(outline);
+        const outline = document.createElement("div");
+        outline.setAttribute("data-ui-report-outline", "true");
+        outline.style.position = "absolute";
+        outline.style.left = `${rect.left + window.scrollX}px`;
+        outline.style.top = `${rect.top + window.scrollY}px`;
+        outline.style.width = `${rect.width}px`;
+        outline.style.height = `${rect.height}px`;
+        outline.style.boxSizing = "border-box";
+        outline.style.border = "1px solid #ff0055";
+        outline.style.pointerEvents = "none";
+        outline.style.zIndex = "999998";
+        document.body.appendChild(outline);
 
-      return { number, key };
-    });
+        return { number, key };
+      });
 
-    function pickLabelKey(element: Element, text: string, map: Record<string, string[]>): string {
-      const candidates = map[text] ?? [];
-      if (candidates.length <= 1) return candidates[0] ?? text;
-      const grid = element.closest(".harness-plugins-page__grid");
-      if (grid) {
-        const grids = Array.from(document.querySelectorAll(".harness-plugins-page__grid"));
-        const area = grids.indexOf(grid) === 0 ? "plugins" : "skills";
-        return candidates.find((candidate) => candidate.startsWith(`harness.${area}.`)) ?? candidates[0];
+      function pickLabelKey(
+        element: Element,
+        text: string,
+        map: Record<string, string[]>
+      ): string {
+        const candidates = map[text] ?? [];
+        if (candidates.length <= 1) return candidates[0] ?? text;
+        const grid = element.closest(".harness-plugins-page__grid");
+        if (grid) {
+          const grids = Array.from(
+            document.querySelectorAll(".harness-plugins-page__grid")
+          );
+          const area = grids.indexOf(grid) === 0 ? "plugins" : "skills";
+          return (
+            candidates.find((candidate) =>
+              candidate.startsWith(`harness.${area}.`)
+            ) ?? candidates[0]
+          );
+        }
+        return candidates[0];
       }
-      return candidates[0];
-    }
-  }, { keys: HARNESS_KEYS, labelValues: MODEL_LABEL_VALUES });
+    },
+    { keys: HARNESS_KEYS, labelValues: MODEL_LABEL_VALUES }
+  );
 }
 
 async function clearReportOverlay(page: Page): Promise<void> {
@@ -677,7 +764,10 @@ async function sendMessage(page: Page, message: string): Promise<void> {
   await page.click('[data-action="send"]:visible');
 }
 
-async function delaySettingsResponse(page: Page, delayMs: number): Promise<void> {
+async function delaySettingsResponse(
+  page: Page,
+  delayMs: number
+): Promise<void> {
   await page.route("**/settings", async (route: Route, request: Request) => {
     if (request.resourceType() === "document") {
       await route.continue();
@@ -692,47 +782,59 @@ async function delaySettingsResponse(page: Page, delayMs: number): Promise<void>
   });
 }
 
-async function delayTerminalResponse(page: Page, delayMs: number): Promise<void> {
-  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
-    if (request.resourceType() === "document") {
-      await route.continue();
-      return;
+async function delayTerminalResponse(
+  page: Page,
+  delayMs: number
+): Promise<void> {
+  await page.route(
+    "**/terminal/interactions*",
+    async (route: Route, request: Request) => {
+      if (request.resourceType() === "document") {
+        await route.continue();
+        return;
+      }
+      try {
+        await new Promise((done) => setTimeout(done, delayMs));
+        await route.continue();
+      } catch {
+        // The scenario finishes and closes the page before the delayed response.
+      }
     }
-    try {
-      await new Promise((done) => setTimeout(done, delayMs));
-      await route.continue();
-    } catch {
-      // The scenario finishes and closes the page before the delayed response.
-    }
-  });
+  );
 }
 
 async function failTerminalInteractions(page: Page): Promise<void> {
-  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
-    if (request.resourceType() === "document") {
-      await route.continue();
-      return;
+  await page.route(
+    "**/terminal/interactions*",
+    async (route: Route, request: Request) => {
+      if (request.resourceType() === "document") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "terminal interactions unavailable" }),
+      });
     }
-    await route.fulfill({
-      status: 500,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "terminal interactions unavailable" }),
-    });
-  });
+  );
 }
 
 async function emptyTerminalInteractions(page: Page): Promise<void> {
-  await page.route("**/terminal/interactions*", async (route: Route, request: Request) => {
-    if (request.resourceType() === "document") {
-      await route.continue();
-      return;
+  await page.route(
+    "**/terminal/interactions*",
+    async (route: Route, request: Request) => {
+      if (request.resourceType() === "document") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "[]",
+      });
     }
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: "[]",
-    });
-  });
+  );
 }
 
 async function failSettingsRequest(page: Page): Promise<void> {
@@ -850,7 +952,11 @@ async function emptyCatalog(page: Page): Promise<void> {
         await handler.continue();
         return;
       }
-      await handler.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      await handler.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "[]",
+      });
     });
   }
 }
@@ -882,7 +988,8 @@ function flattenKeys(value: Record<string, any>, prefix = ""): string[] {
   const keys: string[] = [];
   for (const [key, nested] of Object.entries(value)) {
     const next = prefix ? `${prefix}.${key}` : key;
-    if (nested && typeof nested === "object") keys.push(...flattenKeys(nested, next));
+    if (nested && typeof nested === "object")
+      keys.push(...flattenKeys(nested, next));
     else keys.push(next);
   }
   return keys;

@@ -1,0 +1,14 @@
+PASS tests/unit/bin/patch-env.test.ts
+  patch-env.mjs
+    ✓ expands the template defaults into the generated environment (26 ms)
+    ✓ lets .env.local override the template defaults (23 ms)
+    ✓ mirrors the server auth token when HARNESS_API_TOKEN is empty (21 ms)
+    ✓ keeps an explicit HARNESS_API_TOKEN over the server auth token (23 ms)
+    ✓ reports an unresolved placeholder and leaves the generated file untouched (21 ms)
+    ✓ falls back to the template defaults when .env.local is missing (27 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       6 passed, 6 total
+Snapshots:   0 total
+Time:        0.692 s
+Ran all test suites matching tests/unit/bin/patch-env.test.ts.

@@ -1,4 +1,4 @@
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import type { CommandHandler, CommandRegistration } from "./types";
 
 /**

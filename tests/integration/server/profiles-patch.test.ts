@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installFixtureModels } from "./fixtures/plugins/harness-fixture-plugin/models";
@@ -28,10 +28,89 @@ import {
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-server-workspace-"));
 const patchDirectory = mkdtempSync(join(tmpdir(), "harness-server-patch-"));
 const patchPath = join(patchDirectory, "harness.patch.json");
+const precedencePluginRoot = mkdtempSync(
+  join(tmpdir(), "harness-server-precedence-")
+);
+const PRECEDENCE_PLUGIN = "saa-4909-precedence-plugin";
+const precedenceSentinels = {
+  module: join(precedencePluginRoot, "module-evaluated"),
+  always: join(precedencePluginRoot, "register-always"),
+  setup: join(precedencePluginRoot, "definition-setup"),
+  register: join(precedencePluginRoot, "register"),
+};
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 installFixtureModels();
+
+function writePrecedencePlugin(): void {
+  const directory = join(precedencePluginRoot, PRECEDENCE_PLUGIN);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, "package.json"),
+    JSON.stringify(
+      {
+        name: PRECEDENCE_PLUGIN,
+        version: "1.0.0",
+        private: true,
+        type: "module",
+        decaf: {
+          plugin: {
+            bundles: ["./bundle.mjs"],
+          },
+        },
+      },
+      null,
+      2
+    ),
+    "utf8"
+  );
+  writeFileSync(
+    join(directory, "bundle.mjs"),
+    `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(precedenceSentinels.module)}, "module-evaluated");
+export const precedenceDefinition = {
+  id: ${JSON.stringify(PRECEDENCE_PLUGIN)},
+  setup() {
+    writeFileSync(${JSON.stringify(precedenceSentinels.setup)}, "definition-setup");
+  },
+};
+export const precedenceBundle = {
+  name: ${JSON.stringify(`${PRECEDENCE_PLUGIN}-bundle`)},
+  registerAlways(ctx) {
+    writeFileSync(${JSON.stringify(precedenceSentinels.always)}, "register-always");
+    ctx.registerRoute({
+      method: "get",
+      path: ${JSON.stringify(`/${PRECEDENCE_PLUGIN}/always`)},
+      handler(_request, response) {
+        response.statusCode = 200;
+        response.end("always-ok");
+      },
+    });
+  },
+  register(ctx) {
+    writeFileSync(${JSON.stringify(precedenceSentinels.register)}, "register");
+    ctx.effect(ctx.tools.register({
+      name: "saa_4909_precedence_tool",
+      description: "SAA-4909 strict precedence fixture tool",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+      async execute() { return "precedence-tool"; },
+    }));
+    ctx.registerRoute({
+      method: "get",
+      path: ${JSON.stringify(`/${PRECEDENCE_PLUGIN}/regular`)},
+      handler(_request, response) {
+        response.statusCode = 200;
+        response.end("regular-ok");
+      },
+    });
+  },
+};
+export const bundles = [precedenceBundle];
+`,
+    "utf8"
+  );
+}
 
 jest.setTimeout(30000);
 
@@ -41,6 +120,7 @@ describe("harness server integration: base profile, patch overlay and plugin tog
   let baseUrl = "";
 
   beforeAll(async () => {
+    writePrecedencePlugin();
     writeFileSync(
       patchPath,
       JSON.stringify(
@@ -59,7 +139,7 @@ describe("harness server integration: base profile, patch overlay and plugin tog
             patch: { applied: true },
           },
           plugins: {
-            enable: [EXTRA_PLUGIN],
+            enable: [EXTRA_PLUGIN, PRECEDENCE_PLUGIN],
             disable: [FIXTURE_PLUGIN],
           },
         },
@@ -74,14 +154,14 @@ describe("harness server integration: base profile, patch overlay and plugin tog
       host: "127.0.0.1",
       profile: "base",
       patchPath,
-      pluginRoots: [PLUGIN_FIXTURES_ROOT],
+      pluginRoots: [PLUGIN_FIXTURES_ROOT, precedencePluginRoot],
       enabledPlugins: [
         FIXTURE_PLUGIN,
         BROKEN_MANIFEST_PLUGIN,
         BROKEN_BUNDLE_PLUGIN,
         UNLISTED_PLUGIN,
       ],
-      disabledPlugins: [EXTRA_PLUGIN, UNLISTED_PLUGIN],
+      disabledPlugins: [UNLISTED_PLUGIN, PRECEDENCE_PLUGIN],
     });
     baseUrl = serverUrl(server);
   });
@@ -90,6 +170,7 @@ describe("harness server integration: base profile, patch overlay and plugin tog
     await server?.close();
     await removeDir(workspaceRoot);
     await removeDir(patchDirectory);
+    await removeDir(precedencePluginRoot);
   });
 
   void itReportsOnFailure(
@@ -288,6 +369,43 @@ describe("harness server integration: base profile, patch overlay and plugin tog
       await submitReport(reporter, report, {
         status: 200,
         data: { unlisted: unlisted ?? null },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 5 - a plugin in both the boot kill-switch and the patch enable list stays disabled at boot",
+    async () => {
+      const report = newReport();
+      const plugins = await request<Array<Record<string, any>>>(
+        `${baseUrl}/plugins`
+      );
+      report.assertToBe(200, plugins.status, "plugins status");
+      const precedence = plugins.body.find(
+        (plugin) => plugin.name === PRECEDENCE_PLUGIN
+      );
+      report.assertToBeDefined(precedence, "precedence plugin discovered");
+      report.assertToBe(false, precedence?.enabled, "boot disabled wins over patch enable");
+      report.assertToBe("inactive", precedence?.state, "precedence plugin inactive");
+      for (const [label, file] of Object.entries(precedenceSentinels)) {
+        report.assertToBe(false, existsSync(file), `precedence ${label} sentinel absent`);
+      }
+      report.assertToBe(
+        undefined,
+        toolsOf().get("saa_4909_precedence_tool"),
+        "precedence plugin tool absent"
+      );
+      for (const path of [
+        `/${PRECEDENCE_PLUGIN}/regular`,
+        `/${PRECEDENCE_PLUGIN}/always`,
+      ]) {
+        const route = await request(`${baseUrl}${path}`);
+        report.assertToBe(404, route.status, `${path} returns 404`);
+      }
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { precedence: precedence ?? null },
       });
     }
   );

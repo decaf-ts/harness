@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { PassThrough } from "node:stream";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionNotFoundError } from "../../../src/core/errors";
+import { SessionNotFoundError } from "../../../src/shared/errors";
 import {
   PresetRegistry,
   STANDARD_PRESET_ID,

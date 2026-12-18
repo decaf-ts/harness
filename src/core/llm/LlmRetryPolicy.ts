@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 export const MAX_TIMER_DELAY_MS = 2_147_483_647;
 

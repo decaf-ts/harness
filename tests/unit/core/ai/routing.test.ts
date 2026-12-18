@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { EventBus } from "../../../../src/core/events/EventBus";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import {
   LLM_FALLBACK_CHANNEL,

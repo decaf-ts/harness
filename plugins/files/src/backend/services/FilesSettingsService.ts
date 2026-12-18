@@ -21,7 +21,7 @@ import { asFilesError, FilesValidationError } from "../../shared/errors";
 import {
   FILES_SETTINGS_ID,
   FilesSettings,
-} from "../../shared/models/files-settings.model";
+} from "../../shared/models/FilesSettings";
 
 /**
  * @description Read and update the persisted files plugin settings

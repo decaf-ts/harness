@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Controller, Get } from "@nestjs/common";
 import {
   PluginRouteConflictError as ErrorsPluginRouteConflictError,
-} from "../../../src/core/errors";
+} from "../../../src/shared/errors";
 import {
   PluginHttpRegistry,
   PluginRouteConflictError,

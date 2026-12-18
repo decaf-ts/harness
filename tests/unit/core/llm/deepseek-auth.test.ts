@@ -5,7 +5,7 @@ import {
   normalizeDeepSeekApiKey,
   resolveDeepSeekApiKey,
 } from "../../../../src/core/llm/DeepSeekLlmService";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 
 const savedEnv: Record<string, string | undefined> = {};
 

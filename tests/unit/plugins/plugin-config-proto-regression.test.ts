@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import {
   clonePluginConfig,
   mergePluginConfig,

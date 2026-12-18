@@ -15,7 +15,7 @@ import { Logging } from "@decaf-ts/logging";
 import {
   HarnessError,
   PluginRouteConflictError,
-} from "../core/errors";
+} from "../shared/errors";
 
 export { PluginRouteConflictError };
 
@@ -99,11 +99,13 @@ export interface MountedOwnerRoute {
 export interface MountControllerOptions {
   managed?: boolean;
   surface?: "controller" | "model";
+  always?: boolean;
 }
 
 interface ControllerGate {
   pluginName: string;
   prefixes: string[];
+  routes: CompiledControllerRoute[];
 }
 
 const log = Logging.for("PluginHttpRegistry");
@@ -143,6 +145,7 @@ interface MountedController {
   managed: boolean;
   surface: "controller" | "model";
   routes: CompiledControllerRoute[];
+  always: boolean;
 }
 
 interface BindingBase {
@@ -153,6 +156,7 @@ interface BindingBase {
   path: string;
   managed: boolean;
   active: boolean;
+  always?: boolean;
   previous?: RouteBinding;
 }
 
@@ -535,7 +539,9 @@ export class PluginHttpRegistry {
   private bindingActive(binding: {
     owner: string;
     managed: boolean;
+    always?: boolean;
   }): boolean {
+    if (binding.always === true) return true;
     if (!binding.managed) return true;
     return this.enabledOf(binding.owner) === true;
   }
@@ -661,16 +667,30 @@ export class PluginHttpRegistry {
    * plugin does not silently lose its gate.
    * @param {string} pluginName - owning plugin package name.
    * @param {unknown} controller - the controller class registered by the plugin.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - when `true`, skips creating the
+   * disable-time gate so the controller stays reachable while the plugin is
+   * disabled.
    * @return {function(): void} an idempotent no-op disposer.
    * @method
    */
-  registerController(pluginName: string, controller: unknown): () => void {
+  registerController(
+    pluginName: string,
+    controller: unknown,
+    options?: { always?: boolean }
+  ): () => void {
     if (this.registeredControllers.has(controller)) return () => undefined;
     if (this.enabledOf(pluginName) === undefined) return () => undefined;
     const prefixes = controllerPrefixes(controller);
     if (!prefixes.length) return () => undefined;
     this.registeredControllers.add(controller);
-    this.gates.push({ pluginName, prefixes });
+    if (options?.always !== true) {
+      this.gates.push({
+        pluginName,
+        prefixes,
+        routes: buildControllerRoutes(controller),
+      });
+    }
     log.debug(`Gated plugin controller`, { plugin: pluginName, prefixes });
     return () => undefined;
   }
@@ -696,12 +716,14 @@ export class PluginHttpRegistry {
     const managed =
       options.managed ?? this.enabledOf(pluginName) !== undefined;
     const surface = options.surface ?? "controller";
+    const always = options.always === true;
     const entry: MountedController = {
       owner: pluginName,
       controller,
       managed,
       surface,
       routes,
+      always,
     };
     const bindings: ControllerRouteBinding[] = [];
     const seen = new Set<string>();
@@ -723,6 +745,7 @@ export class PluginHttpRegistry {
         path: route.path,
         managed,
         active: true,
+        always,
         kind: "controller",
         entry,
         route,
@@ -1105,7 +1128,7 @@ export class PluginHttpRegistry {
     }
 
     for (const gate of this.gates) {
-      if (!this.matchesPrefix(path, gate.prefixes)) continue;
+      if (!this.matchesGate(method, path, gate)) continue;
       if (this.enabledOf(gate.pluginName) !== true) {
         this.notFound(response);
         return;
@@ -1178,6 +1201,35 @@ export class PluginHttpRegistry {
       if (lower === prefix || lower.startsWith(`${prefix}/`)) return true;
     }
     return false;
+  }
+
+  /**
+   * @description Test whether a request belongs to a gated controller
+   * @summary When the controller exposes Nest route metadata, the gate matches
+   * only those declared routes so another always-served controller on the same
+   * prefix (a plugin's settings routes) is not blocked. Controllers without
+   * route metadata keep the original prefix-wide gate.
+   * @param {string} method Lowercased request method.
+   * @param {string} path Normalized request path.
+   * @param {ControllerGate} gate The controller gate.
+   * @returns {boolean} True when the gate owns the request.
+   * @method
+   */
+  private matchesGate(
+    method: string,
+    path: string,
+    gate: ControllerGate
+  ): boolean {
+    if (gate.routes.length) {
+      return gate.routes.some(
+        (route) =>
+          (route.method === "all" ||
+            route.method === method ||
+            (method === "head" && route.method === "get")) &&
+          route.regexp.test(path)
+      );
+    }
+    return this.matchesPrefix(path, gate.prefixes);
   }
 
   private notFound(response: any): void {

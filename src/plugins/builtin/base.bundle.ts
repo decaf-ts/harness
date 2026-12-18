@@ -107,8 +107,8 @@ import {
   envStringArray,
   expandHomePath,
   resolveToolGuardMode,
-} from "../../server/env";
-import { HarnessError } from "../../core/errors";
+} from "../../core/config";
+import { HarnessError } from "../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 import { registerHarnessPluginsTool } from "../tools/harness-plugins.tool";
 import { TurnTrackingService } from "../../core/session/turnTracking";
@@ -362,7 +362,9 @@ export const baseBundle: HarnessBundle = {
     ctx.effect(checkpoints.attach(ctx.context));
 
     const sessionTitles = new SessionTitleService();
-    ctx.effect(sessionTitles.initialize({ sessions: ctx.sessions }, {}, ctx.context));
+    ctx.effect(
+      sessionTitles.initialize({ sessions: ctx.sessions }, {}, ctx.context)
+    );
     const sessionQuery = new SessionQueryService();
     ctx.effect(
       sessionQuery.initialize(
@@ -787,8 +789,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     );
 
     const workspaceRootUsable = await isUsableWorkspaceRoot(workspaceRoot);
-    const configuredAttachmentRoot =
-      process.env.HARNESS__ATTACHMENTS__ROOT;
+    const configuredAttachmentRoot = process.env.HARNESS__ATTACHMENTS__ROOT;
     const attachmentOverride =
       configuredAttachmentRoot && configuredAttachmentRoot.trim().length > 0
         ? resolve(configuredAttachmentRoot)

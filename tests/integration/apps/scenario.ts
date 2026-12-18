@@ -38,7 +38,7 @@ export const APPS_PARITY_SCENARIO = "apps-host-parity-v1";
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/bin/cli.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
 const BUILT_SDK_SERVER = resolve(ROOT, "lib/cjs/sdk/server.cjs");
 
 /** Whether the compiled CLI needed by the headless/CLI steps is present. */

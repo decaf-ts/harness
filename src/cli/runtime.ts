@@ -1,21 +1,19 @@
 import { Service } from "@decaf-ts/core";
-import type { AgentLoopService } from "../core/agent/AgentLoopService";
-import type { LlmSelector } from "../core/llm/LlmSelector";
-import type { SessionLogService } from "../core/session/SessionLogService";
-import type { SkillRegistryService } from "../core/skills/SkillRegistryService";
-import type { ToolRegistry } from "../core/tools/ToolRegistry";
-import type { PluginLoaderService } from "../plugins/PluginLoaderService";
 import {
   bootstrapHarnessServer,
-  type HarnessBootstrapOptions,
-  type HarnessServer,
-} from "../server/bootstrap";
-import {
   env,
   envStringArray,
   resolvePersistenceRoot,
+  type AgentLoopService,
+  type HarnessBootstrapOptions,
   type HarnessPersistenceAdapter,
-} from "../server/env";
+  type HarnessServer,
+  type LlmSelector,
+  type PluginLoaderService,
+  type SessionLogService,
+  type SkillRegistryService,
+  type ToolRegistry,
+} from "../server";
 import { asCliError, CliError } from "./errors";
 
 export interface CliRuntimeOptions {

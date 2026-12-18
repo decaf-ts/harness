@@ -14,9 +14,9 @@ import {
   MEMORY_ROUTING_GUIDANCE,
   MEMORY_SNAPSHOT_GUIDANCE,
 } from "../shared/defaults";
-import { MemoryEntry } from "../shared/models/memory-entry.model";
-import { MemorySkillAlias } from "../shared/models/memory-skill-alias.model";
-import { MemorySkillVersion } from "../shared/models/memory-skill-version.model";
+import { MemoryEntry } from "../shared/models/MemoryEntry";
+import { MemorySkillAlias } from "../shared/models/MemorySkillAlias";
+import { MemorySkillVersion } from "../shared/models/MemorySkillVersion";
 import { createLocalProviderDefinition } from "./providers/local";
 import { MemoryCustomSkillRootProvider } from "./skill/MemoryCustomSkillRootProvider";
 import { MemorySkillProvider } from "./skill/MemorySkillProvider";

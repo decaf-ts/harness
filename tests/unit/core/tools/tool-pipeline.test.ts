@@ -5,7 +5,7 @@ import {
   SESSION_EVENT_CHANNEL,
 } from "../../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,

@@ -1,0 +1,78 @@
+<section [class]="theme.root" data-testid="workspace-chat">
+  @if (error(); as message) {
+    <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
+  }
+  <ngx-decaf-chat-conversation
+    [className]="theme.conversation"
+    [messages]="messages()"
+    [running]="running()"
+  >
+    <div [class]="theme.messageColumn">
+      @for (message of messages(); track message.id) {
+        <ngx-decaf-chat-message
+          [role]="message.role"
+          [content]="message.content"
+          [createdAt]="message.createdAt"
+          [attachments]="message.attachments"
+          [parts]="message.parts ?? []"
+          [actions]="message.actions ?? []"
+          [streaming]="message.streaming ?? false"
+          [pending]="message.pending ?? false"
+        />
+      }
+      @if (showThinking()) {
+        <ngx-decaf-chat-thinking-message />
+      }
+    </div>
+  </ngx-decaf-chat-conversation>
+  <div
+    [class]="theme.composer"
+    data-testid="workspace-composer"
+    (paste)="handlePaste($event)"
+    (keydown)="handleKeydown($event)"
+  >
+    @if (atFileEnabled() && atQuery() !== null) {
+      <ngx-decaf-harness-at-file-picker
+        [candidates]="atCandidates()"
+        [activeIndex]="atActiveIndex()"
+        [loading]="atLoading()"
+        [error]="atError()"
+        [truncated]="atTruncated()"
+        (pick)="handlePick($event)"
+        (navigate)="handleNavigate($event)"
+        (dismiss)="handleAtDismiss()"
+      />
+    }
+    @if (attachments().length > 0) {
+      <ngx-decaf-chat-attachment-preview [attachments]="attachments()" (remove)="handleRemoveAttachment($event)" />
+    }
+    <ngx-decaf-chat-composer
+      #composer
+      [className]="theme.composerCard"
+      [value]="draft()"
+      [running]="running()"
+      [atFileEnabled]="atFileEnabled()"
+      (valueChange)="handleDraftChange($event)"
+      (send)="handleSend($event)"
+      (stop)="handleStop()"
+      (atQuery)="handleAtQuery($event)"
+      (atNavigate)="handleAtNavigate($event)"
+      (atPick)="handleAtPick()"
+      (atDismiss)="handleAtDismiss()"
+    >
+      <div chatComposerStart [class]="theme.selectors">
+        <ngx-decaf-chat-attachment-input [disabled]="running()" (filesSelected)="handleFilesSelected($event)" />
+        <ngx-decaf-chat-model-selector
+          [compact]="true"
+          [models]="models()"
+          [model]="selectedModel()"
+          [effort]="selectedEffort()"
+          [disabled]="running()"
+          (modelChange)="handleModelChange($event)"
+          (effortChange)="handleEffortChange($event)"
+        />
+        <ngx-decaf-harness-workspace-approval-selector />
+      </div>
+    </ngx-decaf-chat-composer>
+  </div>
+</section>

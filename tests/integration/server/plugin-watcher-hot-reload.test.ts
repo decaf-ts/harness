@@ -218,7 +218,7 @@ describe("harness server integration: WP4.3 opt-in plugin file-watch hot reload"
       const { resolveHarnessBootConfig } = await import(
         "../../../src/server/bootstrap"
       );
-      const { env } = await import("../../../src/server/env");
+      const { env } = await import("../../../src/core/config");
 
       const watcher = server.pluginWatcher.status();
       report.assertToBe(

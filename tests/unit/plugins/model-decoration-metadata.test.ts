@@ -13,7 +13,7 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(TerminalInteraction)?.props?.class).toBe(
-        "dsw-terminal-interaction-model"
+        "dcfh-terminal-interaction-model"
       );
     });
 
@@ -34,7 +34,7 @@ describe("plugin persistence model decoration metadata", () => {
     it("resolves the @uimodel form tag and class prop", () => {
       expect(Model.uiModelOf(FilesSettings)?.tag).toBe("ngx-decaf-crud-form");
       expect(Model.uiModelOf(FilesSettings)?.props?.class).toBe(
-        "dsw-files-settings-model"
+        "dcfh-files-settings-model"
       );
     });
 
@@ -58,7 +58,7 @@ describe("plugin persistence model decoration metadata", () => {
     it("resolves the @uimodel form tag and class prop", () => {
       expect(Model.uiModelOf(MemoryEntry)?.tag).toBe("ngx-decaf-crud-form");
       expect(Model.uiModelOf(MemoryEntry)?.props?.class).toBe(
-        "dsw-memory-entry-model"
+        "dcfh-memory-entry-model"
       );
     });
 
@@ -84,7 +84,7 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(WorkflowRoleConfiguration)?.props?.class).toBe(
-        "dsw-workflow-role-model"
+        "dcfh-workflow-role-model"
       );
     });
 
@@ -107,7 +107,7 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(WorkflowPreferences)?.props?.class).toBe(
-        "dsw-workflow-preferences-model"
+        "dcfh-workflow-preferences-model"
       );
     });
 

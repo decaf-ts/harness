@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import {
   isSkillLayer,
   type SkillContent,

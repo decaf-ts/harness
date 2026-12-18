@@ -14,7 +14,7 @@ import {
   FsWriteTool,
 } from "../../../../src/core/tools/builtin/fs.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

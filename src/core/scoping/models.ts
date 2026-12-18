@@ -137,7 +137,6 @@ export function secretReferenceValue(secretRef: string): string {
  * @category Scoping
  * @example
  * ```typescript
- * import { CredentialBinding } from "@decaf-ts/harness";
  *
  * const binding = new CredentialBinding({
  *   id: "cb-1",
@@ -285,7 +284,6 @@ export interface UpdateCredentialBindingRequest {
  * @category Scoping
  * @example
  * ```typescript
- * import { IntegrationBinding } from "@decaf-ts/harness";
  *
  * const binding = new IntegrationBinding({
  *   id: "ib-1",

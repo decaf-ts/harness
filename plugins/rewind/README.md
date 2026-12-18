@@ -108,7 +108,7 @@ All failures are decaf `BaseError` subclasses and are returned as
 ## Related
 
 - Core primitive: `harness/src/core/session/fork.ts` (`findRewindBoundary`,
-  `forkSession`, `forkBeforeMessage`) and `harness/src/core/session/models.ts`
+  `forkSession`, `forkBeforeMessage`) and `harness/src/shared/session/models.ts`
   (`session/end-seed`, `session/rewind`).
 - Plugin parity/upstream mapping: `harness/PARITY.md` §2 session-event
   vocabulary.

@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import {
   WORKING_DIRECTORY_CHANGE_EVENT,
@@ -11,7 +11,7 @@ import {
   WorkingDirectoryService,
   registerWorkingDirectoryEventTypes,
 } from "../../../../src/core/session/working-directory";
-import { SessionEventTypeRegistry } from "../../../../src/core/session/models";
+import { SessionEventTypeRegistry } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

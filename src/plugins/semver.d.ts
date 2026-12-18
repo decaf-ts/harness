@@ -1,7 +1,8 @@
 /**
- * @module semver
- * @summary Minimal ambient type shim for the subset of the `semver` package
- * used by plugin compatibility checks.
+ * @description Minimal ambient type shim for the subset of the `semver` package
+ * used by plugin compatibility checks
+ * @summary Declares the `validRange` and `satisfies` functions consumed by
+ * {@link PluginLoaderService} without adding a `@types/semver` dependency.
  * @category Plugins
  */
 declare module "semver" {

@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Controller, Get } from "@nestjs/common";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import {
   SkillRegistryService,
   type SkillProvider,

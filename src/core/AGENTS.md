@@ -1,8 +1,10 @@
 # AGENTS.md — `src/core`
 
-Framework-free harness runtime shared by the server and the client. Core must
-not import `for-nest`, `for-angular`, or anything under `upstream/`; browser-safe
-code lives here and server-only adapters are loaded lazily.
+Framework-free harness runtime used by the server, the CLI and the SDK. Core
+must not import `for-nest`, `for-angular`, `@angular/*`, any other `src/` folder
+except `src/shared`, or anything under `upstream/`; browser-safe code lives here
+and server-only adapters are loaded lazily. Pure contracts live in
+`src/shared/` so the Angular frontend can import them without the Node runtime.
 
 ## Module map
 
@@ -12,6 +14,7 @@ code lives here and server-only adapters are loaded lazily.
 | `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents`, `services`, `events` via explicit reversible registrations, provider stacks, or the service-key convention; owns replaceable core seams; publishes `registry/capability-registered` and seam-change notifications, and exposes a `describe()`/inspection snapshot. |
 | `registry/ReplaceableService.ts` | `ReplaceableService<T>` (reversible `replace`/`restore` proxy enforcing allowed seams) plus `REPLACEABLE_SEAM_KEYS` (`tools`, `prompts`, `llm`, `sessions`, `agents`), `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy and aliases), `assertReplaceableSeamKey`, and `CoreSeamCapabilityError`. Protected seams can never be replaced by a plugin (D1). |
 | `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
+| `config.ts` | `HarnessServerEnvironment`/`env` — immutable `Environment.accumulate` config (`harness`, `persistence`, `logging`, `plugins`), `resolveToolGuardMode()`, and the path/array helpers. Consumed by `src/server`, `src/plugins` and `src/cli`; it owns the environment shape and the harness home/persistence path rules. |
 | `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq`, fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast; exposes `sessionData` plus state/projection registration and read methods, and drives registered folds before dispatch. |
 | `session/stateMap.ts` | `SessionStateRegistry`, the incremental State Map. One cell per registered key and data view, lazily folded then advanced one event at a time; reference-counted key registration, stop-at-prefix `apply` failures with `meta.error`, `SESSION_STATE_VERSION_CONFLICT`/`SESSION_STATE_LOG_GAP`/`SESSION_STATE_INVALID_PERSISTED_FORM`, released-key frozen reads, and `stateVersion`+`stateSchema` checkpoint row decode/restore. |
 | `session/projectionRegistry.ts` | `SessionProjectionRegistry`, the publication layer over the State Map. Wraps each fold with an optional client-facing wire and publishes one frame per driven event at the log watermark; first driven event publishes, host-only units never publish, stopped units publish nothing, `summaryKeys()` selects summary units. |
@@ -19,7 +22,7 @@ code lives here and server-only adapters are loaded lazily.
 | `llm/LlmService.ts` | LLM seam. `BaseLlmService extends ClientBasedService<LlmClient, LlmServiceConfig>` owns the provider client and streams OpenAI-compatible chat/completions chunks; message/stream vocabulary, usage, finish reasons, tool calls, logprobs, FIM, and `LlmEnvironment` config resolution live here. Live frames publish on `llm/stream`. |
 | `llm/DeepSeekLlmService.ts` | Decaf service `harness-llm-deepseek`. Real HTTP SSE client for the DeepSeek OpenAI-compatible endpoint with `reasoning_content`, prefix completion, logprobs, and `/beta/completions` FIM; the API key is read from the environment and never logged. |
 | `llm/MockLlmService.ts` | Decaf service `harness-llm-mock`. Deterministic offline provider (a product feature, not a test double) backed by a scripted client; `enqueue(...)` adds offline responses. |
-| `llm/LlmSelector.ts` | Decaf service `harness-llm`. Resolves `harness.llm.provider` (`deepseek` or `mock`) at boot, owns the selected provider service as its client, and delegates `stream(...)` plus model selection. |
+| `llm/LlmSelector.ts` | Decaf service `harness-llm`. Resolves `harness.llm.provider` (`deepseek`, `custom`, or `mock`) at boot, owns the selected provider service as its client, and delegates `stream(...)` plus model selection. `custom` and any unknown id with a configured base URL boot through `OpenAiCompatibleLlmService`. |
 | `prompt/SystemPromptService.ts` | Decaf service `harness-prompts`. Ordered prompt sections and dynamic contexts with reversible registrations, tool-schema providers plus admission/ordering, `{{variable}}` interpolation, `system-prompt/assemble` waterfall and `system-prompt/change` notifications. |
 | `agent/Agent.ts` | Non-persisted agent identity, status, inbox queue, and model-selection snapshot derived from the session log. |
 | `agent/AgentLoopService.ts` | Decaf service `harness-agents`. Turn/step loop: `turn/start`, `step/start`, prompt assembly, `agent/pre-step` waterfall, input/prompt commit gate, `agent/request`, `llm/stream`, assistant message, `tool/call` -> ToolRegistry pipeline, `step/end`, `agent/turn-stopping`, `turn/end`; every durable event appends through `harness-sessions`. |
@@ -31,10 +34,8 @@ code lives here and server-only adapters are loaded lazily.
 | `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `catalog()`, `load(name)`, and `save(name, content, layer)` self-update writes with project > custom > user priority and `skills/change` invalidation. |
 | `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
 | `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. Seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable `skills/catalog-update` event (user-role message carrying the replacement catalog) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
-| `skills/BundledSkillProvider.ts` | Read-only provider over one bundled `SKILL.md` directory shipped with the harness (no `save`, no watcher, immutable package data); serves the first-party creator skills under `skills/` (`harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode`). |
 | `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
-| `errors.ts` | `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError` (with `details`/`originalError`/`restoreError`), `PluginRouteConflictError` (409), `PluginManagementError` (500, with rollback diagnostics), `CoreSeamCapabilityError` (403 for protected seams), `asHarnessError`. Plugin channel violations raise `HarnessError` named `PluginChannelError`. |
-
+| `../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
 All capability services follow the same `@service`, `logCtx`, and `BaseError`
 conventions.
 
@@ -177,9 +178,9 @@ values only.
   user-role message is a `<system-reminder>` carrying the complete replacement
   catalog; identical catalogs (same name/description/source set) are not
   republished.
-- `BundledSkillProvider` serves read-only bundled skills (rank 50, custom
-  layer) from the package's `skills/` directory — no `save`, no watcher;
-  bundled content is immutable package data.
+- `BundledSkillProvider` is owned by `@decaf-ts/harness-plugin-sdk` (it serves
+  read-only bundled skills at rank 50, custom layer, no `save`, no watcher);
+  core's `SkillRegistryService` accepts it through the provider contract.
 - `SkillFsProvider` roots are `<workspace>/harness/.harness/skills` (project),
   configured custom roots, and `~/.decaf-harness/skills` (user). `SKILL.md`
   frontmatter supplies `name` and `description`; the directory name is the

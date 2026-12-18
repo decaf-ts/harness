@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 export interface FileSystemServiceOptions {
   workspaceRoot: string;

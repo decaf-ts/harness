@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "decaf-ts harness — system map",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "workdocs/ai/project/system-map/system-map.html",
+    "repository": {
+      "url": "git@github.com:decaf-ts/harness.git",
+      "revision": "4783081a8daf3863bddad0143b456fc7c0ed0e93",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "users",
+      "type": "external",
+      "label": "Operators & clients",
+      "sublabel": "Browser, CLI, SDK hosts"
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "Angular client",
+      "sublabel": "src/frontend — chat, workspaces, settings",
+      "emphasis": true,
+      "sources": [
+        { "path": "src/frontend/src/app/transport/harness-agent-chat.transport.ts", "line": 39, "end_line": 76, "label": "send: SSE + sendMessage" },
+        { "path": "src/frontend/src/app/services/harness-api.client.ts", "line": 795, "label": "HarnessApiClient" },
+        { "path": "src/frontend/src/app/runtime/connection/sse-stream.ts", "line": 30, "label": "ReconnectingSseStream" }
+      ]
+    },
+    {
+      "id": "guards",
+      "type": "security",
+      "label": "Auth middleware",
+      "sublabel": "host fence + CORS + bearer token",
+      "sources": [
+        { "path": "src/server/bootstrap.ts", "line": 1783, "end_line": 1801, "label": "tokens + middleware order" },
+        { "path": "src/server/bootstrap.ts", "line": 899, "end_line": 981, "label": "stream/REST guards" },
+        { "path": "src/server/controllers/events.controller.ts", "line": 83, "end_line": 86, "label": "loopback rule" }
+      ]
+    },
+    {
+      "id": "controllers",
+      "type": "backend",
+      "label": "Nest controllers",
+      "sublabel": "sessions REST + SSE endpoints",
+      "emphasis": true,
+      "sources": [
+        { "path": "src/server/controllers/events.controller.ts", "line": 39, "end_line": 121, "label": "Sse + RootSse" },
+        { "path": "src/server/controllers/events.controller.ts", "line": 123, "end_line": 158, "label": "jobs stream" }
+      ]
+    },
+    {
+      "id": "sessions-api",
+      "type": "backend",
+      "label": "Sessions API service",
+      "sublabel": "REST use-cases over the core",
+      "sources": [
+        { "path": "src/server/services/SessionsApiService.ts", "line": 109, "label": "service" },
+        { "path": "src/server/services/SessionsApiService.ts", "line": 522, "label": "sendMessage" },
+        { "path": "src/server/services/SessionsApiService.ts", "line": 623, "label": "runTurn" }
+      ]
+    },
+    {
+      "id": "sse",
+      "type": "messagebus",
+      "label": "SSE bridge",
+      "sublabel": "session + job frames",
+      "sources": [
+        { "path": "src/server/events/sse.ts", "line": 56, "end_line": 159, "label": "SseBridgeService" }
+      ]
+    },
+    {
+      "id": "agent-loop",
+      "type": "backend",
+      "label": "Agent turn loop",
+      "sublabel": "assemble → stream → tools, per step",
+      "emphasis": true,
+      "sources": [
+        { "path": "src/core/agent/AgentLoopService.ts", "line": 491, "end_line": 599, "label": "runTurn entry" },
+        { "path": "src/core/agent/AgentLoopService.ts", "line": 610, "end_line": 678, "label": "assemble + derive" },
+        { "path": "src/core/agent/AgentLoopService.ts", "line": 698, "end_line": 819, "label": "stream + tool batch" }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "Tool registry",
+      "sublabel": "guard ask/auto/never + sandboxed built-ins",
+      "sources": [
+        { "path": "src/core/tools/ToolRegistry.ts", "line": 392, "end_line": 443, "label": "execute pool" },
+        { "path": "src/core/tools/ToolRegistry.ts", "line": 76, "end_line": 128, "label": "env defaults" },
+        { "path": "src/core/tools/ToolRegistry.ts", "line": 607, "label": "appendResult" }
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "backend",
+      "label": "LLM selector",
+      "sublabel": "deepseek / openai-compatible / openai / mock",
+      "sources": [
+        { "path": "src/core/llm/LlmSelector.ts", "line": 671, "label": "initialize" },
+        { "path": "src/core/llm/LlmSelector.ts", "line": 823, "label": "createProviderService" },
+        { "path": "src/core/llm/LlmService.ts", "line": 1851, "end_line": 1919, "label": "BaseLlmService.stream" }
+      ]
+    },
+    {
+      "id": "session-log",
+      "type": "backend",
+      "label": "Session event log",
+      "sublabel": "append-only + folds + projections",
+      "sources": [
+        { "path": "src/core/session/SessionLogService.ts", "line": 420, "end_line": 484, "label": "append" },
+        { "path": "src/core/session/SessionLogService.ts", "line": 563, "end_line": 580, "label": "deriveMessages" }
+      ]
+    },
+    {
+      "id": "plugins",
+      "type": "backend",
+      "label": "Plugin loader",
+      "sublabel": "npm roots + compiled plugins/*, allowlist",
+      "sources": [
+        { "path": "src/plugins/PluginLoaderService.ts", "line": 397, "end_line": 423, "label": "initialize" },
+        { "path": "src/plugins/PluginLoaderService.ts", "line": 522, "end_line": 587, "label": "activateAll gate" },
+        { "path": "src/server/bootstrap.ts", "line": 1674, "end_line": 1727, "label": "roots + activate" }
+      ]
+    },
+    {
+      "id": "sdk",
+      "type": "backend",
+      "label": "SDK / ACP runtime",
+      "sublabel": "JSON-RPC over stdio",
+      "sources": [
+        { "path": "src/sdk/server.ts", "line": 721, "end_line": 778, "label": "serveSdkStdio" },
+        { "path": "src/sdk/server.ts", "line": 424, "end_line": 438, "label": "handleRequest" },
+        { "path": "src/sdk/server.ts", "line": 228, "end_line": 240, "label": "boots same core" }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Session event store",
+      "sublabel": "fs files or RAM via decaf adapter",
+      "sources": [
+        { "path": "src/shared/session/models.ts", "line": 200, "end_line": 248, "label": "SessionEvent table" },
+        { "path": "src/server/bootstrap.ts", "line": 1467, "end_line": 1504, "label": "adapter selection" },
+        { "path": "src/core/session/SessionLogService.ts", "line": 1148, "end_line": 1189, "label": "buildPersistence" }
+      ]
+    },
+    {
+      "id": "llm-api",
+      "type": "external",
+      "label": "LLM provider APIs",
+      "sublabel": "DeepSeek / custom OpenAI-compatible",
+      "sources": [
+        { "path": "src/core/llm/DeepSeekLlmService.ts", "line": 69, "end_line": 116, "label": "DeepSeek client" },
+        { "path": "src/core/llm/OpenAiCompatibleLlmService.ts", "line": 27, "end_line": 56, "label": "custom provider" }
+      ]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "User browser", "wraps": ["ui"] },
+    {
+      "kind": "region",
+      "label": "Harness server process (Node + Nest)",
+      "wraps": ["guards", "controllers", "sessions-api", "sse", "agent-loop", "tools", "llm", "session-log", "plugins", "sdk"]
+    }
+  ],
+  "connections": [
+    { "id": "users-ui", "from": "users", "to": "ui", "label": "browser", "variant": "emphasis" },
+    { "id": "ui-rest", "from": "ui", "to": "controllers", "label": "REST (bearer token)", "variant": "emphasis" },
+    { "id": "ui-sse-open", "from": "ui", "to": "controllers", "label": "GET /events/stream", "variant": "dashed" },
+    { "id": "sse-frames", "from": "sse", "to": "ui", "label": "session/job frames (SSE)" },
+    { "id": "ctrl-bridge", "from": "controllers", "to": "sse", "label": "bridge.stream(sessionId)" },
+    { "id": "ctrl-api", "from": "controllers", "to": "sessions-api", "label": "session routes delegate" },
+    { "id": "api-loop", "from": "sessions-api", "to": "agent-loop", "label": "sendMessage → runTurn" },
+    { "id": "guards-ctrl", "from": "guards", "to": "controllers", "label": "gate every route", "variant": "security" },
+    { "id": "loop-llm", "from": "agent-loop", "to": "llm", "label": "resolveLlm + streamWithFallback" },
+    { "id": "llm-ext", "from": "llm", "to": "llm-api", "label": "HTTPS stream, OpenAI-style frames" },
+    { "id": "loop-tools", "from": "agent-loop", "to": "tools", "label": "tool call batches" },
+    { "id": "loop-log", "from": "agent-loop", "to": "session-log", "label": "append turn/step events" },
+    { "id": "tools-log", "from": "tools", "to": "session-log", "label": "append tool results" },
+    { "id": "log-store", "from": "session-log", "to": "store", "label": "SessionEvent rows" },
+    { "id": "log-sse", "from": "session-log", "to": "sse", "label": "bus: SESSION_EVENT_CHANNEL", "variant": "dashed" },
+    { "id": "plugins-ctrl", "from": "plugins", "to": "controllers", "label": "mount runtime routes" },
+    { "id": "sdk-loop", "from": "sdk", "to": "agent-loop", "label": "session/prompt → runTurn" },
+    { "id": "sdk-log", "from": "sdk", "to": "session-log", "label": "ensureSession + notifications" },
+    { "id": "users-sdk", "from": "users", "to": "sdk", "label": "spawn: JSON-RPC stdio", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Auth & trust",
+      "items": [
+        "Bearer token from env/host config gates REST and SSE; the merged stream is loopback-only (bootstrap.ts:1800, events.controller.ts:83-86)",
+        "Host guard is the DNS-rebinding/CSRF fence; CORS answers preflight before the guards (bootstrap.ts:1792-1799)",
+        "Plugin routes inherit the same host/auth gates (bootstrap.ts:1802-1809)"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Live event path",
+      "items": [
+        "Every turn/step/tool event is appended durably, then emitted on the bus (AgentLoopService.ts:560-592)",
+        "append drives state folds, then dispatches SESSION_EVENT_CHANNEL (SessionLogService.ts:471-482)",
+        "The SSE bridge republishes session and job frames to the browser (events.controller.ts:39-158)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Persistence",
+      "items": [
+        "Adapter chosen at boot: RAM or HarnessFilesystemAdapter on a root dir (bootstrap.ts:1487-1504)",
+        "SessionEvent rows persist in table harness_session_events (models.ts:200)",
+        "Other services (schedule, permission presets) open their own fs/RAM adapters (ScheduleService.ts:930-996)"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "LLM providers & credentials",
+      "items": [
+        "Providers extend BaseLlmService: deepseek, openai-compatible (first-class custom), openai, mock (LlmSelector.ts:823)",
+        "${credential:...} references resolve per request scope and fail closed when unresolved (LlmService.ts:1641-1686, bootstrap.ts:1533-1551)",
+        "Mock keeps streams in-process for tests (MockLlmService.ts:27); chunks republish on LLM_STREAM_CHANNEL (LlmService.ts:1885)"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Plugins & SDK",
+      "items": [
+        "Allowlist gates activation; npm roots plus compiled plugins/* dirs (PluginLoaderService.ts:547-563, bootstrap.ts:1674-1694)",
+        "SDK/ACP is a second carrier over the same core: bootHarnessSdkRuntime reuses bootstrapHarnessServer (sdk/server.ts:228-240)",
+        "session/prompt runs agent turns over JSON-RPC stdio (sdk/server.ts:424-438, 496-517)"
+      ]
+    }
+  ]
+}

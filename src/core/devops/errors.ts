@@ -1,4 +1,4 @@
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * @description Stable failure codes raised by branch coordination.

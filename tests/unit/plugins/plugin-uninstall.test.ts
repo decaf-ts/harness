@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { EventBus } from "../../../src/core/events/EventBus";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";

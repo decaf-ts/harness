@@ -1,0 +1,165 @@
+<ngx-decaf-container size="large" [className]="theme.container" data-testid="workspaces-list-page">
+  <ngx-decaf-card>
+<section [class]="elementClass()" data-testid="workspaces-list" [attr.aria-busy]="loading()">
+  <div [class]="theme.toolbar">
+    <div [class]="theme.search">
+      <ngx-decaf-searchbar
+        [placeholder]="'harness.workspaces.list.searchPlaceholder' | translate"
+        [debounce]="250"
+        [showShortcutBadge]="false"
+        [showCancelButton]="'never'"
+        (searchEvent)="handleSearch($event)"
+      />
+    </div>
+    <div [class]="theme.selectField">
+      <ngx-decaf-select
+        name="workspaces-filter"
+        [value]="filter()"
+        [options]="filterOptions()"
+        [translatable]="true"
+        [required]="true"
+        [className]="theme.select"
+        [placeholder]="'harness.workspaces.list.filter.all' | translate"
+        (changeEvent)="handleFilterChange($event)"
+      />
+    </div>
+    <div [class]="theme.selectField">
+      <ngx-decaf-select
+        name="workspaces-sort"
+        [value]="sort()"
+        [options]="sortOptions()"
+        [translatable]="true"
+        [required]="true"
+        [className]="theme.select"
+        [placeholder]="'harness.workspaces.list.sort.updatedDesc' | translate"
+        (changeEvent)="handleSortChange($event)"
+      />
+    </div>
+  </div>
+
+  @if (actionError(); as message) {
+    <div [class]="theme.alert" role="alert" data-testid="workspaces-list-action-error">
+      <span>{{ message }}</span>
+    </div>
+  }
+
+  @if (error()) {
+    <ngx-decaf-empty-state
+      [class]="theme.emptyHost"
+      [translatable]="false"
+      [title]="error()!"
+      [subtitle]="'harness.workspaces.list.loadError' | translate"
+      [icon]="'alert-triangle'"
+      [buttonText]="'harness.common.retry' | translate"
+      (buttonEvent)="loadWorkspaces()"
+    />
+  } @else if (loading()) {
+    <div [class]="theme.loading" role="status" data-testid="workspaces-list-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" />
+      <span>{{ 'harness.workspaces.list.loading' | translate }}</span>
+    </div>
+  } @else {
+    <ngx-decaf-tab
+      [items]="tabItems"
+      [activeIndex]="activeTab()"
+      (activeIndexChange)="handleTabChange($event)"
+      [className]="theme.tabs"
+    >
+      <ng-template let-index="index">
+        @if (index === 0) {
+          @if (!filteredSorted().length) {
+            <ngx-decaf-empty-state
+              [class]="theme.emptyHost"
+              [title]="
+                (search().trim() || filter() !== 'all'
+                  ? 'harness.workspaces.list.emptyFiltered'
+                  : 'harness.workspaces.list.empty'
+                )
+              "
+              [icon]="search().trim() ? 'search' : 'folder-open'"
+            />
+          } @else {
+            @if (pinned().length) {
+              <div [class]="theme.section" data-testid="workspaces-list-pinned-section">
+                <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.sectionTitle">
+                  {{ 'harness.workspaces.list.pinned' | translate }}
+                </ngx-decaf-card-title>
+                @for (records of pinnedRecords(); track records) {
+                  <ngx-decaf-list
+                    [customSource]="true"
+                    [data]="records"
+                    [item]="cardItem"
+                    [type]="'infinite'"
+                    [limit]="pageSize"
+                    [showSearchbar]="false"
+                    [showRefresher]="false"
+                    [showShortcutBadge]="false"
+                    [lines]="'none'"
+                    [inset]="false"
+                    [className]="theme.list"
+                    (listenEvent)="handleCardEvent($event)"
+                  />
+                }
+              </div>
+            }
+            @if (unpinned().length) {
+              <div [class]="theme.section" data-testid="workspaces-list-all-section">
+                <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.sectionTitle">
+                  {{ 'harness.workspaces.list.all' | translate }}
+                </ngx-decaf-card-title>
+                @for (records of listRecords(); track records) {
+                  <ngx-decaf-list
+                    [customSource]="true"
+                    [data]="records"
+                    [item]="cardItem"
+                    [type]="'infinite'"
+                    [limit]="pageSize"
+                    [showSearchbar]="false"
+                    [showRefresher]="false"
+                    [showShortcutBadge]="false"
+                    [lines]="'none'"
+                    [inset]="false"
+                    [className]="theme.list"
+                    (listenEvent)="handleCardEvent($event)"
+                  />
+                }
+              </div>
+            }
+          }
+        } @else {
+          @if (!filteredSorted().length) {
+            <ngx-decaf-empty-state
+              [class]="theme.emptyHost"
+              [title]="
+                (search().trim() || filter() !== 'all'
+                  ? 'harness.workspaces.list.emptyFiltered'
+                  : 'harness.workspaces.list.empty'
+                )
+              "
+              [icon]="search().trim() ? 'search' : 'folder-open'"
+            />
+          } @else {
+            @for (records of tableRecordsList(); track records) {
+              <ngx-decaf-table
+                [customSource]="true"
+                [data]="records"
+                [mapper]="tableMapper"
+                [children]="tableChildren"
+                [pk]="'workspaceId'"
+                [operations]="[]"
+                [allowOperations]="false"
+                [showSearchbar]="false"
+                [type]="'infinite'"
+                [limit]="1000"
+                locale="harness.workspaces.list.table"
+                [className]="theme.tableHost"
+              />
+            }
+          }
+        }
+      </ng-template>
+    </ngx-decaf-tab>
+  }
+</section>
+  </ngx-decaf-card>
+</ngx-decaf-container>

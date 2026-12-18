@@ -15,7 +15,7 @@ import {
   asWorkflowError,
   WorkflowValidationError,
 } from "../../shared/errors";
-import { WorkflowPotetoMode } from "../../shared/models/workflow-poteto-mode.model";
+import { WorkflowPotetoMode } from "../../shared/models/WorkflowPotetoMode";
 import { WorkflowPreferencesService } from "./WorkflowPreferencesService";
 
 /**

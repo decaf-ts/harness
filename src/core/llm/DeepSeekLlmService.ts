@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { service } from "@decaf-ts/core";
-import { LlmServiceError } from "../errors";
+import { LlmServiceError } from "../../shared/errors";
 import { containsCredentialReference } from "../credentials";
 import {
   BaseLlmService,

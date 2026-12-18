@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionEvent } from "../../../../src/core/session/models";
+import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   projectSessionStats,
   rebuildSessionProjections,
-} from "../../../../src/core/session/projections";
+} from "../../../../src/shared/session/projections";
 import {
   installReporter,
   newReport,

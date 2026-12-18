@@ -42,6 +42,8 @@ function pty(): TerminalPtyService {
  * Verify a human approval credential through the server-side approval access
  * service. Loopback alone is never authentication; a missing verifier fails
  * closed with 401.
+ * @param {ApprovalAccessHeaders} headers - approval access headers carrying the human credential or nonce.
+ * @returns {TerminalApprovalAuthorization} the verified actor and credential source.
  */
 function verifyApproval(
   headers: ApprovalAccessHeaders | undefined
@@ -183,7 +185,7 @@ export class TerminalController {
    * {@link TerminalSurfaceService.submit}.
    * @param {string} id - the interaction id.
    * @param {TerminalInteractionSubmission} body - the answer body.
-   * @param {object} headers - request headers carrying the human credential.
+   * @param {object} [headers] - request headers carrying the human credential.
    * @returns {Promise<TerminalInteractionSnapshot>} the settled snapshot.
    * @throws {TerminalError} with status 401 when an approval lacks a valid human credential.
    * @throws {TerminalError} when the body has no answer object.
@@ -214,7 +216,7 @@ export class TerminalController {
    * withdrawn anonymously. Question cancellation stays unauthenticated.
    * @param {string} id - the interaction id.
    * @param {object} [body] - optional body carrying an optional `reason` for the cancellation.
-   * @param {object} headers - request headers carrying the human credential.
+   * @param {object} [headers] - request headers carrying the human credential.
    * @returns {Promise<TerminalInteractionSnapshot>} the cancelled snapshot.
    * @throws {TerminalError} with status 401 when an approval lack a valid human credential.
    */

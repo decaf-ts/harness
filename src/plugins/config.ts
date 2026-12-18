@@ -1,4 +1,4 @@
-import { PluginLoadError } from "../core/errors";
+import { PluginLoadError } from "../shared/errors";
 
 /**
  * @description JSON-compatible configuration object supplied to a plugin

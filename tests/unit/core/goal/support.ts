@@ -5,7 +5,7 @@ import { EventBus } from "../../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import { GoalService } from "../../../../src/core/goal/GoalService";
 import type { GoalSnapshotChange } from "../../../../src/core/goal/types";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 
 export {
   installReporter,

@@ -1,0 +1,208 @@
+<div [class]="theme.root" data-testid="workspace-inspector">
+  <div [class]="theme.scroll">
+    <section [class]="theme.section" data-testid="workspace-inspector-workspace">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.workspace' | translate }}
+      </ngx-decaf-card-title>
+      @if (workspace(); as ws) {
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.workspaceName' | translate }}</span>
+          <span [class]="theme.value">{{ ws.title || ws.workspaceId }}</span>
+        </div>
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.path' | translate }}</span>
+          <span [class]="theme.mono" [attr.title]="ws.path">{{ ws.path }}</span>
+        </div>
+      } @else if (activeWorkspaceId(); as workspaceId) {
+        <span [class]="theme.mono">{{ workspaceId }}</span>
+      } @else {
+        <ngx-decaf-empty-state
+          [class]="theme.emptyState"
+          [showIcon]="false"
+          [title]="'harness.workspace.inspector.noWorkspace'"
+        />
+      }
+    </section>
+
+    <section [class]="theme.section" data-testid="workspace-inspector-session">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.session' | translate }}
+      </ngx-decaf-card-title>
+      @if (activeSessionId(); as sessionId) {
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.sessionTitle' | translate }}</span>
+          <span [class]="theme.value">{{
+            session()?.title || ('harness.workspace.sidebar.untitled' | translate)
+          }}</span>
+        </div>
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.sessionId' | translate }}</span>
+          <span [class]="theme.mono" [attr.title]="sessionId">{{ sessionId }}</span>
+        </div>
+        @if (session()?.status; as status) {
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.state' | translate }}</span>
+            <span [class]="theme.value">{{ status }}</span>
+          </div>
+        }
+        @if (formatDate(session()?.updatedAt); as updated) {
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.updated' | translate }}</span>
+            <span [class]="theme.value">{{ updated }}</span>
+          </div>
+        }
+      } @else {
+        <ngx-decaf-empty-state
+          [class]="theme.emptyState"
+          [showIcon]="false"
+          [title]="'harness.workspace.inspector.noSession'"
+        />
+      }
+    </section>
+
+    <section [class]="theme.section" data-testid="workspace-inspector-model">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.model' | translate }}
+      </ngx-decaf-card-title>
+      @if (selectedModel(); as model) {
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.modelName' | translate }}</span>
+          <span [class]="theme.value">{{ model.name }}</span>
+        </div>
+        @if (model.provider) {
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.provider' | translate }}</span>
+            <span [class]="theme.value">{{ model.provider }}</span>
+          </div>
+        }
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.effort' | translate }}</span>
+          <span [class]="theme.value">{{ effortLabel() }}</span>
+        </div>
+        <div [class]="theme.row">
+          <span [class]="theme.label">{{ 'harness.workspace.inspector.approval' | translate }}</span>
+          <span [class]="theme.value">{{ approvalLabelKey() | translate }}</span>
+        </div>
+      } @else {
+        <ngx-decaf-empty-state
+          [class]="theme.emptyState"
+          [showIcon]="false"
+          [title]="(hasModels() ? 'harness.workspace.inspector.noModel' : 'harness.workspace.inspector.noModels')"
+        />
+      }
+    </section>
+
+    <section [class]="theme.section" data-testid="workspace-inspector-usage">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.usage' | translate }}
+      </ngx-decaf-card-title>
+      @if (usageError(); as error) {
+        <ngx-decaf-empty-state
+          [class]="theme.emptyState"
+          [showIcon]="false"
+          [translatable]="false"
+          [title]="error"
+          [subtitle]="'harness.workspace.inspector.usageError' | translate"
+        />
+      } @else if (usageLoading() && !cost() && !budget()) {
+        <div [class]="theme.state" role="status">
+          <ngx-decaf-spinner name="crescent" color="primary" />
+          <span>{{ 'harness.workspace.inspector.usageLoading' | translate }}</span>
+        </div>
+      } @else {
+        @if (cost(); as totals) {
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.totalCost' | translate }}</span>
+            <span [class]="theme.value">{{ formatMoney(totals.totalCost, totals.currency) }}</span>
+          </div>
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.inputTokens' | translate }}</span>
+            <span [class]="theme.value">{{ formatCount(totals.inputTokens) }}</span>
+          </div>
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.outputTokens' | translate }}</span>
+            <span [class]="theme.value">{{ formatCount(totals.outputTokens) }}</span>
+          </div>
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.calls' | translate }}</span>
+            <span [class]="theme.value">{{ formatCount(totals.calls) }}</span>
+          </div>
+        }
+        @if (budget(); as view) {
+          <div [class]="theme.row">
+            <span [class]="theme.label">{{ 'harness.workspace.inspector.budget' | translate }}</span>
+            <span [class]="theme.value">{{
+              'harness.workspace.inspector.budgetState.' + view.state | translate
+            }}</span>
+          </div>
+          @if (view.limit > 0) {
+            <ngx-decaf-progress
+              size="small"
+              [class]="theme.progress"
+              [value]="budgetPercent()"
+              [max]="100"
+              [ariaLabel]="'harness.workspace.inspector.budgetUsage' | translate"
+            />
+            <span [class]="theme.muted">
+              {{
+                'harness.workspace.inspector.budgetSpent'
+                  | translate
+                    : {
+                        spent: formatMoney(view.spent, view.spentCurrency || view.currency),
+                        limit: formatMoney(view.limit, view.currency)
+                      }
+              }}
+            </span>
+          } @else {
+            <span [class]="theme.muted">{{ 'harness.workspace.inspector.noBudget' | translate }}</span>
+          }
+          @if (cappedProviders().length) {
+            @for (entry of cappedProviders(); track entry.provider) {
+              <div [class]="theme.section">
+                <div [class]="theme.row">
+                  <span [class]="theme.label">{{ entry.provider }}</span>
+                  <span [class]="theme.value">
+                    {{
+                      formatMoney(entry.spent, entry.currency) +
+                        ' / ' +
+                        formatMoney(entry.cap ?? 0, entry.currency)
+                    }}
+                  </span>
+                </div>
+                <ngx-decaf-progress
+                  size="small"
+                  [class]="theme.progress"
+                  [value]="(entry.usageRatio ?? 0) * 100"
+                  [max]="100"
+                  [ariaLabel]="entry.provider"
+                />
+              </div>
+            }
+          }
+        }
+      }
+    </section>
+
+    <section [class]="theme.section" data-testid="workspace-inspector-branch">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.branch' | translate }}
+      </ngx-decaf-card-title>
+      <ngx-decaf-empty-state
+        [class]="theme.emptyState"
+        [showIcon]="false"
+        [title]="'harness.workspace.inspector.branchUnavailable'"
+      />
+    </section>
+
+    <section [class]="theme.section" data-testid="workspace-inspector-account">
+      <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+        {{ 'harness.workspace.inspector.account' | translate }}
+      </ngx-decaf-card-title>
+      <ngx-decaf-empty-state
+        [class]="theme.emptyState"
+        [showIcon]="false"
+        [title]="'harness.workspace.inspector.accountUnavailable'"
+      />
+    </section>
+  </div>
+</div>

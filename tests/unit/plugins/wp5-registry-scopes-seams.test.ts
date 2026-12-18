@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import {
   HARNESS_SERVICE_REPLACED_EVENT,
   HARNESS_SERVICE_RESTORED_EVENT,

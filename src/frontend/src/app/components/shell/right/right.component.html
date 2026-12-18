@@ -1,0 +1,77 @@
+<aside
+  [id]="regionId()"
+  [class]="regionClass()"
+  data-testid="root-shell-right"
+  [attr.data-position]="position()"
+  [attr.data-visibility]="placement() === 'hidden' ? 'hidden' : 'visible'"
+  [attr.aria-label]="label()"
+  [style.left.px]="placement() === 'floating' ? floatingPosition().x : null"
+  [style.top.px]="placement() === 'floating' ? floatingPosition().y : null"
+  [style.width.px]="placement() === 'floating' ? width() : null"
+  [style.height.px]="placement() === 'floating' ? height() : null"
+>
+  <div
+    [class]="placement() === 'floating' ? theme.barFloating : theme.bar"
+    data-testid="root-shell-right-bar"
+    (pointerdown)="handleBarPointerDown($event)"
+    (pointermove)="handleBarPointerMove($event)"
+    (pointerup)="handleBarPointerUp($event)"
+    (pointercancel)="handleBarPointerUp($event)"
+  >
+    @if (placement() === 'floating') {
+      <div
+        role="button"
+        tabindex="0"
+        [class]="theme.grip"
+        [attr.aria-label]="moveLabel()"
+        aria-roledescription="draggable"
+        data-testid="root-shell-right-grip"
+        (keydown)="handleGripKeydown($event)"
+      >
+        <ngx-decaf-icon name="grip-horizontal" size="small" aria-hidden="true" />
+      </div>
+    }
+    <span [class]="theme.spacer"></span>
+    <app-shell-region-menu
+      [(position)]="position"
+      [(lastDocked)]="lastDocked"
+      [(expanded)]="expanded"
+      [canExpand]="position() !== 'floating'"
+      [expandLabel]="expandLabel()"
+      [collapseLabel]="collapseLabel()"
+    />
+    @if (position() !== 'floating') {
+      <ngx-decaf-button
+        [unstyled]="true"
+        [className]="theme.expand"
+        [aria-label]="expanded() ? collapseLabel() : expandLabel()"
+        data-testid="root-shell-right-expand"
+        (clickEvent)="handleToggleExpand()"
+      >
+        <ngx-decaf-icon [name]="expanded() ? 'arrows-diagonal-minimize-2' : 'arrows-diagonal'" size="small" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </div>
+  <div [class]="theme.body"><ng-content></ng-content></div>
+  @if (resizeEdge(); as edge) {
+    @if (edge === 'start' || edge === 'end') {
+      <app-shell-resize-handle [edge]="edge" [min]="minWidth()" [max]="maxWidth()" [label]="resizeLabel()" [(value)]="width" />
+    } @else {
+      <app-shell-resize-handle [edge]="edge" [min]="minHeight()" [max]="maxHeight()" [label]="resizeLabel()" [(value)]="height" />
+    }
+  }
+  @if (floatingResizable()) {
+    <app-shell-resize-handle edge="end" [min]="minWidth()" [max]="floatingMaxWidth()" [label]="resizeLabel()" [(value)]="width" />
+    <app-shell-resize-handle edge="bottom" [min]="minHeight()" [max]="floatingMaxHeight()" [label]="resizeLabel()" [(value)]="height" />
+    <app-shell-resize-handle
+      edge="corner"
+      [min]="minWidth()"
+      [max]="floatingMaxWidth()"
+      [crossMin]="minHeight()"
+      [crossMax]="floatingMaxHeight()"
+      [label]="resizeLabel()"
+      [(value)]="width"
+      [(crossValue)]="height"
+    />
+  }
+</aside>

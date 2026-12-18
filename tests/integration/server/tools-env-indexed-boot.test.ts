@@ -100,7 +100,7 @@ describe("harness server integration: indexed-form tools env arrays (SAA-1883 re
     "STEP 1 - the live boot exposes indexed shell and web-fetch arrays through the env proxy",
     async () => {
       const report = newReport();
-      const { env, envStringArray } = await import("../../../src/server/env");
+      const { env, envStringArray } = await import("../../../src/core/config");
 
       const shell = envStringArray(env.harness.tools.shell.allowedCommands);
       const web = envStringArray(env.harness.tools.webFetch.allowlist);

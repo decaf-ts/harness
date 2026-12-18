@@ -1,10 +1,10 @@
-export * from "./env";
+export * from "../core/config";
 export * from "./module";
 export * from "./bootstrap";
 export * from "./patch";
 export * from "./events/sse";
-export * from "./models/settings.model";
-export * from "./models/skill-record.model";
+export * from "./models/Settings";
+export * from "./models/SkillRecord";
 export * from "./models/budget.model";
 export * from "./services/SessionsApiService";
 export * from "./services/SettingsService";
@@ -21,3 +21,18 @@ export * from "./controllers/projects.controller";
 export * from "./controllers/board.controller";
 export * from "./controllers/runners.controller";
 export * from "./controllers/budget.controller";
+
+/**
+ * @description Core seams re-exported for the CLI layer
+ * @summary The CLI may import only `src/server`, `src/sdk`, `src/acp` and
+ * `src/shared`; the services and stream types it reads from the booted runtime
+ * are exposed here instead of reaching into `src/core` or `src/plugins`.
+ */
+export type { AgentLoopService } from "../core/agent/AgentLoopService";
+export type { LlmSelector } from "../core/llm/LlmSelector";
+export type { LlmStreamChunk } from "../core/llm/LlmService";
+export type { SessionLogService } from "../core/session/SessionLogService";
+export type { SkillRegistryService } from "../core/skills/SkillRegistryService";
+export type { ToolRegistry } from "../core/tools/ToolRegistry";
+export type { Session, SessionEvent } from "../shared/session/models";
+export type { PluginLoaderService } from "../plugins/PluginLoaderService";

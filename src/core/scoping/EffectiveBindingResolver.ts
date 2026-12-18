@@ -29,7 +29,6 @@ import { normalizeOrganizationId, scopeText } from "./scope";
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { EffectiveBindingResolver } from "@decaf-ts/harness";
  *
  * const effective = Service.get<EffectiveBindingResolver>(
  *   "harness-effective-bindings"

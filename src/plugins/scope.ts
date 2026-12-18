@@ -1,4 +1,4 @@
-import { HarnessError } from "../core/errors";
+import { HarnessError } from "../shared/errors";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import { serviceKeyAliases } from "../core/registry/ReplaceableService";
 
@@ -61,6 +61,7 @@ export class PluginServiceScope implements ServiceScope {
 
   /**
    * @description Resolves a service through bindings, isolation checks, then parent scope
+   * @template T The resolved service type.
    * @param {string} key - service key or capability alias to resolve.
    * @return {T} the bound or registry service instance.
    * @throws {HarnessError} when the key is isolated or unavailable.

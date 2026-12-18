@@ -1,0 +1,5 @@
+<div
+  [class]="shown() ? theme.visible : theme.hidden"
+  data-testid="root-shell-bottom"
+  [attr.data-visibility]="shown() ? 'visible' : 'hidden'" [style.min-width.px]="minWidth()"
+><ng-content></ng-content></div>

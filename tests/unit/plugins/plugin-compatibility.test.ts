@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   PluginLoadError,
   PluginManagementError,
-} from "../../../src/core/errors";
+} from "../../../src/shared/errors";
 import {
   checkManifestCompatibility,
   PluginLoaderService,

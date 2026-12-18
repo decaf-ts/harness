@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { WebFetchTool } from "../../../../src/core/tools/builtin/web-fetch.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { installReporter, newReport, submitReport } from "./support";
 

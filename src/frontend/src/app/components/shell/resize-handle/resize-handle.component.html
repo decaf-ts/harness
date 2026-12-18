@@ -1,0 +1,18 @@
+<div
+  role="separator"
+  tabindex="0"
+  [class]="theme.edge[edge()]"
+  [attr.aria-orientation]="edge() === 'corner' ? null : orientation()"
+  [attr.aria-valuetext]="edge() === 'corner' ? value() + ' × ' + crossValue() : null"
+  [attr.aria-label]="label()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  data-testid="shell-resize-handle"
+  [attr.data-edge]="edge()"
+  (pointerdown)="handlePointerDown($event)"
+  (pointermove)="handlePointerMove($event)"
+  (pointerup)="handlePointerUp($event)"
+  (pointercancel)="handlePointerUp($event)"
+  (keydown)="handleKeydown($event)"
+></div>

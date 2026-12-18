@@ -1,4 +1,4 @@
-import { sessionEventTypes, type LlmMessage, type LlmRole } from "./models";
+import { sessionEventTypes, type LlmMessage, type LlmRole } from "../../shared/session/models";
 
 export const COMPACTION_EVENT_TYPE = "session/compacted";
 

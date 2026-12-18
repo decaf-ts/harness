@@ -250,7 +250,7 @@ function bearerToken(value: string): string {
  * consumer. A loopback bind with no configured credential is denied: loopback
  * is not a human identity. The returned actor is derived from the verified
  * credential or nonce, never from the request body.
- * @param {ApprovalAccessHeaders} [headers] Request headers.
+ * @param {ApprovalAccessHeaders} headers Request headers.
  * @param {ApprovalAccessVerificationOptions} [options] Config and nonce consumer overrides.
  * @return {ApprovalAccessDecision} the grant or refusal.
  * @function verifyApprovalAccess

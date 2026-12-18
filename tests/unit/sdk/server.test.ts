@@ -10,8 +10,8 @@ import {
   EventBus,
   SESSION_EVENT_CHANNEL,
 } from "../../../src/core/events/EventBus";
-import { SessionNotFoundError } from "../../../src/core/errors";
-import type { SessionEvent } from "../../../src/core/session/models";
+import { SessionNotFoundError } from "../../../src/shared/errors";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   HarnessSdkJsonRpcServer,
   serveSdkStdio,

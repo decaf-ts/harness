@@ -1,0 +1,151 @@
+FAIL tests/unit/bin/patch-env.test.ts
+  patch-env.mjs
+    ✕ expands the template defaults into the generated environment (23 ms)
+    ✕ lets .env.local override the template defaults (23 ms)
+    ✕ mirrors the server auth token when HARNESS_API_TOKEN is empty (23 ms)
+    ✕ keeps an explicit HARNESS_API_TOKEN over the server auth token (23 ms)
+    ✓ reports an unresolved placeholder and leaves the generated file untouched (22 ms)
+    ✕ falls back to the template defaults when .env.local is missing (23 ms)
+
+  ● patch-env.mjs › expands the template defaults into the generated environment
+
+    Command failed: /home/demerson/.nvm/versions/node/v24.18.1/bin/node /home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs
+    node:fs:2422
+        return binding.writeFileUtf8(
+                       ^
+
+    Error: ENOENT: no such file or directory, open '/tmp/patch-env-test-x0vrq4/src/frontend2/src/environments/environment.ts'
+
+      151 |
+      152 |   for (const outputPath of outputPaths) {
+    > 153 |     writeFileSync(outputPath, source, "utf8");
+          |     ^
+      154 |     console.log(`Wrote ${outputPath}`);
+      155 |   }
+      156 | }
+
+      at main (file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:153:5)
+      at file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:162:3
+      at async node:internal/modules/esm/loader:643:26
+      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+        errno: -2,
+        code: 'ENOENT',
+        syscall: 'open',
+        path: '/tmp/patch-env-test-x0vrq4/src/frontend2/src/environments/environment.ts'
+      }
+      Node.js v24.18.1
+      at runScript (tests/unit/bin/patch-env.test.ts:63:15)
+      at Object.<anonymous> (tests/unit/bin/patch-env.test.ts:74:20)
+
+  ● patch-env.mjs › lets .env.local override the template defaults
+
+    Command failed: /home/demerson/.nvm/versions/node/v24.18.1/bin/node /home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs
+    node:fs:2422
+        return binding.writeFileUtf8(
+                       ^
+
+    Error: ENOENT: no such file or directory, open '/tmp/patch-env-test-0sLipD/src/frontend2/src/environments/environment.ts'
+
+      151 |
+      152 |   for (const outputPath of outputPaths) {
+    > 153 |     writeFileSync(outputPath, source, "utf8");
+          |     ^
+      154 |     console.log(`Wrote ${outputPath}`);
+      155 |   }
+      156 | }
+
+      at main (file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:153:5)
+      at file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:162:3
+      at async node:internal/modules/esm/loader:643:26
+      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+        errno: -2,
+        code: 'ENOENT',
+        syscall: 'open',
+        path: '/tmp/patch-env-test-0sLipD/src/frontend2/src/environments/environment.ts'
+      }
+      Node.js v24.18.1
+      at runScript (tests/unit/bin/patch-env.test.ts:63:15)
+      at Object.<anonymous> (tests/unit/bin/patch-env.test.ts:95:20)
+
+  ● patch-env.mjs › mirrors the server auth token when HARNESS_API_TOKEN is empty
+
+    Command failed: /home/demerson/.nvm/versions/node/v24.18.1/bin/node /home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs
+    node:fs:2422
+        return binding.writeFileUtf8(
+                       ^
+
+    Error: ENOENT: no such file or directory, open '/tmp/patch-env-test-dqMNcw/src/frontend2/src/environments/environment.ts'
+
+      151 |
+      152 |   for (const outputPath of outputPaths) {
+    > 153 |     writeFileSync(outputPath, source, "utf8");
+          |     ^
+      154 |     console.log(`Wrote ${outputPath}`);
+      155 |   }
+      156 | }
+
+      at main (file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:153:5)
+      at file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:162:3
+      at async node:internal/modules/esm/loader:643:26
+      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+        errno: -2,
+        code: 'ENOENT',
+        syscall: 'open',
+        path: '/tmp/patch-env-test-dqMNcw/src/frontend2/src/environments/environment.ts'
+      }
+      Node.js v24.18.1
+      at runScript (tests/unit/bin/patch-env.test.ts:63:15)
+      at Object.<anonymous> (tests/unit/bin/patch-env.test.ts:107:20)
+
+  ● patch-env.mjs › keeps an explicit HARNESS_API_TOKEN over the server auth token
+
+    Command failed: /home/demerson/.nvm/versions/node/v24.18.1/bin/node /home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs
+    node:fs:2422
+        return binding.writeFileUtf8(
+                       ^
+
+    Error: ENOENT: no such file or directory, open '/tmp/patch-env-test-SxYeY0/src/frontend2/src/environments/environment.ts'
+
+      151 |
+      152 |   for (const outputPath of outputPaths) {
+    > 153 |     writeFileSync(outputPath, source, "utf8");
+          |     ^
+      154 |     console.log(`Wrote ${outputPath}`);
+      155 |   }
+      156 | }
+
+      at main (file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:153:5)
+      at file:/home/demerson/development/pdm/decaf/harness/bin/patch-env.mjs:162:3
+      at async node:internal/modules/esm/loader:643:26
+      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+        errno: -2,
+        code: 'ENOENT',
+        syscall: 'open',
+        path: '/tmp/patch-env-test-SxYeY0/src/frontend2/src/environments/environment.ts'
+      }
+      Node.js v24.18.1
+      at runScript (tests/unit/bin/patch-env.test.ts:63:15)
+      at Object.<anonymous> (tests/unit/bin/patch-env.test.ts:120:20)
+
+  ● patch-env.mjs › falls back to the template defaults when .env.local is missing
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      150 |     });
+      151 |
+    > 152 |     expect(result.status).toBe(0);
+          |                           ^
+      153 |     expect(result.stderr).toContain(".env.local");
+      154 |     expect(result.stderr).toContain("template defaults");
+      155 |     const output = readFileSync(join(dir, OUTPUT_RELATIVE), "utf8");
+
+      at Object.<anonymous> (tests/unit/bin/patch-env.test.ts:152:27)
+
+Test Suites: 1 failed, 1 total
+Tests:       5 failed, 1 passed, 6 total
+Snapshots:   0 total
+Time:        0.658 s
+Ran all test suites matching tests/unit/bin/patch-env.test.ts.

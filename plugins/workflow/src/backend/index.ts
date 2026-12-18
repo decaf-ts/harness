@@ -1,5 +1,6 @@
 export * from "./bundle";
 export * from "./http/WorkflowController";
+export * from "./http/WorkflowSettingsController";
 export * from "./services/WorkflowConfigLock";
 export * from "./services/WorkflowPotetoCheckpointService";
 export * from "./services/WorkflowCatalogueService";

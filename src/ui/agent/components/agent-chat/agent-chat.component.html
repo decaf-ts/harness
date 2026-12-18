@@ -1,0 +1,223 @@
+<section
+  [ngClass]="elementClass()"
+  [attr.aria-label]="title()"
+>
+  <ngx-decaf-chat-header
+    [titleKey]="headerTitleKey()"
+    [titleFallback]="headerTitleFallback()"
+    [namespaces]="requiredNamespaces()"
+    [showHistory]="showHistory()"
+    [showKnowledgeBase]="showKnowledgeBase()"
+    [historyOpen]="historyOpen()"
+    [knowledgeOpen]="knowledgeOpen()"
+    [telemetryOpen]="telemetryOpen()"
+    [selectedKnowledgeCount]="selectedKnowledgeCount()"
+    (historyToggle)="toggleHistory()"
+    (knowledgeBaseOpen)="openKnowledgeBase()"
+    (telemetryToggle)="toggleTelemetry()"
+  />
+
+  @if (error()) {
+    <div
+      [ngClass]="theme.banner"
+      role="alert"
+    >
+      {{ error() }}
+    </div>
+  } @else if (backendAvailable() === false) {
+    <div
+      [ngClass]="theme.banner"
+      role="alert"
+    >
+      {{
+        'agent.chat.error.backendUnavailable'
+          | translateFallback
+            : 'Agent backend is not reachable. Reconnect and try again.'
+      }}
+    </div>
+  }
+
+  <div [ngClass]="theme.body">
+    @if (showHistory() && historyOpen()) {
+      <aside [ngClass]="theme.history">
+        <ngx-decaf-chat-history
+          variant="panel"
+          [entries]="historyEntries()"
+          [activeId]="activeHistoryId()"
+          (selectChat)="onSelectHistory($event)"
+          (delete)="onDeleteHistory($event)"
+          (newChat)="onNewChat()"
+        />
+      </aside>
+    }
+
+    <div [ngClass]="theme.main">
+      <ngx-decaf-chat-conversation
+        [messages]="messages()"
+        [running]="running()"
+        [showEmptyMessage]="false"
+        (download)="onDownload($event)"
+      >
+        <div
+          chatConversationEmpty
+          [ngClass]="theme.empty"
+        >
+          <ngx-decaf-chat-greeting
+            [title]="
+              'agent.chat.greeting.title' | translateFallback: 'How can I help?'
+            "
+            [message]="
+              'agent.chat.greeting.message'
+                | translateFallback
+                  : 'Ask a question, attach a file, or pick a suggestion to get started.'
+            "
+          />
+        </div>
+
+        @for (message of messages(); track trackMessage($index, message)) {
+          <div
+            [ngClass]="[
+              theme.message,
+              message.role === 'user' ? theme.userMessage : '',
+              message.role === 'assistant' ? theme.assistantMessage : '',
+              message.role === 'error' ? theme.errorMessage : '',
+              message.role === 'system' ? theme.systemMessage : '',
+            ]"
+          >
+            @if (editingMessageId() === message.id) {
+              <ngx-decaf-chat-message-editor
+                [message]="message"
+                [messageId]="message.id"
+                [initialText]="message.content"
+                [running]="running()"
+                (save)="saveEdit($event)"
+                (cancel)="cancelEdit()"
+              />
+            } @else {
+              <div [ngClass]="theme.messageContent">
+                <ngx-decaf-chat-message
+                  [role]="message.role"
+                  [content]="message.content"
+                  [createdAt]="message.createdAt"
+                  [attachments]="message.attachments"
+                  [parts]="message.parts ?? []"
+                  [actions]="message.actions ?? []"
+                  [streaming]="message.streaming ?? false"
+                  [pending]="message.pending ?? false"
+                />
+              </div>
+              <ngx-decaf-chat-message-actions
+                [messageId]="message.id"
+                [role]="message.role"
+                [copyText]="message.content"
+                [running]="running()"
+                [vote]="message.vote ?? null"
+                [messageActions]="messageActions()"
+                (voteChange)="onVoteChange($event)"
+                (edit)="startEdit($event)"
+                (deleteMessage)="onDeleteMessage($event)"
+                (messageAction)="onMessageAction($event)"
+              />
+            }
+          </div>
+        }
+
+        @if (showThinking()) {
+          <ngx-decaf-chat-thinking-message [ngClass]="theme.typing" />
+        }
+
+        <ng-content select="[agentChatTrailing]" />
+      </ngx-decaf-chat-conversation>
+
+      <ngx-decaf-chat-telemetry
+        [ngClass]="theme.telemetry"
+        [roundtrips]="roundtrips()"
+        [open]="telemetryOpen()"
+        (toggle)="telemetryOpen.set($event)"
+      />
+
+      @if (structuredObject()) {
+        <section [ngClass]="theme.structured">
+          <ngx-decaf-chat-structured-object
+            [value]="structuredObject()?.value"
+            [runId]="structuredObject()?.runId ?? ''"
+            [partial]="structuredPartial()"
+            [streaming]="running()"
+          />
+        </section>
+      }
+    </div>
+  </div>
+
+  <footer [ngClass]="theme.composer">
+    @if (showSuggestions()) {
+      <ngx-decaf-chat-suggested-actions
+        [suggestions]="suggestions()"
+        [disabled]="running()"
+        (select)="sendSuggestion($event)"
+      />
+    }
+
+    @if (showSlashCommands()) {
+      <ngx-decaf-chat-slash-commands
+        [commands]="slashCommands()"
+        [query]="slashQuery() ?? ''"
+        [open]="true"
+        (select)="onSlashCommand($event)"
+        (close)="closeSlashCommands()"
+      />
+    }
+
+    <ngx-decaf-chat-attachment-preview
+      [attachments]="attachments()"
+      (remove)="removeAttachment($event)"
+    />
+
+    <ngx-decaf-chat-composer
+      [value]="draft()"
+      [running]="running()"
+      (valueChange)="onDraftInput($event)"
+      (send)="send($event)"
+      (stop)="cancel()"
+      (slashQuery)="onSlashQuery($event)"
+    >
+      <ngx-decaf-chat-attachment-input
+        chatComposerStart
+        [disabled]="running()"
+        (filesSelected)="onFilesSelected($event)"
+      />
+
+      <div
+        chatComposerEnd
+        [ngClass]="theme.composerSelectors"
+      >
+        @if (models().length) {
+          <ngx-decaf-chat-model-selector
+            [models]="models()"
+            [model]="selectedModel()"
+            [effort]="selectedEffort() ?? null"
+            [disabled]="running()"
+            (modelChange)="onModelChange($event)"
+            (effortChange)="onEffortChange($event)"
+          />
+        }
+        <ngx-decaf-chat-visibility-selector
+          [visibility]="currentVisibility()"
+          [disabled]="running()"
+          (visibilityChange)="onVisibilityChange($event)"
+        />
+      </div>
+    </ngx-decaf-chat-composer>
+  </footer>
+
+  @if (showKnowledgeBase()) {
+    <ngx-decaf-chat-knowledge-base-selector
+      [open]="knowledgeOpen()"
+      [entries]="effectiveKnowledgeEntries()"
+      [selectedIds]="selectedKnowledgeIds()"
+      (selectionChange)="onKnowledgeSelection($event)"
+      (entriesChange)="onKnowledgeEntries($event)"
+      (openChange)="closeKnowledgeBase($event)"
+    />
+  }
+</section>

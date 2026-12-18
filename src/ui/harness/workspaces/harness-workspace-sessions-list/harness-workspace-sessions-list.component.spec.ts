@@ -1,0 +1,645 @@
+/**
+ * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec
+ * @summary Unit and contract coverage for {@link HarnessWorkspaceSessionsList}: scoped and
+ * all-workspaces modes, the hidden-by-default orchestration pill, Fixadas/Sessões folding,
+ * the 5-row overflow, local search states, refresh/loading/error states, every output,
+ * every `theme.ts` slot through the rendered DOM, the `IDecafComponent` surface and the dark
+ * palette reaction. The axe A/AA check is skipped because the optional `axe-core` package is
+ * not installed in this checkout; the spec stays self-contained on `harness-fixtures`.
+ */
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { ElementRef, isSignal, signal } from '@angular/core';
+import type { Provider, Type, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { Subject, of, throwError } from 'rxjs';
+import type { Mock } from 'vitest';
+
+import { NgxMediaService } from '@decaf-ts/for-angular';
+import { HarnessUiApi, HarnessWorkspaceSessionsList } from '@harness/ui';
+import type { SessionSummary, WorkspaceView } from '../../api/types';
+import { createHarnessApi, sessionSummary, workspaceView } from '../../testing/harness-fixtures';
+import type { HarnessApiMethod } from '../../testing/harness-fixtures';
+import { harnessWorkspaceSessionsListTheme } from './theme';
+
+function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, Mock>> = {}): Record<HarnessApiMethod, Mock> {
+  const base = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
+  for (const [method, override] of Object.entries(overrides)) {
+    if (!override) continue;
+    (base as unknown as Record<string, Mock>)[method] = override;
+  }
+  return base;
+}
+
+function createTranslateStub(): Record<string, unknown> {
+  return {
+    instant: vi.fn((key: string, params?: Record<string, unknown>) => {
+      if (!key) return key;
+      if (!params) return key;
+      const rendered = Object.keys(params)
+        .sort()
+        .map((name) => `${name}=${String(params[name])}`)
+        .join(' ');
+      return rendered ? `${key} ${rendered}` : key;
+    }),
+    get: vi.fn((key: string) => of(key)),
+    getCurrentLang: () => 'en',
+    getFallbackLang: () => 'en',
+    onLangChange: of({ lang: 'en' }),
+    onTranslationChange: of({}),
+    onDefaultLangChange: of({}),
+    onFallbackLangChange: of({}),
+  };
+}
+
+function testProviders(api: Record<HarnessApiMethod, Mock>): Provider[] {
+  const routeStub = {
+    snapshot: {
+      params: {},
+      queryParams: {},
+      paramMap: convertToParamMap({}),
+      queryParamMap: convertToParamMap({}),
+    },
+    paramMap: of(convertToParamMap({})),
+    queryParamMap: of(convertToParamMap({})),
+  };
+  return [
+    { provide: ActivatedRoute, useValue: routeStub },
+    { provide: HarnessUiApi, useValue: api },
+    { provide: TranslateService, useValue: createTranslateStub() },
+  ];
+}
+
+function mountHarness<T>(type: Type<T>, inputs: Record<string, unknown> = {}): ComponentFixture<T> {
+  const fixture = TestBed.createComponent(type);
+  for (const [key, value] of Object.entries(inputs)) {
+    fixture.componentRef.setInput(key, value);
+  }
+  fixture.detectChanges();
+  return fixture;
+}
+
+function harnessRoot<T>(fixture: ComponentFixture<T>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+function normalizeText(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+const NOW = Date.now();
+const HOUR = 3_600_000;
+
+const WORKSPACES: WorkspaceView[] = [
+  workspaceView({
+    workspaceId: 'ws-1',
+    title: 'Angular',
+    path: '/home/user/angular',
+    sessionIds: ['s1', 's2', 's3', 's-archived'],
+    activity: {
+      archivedSessionIds: ['s-archived'],
+      activeSessions: [
+        { sessionId: 's1', state: 'running' },
+        { sessionId: 's2', state: 'waiting' },
+      ],
+    },
+  }),
+  workspaceView({
+    workspaceId: 'ws-2',
+    title: 'Other',
+    path: '/home/user/other',
+    sessionIds: ['s4'],
+  }),
+];
+
+const SESSIONS: SessionSummary[] = [
+  sessionSummary({ sessionId: 's1', title: 'Deploy pipeline', updatedAt: NOW - 60_000 }),
+  sessionSummary({ sessionId: 's2', title: 'Deploy docs', updatedAt: NOW - 2 * HOUR }),
+  sessionSummary({ sessionId: 's3', title: 'Fix tests', updatedAt: NOW - 3 * HOUR }),
+  sessionSummary({ sessionId: 's4', title: 'Other task', updatedAt: NOW - 4 * HOUR }),
+  sessionSummary({ sessionId: 's-archived', title: 'Archived task', updatedAt: NOW }),
+  sessionSummary({ sessionId: 's-loose', title: 'Loose session', updatedAt: NOW - 5 * HOUR }),
+];
+
+let mediaDark: WritableSignal<boolean>;
+
+const WORKSPACE_OPTIONS = [
+  { workspaceId: 'ws-1', label: 'Angular', path: '/home/user/angular' },
+  { workspaceId: 'ws-2', label: 'Other', path: '/home/user/other' },
+];
+
+function mediaProvider(): { provide: unknown; useValue: unknown } {
+  mediaDark = signal(false);
+  return {
+    provide: NgxMediaService,
+    useValue: {
+      isDarkModeSignal: mediaDark,
+      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
+        host.nativeElement.classList.toggle(name, enabled),
+    },
+  };
+}
+
+function expectSlotRendered(elements: Element[], classes: string): void {
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  const rendered = elements.find((candidate) => tokens.every((token) => candidate.classList.contains(token)));
+  expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
+}
+
+function elementsOf(fixtures: ComponentFixture<HarnessWorkspaceSessionsList>[]): Element[] {
+  return fixtures.flatMap((fixture) => Array.from(harnessRoot(fixture).querySelectorAll('*')));
+}
+
+function byTestId<T extends HTMLElement = HTMLElement>(
+  fixture: ComponentFixture<HarnessWorkspaceSessionsList>,
+  testId: string
+): T | null {
+  return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
+}
+
+function clickable(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, testId: string): HTMLButtonElement {
+  const host = byTestId(fixture, testId);
+  expect(host, `missing testid ${testId}`).not.toBeNull();
+  const button = host!.matches('button') ? (host as HTMLButtonElement) : host!.querySelector('button');
+  expect(button, `missing button inside ${testId}`).not.toBeNull();
+  return button as HTMLButtonElement;
+}
+
+function clickTestId(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, testId: string): void {
+  clickable(fixture, testId).click();
+  fixture.detectChanges();
+}
+
+function typeSearch(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, value: string): void {
+  const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input');
+  expect(input).not.toBeNull();
+  input!.value = value;
+  input!.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+function rowsOf(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, containerTestId: string): HTMLButtonElement[] {
+  const container = byTestId(fixture, containerTestId);
+  expect(container).not.toBeNull();
+  return Array.from(container!.querySelectorAll<HTMLButtonElement>('[role="listitem"]'));
+}
+
+describe('HarnessWorkspaceSessionsList', () => {
+  let api: Record<HarnessApiMethod, Mock>;
+
+  beforeEach(() => {
+    api = createFakeHarnessApi({
+      workspaces: vi.fn(() => of(WORKSPACES)),
+      sessions: vi.fn(() => of(SESSIONS)),
+    });
+    TestBed.configureTestingModule({
+      imports: [HarnessWorkspaceSessionsList],
+      providers: [...testProviders(api), mediaProvider()],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessWorkspaceSessionsList> {
+    return mountHarness(HarnessWorkspaceSessionsList, inputs);
+  }
+
+  describe('scoped mode', () => {
+    it('renders the fixed header with workspace title and only its non-archived sessions', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+
+      expect(normalizeText(byTestId(fixture, 'sessions-list-workspace-title')?.textContent)).toBe('Angular');
+      expect(byTestId(fixture, 'sessions-list-workspace-trigger')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-header')?.getAttribute('role')).toBeNull();
+      expect(normalizeText(byTestId(fixture, 'sessions-list-pinned-empty')?.textContent)).toBe(
+        'harness.sessionsList.pinned.empty'
+      );
+      expect(normalizeText(byTestId(fixture, 'sessions-list-pinned-toggle')?.textContent)).toContain(
+        'harness.sessionsList.section.pinned'
+      );
+      expect(normalizeText(byTestId(fixture, 'sessions-list-sessions-toggle')?.textContent)).toContain(
+        'harness.sessionsList.section.sessions'
+      );
+
+      const rows = rowsOf(fixture, 'sessions-list-sessions');
+      expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+        'sessions-list-session-s1',
+        'sessions-list-session-s2',
+        'sessions-list-session-s3',
+      ]);
+      expect(byTestId(fixture, 'sessions-list-session-s4')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s-archived')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-session-s-loose')).toBeNull();
+
+      const root = byTestId(fixture, 'sessions-list');
+      expect(root?.getAttribute('role')).toBe('region');
+      expect(root?.getAttribute('aria-label')).toBe('harness.sessionsList.aria');
+    });
+
+    it('hides the orchestration pill by default and shows it only when enabled', () => {
+      const hidden = mount({ workspaceId: 'ws-1' });
+      expect(byTestId(hidden, 'sessions-list-orchestration')).toBeNull();
+      expect(normalizeText(harnessRoot(hidden).textContent)).not.toContain('harness.sessionsList.orchestration');
+
+      const shown = mount({ workspaceId: 'ws-1', showOrchestration: true });
+      const pill = byTestId(shown, 'sessions-list-orchestration');
+      expect(pill).not.toBeNull();
+      expect(normalizeText(pill?.textContent)).toBe('harness.sessionsList.orchestration');
+
+      const clicks: { workspaceId: string }[] = [];
+      shown.componentInstance.orchestrationClick.subscribe((event) => clicks.push(event));
+      clickTestId(shown, 'sessions-list-orchestration');
+      expect(clicks).toEqual([{ workspaceId: 'ws-1' }]);
+    });
+
+    it('toggles the Fixadas and Sessões sections without persistence', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const pinnedToggle = clickable(fixture, 'sessions-list-pinned-toggle');
+      const sessionsToggle = clickable(fixture, 'sessions-list-sessions-toggle');
+      expect(pinnedToggle.getAttribute('aria-expanded')).toBe('true');
+      expect(sessionsToggle.getAttribute('aria-expanded')).toBe('true');
+
+      clickTestId(fixture, 'sessions-list-pinned-toggle');
+      expect(clickable(fixture, 'sessions-list-pinned-toggle').getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-pinned-empty')).toBeNull();
+
+      clickTestId(fixture, 'sessions-list-sessions-toggle');
+      expect(clickable(fixture, 'sessions-list-sessions-toggle').getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-sessions')).toBeNull();
+    });
+
+    it('collapses to 5 rows and toggles the overflow control', () => {
+      const many = Array.from({ length: 7 }, (_, index) =>
+        sessionSummary({ sessionId: `m${index}`, title: `Session ${index}`, updatedAt: NOW - index * HOUR })
+      );
+      api.workspaces.mockReturnValue(
+        of([workspaceView({ workspaceId: 'ws-many', title: 'Many', sessionIds: many.map((s) => s.sessionId) })])
+      );
+      api.sessions.mockReturnValue(of(many));
+
+      const fixture = mount({ workspaceId: 'ws-many' });
+      expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(5);
+      const overflow = byTestId(fixture, 'sessions-list-overflow');
+      expect(overflow).not.toBeNull();
+      expect(normalizeText(overflow?.textContent)).toContain('harness.sessionsList.sessions.expand');
+      expect(normalizeText(overflow?.textContent)).toContain('n=2');
+
+      clickTestId(fixture, 'sessions-list-overflow');
+      expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(7);
+      expect(normalizeText(byTestId(fixture, 'sessions-list-overflow')?.textContent)).toContain(
+        'harness.sessionsList.sessions.collapse'
+      );
+
+      clickTestId(fixture, 'sessions-list-overflow');
+      expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(5);
+    });
+
+    it('highlights the active row and emits sessionSelected on click', () => {
+      const fixture = mount({ workspaceId: 'ws-1', activeSessionId: 's2' });
+      const selected = byTestId(fixture, 'sessions-list-session-s2');
+      const other = byTestId(fixture, 'sessions-list-session-s1');
+      expect(selected?.getAttribute('aria-current')).toBe('true');
+      expect(other?.getAttribute('aria-current')).toBeNull();
+      for (const token of harnessWorkspaceSessionsListTheme.sessionRowSelected.split(/\s+/).filter(Boolean)) {
+        expect(selected?.classList.contains(token)).toBe(true);
+      }
+
+      const selectedEvents: { sessionId: string; workspaceId?: string }[] = [];
+      fixture.componentInstance.sessionSelected.subscribe((event) => selectedEvents.push(event));
+      clickTestId(fixture, 'sessions-list-session-s2');
+      expect(selectedEvents).toEqual([{ sessionId: 's2', workspaceId: 'ws-1' }]);
+    });
+
+    it('renders the compact relative time and status slot semantics', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const time = byTestId(fixture, 'sessions-list-session-time-s1');
+      expect(normalizeText(time?.textContent)).toContain('harness.sessionsList.time.minutes');
+
+      const running = byTestId(fixture, 'sessions-list-session-s1');
+      const waiting = byTestId(fixture, 'sessions-list-session-s2');
+      expect(normalizeText(running?.textContent)).toContain('harness.sessionsList.status.running');
+      expect(normalizeText(waiting?.textContent)).toContain('harness.sessionsList.status.waiting');
+    });
+
+    it('emits newSession from the header and has no inert 4th switch button in scoped mode', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const newEvents: { workspaceId?: string }[] = [];
+      fixture.componentInstance.newSession.subscribe((event) => newEvents.push(event));
+
+      expect(clickable(fixture, 'sessions-list-new').getAttribute('aria-label')).toBe(
+        'harness.sessionsList.actions.newSession.aria name=Angular'
+      );
+      expect(byTestId(fixture, 'sessions-list-switch')).toBeNull();
+      clickTestId(fixture, 'sessions-list-new');
+
+      expect(newEvents).toEqual([{ workspaceId: 'ws-1' }]);
+    });
+
+    it('disables the search toggle when the scope has no sessions', () => {
+      api.workspaces.mockReturnValue(of([workspaceView({ workspaceId: 'ws-empty', title: 'Empty', sessionIds: [] })]));
+      api.sessions.mockReturnValue(of([]));
+      const fixture = mount({ workspaceId: 'ws-empty' });
+      expect(clickable(fixture, 'sessions-list-search').disabled).toBe(true);
+      expect(normalizeText(byTestId(fixture, 'sessions-list-sessions-empty')?.textContent)).toBe(
+        'harness.sessionsList.sessions.empty'
+      );
+    });
+
+    it('keeps the title plain with a single workspace option', () => {
+      const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: [WORKSPACE_OPTIONS[0]] });
+      expect(byTestId(fixture, 'sessions-list-workspace-trigger')).toBeNull();
+      expect(normalizeText(byTestId(fixture, 'sessions-list-workspace-title')?.textContent)).toBe('Angular');
+    });
+
+    it('turns the scoped header title into a workspace selector that emits workspaceSelected', () => {
+      const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: WORKSPACE_OPTIONS });
+      const selected: { workspaceId?: string }[] = [];
+      fixture.componentInstance.workspaceSelected.subscribe((event) => selected.push(event));
+
+      const trigger = clickable(fixture, 'sessions-list-workspace-trigger');
+      expect(trigger.getAttribute('aria-label')).toBe('harness.sessionsList.workspace.selector.aria');
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+
+      clickTestId(fixture, 'sessions-list-workspace-trigger');
+      expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('true');
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).not.toBeNull();
+      expect(clickable(fixture, 'sessions-list-workspace-option-ws-1').getAttribute('aria-checked')).toBe('true');
+      expect(clickable(fixture, 'sessions-list-workspace-option-ws-2').getAttribute('aria-checked')).toBe('false');
+
+      clickTestId(fixture, 'sessions-list-workspace-option-ws-2');
+      expect(selected).toEqual([{ workspaceId: 'ws-2' }]);
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+      expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  describe('search', () => {
+    it('expands, filters by title, renders results and emits selection', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      expect(byTestId(fixture, 'sessions-list-search-input')).toBeNull();
+      clickTestId(fixture, 'sessions-list-search');
+      expect(clickable(fixture, 'sessions-list-search').getAttribute('aria-expanded')).toBe('true');
+      const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input');
+      expect(input?.getAttribute('aria-label')).toBe('harness.sessionsList.search.sessions.aria');
+      expect(input?.getAttribute('placeholder')).toBe('harness.sessionsList.search.placeholder');
+
+      typeSearch(fixture, 'deploy');
+      expect(byTestId(fixture, 'sessions-list-sessions')).toBeNull();
+      const results = rowsOf(fixture, 'sessions-list-search-results');
+      expect(results.map((row) => row.getAttribute('data-testid'))).toEqual([
+        'sessions-list-search-result-s1',
+        'sessions-list-search-result-s2',
+      ]);
+      expect(normalizeText(byTestId(fixture, 'sessions-list-search-result-s1')?.textContent)).toContain('Angular');
+
+      const selected: { sessionId: string; workspaceId?: string }[] = [];
+      fixture.componentInstance.sessionSelected.subscribe((event) => selected.push(event));
+      clickTestId(fixture, 'sessions-list-search-result-s2');
+      expect(selected).toEqual([{ sessionId: 's2', workspaceId: 'ws-1' }]);
+
+      expect(byTestId(fixture, 'sessions-list-search-clear')).not.toBeNull();
+      clickTestId(fixture, 'sessions-list-search-clear');
+      expect(byTestId(fixture, 'sessions-list-search-results')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-sessions')).not.toBeNull();
+      expect(byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input')?.value).toBe('');
+    });
+
+    it('shows the no-match state and caps results with the has-more line', () => {
+      const fixture = mount({ workspaceId: 'ws-1', searchResultLimit: 1 });
+      clickTestId(fixture, 'sessions-list-search');
+
+      typeSearch(fixture, 'zzz');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-search-empty')?.textContent)).toBe(
+        'harness.sessionsList.search.noMatches'
+      );
+
+      typeSearch(fixture, 'deploy');
+      expect(rowsOf(fixture, 'sessions-list-search-results')).toHaveLength(1);
+      const more = byTestId(fixture, 'sessions-list-search-more');
+      expect(more).not.toBeNull();
+      expect(normalizeText(more?.textContent)).toContain('harness.sessionsList.search.hasMore');
+      expect(normalizeText(more?.textContent)).toContain('n=1');
+    });
+
+    it('clears and collapses the search box on Escape', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      clickTestId(fixture, 'sessions-list-search');
+      typeSearch(fixture, 'deploy');
+      const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input')!;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'sessions-list-search-input')).toBeNull();
+      expect(clickable(fixture, 'sessions-list-search').getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-sessions')).not.toBeNull();
+    });
+
+    it('focusSearch expands the search box', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      fixture.componentInstance.focusSearch();
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'sessions-list-search-input')).not.toBeNull();
+    });
+  });
+
+  describe('loading, error and refresh', () => {
+    it('renders the loading state while both lists are pending', () => {
+      api.workspaces.mockReturnValue(new Subject<never>().asObservable());
+      api.sessions.mockReturnValue(new Subject<never>().asObservable());
+      const fixture = mount({ workspaceId: 'ws-1' });
+
+      expect(fixture.componentInstance.loading()).toBe(true);
+      expect(byTestId(fixture, 'sessions-list')?.getAttribute('aria-busy')).toBe('true');
+      const status = byTestId(fixture, 'sessions-list-loading');
+      expect(status?.getAttribute('role')).toBe('status');
+      expect(normalizeText(status?.textContent)).toBe('harness.sessionsList.loading');
+    });
+
+    it('renders the error state and retries through refresh', () => {
+      api.workspaces.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const error = byTestId(fixture, 'sessions-list-error');
+      expect(error).not.toBeNull();
+      expect(normalizeText(error?.textContent)).toContain('boom');
+
+      api.workspaces.mockReturnValue(of(WORKSPACES));
+      const refreshed: number[] = [];
+      fixture.componentInstance.refreshDone.subscribe(() => refreshed.push(1));
+      clickTestId(fixture, 'sessions-list-error');
+
+      expect(api.workspaces).toHaveBeenCalledTimes(2);
+      expect(refreshed).toEqual([1]);
+      expect(byTestId(fixture, 'sessions-list-sessions')).not.toBeNull();
+    });
+
+    it('reloads through the refresh button and emits refreshDone', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const refreshed: number[] = [];
+      fixture.componentInstance.refreshDone.subscribe(() => refreshed.push(1));
+      clickTestId(fixture, 'sessions-list-refresh');
+
+      expect(api.workspaces).toHaveBeenCalledTimes(2);
+      expect(api.sessions).toHaveBeenCalledTimes(2);
+      expect(refreshed).toEqual([1]);
+    });
+  });
+
+  describe('all-workspaces mode', () => {
+    it('groups sessions by workspace in host order plus the ungrouped bucket', () => {
+      const fixture = mount();
+
+      expect(byTestId(fixture, 'sessions-list-pinned-toggle')).toBeNull();
+      expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-ws-1')?.textContent)).toBe('Angular');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-ws-2')?.textContent)).toBe('Other');
+      expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-__ungrouped__')?.textContent)).toBe(
+        'harness.sessionsList.group.ungrouped'
+      );
+
+      expect(rowsOf(fixture, 'sessions-list-group-rows-ws-1').map((row) => row.getAttribute('data-testid'))).toEqual([
+        'sessions-list-session-s1',
+        'sessions-list-session-s2',
+        'sessions-list-session-s3',
+      ]);
+      expect(rowsOf(fixture, 'sessions-list-group-rows-ws-2')).toHaveLength(1);
+      expect(rowsOf(fixture, 'sessions-list-group-rows-__ungrouped__')).toHaveLength(1);
+      expect(byTestId(fixture, 'sessions-list-group-toggle-__ungrouped__')).not.toBeNull();
+    });
+
+    it('folds a group header and emits workspaceSelected', () => {
+      const fixture = mount();
+      const selected: { workspaceId?: string }[] = [];
+      fixture.componentInstance.workspaceSelected.subscribe((event) => selected.push(event));
+
+      expect(clickable(fixture, 'sessions-list-group-toggle-ws-1').getAttribute('aria-expanded')).toBe('true');
+      clickTestId(fixture, 'sessions-list-group-toggle-ws-1');
+      expect(clickable(fixture, 'sessions-list-group-toggle-ws-1').getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-group-rows-ws-1')).toBeNull();
+      expect(selected).toEqual([{ workspaceId: 'ws-1' }]);
+
+      clickTestId(fixture, 'sessions-list-group-toggle-__ungrouped__');
+      expect(selected).toEqual([{ workspaceId: 'ws-1' }]);
+    });
+
+    it('emits newSession for the clicked workspace group', () => {
+      const fixture = mount();
+      const created: { workspaceId?: string }[] = [];
+      fixture.componentInstance.newSession.subscribe((event) => created.push(event));
+
+      clickable(fixture, 'sessions-list-new-ws-2').click();
+      fixture.detectChanges();
+      expect(created).toEqual([{ workspaceId: 'ws-2' }]);
+      expect(byTestId(fixture, 'sessions-list-new-__ungrouped__')).toBeNull();
+    });
+
+    it('emits workspaceSelected from the first group 4th switch button', () => {
+      const fixture = mount();
+      const selected: { workspaceId?: string }[] = [];
+      fixture.componentInstance.workspaceSelected.subscribe((event) => selected.push(event));
+      clickTestId(fixture, 'sessions-list-switch');
+      expect(selected).toEqual([{ workspaceId: 'ws-1' }]);
+    });
+
+    it('shows the empty group text, the global empty state and the shared search box', () => {
+      api.workspaces.mockReturnValue(of([workspaceView({ workspaceId: 'ws-empty', title: 'Empty', sessionIds: [] })]));
+      api.sessions.mockReturnValue(of([]));
+      const emptyGroup = mount();
+      expect(normalizeText(byTestId(emptyGroup, 'sessions-list-group-empty-ws-empty')?.textContent)).toBe(
+        'harness.sessionsList.sessions.empty'
+      );
+
+      api.workspaces.mockReturnValue(of([]));
+      api.sessions.mockReturnValue(of([]));
+      const empty = mount();
+      expect(normalizeText(byTestId(empty, 'sessions-list-empty')?.textContent)).toBe(
+        'harness.sessionsList.empty.none'
+      );
+
+      api.workspaces.mockReturnValue(of(WORKSPACES));
+      api.sessions.mockReturnValue(of(SESSIONS));
+      const search = mount();
+      clickTestId(search, 'sessions-list-search');
+      typeSearch(search, 'other');
+      const results = rowsOf(search, 'sessions-list-search-results');
+      expect(results.map((row) => row.getAttribute('data-testid'))).toEqual(['sessions-list-search-result-s4']);
+    });
+  });
+
+  describe('theme contract', () => {
+    it('renders every theme slot through the DOM', () => {
+      const main = mount({
+        workspaceId: 'ws-1',
+        activeSessionId: 's1',
+        showOrchestration: true,
+        searchResultLimit: 2,
+        workspaceOptions: WORKSPACE_OPTIONS,
+      });
+      clickTestId(main, 'sessions-list-workspace-trigger');
+      clickTestId(main, 'sessions-list-search');
+      typeSearch(main, 'deploy');
+      const noMatch = mount({ workspaceId: 'ws-1' });
+      clickTestId(noMatch, 'sessions-list-search');
+      typeSearch(noMatch, 'zzz');
+
+      api.workspaces.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
+      const error = mount({ workspaceId: 'ws-1' });
+
+      api.workspaces.mockReturnValue(new Subject<never>().asObservable());
+      api.sessions.mockReturnValue(new Subject<never>().asObservable());
+      const loading = mount({ workspaceId: 'ws-1' });
+
+      api.workspaces.mockReturnValue(of(WORKSPACES));
+      api.sessions.mockReturnValue(of(SESSIONS));
+      const multi = mount();
+
+      api.workspaces.mockReturnValue(of([]));
+      api.sessions.mockReturnValue(of([]));
+      const empty = mount();
+
+      const elements = elementsOf([main, noMatch, error, loading, multi, empty]);
+      for (const classes of Object.values(harnessWorkspaceSessionsListTheme)) {
+        expectSlotRendered(elements, classes);
+      }
+    });
+  });
+
+  describe('component contract', () => {
+    it('implements IDecafComponent with its signal members and joins caller classes', () => {
+      const fixture = mount({ className: 'caller-class' });
+      const component = fixture.componentInstance;
+
+      for (const name of ['className', 'uid', 'locale', 'refreshing', 'enableDarkMode'] as const) {
+        expect(isSignal(component[name])).toBe(true);
+      }
+      expect(isSignal(component.elementClass)).toBe(true);
+      expect(isSignal(component.workspaceId)).toBe(true);
+      expect(isSignal(component.workspaceOptions)).toBe(true);
+      expect(isSignal(component.activeSessionId)).toBe(true);
+      expect(isSignal(component.showOrchestration)).toBe(true);
+      expect(component.elementClass()).toContain(harnessWorkspaceSessionsListTheme.root);
+      expect(component.elementClass()).toContain('caller-class');
+      expect(component.uid()).toMatch(/^dcf-harness-workspace-sessions-list-/);
+
+      const root = byTestId(fixture, 'sessions-list');
+      expect(root).not.toBeNull();
+      expect(root!.classList.contains('caller-class')).toBe(true);
+    });
+
+    it('follows the media service dark palette and honours enableDarkMode', () => {
+      const fixture = mount({ workspaceId: 'ws-1' });
+      mediaDark.set(true);
+      fixture.detectChanges();
+      expect(harnessRoot(fixture).classList.contains('dcf-palette-dark')).toBe(true);
+
+      fixture.componentRef.setInput('enableDarkMode', false);
+      fixture.detectChanges();
+      expect(harnessRoot(fixture).classList.contains('dcf-palette-dark')).toBe(false);
+    });
+  });
+
+});

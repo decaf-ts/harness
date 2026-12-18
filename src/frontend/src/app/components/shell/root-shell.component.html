@@ -1,0 +1,216 @@
+<!-- Template copied from for-angular src/lib/components/structure/shell/shell.component.html
+     (re-sync by hand) and extended with the harness regions. The content grid lives on an INNER
+     div: `ion-menu` wipes the inline style of the element that carries the contentId every time
+     its type changes (boot included), so the grid custom properties can never live on that
+     element — the wrapper is `display: contents` and Ionic's wipe is a no-op. -->
+<ion-split-pane
+  [contentId]="contentId"
+  [when]="shellModel().menu.when"
+  [ngClass]="{
+    'dcf-collapsed': menuService.collapsed(),
+    'dcf-fixed': menuService.fixed(),
+  }"
+>
+  @if (menuService.visible() && menuReady()) {
+    <ng-template #menuLogo>
+      <ngx-decaf-logo
+        [collapsed]="menuService.collapsed()"
+        [title]="shellModel().logo.title"
+        [subtitle]="shellModel().logo.subtitle"
+        [iconSrc]="shellModel().logo.iconSrc"
+        [logoSrc]="shellModel().logo.logoSrc"
+        [logoSrcDark]="shellModel().logo.logoSrcDark"
+        [logoWidth]="shellModel().logo.logoWidth"
+        [logoHeight]="shellModel().logo.logoHeight"
+        [iconSize]="shellModel().logo.iconSize"
+        [alt]="shellModel().logo.alt"
+      />
+    </ng-template>
+    <ng-template #menuHeaderLogo>
+      @if (menuHeader(); as header) {
+        <!-- A page left part (sessions list) replaces the route menu. Its header row mirrors the
+             dsh compact sidebar header: icon-only logo, actions area (Home, extensible through
+             menu-actions.registry) and the collapse/pin button at the right; the 64px rail keeps
+             the same pieces stacked. -->
+        <div [class]="menuHeaderRail() ? shellTheme.menuHeaderStackRail : shellTheme.menuHeaderStack" data-testid="root-shell-menu-header">
+          <div [class]="menuHeaderRail() ? shellTheme.menuHeaderRowRail : shellTheme.menuHeaderRow">
+            <ngx-decaf-logo
+              [collapsed]="true"
+              [iconSrc]="shellModel().logo.iconSrc"
+              [iconSize]="shellModel().logo.iconSize"
+              [alt]="shellModel().logo.alt || ('shell.menuActions.brand' | translate)"
+              data-testid="root-shell-menu-logo"
+            />
+            <div [class]="menuHeaderRail() ? shellTheme.menuActionsRail : shellTheme.menuActions">
+              <app-shell-menu-actions [collapsed]="menuHeaderRail()" />
+            </div>
+            <button
+              type="button"
+              [class]="menuHeaderRail() ? shellTheme.menuPinButtonRail : shellTheme.menuPinButton"
+              [attr.aria-pressed]="menuService.fixed()"
+              [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+              [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
+              data-testid="root-shell-menu-pin"
+              (click)="toggleMenuCollapse()"
+            >
+              <ngx-decaf-icon name="ti-layout-sidebar-left-collapse" aria-hidden="true" />
+            </button>
+          </div>
+          @if (!menuService.collapsed() || menuService.fixed()) {
+            <ng-container [ngComponentOutlet]="header" />
+          }
+        </div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="menuLogo" />
+      }
+    </ng-template>
+    @if (menuConfig?.footer) {
+      <ngx-decaf-imenu
+        [uid]="contentId"
+        [contentId]="contentId"
+        [attr.data-menu-instant]="appMenu.layoutInstant() ? '' : null"
+        [items]="effectiveMenuItems()"
+        [glassEffect]="shellModel().menu.glassEffect"
+        [fixedOnly]="shellModel().menu.fixedOnly"
+        [collapsible]="!menuHeader()"
+        [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
+        [buildHandler]="menuConfig?.handlers?.build"
+        [refreshHandler]="menuConfig?.handlers?.refresh"
+        [(collapsed)]="menuService.collapsed"
+        [(fixed)]="menuService.fixed"
+      >
+        <ng-container
+          ngProjectAs="[menuHeader]"
+          [ngTemplateOutlet]="menuHeaderLogo"
+        />
+        <ng-container
+          menuFooter
+          [ngComponentOutlet]="menuConfig!.footer!"
+        />
+      </ngx-decaf-imenu>
+    } @else {
+      <ngx-decaf-imenu
+        [uid]="contentId"
+        [contentId]="contentId"
+        [attr.data-menu-instant]="appMenu.layoutInstant() ? '' : null"
+        [items]="effectiveMenuItems()"
+        [glassEffect]="shellModel().menu.glassEffect"
+        [fixedOnly]="shellModel().menu.fixedOnly"
+        [collapsible]="!menuHeader()"
+        [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
+        [buildHandler]="menuConfig?.handlers?.build"
+        [refreshHandler]="menuConfig?.handlers?.refresh"
+        [(collapsed)]="menuService.collapsed"
+        [(fixed)]="menuService.fixed"
+      >
+        <ng-container
+          ngProjectAs="[menuHeader]"
+          [ngTemplateOutlet]="menuHeaderLogo"
+        />
+        <ng-container menuFooter>
+          <ng-content select="[menuFooter]"></ng-content>
+        </ng-container>
+      </ngx-decaf-imenu>
+    }
+  }
+
+  <div
+    [attr.id]="contentId"
+    class="contents"
+    data-testid="root-shell"
+    [attr.data-right]="rightOpen() ? 'open' : 'closed'"
+    [attr.data-right-position]="rightPosition()"
+    [attr.data-right-expanded]="expanded() ? 'true' : 'false'"
+    [attr.data-footer]="footerOn() ? 'open' : 'closed'"
+    [attr.data-drawer]="mobileInspectorOpen() ? 'open' : 'closed'"
+  >
+    <div
+      #shellRoot
+      [ngClass]="elementClass"
+      [style]="gridVars()"
+      data-testid="root-shell-grid"
+    >
+      @if (headerOn()) {
+        <app-shell-header
+          class="col-start-2 row-start-3 min-w-0"
+          [background]="headerBackground()"
+          [showSearch]="shellModel().header.showSearch"
+          [searchBreakpoint]="shellModel().header.searchBreakpoint"
+          [showFooterToggle]="footerToggleOn()"
+          [showRightToggle]="showRightToggle()"
+          [footerToggleLabel]="footerToggleLabel()"
+          [rightToggleLabel]="inspectorLabel()"
+          [footerControls]="footerId()"
+          [rightControls]="rightId()"
+          [footerPressed]="footerVisibility()"
+          [rightExpanded]="toggleExpanded()"
+          (footerToggleEvent)="handleToggleFooter()"
+          (rightToggleEvent)="handleToggleRight()"
+        ></app-shell-header>
+      }
+
+      @if (hasSlot('top') && !minimal()) {
+        <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility"><ng-content select="[top]"></ng-content></app-shell-top>
+      }
+
+      @if (hasSlot('main')) {
+        <app-shell-main [layoutHidden]="expanded()" [(visibility)]="mainVisibility" [(minWidth)]="mainMinWidth">
+          <div class="relative h-full w-full overflow-hidden">
+            <ng-content select="[main]"></ng-content>
+            <ng-content></ng-content>
+          </div>
+        </app-shell-main>
+      }
+
+      @if (hasSlot('bottom') && !minimal()) {
+        <app-shell-bottom [layoutHidden]="expanded()" [(visibility)]="bottomVisibility" [(minWidth)]="bottomMinWidth"><ng-content select="[bottom]"></ng-content></app-shell-bottom>
+      }
+
+      @if (hasSlot('footer') && !minimal()) {
+        <app-shell-footer
+          [regionId]="footerId()"
+          [available]="showDock() && !narrow() && !expanded()"
+          [maxHeight]="maxFooterHeight()"
+          [(visibility)]="footerVisibility"
+          [(resizable)]="footerResizable"
+          [(height)]="footerHeight"
+        ><ng-content select="[footer]"></ng-content></app-shell-footer>
+      }
+
+      @if (hasSlot('right') && !minimal()) {
+        <app-shell-right
+          [regionId]="rightId()"
+          [available]="showInspector()"
+          [narrow]="narrow()"
+          [drawerOpen]="mobileInspectorOpen()"
+          [label]="inspectorLabel()"
+          [maxWidth]="maxRightWidth()"
+          [maxHeight]="maxRightHeight()"
+          [expandLabel]="expandLabel()"
+          [collapseLabel]="collapseLabel()"
+          [(visibility)]="rightVisibility"
+          [(resizable)]="rightResizable"
+          [(width)]="rightWidth"
+          [(height)]="rightHeight"
+          [(position)]="rightPosition"
+          [(lastDocked)]="rightLastDocked"
+          [(floatingPosition)]="rightFloatingPosition"
+          [(expanded)]="rightExpanded"
+        ><ng-content select="[right]"></ng-content></app-shell-right>
+      }
+
+      @if (hasSlot('absolute') && !minimal()) {
+        <app-shell-absolute [(visibility)]="absoluteVisibility"><ng-content select="[absolute]"></ng-content></app-shell-absolute>
+      }
+
+      @if (narrow() && showRightToggle() && mobileInspectorOpen()) {
+        <div
+          [class]="shellTheme.backdrop"
+          data-testid="root-shell-backdrop"
+          aria-hidden="true"
+          (click)="closeMobileInspector()"
+        ></div>
+      }
+    </div>
+  </div>
+</ion-split-pane>

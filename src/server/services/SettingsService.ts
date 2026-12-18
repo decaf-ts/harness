@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../core/errors";
-import { env, resolveToolGuardMode } from "../env";
+import { asHarnessError } from "../../shared/errors";
+import { env, resolveToolGuardMode } from "../../core/config";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
   type HarnessSettingsDocument,
-} from "../models/settings.model";
+} from "../models/Settings";
 
 /**
  * @description Durable settings access for the harness server

@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import { INSPECTOR_PROVIDER_IDS } from "../../../src/plugins/inspect/types";
 import type { HarnessServer } from "../../../src/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";

@@ -1,0 +1,27 @@
+PASS tests/unit/bin/ng-serve.test.ts (23.088 s)
+  ng-serve.mjs
+    ✓ uses .env.local by default and composes the concurrently command (37 ms)
+    ✓ falls back to .env.local when --env names a missing file (31 ms)
+    ✓ rejects an invalid --env name with exit 2 (22 ms)
+    ✓ propagates the concurrently exit code (30 ms)
+    ✓ uses a free port as is (31 ms)
+    ✓ prefers HARNESS__PORT from the process environment over the env file (30 ms)
+    ✓ merges CORS origins from the env file with the resolved web origins and drops duplicates (30 ms)
+    ✓ prefers HARNESS__CORS__ORIGINS from the process environment over the env file (35 ms)
+    ✓ passes a CORS origin with a single quote through the environment without breaking the command (30 ms)
+    ✓ kills a repository process holding the port and restarts on it (6117 ms)
+    ✓ moves to the next free port when a foreign process holds it (86 ms)
+    ✓ treats a holder under a sibling <root>-suffix path as foreign (84 ms)
+    ✓ exits 3 when the next 20 ports are also unavailable (84 ms)
+    ✓ feeds a moved API port to the frontend patch (86 ms)
+    ✓ passes --port to ng serve when the web port moves (87 ms)
+    ✓ opens the frontend in Chrome after the delay with an unref'ed timer (4033 ms)
+    ✓ logs the manual URL when Chrome is not installed (4036 ms)
+    ✓ logs the manual URL and keeps the exit code when the browser cannot start (4033 ms)
+    ✓ skips Chrome when HARNESS__OPEN_BROWSER is false (4034 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       19 passed, 19 total
+Snapshots:   0 total
+Time:        23.524 s
+Ran all test suites matching tests/unit/bin/ng-serve.test.ts.

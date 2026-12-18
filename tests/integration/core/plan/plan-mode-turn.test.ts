@@ -18,7 +18,7 @@ import {
   PLAN_POLICY_SECTION,
   PLAN_REVIEW_ID,
 } from "../../../../src/core/plan/types";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

@@ -7,7 +7,11 @@
 // `playwright.i18n.config.ts` runner.
 
 import { test, expect, type Page } from "@playwright/test";
-import { FILES_SEARCH, FIXTURE_ORIGIN, mockHarnessApi } from "./harness-api-mock";
+import {
+  FILES_SEARCH,
+  FIXTURE_ORIGIN,
+  mockHarnessApi,
+} from "./harness-api-mock";
 
 const SESSION_ID = "at-file-fixture";
 
@@ -40,7 +44,9 @@ test.describe("at-file composer", () => {
 
     const rows = page.locator(".at-file-picker__row");
     await expect(rows).toHaveCount(FILES_SEARCH.files.length);
-    await expect(page.locator(".at-file-picker__row", { hasText: "app.ts" })).toBeVisible();
+    await expect(
+      page.locator(".at-file-picker__row", { hasText: "app.ts" })
+    ).toBeVisible();
 
     await page.locator(".at-file-picker__row", { hasText: "app.ts" }).click();
 
@@ -52,7 +58,9 @@ test.describe("at-file composer", () => {
     await expect(dock.locator(".at-file-dock__path")).toHaveText("src/app.ts");
 
     // The reference is only a path; the file content never entered the draft.
-    await expect(composerInput(page)).not.toHaveValue(/class |function |import /);
+    await expect(composerInput(page)).not.toHaveValue(
+      /class |function |import /
+    );
 
     // Removing the dock row removes the token from the draft.
     await dock.locator(".at-file-dock__remove").click();
@@ -60,11 +68,16 @@ test.describe("at-file composer", () => {
     await expect(composerInput(page)).not.toHaveValue(/@src\/app\.ts/);
 
     expect(api.fileRequests().map((url) => url.pathname)).toEqual(
-      expect.arrayContaining(["/harness-api/files/settings", "/harness-api/files/search"]),
+      expect.arrayContaining([
+        "/harness-api/files/settings",
+        "/harness-api/files/search",
+      ])
     );
   });
 
-  test("supports ArrowDown/ArrowUp/Enter/Escape keyboard navigation", async ({ page }) => {
+  test("supports ArrowDown/ArrowUp/Enter/Escape keyboard navigation", async ({
+    page,
+  }) => {
     await mockHarnessApi(page);
     await openChat(page);
     await openPicker(page);
@@ -101,7 +114,7 @@ test.describe("at-file composer", () => {
     await openPicker(page);
 
     await expect(page.locator(".at-file-picker__status")).toContainText(
-      "Indexing workspace paths",
+      "Indexing workspace paths"
     );
 
     await expect(page.locator(".at-file-picker__row").first()).toBeVisible({
@@ -110,27 +123,31 @@ test.describe("at-file composer", () => {
     await expect(page.locator(".at-file-picker__status")).toHaveCount(0);
   });
 
-  test("shows the empty state when the query matches nothing", async ({ page }) => {
+  test("shows the empty state when the query matches nothing", async ({
+    page,
+  }) => {
     await mockHarnessApi(page);
     await openChat(page);
     await openPicker(page, "@zzzznomatch");
 
     await expect(page.locator(".at-file-picker__empty")).toHaveText(
-      "No matching workspace paths",
+      "No matching workspace paths"
     );
     await expect(page.locator(".at-file-picker__row")).toHaveCount(0);
   });
 
-  test("shows the truncated-index notice when the server caps the index", async ({ page }) => {
+  test("shows the truncated-index notice when the server caps the index", async ({
+    page,
+  }) => {
     await mockHarnessApi(page, {
       filesSearch: { ...FILES_SEARCH, truncated: true },
     });
     await openChat(page);
     await openPicker(page);
 
-    await expect(page.locator(".at-file-picker__status[role='note']")).toContainText(
-      "The workspace index is truncated",
-    );
+    await expect(
+      page.locator(".at-file-picker__status[role='note']")
+    ).toContainText("The workspace index is truncated");
   });
 
   test("routes @ files requests through the harness API base, not the static host", async ({
@@ -153,12 +170,14 @@ test.describe("at-file composer", () => {
 
     // Nothing was requested from the static host's bare `/files` route.
     const bareFileRequests = allRequests.filter(
-      (url) => url.pathname === "/files" || url.pathname.startsWith("/files/"),
+      (url) => url.pathname === "/files" || url.pathname.startsWith("/files/")
     );
     expect(bareFileRequests).toEqual([]);
   });
 
-  test("renders a readable error message when the index request fails", async ({ page }) => {
+  test("renders a readable error message when the index request fails", async ({
+    page,
+  }) => {
     await mockHarnessApi(page, { filesSearch: null });
     await openChat(page);
 
@@ -175,14 +194,18 @@ test.describe("at-file composer", () => {
     const api = await mockHarnessApi(page, { filesSettings: null });
     await page.goto(`/chat/${SESSION_ID}`, { waitUntil: "domcontentloaded" });
 
-    await page.waitForSelector("ngx-decaf-dsw-composer-shell", { timeout: 30_000 });
+    await page.waitForSelector("ngx-decaf-dcfh-composer-shell", {
+      timeout: 30_000,
+    });
 
     await expect(page.locator(".at-file-composer")).toHaveCount(0);
     await expect(page.locator(".at-file-composer__error")).toHaveCount(0);
-    await expect(page.locator("ngx-decaf-dsw-composer-shell .chat-composer__input")).toBeVisible();
+    await expect(
+      page.locator("ngx-decaf-dcfh-composer-shell .chat-composer__input")
+    ).toBeVisible();
 
     expect(api.fileRequests().map((url) => url.pathname)).toContain(
-      "/harness-api/files/settings",
+      "/harness-api/files/settings"
     );
   });
 });
@@ -195,21 +218,23 @@ test.describe("at-file composer Portuguese copy", () => {
     await openChat(page);
 
     await page.locator("#harness-language-toggle").click();
-    await expect(page.locator("#harness-language-toggle")).toContainText("English");
+    await expect(page.locator("#harness-language-toggle")).toContainText(
+      "English"
+    );
 
     await openPicker(page);
     await expect(page.locator(".at-file-picker__list")).toHaveAttribute(
       "aria-label",
-      "Caminhos do espaço de trabalho",
+      "Caminhos do espaço de trabalho"
     );
 
     await composerInput(page).fill("");
     await composerInput(page).type("@zzzznomatch");
     await expect(page.locator(".at-file-picker__empty")).toHaveText(
-      "Nenhum caminho correspondente",
+      "Nenhum caminho correspondente"
     );
     await expect(page.locator(".at-file-picker__empty")).not.toHaveText(
-      "No matching workspace paths",
+      "No matching workspace paths"
     );
 
     await composerInput(page).fill("");

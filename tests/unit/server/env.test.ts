@@ -9,7 +9,7 @@ import {
   harnessHomePath,
   resolveHarnessHome,
   resolvePersistenceRoot,
-} from "../../../src/server/env";
+} from "../../../src/core/config";
 
 describe("server environment helpers", () => {
   it("exposes the accumulated singleton", () => {

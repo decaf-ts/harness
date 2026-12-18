@@ -5,7 +5,9 @@ const BaseSequencer = require("@jest/test-sequencer").default;
 // that spawn real child processes or worker threads then hang or lose worker
 // replies when they share a worker with a client suite. Sorting client suites
 // last keeps every other suite in that worker ahead of the patch.
-const isClientSuite = (test) => test.path.includes("/tests/integration/client/");
+const isClientSuite = (test) =>
+  test.path.includes("/tests/integration/frontend/") ||
+  test.path.includes("/src/frontend/src/");
 
 class HarnessSequencer extends BaseSequencer {
   sort(tests) {

@@ -1,0 +1,58 @@
+@use "../genui-palette";
+
+@include genui-palette.dark-palette;
+
+:host {
+  display: block;
+}
+
+.genui-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: var(--dcf-radius-sm);
+  background: var(
+    --dcf-g-surface-alt,
+    var(--dcf-alias-surface-alt, var(--decaf-surface-alt, transparent))
+  );
+  color: var(
+    --dcf-g-muted,
+    var(--dcf-alias-muted, var(--decaf-muted-color, inherit))
+  );
+}
+
+.genui-provenance__name {
+  font-weight: 600;
+}
+
+.genui-provenance__summary {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(
+    --dcf-g-muted,
+    var(--dcf-alias-muted, var(--decaf-muted-color, inherit))
+  );
+}
+
+.genui-provenance__details {
+  flex-basis: 100%;
+}
+
+.genui-provenance__json {
+  margin: 0.25rem 0 0;
+  max-height: 10rem;
+  overflow: auto;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  background: var(
+    --dcf-g-surface,
+    var(--dcf-alias-surface, var(--decaf-surface-color, transparent))
+  );
+  border-radius: var(--dcf-radius-sm);
+}

@@ -4,7 +4,7 @@ import { realpath } from "node:fs/promises";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { ShellTool } from "../../../../src/core/tools/builtin/shell.tool";
 import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,

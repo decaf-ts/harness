@@ -1,0 +1,5 @@
+<main
+  [class]="shown() ? theme.visible : theme.hidden"
+  data-testid="root-shell-main"
+  [attr.data-visibility]="shown() ? 'visible' : 'hidden'" [style.min-width.px]="minWidth()"
+><ng-content></ng-content></main>

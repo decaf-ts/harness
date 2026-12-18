@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type { TaskService } from "../task/TaskService";
 import { SessionLogService } from "./SessionLogService";
-import type { SessionEvent } from "./models";
+import type { SessionEvent } from "../../shared/session/models";
 
 const GRAPH_TOOL_PREFIXES = ["team_", "pstack_"];
 const GRAPH_TOOL_MARKERS = ["workflow", "team", "graph"];

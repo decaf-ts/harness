@@ -1,0 +1,74 @@
+@if (workspace(); as ws) {
+  <ngx-decaf-card
+    [size]="'small'"
+    [divider]="false"
+    [boxShadow]="'none'"
+    [className]="theme.card + ' ' + className()"
+    [animate.enter]="theme.cardEnter"
+  >
+    <div [class]="theme.cardBody" data-testid="workspaces-list-card" [attr.data-workspace-id]="ws.workspaceId">
+      <div [class]="theme.cardHead">
+        <ngx-decaf-card-title
+          [ariaLevel]="'3'"
+          [className]="theme.cardTitle"
+        >
+          {{ ws.title }}
+        </ngx-decaf-card-title>
+        <ngx-decaf-icon
+          [button]="true"
+          [name]="'bookmark'"
+          [color]="favorite() ? 'primary' : undefined"
+          [fill]="favorite() ? 'light' : undefined"
+          [size]="20"
+          [className]="theme.bookmark"
+          [attr.title]="
+            (favorite()
+              ? 'harness.workspaces.list.pin.unpin'
+              : 'harness.workspaces.list.pin.pin'
+            ) | translate
+          "
+          [ariaLabel]="
+            (favorite()
+              ? 'harness.workspaces.list.pin.unpin'
+              : 'harness.workspaces.list.pin.pin'
+            ) | translate
+          "
+          (clickEvent)="toggleFavorite()"
+        />
+      </div>
+
+      <div [class]="theme.cardMeta">
+        <ngx-decaf-badge [size]="'small'" [shape]="'rounded'" [fill]="'light'" [color]="'light'">
+          {{ 'harness.workspaces.list.kind.code' | translate }}
+        </ngx-decaf-badge>
+        <span [class]="theme.cardDate">{{ formatUpdated(ws.updatedAt) }}</span>
+      </div>
+
+      <code [class]="theme.cardPath" [attr.title]="ws.path">{{ ws.path }}</code>
+
+      <div [class]="theme.cardFooter">
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="outline"
+          color="error"
+          [attr.data-testid]="'workspaces-list-delete-' + ws.workspaceId"
+          (clickEvent)="handleDelete()"
+        >
+          {{ 'harness.workspaces.list.delete' | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="solid"
+          color="primary"
+          [className]="theme.startButton"
+          [attr.data-testid]="'workspaces-list-start-' + ws.workspaceId"
+          (clickEvent)="handleStart()"
+        >
+          {{ 'harness.workspaces.list.startSession' | translate }}
+        </ngx-decaf-button>
+      </div>
+    </div>
+  </ngx-decaf-card>
+}

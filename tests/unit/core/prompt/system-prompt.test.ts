@@ -7,7 +7,7 @@ import {
   SystemPromptService,
   TOOL_ORDER_REST,
 } from "../../../../src/core/prompt/SystemPromptService";
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection, nextTick } from "../helpers";
 
 describe("SystemPromptService", () => {

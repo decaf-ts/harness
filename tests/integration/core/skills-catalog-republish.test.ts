@@ -12,7 +12,7 @@ import {
 } from "../../../src/core/skills/SkillCatalogPublisher";
 import { SkillFsProvider } from "../../../src/core/skills/SkillFsProvider";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   removeDir,
   sleep,

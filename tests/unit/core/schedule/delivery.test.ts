@@ -4,7 +4,7 @@ import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import type { SessionEvent } from "../../../../src/core/session/models";
+import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,

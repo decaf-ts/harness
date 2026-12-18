@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import type { Session } from "../../../../src/core/session/models";
+import type { Session } from "../../../../src/shared/session/models";
 
 const TERMINAL_SINGLETONS = [
   "harness-terminal-interactions",

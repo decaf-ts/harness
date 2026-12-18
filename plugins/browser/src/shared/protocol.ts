@@ -1,0 +1,372 @@
+/**
+ * @module harness-browser/shared/protocol
+ * @description Frame, event and command protocol types shared by the browser panel and backend.
+ * @summary A browser view is addressed by its view id alone (`/browser/view/:viewId/stream` for
+ * the SSE stream and `/browser/view/:viewId/:command` for command POSTs). The session is an
+ * optional association carried as the `?sessionId=...` query parameter when a session is open;
+ * the panel works without it.
+ */
+import type { BrowserPermissionSetting } from "./permissions.js";
+
+/** Viewer status shown by the panel. */
+export type BrowserViewerStatus =
+  | "connecting"
+  | "live"
+  | "reconnecting"
+  | "lost"
+  | "gone"
+  | "no-chrome"
+  | "launch-failed"
+  | "unavailable";
+
+/** Server state event. */
+export interface IBrowserStateEvent {
+  readonly t: "state";
+  readonly url: string;
+  readonly title: string;
+  readonly loading: boolean;
+  readonly canBack: boolean;
+  readonly canForward: boolean;
+}
+
+/** One browser tab in the tab list event. */
+export interface IBrowserTab {
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly active: boolean;
+}
+
+/** Tab list event. */
+export interface IBrowserTabsEvent {
+  readonly t: "tabs";
+  readonly tabs: readonly IBrowserTab[];
+}
+
+/** Agent-busy event. */
+export interface IBrowserAgentEvent {
+  readonly t: "agent";
+  readonly busy: boolean;
+}
+
+/** SSE frame event carrying one base64-encoded JPEG. */
+export interface IBrowserFrameEvent {
+  readonly t: "frame";
+  readonly seq: number;
+  readonly w: number;
+  readonly h: number;
+  readonly jpeg: string;
+}
+
+/** JS dialog event. */
+export interface IBrowserDialogEvent {
+  readonly t: "dialog";
+  readonly kind: string;
+  readonly message: string;
+  readonly defaultPrompt?: string;
+}
+
+/** HTTP auth challenge event. */
+export interface IBrowserAuthEvent {
+  readonly t: "auth";
+  readonly origin: string;
+  readonly realm: string;
+}
+
+/** HTTP auth end event. */
+export interface IBrowserAuthEndEvent {
+  readonly t: "auth-end";
+}
+
+/** One native select option. */
+export interface IBrowserSelectOption {
+  readonly label: string;
+  readonly value: string;
+  readonly disabled: boolean;
+}
+
+/** Native select popup event. */
+export interface IBrowserSelectEvent {
+  readonly t: "select";
+  readonly options: readonly IBrowserSelectOption[];
+  readonly selected: string;
+  readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+}
+
+/** CSS cursor event. */
+export interface IBrowserCursorEvent {
+  readonly t: "cursor";
+  readonly cursor: string;
+}
+
+/** Inspection mode event. */
+export interface IBrowserInspectEvent {
+  readonly t: "inspect";
+  readonly on: boolean;
+}
+
+/** One inspected page element. */
+export interface IBrowserSelectionItem {
+  readonly selector: string;
+  readonly tag: string;
+  readonly text: string;
+  readonly html: string;
+  readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly styles: Readonly<Record<string, string>>;
+}
+
+/** Inspect pick event. */
+export interface IBrowserInspectPickEvent {
+  readonly t: "inspect-pick";
+  readonly item: IBrowserSelectionItem;
+}
+
+/** One permission row state. */
+export interface IBrowserPermRowState {
+  readonly id: string;
+  readonly setting: BrowserPermissionSetting;
+  readonly supported: boolean;
+}
+
+/** Permission state event. */
+export interface IBrowserPermStateEvent {
+  readonly t: "perm-state";
+  readonly origin: string;
+  readonly shared: boolean;
+  readonly insecure: boolean;
+  readonly items: readonly IBrowserPermRowState[];
+}
+
+/** Pending permission ask event. */
+export interface IBrowserPermAskEvent {
+  readonly t: "perm-ask";
+  readonly id: number;
+  readonly origin: string;
+  readonly permission: string;
+}
+
+/** Pending permission ask end event. */
+export interface IBrowserPermAskEndEvent {
+  readonly t: "perm-ask-end";
+  readonly id: number;
+}
+
+/** Stream error event. */
+export interface IBrowserErrorEvent {
+  readonly t: "error";
+  readonly code: string;
+  readonly message?: string;
+}
+
+/** Any server event pushed to the panel. */
+export type BrowserServerEvent =
+  | IBrowserStateEvent
+  | IBrowserTabsEvent
+  | IBrowserAgentEvent
+  | IBrowserFrameEvent
+  | IBrowserDialogEvent
+  | IBrowserAuthEvent
+  | IBrowserAuthEndEvent
+  | IBrowserSelectEvent
+  | IBrowserCursorEvent
+  | IBrowserInspectEvent
+  | IBrowserInspectPickEvent
+  | IBrowserPermStateEvent
+  | IBrowserPermAskEvent
+  | IBrowserPermAskEndEvent
+  | IBrowserErrorEvent;
+
+/** Pointer button names accepted by the CDP input mapping. */
+export type BrowserPointerButton = "left" | "middle" | "right" | "none";
+
+/** Open command: attaches a view and sends its measured panel size. */
+export interface IBrowserOpenCommand {
+  readonly t: "open";
+  readonly url: string;
+  readonly w: number;
+  readonly h: number;
+  readonly dpr: number;
+  readonly allowedLoopback?: string;
+}
+
+/** Navigation command. */
+export interface IBrowserNavCommand {
+  readonly t: "nav";
+  readonly url: string;
+}
+
+/** Back command. */
+export interface IBrowserBackCommand {
+  readonly t: "back";
+}
+
+/** Forward command. */
+export interface IBrowserForwardCommand {
+  readonly t: "forward";
+}
+
+/** Reload command. */
+export interface IBrowserReloadCommand {
+  readonly t: "reload";
+}
+
+/** Panel resize command. */
+export interface IBrowserResizeCommand {
+  readonly t: "resize";
+  readonly w: number;
+  readonly h: number;
+  readonly dpr: number;
+  readonly fixed: boolean;
+}
+
+/** Tab selection command. */
+export interface IBrowserTabSelectCommand {
+  readonly t: "tab-select";
+  readonly id: string;
+}
+
+/** New tab command. */
+export interface IBrowserTabNewCommand {
+  readonly t: "tab-new";
+}
+
+/** Close tab command. */
+export interface IBrowserTabCloseCommand {
+  readonly t: "tab-close";
+  readonly id: string;
+}
+
+/** Live streaming pause/resume command. */
+export interface IBrowserLiveCommand {
+  readonly t: "live";
+  readonly on: boolean;
+}
+
+/** Inspection toggle command. */
+export interface IBrowserInspectCommand {
+  readonly t: "inspect";
+  readonly on: boolean;
+}
+
+/** Dialog answer command. */
+export interface IBrowserDialogAnswerCommand {
+  readonly t: "dialog-answer";
+  readonly accept: boolean;
+  readonly text?: string;
+}
+
+/** Auth answer command. */
+export interface IBrowserAuthAnswerCommand {
+  readonly t: "auth-answer";
+  readonly username: string;
+  readonly password: string;
+}
+
+/** Auth cancel command. */
+export interface IBrowserAuthCancelCommand {
+  readonly t: "auth-cancel";
+}
+
+/** Select answer command. */
+export interface IBrowserSelectAnswerCommand {
+  readonly t: "select-answer";
+  readonly value: string;
+}
+
+/** Permission list request command. */
+export interface IBrowserPermListCommand {
+  readonly t: "perm-list";
+}
+
+/** Permission set command. */
+export interface IBrowserPermSetCommand {
+  readonly t: "perm-set";
+  readonly id: string;
+  readonly setting: BrowserPermissionSetting;
+}
+
+/** Permission reset command. */
+export interface IBrowserPermResetCommand {
+  readonly t: "perm-reset";
+}
+
+/** Permission ask answer command. */
+export interface IBrowserPermAnswerCommand {
+  readonly t: "perm-answer";
+  readonly id: number;
+  readonly allow: boolean;
+}
+
+/** Mouse input command. */
+export interface IBrowserMouseCommand {
+  readonly t: "mouse";
+  readonly k: "move" | "down" | "up";
+  readonly x: number;
+  readonly y: number;
+  readonly button: BrowserPointerButton;
+  readonly buttons: number;
+  readonly clicks: number;
+  readonly mods: number;
+}
+
+/** Wheel input command. */
+export interface IBrowserWheelCommand {
+  readonly t: "wheel";
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly mods: number;
+}
+
+/** Key input command. */
+export interface IBrowserKeyCommand {
+  readonly t: "key";
+  readonly k: "down" | "up";
+  readonly key: string;
+  readonly code: string;
+  readonly mods: number;
+}
+
+/** Text input command (paste/IME). */
+export interface IBrowserTextCommand {
+  readonly t: "text";
+  readonly text: string;
+}
+
+/** Any command sent from the panel to the backend. */
+export type BrowserClientCommand =
+  | IBrowserOpenCommand
+  | IBrowserNavCommand
+  | IBrowserBackCommand
+  | IBrowserForwardCommand
+  | IBrowserReloadCommand
+  | IBrowserResizeCommand
+  | IBrowserTabSelectCommand
+  | IBrowserTabNewCommand
+  | IBrowserTabCloseCommand
+  | IBrowserLiveCommand
+  | IBrowserInspectCommand
+  | IBrowserDialogAnswerCommand
+  | IBrowserAuthAnswerCommand
+  | IBrowserAuthCancelCommand
+  | IBrowserSelectAnswerCommand
+  | IBrowserPermListCommand
+  | IBrowserPermSetCommand
+  | IBrowserPermResetCommand
+  | IBrowserPermAnswerCommand
+  | IBrowserMouseCommand
+  | IBrowserWheelCommand
+  | IBrowserKeyCommand
+  | IBrowserTextCommand;
+
+/** Parsed binary/SSE frame header and payload. */
+export interface IBrowserFrameHeader {
+  readonly seq: number;
+  readonly w: number;
+  readonly h: number;
+  readonly jpeg: Uint8Array;
+}
+
+/** Permission data needed by protocol types. */
+export type { BrowserPermissionSetting };

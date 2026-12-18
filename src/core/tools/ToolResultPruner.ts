@@ -1,10 +1,10 @@
 import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
 import { COMPACTION_EVENT_TYPE } from "../session/compaction";
-import type { SessionEvent } from "../session/models";
+import type { SessionEvent } from "../../shared/session/models";
 import type { ToolPostExecutionContext } from "./pipeline";
 import type { ToolResult } from "./Tool";
 

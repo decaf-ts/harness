@@ -308,9 +308,11 @@ export interface FilesBundleContext {
   /**
    * @description Register a decaf model with the harness persistence layer
    * @param {any} model - the model class to register.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - keep the model registered while the plugin is disabled.
    * @returns {Function} a disposer that unregisters the model.
    */
-  registerModel(model: any): () => void;
+  registerModel(model: any, options?: { always?: boolean }): () => void;
   /**
    * @description Attach a cleanup callback to the plugin lifetime
    * @param {Function} disposer - called when the plugin is unloaded.
@@ -320,9 +322,14 @@ export interface FilesBundleContext {
   /**
    * @description Optionally register a Nest controller
    * @param {any} controller - the controller class to mount.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - keep the controller reachable while the plugin is disabled.
    * @returns {Function} a disposer that unmounts the controller.
    */
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
 }
 
 /**
@@ -337,6 +344,14 @@ export interface FilesHarnessBundle {
   /** Bundle name reported by the loader. */
   readonly name: string;
   /**
+   * @description Register the always-available part of the bundle
+   * @summary Runs for every discovered plugin, even while disabled, so the
+   * settings controller, settings model, and service stay available.
+   * @param {FilesBundleContext} ctx - the harness bundle context.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: FilesBundleContext): void | Promise<void>;
+  /**
    * @description Register the bundle against the harness context
    * @param {FilesBundleContext} ctx - the harness bundle context.
    * @returns {void | Promise<void>}
@@ -344,13 +359,44 @@ export interface FilesHarnessBundle {
   register(ctx: FilesBundleContext): void | Promise<void>;
 }
 
+/**
+ * @description Action performed when opening a workspace path
+ * @summary `open` launches the resolved path with the platform handler;
+ * `reveal` selects it in the platform file manager (the parent directory on
+ * Linux).
+ * @typedef {"open" | "reveal"} FileOpenAction
+ * @memberOf module:harness-files
+ * @category Plugins
+ */
 export type FileOpenAction = "open" | "reveal";
 
+/**
+ * @description Request to open one workspace-relative path
+ * @summary The path is resolved canonically inside the configured workspace
+ * root before launch; `action` defaults to `open`.
+ * @interface FileOpenRequest
+ * @property {string} path - workspace-relative path to open or reveal.
+ * @property {FileOpenAction} [action] - open action; defaults to `open`.
+ * @memberOf module:harness-files
+ * @category Plugins
+ */
 export interface FileOpenRequest {
   readonly path: string;
   readonly action?: FileOpenAction;
 }
 
+/**
+ * @description Outcome of an open-path request
+ * @summary Reports the canonical path and action used; `dryRun` is true when
+ * the launcher was skipped by configuration or test options.
+ * @interface FileOpenResult
+ * @property {true} opened - always true for a completed request.
+ * @property {string} path - canonical path that was opened or revealed.
+ * @property {FileOpenAction} action - action that was applied.
+ * @property {boolean} dryRun - true when no process was launched.
+ * @memberOf module:harness-files
+ * @category Plugins
+ */
 export interface FileOpenResult {
   readonly opened: true;
   readonly path: string;

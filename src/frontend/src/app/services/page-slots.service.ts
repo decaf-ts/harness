@@ -1,0 +1,148 @@
+/**
+ * @module app/services/page-slots
+ * @description Generic page-to-shell slot glue.
+ * @summary When a routed page model enters, reads its `@uislot()` declarations and
+ * registers each bound component into the matching shell slot of the root shell (`SlotRegistry`),
+ * or publishes the `left` part through {@link MenuService}. Disposes every registration when the
+ * page leaves (`NavigationStart`) or the service is destroyed. No plugin or page names are known
+ * here: the page model is the only source of truth.
+ */
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import type { ActivatedRouteSnapshot } from '@angular/router';
+import { Model } from '@decaf-ts/decorator-validation';
+import { NgxMenuService } from '@decaf-ts/for-angular';
+import { SLOT_REGISTRY } from '@harness/slots';
+import type { SlotRegistration } from '@harness/slots';
+import { filter } from 'rxjs';
+import { getModelUiSlots } from '../slots/slot.decorator';
+import { MenuService } from './menu.service';
+
+/** Shell region slot key for a page model slot property, or `null` when the page owns it. */
+const SHELL_REGION_OF_SLOT: Readonly<Record<string, string | null>> = {
+  top: 'top',
+  main: null,
+  bottom: 'bottom',
+  footer: 'footer',
+  right: 'right',
+  absolute: 'absolute',
+};
+
+/**
+ * @description Glue service between page model slot declarations and the root shell regions.
+ * @class PageSlotsService
+ * @memberOf module:app/services/page-slots
+ */
+@Injectable({ providedIn: 'root' })
+export class PageSlotsService {
+  private readonly router = inject(Router);
+  private readonly registry = inject(SLOT_REGISTRY);
+  private readonly menu = inject(MenuService);
+  private readonly layoutMenu = inject(NgxMenuService);
+  private disposers: Array<() => void> = [];
+  private activePath: string | null = null;
+  /** Menu presentation state saved before a left part forced the menu expanded and fixed. */
+  private previousMenuState: { collapsed: boolean; fixed: boolean } | null = null;
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationStart | NavigationEnd => event instanceof NavigationStart || event instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef))
+      )
+      .subscribe((event) => {
+        if (event instanceof NavigationStart) {
+          const nextPath = event.url.split(/[?#]/)[0];
+          if (this.activePath && nextPath !== this.activePath) {
+            this.clear();
+            this.activePath = null;
+          }
+          return;
+        }
+        this.registerActivePage();
+      });
+    inject(DestroyRef).onDestroy(() => this.clear());
+  }
+
+  /** Disposes every registration made for the page that is leaving. */
+  private clear(): void {
+    for (const dispose of this.disposers.splice(0).reverse()) {
+      try {
+        dispose();
+      } catch {
+        // A slot declaration collapsed under the register call is already gone.
+      }
+    }
+    this.activePath = null;
+  }
+
+  /** Reads the deepest active route model and registers its declared slot components. */
+  private registerActivePage(): void {
+    if (this.disposers.length > 0) return;
+    this.activePath = this.router.url.split(/[?#]/)[0];
+    const name = this.activeModelName();
+    const model = name ? (Model.get(name) as object | undefined) : undefined;
+    if (!model) return;
+    for (const entry of getModelUiSlots(model)) {
+      if (typeof entry.component !== 'function') continue;
+      if (entry.slot === 'left') {
+        this.publishLeftComponent(entry.component);
+        continue;
+      }
+      const region = SHELL_REGION_OF_SLOT[entry.slot];
+      if (!region) continue;
+      const dispose = this.registry.register({
+        name: `shell.${region}`,
+        component: entry.component as SlotRegistration['component'],
+        // The right region is a `list` slot; entries need a stable unique id.
+        id: entry.id ?? `page.${region}.${(entry.component as { name?: string }).name ?? 'part'}`,
+        registrant: entry.registrant ?? 'page-slots',
+        ...(entry.order !== undefined ? { order: entry.order } : {}),
+        ...(entry.label !== undefined ? { label: entry.label } : {}),
+        ...(entry.props ? { data: entry.props } : {}),
+      });
+      this.disposers.push(dispose);
+    }
+  }
+
+  /**
+   * Publishes the page's left part into the shell menu header, hiding the route-driven menu.
+   * The menu starts expanded and pinned with the rail width transition suppressed for the entry
+   * frame; the user can then collapse or unpin it with the header button, and the previous state
+   * returns when the page leaves.
+   */
+  private publishLeftComponent(component: unknown): void {
+    if (!this.previousMenuState) {
+      this.previousMenuState = {
+        collapsed: this.layoutMenu.collapsed(),
+        fixed: this.layoutMenu.fixed(),
+      };
+    }
+    this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
+    // Paint the expanded, pinned rail on entry without the width transition.
+    this.menu.suppressLayoutTransition();
+    this.layoutMenu.fixed.set(true);
+    this.layoutMenu.collapsed.set(false);
+    this.disposers.push(() => {
+      this.menu.clearHeader();
+      const previous = this.previousMenuState;
+      this.previousMenuState = null;
+      if (!previous) return;
+      this.layoutMenu.collapsed.set(previous.collapsed);
+      this.layoutMenu.fixed.set(previous.fixed);
+    });
+  }
+
+  /** Model name resolved by the deepest active route snapshot. */
+  private activeModelName(): string | undefined {
+    let name: string | undefined;
+    const walk = (route: ActivatedRouteSnapshot): void => {
+      const value = (route.data as Record<string, unknown> | undefined)?.['modelName'];
+      if (typeof value === 'string' && value.length > 0) name = value;
+      for (const child of route.children) walk(child);
+    };
+    walk(this.router.routerState.snapshot.root);
+    return name;
+  }
+}

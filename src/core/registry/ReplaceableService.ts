@@ -1,5 +1,5 @@
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 
 /**
  * Logical core seams that plugins may replace at runtime. Scoping and seam
@@ -142,6 +142,7 @@ export type CoreSeamChangeListener = (event: CoreSeamChangeEvent) => void;
  * @description Runtime seam over a core service capability
  * @summary Tracks replaced implementations as a stack, exposes the current
  * implementation, and returns a stable delegating proxy for consumers.
+ * @template T The seam implementation object type.
  * @interface CoreSeam
  * @category Registry
  */
@@ -155,6 +156,7 @@ export interface CoreSeam<T extends object> {
 
 /**
  * @description One replacement entry on a core seam stack
+ * @template T The seam implementation object type held by this entry.
  * @interface CoreSeamEntry
  * @category Registry
  */
@@ -318,6 +320,7 @@ export function assertReplaceableSeamKey(key: string): ReplaceableSeamKey {
  * @description Creates a proxy that delegates every operation to a live resolver
  * @summary Used to expose a stable seam instance while the underlying
  * implementation can be swapped and restored at runtime.
+ * @template T The proxied implementation object type.
  * @param {function(): T} resolve - returns the current target implementation.
  * @return {T} a proxy delegating property access, mutation, and introspection.
  * @function createDelegatingProxy
@@ -358,6 +361,7 @@ export function createDelegatingProxy<T extends object>(
  * @description Stack-based core seam implementation
  * @summary Tracks replaced implementations in registration order; disposal
  * restores the previous implementation and notifies the change listener.
+ * @template T The seam implementation object type.
  * @class ReplaceableService
  * @category Registry
  */

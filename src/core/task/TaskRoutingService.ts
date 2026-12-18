@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import {
   TaskRouteReferenceError,
   TaskRoutingError,

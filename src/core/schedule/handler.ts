@@ -1,5 +1,5 @@
 import { TaskHandler } from "@decaf-ts/core";
-import { HarnessError } from "../errors";
+import { HarnessError } from "../../shared/errors";
 import {
   SCHEDULE_DELIVERY_CLASSIFICATION,
   type ScheduleDeliveryResult,

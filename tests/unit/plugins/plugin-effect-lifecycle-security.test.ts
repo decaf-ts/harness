@@ -506,7 +506,7 @@ export const bundles = [{
   );
 
   void itReportsOnFailure(
-    "STEP 4 - concurrent update re-reads the live entry after a queued disable",
+    "STEP 4 - concurrent update re-reads the queued disable and skips v2 module execution",
     async () => {
       const report = newReport();
       const name = "wp1-concurrent-update";
@@ -601,11 +601,9 @@ export const bundles = [{
           "v1-async-start",
           "v1-async-end",
           "v1-sync-first",
-          "v2-register",
-          "v2-dispose",
         ],
         [...state.order],
-        "update re-reads the live disabled entry and smoke-verifies v2 without activating it"
+        "update re-reads the queued disable and never executes the disabled v2 module"
       );
       report.assertToBe(false, disabled.enabled, "queued disable completed");
       report.assertToBe(
@@ -615,6 +613,11 @@ export const bundles = [{
       );
       report.assertToBe("2.0.0", updated.version, "v2 was installed");
       report.assertToBe(
+        "inactive",
+        updated.state,
+        "disabled update leaves the plugin inactive"
+      );
+      report.assertToBe(
         false,
         loader.isEnabled(name),
         "updated plugin stays non-routable"
@@ -622,7 +625,7 @@ export const bundles = [{
       report.assertToBe(
         undefined,
         updated.effects,
-        "smoke-verified disabled plugin exposes no active effects"
+        "disabled plugin exposes no active effects"
       );
 
       delete (globalThis as Record<string, any>)[stateKey];

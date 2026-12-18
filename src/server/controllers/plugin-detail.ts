@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import type {
   ContributionRegistry,
   PluginSurfaceEntry,

@@ -1,0 +1,18 @@
+<footer
+  [class]="shown() ? theme.visible : theme.hidden"
+  data-testid="root-shell-footer"
+  [attr.id]="regionId() || null"
+  [attr.data-visibility]="shown() ? 'visible' : 'hidden'"
+  [attr.aria-label]="label()"
+>
+  <ng-content></ng-content>
+  @if (shown() && resizable()) {
+    <app-shell-resize-handle
+      edge="top"
+      [min]="minHeight()"
+      [max]="maxHeight()"
+      [label]="resizeLabel()"
+      [(value)]="height"
+    />
+  }
+</footer>

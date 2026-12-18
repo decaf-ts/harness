@@ -14,7 +14,7 @@
 
 import "reflect-metadata";
 import { PATH_METADATA } from "@nestjs/common/constants";
-import { HarnessError } from "../../../src/core/errors";
+import { HarnessError } from "../../../src/shared/errors";
 import {
   PluginHttpRegistry,
   type PluginRouteDescriptor,

@@ -5,7 +5,7 @@ import {
   HARNESS_CAPABILITIES,
   HARNESS_CAPABILITY_INJECTABLE_KEYS,
 } from "../../core/registry/HarnessRegistry";
-import { sessionEventTypes } from "../../core/session/models";
+import { sessionEventTypes } from "../../shared/session/models";
 import { SystemPromptService } from "../../core/prompt/SystemPromptService";
 import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {
@@ -15,7 +15,7 @@ import {
   type ToolOutput,
 } from "../../core/tools/Tool";
 import { ToolRegistry } from "../../core/tools/ToolRegistry";
-import { env } from "../../server/env";
+import { harnessEnvSnapshot } from "../../core/config";
 import type { CommandRegistry } from "../commands/CommandRegistry";
 import type { ContributionRegistry } from "../contributions/ContributionRegistry";
 import {
@@ -173,11 +173,11 @@ export class HarnessInspectTool extends Tool {
   }
 
   /**
-   * @description Collect the live runtime snapshot
-   * @param {Record<string, any>} _args - unused; inspection takes no arguments.
+   * @description Collect the live runtime snapshot or answer a bounded inspection query
+   * @param {Record<string, any>} args - optional provider, id, and detail query arguments; omit for the full redacted snapshot.
    * @param {ToolExecutionContext} context - the executing session.
    * @param {...MaybeContextualArg} ctxArgs - optional decaf context arguments.
-   * @returns {Promise<ToolOutput>} the JSON snapshot and the same data in `meta`.
+   * @returns {Promise<ToolOutput>} the JSON snapshot or query result and the same data in `meta`.
    */
   async execute(
     args: Record<string, any>,
@@ -277,7 +277,7 @@ export class HarnessInspectTool extends Tool {
       routes,
       compatibility,
       config: redactHarnessConfig(
-        this.deps.environment === undefined ? env : this.deps.environment
+        this.deps.environment === undefined ? harnessEnvSnapshot() : this.deps.environment
       ),
     };
     return {

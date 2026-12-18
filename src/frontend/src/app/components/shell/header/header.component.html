@@ -1,0 +1,72 @@
+<header
+  data-testid="root-shell-header"
+  [class]="theme.header + ' ' + theme.background[background()] + ' ' + elementClass()"
+>
+  <div [class]="theme.left">
+    @if (showMenuButton()) {
+      <ngx-decaf-button
+        [className]="theme.menuToggle"
+        fill="clear"
+        shape="round"
+        [ariaLabel]="'menu.collapse' | translate"
+        (clickEvent)="handleMenuToggle()"
+      >
+        <ngx-decaf-icon name="menu-deep" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+    @if (showBackButton()) {
+      <ngx-decaf-button
+        [className]="theme.backButton"
+        fill="clear"
+        shape="round"
+        [ariaLabel]="'component.crud_form.back' | translate"
+        (clickEvent)="handleNavigationBack()"
+      >
+        <ngx-decaf-icon name="chevron-left" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+    @if (title()) {
+      <h1 [class]="theme.title">{{ title() }}</h1>
+    }
+    <ng-content select="[left]"></ng-content>
+  </div>
+
+  <div [class]="theme.main">
+    @if (showSearch()) {
+      <ngx-decaf-searchbar [class]="searchClass()" [showShortcutBadge]="true" />
+    }
+    <ng-content select="[main]"></ng-content>
+  </div>
+
+  <div [class]="theme.right">
+    <div [class]="theme.controls">
+      @if (showFooterToggle()) {
+        <ngx-decaf-button
+          [unstyled]="true"
+          [className]="theme.toggle"
+          [ariaLabel]="footerToggleLabel()"
+          [ariaControls]="footerControls()"
+          [ariaPressed]="footerPressed()"
+          data-testid="root-shell-footer-toggle"
+          (clickEvent)="handleFooterToggle()"
+        >
+          <ngx-decaf-icon name="layout-bottombar" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+      @if (showRightToggle()) {
+        <ngx-decaf-button
+          [unstyled]="true"
+          [className]="theme.toggle"
+          [ariaLabel]="rightToggleLabel()"
+          [ariaControls]="rightControls()"
+          [aria-expanded]="rightExpanded()"
+          data-testid="root-shell-right-toggle"
+          (clickEvent)="handleRightToggle()"
+        >
+          <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+    </div>
+    <ng-content select="[right]"></ng-content>
+  </div>
+</header>

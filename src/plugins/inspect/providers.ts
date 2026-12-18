@@ -1,11 +1,11 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import type { EventBus } from "../../core/events/EventBus";
 import type { SystemPromptService } from "../../core/prompt/SystemPromptService";
 import type { HarnessRegistry } from "../../core/registry/HarnessRegistry";
 import type { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import type { ToolRegistry } from "../../core/tools/ToolRegistry";
-import { env } from "../../server/env";
+import { harnessEnvSnapshot } from "../../core/config";
 import type { CommandRegistry } from "../commands/CommandRegistry";
 import type { ContributionRegistry } from "../contributions/ContributionRegistry";
 import type { PluginLoaderService } from "../PluginLoaderService";
@@ -620,7 +620,7 @@ function createConfigProvider(
           provider: "config",
           detail,
           config: redactHarnessConfig(
-            deps.environment === undefined ? env : deps.environment
+            deps.environment === undefined ? harnessEnvSnapshot() : deps.environment
           ),
           ...(restart?.requiresRestart
             ? {

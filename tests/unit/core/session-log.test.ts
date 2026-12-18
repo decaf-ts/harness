@@ -7,12 +7,12 @@ import { Adapter } from "@decaf-ts/core";
 import {
   SessionLogService,
 } from "../../../src/core/session/SessionLogService";
-import type { SessionEvent } from "../../../src/core/session/models";
+import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
 } from "../../../src/core/events/EventBus";
-import { SessionNotFoundError } from "../../../src/core/errors";
+import { SessionNotFoundError } from "../../../src/shared/errors";
 import { captureRejection, nextTick } from "./helpers";
 
 describe("SessionLogService (RAM adapter)", () => {

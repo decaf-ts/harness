@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { withHarnessContext } from "../context";
-import { asHarnessError, HarnessError } from "../errors";
+import { asHarnessError, HarnessError } from "../../shared/errors";
 import { EventBus } from "../events/EventBus";
 import {
   assertRegistryServiceKey,
@@ -104,6 +104,7 @@ export const HARNESS_SERVICE_RESTORED_EVENT = "registry/service-restored";
 
 /**
  * @description Record of a runtime service provider registered with the registry
+ * @template T The provided service value type; defaults to `unknown`.
  * @interface ServiceProviderRecord
  * @category Registry
  */
@@ -190,6 +191,7 @@ export class HarnessRegistry extends Service {
    * @summary Providers stack per key; resolution returns the most recently
    * provided value. The returned disposer withdraws only this provider and
    * notifies service-change listeners.
+   * @template T The provided service implementation type.
    * @param {string} key - service key being provided.
    * @param {T} value - service implementation.
    * @param {string} owner - plugin or owner identifier recorded with the provider.
@@ -246,6 +248,7 @@ export class HarnessRegistry extends Service {
    * @description Resolves a service by key
    * @summary Checks explicit providers first, then registered core seams, then
    * the decaf injectable registry.
+   * @template T The resolved service type.
    * @param {string} key - service key to resolve.
    * @return {T} the resolved service instance.
    * @throws {HarnessError} with `ServiceUnavailableError` (503) when unavailable.
@@ -304,6 +307,7 @@ export class HarnessRegistry extends Service {
 
   /**
    * @description Defines a replaceable seam over a core capability
+   * @template T The seam implementation object type.
    * @param {ReplaceableSeamKey} key - allowed seam capability key.
    * @param {T} base - default implementation when no replacement is active.
    * @return {CoreSeam<T>} the seam, existing or newly created.
@@ -335,6 +339,7 @@ export class HarnessRegistry extends Service {
 
   /**
    * @description Looks up a core seam by capability or service key
+   * @template T The seam implementation object type.
    * @param {string} key - seam capability key or backing service key.
    * @return {CoreSeam<T> | undefined} the matching seam, when registered.
    * @method
@@ -545,6 +550,7 @@ export class HarnessRegistry extends Service {
 
   /**
    * @description Replaces a defined core seam with a plugin implementation
+   * @template T The replacement implementation object type.
    * @param {string} key - allowed seam capability or service key.
    * @param {T} next - replacement implementation object.
    * @param {string} owner - plugin identifier recorded with the replacement.

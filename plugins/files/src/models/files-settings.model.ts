@@ -1,1 +1,1 @@
-export * from "../shared/models/files-settings.model";
+export * from "../shared/models/FilesSettings";

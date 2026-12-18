@@ -232,10 +232,20 @@ export interface WorkflowBundleContext {
   readonly agents: WorkflowAgentLoop;
   readonly llm: WorkflowLlm;
   readonly plugin: WorkflowInstalledPlugin;
-  registerModel(model: any): () => void;
+  /**
+   * @description Register a decaf model with the harness persistence layer
+   * @param {any} model - the model class to register.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - keep the model registered while the plugin is disabled.
+   * @returns {Function} a disposer that unregisters the model.
+   */
+  registerModel(model: any, options?: { always?: boolean }): () => void;
   effect(disposer: () => void): void;
   enableSse?(): () => void;
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
 }
 
 /**
@@ -246,5 +256,13 @@ export interface WorkflowBundleContext {
  */
 export interface WorkflowHarnessBundle {
   readonly name: string;
+  /**
+   * @description Register the always-available part of the bundle
+   * @summary Runs for every discovered plugin, even while disabled, so the
+   * settings controller, preferences model, and service stay available.
+   * @param {WorkflowBundleContext} ctx - the harness bundle context.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: WorkflowBundleContext): void | Promise<void>;
   register(ctx: WorkflowBundleContext): void | Promise<void>;
 }

@@ -56,8 +56,8 @@ import {
   HarnessError,
   PluginLoadError,
   PluginManagementError,
-} from "../core/errors";
-import type { LlmProviderContribution } from "../core/llm/decorators";
+} from "../shared/errors";
+import type { LlmProviderContribution } from "../shared/llm/decorators";
 import type {
   HarnessRegistry,
   ServiceChangeEvent,
@@ -244,10 +244,35 @@ export interface PluginLoaderConfig {
    * console are loading-mode independent.
    */
   loadingMode?: PluginLoadingMode | "auto";
-  /** Allowlist of package names that may activate during `activateAll()`. */
+  /** Boot allowlist of package names that may activate during `activateAll()`. */
   enabled?: string[];
-  /** Kill-switch of package names that never activate, even when allowlisted. */
+  /**
+   * Immutable operator boot kill-switch (config/env/CLI `plugins.disabled`).
+   * It wins over every enable source (boot allowlist, patch overlay enable,
+   * runtime `enable()`/`setEnabled(name, true)`) and cannot be lifted at runtime.
+   */
   disabled?: string[];
+  /**
+   * Persisted patch-overlay allowlist extension (`harness.patch.json`
+   * `plugins.enable`). Extends the effective boot allowlist only for names not
+   * disabled by `disabled` or `patchDisabled`.
+   */
+  patchEnabled?: string[];
+  /**
+   * Persisted patch-overlay kill-switch (`harness.patch.json`
+   * `plugins.disable` and rejected runtime disables). It wins at boot over the
+   * boot allowlist and `patchEnabled`, and is lifted only by an explicit
+   * operator runtime enable while the name is not in `disabled`.
+   */
+  patchDisabled?: string[];
+  /**
+   * Optional operator-approved trust list for always-served surfaces
+   * (`HarnessBundle.registerAlways`). When omitted, every allowlisted
+   * (`enabled` minus `disabled`) or explicitly enabled plugin is trusted for
+   * always registration. When provided, only names listed here (and also
+   * explicitly enabled and not disabled) may register always effects.
+   */
+  always?: string[];
   /** Adapter alias plugin models are registered against. */
   adapterAlias?: string;
   /**
@@ -351,6 +376,7 @@ interface UpdateSnapshot {
   backupDirectory: string;
   wasEnabled: boolean;
   wasDesired: boolean;
+  wasTrusted: boolean;
   sourceSpec?: string;
 }
 
@@ -361,6 +387,10 @@ interface LoadedPlugin {
   definitions: PluginDefinition[];
   llmProviders: LlmProviderContribution[];
   disposers: Array<EffectRecord>;
+  alwaysDisposers: Array<EffectRecord>;
+  alwaysRegistered: boolean;
+  /** Operator granted process-level trust via allowlist or explicit enable. */
+  trusted: boolean;
   enabled: boolean;
   desired: boolean;
   state: PluginRuntimeState;
@@ -1372,6 +1402,19 @@ function uniquePaths(values: ReadonlyArray<string>): string[] {
   return result;
 }
 
+function normalizePluginNameList(values?: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values ?? []) {
+    if (typeof value !== "string") continue;
+    const name = value.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    result.push(name);
+  }
+  return result;
+}
+
 function firstDefinedConfigMap(
   primary: Record<string, Record<string, unknown>> | undefined,
   alias: Record<string, Record<string, unknown>> | undefined
@@ -1530,6 +1573,9 @@ function newLoadedPlugin(plugin: InstalledPlugin): LoadedPlugin {
     definitions: [],
     llmProviders: [],
     disposers: [],
+    alwaysDisposers: [],
+    alwaysRegistered: false,
+    trusted: false,
     enabled: false,
     desired: false,
     state: "inactive",
@@ -1593,9 +1639,14 @@ function requirePluginModule(
  * `decaf.plugin.bundles`. The loader discovers installed packages on
  * disk, imports each bundle entrypoint through `ObjectLoader`, and registers
  * the bundles after the built-in profile bundles. Boot activation is
- * allowlist-only: only packages listed in `enabled` activate, and `disabled`
- * wins as the kill-switch; a discovered plugin that is not allowlisted stays
- * inactive until an explicit {@link enable} call. Enabling a plugin is full
+ * allowlist-only with strict disabled-wins precedence: effective boot
+ * allowlist is `(enabled ∪ patchEnabled) − disabled − patchDisabled` excluding
+ * uninstalled names. `disabled` is the immutable operator kill-switch and can
+ * never be lifted at runtime; `patchDisabled` is the persisted patch-overlay
+ * kill-switch lifted only by an explicit operator {@link setEnabled} enable
+ * that updates and persists the overlay. A discovered plugin that is disabled
+ * or not allowlisted stays inactive and its modules are never resolved,
+ * imported, or registered until authorized. Enabling a plugin is full
  * process-level trust (see {@link PLUGIN_TRUST_MODEL}). Failures are wrapped in
  * {@link PluginLoadError}. Lifecycle operations (`activate`/`enable`,
  * `disable`, `setEnabled`, `update`, `remove`, and discovery prune) are
@@ -1642,6 +1693,9 @@ export class PluginLoaderService extends Service {
   private readonly replacedServices = new Map<string, string | undefined>();
   private readonly configOverrides = new Map<string, Record<string, unknown>>();
   private restartRequirement?: { requiresRestart: boolean; restartReason?: string };
+  private hardDisabled = new Set<string>();
+  private overlayDisabled = new Set<string>();
+  private patchEnabled = new Set<string>();
 
   constructor() {
     super();
@@ -1654,8 +1708,10 @@ export class PluginLoaderService extends Service {
    * from within the same async context re-enter without deadlocking, so
    * `setEnabled`, `remove`, and `update` can call `enable`/`disable` while
    * holding the lock. All waiters observe the same per-plugin ordering.
+   * @template T The operation result type.
    * @param {string} name - Plugin package name whose lifecycle is locked.
    * @param {function(): Promise<T>} operation - Lifecycle work to run under the lock.
+   * @param {LifecycleLockHandle} [handle] - existing re-entrant lock handle to reuse; creates one when omitted.
    * @return {Promise<T>} Result of `operation`.
    */
   private async withLifecycleLock<T>(
@@ -2030,7 +2086,7 @@ export class PluginLoaderService extends Service {
         entry.desired &&
         !entry.enabled &&
         entry.state === "pending" &&
-        !this.isPermanentlyDisabled(entry.plugin.name)
+        !this.isDisabled(entry.plugin.name)
     );
     for (const entry of pending) {
       const deps = this.assertPluginDependencies(entry).missing;
@@ -2067,7 +2123,7 @@ export class PluginLoaderService extends Service {
         !entry.desired ||
         entry.enabled ||
         entry.state !== "pending" ||
-        this.isPermanentlyDisabled(name)
+        this.isDisabled(name)
       ) {
         continue;
       }
@@ -2086,8 +2142,59 @@ export class PluginLoaderService extends Service {
     }
   }
 
-  private isPermanentlyDisabled(name: string): boolean {
-    return (this.config.disabled ?? []).includes(name);
+  private isHardDisabled(name: string): boolean {
+    return this.hardDisabled.has(name);
+  }
+
+  private isOverlayDisabled(name: string): boolean {
+    return this.overlayDisabled.has(name);
+  }
+
+  private isDisabled(name: string): boolean {
+    return this.hardDisabled.has(name) || this.overlayDisabled.has(name);
+  }
+
+  private isUninstalled(name: string): boolean {
+    return this.uninstalledNames.has(name);
+  }
+
+  private allowlistedNames(): Set<string> {
+    return new Set([
+      ...(this.config.enabled ?? []),
+      ...this.patchEnabled,
+    ]);
+  }
+
+  private effectiveEnabledList(): string[] {
+    return normalizePluginNameList([...this.allowlistedNames()]).filter(
+      (name) => !this.isDisabled(name) && !this.isUninstalled(name)
+    );
+  }
+
+  private effectiveDisabledList(): string[] {
+    return normalizePluginNameList([
+      ...this.hardDisabled,
+      ...this.overlayDisabled,
+    ]);
+  }
+
+  private ensureAllowlisted(name: string): void {
+    const current = normalizePluginNameList(this.config.enabled ?? []);
+    if (current.includes(name)) return;
+    this.config.enabled = [...current, name];
+    this.syncConfigLists();
+  }
+
+  private removeAllowlisted(name: string): void {
+    this.config.enabled = normalizePluginNameList(
+      this.config.enabled ?? []
+    ).filter((entry) => entry !== name);
+    this.syncConfigLists();
+  }
+
+  private syncConfigLists(): void {
+    this.config.enabled = normalizePluginNameList(this.config.enabled ?? []);
+    this.config.disabled = this.effectiveDisabledList();
   }
 
   private async stopDependentRuntime(
@@ -2109,6 +2216,7 @@ export class PluginLoaderService extends Service {
         await this.unwind(current, log);
       } finally {
         current.enabled = false;
+        current.trusted = false;
         current.transition = undefined;
         current.state = "pending";
         current.desired = true;
@@ -2143,6 +2251,7 @@ export class PluginLoaderService extends Service {
    * @description Configure plugin discovery and the bundle context factory
    * @param {PluginLoaderConfig} config - discovery roots, allowlist/kill-switch, and adapter alias.
    * @param {BundleContextFactory} factory - builds the per-plugin context.
+   * @param {HarnessRegistry} [registry] - optional harness registry attached for service replacement tracking.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {void}
    * @method
@@ -2163,18 +2272,35 @@ export class PluginLoaderService extends Service {
       ...config,
       ...(config.enabled ? { enabled: [...config.enabled] } : {}),
       ...(config.disabled ? { disabled: [...config.disabled] } : {}),
+      ...(config.patchEnabled
+        ? { patchEnabled: [...config.patchEnabled] }
+        : {}),
+      ...(config.patchDisabled
+        ? { patchDisabled: [...config.patchDisabled] }
+        : {}),
+      ...(config.always ? { always: [...config.always] } : {}),
       ...(config.roots ? { roots: [...config.roots] } : {}),
       ...(config.registries ? { registries: [...config.registries] } : {}),
       ...(config.uninstalled
         ? { uninstalled: [...config.uninstalled] }
         : {}),
     };
+    this.hardDisabled = new Set(
+      normalizePluginNameList(config.disabled ?? [])
+    );
+    this.overlayDisabled = new Set(
+      normalizePluginNameList(config.patchDisabled ?? [])
+    );
+    this.patchEnabled = new Set(
+      normalizePluginNameList(config.patchEnabled ?? [])
+    );
     this.uninstalledNames.clear();
     for (const name of config.uninstalled ?? []) {
       if (typeof name === "string" && name.trim().length) {
         this.uninstalledNames.add(name.trim());
       }
     }
+    this.syncConfigLists();
     const initialConfig = firstDefinedConfigMap(
       config.config,
       config.pluginConfig
@@ -2200,8 +2326,10 @@ export class PluginLoaderService extends Service {
       loadingMode: this.resolvedLoadingMode,
       sourceRoots: this.sourceRoots(),
       npmRoots: this.roots(),
-      enabled: this.config.enabled ?? [],
-      disabled: this.config.disabled ?? [],
+      enabled: this.effectiveEnabledList(),
+      disabled: this.effectiveDisabledList(),
+      patchEnabled: [...this.patchEnabled],
+      patchDisabled: [...this.overlayDisabled],
       uninstalled: [...this.uninstalledNames],
       harnessVersion: this.harnessVersion(),
       trustModel: PLUGIN_TRUST_MODEL,
@@ -2324,11 +2452,13 @@ export class PluginLoaderService extends Service {
             await this.unwind(current, log);
           } finally {
             current.enabled = false;
+            current.trusted = false;
             current.transition = undefined;
             current.state = "inactive";
             current.desired = false;
           }
         }
+        await this.unwindAlways(current, log);
         this.installed.delete(name);
         await this.removeModuleSnapshots(name, log);
         log.info(`Pruned stale plugin "${name}"`, {
@@ -2363,20 +2493,21 @@ export class PluginLoaderService extends Service {
     );
     this.assertInitialized();
     const plugins = await this.discover(...args);
-    const enabled = new Set(this.config.enabled ?? []);
-    const disabled = new Set(this.config.disabled ?? []);
     const requested: string[] = [];
     for (const plugin of plugins) {
       if (!this.installed.has(plugin.name)) {
         this.installed.set(plugin.name, newLoadedPlugin(plugin));
       }
       const entry = this.installed.get(plugin.name)!;
-      if (disabled.has(plugin.name)) {
+      if (this.isDisabled(plugin.name)) {
         entry.desired = false;
-        log.info(`Plugin "${plugin.name}" is disabled by configuration`);
+        entry.trusted = false;
+        log.info(
+          `Plugin "${plugin.name}" is disabled by configuration or the patch overlay`
+        );
         continue;
       }
-      if (!enabled.has(plugin.name)) {
+      if (!this.isAllowlisted(plugin.name)) {
         log.info(
           `Plugin "${plugin.name}" is not allowlisted; skipping activation`,
           {
@@ -2388,6 +2519,7 @@ export class PluginLoaderService extends Service {
         );
         continue;
       }
+      entry.trusted = true;
       entry.desired = true;
       requested.push(plugin.name);
     }
@@ -2486,6 +2618,20 @@ export class PluginLoaderService extends Service {
     return this.withLifecycleLock(name, async () => {
       const entry = await this.entry(name, ...args);
       if (entry.enabled) return this.toStatus(entry);
+      if (!this.isTrustedForActivation(entry, mode)) {
+        entry.enabled = false;
+        entry.desired = false;
+        entry.trusted = false;
+        if (entry.state !== "failed") entry.state = "inactive";
+        log.warn(
+          `Skipping activation of untrusted or disabled plugin "${name}"`
+        );
+        return this.toStatus(entry);
+      }
+      entry.trusted = true;
+      if (mode === "explicit" && !this.isDisabled(name)) {
+        this.ensureAllowlisted(name);
+      }
       const factory = this.contextFactory;
       if (!factory) {
         throw new PluginLoadError(
@@ -2497,6 +2643,7 @@ export class PluginLoaderService extends Service {
         entry.error = sanitizeStatusError(incompatibility.message);
         entry.state = "failed";
         entry.desired = false;
+        entry.trusted = false;
         throw incompatibility;
       }
       try {
@@ -2510,6 +2657,7 @@ export class PluginLoaderService extends Service {
         entry.error = sanitizeStatusError(failure.message);
         entry.state = "failed";
         entry.desired = false;
+        entry.trusted = false;
         throw failure;
       }
       let pluginCheck: PluginDependencyCheck;
@@ -2524,6 +2672,7 @@ export class PluginLoaderService extends Service {
         entry.error = sanitizeStatusError(failure.message);
         entry.state = "failed";
         entry.desired = false;
+        entry.trusted = false;
         throw failure;
       }
       if (pluginCheck.missing.length) {
@@ -2532,6 +2681,7 @@ export class PluginLoaderService extends Service {
           entry.error = sanitizeStatusError(message);
           entry.state = "failed";
           entry.desired = false;
+          entry.trusted = false;
           entry.missingDependencies = pluginCheck.missing;
           entry.missingServices = this.assertServiceDependencies(entry);
           throw new PluginLoadError(message);
@@ -2570,6 +2720,7 @@ export class PluginLoaderService extends Service {
         entry.error = sanitizeStatusError(failure.message);
         entry.state = "failed";
         entry.desired = false;
+        entry.trusted = false;
         throw failure;
       }
       entry.transition = "activating";
@@ -2597,6 +2748,7 @@ export class PluginLoaderService extends Service {
             };
           }
         }
+        await this.registerAlways(entry, log);
         const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
         const pending: Array<EffectRecord> = [];
         const collect = (
@@ -2700,6 +2852,7 @@ export class PluginLoaderService extends Service {
           entry.error = sanitizeStatusError(wrapped.message);
           entry.state = "failed";
           entry.desired = false;
+          entry.trusted = false;
           entry.missingDependencies = undefined;
           entry.missingServices = undefined;
           await this.unwindPending(entry, pending, log);
@@ -2736,9 +2889,12 @@ export class PluginLoaderService extends Service {
 
   /**
    * @description Disables an active plugin and unwinds its reversible effects
-   * @summary Stops enabled dependents first, enters the non-routable
-   * `disabling` transition, unwinds effects in reverse order with bounded
-   * timeouts, and returns the resulting status.
+   * @summary Stops enabled dependents first, clears both the plugin's and its
+   * dependents' live trust, enters the non-routable `disabling` transition,
+   * unwinds effects in reverse order with bounded timeouts, and returns the
+   * resulting status. Internal callers never persist the disable; operator
+   * toggles use {@link setEnabled}, which records the patch overlay
+   * kill-switch.
    * @param {string} name - plugin package name or manifest id.
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
    * @return {Promise<PluginStatus>} the plugin status after disable.
@@ -2773,6 +2929,7 @@ export class PluginLoaderService extends Service {
         await this.unwind(entry, log);
       } finally {
         entry.enabled = false;
+        entry.trusted = false;
         entry.transition = undefined;
         entry.state = "inactive";
         entry.missingDependencies = undefined;
@@ -2807,9 +2964,11 @@ export class PluginLoaderService extends Service {
   }
 
   /**
-   * @description Whether a plugin name may activate at boot
-   * @summary True when the name is in the allowlist and not in the
-   * kill-switch; `disabled` wins over `enabled`.
+   * @description Whether a plugin name is currently allowlisted
+   * @summary True when the name is in the boot/runtime allowlist or the patch
+   * overlay enable list, and is not disabled by either the immutable boot
+   * kill-switch or the persisted patch kill-switch; uninstalled names are not
+   * allowlisted.
    * @param {string} name - the plugin package name.
    * @return {boolean} true when the plugin is allowlisted.
    * @method
@@ -2817,9 +2976,8 @@ export class PluginLoaderService extends Service {
   isAllowlisted(name: string): boolean {
     const plugin = name.trim();
     if (!plugin) return false;
-    const disabled = new Set(this.config.disabled ?? []);
-    if (disabled.has(plugin)) return false;
-    return new Set(this.config.enabled ?? []).has(plugin);
+    if (this.isDisabled(plugin) || this.isUninstalled(plugin)) return false;
+    return this.allowlistedNames().has(plugin);
   }
 
   /**
@@ -2846,14 +3004,13 @@ export class PluginLoaderService extends Service {
   }
 
   /**
-   * @description Resolve the plugin that owns a filesystem path
-   * @summary Compares the resolved path against every installed plugin
-   * directory and returns the name of the deepest matching root, so nested
-   * plugins win over their parent roots. Used by the opt-in watcher to map
-   * file events to the plugin that must reload.
-   * @param {string} target - file or directory path to resolve.
-   * @return {string | undefined} owning plugin package name, or `undefined` when no installed plugin contains the path.
-   * @method
+   * @description Resolves the installed plugin manifest by package name or manifest id
+   * @summary Looks up the installed plugin whose package name or manifest `id`
+   * matches `nameOrId` and returns a defensive copy of its manifest so callers
+   * cannot mutate the loader's stored manifest.
+   * @param {string} nameOrId - plugin package name or manifest id to look up.
+   * @return {HarnessPluginManifest | undefined} copied manifest of the matching installed plugin, or `undefined` when none matches.
+   * @method manifestFor
    */
   manifestFor(nameOrId: string): HarnessPluginManifest | undefined {
     const key = typeof nameOrId === "string" ? nameOrId.trim() : "";
@@ -2943,6 +3100,7 @@ export class PluginLoaderService extends Service {
   configSnapshot(): {
     enabled: string[];
     disabled: string[];
+    always?: string[];
     loadingMode: PluginLoadingMode;
     roots: string[];
     sourceRoots: string[];
@@ -2953,8 +3111,9 @@ export class PluginLoaderService extends Service {
     restartReason?: string;
   } {
     return {
-      enabled: [...(this.config.enabled ?? [])],
-      disabled: [...(this.config.disabled ?? [])],
+      enabled: this.effectiveEnabledList(),
+      disabled: this.effectiveDisabledList(),
+      ...(this.config.always ? { always: [...this.config.always] } : {}),
       loadingMode: this.resolvedLoadingMode,
       roots: this.roots(),
       sourceRoots: [
@@ -3150,14 +3309,17 @@ export class PluginLoaderService extends Service {
    * @description Set an operator-controlled enable state and persist it
    * @summary Runs under the per-plugin lifecycle lock; nested {@link enable} /
    * {@link disable} calls re-enter the lock without deadlocking. Updates the
-   * in-memory allowlist and kill-switch, activates or unwinds the plugin
-   * (awaited, timeout-bounded effect disposal), then calls the configured
-   * `persistEnabled` hook so the next boot honours the choice. Enabling removes
-   * the name from the kill-switch; disabling removes it from the allowlist.
-   * Activation, disable, or persistence failures restore the previous
-   * allowlist/kill-switch state before rethrowing. Internal shutdown, remove,
-   * and update paths keep using {@link disable} directly and therefore never
-   * persist.
+   * in-memory runtime allowlist and persisted overlay kill-switch, activates or
+   * unwinds the plugin (awaited, timeout-bounded effect disposal), then calls
+   * the configured `persistEnabled` hook so the next boot honours the choice.
+   * The boot kill-switch (`disabled`) is immutable: enabling a boot-disabled
+   * name is refused and never persists an override. Enabling lifts a patch
+   * overlay disable only for non-boot-disabled names (the hook moves the name
+   * from `plugins.disable` to `plugins.enable`); disabling removes the name
+   * from the allowlist and adds it to the overlay kill-switch. Activation,
+   * disable, or persistence failures restore the previous allowlist/overlay
+   * state before rethrowing. Internal shutdown, remove, and update paths keep
+   * using {@link disable} directly and therefore never persist.
    * @param {string} name - the plugin package name.
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -3174,39 +3336,50 @@ export class PluginLoaderService extends Service {
       throw new PluginLoadError("A plugin name is required");
     }
     return this.withLifecycleLock(plugin, async (lock) => {
-      const beforeEnabled = [...(this.config.enabled ?? [])];
+      if (enabled && this.isHardDisabled(plugin)) {
+        return this.activateWithHandle(plugin, lock, args);
+      }
+      const beforeEnabled = normalizePluginNameList(
+        this.config.enabled ?? []
+      );
       const beforeDisabled = [...(this.config.disabled ?? [])];
+      const beforeOverlayDisabled = new Set(this.overlayDisabled);
+      const beforePatchEnabled = new Set(this.patchEnabled);
+      const restore = (): void => {
+        this.config.enabled = [...beforeEnabled];
+        this.config.disabled = [...beforeDisabled];
+        this.overlayDisabled = new Set(beforeOverlayDisabled);
+        this.patchEnabled = new Set(beforePatchEnabled);
+        this.syncConfigLists();
+      };
       if (enabled) {
-        this.config.disabled = beforeDisabled.filter(
-          (entry) => entry !== plugin
-        );
-        this.config.enabled = [
+        this.overlayDisabled.delete(plugin);
+        this.config.enabled = normalizePluginNameList([
           ...beforeEnabled.filter((entry) => entry !== plugin),
           plugin,
-        ];
+        ]);
       } else {
-        this.config.enabled = beforeEnabled.filter((entry) => entry !== plugin);
-        this.config.disabled = [
-          ...beforeDisabled.filter((entry) => entry !== plugin),
-          plugin,
-        ];
+        this.config.enabled = beforeEnabled.filter(
+          (entry) => entry !== plugin
+        );
+        this.patchEnabled.delete(plugin);
+        this.overlayDisabled.add(plugin);
       }
+      this.syncConfigLists();
       let status: PluginStatus;
       try {
         status = enabled
           ? await this.activateWithHandle(plugin, lock, args)
           : await this.disableWithHandle(plugin, lock, args);
       } catch (error) {
-        this.config.enabled = beforeEnabled;
-        this.config.disabled = beforeDisabled;
+        restore();
         throw error;
       }
       if (this.config.persistEnabled) {
         try {
           await this.config.persistEnabled(plugin, enabled);
         } catch (error) {
-          this.config.enabled = beforeEnabled;
-          this.config.disabled = beforeDisabled;
+          restore();
           throw asHarnessError(
             error,
             `Failed to persist the enabled state for plugin "${plugin}"`,
@@ -3216,6 +3389,75 @@ export class PluginLoaderService extends Service {
       }
       return status;
     });
+  }
+
+  /**
+   * @description Apply the patch overlay's persisted plugin lists
+   * @summary Synchronizes the overlay kill-switch (`plugins.disable`) and
+   * allowlist extension (`plugins.enable`) without writing the overlay back.
+   * `disable` wins over `enable`, uninstalled names are ignored, and the
+   * immutable boot kill-switch always wins. Disabled names are unwound and
+   * have trust cleared without resolving modules; enabled names are activated
+   * only when they are currently authorized. Names removed from the overlay
+   * disable list but not explicitly listed in `enable` re-activate only when
+   * the boot/runtime allowlist already covers them.
+   * @param {Object} overlay - normalized overlay lists.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<PluginStatus[]>} current plugin statuses.
+   * @method
+   */
+  async applyPatchOverlay(
+    overlay: {
+      enable?: string[];
+      disable?: string[];
+      uninstalled?: string[];
+    },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PluginStatus[]> {
+    this.assertInitialized();
+    const uninstalled = new Set([
+      ...this.uninstalledNames,
+      ...normalizePluginNameList(overlay.uninstalled ?? []),
+    ]);
+    const disable = normalizePluginNameList(overlay.disable ?? []).filter(
+      (name) => !uninstalled.has(name)
+    );
+    const disableSet = new Set(disable);
+    const enable = normalizePluginNameList(overlay.enable ?? []).filter(
+      (name) => !uninstalled.has(name) && !disableSet.has(name)
+    );
+    const enableSet = new Set(enable);
+    const previousOverlay = new Set(this.overlayDisabled);
+    this.overlayDisabled = new Set(disable);
+    this.patchEnabled = new Set(enable);
+    this.syncConfigLists();
+    for (const name of disable) {
+      if (!this.installed.has(name)) continue;
+      await this.disableWithHandle(name, undefined, args);
+    }
+    const candidates = normalizePluginNameList([
+      ...enable,
+      ...[...previousOverlay].filter(
+        (name) => !enableSet.has(name) && !disableSet.has(name)
+      ),
+    ]);
+    for (const name of candidates) {
+      if (this.isDisabled(name) || this.isUninstalled(name)) {
+        const blocked = this.installed.get(name);
+        if (blocked) {
+          blocked.trusted = false;
+          blocked.desired = false;
+          if (!blocked.enabled && blocked.state !== "failed") {
+            blocked.state = "inactive";
+          }
+        }
+        continue;
+      }
+      if (!enableSet.has(name) && !this.installed.has(name)) continue;
+      if (!this.isAllowlisted(name)) continue;
+      await this.activateWithHandle(name, undefined, args);
+    }
+    return this.status(...args);
   }
 
   /**
@@ -3534,6 +3776,7 @@ export class PluginLoaderService extends Service {
       const directory = resolve(entry.plugin.directory);
       const managed = this.isManagedPlugin(entry.plugin);
       if (entry.enabled) await this.disableWithHandle(name, lock, args);
+      await this.unwindAlways(entry, log);
       if (!managed) {
         const status = this.toStatus(entry);
         this.installed.delete(name);
@@ -3595,12 +3838,15 @@ export class PluginLoaderService extends Service {
    * the install root (`.backups/<plugin>/<version>-<ts>-<uuid>`). It then
    * disables a running plugin, stages and places the replacement package,
    * discovers it, and re-enables it when it was enabled before. Activation is
-   * followed by a bounded smoke verification. Any failure during placement,
-   * discovery, activation, or verification restores the previous package tree
-   * atomically, re-discovers it, and restores its prior enabled/desired state;
-   * the snapshot is removed only after the update commits. Failures throw
-   * {@link PluginManagementError} carrying both the original failure and any
-   * rollback failure.
+   * followed by a bounded smoke verification. Disabled (boot or patch
+   * kill-switch) and non-allowlisted plugins never resolve, import, or execute
+   * module registration during update; stale trust is not carried into the
+   * replacement, so inactive smoke verification skips them. Any failure during
+   * placement, discovery, activation, or verification restores the previous
+   * package tree atomically, re-discovers it, and restores its prior
+   * enabled/desired state; the snapshot is removed only after the update
+   * commits. Failures throw {@link PluginManagementError} carrying both the
+   * original failure and any rollback failure.
    * @param {string} name - the plugin package name.
    * @param {PluginInstallOptions} [options] - registry and root overrides.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -3640,13 +3886,19 @@ export class PluginLoaderService extends Service {
       try {
         const plugin = await this.installPackage(spec, root, true, options, log);
         this.installSources.set(plugin.name, spec);
-        this.installed.set(plugin.name, newLoadedPlugin(plugin));
+        await this.unwindAlways(entry, log);
+        const updatedEntry = newLoadedPlugin(plugin);
+        updatedEntry.trusted =
+          snapshot.wasTrusted &&
+          !this.isDisabled(plugin.name) &&
+          this.isAllowlisted(plugin.name);
+        this.installed.set(plugin.name, updatedEntry);
         await this.discover(...args);
         if (snapshot.wasEnabled) {
           await this.activateWithHandle(name, lock, args);
         } else {
           await this.smokeVerifyInactive(name, log, ...args);
-          if (snapshot.wasDesired) {
+          if (snapshot.wasDesired && !this.isDisabled(plugin.name)) {
             const updatedEntry = this.installed.get(plugin.name);
             if (updatedEntry) {
               updatedEntry.desired = true;
@@ -3695,6 +3947,7 @@ export class PluginLoaderService extends Service {
             current.error = sanitizeStatusError(message);
             current.state = "failed";
             current.enabled = false;
+            current.trusted = false;
           }
         }
         log.error(`Failed to update plugin "${name}"`, failure);
@@ -3741,6 +3994,7 @@ export class PluginLoaderService extends Service {
         entry.contributions = [];
         entry.definitions = [];
         entry.llmProviders = [];
+        await this.unwindAlways(entry, log);
         if (entry.desired) entry.state = "pending";
         else if (entry.state !== "failed") entry.state = "inactive";
         log.info(`Refreshed disabled plugin "${name}" after source change`, {
@@ -3759,6 +4013,7 @@ export class PluginLoaderService extends Service {
       const previousSnapshot = this.moduleSnapshots.get(name);
       const previousDesired = entry.desired;
       await this.disableWithHandle(name, lock, args);
+      await this.unwindAlways(entry, log);
       entry.bundles = [];
       entry.contributions = [];
       entry.definitions = [];
@@ -3829,6 +4084,7 @@ export class PluginLoaderService extends Service {
       if (restoreError) {
         entry.state = "failed";
         entry.enabled = false;
+        entry.trusted = false;
       }
       log.error(
         `Failed to reload plugin "${name}"`,
@@ -3912,6 +4168,7 @@ export class PluginLoaderService extends Service {
       entry.definitions = previousModules.definitions;
       entry.llmProviders = previousModules.llmProviders;
       entry.enabled = false;
+      entry.trusted = false;
       entry.desired = previousDesired;
       entry.state = "inactive";
       entry.error = undefined;
@@ -3921,6 +4178,9 @@ export class PluginLoaderService extends Service {
       entry.restartReason = undefined;
       if (entry.disposers.length) {
         await this.unwind(entry, log);
+      }
+      if (entry.alwaysDisposers.length) {
+        await this.unwindAlways(entry, log);
       }
       await this.activateInternalWithHandle(name, "explicit", handle, args);
       await this.requestReconcile();
@@ -3960,6 +4220,7 @@ export class PluginLoaderService extends Service {
       backupDirectory,
       wasEnabled: entry.enabled,
       wasDesired: entry.desired,
+      wasTrusted: entry.trusted,
       sourceSpec: this.installSources.get(name),
     };
   }
@@ -3993,6 +4254,12 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
     const entry = await this.entry(name, ...args);
+    if (!this.isTrustedForModuleExecution(entry)) {
+      log.debug(
+        `Skipping inactive smoke verification for untrusted plugin "${name}"`
+      );
+      return;
+    }
     const factory = this.contextFactory;
     if (!factory) {
       throw new PluginLoadError(
@@ -4232,10 +4499,15 @@ export class PluginLoaderService extends Service {
           `Restored package for plugin "${name}" could not be rediscovered at "${snapshot.directory}"`
         );
       }
-      this.installed.set(name, newLoadedPlugin(restoredPlugin));
+      const restoredEntry = newLoadedPlugin(restoredPlugin);
+      restoredEntry.trusted =
+        snapshot.wasTrusted &&
+        !this.isDisabled(name) &&
+        this.isAllowlisted(name);
+      this.installed.set(name, restoredEntry);
       if (snapshot.wasEnabled) {
         await this.activateWithHandle(name, handle, args);
-      } else if (snapshot.wasDesired) {
+      } else if (snapshot.wasDesired && !this.isDisabled(name)) {
         const restoredEntry = this.installed.get(name);
         if (restoredEntry) {
           restoredEntry.desired = true;
@@ -4256,6 +4528,7 @@ export class PluginLoaderService extends Service {
         );
         current.state = "failed";
         current.enabled = false;
+        current.trusted = false;
       }
       log.error(
         `Failed to restore previous version of plugin "${name}"`,
@@ -4699,6 +4972,174 @@ export class PluginLoaderService extends Service {
       );
     }
     return entry;
+  }
+
+  private async ensureResolved(
+    entry: LoadedPlugin,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    if (
+      entry.bundles.length === 0 &&
+      entry.contributions.length === 0 &&
+      entry.definitions.length === 0 &&
+      entry.llmProviders.length === 0
+    ) {
+      const resolved = await this.resolveModules(entry.plugin, log);
+      entry.bundles = resolved.bundles;
+      entry.contributions = resolved.contributions;
+      entry.definitions = resolved.definitions;
+      entry.llmProviders = resolved.llmProviders;
+    }
+  }
+
+  private isTrustedForActivation(
+    entry: LoadedPlugin,
+    mode: "explicit" | "boot"
+  ): boolean {
+    const name = entry.plugin.name;
+    if (this.isDisabled(name) || this.isUninstalled(name)) return false;
+    if (mode === "explicit") return true;
+    return entry.trusted || this.isAllowlisted(name);
+  }
+
+  private isTrustedForModuleExecution(entry: LoadedPlugin): boolean {
+    const name = entry.plugin.name;
+    if (this.isDisabled(name) || this.isUninstalled(name)) return false;
+    return entry.trusted === true && this.isAllowlisted(name);
+  }
+
+  private isTrustedForAlwaysRegistration(entry: LoadedPlugin): boolean {
+    if (!this.isTrustedForModuleExecution(entry)) return false;
+    const always = this.config.always;
+    if (always !== undefined && !always.includes(entry.plugin.name)) {
+      return false;
+    }
+    return true;
+  }
+
+  private async registerAlways(
+    entry: LoadedPlugin,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+      error: (message: string, error?: unknown) => void;
+    }
+  ): Promise<void> {
+    if (entry.alwaysRegistered) return;
+    if (!this.isTrustedForAlwaysRegistration(entry)) {
+      log.warn(
+        `Skipping always registration for untrusted or disabled plugin "${entry.plugin.name}"`
+      );
+      return;
+    }
+    await this.ensureResolved(entry, log);
+    const factory = this.contextFactory;
+    if (!factory) {
+      throw new PluginLoadError(
+        "The plugin loader has no bundle context factory"
+      );
+    }
+    const pending: Array<EffectRecord> = [];
+    const collect = (
+      disposer: EffectDisposer,
+      options?: EffectOptions
+    ) => {
+      const record: EffectRecord = {
+        dispose: disposer,
+        ...(options?.label !== undefined
+          ? { label: sanitizeDiagnostic(options.label, MAX_EFFECT_LABEL_CHARS) }
+          : {}),
+        ...(options?.group !== undefined
+          ? { group: sanitizeDiagnostic(options.group, MAX_EFFECT_LABEL_CHARS) }
+          : {}),
+      };
+      pending.push(record);
+      entry.alwaysDisposers.push(record);
+    };
+    const frozenConfig = freezePluginConfig(
+      this.effectiveConfigForEntry(entry)
+    );
+    const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
+    const fullContext = createPluginContext(
+      {
+        ...factory(entry.plugin),
+        effect: collect,
+        config: frozenConfig,
+        onConfigChange: () => () => undefined,
+      },
+      this.contributions,
+      pluginId,
+      this.commandHandlers
+    );
+    const capabilities = capabilitiesForManifest(entry.plugin.manifest);
+    const context = capabilities
+      ? restrictBundleContext(fullContext, capabilities)
+      : fullContext;
+    try {
+      for (const resolved of entry.bundles) {
+        const bundle = resolved.bundle as HarnessBundle & {
+          registerAlways?: (ctx: BundleContext) => void | Promise<void>;
+        };
+        if (typeof bundle.registerAlways === "function") {
+          await bundle.registerAlways(context);
+        }
+      }
+      entry.alwaysRegistered = true;
+    } catch (error: unknown) {
+      await this.runEffectStack(pending, entry, log, "registered", {
+        detach: (record) => {
+          const index = entry.alwaysDisposers.lastIndexOf(record);
+          if (index >= 0) entry.alwaysDisposers.splice(index, 1);
+        },
+      });
+      const detail = describeError(error);
+      const failure = asHarnessError(
+        error,
+        `Failed to register always effects for plugin "${entry.plugin.name}"`,
+        "PluginLoadError"
+      );
+      throw failure instanceof PluginLoadError
+        ? failure
+        : new PluginLoadError(
+            `Failed to register always effects for plugin "${entry.plugin.name}": ${detail}`
+          );
+    }
+  }
+
+  private async registerAlwaysBestEffort(
+    entry: LoadedPlugin,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+      error: (message: string, error?: unknown) => void;
+    }
+  ): Promise<void> {
+    try {
+      await this.registerAlways(entry, log);
+    } catch (error: unknown) {
+      log.warn(
+        `Skipping always registration for disabled plugin "${entry.plugin.name}": ${describeError(error)}`
+      );
+    }
+  }
+
+  private async unwindAlways(
+    entry: LoadedPlugin,
+    log: { error: (message: string, error?: unknown) => void }
+  ): Promise<PluginUnwindFailure[]> {
+    const failures = await this.runEffectStack(
+      entry.alwaysDisposers,
+      entry,
+      log,
+      "registered"
+    );
+    entry.alwaysRegistered = false;
+    return failures;
   }
 
   /**

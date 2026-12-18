@@ -2,7 +2,7 @@
  * Unit tests for the per-owner cwd/environment state retained by ShellService
  * and for the startup script that restores it after a respawn.
  */
-import { HarnessError } from "../../../../src/core/errors";
+import { HarnessError } from "../../../../src/shared/errors";
 import {
   ShellService,
   type ShellDescriptor,

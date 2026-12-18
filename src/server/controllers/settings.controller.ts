@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Put } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { HarnessError } from "../../core/errors";
+import { HarnessError } from "../../shared/errors";
 import { SettingsService } from "../services/SettingsService";
-import type { HarnessSettingsDocument } from "../models/settings.model";
+import type { HarnessSettingsDocument } from "../models/Settings";
 
 /**
  * @description HTTP surface for the singleton harness settings

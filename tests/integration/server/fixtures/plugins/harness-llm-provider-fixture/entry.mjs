@@ -7,7 +7,7 @@
  * path because this fixture package's own `package.json` has no dependency on
  * `@decaf-ts/harness` (package self-reference does not resolve here).
  */
-import { llmProvider } from "../../../../../../lib/esm/core/llm/decorators.js";
+import { llmProvider } from "../../../../../../lib/esm/shared/llm/decorators.js";
 import {
   BaseLlmService,
   DeepSeekHttpClient,

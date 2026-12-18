@@ -16,7 +16,7 @@ import {
   HarnessInspectTool,
   redactHarnessConfig,
 } from "../../../src/plugins/tools/harness-inspect.tool";
-import { env } from "../../../src/server/env";
+import { env } from "../../../src/core/config";
 import {
   ProbeTool,
   removeDir,

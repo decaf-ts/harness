@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { collectLlmProviderContributions } from "../../core/llm/decorators";
+import { collectLlmProviderContributions } from "../../shared/llm/decorators";
 import { OpenAiLlmService } from "../../core/llm/OpenAiLlmService";
 import type { BundleContext, HarnessBundle } from "../types";
 

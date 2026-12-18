@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import type { PluginStatus } from "../../../src/plugins/types";
 import {
   installReporter,

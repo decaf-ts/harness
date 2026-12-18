@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { PluginLoadError } from "../../../src/core/errors";
+import { PluginLoadError } from "../../../src/shared/errors";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";

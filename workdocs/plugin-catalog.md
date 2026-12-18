@@ -41,7 +41,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/creator` | Creator mode: the five first-party creator skills (`harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode`), the creator theme, and an optional gated decaf-ts skill subset. Available only in `source` loading mode because scaffolding works against plugin source folders. |
+| `plugins/creator` | Creator mode: the five first-party creator skills (`harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode`), the creator theme, and an optional gated decaf-ts skill subset. Loading-mode independent: the plugin activates in `source`, `npm`, and `auto`; local `source` proposals are confined to the configured source roots. |
 | `plugins/office` | Sandboxed Office document tools: `office_render`, `office_convert`, and `office_recalculate` for Word, Excel, PowerPoint, and OpenDocument files. Absent-safe and built outside `build:plugins`. |
 
 ## Extension surfaces
@@ -66,6 +66,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
+| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
 | `plugins/providers` | User-managed OpenAI-compatible LLM providers: a `/providers` page, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |
 | `plugins/session-auto-resume` | Restart/crash recovery: durably marks sessions whose turn is open, then sends exactly one logged continuation turn on the next start, or lists the session in a recovery card when the policy is `ask`. Includes crash-loop protection and durable per-run reports. |

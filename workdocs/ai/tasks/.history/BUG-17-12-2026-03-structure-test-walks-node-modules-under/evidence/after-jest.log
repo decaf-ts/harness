@@ -1,0 +1,24 @@
+PASS tests/unit/structure/src-boundaries.structure.test.ts
+  src-boundaries structure
+    ✓ C1 src/shared exports the shared contract set (207 ms)
+    ✓ C2 the moved modules no longer exist at the old paths
+    ✓ C13 config lives in src/core/config.ts with its helpers (39 ms)
+    ✓ C14 the Angular project lives in src/frontend/src
+    ✓ C17 the start script serves from src/frontend (1 ms)
+    ✓ C18 root tsconfig and jest config do not cite src/client
+    ✓ C19 the frontend has no package.json of its own
+    ✓ C20 the CLI entry lives in src/cli/bin.ts
+    ✓ C22 Angular unit specs are .spec.ts beside their source (8 ms)
+    ✓ C23 frontend integration tests live in tests/integration/frontend
+    ✓ C25 src contains no test or spec files outside the Angular app (4 ms)
+    ✓ C26 the root API exports shared plus the plugin context types only (1 ms)
+    ✓ C27 package version is 0.5.0
+    ✓ C28 @example imports from the package root name exported symbols only (28 ms)
+    ✓ C29 docs describe shared and frontend without the old paths (2 ms)
+    ✓ C30 e2e scripts do not cite src/client (2 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       16 passed, 16 total
+Snapshots:   0 total
+Time:        0.866 s
+Ran all test suites matching tests/unit/structure/src-boundaries.structure.test.ts.

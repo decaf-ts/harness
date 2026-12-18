@@ -1,0 +1,52 @@
+import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
+import {
+  CPTKN,
+  provideDecafDarkMode,
+  provideDecafDynamicComponents,
+  provideDecafI18nConfig,
+  provideDecafMenu,
+  provideDecafPageTransition,
+  provideDecafRoutes,
+} from '@decaf-ts/for-angular';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_API } from '@harness/ui';
+import { SLOT_REGISTRY } from '@harness/slots';
+import { SHELL_SLOTS } from './components/shell/slot.directive';
+import { PageSlotsService } from './services/page-slots.service';
+import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@harness/agent';
+import { AppRoutes } from './AppRoutes';
+import { IonicRouteStrategy } from '@ionic/angular';
+import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
+import { resolveHarnessApiBase } from './services/harness-api.client';
+import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
+import { HarnessApiClient } from './services/harness-api.client';
+
+export const AppName = 'Harness';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    // ponytail: no provideDecafEnvironment/provideDecafDbAdapter yet; add them with src/environments and the data layer.
+    { provide: CPTKN, useValue: provideDecafDynamicComponents() },
+    provideAppInitializer(() => {
+      const registry = inject(SLOT_REGISTRY);
+      for (const slot of SHELL_SLOTS) {
+        const key = `shell.${slot}`;
+        if (!registry.spec(key)) {
+          registry.declare(key, { kind: slot === 'right' ? 'list' : 'single' }, 'app-root-shell');
+        }
+      }
+      inject(PageSlotsService);
+    }),
+    provideDecafPageTransition(),
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideDecafDarkMode(),
+    ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
+    provideDecafMenu(),
+    provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
+    provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
+    { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
+    { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
+    { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
+    AgentChatService,
+  ],
+};

@@ -2,7 +2,7 @@ import {
   sessionEventTypes,
   type SessionEvent,
   type SessionEventTypeRegistry,
-} from "../session/models";
+} from "../../shared/session/models";
 import { GoalError } from "./errors";
 import {
   GOAL_CHANGE_EVENT,

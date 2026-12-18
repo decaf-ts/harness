@@ -1,0 +1,66 @@
+/**
+ * @module harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
+ * @description Left part of the Workspace page.
+ * @summary Thin wrapper around `ngx-decaf-harness-workspace-sessions-list`. The list receives the
+ * active workspace/session plus the workspace choices that drive its scoped header selector, and
+ * forwards `sessionSelected`, `newSession` and `workspaceSelected` to the page service
+ * (`openSession`, `newSession`, `selectWorkspace`). Route `workspaceId` selection and navigation
+ * stay owned by the page service; the list component stays generic and never injects the page
+ * service.
+ * @class HarnessWorkspaceSidebarComponent
+ * @memberOf module:harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
+ */
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { Dynamic } from '@decaf-ts/for-angular';
+import { HarnessWorkspaceSessionsList } from '../harness-workspace-sessions-list/harness-workspace-sessions-list.component';
+import { WorkspaceService } from '../workspace.service';
+import type { WorkspaceSummary } from '../workspace-api';
+import { harnessWorkspaceSidebarTheme } from './theme';
+import type { IHarnessWorkspaceSidebarTheme } from './theme';
+
+@Dynamic()
+@Component({
+  selector: 'ngx-decaf-harness-workspace-sidebar',
+  standalone: true,
+  imports: [HarnessWorkspaceSessionsList],
+  templateUrl: './harness-workspace-sidebar.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class HarnessWorkspaceSidebarComponent implements OnInit {
+  /** Tailwind class slots of the wrapper. */
+  protected readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
+  protected readonly page = inject(WorkspaceService);
+
+  /** Workspace choices offered by the sessions list header selector. */
+  protected readonly workspaceOptions = computed(() =>
+    this.page.workspaces().map((workspace) => ({
+      workspaceId: workspace.workspaceId,
+      label: this.workspaceLabel(workspace),
+      path: workspace.path,
+    }))
+  );
+
+  ngOnInit(): void {
+    void this.page.init();
+  }
+
+  /** Opens the selected session into the chat and mirrors it in the route. */
+  protected handleSessionSelected(event: { sessionId: string; workspaceId?: string }): void {
+    void this.page.openSession(event.sessionId, undefined, event.workspaceId ?? this.page.activeWorkspaceId());
+  }
+
+  /** Starts a new session in the active workspace. */
+  protected handleNewSession(): void {
+    void this.page.newSession();
+  }
+
+  /** Switches the active workspace through the page service. */
+  protected handleWorkspaceSelected(event: { workspaceId?: string }): void {
+    if (event.workspaceId) void this.page.selectWorkspace(event.workspaceId);
+  }
+
+  /** Display label of a workspace. */
+  protected workspaceLabel(workspace: WorkspaceSummary): string {
+    return workspace.title || workspace.path || workspace.workspaceId;
+  }
+}

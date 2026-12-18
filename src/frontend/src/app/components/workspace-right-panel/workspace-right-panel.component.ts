@@ -1,0 +1,252 @@
+/**
+ * @module app/components/workspace-right-panel/workspace-right-panel.component
+ * @description Host of the Workspace right region as a tabbed multi-plugin panel.
+ * @summary Mounted as the single `shell.right` entry of `WorkspacePageModel`. Renders a tab
+ * strip with the open tabs, a close button per tab and a `+` button that opens a launcher tab;
+ * the launcher lists the panel plugins registered in `rightPanelEntries()` as "Open" cards and
+ * opens the chosen plugin in a tab. Every open plugin tab stays mounted and inactive panels are
+ * hidden, so plugin state (for example the browser session) survives tab switches. Tabs follow
+ * the WAI-ARIA tabs pattern: `tablist`/`tab`/`tabpanel`, roving `tabindex`, ArrowLeft/ArrowRight
+ * wrap, Home/End jump and Enter/Space activation.
+ * @class WorkspaceRightPanelComponent
+ * @memberOf module:app/components/workspace-right-panel/workspace-right-panel.component
+ */
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  DcfButtonComponent,
+  DcfCardTitleComponent,
+  DcfEmptyStateComponent,
+  DcfIconComponent,
+  DcfSearchbarComponent,
+  Dynamic,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
+import { rightPanelEntries } from '../../plugins/right-panel.registration';
+import type { RightPanelEntry } from '../../plugins/right-panel.registration';
+import { resolveHarnessApiBase } from '../../services/harness-api.client';
+import { WorkspaceService } from '@harness/ui';
+import { workspaceRightPanelTheme } from './theme';
+import type { IWorkspaceRightPanelTheme } from './theme';
+
+/** One open tab of the right panel; `entryId` is `null` for a launcher tab. */
+interface RightPanelTab {
+  readonly id: string;
+  readonly entryId: string | null;
+}
+
+@Dynamic()
+@Component({
+  selector: 'app-workspace-right-panel',
+  standalone: true,
+  imports: [
+    CommonModule,
+    TranslatePipe,
+    DcfButtonComponent,
+    DcfCardTitleComponent,
+    DcfEmptyStateComponent,
+    DcfIconComponent,
+    DcfSearchbarComponent,
+  ],
+  templateUrl: './workspace-right-panel.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class WorkspaceRightPanelComponent {
+  /** Tailwind class slots of the component. */
+  protected readonly theme: IWorkspaceRightPanelTheme = workspaceRightPanelTheme;
+  /** Unique id prefix for the tab and tabpanel elements. */
+  protected readonly uid = `workspace-right-panel-${generateRandomValue()}`;
+
+  private readonly translate = inject(TranslateService);
+  private readonly page = inject(WorkspaceService);
+  private readonly apiBaseUrl = resolveHarnessApiBase();
+  private tabSeq = 0;
+
+  /** Registered panel plugins, sorted by order. */
+  protected readonly entries = rightPanelEntries;
+  /** Open tabs, in strip order. */
+  protected readonly tabs = signal<RightPanelTab[]>([]);
+  /** Active tab id, or `null` when no tab is open. */
+  protected readonly activeId = signal<string | null>(null);
+  /** Launcher filter text. */
+  protected readonly filter = signal('');
+
+  /** Panel entries matching the launcher filter. */
+  protected readonly filteredEntries = computed<readonly RightPanelEntry[]>(() => {
+    const query = this.filter().trim().toLowerCase();
+    const entries = this.entries();
+    if (!query) return entries;
+    return entries.filter((entry) => {
+      const label = this.translate.instant(entry.labelKey).toLowerCase();
+      const description = this.translate.instant(entry.descriptionKey).toLowerCase();
+      return label.includes(query) || description.includes(query);
+    });
+  });
+
+  constructor() {
+    this.handleAddTab();
+  }
+
+  /** Element id of a tab button. */
+  protected tabDomId(tab: RightPanelTab): string {
+    return `${this.uid}-tab-${tab.id}`;
+  }
+
+  /** Element id of a tabpanel. */
+  protected panelDomId(tab: RightPanelTab): string {
+    return `${this.uid}-panel-${tab.id}`;
+  }
+
+  /** Panel entry of a tab, or `undefined` for a launcher tab. */
+  protected entryOf(tab: RightPanelTab): RightPanelEntry | undefined {
+    if (tab.entryId === null) return undefined;
+    return this.entries().find((entry) => entry.id === tab.entryId);
+  }
+
+  /**
+   * Inputs forwarded to the mounted component of an entry: its static `data` merged with the
+   * host context inputs named in `hostInputs` (`sessionId`, `apiBaseUrl`).
+   */
+  protected inputsFor(entry: RightPanelEntry): Record<string, unknown> {
+    const inputs: Record<string, unknown> = { ...(entry.data ?? {}) };
+    if (!entry.hostInputs?.length) return inputs;
+    const context: Record<string, unknown> = {
+      sessionId: this.page.activeSessionId() ?? undefined,
+      apiBaseUrl: this.apiBaseUrl,
+    };
+    for (const name of entry.hostInputs) {
+      if (name in context) inputs[name] = context[name];
+    }
+    return inputs;
+  }
+
+  /** Translation key of the tab label. */
+  protected titleKey(tab: RightPanelTab): string {
+    return this.entryOf(tab)?.labelKey ?? 'harness.workspace.rightPanel.newTab';
+  }
+
+  /** Icon name of the tab. */
+  protected iconOf(tab: RightPanelTab): string {
+    return this.entryOf(tab)?.icon ?? 'app-window';
+  }
+
+  /** Translated accessible name of the tab close button. */
+  protected closeLabel(tab: RightPanelTab): string {
+    return this.translate.instant('harness.workspace.rightPanel.closeTab', {
+      title: this.translate.instant(this.titleKey(tab)),
+    });
+  }
+
+  /** Activates a tab. */
+  protected handleActivate(id: string): void {
+    this.activeId.set(id);
+    this.scrollActiveIntoView();
+  }
+
+  /** Opens a new launcher tab and activates it. */
+  protected handleAddTab(): void {
+    const tab: RightPanelTab = { id: this.nextTabId(), entryId: null };
+    this.filter.set('');
+    this.tabs.update((tabs) => [...tabs, tab]);
+    this.activeId.set(tab.id);
+    this.scrollActiveIntoView();
+  }
+
+  /** Updates the launcher filter text. */
+  protected handleFilter(value: string | undefined): void {
+    this.filter.set(value ?? '');
+  }
+
+  /**
+   * Opens a panel entry from the launcher: activates the existing tab of that entry and closes
+   * the launcher tab, or turns the launcher tab into the entry tab.
+   */
+  protected handleOpenEntry(entry: RightPanelEntry): void {
+    const activeId = this.activeId();
+    const existing = this.tabs().find((tab) => tab.entryId === entry.id);
+    if (existing) {
+      this.activeId.set(existing.id);
+      if (activeId !== null && activeId !== existing.id) this.handleClose(activeId);
+      this.scrollActiveIntoView();
+      return;
+    }
+    const active = this.tabs().find((tab) => tab.id === activeId);
+    if (active && active.entryId === null) {
+      this.tabs.update((tabs) =>
+        tabs.map((tab) => (tab.id === active.id ? { ...tab, entryId: entry.id } : tab))
+      );
+      this.scrollActiveIntoView();
+      return;
+    }
+    const tab: RightPanelTab = { id: this.nextTabId(), entryId: entry.id };
+    this.tabs.update((tabs) => [...tabs, tab]);
+    this.activeId.set(tab.id);
+    this.scrollActiveIntoView();
+  }
+
+  /** Closes a tab and activates a neighbour when the closed tab was active. */
+  protected handleClose(id: string, event?: Event): void {
+    event?.stopPropagation();
+    const tabs = this.tabs();
+    const index = tabs.findIndex((tab) => tab.id === id);
+    if (index < 0) return;
+    const remaining = tabs.filter((tab) => tab.id !== id);
+    this.tabs.set(remaining);
+    if (remaining.length === 0) {
+      this.handleAddTab();
+      return;
+    }
+    if (this.activeId() !== id) return;
+    const next = remaining[Math.min(index, remaining.length - 1)];
+    this.activeId.set(next?.id ?? null);
+    this.scrollActiveIntoView();
+  }
+
+  /** Roving keyboard navigation across the tabs (ArrowLeft/ArrowRight wrap, Home/End jump). */
+  protected handleTabKeydown(event: KeyboardEvent, tab: RightPanelTab): void {
+    const tabs = this.tabs();
+    const index = tabs.findIndex((candidate) => candidate.id === tab.id);
+    if (index < 0) return;
+    let target: RightPanelTab | undefined;
+    switch (event.key) {
+      case 'ArrowRight':
+        target = tabs[(index + 1) % tabs.length];
+        break;
+      case 'ArrowLeft':
+        target = tabs[(index - 1 + tabs.length) % tabs.length];
+        break;
+      case 'Home':
+        target = tabs[0];
+        break;
+      case 'End':
+        target = tabs[tabs.length - 1];
+        break;
+      default:
+        return;
+    }
+    if (!target) return;
+    event.preventDefault();
+    this.activeId.set(target.id);
+    const element = document.getElementById(this.tabDomId(target));
+    element?.focus();
+    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /** Scrolls the active tab button into the strip viewport once it rendered. */
+  private scrollActiveIntoView(): void {
+    setTimeout(() => {
+      const activeId = this.activeId();
+      const tab = this.tabs().find((candidate) => candidate.id === activeId);
+      if (!tab) return;
+      document
+        .getElementById(this.tabDomId(tab))
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, 0);
+  }
+
+  private nextTabId(): string {
+    this.tabSeq += 1;
+    return `tab-${this.tabSeq}`;
+  }
+}

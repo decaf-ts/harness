@@ -31,8 +31,9 @@ async function openApp(page: Page, path: string): Promise<void> {
 test.describe("board routing + chat slash palette (P9-S)", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((base) => {
-      (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
-        base;
+      (globalThis as unknown as Record<string, unknown>)[
+        "HARNESS_API_BASE_URL"
+      ] = base;
     }, API_BASE);
   });
 
@@ -52,41 +53,46 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
     await expect(drawer).toBeVisible();
 
     // 1. Run with agent.
-    const agentSelect = page.locator('[data-testid="board-drawer-agent-select"]');
+    const agentSelect = page.locator(
+      '[data-testid="board-drawer-agent-select"]'
+    );
     const runAgent = page.locator('[data-testid="board-route-agent"]');
     await expect(runAgent).toBeDisabled();
     await agentSelect.selectOption({ label: "Routing Reviewer" });
     await expect(runAgent).toBeEnabled();
     await runAgent.click();
-    await expect(page.locator('[data-testid="board-route-status"]')).toContainText(
-      "Routing Reviewer",
-    );
     await expect(
-      page.locator('[data-testid="board-drawer-route-kind"]'),
+      page.locator('[data-testid="board-route-status"]')
+    ).toContainText("Routing Reviewer");
+    await expect(
+      page.locator('[data-testid="board-drawer-route-kind"]')
     ).toHaveText(/agent/i);
     await expect(
-      page.locator('[data-testid="board-drawer-assignee"]'),
+      page.locator('[data-testid="board-drawer-assignee"]')
     ).toContainText("Routing Reviewer");
 
     // 2. Run workflow.
     const workflowSelect = page.locator(
-      '[data-testid="board-drawer-workflow-select"]',
+      '[data-testid="board-drawer-workflow-select"]'
     );
     const runWorkflow = page.locator('[data-testid="board-route-workflow"]');
     await expect(runWorkflow).toBeDisabled();
     await workflowSelect.selectOption({ label: "Routing Notify" });
     await expect(runWorkflow).toBeEnabled();
     await runWorkflow.click();
-    await expect(page.locator('[data-testid="board-route-status"]')).toContainText(
-      "Routing Notify",
-    );
+    await expect(
+      page.locator('[data-testid="board-route-status"]')
+    ).toContainText("Routing Notify");
 
     // 3. Chat about this task -> navigates to the linked session.
     await page.locator('[data-testid="board-route-chat"]').click();
     await page.waitForURL(/\/chat\/[^/?#]+$/, { timeout: 30_000 });
-    const sessionId = new URL(page.url()).pathname.split("/").filter(Boolean).pop();
+    const sessionId = new URL(page.url()).pathname
+      .split("/")
+      .filter(Boolean)
+      .pop();
     expect(sessionId).toBeTruthy();
-    const composer = page.locator(".dsw-composer-shell textarea");
+    const composer = page.locator(".dcfh-composer-shell textarea");
     await expect(composer).toBeVisible();
 
     // 4. Slash palette lists dummy.echo with its plugin owner.
@@ -95,32 +101,32 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
     await expect(palette).toBeVisible();
 
     const echoOption = page.locator(
-      '[data-testid="chat-slash-command-dummy.echo"]',
+      '[data-testid="chat-slash-command-dummy.echo"]'
     );
     await expect(echoOption).toBeVisible();
     await expect(echoOption).toContainText("/dummy.echo");
     await expect(echoOption).toContainText(
-      "Echo the trailing arguments back from the dummy plugin.",
+      "Echo the trailing arguments back from the dummy plugin."
     );
-    await expect(
-      echoOption.locator(".chat-slash-commands__plugin"),
-    ).toHaveText("dummy");
+    await expect(echoOption.locator(".chat-slash-commands__plugin")).toHaveText(
+      "dummy"
+    );
 
     // A command owned by the disabled terminal plugin must not be listed.
     await expect(
-      page.locator('[data-testid="chat-slash-command-terminal.hidden"]'),
+      page.locator('[data-testid="chat-slash-command-terminal.hidden"]')
     ).toHaveCount(0);
 
     // 5. Invoke the command and see the real dispatch result.
     await echoOption.click();
     const result = page.locator(
-      '[data-testid="chat-command-result-dummy.echo"]',
+      '[data-testid="chat-command-result-dummy.echo"]'
     );
     await expect(result).toBeVisible();
     await expect(result).toContainText('"plugin": "dummy"');
-    await expect(page.locator('[data-testid="chat-command-error"]')).toHaveCount(
-      0,
-    );
+    await expect(
+      page.locator('[data-testid="chat-command-error"]')
+    ).toHaveCount(0);
   });
 });
 
@@ -143,7 +149,14 @@ function resolveAxeScript(): string {
   if (override) return override;
   const candidates = [
     join(process.cwd(), "node_modules", "axe-core", "axe.min.js"),
-    join(process.cwd(), "..", "for-angular", "node_modules", "axe-core", "axe.min.js"),
+    join(
+      process.cwd(),
+      "..",
+      "for-angular",
+      "node_modules",
+      "axe-core",
+      "axe.min.js"
+    ),
   ];
   return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
 }
@@ -182,7 +195,7 @@ interface ScopedAxeRun {
 
 async function ensureAxe(page: Page): Promise<void> {
   const present = await page.evaluate(
-    () => typeof (window as unknown as { axe?: unknown }).axe !== "undefined",
+    () => typeof (window as unknown as { axe?: unknown }).axe !== "undefined"
   );
   if (!present) await page.addScriptTag({ path: AXE_SCRIPT });
 }
@@ -190,7 +203,7 @@ async function ensureAxe(page: Page): Promise<void> {
 /** Run axe against one scoped element and return rule-level summaries. */
 async function runScopedAxe(
   page: Page,
-  selector: string,
+  selector: string
 ): Promise<ScopedAxeRun> {
   await ensureAxe(page);
   return page.evaluate(
@@ -199,11 +212,14 @@ async function runScopedAxe(
         axe: {
           run: (
             context: Element,
-            options: { runOnly: { type: string; values: string[] } },
+            options: { runOnly: { type: string; values: string[] } }
           ) => Promise<{
             violations: AxeViolationSummary[];
             passes: Array<{ id: string }>;
-            incomplete: Array<{ id: string; nodes: Array<{ target: string[] }> }>;
+            incomplete: Array<{
+              id: string;
+              nodes: Array<{ target: string[] }>;
+            }>;
             inapplicable: Array<{ id: string }>;
           }>;
         };
@@ -233,7 +249,7 @@ async function runScopedAxe(
         inapplicable: result.inapplicable.map((rule) => rule.id),
       };
     },
-    { selector, tags: A11Y_TAGS },
+    { selector, tags: A11Y_TAGS }
   );
 }
 
@@ -251,15 +267,13 @@ function scoreA11y(run: ScopedAxeRun): number {
 function expectA11yAtLeast95(
   run: ScopedAxeRun,
   label: string,
-  scheme: ColorScheme,
+  scheme: ColorScheme
 ): void {
   const score = scoreA11y(run);
   const failing = run.violations.map(
     (violation) =>
       `${violation.id} [${violation.impact ?? "n/a"}]: ${violation.help} :: ` +
-      violation.nodes
-        .map((node) => node.target.join(" "))
-        .join(", "),
+      violation.nodes.map((node) => node.target.join(" ")).join(", ")
   );
   const summary =
     `A11Y ${label} (${scheme}) score=${score}%` +
@@ -271,12 +285,12 @@ function expectA11yAtLeast95(
   // Report (with the exact element) any node axe could not decide, so a 100%
   // score is never mistaken for "every node was measured".
   const contrastIncomplete = run.incompleteNodes.find(
-    (rule) => rule.id === "color-contrast",
+    (rule) => rule.id === "color-contrast"
   );
   if (contrastIncomplete) {
     console.log(
       `A11Y ${label} (${scheme}) color-contrast incomplete on: ` +
-        contrastIncomplete.nodes.join(" | "),
+        contrastIncomplete.nodes.join(" | ")
     );
   }
 }
@@ -285,7 +299,8 @@ function expectA11yAtLeast95(
 async function setColorScheme(page: Page, scheme: ColorScheme): Promise<void> {
   const body = page.locator("body");
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    if ((await body.getAttribute("data-harness-color-scheme")) === scheme) return;
+    if ((await body.getAttribute("data-harness-color-scheme")) === scheme)
+      return;
     await page.locator('[data-testid="theme-toggle"]').click();
   }
   await expect(body).toHaveAttribute("data-harness-color-scheme", scheme);
@@ -306,11 +321,12 @@ interface ContrastMeasurement {
  */
 async function measureContrast(
   page: Page,
-  selector: string,
+  selector: string
 ): Promise<ContrastMeasurement> {
   return page.evaluate((targetSelector) => {
     const element = document.querySelector(targetSelector);
-    if (!element) throw new Error(`contrast target not found: ${targetSelector}`);
+    if (!element)
+      throw new Error(`contrast target not found: ${targetSelector}`);
 
     const canvas = document.createElement("canvas");
     canvas.width = 1;
@@ -319,7 +335,7 @@ async function measureContrast(
     if (!context) throw new Error("2d canvas unavailable");
 
     const sample = (
-      value: string,
+      value: string
     ): { r: number; g: number; b: number; a: number } | null => {
       context.clearRect(0, 0, 1, 1);
       // Sentinel so an invalid value that leaves fillStyle unchanged is caught.
@@ -353,9 +369,16 @@ async function measureContrast(
     // translucent (e.g. an 8% dark hover), so composite them from the nearest
     // opaque ancestor before measuring; using the raw RGB of a translucent
     // layer reports a wildly wrong ratio.
-    const chain: Array<{ r: number; g: number; b: number; a: number; from: string }> = [];
+    const chain: Array<{
+      r: number;
+      g: number;
+      b: number;
+      a: number;
+      from: string;
+    }> = [];
     let cursor: Element | null = element;
-    let opaqueBase: { r: number; g: number; b: number; a: number } | null = null;
+    let opaqueBase: { r: number; g: number; b: number; a: number } | null =
+      null;
     while (cursor) {
       const resolved = sample(getComputedStyle(cursor).backgroundColor);
       if (resolved && resolved.a > 0) {
@@ -413,16 +436,16 @@ async function expectContrast(
   page: Page,
   selector: string,
   label: string,
-  scheme: ColorScheme,
+  scheme: ColorScheme
 ): Promise<void> {
   const measured = await measureContrast(page, selector);
   console.log(
     `CONTRAST ${label} (${scheme}) = ${measured.ratio.toFixed(2)}:1 ` +
-      `[fg ${measured.foreground} on bg ${measured.background} from ${measured.backgroundFrom}]`,
+      `[fg ${measured.foreground} on bg ${measured.background} from ${measured.backgroundFrom}]`
   );
   expect(
     measured.ratio,
-    `${label} (${scheme}) contrast ${measured.ratio.toFixed(2)}:1 is below 4.5:1`,
+    `${label} (${scheme}) contrast ${measured.ratio.toFixed(2)}:1 is below 4.5:1`
   ).toBeGreaterThanOrEqual(4.5);
 }
 
@@ -445,7 +468,7 @@ async function openBoardDrawer(page: Page): Promise<Locator> {
  */
 async function openBoardDrawerFor(
   page: Page,
-  title: string,
+  title: string
 ): Promise<{ drawer: Locator; taskId: string }> {
   await openApp(page, "/board");
   await expect(page.locator('[data-testid="board-page"]')).toBeVisible();
@@ -474,26 +497,28 @@ const REPAIRED_DRAWER_CLASSES = [
 function expectNoRepairedContrastViolation(
   run: ScopedAxeRun,
   label: string,
-  scheme: ColorScheme,
+  scheme: ColorScheme
 ): void {
   const targets = run.violations
     .filter((violation) => violation.id === "color-contrast")
-    .flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")));
+    .flatMap((violation) =>
+      violation.nodes.map((node) => node.target.join(" "))
+    );
   const hits = targets.filter((target) =>
-    REPAIRED_DRAWER_CLASSES.some((className) => target.includes(className)),
+    REPAIRED_DRAWER_CLASSES.some((className) => target.includes(className))
   );
   expect(
     hits,
-    `A11Y ${label} (${scheme}) color-contrast violation on repaired selectors: ${hits.join(" | ")}`,
+    `A11Y ${label} (${scheme}) color-contrast violation on repaired selectors: ${hits.join(" | ")}`
   ).toHaveLength(0);
 }
 
 async function openChatPalette(
   page: Page,
-  query: string,
+  query: string
 ): Promise<{ composer: Locator; palette: Locator }> {
   await openApp(page, "/chat");
-  const composer = page.locator(".dsw-composer-shell textarea");
+  const composer = page.locator(".dcfh-composer-shell textarea");
   await expect(composer).toBeVisible();
   await composer.focus();
   await page.keyboard.type(query);
@@ -505,8 +530,9 @@ async function openChatPalette(
 test.describe("chat slash palette real keyboard (SAA-3721)", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((base) => {
-      (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
-        base;
+      (globalThis as unknown as Record<string, unknown>)[
+        "HARNESS_API_BASE_URL"
+      ] = base;
     }, API_BASE);
   });
 
@@ -520,7 +546,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
     // active index to the first option and would otherwise swallow the first
     // ArrowDown, making this keyboard test race the catalog fetch.
     await expect(
-      page.locator('[data-testid="chat-slash-command-dummy.echo"]'),
+      page.locator('[data-testid="chat-slash-command-dummy.echo"]')
     ).toBeVisible();
 
     // The focused composer textarea must show a visible focus ring.
@@ -532,7 +558,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
         outlineStyle: string,
         outlineWidth: string,
         outlineColor: string,
-        boxShadow: string,
+        boxShadow: string
       ): boolean => {
         const hasOutline =
           outlineStyle !== "none" &&
@@ -552,14 +578,14 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
             style.outlineStyle,
             style.outlineWidth,
             style.outlineColor,
-            style.boxShadow,
+            style.boxShadow
           ) ||
           (formStyle
             ? visible(
                 formStyle.outlineStyle,
                 formStyle.outlineWidth,
                 formStyle.outlineColor,
-                formStyle.boxShadow,
+                formStyle.boxShadow
               )
             : false),
         outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
@@ -567,12 +593,17 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
         formBoxShadow: formStyle?.boxShadow ?? "none",
       };
     });
-    expect(ring.focusVisible, `composer not :focus-visible: ${JSON.stringify(ring)}`).toBe(
-      true,
+    expect(
+      ring.focusVisible,
+      `composer not :focus-visible: ${JSON.stringify(ring)}`
+    ).toBe(true);
+    expect(ring.ring, `no visible focus ring: ${JSON.stringify(ring)}`).toBe(
+      true
     );
-    expect(ring.ring, `no visible focus ring: ${JSON.stringify(ring)}`).toBe(true);
 
-    const activeOption = palette.locator('[role="option"][aria-selected="true"]');
+    const activeOption = palette.locator(
+      '[role="option"][aria-selected="true"]'
+    );
     await expect(activeOption).toHaveCount(1);
     const first = await activeOption.getAttribute("data-command");
 
@@ -581,7 +612,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
       .poll(async () =>
         palette
           .locator('[role="option"][aria-selected="true"]')
-          .getAttribute("data-command"),
+          .getAttribute("data-command")
       )
       .not.toBe(first);
 
@@ -590,7 +621,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
       .poll(async () =>
         palette
           .locator('[role="option"][aria-selected="true"]')
-          .getAttribute("data-command"),
+          .getAttribute("data-command")
       )
       .toBe(first);
 
@@ -603,27 +634,32 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
     await page.keyboard.type("/dummy");
     await expect(palette).toBeVisible();
     const echoOption = page.locator(
-      '[data-testid="chat-slash-command-dummy.echo"]',
+      '[data-testid="chat-slash-command-dummy.echo"]'
     );
     await expect(echoOption).toBeVisible();
     await expect(echoOption).toHaveAttribute("aria-selected", "true");
 
     await page.keyboard.press("Enter");
-    await expect(page.locator('[data-testid="chat-command-results"]')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="chat-command-results"]')
+    ).toBeVisible();
     const result = page.locator(
-      '[data-testid="chat-command-result-dummy.echo"]',
+      '[data-testid="chat-command-result-dummy.echo"]'
     );
     await expect(result).toBeVisible();
     await expect(result).toContainText('"plugin": "dummy"');
-    await expect(page.locator('[data-testid="chat-command-error"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="chat-command-error"]')
+    ).toHaveCount(0);
   });
 });
 
 test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((base) => {
-      (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
-        base;
+      (globalThis as unknown as Record<string, unknown>)[
+        "HARNESS_API_BASE_URL"
+      ] = base;
     }, API_BASE);
   });
 
@@ -640,7 +676,7 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       expectA11yAtLeast95(
         await runScopedAxe(page, '[data-testid="board-drawer"]'),
         "board-drawer",
-        scheme,
+        scheme
       );
       // axe reports color-contrast `incomplete` for these color-mix() token
       // surfaces, so assert the measured WCAG AA ratio directly.
@@ -648,13 +684,13 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
         page,
         '.harness-board__priority[data-priority="high"]',
         "drawer high-priority label",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         ".harness-board__avatar",
         "drawer avatar",
-        scheme,
+        scheme
       );
 
       const { palette } = await openChatPalette(page, "/dummy");
@@ -662,24 +698,24 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       // Navigation reloads the SPA but the chosen theme is persisted.
       await expect(page.locator("body")).toHaveAttribute(
         "data-harness-color-scheme",
-        scheme,
+        scheme
       );
       expectA11yAtLeast95(
         await runScopedAxe(page, '[data-testid="chat-slash-palette"]'),
         "chat-slash-palette",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         ".chat-slash-commands__description",
         "palette command description",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         ".chat-slash-commands__plugin",
         "palette plugin badge",
-        scheme,
+        scheme
       );
 
       await page.keyboard.press("Enter");
@@ -688,19 +724,19 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       expectA11yAtLeast95(
         await runScopedAxe(page, '[data-testid="chat-command-results"]'),
         "chat-command-results",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         ".harness-chat-page__command-result-meta",
         "result card meta",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         ".harness-chat-page__command-result-body",
         "result card body",
-        scheme,
+        scheme
       );
     });
   }
@@ -727,8 +763,9 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
 test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((base) => {
-      (globalThis as unknown as Record<string, unknown>)["HARNESS_API_BASE_URL"] =
-        base;
+      (globalThis as unknown as Record<string, unknown>)[
+        "HARNESS_API_BASE_URL"
+      ] = base;
     }, API_BASE);
   });
 
@@ -739,93 +776,90 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       const { drawer } = await openBoardDrawerFor(page, CRITICAL_TASK_TITLE);
       await setColorScheme(page, scheme);
       await expect(
-        drawer.locator('.harness-board__priority[data-priority="critical"]'),
+        drawer.locator('.harness-board__priority[data-priority="critical"]')
       ).toBeVisible();
 
       // 1. Run with agent -> agent route chip + route status.
       const agentSelect = drawer.locator(
-        '[data-testid="board-drawer-agent-select"]',
+        '[data-testid="board-drawer-agent-select"]'
       );
       const runAgent = drawer.locator('[data-testid="board-route-agent"]');
       await expect(runAgent).toBeDisabled();
       await agentSelect.selectOption({ label: "Routing Reviewer" });
       await expect(runAgent).toBeEnabled();
       await runAgent.click();
-      await expect(page.locator('[data-testid="board-route-status"]')).toContainText(
-        "Routing Reviewer",
-      );
+      await expect(
+        page.locator('[data-testid="board-route-status"]')
+      ).toContainText("Routing Reviewer");
       const agentChip = page.locator(
-        '.harness-board__route-chip[data-route="agent"]',
+        '.harness-board__route-chip[data-route="agent"]'
       );
       await expect(agentChip).toBeVisible();
 
-      const agentRun = await runScopedAxe(
-        page,
-        '[data-testid="board-drawer"]',
-      );
+      const agentRun = await runScopedAxe(page, '[data-testid="board-drawer"]');
       expectA11yAtLeast95(agentRun, "board-drawer routed agent", scheme);
       expectNoRepairedContrastViolation(
         agentRun,
         "board-drawer routed agent",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '.harness-board__route-chip[data-route="agent"]',
         "route chip agent",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '[data-testid="board-route-status"]',
         "route status",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '.harness-board__priority[data-priority="critical"]',
         "critical priority",
-        scheme,
+        scheme
       );
 
       // 2. Run workflow -> workflow route chip + route status.
       const workflowSelect = page.locator(
-        '[data-testid="board-drawer-workflow-select"]',
+        '[data-testid="board-drawer-workflow-select"]'
       );
       const runWorkflow = page.locator('[data-testid="board-route-workflow"]');
       await expect(runWorkflow).toBeDisabled();
       await workflowSelect.selectOption({ label: "Routing Notify" });
       await expect(runWorkflow).toBeEnabled();
       await runWorkflow.click();
-      await expect(page.locator('[data-testid="board-route-status"]')).toContainText(
-        "Routing Notify",
-      );
+      await expect(
+        page.locator('[data-testid="board-route-status"]')
+      ).toContainText("Routing Notify");
       const workflowChip = page.locator(
-        '.harness-board__route-chip[data-route="workflow"]',
+        '.harness-board__route-chip[data-route="workflow"]'
       );
       await expect(workflowChip).toBeVisible();
 
       const workflowRun = await runScopedAxe(
         page,
-        '[data-testid="board-drawer"]',
+        '[data-testid="board-drawer"]'
       );
       expectA11yAtLeast95(workflowRun, "board-drawer routed workflow", scheme);
       expectNoRepairedContrastViolation(
         workflowRun,
         "board-drawer routed workflow",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '.harness-board__route-chip[data-route="workflow"]',
         "route chip workflow",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '[data-testid="board-route-status"]',
         "route status",
-        scheme,
+        scheme
       );
 
       // 3. Route-error state: stub the failure task's route POST with the real
@@ -834,9 +868,12 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
         await openBoardDrawerFor(page, FAILURE_TASK_TITLE);
       await expect(page.locator("body")).toHaveAttribute(
         "data-harness-color-scheme",
-        scheme,
+        scheme
       );
-      expect(failureTaskId, "route-error task id missing on its board card").toBeTruthy();
+      expect(
+        failureTaskId,
+        "route-error task id missing on its board card"
+      ).toBeTruthy();
       await page.route(`**/tasks/${failureTaskId}/route`, async (route) => {
         if (route.request().method() !== "POST") {
           await route.continue();
@@ -862,21 +899,18 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       await expect(routeError).toBeVisible();
       await expect(routeError).toContainText("could not be processed");
 
-      const errorRun = await runScopedAxe(
-        page,
-        '[data-testid="board-drawer"]',
-      );
+      const errorRun = await runScopedAxe(page, '[data-testid="board-drawer"]');
       expectA11yAtLeast95(errorRun, "board-drawer route-error", scheme);
       expectNoRepairedContrastViolation(
         errorRun,
         "board-drawer route-error",
-        scheme,
+        scheme
       );
       await expectContrast(
         page,
         '[data-testid="board-route-error"]',
         "route error",
-        scheme,
+        scheme
       );
       await page.unroute(`**/tasks/${failureTaskId}/route`);
 
@@ -884,28 +918,28 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       //    new session, so return to the board and reopen the task.
       const { drawer: criticalDrawer } = await openBoardDrawerFor(
         page,
-        CRITICAL_TASK_TITLE,
+        CRITICAL_TASK_TITLE
       );
       await expect(page.locator("body")).toHaveAttribute(
         "data-harness-color-scheme",
-        scheme,
+        scheme
       );
       await criticalDrawer.locator('[data-testid="board-route-chat"]').click();
       await page.waitForURL(/\/chat\/[^/?#]+$/, { timeout: 30_000 });
       await openBoardDrawerFor(page, CRITICAL_TASK_TITLE);
       await expect(page.locator("body")).toHaveAttribute(
         "data-harness-color-scheme",
-        scheme,
+        scheme
       );
       const chatChip = page.locator(
-        '.harness-board__route-chip[data-route="chat"]',
+        '.harness-board__route-chip[data-route="chat"]'
       );
       await expect(chatChip).toBeVisible();
       await expectContrast(
         page,
         '.harness-board__route-chip[data-route="chat"]',
         "route chip chat",
-        scheme,
+        scheme
       );
     });
   }

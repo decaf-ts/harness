@@ -22,7 +22,7 @@ import {
   deriveMessageFromEvent,
   isEmptyContent,
   sessionEventTypes,
-} from "../../../src/core/session/models";
+} from "../../../src/shared/session/models";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
 import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
@@ -30,7 +30,7 @@ import { OpenAiLlmService } from "../../../src/core/llm/OpenAiLlmService";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { isLlmService } from "../../../src/core/llm/LlmService";
-import { BundledSkillProvider } from "../../../src/core/skills/BundledSkillProvider";
+import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk/skills";
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
 import { SkillCatalogPublisher } from "../../../src/core/skills/SkillCatalogPublisher";
 import {
@@ -41,7 +41,7 @@ import {
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../src/server/models/settings.model";
+} from "../../../src/server/models/Settings";
 import { SettingsService } from "../../../src/server/services/SettingsService";
 import {
   BUILTIN_PROFILES,
@@ -133,7 +133,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "session",
     name: "Session models, log and projections",
     sources: [
-      "src/core/session/models.ts",
+      "src/shared/session/models.ts",
       "src/core/session/SessionLogService.ts",
     ],
     testTokens: [
@@ -172,7 +172,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "skills",
     name: "Skills (bundled provider and creator catalog)",
     sources: [
-      "src/core/skills/BundledSkillProvider.ts",
+      "harness-plugin-sdk/src/skills/BundledSkillProvider.ts",
       "src/core/skills/SkillRegistryService.ts",
       "src/core/skills/SkillCatalogPublisher.ts",
     ],
@@ -194,7 +194,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "settings",
     name: "Settings model and service",
     sources: [
-      "src/server/models/settings.model.ts",
+      "src/server/models/Settings.ts",
       "src/server/services/SettingsService.ts",
     ],
     testTokens: ['"/settings"', "settings.body", "HARNESS_SETTINGS_ID"],

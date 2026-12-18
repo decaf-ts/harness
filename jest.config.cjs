@@ -6,6 +6,9 @@ const config = {
   },
   moduleNameMapper: {
     "^(\\.{1,2}/.*)\\.js$": "$1",
+    // The frontend compiles, and its specs run, against the package subpath;
+    // no self-link exists in node_modules, so resolve it to the source tree.
+    "^@decaf-ts/harness/shared$": "<rootDir>/src/shared/index.ts",
     // Linked-workspace guard: `node_modules/@decaf-ts/for-nest/lib` is a
     // symlink into the sibling repo, so under default resolution it picks up
     // that repo's own nested `@nestjs/*` (12.4.2) while the harness uses
@@ -27,21 +30,21 @@ const config = {
   // rest of the process. Run them last in every worker so a suite that depends
   // on worker_threads or real child processes never runs after them.
   testSequencer: "<rootDir>/tests/jest.sequencer.cjs",
-  testRegex: "/tests/.*\\.(test|spec)\\.(ts|tsx)$",
+  testRegex: "/(tests/.*\\.(test|spec)|src/frontend/src/.*\\.spec)\\.(ts|tsx)$",
   testPathIgnorePatterns: ["/node_modules/", "/upstream/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,
   coverageDirectory: "./workdocs/reports/coverage",
   collectCoverageFrom: [
     "src/**/*.{js,jsx,ts,tsx}",
-    "!src/bin",
+    "!src/cli/bin",
     "!**/.angular/**",
     "!src/**/*.stories.{js,jsx,ts,tsx}",
     // Angular client surfaces, the ACP/SDK clients, and the CLI commands run
     // out of process (Playwright UI suite, spawned runtime subprocesses), so
     // the Jest runner never instruments them. They only ever register as
     // structural 0% and skew the coverage gate.
-    "!src/client/**",
+    "!src/frontend/**",
     "!src/acp/**",
     "!src/sdk/**",
     "!src/cli/**",

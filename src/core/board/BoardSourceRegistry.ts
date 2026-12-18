@@ -16,7 +16,6 @@ import type { BoardIntakeScope, BoardSourceProvider } from "./types";
  * @example
  * ```typescript
  * import { Service } from "@decaf-ts/core";
- * import type { BoardSourceRegistry } from "@decaf-ts/harness";
  *
  * const sources = Service.get<BoardSourceRegistry>("harness-board-sources");
  * const dispose = sources.register(jiraProvider);

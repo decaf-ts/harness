@@ -1,9 +1,8 @@
 /**
- * @module harness-sandbox-bwrap/shared/contracts
- * @summary Pure data contracts and Bubblewrap profile/classification helpers
- * for the `sandbox-bwrap` harness plugin. This module is import-safe for both
- * the backend provider and unit tests; it never spawns a process and never
- * touches the filesystem.
+ * @description Pure data contracts and Bubblewrap profile/classification helpers
+ * for the `sandbox-bwrap` harness plugin
+ * @summary This module is import-safe for both the backend provider and unit
+ * tests; it never spawns a process and never touches the filesystem.
  * @category Plugins
  */
 

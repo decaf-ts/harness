@@ -13,8 +13,10 @@ dependency may point at it.
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
    later carrier; nothing in the architecture blocks it.
 2. LLM seam is a `ClientBasedService` (`BaseLlmService`), not a decaf adapter.
-   `DeepSeekLlmService` and `MockLlmService` are product providers selected by
-   `env.harness.llm.provider`.
+   `DeepSeekLlmService`, `OpenAiCompatibleLlmService` (the first-class `custom`
+   provider), and `MockLlmService` are product providers selected by
+   `env.harness.llm.provider`; an unknown id with a configured base URL also
+   falls back to the OpenAI-compatible service.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
@@ -50,6 +52,11 @@ no agent, build step, or tooling may change anything under `upstream/`, the
 harness must run with upstream absent, and the user deletes it after delivery
 at their discretion.
 
+When this working copy has no `upstream/` (the user may delete it), the
+reference snapshot lives at `/home/demerson/development/saaskit/harness/upstream`.
+Read it when a parity question needs the upstream source; the same rule applies
+there: reference only, never modified, and nothing in `src/` may import from it.
+
 - [PARITY.md](PARITY.md) records the exact upstream→decaf transformation map:
   every ported upstream module/package and its decaf replacement, what was
   dropped, and what was added and why.
@@ -60,6 +67,31 @@ at their discretion.
 - Upstream stays at its own pinned git checkout: `git -C upstream/deepseek
   status --porcelain` must return empty (zero modifications), and no file
   under `src/` may reference `upstream/deepseek` (grep acceptance check).
+
+## Project Instructions
+
+This file is imported below, so it loads with this file at session start —
+reading it is not optional and does not depend on the agent remembering to open
+it:
+
+@./workdocs/ai/project/instructions.md
+
+`instructions.md` holds human-authored calibration (scope boundaries,
+vocabulary, decisions, gotchas, conventions). Follow the protocols, boundaries
+and conventions defined there. `CONTEXT.md` (same folder) holds the
+shared-language reference.
+
+If the import above resolves to nothing, say so before proceeding on general
+knowledge. Durable project decisions go in `instructions.md` under Decisions.
+
+## Local skills
+
+Project-local skills live in `workdocs/ai/skills/<name>/SKILL.md`, next to the
+global skills (`<global-ai>/skills/`). Invoke them via the `Skill` tool; on
+"Unknown skill", read the `SKILL.md` at that path. **Project-local skills are
+mandatory:** always invoke the matching one before touching its area; its rules
+override the global skills where they differ. The frontend skill table is under
+[Frontend](#frontend-srcfrontend-rebuild-in-progress).
 
 ## Skills setup (creator plugin)
 
@@ -117,19 +149,26 @@ src/
   core/        framework-free runtime shared by server and client
     events/    EventBus (five dispatch modes), live observables
     registry/  HarnessRegistry capability locator
-    session/   Session/SessionEvent models, append-only SessionLogService,
-               State Map (stateMap.ts), projection publication
-               (projectionRegistry.ts), provider-owned SessionDataService
-               (sessionData.ts), forks, compaction, titles, query, checkpoints
+    session/   append-only SessionLogService, State Map (stateMap.ts),
+               projection publication (projectionRegistry.ts), provider-owned
+               SessionDataService (sessionData.ts), forks, compaction, titles,
+               query, checkpoints; the Session/SessionEvent models live in shared
     llm/       BaseLlmService, DeepSeek, Mock, provider selection
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
     agent/     Agent model + turn/step loop
     skills/    skill registry and filesystem provider
-    errors.ts  harness BaseError hierarchy
+  shared/      pure contracts shared by core, server, plugins and frontend:
+               HarnessError hierarchy, Session/SessionEvent models,
+               event-type registry, token/stats projections, @llmProvider
+               decoration; no node:*, @nestjs/* or @angular/*
   plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-  server/      for-nest module, controllers, SSE bridge, env, bootstrap
-  client/      for-angular app shell, transport, theme tokens
+  server/      for-nest module, controllers, SSE bridge, bootstrap
+  acp/         ACP JSON-RPC server/client over the SDK runtime
+  sdk/         SDK JSON-RPC protocol, server runtime and client
+  cli/         `harness` command line (`bin.ts` is the executable entry)
+src/frontend/  for-angular app (Angular CLI project under src/):
+               src/app shell, pages, transport, runtime, plugin contribution plane
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   terminal/    dsh-tui capability port: user questions, approvals, web surface
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
@@ -139,7 +178,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
-tests/unit/    unit suites (non-UI layout: tests/unit, tests/integration)
+tests/         unit and integration suites (tests/unit, tests/integration);
+               Angular unit specs are *.spec.ts beside their source in src/frontend/src
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
 
@@ -147,7 +187,7 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 
 - Persistence calls go through the decaf `ModelService`/`Repository` stack; no
   direct adapter access outside the persistence owner.
-- All failures are `BaseError` subclasses from `src/core/errors.ts`; never throw
+- All failures are `BaseError` subclasses from `src/shared/errors.ts`; never throw
   raw `Error` and never `console.*`.
 - Durable session events are append-only: the log never updates or deletes an
   event row. Live notifications ride the EventBus; the server republishes
@@ -157,7 +197,89 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `session/event` dispatch; see `src/core/session/stateMap.ts`,
   `projectionRegistry.ts`, and `sessionData.ts`, and the invariants in
   `src/core/AGENTS.md`.
-- Test tree is `tests/unit` / `tests/integration` with `.test.ts` suffixes.
+- Test tree: `tests/unit` / `tests/integration` for TypeScript suites with
+  `.test.ts` suffixes; Angular unit specs are `*.spec.ts` beside the tested file
+  under `src/frontend/src/`, frontend integration tests live in
+  `tests/integration/frontend/`. Only Angular code gets a spec beside it: any
+  script or module under `src/`, `bin/` or `plugins/` is tested from `tests/`
+  with a `.test.ts` — never by a `*.spec.ts` placed next to it.
+
+## Frontend (`src/frontend`, rebuild in progress)
+
+`src/frontend` is the new Angular client, a consumer of `@decaf-ts/for-angular`
+(library repo: `/home/demerson/development/pdm/decaf/for-angular`, read-only from
+here; its `AGENTS.md` and skills are the source these rules come from).
+
+**Project-local skills are mandatory.** Before any frontend edit, invoke (or, on
+"Unknown skill", read `workdocs/ai/skills/<name>/SKILL.md`) every matching skill,
+and pass the same list to any delegated agent:
+
+| Skill | Use it to |
+|:--|:--|
+| `decaf-angular-consumer` | Build or change any screen, component, theme or route in `src/frontend` (consumer-side rules, library-first, gap workflow) |
+| `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
+| `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
+| `decaf-angular-pages` | Pages, routes, menu; build page content with library components, never native elements |
+| `decaf-angular-renderer` | Rendering models or dynamic components through `ngx-decaf-renderer` |
+| `decaf-angular-route-access` | `@uiguard`, `*visibleWhen`, access rules |
+| `decaf-angular-testing` | Any `*.spec.ts` |
+| `harness-plugin` | Plugin UI contributions (`@panel`/`@page`) and their slots |
+
+Global skills: `frontend-design`, `angular`, `accessibility-audit`.
+
+Hard rules (from the library contract):
+
+- **Styling is OOCSS + utility-first.** Every visual rule is a Tailwind
+  utility, in the component's `theme.ts` class map or in the template. Never add
+  BEM or semantic class names (`block__element--modifier`, `card-title`,
+  `is-active`) as styling hooks. Tests select by role, `data-testid` or data
+  attribute.
+- Colours only from the Tailwind tokens (`gray-*`, `primary-*`, ...) with the
+  `dark:` pair in the same class string; dark mode is the `.dcf-palette-dark`
+  class, never `prefers-color-scheme`; no hex/rgb literals.
+- Styles via `styleUrl` only: no `styles:` metadata, no `style` attributes.
+- **Class and selector prefix is `dcf-`, never `dsw-`.** Our classes, hooks and
+  `class` props on decorated models (`@uimodel(..., { class: "dcf-..." })`) use
+  `dcf-`. The `dsw-` prefix belongs to the old DeepSeek port and must not be
+  used in new code.
+- **Library components first.** Use `@decaf-ts/for-angular` components before
+  any native element or hand-built markup; a missing capability is a
+  workaround plus a ticket, not a fork.
+- **Harness, gen-ui, slots and agent components live in `src/ui`, not in
+  `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
+  `src/ui/slots` and `src/ui/agent` are the only copy of those components for
+  this repository (the owner moved them out of the library). Import them
+  through the `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`),
+  `@harness/gen-ui`, `@harness/slots` and `@harness/agent`, never from
+  `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots` or `.../agent`:
+  those library entries resolve through the `node_modules` symlink to the old
+  `angular-lib` build and are stale. Look for a ready component in `src/ui/*`
+  first, and change it there; a change made only in the library has to be
+  rebuilt and copied back by hand, which is the work this rule avoids. Other
+  library entries (for example `terminal`) stay in `@decaf-ts/for-angular`
+  until the owner moves them.
+- New frontend components extend or compose library components; a library
+  template copied into the app is re-synced by hand and must say so in its JSDoc.
+
+## Module boundaries
+
+`npm run lint` enforces one `no-restricted-imports` block per folder
+(`eslint.config.js`, covered by `tests/unit/structure/import-boundaries.test.ts`):
+
+| Folder | May import |
+|:--|:--|
+| `src/shared/` | external packages only — no `node:*`, `@nestjs/*`, `@angular/*`, no relative path leaving the folder |
+| `src/core/` | `src/shared`, external packages (no other `src/` folder, no `@decaf-ts/harness-*`) |
+| `src/plugins/` | `src/core`, `src/shared` |
+| `src/server/` | `src/plugins`, `src/core`, `src/shared` |
+| `src/sdk/` | `src/server`, `src/plugins`, `src/core`, `src/shared` |
+| `src/acp/` | `src/sdk`, `src/shared` |
+| `src/cli/` | `src/server`, `src/sdk`, `src/acp`, `src/shared` |
+| `src/frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
+
+The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
+plus the plugin context types; the public shared subpath is
+`@decaf-ts/harness/shared`.
 
 ## Commands
 
@@ -174,4 +296,4 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 - `npm run lint`
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with
-  `cd src/client && npx tsc -p tsconfig.app.json --noEmit`.
+  `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.

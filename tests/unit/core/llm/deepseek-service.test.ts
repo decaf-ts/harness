@@ -8,7 +8,7 @@ import {
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
 import { EventBus } from "../../../../src/core/events/EventBus";
-import { LlmServiceError } from "../../../../src/core/errors";
+import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 
 interface CapturedRequest {
