@@ -64,6 +64,7 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @property {string} backdrop - Narrow drawer dismiss layer.
  * @property {string} menuHeaderStack - Menu header column: brand row above a page left part.
  * @property {string} menuHeaderRow - Brand row: logo plus the pin button.
+ * @property {string} menuHeaderRowRail - Brand row in the 64px rail: logo above the pin button, no overlap.
  * @property {string} menuPinButton - Collapse/pin button, same look as the library imenu button.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
@@ -73,6 +74,7 @@ export interface IRootShellTheme {
   readonly backdrop: string;
   readonly menuHeaderStack: string;
   readonly menuHeaderRow: string;
+  readonly menuHeaderRowRail: string;
   readonly menuPinButton: string;
 }
 
@@ -87,6 +89,7 @@ export const rootShellTheme = {
   backdrop: 'fixed inset-0 z-[999] bg-black/40',
   menuHeaderStack: 'flex w-full min-w-0 flex-col gap-3',
   menuHeaderRow: 'flex w-full min-w-0 items-center justify-between gap-2',
+  menuHeaderRowRail: 'flex-col justify-center',
   menuPinButton:
     'relative flex shrink-0 items-center gap-3 rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
 } as const satisfies IRootShellTheme;
