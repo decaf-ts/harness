@@ -104,43 +104,43 @@ export function validateBrowserSettingsPatch(
   const patch = incoming as Record<string, unknown>;
   const valid: Partial<IBrowserSettings> = {};
 
-  if (patch.enabled !== undefined) {
-    if (typeof patch.enabled !== "boolean") {
+  if (patch["enabled"] !== undefined) {
+    if (typeof patch["enabled"] !== "boolean") {
       return { ok: false, field: "enabled", error: "enabled must be a boolean" };
     }
-    valid.enabled = patch.enabled;
+    valid.enabled = patch["enabled"];
   }
 
-  if (patch.chromePath !== undefined) {
-    if (typeof patch.chromePath !== "string") {
+  if (patch["chromePath"] !== undefined) {
+    if (typeof patch["chromePath"] !== "string") {
       return { ok: false, field: "chromePath", error: "chromePath must be a string" };
     }
-    const trimmed = patch.chromePath.trim();
+    const trimmed = patch["chromePath"].trim();
     if (!isAbsoluteBrowserPath(trimmed)) {
       return { ok: false, field: "chromePath", error: "chromePath must be an absolute path" };
     }
     valid.chromePath = trimmed;
   }
 
-  if (patch.headless !== undefined) {
-    if (typeof patch.headless !== "boolean") {
+  if (patch["headless"] !== undefined) {
+    if (typeof patch["headless"] !== "boolean") {
       return { ok: false, field: "headless", error: "headless must be a boolean" };
     }
-    valid.headless = patch.headless;
+    valid.headless = patch["headless"];
   }
 
-  if (patch.noSandbox !== undefined) {
-    if (typeof patch.noSandbox !== "boolean") {
+  if (patch["noSandbox"] !== undefined) {
+    if (typeof patch["noSandbox"] !== "boolean") {
       return { ok: false, field: "noSandbox", error: "noSandbox must be a boolean" };
     }
-    valid.noSandbox = patch.noSandbox;
+    valid.noSandbox = patch["noSandbox"];
   }
 
-  if (patch.approvalMode !== undefined) {
-    if (!BROWSER_APPROVAL_MODES.includes(patch.approvalMode as BrowserApprovalMode)) {
+  if (patch["approvalMode"] !== undefined) {
+    if (!BROWSER_APPROVAL_MODES.includes(patch["approvalMode"] as BrowserApprovalMode)) {
       return { ok: false, field: "approvalMode", error: "approvalMode must be off, mutating, or always" };
     }
-    valid.approvalMode = patch.approvalMode as BrowserApprovalMode;
+    valid.approvalMode = patch["approvalMode"] as BrowserApprovalMode;
   }
 
   const positiveIntFields: Array<keyof IBrowserSettings> = [
@@ -162,11 +162,11 @@ export function validateBrowserSettingsPatch(
     }
   }
 
-  if (patch.outputDir !== undefined) {
-    if (typeof patch.outputDir !== "string") {
+  if (patch["outputDir"] !== undefined) {
+    if (typeof patch["outputDir"] !== "string") {
       return { ok: false, field: "outputDir", error: "outputDir must be a string" };
     }
-    const trimmed = patch.outputDir.trim();
+    const trimmed = patch["outputDir"].trim();
     if (!isAbsoluteBrowserPath(trimmed)) {
       return { ok: false, field: "outputDir", error: "outputDir must be an absolute path" };
     }
