@@ -1,6 +1,6 @@
 # Harness design tokens (agent-orchestrator)
 
-`harness-tokens.css` holds every design token of the reference project
+`tokens.css` holds every design token of the reference project
 (`/home/demerson/development/_ai/agent-orchestrator`) renamed to the
 `--dcfh-` prefix. Values are copied verbatim; nothing was rounded, derived or
 wired into the app.
@@ -9,12 +9,12 @@ wired into the app.
 
 The reference is **plain CSS custom properties plus a Tailwind 4 `@theme inline` bridge**, not a `tailwind.config.*` and not a TS-only palette. Its source of truth is `frontend/src/styles/tokens.css`, where dark is the default on `:root`, light is `:root[data-theme="light"]` (toggled by `applyDocumentTheme` in `frontend/src/renderer/lib/theme.ts`), and named themes are selected with `:root[data-style-theme="<id>"]` — `theme-tokens.ts` derives hex tokens for each catalog palette and injects one stylesheet. Tailwind 4 (`tailwindcss ^4.3.0`, `@tailwindcss/vite`) is imported in `frontend/src/renderer/styles.css`; its `@theme inline` block maps the tokens onto Tailwind theme keys (`--color-*`, `--text-*`, `--radius-*`, `--spacing-*`, `--shadow-*`, `--animate-*`).
 
-In `harness-tokens.css` the selector roles are swapped: light values are on `:root` and dark values on `.dcf-palette-dark` (the harness dark-mode class; never `prefers-color-scheme`). Tokens whose reference light block does not override the dark declaration are emitted once on `:root`. Only the `--ao-code-*` tokens changed name beyond the prefix (stripped to `--dcfh-code-*`, annotated inline); all others are `--dcfh-<original name>`.
+In `tokens.css` the selector roles are swapped: light values are on `:root` and dark values on `.dcf-palette-dark` (the harness dark-mode class; never `prefers-color-scheme`). Tokens whose reference light block does not override the dark declaration are emitted once on `:root`. Only the `--ao-code-*` tokens changed name beyond the prefix (stripped to `--dcfh-code-*`, annotated inline); all others are `--dcfh-<original name>`.
 
 ## Counts
 
 - Tokens found in the reference (selected token sources: `tokens.css`, `code-theme.css` `--ao-code-*`, `styles.css` motion tokens in `@theme inline`): **491**
-- Tokens written to `harness-tokens.css`: **491** (of which 81 have a `.dcf-palette-dark` override)
+- Tokens written to `tokens.css`: **491** (of which 81 have a `.dcf-palette-dark` override)
 - Tokens skipped: **227** `@theme inline` bridge entries (237 in the block, 10 motion entries kept), 39 component-local/third-party variables plus scoped overrides in `styles.css`, the docs-site palette (70) and the browser-extension palette (details below)
 
 ## Token table
@@ -526,11 +526,11 @@ Named palettes in `packages/shared/theme/palettes.ts` (re-exported by `frontend/
 - **Platform-specific overrides** — `:root[data-ao-platform="darwin"]` font family swap (macOS desktop only); `--ao-window-zoom` stays referenced inside `--dcfh-size-titlebar-cluster-left` as an external runtime variable set by the Electron window, not a token.
 - **Other palettes** — docs site (`frontend/src/docs/src/styles/tokens.css`, 70 tokens) and browser extension (`frontend/src/browser-extension/pages/pages.css`); `--tw-prose-*` in `frontend/src/docs/src/styles/prose.css` is Tailwind Typography docs-site configuration.
 
-## Overlaps with `harness-variables.css`
+## Overlaps with `variables.css`
 
 No exact `--dcfh-*` name overlaps exist (0 matches); the files are never merged. Related concepts with different names:
 
-| `harness-tokens.css` | `harness-variables.css` (referenced/declared) | note |
+| `tokens.css` | `variables.css` (referenced/declared) | note |
 | --- | --- | --- |
 | `--dcfh-background` / `--dcfh-color-bg-primary` | `--dcfh-alias-bg-base` / `--dcfh-alias-bg-layer-*` | surface canvas roles, separate naming schemes |
 | `--dcfh-sidebar` | `--dcfh-specific-sidebar-fill` | sidebar surface |
