@@ -16,7 +16,7 @@ export interface IWorkspaceApprovalSelectorTheme {
 export const workspaceApprovalSelectorTheme = {
   root: 'relative inline-flex flex-col',
   trigger:
-    'inline-flex h-10 items-center gap-2 rounded-lg bg-gray-100 px-3 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-200 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
+    'inline-flex h-10 items-center gap-1.5 rounded-lg bg-gray-100 px-2 text-xs font-semibold text-gray-700 outline-none hover:bg-gray-200 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
   label: 'sr-only',
   value: 'max-w-40 truncate whitespace-nowrap',
   panel:
