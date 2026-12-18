@@ -1,0 +1,468 @@
+/**
+ * @module harness-browser/ui/browser-panel.component.spec
+ * @description Unit and accessibility coverage for {@link BrowserPanelComponent}.
+ */
+import { ElementRef, signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import type { Observable } from 'rxjs';
+import type { Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NgxMediaService } from '@decaf-ts/for-angular';
+import { BROWSER_PERMISSIONS } from '../shared/permissions.js';
+import type {
+  BrowserClientCommand,
+  BrowserServerEvent,
+  IBrowserPermStateEvent,
+  IBrowserStateEvent,
+} from '../shared/protocol.js';
+import type { IBrowserFeed, IBrowserFeedHandlers } from './browser-feed.js';
+import { BrowserPanelComponent } from './browser-panel.component.js';
+import { browserPanelTheme } from './theme.js';
+
+let mediaDark: WritableSignal<boolean>;
+
+function mediaProvider(): { provide: unknown; useValue: unknown } {
+  mediaDark = signal(false);
+  return {
+    provide: NgxMediaService,
+    useValue: {
+      isDarkModeSignal: mediaDark,
+      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
+        host.nativeElement.classList.toggle(name, enabled),
+    },
+  };
+}
+
+function createTranslateStub(): {
+  instant: Mock;
+  get: Mock;
+  getCurrentLang: () => string;
+  getFallbackLang: () => string;
+  onLangChange: Observable<{ lang: string }>;
+  onTranslationChange: Observable<unknown>;
+  onDefaultLangChange: Observable<unknown>;
+  onFallbackLangChange: Observable<unknown>;
+} {
+  return {
+    instant: vi.fn((key: string, params?: Record<string, unknown>) => {
+      if (!key) return key;
+      if (!params) return key;
+      const rendered = Object.keys(params)
+        .sort()
+        .map((name) => `${name}=${String(params[name])}`)
+        .join(' ');
+      return rendered ? `${key} ${rendered}` : key;
+    }),
+    get: vi.fn((key: string) => of(key)),
+    getCurrentLang: () => 'en',
+    getFallbackLang: () => 'en',
+    onLangChange: of({ lang: 'en' }),
+    onTranslationChange: of({}),
+    onDefaultLangChange: of({}),
+    onFallbackLangChange: of({}),
+  };
+}
+
+class TestFeed implements IBrowserFeed {
+  handlers: IBrowserFeedHandlers | undefined;
+  commands: BrowserClientCommand[] = [];
+  closed = false;
+
+  open(handlers: IBrowserFeedHandlers): void {
+    this.handlers = handlers;
+    handlers.onOpen();
+  }
+
+  send(command: BrowserClientCommand): void {
+    this.commands.push(command);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+
+  emit(event: BrowserServerEvent): void {
+    this.handlers?.onEvent(event);
+  }
+
+  emitClose(code: number, reason?: string): void {
+    this.handlers?.onClose?.(code, reason);
+  }
+}
+
+function byTestId<T extends HTMLElement = HTMLElement>(fixture: ComponentFixture<BrowserPanelComponent>, id: string): T | null {
+  return (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`);
+}
+
+function buttonInside(root: ParentNode, testId: string): HTMLButtonElement | null {
+  return root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"] button, button[data-testid="${testId}"]`);
+}
+
+function expectSlotRendered(fixture: ComponentFixture<BrowserPanelComponent>, classes: string): void {
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  const rendered = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('*')).find((candidate) =>
+    tokens.every((token) => candidate.classList.contains(token))
+  );
+  expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
+}
+
+function stateEvent(overrides: Partial<IBrowserStateEvent> = {}): IBrowserStateEvent {
+  return {
+    t: 'state',
+    url: 'https://example.test/',
+    title: 'Example',
+    loading: false,
+    canBack: false,
+    canForward: false,
+    ...overrides,
+  };
+}
+
+function permState(overrides: Partial<IBrowserPermStateEvent> = {}): IBrowserPermStateEvent {
+  return {
+    t: 'perm-state',
+    origin: 'https://example.test',
+    shared: true,
+    insecure: false,
+    items: BROWSER_PERMISSIONS.map((row) => ({ id: row.id, setting: 'prompt' as const, supported: true })),
+    ...overrides,
+  };
+}
+
+describe('BrowserPanelComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [mediaProvider(), { provide: TranslateService, useValue: createTranslateStub() }],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    mediaDark?.set(false);
+  });
+
+  function mount(inputs: Record<string, unknown> = {}): { fixture: ComponentFixture<BrowserPanelComponent>; feed: TestFeed } {
+    const feed = new TestFeed();
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.componentRef.setInput('feed', feed);
+    for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return { fixture, feed };
+  }
+
+  it('renders the toolbar, address pill and canvas with accessible names and theme classes', () => {
+    const { fixture } = mount();
+    expectSlotRendered(fixture, browserPanelTheme.root);
+    expectSlotRendered(fixture, browserPanelTheme.toolbar);
+    expectSlotRendered(fixture, browserPanelTheme.stage);
+    const toolbar = byTestId(fixture, 'browser-toolbar');
+    expect(toolbar?.getAttribute('role')).toBe('toolbar');
+    expect(toolbar?.getAttribute('aria-label')).toBe('browser.toolbar');
+    for (const id of ['browser-back', 'browser-forward', 'browser-reload', 'browser-new-tab', 'browser-perm-button', 'browser-free-size', 'browser-inspect', 'browser-more-button']) {
+      const button = buttonInside(fixture.nativeElement as HTMLElement, id);
+      expect(button, id).toBeTruthy();
+      expect(button?.getAttribute('aria-label'), id).toBeTruthy();
+    }
+    const address = byTestId(fixture, 'browser-address');
+    expect(address?.getAttribute('aria-label')).toBe('browser.address');
+    const canvas = byTestId(fixture, 'browser-canvas');
+    expect(canvas?.getAttribute('aria-label')).toBe('browser.start');
+    expect(canvas?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('does not ship fake data as default behaviour', () => {
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-tabs')).toBeNull();
+    expect(byTestId(fixture, 'browser-stage')).toBeTruthy();
+    expect(byTestId(fixture, 'browser-start')?.textContent?.trim()).toBe('browser.start');
+  });
+
+  it('uses the opt-in dev fixture with canned tabs and a static frame', () => {
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.componentRef.setInput('devFixture', true);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('false');
+    expect(byTestId(fixture, 'browser-canvas')?.getAttribute('aria-label')).toBe('https://example.test/');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('browser.tabs');
+  });
+
+  it('sends an open command on connect and follows state and tab events', () => {
+    const { fixture, feed } = mount();
+    expect(feed.commands[0]).toMatchObject({ t: 'open' });
+    feed.emit(stateEvent({ url: 'https://example.test/a', canBack: true }));
+    feed.emit({ t: 'tabs', tabs: [
+      { id: 'tab0', title: 'One', url: 'https://example.test/a', active: true },
+      { id: 'tab1', title: 'Two', url: 'https://example.test/b', active: false },
+    ] });
+    feed.emit({ t: 'agent', busy: true });
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-address')?.getAttribute('value')).toBe('https://example.test/a');
+    expect(byTestId<HTMLInputElement>(fixture, 'browser-address')?.value).toBe('https://example.test/a');
+    expect(byTestId(fixture, 'browser-tabs')).toBeTruthy();
+    expect(byTestId(fixture, 'browser-agent-busy')?.getAttribute('role')).toBe('status');
+    expect(buttonInside(fixture.nativeElement as HTMLElement, 'browser-back')?.disabled).toBe(false);
+    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]');
+    expect(tabs).toHaveLength(2);
+    tabs[1]?.click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'tab-select', id: 'tab1' });
+    const close = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="browser-tab-close"] button')[0] as HTMLButtonElement;
+    close.click();
+    expect(feed.commands).toContainEqual({ t: 'tab-close', id: 'tab0' });
+  });
+
+  it('applies the client URL policy on navigate and reports refusals', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    const input = byTestId<HTMLInputElement>(fixture, 'browser-address')!;
+    input.value = 'javascript:alert(1)';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedScheme');
+    input.value = 'https://example.com/page';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'nav', url: 'https://example.com/page' });
+    expect(byTestId(fixture, 'browser-message')).toBeNull();
+  });
+
+  it('toggles the free-size preview bar and sends resized dimensions', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-viewport')).toBeNull();
+    (buttonInside(fixture.nativeElement as HTMLElement, 'browser-free-size') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-viewport')).toBeTruthy();
+    expect(byTestId(fixture, 'browser-preset')?.getAttribute('aria-label')).toBe('browser.preset');
+    const preset = byTestId<HTMLSelectElement>(fixture, 'browser-preset')!;
+    preset.value = 'phone';
+    preset.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(byTestId<HTMLInputElement>(fixture, 'browser-width')?.value).toBe('390');
+    expect(byTestId<HTMLInputElement>(fixture, 'browser-height')?.value).toBe('844');
+    expect(feed.commands.some((command) => command.t === 'resize' && command.fixed === true && command.w === 390)).toBe(true);
+  });
+
+  it('renders dialog, auth, select and permission ask overlays and answers them', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    feed.emit({ t: 'dialog', kind: 'prompt', message: 'Name?', defaultPrompt: 'x' });
+    fixture.detectChanges();
+    const dialog = byTestId(fixture, 'browser-dialog')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    const dialogInput = dialog.querySelector<HTMLInputElement>('input')!;
+    dialogInput.value = 'hello';
+    dialogInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    dialog.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'dialog-answer', accept: true, text: 'hello' });
+    expect(byTestId(fixture, 'browser-dialog')).toBeNull();
+
+    feed.emit({ t: 'auth', origin: 'https://example.test', realm: 'Realm' });
+    fixture.detectChanges();
+    const auth = byTestId(fixture, 'browser-auth')!;
+    const inputs = auth.querySelectorAll<HTMLInputElement>('input');
+    inputs[0]!.value = 'user';
+    inputs[0]!.dispatchEvent(new Event('input'));
+    inputs[1]!.value = 'pass';
+    inputs[1]!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    auth.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'auth-answer', username: 'user', password: 'pass' });
+
+    feed.emit({
+      t: 'select',
+      selected: 'b',
+      rect: { x: 0, y: 0, width: 40, height: 20 },
+      options: [
+        { label: 'A', value: 'a', disabled: false },
+        { label: 'B', value: 'b', disabled: false },
+      ],
+    });
+    fixture.detectChanges();
+    const list = byTestId(fixture, 'browser-select-list')!;
+    expect(list.getAttribute('role')).toBe('listbox');
+    const option = list.querySelectorAll<HTMLButtonElement>('[role="option"]')[0]!;
+    option.click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'select-answer', value: 'a' });
+    expect(byTestId(fixture, 'browser-select-list')).toBeNull();
+
+    feed.emit({ t: 'perm-ask', id: 4, origin: 'https://example.test', permission: 'location' });
+    fixture.detectChanges();
+    const ask = byTestId(fixture, 'browser-perm-ask')!;
+    expect(ask.getAttribute('role')).toBe('alertdialog');
+    expect(ask.getAttribute('aria-label')).toContain('browser.perm.askWants');
+    const allow = Array.from(ask.querySelectorAll('button')).find((button) => button.textContent?.includes('browser.perm.allow'))!;
+    allow.click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'perm-answer', id: 4, allow: true });
+  });
+
+  it('opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    feed.emit(permState());
+    fixture.detectChanges();
+    const permButton = buttonInside(fixture.nativeElement as HTMLElement, 'browser-perm-button')!;
+    permButton.click();
+    fixture.detectChanges();
+    const menu = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu).toBeTruthy();
+    expect(menu.getAttribute('aria-label')).toBe('browser.sitePermissions');
+    (menu.querySelector('[role="menuitem"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'perm-list' });
+    const modal = byTestId(fixture, 'browser-perm-modal')!;
+    expect(modal.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
+    expect(modal.querySelectorAll('[data-testid="browser-perm-row"]')).toHaveLength(13);
+    const firstSelect = modal.querySelector<HTMLSelectElement>('select')!;
+    expect(firstSelect.getAttribute('aria-label')).toBe('browser.perm.rows.cameraMicrophone');
+    firstSelect.value = 'granted';
+    firstSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'perm-set', id: 'camera-microphone', setting: 'granted' });
+    const success = permState({
+      origin: 'https://example.test',
+      items: BROWSER_PERMISSIONS.map((row) => ({
+        id: row.id,
+        setting: row.id === 'camera-microphone' ? ('granted' as const) : ('prompt' as const),
+        supported: true,
+      })),
+    });
+    feed.emit(success);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-perm-fail')).toBeNull();
+    (modal.querySelector('[data-testid="browser-perm-reset"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'perm-reset' });
+    const root = byTestId(fixture, 'browser-panel')!;
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-perm-modal')).toBeNull();
+    expect(document.activeElement).toBe(permButton);
+  });
+
+  it('annotates duplicate rows and disables rows on an insecure origin', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    feed.emit(permState({ insecure: true }));
+    fixture.detectChanges();
+    (buttonInside(fixture.nativeElement as HTMLElement, 'browser-perm-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (byTestId(fixture, 'browser-perm-menu-item') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const modal = byTestId(fixture, 'browser-perm-modal')!;
+    expect(modal.textContent).toContain('browser.perm.insecureNote');
+    for (const select of Array.from(modal.querySelectorAll<HTMLSelectElement>('select'))) {
+      expect(select.disabled).toBe(true);
+    }
+    const described = modal.querySelectorAll('[aria-describedby]');
+    expect(described.length).toBe(0);
+    const ids = new Set(Array.from(modal.querySelectorAll('[id]')).map((element) => element.id));
+    for (const id of ['browser-perm-desc-midi-sysex', 'browser-perm-desc-top-level-storage-access']) {
+      expect(ids.has(id)).toBe(true);
+    }
+  });
+
+  it('sends canvas pointer, key, paste and composition input commands', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    const canvas = byTestId(fixture, 'browser-canvas') as HTMLCanvasElement;
+    const pointerDown = new MouseEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: 5, clientY: 5 });
+    canvas.dispatchEvent(pointerDown);
+    canvas.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+    expect(feed.commands.filter((command) => command.t === 'mouse').map((command) => (command as { k: string }).k)).toEqual(['down', 'move', 'up']);
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', bubbles: true }));
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', code: 'KeyA', bubbles: true }));
+    expect(feed.commands.filter((command) => command.t === 'key').map((command) => (command as { k: string }).k)).toEqual(['down', 'up']);
+
+    const paste = new Event('paste', { bubbles: true }) as ClipboardEvent;
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => 'pasted' } });
+    canvas.dispatchEvent(paste);
+    expect(feed.commands).toContainEqual({ t: 'text', text: 'pasted' });
+
+    canvas.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    canvas.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'café' }));
+    expect(feed.commands).toContainEqual({ t: 'text', text: 'café' });
+  });
+
+  it('shows blocked notices and retries a lost connection with backoff', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, feed } = mount();
+      feed.emitClose(1006);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'browser-reconnecting')).toBeTruthy();
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      feed.emitClose(1006);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      feed.emitClose(4404);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('browser.screencastClosed');
+      feed.emitClose(4503, 'missing chrome');
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('missing chrome');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reacts to the dark palette media signal and toggles inspection', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    mediaDark.set(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).classList.contains('dcf-palette-dark')).toBe(true);
+    mediaDark.set(false);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).classList.contains('dcf-palette-dark')).toBe(false);
+    const inspect = buttonInside(fixture.nativeElement as HTMLElement, 'browser-inspect')!;
+    inspect.click();
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'inspect', on: true });
+  });
+
+  it('avoids focusable aria-hidden nodes and dangling associations', () => {
+    const { fixture, feed } = mount();
+    feed.emit(stateEvent());
+    feed.emit(permState());
+    fixture.detectChanges();
+    (buttonInside(fixture.nativeElement as HTMLElement, 'browser-perm-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (byTestId(fixture, 'browser-perm-menu-item') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const focusableHidden = Array.from(host.querySelectorAll('[tabindex="0"][aria-hidden="true"], [aria-hidden="true"] button'));
+    expect(focusableHidden).toHaveLength(0);
+    const ids = new Set(Array.from(host.querySelectorAll('[id]')).map((element) => element.id));
+    for (const element of Array.from(host.querySelectorAll('[aria-describedby]'))) {
+      const target = element.getAttribute('aria-describedby');
+      if (target) expect(ids.has(target.split(' ')[0]!), target).toBe(true);
+    }
+  });
+});

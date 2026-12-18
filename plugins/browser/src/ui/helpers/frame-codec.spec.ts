@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createFrameDrawer, decodeBase64, decodeFrameEvent, encodeBase64, parseBinaryFrame } from './frame-codec';
 
 describe('frame codec', () => {
@@ -36,25 +36,22 @@ describe('frame codec', () => {
   });
 
   it('draws only the newest decoded frame and closes older bitmaps', async () => {
-    const resolvers: Array<(value: { id: number; close: ReturnType<typeof vi.fn> }) => void> = [];
-    const decode = (): Promise<{ id: number; close: ReturnType<typeof vi.fn> }> =>
+    const resolvers: Array<(value: { id: number; close: () => void }) => void> = [];
+    const decode = (): Promise<{ id: number; close: () => void }> =>
       new Promise((resolve) => {
-        const id = resolvers.length + 1;
         resolvers.push((value) => resolve(value));
       });
     const drawn: number[] = [];
+    const closed: number[] = [];
     const drawer = createFrameDrawer(decode, (bitmap) => drawn.push(bitmap.id));
     const first = drawer(new Uint8Array([1]));
     const second = drawer(new Uint8Array([2]));
-    const closeSecond = vi.fn();
-    const closeFirst = vi.fn();
-    resolvers[1]({ id: 2, close: closeSecond });
+    resolvers[1]({ id: 2, close: () => closed.push(2) });
     await second;
-    resolvers[0]({ id: 1, close: closeFirst });
+    resolvers[0]({ id: 1, close: () => closed.push(1) });
     await first;
     expect(drawn).toEqual([2]);
-    expect(closeFirst).toHaveBeenCalled();
-    expect(closeSecond).toHaveBeenCalled();
+    expect(closed).toEqual([2, 1]);
   });
 
   it('skips corrupt frames', async () => {
