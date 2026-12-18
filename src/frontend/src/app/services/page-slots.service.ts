@@ -1,7 +1,7 @@
 /**
  * @module app/services/page-slots
  * @description Generic page-to-shell slot glue.
- * @summary When a routed page model enters, reads its `@slot()` / `@slotComponent()` metadata and
+ * @summary When a routed page model enters, reads its `@uislot()` declarations and
  * registers each bound component into the matching shell slot of the root shell (`SlotRegistry`),
  * or publishes the `left` part through {@link MenuService}. Disposes every registration when the
  * page leaves (`NavigationStart`) or the service is destroyed. No plugin or page names are known
@@ -12,13 +12,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
-import { NgxMenuService, NgxRenderingEngine } from '@decaf-ts/for-angular';
-import { Metadata } from '@decaf-ts/decoration';
-import { UIKeys, getUIAttributeKey } from '@decaf-ts/ui-decorators';
+import { NgxMenuService } from '@decaf-ts/for-angular';
 import { SLOT_REGISTRY } from '@harness/slots';
 import type { SlotRegistration } from '@harness/slots';
 import { filter } from 'rxjs';
-import { getModelSlotComponents, getModelSlotContributions, getModelSlots } from '../slots/slot.decorator';
+import { getModelUiSlots } from '../slots/slot.decorator';
 import { MenuService } from './menu.service';
 
 /** Shell region slot key for a page model slot property, or `null` when the page owns it. */
@@ -100,52 +98,25 @@ export class PageSlotsService {
     const name = this.activeModelName();
     const model = name ? (Model.get(name) as object | undefined) : undefined;
     if (!model) return;
-    const slots = getModelSlots(model);
-    const explicit = getModelSlotComponents(model);
-    for (const [property, slot] of Object.entries(slots)) {
-      // `@slotComponent` wins; otherwise the component comes from the property's `@uielement` tag,
-      // resolved through the `@Dynamic()` registry (experiment: Workspace page).
-      const component = explicit[property] ?? this.componentOfUiElement(model, property);
-      if (!slot || typeof component !== 'function') continue;
-      if (slot === 'left') {
-        this.publishLeftComponent(component);
+    for (const entry of getModelUiSlots(model)) {
+      if (typeof entry.component !== 'function') continue;
+      if (entry.slot === 'left') {
+        this.publishLeftComponent(entry.component);
         continue;
       }
-      const region = SHELL_REGION_OF_SLOT[slot];
+      const region = SHELL_REGION_OF_SLOT[entry.slot];
       if (!region) continue;
-      const key = `shell.${region}`;
-      const dispose = this.registry.register({
-        name: key,
-        component,
-        // The right sidebar is a `list` slot; page parts need a stable unique entry id.
-        id: `page.${region}.${(component as { name?: string }).name ?? 'part'}`,
-        registrant: 'page-slots',
-      });
-      this.disposers.push(dispose);
-    }
-    for (const contribution of getModelSlotContributions(model)) {
-      const region = SHELL_REGION_OF_SLOT[contribution.slot];
-      if (!region || typeof contribution.component !== 'function') continue;
       const dispose = this.registry.register({
         name: `shell.${region}`,
-        component: contribution.component as SlotRegistration['component'],
-        id: contribution.id,
-        ...(contribution.order !== undefined ? { order: contribution.order } : {}),
-        ...(contribution.label !== undefined ? { label: contribution.label } : {}),
-        ...(contribution.registrant !== undefined ? { registrant: contribution.registrant } : {}),
+        component: entry.component as SlotRegistration['component'],
+        // The right region is a `list` slot; entries need a stable unique id.
+        id: entry.id ?? `page.${region}.${(entry.component as { name?: string }).name ?? 'part'}`,
+        registrant: entry.registrant ?? 'page-slots',
+        ...(entry.order !== undefined ? { order: entry.order } : {}),
+        ...(entry.label !== undefined ? { label: entry.label } : {}),
+        ...(entry.props ? { data: entry.props } : {}),
       });
       this.disposers.push(dispose);
-    }
-  }
-
-  /** Resolves the component registered (`@Dynamic()`) under the `@uielement` tag of a model property. */
-  private componentOfUiElement(model: object, property: string): unknown {
-    try {
-      const element = Metadata.get(model as never, getUIAttributeKey(property, UIKeys.ELEMENT)) as { tag?: string } | undefined;
-      const tag = element?.tag;
-      return tag ? NgxRenderingEngine.components(tag).constructor : undefined;
-    } catch {
-      return undefined;
     }
   }
 
