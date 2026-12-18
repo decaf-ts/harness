@@ -26,12 +26,13 @@
       <ul [class]="theme.options" role="list">
         @for (option of decision.options; track option.label) {
           <li>
-            <button
+            <ngx-decaf-button
               type="button"
-              [class]="optionClass(decision, option)"
+              [unstyled]="true"
+              [className]="optionClass(decision, option)"
               [disabled]="decision.status !== 'pending'"
               [attr.data-testid]="'chat-decision-option-' + decision.id + '-' + $index"
-              (click)="choose.emit({ id: decision.id, option: option.label })"
+              (clickEvent)="choose.emit({ id: decision.id, option: option.label })"
             >
               <span
                 [class]="optionIndexClass(decision, option)"
@@ -56,21 +57,22 @@
                   <span [class]="theme.estimate">{{ option.estimate }}</span>
                 }
               </span>
-            </button>
+            </ngx-decaf-button>
           </li>
         }
       </ul>
 
       @if (decision.status === 'pending') {
         <div [class]="theme.actions">
-          <button
+          <ngx-decaf-button
             type="button"
-            [class]="theme.button"
+            [unstyled]="true"
+            [className]="theme.button"
             [attr.data-testid]="'chat-decision-discuss-' + decision.id"
-            (click)="discuss.emit(decision.id)"
+            (clickEvent)="discuss.emit(decision.id)"
           >
             {{ 'harness.chat.decisions.discuss' | translate }}
-          </button>
+          </ngx-decaf-button>
         </div>
       } @else if (decision.chosen) {
         <p [class]="theme.chosen" [attr.data-testid]="'chat-decision-chosen-' + decision.id">
@@ -82,7 +84,7 @@
       }
     </article>
   } @empty {
-    <p [class]="theme.empty" role="status" data-testid="chat-decisions-empty">
+    <p [class]="theme.empty" role="status" aria-live="polite" data-testid="chat-decisions-empty">
       {{ 'harness.chat.decisions.empty' | translate }}
     </p>
   }

@@ -18,7 +18,13 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { HarnessBreadcrumbItem } from '../../types';
 import type { IHarnessBreadcrumbTheme } from './theme';
@@ -48,6 +54,7 @@ import { harnessBreadcrumbTheme } from './theme';
   selector: 'ngx-decaf-harness-breadcrumb',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DcfButtonComponent],
   templateUrl: './harness-breadcrumb.component.html',
   styleUrl: './harness-breadcrumb.component.scss',
 })

@@ -26,6 +26,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -57,7 +58,7 @@ import { harnessWorkspaceFilesTabTheme } from './theme';
   selector: 'ngx-decaf-harness-workspace-files-tab',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfTranslatePipe, HarnessFilePreviewComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, HarnessFilePreviewComponent],
   templateUrl: './harness-workspace-files-tab.component.html',
   styleUrl: './harness-workspace-files-tab.component.scss',
 })

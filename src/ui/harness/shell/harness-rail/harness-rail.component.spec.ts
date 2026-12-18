@@ -50,8 +50,14 @@ function byTestId(fixture: ComponentFixture<HarnessRailComponent>, testId: strin
   return root(fixture).querySelector(`[data-testid="${testId}"]`);
 }
 
+function buttonHosts(fixture: ComponentFixture<HarnessRailComponent>): HTMLElement[] {
+  return Array.from(root(fixture).querySelectorAll('[data-testid="harness-rail-button"]')) as HTMLElement[];
+}
+
 function buttons(fixture: ComponentFixture<HarnessRailComponent>): HTMLButtonElement[] {
-  return Array.from(root(fixture).querySelectorAll('[data-testid="harness-rail-button"]')) as HTMLButtonElement[];
+  return Array.from(
+    root(fixture).querySelectorAll('[data-testid="harness-rail-button"] button')
+  ) as HTMLButtonElement[];
 }
 
 function expectSlotRendered(fixture: ComponentFixture<HarnessRailComponent>, classes: string): void {
@@ -113,13 +119,14 @@ describe('HarnessRailComponent', () => {
   it('marks the active item with aria-current=page and the active theme slot', () => {
     const fixture = mount({ items: ITEMS });
     const rendered = buttons(fixture);
+    const hosts = buttonHosts(fixture);
 
-    expect(rendered[1].getAttribute('aria-current')).toBe('page');
+    expect(hosts[1].getAttribute('aria-current')).toBe('page');
     expectClasses(rendered[1], harnessRailTheme.buttonActive);
     expectClasses(rendered[0], harnessRailTheme.button);
     expectClasses(rendered[2], harnessRailTheme.button);
-    expect(rendered[0].hasAttribute('aria-current')).toBe(false);
-    expect(rendered[2].hasAttribute('aria-current')).toBe(false);
+    expect(hosts[0].hasAttribute('aria-current')).toBe(false);
+    expect(hosts[2].hasAttribute('aria-current')).toBe(false);
   });
 
   it('emits itemActivated with the clicked item', () => {

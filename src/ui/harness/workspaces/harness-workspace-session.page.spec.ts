@@ -280,7 +280,7 @@ describe('HarnessWorkspaceSessionPage', () => {
     );
     expect(
       normalizeText(
-        harnessRoot(fixture).querySelector(".harness-workspace-session__panel [role='status']")?.textContent
+        harnessRoot(fixture).querySelector("[data-testid='workspace-session-panel'] [role='status']")?.textContent
       )
     ).toBe('harness.workspaces.session.changedFilesEmpty');
 
@@ -288,7 +288,7 @@ describe('HarnessWorkspaceSessionPage', () => {
     fixture.detectChanges();
     expect(
       normalizeText(
-        harnessRoot(fixture).querySelector(".harness-workspace-session__panel [role='status']")?.textContent
+        harnessRoot(fixture).querySelector("[data-testid='workspace-session-panel'] [role='status']")?.textContent
       )
     ).toBe('harness.workspaces.session.checksEmpty');
 
@@ -296,7 +296,7 @@ describe('HarnessWorkspaceSessionPage', () => {
     fixture.detectChanges();
     expect(
       normalizeText(
-        harnessRoot(fixture).querySelector(".harness-workspace-session__panel [role='status']")?.textContent
+        harnessRoot(fixture).querySelector("[data-testid='workspace-session-panel'] [role='status']")?.textContent
       )
     ).toBe('harness.workspaces.session.costEmpty');
     expect(byTestId(fixture, 'workspace-session-cost')).toBeNull();

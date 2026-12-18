@@ -40,7 +40,7 @@ media service's dark palette.
 - An item with `current: true` or the last item in the trail renders as a non-interactive
   `<span aria-current="page">` with the `current` slot, never as a link or button.
 - A navigable item with `href` renders as an `<a>`; a navigable item without `href` renders as
-  a native `<button type="button">`. Both share the `link` slot and call `select`.
+  an `ngx-decaf-button` (`[unstyled]`, `(clickEvent)`). Both share the `link` slot and call `select`.
 - `select(event, item)` prevents the default action and emits `navigate` with the item.
 - An `aria-hidden="true"` separator `/` renders between entries and never after the last one.
 
@@ -53,7 +53,7 @@ Static testids only; no dynamic testid or project-authored id:
   span), `breadcrumb-separator` (between entries).
 
 ARIA wiring stays: `[attr.aria-label]` on the nav, `aria-current="page"` on the current span,
-`aria-hidden` on the separators and `type="button"` on the button branch.
+`aria-hidden` on the separators and the library button's default `type="button"`.
 
 ## English defaults and translation
 
@@ -63,9 +63,9 @@ needs another language binds `label` itself.
 
 ## Gotchas
 
-- **Hook classes are the `dcf-` contract**: `dcf-harness-breadcrumb` and its `__*` slots live
-  in `theme.ts`; the old flat classes and flat file path are gone. Import the class from the
-  entry (`@decaf-ts/for-angular/harness-ui`) or
+- **Root hook**: `dcf-harness-breadcrumb` is the stable non-BEM root selector in `theme.ts`;
+  every other slot is Tailwind utilities. Import the class from the entry
+  (`@decaf-ts/for-angular/harness-ui`) or
   `harness-ui/shell/harness-breadcrumb/harness-breadcrumb.component`.
 - **The `link` slot serves both branches**: it is borderless, transparent and inherits the
   font, and it carries the `focus-visible` outline and hover pair; do not split it per element.

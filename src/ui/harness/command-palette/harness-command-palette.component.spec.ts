@@ -53,8 +53,12 @@ function byTestId<T extends HTMLElement = HTMLElement>(
   return root(fixture).querySelector(`[data-testid="${testId}"]`);
 }
 
+function searchInputHost(fixture: ComponentFixture<HarnessCommandPaletteComponent>): HTMLElement {
+  return byTestId(fixture, 'command-palette-input') as HTMLElement;
+}
+
 function searchInput(fixture: ComponentFixture<HarnessCommandPaletteComponent>): HTMLInputElement {
-  return byTestId<HTMLInputElement>(fixture, 'command-palette-input') as HTMLInputElement;
+  return searchInputHost(fixture).querySelector('input') as HTMLInputElement;
 }
 
 function options(fixture: ComponentFixture<HarnessCommandPaletteComponent>): HTMLElement[] {
@@ -158,24 +162,24 @@ describe('HarnessCommandPaletteComponent', () => {
     const input = searchInput(fixture);
     const optionId = (index: number) => fixture.componentInstance.optionId(index);
 
-    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(0));
+    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(0));
     expectClasses(options(fixture)[0], harnessCommandPaletteTheme.optionActive);
     expectClasses(options(fixture)[1], harnessCommandPaletteTheme.option);
-    expect(options(fixture)[1].classList.contains('dcf-harness-command-palette__option--active')).toBe(false);
+    expect(options(fixture)[1].classList.contains('bg-primary-50')).toBe(false);
 
     press(input, 'ArrowDown');
     fixture.detectChanges();
-    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(1));
+    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(1));
     expectClasses(options(fixture)[1], harnessCommandPaletteTheme.optionActive);
     expectClasses(options(fixture)[0], harnessCommandPaletteTheme.option);
 
     press(input, 'ArrowUp');
     fixture.detectChanges();
-    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(0));
+    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(0));
 
     press(input, 'ArrowUp');
     fixture.detectChanges();
-    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(COMMANDS.length - 1));
+    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(COMMANDS.length - 1));
   });
 
   it('emits commandSelected for the active command on Enter and closes', async () => {
@@ -300,7 +304,7 @@ describe('HarnessCommandPaletteComponent', () => {
 
     expect(options(fixture)).toHaveLength(0);
     expect(byTestId(fixture, 'command-palette-empty')?.textContent?.trim()).toBe('Nothing here');
-    expect(searchInput(fixture).getAttribute('aria-activedescendant')).toBeNull();
+    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBeNull();
   });
 
   describe('theme contract', () => {
@@ -335,7 +339,7 @@ describe('HarnessCommandPaletteComponent', () => {
       expect(component.listId()).toBe(`${component.uid()}-list`);
       expect(component.optionId(2)).toBe(`${component.uid()}-option-2`);
       expect(component.listId()).not.toBe(other.componentInstance.listId());
-      expect(searchInput(fixture).getAttribute('aria-controls')).toBe(component.listId());
+      expect(searchInputHost(fixture).getAttribute('aria-controls')).toBe(component.listId());
       expect(byTestId(fixture, 'command-palette-list')?.id).toBe(component.listId());
     });
 

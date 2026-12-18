@@ -13,22 +13,29 @@
     data-testid="command-palette"
   >
     <div [class]="theme.search">
-      <input
+      <ngx-decaf-label
+        [for]="searchInputId"
+        [label]="placeholder()"
+        className="sr-only"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
         #searchInput
-        [class]="theme.input"
+        [for]="searchInputId"
+        [className]="theme.input"
         data-testid="command-palette-input"
         type="text"
-        role="combobox"
+        name="command-palette-search"
         autocomplete="off"
-        spellcheck="false"
+        [spellcheck]="false"
+        role="combobox"
         aria-autocomplete="list"
         aria-expanded="true"
         [attr.aria-controls]="listId()"
         [attr.aria-activedescendant]="activeDescendant()"
         [attr.aria-label]="placeholder()"
-        [attr.placeholder]="placeholder()"
+        [placeholder]="placeholder()"
         [value]="query()"
-        (input)="onQuery($event)"
+        (inputEvent)="onQuery($event.value)"
         (keydown)="onInputKeydown($event)"
       />
     </div>

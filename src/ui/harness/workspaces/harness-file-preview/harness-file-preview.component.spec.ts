@@ -174,15 +174,15 @@ describe('HarnessFilePreviewComponent', () => {
 
       expect(root.querySelector('h1')?.textContent).toBe('Heading');
       expect(root.querySelector('strong')?.textContent).toBe('bold');
-      expect(root.querySelector('.harness-file-preview__surface')?.getAttribute('data-preview-kind')).toBe('markdown');
+      expect(root.querySelector('[data-testid="harness-file-preview-surface"]')?.getAttribute('data-preview-kind')).toBe('markdown');
     });
 
     it('renders code and text kinds in a preformatted block', () => {
       const code = render({ kind: 'code', path: 'src/app.ts', text: 'const x = 1;' });
       const text = render({ kind: 'text', path: 'notes.txt', text: 'plain note' });
 
-      expect(harnessRoot(code).querySelector('pre.harness-file-preview__pre')?.textContent).toBe('const x = 1;');
-      expect(harnessRoot(text).querySelector('pre.harness-file-preview__pre')?.textContent).toBe('plain note');
+      expect(harnessRoot(code).querySelector('pre[data-testid="harness-file-preview-pre"]')?.textContent).toBe('const x = 1;');
+      expect(harnessRoot(text).querySelector('pre[data-testid="harness-file-preview-pre"]')?.textContent).toBe('plain note');
     });
 
     it('renders image previews from the authenticated blob URL and the spinner while loading', () => {
@@ -204,7 +204,7 @@ describe('HarnessFilePreviewComponent', () => {
       expect(spinner).not.toBeNull();
       expect(status).not.toBeNull();
       expect(status?.textContent).toContain('harness.workspaces.fileLoading');
-      expect(root.querySelector('.harness-file-preview__empty')?.textContent).toContain(
+      expect(root.querySelector('[data-testid="harness-file-preview-empty"]')?.textContent).toContain(
         'harness.workspaces.fileLoading'
       );
       expect(root.querySelector('img')).toBeNull();
@@ -277,23 +277,23 @@ describe('HarnessFilePreviewComponent', () => {
       expect(component.elementClass()).toContain('harness-file-preview');
       expect(component.elementClass()).toContain('caller-class');
       expect(component.uid()).toMatch(/^dcf-harness-file-preview-/);
-      expect(harnessRoot(fixture).querySelector('.harness-file-preview')?.classList.contains('caller-class')).toBe(
+      expect(harnessRoot(fixture).querySelector('[data-testid="harness-file-preview"]')?.classList.contains('caller-class')).toBe(
         true
       );
     });
 
-    it('keeps every consumer hook class on the rendered elements', () => {
+    it('keeps every consumer data-testid hook on the rendered elements', () => {
       const text = harnessRoot(render({ kind: 'text', text: 'plain note' }));
       const markdown = harnessRoot(render({ kind: 'markdown', text: '# title' }));
       const image = harnessRoot(render({ kind: 'image', path: 'a.png', imageUrl: 'blob:http://127.0.0.1/a' }));
       const loading = harnessRoot(render({ kind: 'image', path: 'a.png', imageUrl: null }));
 
-      expect(text.querySelector('.harness-file-preview')).not.toBeNull();
-      expect(text.querySelector('.harness-file-preview__surface')).not.toBeNull();
-      expect(text.querySelector('.harness-file-preview__pre')).not.toBeNull();
-      expect(markdown.querySelector('.harness-file-preview__markdown')).not.toBeNull();
-      expect(image.querySelector('.harness-file-preview__image')).not.toBeNull();
-      expect(loading.querySelector('.harness-file-preview__empty')).not.toBeNull();
+      expect(text.querySelector('[data-testid="harness-file-preview"]')).not.toBeNull();
+      expect(text.querySelector('[data-testid="harness-file-preview-surface"]')).not.toBeNull();
+      expect(text.querySelector('[data-testid="harness-file-preview-pre"]')).not.toBeNull();
+      expect(markdown.querySelector('[data-testid="harness-file-preview-markdown"]')).not.toBeNull();
+      expect(image.querySelector('[data-testid="harness-file-preview-image"]')).not.toBeNull();
+      expect(loading.querySelector('[data-testid="harness-file-preview-empty"]')).not.toBeNull();
     });
 
     it('follows the media service dark palette and honours enableDarkMode', () => {

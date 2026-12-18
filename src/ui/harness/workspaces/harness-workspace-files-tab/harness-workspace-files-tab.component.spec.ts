@@ -87,7 +87,7 @@ describe('HarnessWorkspaceFilesTab', () => {
 
   function entries(fixture: ComponentFixture<HarnessWorkspaceFilesTab>): HTMLButtonElement[] {
     return Array.from(
-      harnessRoot(fixture).querySelectorAll('[data-testid="workspace-files-entry"]')
+      harnessRoot(fixture).querySelectorAll('[data-testid="workspace-files-entry"] button')
     ) as HTMLButtonElement[];
   }
 
@@ -188,7 +188,7 @@ describe('HarnessWorkspaceFilesTab', () => {
     expect(normalizeText(byTestId(fixture, 'workspace-files-path')?.textContent)).toBe('src');
     expect(normalizeText(entries(fixture)[0].textContent)).toContain('app.ts');
 
-    const up = byTestId<HTMLButtonElement>(fixture, 'workspace-files-up');
+    const up = byTestId(fixture, 'workspace-files-up')?.querySelector('button') as HTMLButtonElement | null;
     expect(up).not.toBeNull();
     expect(up?.getAttribute('aria-label')).toBe('harness.workspaces.goUp');
     up!.click();

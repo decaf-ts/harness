@@ -20,7 +20,14 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, DcfTranslatePipe, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IHarnessDecisionsTheme } from './theme';
 import { harnessDecisionsTheme } from './theme';
@@ -70,7 +77,7 @@ export interface HarnessDecision {
   selector: 'ngx-decaf-harness-decisions',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfTranslatePipe],
   templateUrl: './harness-decisions.component.html',
   styleUrl: './harness-decisions.component.scss',
 })

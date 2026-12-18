@@ -18,14 +18,15 @@
               item.label
             }}</a>
           } @else {
-            <button
+            <ngx-decaf-button
               type="button"
-              [class]="theme.link"
+              [unstyled]="true"
+              [className]="theme.link"
               data-testid="breadcrumb-link"
-              (click)="select($event, item)"
+              (clickEvent)="select($event, item)"
             >
               {{ item.label }}
-            </button>
+            </ngx-decaf-button>
           }
         } @else {
           <span

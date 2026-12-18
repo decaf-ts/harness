@@ -18,7 +18,13 @@ import {
   untracked,
 } from '@angular/core';
 import { AgentTranslateFallbackPipe } from '../../../agent';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { SessionActivityItem, SessionActivityItemStatus } from '@decaf-ts/ui-decorators/plugin';
 import type { IHarnessSessionActivitiesTheme } from './theme';
@@ -51,7 +57,7 @@ import {
   selector: 'ngx-decaf-harness-session-activities',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentTranslateFallbackPipe],
+  imports: [AgentTranslateFallbackPipe, DcfButtonComponent],
   templateUrl: './harness-session-activities.component.html',
   styleUrl: './harness-session-activities.component.scss',
 })

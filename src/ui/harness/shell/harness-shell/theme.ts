@@ -68,29 +68,30 @@ export interface IHarnessShellTheme {
 /**
  * @description Theme of the harness application shell.
  * @summary `as const satisfies` keeps the class strings literal while the compiler enforces
- * that every slot of {@link IHarnessShellTheme} is covered.
+ * that every slot of {@link IHarnessShellTheme} is covered. The root keeps the stable
+ * non-BEM `dcf-harness-shell` selector; state and variants are complete class strings.
  * @const harnessShellTheme
  * @type {IHarnessShellTheme}
  * @memberOf module:harness-ui/shell/harness-shell/theme
  */
 export const harnessShellTheme = {
-  root: 'dcf-harness-shell grid h-dvh max-h-dvh bg-gray-50 text-gray-900 [grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,264px)_minmax(0,1fr)_var(--dcf-harness-shell-inspector-width,336px)] [grid-template-rows:var(--dcf-harness-shell-topbar-height,52px)_minmax(0,1fr)_auto] max-[1281px]:[grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,minmax(220px,248px))_minmax(0,1fr)] max-[1025px]:[--dcf-harness-shell-rail-width:56px] max-[769px]:[grid-template-columns:minmax(0,1fr)] dark:bg-gray-950 dark:text-white',
-  sidebarTrackHidden: 'dcf-harness-shell--sidebar-track-hidden [--dcf-harness-shell-sidebar-width:0px]',
-  inspectorTrackHidden: 'dcf-harness-shell--inspector-track-hidden [--dcf-harness-shell-inspector-width:0px]',
-  rail: 'dcf-harness-shell__rail flex min-h-0 min-w-0 overflow-hidden [grid-column:1] [grid-row:1/4] max-[769px]:[grid-row:3] max-[769px]:border-t max-[769px]:border-gray-200 dark:max-[769px]:border-gray-700',
+  root:'dcf-harness-shell grid h-dvh max-h-dvh bg-gray-50 text-gray-900 [grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,264px)_minmax(0,1fr)_var(--dcf-harness-shell-inspector-width,336px)] [grid-template-rows:var(--dcf-harness-shell-topbar-height,52px)_minmax(0,1fr)_auto] max-[1281px]:[grid-template-columns:var(--dcf-harness-shell-rail-width,64px)_var(--dcf-harness-shell-sidebar-width,minmax(220px,248px))_minmax(0,1fr)] max-[1025px]:[--dcf-harness-shell-rail-width:56px] max-[769px]:[grid-template-columns:minmax(0,1fr)] dark:bg-gray-950 dark:text-white',
+  sidebarTrackHidden:'[--dcf-harness-shell-sidebar-width:0px]',
+  inspectorTrackHidden:'[--dcf-harness-shell-inspector-width:0px]',
+  rail:'flex min-h-0 min-w-0 overflow-hidden [grid-column:1] [grid-row:1/4] max-[769px]:[grid-row:3] max-[769px]:border-t max-[769px]:border-gray-200 dark:max-[769px]:border-gray-700',
   topbar:
-    'dcf-harness-shell__topbar flex min-w-0 items-center gap-2 border-b border-gray-200 bg-white px-3 [grid-column:2/5] [grid-row:1] max-[1281px]:[grid-column:2/4] max-[769px]:[grid-column:1] dark:border-gray-700 dark:bg-white/[0.03]',
+   'flex min-w-0 items-center gap-2 border-b border-gray-200 bg-white px-3 [grid-column:2/5] [grid-row:1] max-[1281px]:[grid-column:2/4] max-[769px]:[grid-column:1] dark:border-gray-700 dark:bg-white/[0.03]',
   sidebar:
-    'dcf-harness-shell__sidebar min-h-0 min-w-0 overflow-y-auto border-r border-gray-200 bg-white [grid-column:2] [grid-row:2] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
-  main: 'dcf-harness-shell__main min-h-0 min-w-0 overflow-auto [grid-column:3] [grid-row:2] max-[769px]:[grid-column:1]',
+   'min-h-0 min-w-0 overflow-y-auto border-r border-gray-200 bg-white [grid-column:2] [grid-row:2] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
+  main:'min-h-0 min-w-0 overflow-auto [grid-column:3] [grid-row:2] max-[769px]:[grid-column:1]',
   inspector:
-    'dcf-harness-shell__inspector min-h-0 min-w-0 overflow-y-auto border-l border-gray-200 bg-white [grid-column:4] [grid-row:2] max-[1281px]:fixed max-[1281px]:inset-y-0 max-[1281px]:end-0 max-[1281px]:z-[1000] max-[1281px]:w-[min(var(--dcf-harness-shell-inspector-width,336px),92vw)] max-[1281px]:shadow-2xl max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
+   'min-h-0 min-w-0 overflow-y-auto border-l border-gray-200 bg-white [grid-column:4] [grid-row:2] max-[1281px]:fixed max-[1281px]:inset-y-0 max-[1281px]:end-0 max-[1281px]:z-[1000] max-[1281px]:w-[min(var(--dcf-harness-shell-inspector-width,336px),92vw)] max-[1281px]:shadow-2xl max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
   inspectorDrawer:
-    'dcf-harness-shell__inspector dcf-harness-shell__inspector--drawer min-h-0 min-w-0 overflow-y-auto border-l border-gray-200 bg-white [grid-column:4] [grid-row:2] max-[1281px]:fixed max-[1281px]:inset-y-0 max-[1281px]:end-0 max-[1281px]:z-[1000] max-[1281px]:w-[min(var(--dcf-harness-shell-inspector-width,336px),92vw)] max-[1281px]:shadow-2xl dark:border-gray-700 dark:bg-white/[0.03]',
-  dock: 'dcf-harness-shell__dock max-h-[40vh] min-w-0 overflow-auto border-t border-gray-200 bg-white [grid-column:2/5] [grid-row:3] max-[1281px]:[grid-column:2/4] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
+   'min-h-0 min-w-0 overflow-y-auto border-l border-gray-200 bg-white [grid-column:4] [grid-row:2] max-[1281px]:fixed max-[1281px]:inset-y-0 max-[1281px]:end-0 max-[1281px]:z-[1000] max-[1281px]:w-[min(var(--dcf-harness-shell-inspector-width,336px),92vw)] max-[1281px]:shadow-2xl dark:border-gray-700 dark:bg-white/[0.03]',
+  dock:'max-h-[40vh] min-w-0 overflow-auto border-t border-gray-200 bg-white [grid-column:2/5] [grid-row:3] max-[1281px]:[grid-column:2/4] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
   toggle:
-    'dcf-harness-shell__inspector-toggle hidden size-11 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white font-[inherit] text-lg text-gray-900 shadow-2xl focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 max-[769px]:fixed max-[769px]:end-3 max-[769px]:z-[1001] max-[769px]:inline-flex max-[769px]:top-[calc(var(--dcf-harness-shell-topbar-height,52px)+0.5rem)] dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus-visible:outline-primary-400',
+   'hidden size-11 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white font-[inherit] text-lg text-gray-900 shadow-2xl focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 max-[769px]:fixed max-[769px]:end-3 max-[769px]:z-[1001] max-[769px]:inline-flex max-[769px]:top-[calc(var(--dcf-harness-shell-topbar-height,52px)+0.5rem)] dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus-visible:outline-primary-400',
   close:
-    'dcf-harness-shell__inspector-close hidden size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-transparent font-[inherit] text-gray-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 max-[769px]:absolute max-[769px]:end-2 max-[769px]:top-2 max-[769px]:z-[1] max-[769px]:inline-flex dark:border-gray-700 dark:text-gray-400 dark:focus-visible:outline-primary-400',
-  backdrop: 'dcf-harness-shell__inspector-backdrop hidden fixed inset-0 z-[999] bg-black/40 max-[769px]:block',
+   'hidden size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-transparent font-[inherit] text-gray-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 max-[769px]:absolute max-[769px]:end-2 max-[769px]:top-2 max-[769px]:z-[1] max-[769px]:inline-flex dark:border-gray-700 dark:text-gray-400 dark:focus-visible:outline-primary-400',
+  backdrop:'hidden fixed inset-0 z-[999] bg-black/40 max-[769px]:block',
 } as const satisfies IHarnessShellTheme;

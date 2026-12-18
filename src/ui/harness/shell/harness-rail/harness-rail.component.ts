@@ -18,7 +18,13 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { HarnessRailItem } from '../../types';
 import type { IHarnessRailTheme } from './theme';
@@ -48,6 +54,7 @@ import { harnessRailTheme } from './theme';
   selector: 'ngx-decaf-harness-rail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DcfButtonComponent],
   templateUrl: './harness-rail.component.html',
   styleUrl: './harness-rail.component.scss',
 })

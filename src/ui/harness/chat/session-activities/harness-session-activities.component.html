@@ -6,23 +6,24 @@
     [attr.aria-label]="'harness.sessionPanel.activities' | translateFallback: 'Activities'"
   >
     <header [class]="theme.header">
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.toggle"
+        [unstyled]="true"
+        [className]="theme.toggle"
         data-testid="session-activities-toggle"
-        [attr.aria-expanded]="open()"
-        (click)="toggle()"
+        [ariaExpanded]="open()"
+        (clickEvent)="toggle()"
       >
         <span [class]="theme.chevron" aria-hidden="true">{{ open() ? '▾' : '▸' }}</span>
         <span>
           {{ 'harness.sessionPanel.activities' | translateFallback: 'Activities' }}
         </span>
         @if (hasCount()) {
-          <span [class]="theme.total" data-testid="session-activities-count" role="status">
+          <span [class]="theme.total" data-testid="session-activities-count" role="status" aria-live="polite">
             {{ totalCount() }}
           </span>
         }
-      </button>
+      </ngx-decaf-button>
     </header>
 
     @if (open()) {
@@ -55,7 +56,12 @@
                   [attr.data-status]="item.status"
                   [attr.title]="item.detail ?? item.text"
                 >
-                  <span [class]="theme.dot[item.status]" [attr.data-status]="item.status" aria-hidden="true"></span>
+                  <span
+                    [class]="theme.dot[item.status]"
+                    [attr.data-status]="item.status"
+                    data-role="dot"
+                    aria-hidden="true"
+                  ></span>
                   <span [class]="theme.text">
                     <span [class]="theme.itemText">{{ item.text }}</span>
                     @if (item.detail) {
@@ -63,9 +69,9 @@
                     }
                   </span>
                   @if (timeLabel(item); as label) {
-                    <span [class]="theme.time">{{ label }}</span>
+                    <span [class]="theme.time" data-role="time">{{ label }}</span>
                   }
-                  <span [class]="theme.status" [attr.data-status]="item.status">
+                  <span [class]="theme.status" data-role="activity-status" [attr.data-status]="item.status">
                     {{ statusLabelKey(item.status) | translateFallback: statusLabelFallback(item.status) }}
                   </span>
                 </li>

@@ -77,7 +77,7 @@ function shellRoot(fixture: ComponentFixture<HarnessShellHostComponent>): HTMLEl
 }
 
 function toggle(fixture: ComponentFixture<HarnessShellHostComponent>): HTMLButtonElement {
-  return host(fixture).querySelector('[data-testid="inspector-toggle"]') as HTMLButtonElement;
+  return host(fixture).querySelector('[data-testid="inspector-toggle"] button') as HTMLButtonElement;
 }
 
 function expectSlotRendered(fixture: ComponentFixture<HarnessShellHostComponent>, classes: string): void {
@@ -243,7 +243,9 @@ describe('HarnessShellComponent', () => {
     fixture.detectChanges();
 
     expect(renderedToggle.getAttribute('aria-label')).toBe('Details');
-    expect(region(fixture, 'harness-shell-inspector-close')?.getAttribute('aria-label')).toBe('Close inspector');
+    expect(
+      region(fixture, 'harness-shell-inspector-close')?.querySelector('button')?.getAttribute('aria-label')
+    ).toBe('Close inspector');
   });
 
   it('opens and closes the mobile inspector drawer via the toggle', () => {

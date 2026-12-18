@@ -33,8 +33,9 @@ media service's dark palette.
 ```
 
 `uid`, `locale`, `refreshing` and `enableDarkMode` complete the `IDecafComponent` surface.
-Both actions render through `ngx-decaf-button`: cancel is the neutral outline, confirm is
-`color="danger"`, and both bind `[disabled]="busy()"`.
+The backdrop and both actions render through `ngx-decaf-button`: the backdrop is unstyled,
+cancel is the neutral outline, confirm is `color="danger"`, and both actions bind
+`[disabled]="busy()"`.
 
 ## Focus and keyboard contract (do not regress)
 
@@ -63,9 +64,9 @@ untranslated key renders the fallback text, never a raw key.
   above `z-[61]`.
 - The dialog stops click propagation on itself; keep that or a host page listener fires
   while the user interacts with the dialog.
-- `rw-*` hook classes (`rw-dialog`, `rw-title`, `rw-body`, `rw-facts`, `rw-preview`,
-  `rw-error`, `rw-actions`) are carried by the theme slots and used by the spec; do not drop
-  them when editing the theme.
+- The root carries the stable non-BEM `dcf-harness-rewind-confirm` selector; the spec
+  selects the title, body and facts through `data-testid` (`rewind-confirm-title`,
+  `rewind-confirm-body`, `rewind-confirm-facts`). No BEM/rw-* hook remains.
 - The `translateFallback` pipe comes from `@decaf-ts/for-angular/agent`; it resolves through
   `GraphTranslateService`, which degrades to the supplied fallback when no `TranslateService`
   is provided (unit-test and embedded contexts).

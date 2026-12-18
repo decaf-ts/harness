@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
+  DcfImageComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -348,7 +349,7 @@ function parseMarkdown(source: string): MarkdownBlock[] {
   selector: 'ngx-decaf-harness-file-preview',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfSpinnerComponent, DcfTranslatePipe, NgTemplateOutlet],
+  imports: [DcfImageComponent, DcfSpinnerComponent, DcfTranslatePipe, NgTemplateOutlet],
   templateUrl: './harness-file-preview.component.html',
   styleUrl: './harness-file-preview.component.scss',
 })

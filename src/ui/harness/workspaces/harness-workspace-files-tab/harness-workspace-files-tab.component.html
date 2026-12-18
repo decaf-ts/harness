@@ -2,50 +2,58 @@
   <header [class]="theme.header">
     <span [class]="theme.path" data-testid="workspace-files-path">{{ currentPath() }}</span>
     @if (history().length) {
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.up"
+        [unstyled]="true"
+        [className]="theme.up"
         data-testid="workspace-files-up"
-        (click)="goUp()"
-        [attr.aria-label]="'harness.workspaces.goUp' | translate"
+        [ariaLabel]="'harness.workspaces.goUp' | translate"
+        (clickEvent)="goUp()"
       >
         ↑
-      </button>
+      </ngx-decaf-button>
     }
   </header>
 
   @if (!workspaceId()) {
-    <p [class]="theme.state" role="status" data-testid="workspace-files-state">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="workspace-files-state">
       {{ 'harness.workspaces.pick' | translate }}
     </p>
   } @else if (error()) {
-    <div [class]="theme.stateError" role="alert" data-testid="workspace-files-error">
+    <div [class]="theme.stateError" role="alert" aria-live="assertive" data-testid="workspace-files-error">
       <p>{{ error() }}</p>
-      <button type="button" [class]="theme.retry" data-testid="workspace-files-retry" (click)="reload()">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.retry"
+        data-testid="workspace-files-retry"
+        (clickEvent)="reload()"
+      >
         {{ 'harness.common.retry' | translate }}
-      </button>
+      </ngx-decaf-button>
     </div>
   } @else if (loading()) {
-    <p [class]="theme.state" role="status" data-testid="workspace-files-state">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="workspace-files-state">
       {{ 'harness.workspaces.filesLoading' | translate }}
     </p>
   } @else if (!entries().length) {
-    <p [class]="theme.state" role="status" data-testid="workspace-files-state">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="workspace-files-state">
       {{ 'harness.workspaces.filesEmpty' | translate }}
     </p>
   } @else {
     <ul [class]="theme.list" role="list" data-testid="workspace-files-list">
       @for (entry of entries(); track entry.path) {
         <li>
-          <button
+          <ngx-decaf-button
             type="button"
-            [ngClass]="entry.type === 'directory' ? theme.entryDirectory : theme.entry"
+            [unstyled]="true"
+            [className]="entry.type === 'directory' ? theme.entryDirectory : theme.entry"
             data-testid="workspace-files-entry"
-            (click)="activate(entry)"
+            (clickEvent)="activate(entry)"
           >
             <span aria-hidden="true">{{ entry.type === 'directory' ? '▸' : '·' }}</span>
             <span>{{ entry.name }}</span>
-          </button>
+          </ngx-decaf-button>
         </li>
       }
     </ul>
@@ -59,31 +67,33 @@
     >
       <header [class]="theme.previewHeader">
         <span [class]="theme.previewPath" data-testid="workspace-files-preview-path" [attr.title]="path">{{ path }}</span>
-        <button
+        <ngx-decaf-button
           type="button"
-          [class]="theme.up"
+          [unstyled]="true"
+          [className]="theme.up"
           data-testid="workspace-files-preview-close"
-          [attr.aria-label]="'harness.workspaces.preview.close' | translate"
-          (click)="closePreview()"
+          [ariaLabel]="'harness.workspaces.preview.close' | translate"
+          (clickEvent)="closePreview()"
         >
           ×
-        </button>
+        </ngx-decaf-button>
       </header>
       @if (previewLoading()) {
-        <p [class]="theme.state" role="status" data-testid="workspace-files-preview-state">
+        <p [class]="theme.state" role="status" aria-live="polite" data-testid="workspace-files-preview-state">
           {{ 'harness.workspaces.fileLoading' | translate }}
         </p>
       } @else if (previewError()) {
-        <div [class]="theme.stateError" role="alert" data-testid="workspace-files-preview-error">
+        <div [class]="theme.stateError" role="alert" aria-live="assertive" data-testid="workspace-files-preview-error">
           <p>{{ previewError() }}</p>
-          <button
+          <ngx-decaf-button
             type="button"
-            [class]="theme.retry"
+            [unstyled]="true"
+            [className]="theme.retry"
             data-testid="workspace-files-preview-retry"
-            (click)="reloadPreview()"
+            (clickEvent)="reloadPreview()"
           >
             {{ 'harness.common.retry' | translate }}
-          </button>
+          </ngx-decaf-button>
         </div>
       } @else {
         <ngx-decaf-harness-file-preview

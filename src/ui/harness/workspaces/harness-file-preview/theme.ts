@@ -15,7 +15,7 @@
  * @typedef {("markdown"|"image"|"text"|"code")} HarnessFilePreviewKind
  * @category Harness UI
  */
-export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code';
+export type HarnessFilePreviewKind ='markdown'|'image'|'text'|'code';
 
 /**
  * @description Block kinds emitted by the markdown parser.
@@ -24,7 +24,7 @@ export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code';
  * @typedef {("heading"|"paragraph"|"list"|"code"|"quote"|"hr")} MarkdownBlockType
  * @category Harness UI
  */
-export type MarkdownBlockType = 'heading' | 'paragraph' | 'list' | 'code' | 'quote' | 'hr';
+export type MarkdownBlockType ='heading'|'paragraph'|'list'|'code'|'quote'|'hr';
 
 /**
  * @description One parsed markdown block rendered by the preview template.
@@ -48,7 +48,7 @@ export interface MarkdownBlock {
  * @typedef {("text"|"code"|"strong"|"em"|"link")} InlineTokenType
  * @category Harness UI
  */
-export type InlineTokenType = 'text' | 'code' | 'strong' | 'em' | 'link';
+export type InlineTokenType ='text'|'code'|'strong'|'em'|'link';
 
 /**
  * @description One parsed inline token rendered inside a markdown block.
@@ -118,22 +118,22 @@ export interface IHarnessFilePreviewTheme {
  * @memberOf module:harness-ui/workspaces/harness-file-preview/theme
  */
 export const harnessFilePreviewTheme = {
-  root: 'harness-file-preview flex min-h-0 flex-1 flex-col text-gray-900 dark:text-white',
-  surface: 'harness-file-preview__surface flex min-h-0 flex-1 flex-col overflow-auto',
-  image: 'harness-file-preview__image m-auto block max-h-full max-w-full object-contain',
-  loading: 'flex items-center gap-2 p-2 text-sm text-gray-500 dark:text-gray-400',
-  pre: 'harness-file-preview__pre m-0 overflow-auto whitespace-pre p-2 font-mono text-[0.78rem] leading-normal [tab-size:2]',
+  root:'dcf-harness-file-preview flex min-h-0 flex-1 flex-col text-gray-900 dark:text-white',
+  surface:'flex min-h-0 flex-1 flex-col overflow-auto',
+  image:'m-auto block max-h-full max-w-full object-contain',
+  loading:'flex items-center gap-2 p-2 text-sm text-gray-500 dark:text-gray-400',
+  pre:'m-0 overflow-auto whitespace-pre p-2 font-mono text-[0.78rem] leading-normal [tab-size:2]',
   codeBlock:
-    'harness-file-preview__pre m-0 overflow-x-auto whitespace-pre rounded-lg bg-gray-100 p-3 font-mono text-[0.78rem] leading-normal [tab-size:2] dark:bg-white/[0.06]',
-  markdown: 'harness-file-preview__markdown p-2 text-sm leading-relaxed [overflow-wrap:anywhere]',
-  heading1: 'mt-4 mb-2 text-[1.35rem] font-semibold leading-tight text-gray-900 dark:text-white',
-  heading2: 'mt-4 mb-2 text-[1.2rem] font-semibold leading-tight text-gray-900 dark:text-white',
-  heading3: 'mt-4 mb-2 text-[1.05rem] font-semibold leading-tight text-gray-900 dark:text-white',
-  heading4: 'mt-4 mb-2 text-base font-semibold leading-tight text-gray-900 dark:text-white',
-  heading5: 'mt-4 mb-2 text-sm font-semibold leading-tight text-gray-900 dark:text-white',
-  list: 'my-2 space-y-1 ps-6',
-  quote: 'my-3 border-s-2 border-gray-300 ps-3 text-gray-600 dark:border-gray-600 dark:text-gray-300',
-  hr: 'my-4 border-0 border-t border-gray-200 dark:border-gray-700',
-  link: 'text-primary-600 underline underline-offset-2 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300',
-  empty: 'harness-file-preview__empty m-0 text-xs text-gray-500 dark:text-gray-400',
+   'm-0 overflow-x-auto whitespace-pre rounded-lg bg-gray-100 p-3 font-mono text-[0.78rem] leading-normal [tab-size:2] dark:bg-white/[0.06]',
+  markdown:'p-2 text-sm leading-relaxed [overflow-wrap:anywhere]',
+  heading1:'mt-4 mb-2 text-[1.35rem] font-semibold leading-tight text-gray-900 dark:text-white',
+  heading2:'mt-4 mb-2 text-[1.2rem] font-semibold leading-tight text-gray-900 dark:text-white',
+  heading3:'mt-4 mb-2 text-[1.05rem] font-semibold leading-tight text-gray-900 dark:text-white',
+  heading4:'mt-4 mb-2 text-base font-semibold leading-tight text-gray-900 dark:text-white',
+  heading5:'mt-4 mb-2 text-sm font-semibold leading-tight text-gray-900 dark:text-white',
+  list:'my-2 space-y-1 ps-6',
+  quote:'my-3 border-s-2 border-gray-300 ps-3 text-gray-600 dark:border-gray-600 dark:text-gray-300',
+  hr:'my-4 border-0 border-t border-gray-200 dark:border-gray-700',
+  link:'text-primary-600 underline underline-offset-2 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300',
+  empty:'m-0 text-xs text-gray-500 dark:text-gray-400',
 } as const satisfies IHarnessFilePreviewTheme;

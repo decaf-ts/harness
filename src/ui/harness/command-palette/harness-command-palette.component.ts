@@ -23,7 +23,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { HarnessCommand } from '../types';
 import type { IHarnessCommandPaletteTheme } from './theme';
@@ -57,7 +64,7 @@ import { harnessCommandPaletteTheme } from './theme';
   selector: 'ngx-decaf-harness-command-palette',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule],
+  imports: [CommonModule, DcfInputFieldComponent, DcfLabelComponent],
   templateUrl: './harness-command-palette.component.html',
   styleUrl: './harness-command-palette.component.scss',
 })
@@ -68,7 +75,9 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
-  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly searchInput = viewChild<ElementRef<HTMLElement>>('searchInput');
+  /** Stable DOM id shared by the search label and the library input's inner control. */
+  protected readonly searchInputId = 'command-palette-search';
 
   /** Commands offered by the palette. */
   readonly commands = input<readonly HarnessCommand[]>([]);
@@ -132,7 +141,7 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
       }
       if (this.open()) {
         this.activeIndex.set(0);
-        const input = this.searchInput()?.nativeElement;
+        const input = this.searchInput()?.nativeElement.querySelector('input');
         input?.focus();
         input?.select();
       } else {
@@ -167,11 +176,11 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   /**
    * @description Updates the query from the search input and resets the active
    * option to the first match.
-   * @param {Event} event Input event from the search field.
+   * @param {string | null | undefined} value Current search field value.
    * @returns {void}
    */
-  onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+  onQuery(value: string | null | undefined): void {
+    this.query.set(value ?? '');
     this.activeIndex.set(0);
   }
 

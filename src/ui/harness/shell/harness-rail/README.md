@@ -36,11 +36,12 @@ host owns navigation. Styling comes from `harnessRailTheme` (`theme.ts`); the co
 
 ## Behavior contracts (do not regress)
 
-- One `<li>` and one native `<button type="button">` render per item; the list carries
-  `role="list"` and the nav carries `[attr.aria-label]="label()"`.
+- One `<li>` and one `ngx-decaf-button` (`[unstyled]`, `(clickEvent)`) render per item; the list
+  carries `role="list"` and the nav carries `[attr.aria-label]="label()"`.
 - The active item (`item.active`) carries `aria-current="page"` and the `buttonActive` theme slot;
   every other item carries the `button` slot. There is no `is-active` class.
-- A disabled item renders a native `[disabled]` button and `activate(item)` never emits for it.
+- A disabled item binds `[disabled]="!!item.disabled"` on the library button (inner native
+  `disabled`) and `activate(item)` never emits for it.
 - The glyph shows `item.icon` when present, else `item.label.charAt(0)`, uppercased via CSS and
   marked `aria-hidden="true"`.
 - The badge renders only when `item.badge` is neither `null`, `undefined` nor `''`.
@@ -67,8 +68,8 @@ item labels itself.
 
 ## Gotchas
 
-- **Hook classes are the `dcf-` contract**: `dcf-harness-rail` and its `__*` slots live in
-  `theme.ts`; the old flat classes and flat file path are gone. Import the class from the entry
+- **Root hook**: `dcf-harness-rail` is the stable non-BEM root selector in `theme.ts`; the
+  remaining slots are Tailwind utilities. Import the class from the entry
   (`@decaf-ts/for-angular/harness-ui`) or
   `harness-ui/shell/harness-rail/harness-rail.component`.
 - **The active slot repeats the base slot**: `buttonActive` carries every base class it

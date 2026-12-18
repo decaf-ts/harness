@@ -1,0 +1,365 @@
+<section
+  [class]="theme.root"
+  data-testid="workspace-session-page"
+  [attr.aria-busy]="loading() || transcriptLoading()"
+>
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <a [class]="theme.back" routerLink="/workspaces" data-testid="workspace-session-back">
+        ← {{ 'harness.workspaces.session.back' | translate }}
+      </a>
+      <h1 [class]="theme.title">
+        {{ active()?.title || ('harness.workspaces.session.title' | translate) }}
+      </h1>
+      @if (active()?.path) {
+        <p [class]="theme.path">{{ active()?.path }}</p>
+      }
+    </div>
+    <div [class]="theme.chips">
+      @for (project of projects(); track project.id) {
+        <span [class]="theme.chip">
+          {{ project.name }}
+          @if (project.defaultBranch) {
+            <span [class]="theme.chipMono">· {{ project.defaultBranch }}</span>
+          }
+        </span>
+      }
+      @if (workspaceId()) {
+        <a
+          [class]="theme.chipLink"
+          data-testid="workspace-session-new"
+          [routerLink]="['/chat']"
+          [queryParams]="{ workspaceId: workspaceId() }"
+        >
+          {{ 'harness.workspaces.session.new' | translate }}
+        </a>
+      }
+      @if (selectedSession(); as session) {
+        @if (session.model) {
+          <span [class]="theme.chip">
+            <span [class]="theme.chipMono">{{ session.model }}</span>
+          </span>
+        }
+        <a
+          [class]="theme.chipLink"
+          [routerLink]="['/chat', session.sessionId]"
+          data-testid="workspace-session-open-chat"
+        >
+          {{ 'harness.workspaces.session.openChat' | translate }}
+        </a>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div [class]="theme.stateError" role="alert" aria-live="assertive">
+      <p>{{ error() }}</p>
+    </div>
+  } @else if (loading()) {
+    <p [class]="theme.state" role="status" aria-live="polite">
+      {{ 'harness.workspaces.loading' | translate }}
+    </p>
+  } @else if (!active()) {
+    <p [class]="theme.state" role="status" aria-live="polite">
+      {{ 'harness.workspaces.empty' | translate }}
+    </p>
+  } @else {
+    <div [class]="theme.layout">
+      <nav
+        [class]="theme.sessions"
+        [attr.aria-label]="'harness.workspaces.session.sessions' | translate"
+      >
+        <h2 [class]="theme.sectionTitle">
+          {{ 'harness.workspaces.session.sessions' | translate }}
+        </h2>
+        @if (sessionsError()) {
+          <div role="alert" aria-live="assertive" [class]="theme.stateError">
+            <p>{{ sessionsError() }}</p>
+          </div>
+        } @else if (!sessions().length) {
+          <p [class]="theme.empty" role="status" aria-live="polite">
+            {{ 'harness.workspaces.session.sessionsEmpty' | translate }}
+          </p>
+        } @else {
+          <ul role="list" [class]="theme.list">
+            @for (session of sessions(); track session.sessionId) {
+              <li>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="session.sessionId === activeSessionId() ? theme.sessionActive : theme.session"
+                  [attr.aria-current]="session.sessionId === activeSessionId() ? 'true' : null"
+                  [attr.data-testid]="'workspace-session-' + session.sessionId"
+                  (clickEvent)="selectSession(session.sessionId)"
+                >
+                  <span [class]="theme.sessionTitle">{{ session.title }}</span>
+                  @if (session.status) {
+                    <span [class]="theme.sessionMeta">{{ session.status }}</span>
+                  }
+                </ngx-decaf-button>
+              </li>
+            }
+          </ul>
+        }
+      </nav>
+
+      <section
+        [class]="theme.transcript"
+        data-testid="workspace-session"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'harness.workspaces.session.transcript' | translate"
+      >
+        @if (!activeSessionId()) {
+          <p [class]="theme.empty" role="status" aria-live="polite">
+            {{ 'harness.workspaces.session.select' | translate }}
+          </p>
+        } @else if (transcriptError()) {
+          <div role="alert" aria-live="assertive" [class]="theme.stateError">
+            <p>{{ transcriptError() }}</p>
+          </div>
+        } @else if (transcriptLoading()) {
+          <p [class]="theme.empty" role="status" aria-live="polite">
+            {{ 'harness.workspaces.session.loading' | translate }}
+          </p>
+        } @else if (!projection().messages.length) {
+          <p [class]="theme.empty" role="status" aria-live="polite">
+            {{ 'harness.workspaces.session.transcriptEmpty' | translate }}
+          </p>
+        } @else {
+          @for (message of projection().messages; track message.id) {
+            <article
+              [class]="message.role === 'user' ? theme.msgUser : theme.msg"
+              [attr.data-testid]="'workspace-session-msg-' + message.role"
+            >
+              <header [class]="theme.msgHead">
+                <span [class]="theme.who">
+                  {{
+                    (message.role === 'user'
+                      ? 'harness.workspaces.session.user'
+                      : 'harness.workspaces.session.assistant'
+                    ) | translate
+                  }}
+                </span>
+                <span [class]="theme.time">{{ formatTime(message.ts) }}</span>
+              </header>
+              @for (block of message.blocks; track $index) {
+                @if (block.kind === 'text') {
+                  <p [class]="theme.bubble">{{ block.text }}</p>
+                } @else if (block.kind === 'reasoning') {
+                  <details [class]="theme.reasoning">
+                    <summary [class]="theme.reasoningSummary">
+                      {{ 'harness.workspaces.session.reasoning' | translate }}
+                    </summary>
+                    <p>{{ block.text }}</p>
+                  </details>
+                } @else {
+                  <div
+                    [class]="theme.tool"
+                    [attr.data-error]="block.error ? 'true' : null"
+                    [attr.data-testid]="'workspace-session-tool-' + block.name"
+                  >
+                    <div [class]="theme.toolHead">
+                      <span [class]="theme.toolName">{{ block.name }}</span>
+                      <span
+                        [class]="block.error ? theme.pillError : block.state === 'done' ? theme.pillDone : theme.pill"
+                      >
+                        {{ 'harness.workspaces.session.tool.' + block.state | translate }}
+                      </span>
+                    </div>
+                    @if (block.input && !block.diff) {
+                      <pre
+                        [class]="theme.pre"
+                        role="region"
+                        tabindex="0"
+                        [attr.aria-label]="'harness.workspaces.session.toolInput' | translate"
+                        >{{ block.input }}</pre
+                      >
+                    }
+                    @if (block.diff) {
+                      <div
+                        [class]="theme.diff"
+                        data-testid="workspace-session-diff"
+                        role="region"
+                        tabindex="0"
+                        [attr.aria-label]="'harness.workspaces.session.diff' | translate"
+                      >
+                        @for (row of block.diff.rows; track $index) {
+                          <div
+                            [class]="
+                              row.type === 'add'
+                                ? theme.diffAdd
+                                : row.type === 'del'
+                                  ? theme.diffDel
+                                  : row.type === 'file'
+                                    ? theme.diffFile
+                                    : theme.diffRow
+                            "
+                          >
+                            {{ row.text }}
+                          </div>
+                        }
+                      </div>
+                    } @else if (block.output) {
+                      <pre
+                        [class]="theme.pre"
+                        role="region"
+                        tabindex="0"
+                        [attr.aria-label]="'harness.workspaces.session.toolOutput' | translate"
+                        >{{ block.output }}</pre
+                      >
+                    }
+                  </div>
+                }
+              }
+            </article>
+          }
+          @if (projection().pending) {
+            <p [class]="theme.pending" role="status" aria-live="polite">
+              {{ 'harness.workspaces.session.pending' | translate }}
+            </p>
+          }
+        }
+      </section>
+
+      <aside
+        [class]="theme.inspector"
+        [attr.aria-label]="'harness.workspaces.session.inspector' | translate"
+      >
+        <div [class]="theme.tabs" role="tablist">
+          @for (item of tabs; track item.id) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="tab() === item.id ? theme.tabActive : theme.tab"
+              [attr.role]="'tab'"
+              [attr.aria-selected]="tab() === item.id"
+              [attr.data-testid]="'workspace-session-tab-' + item.id"
+              (clickEvent)="tab.set(item.id)"
+            >
+              {{ 'harness.workspaces.session.tab.' + item.id | translate }}
+            </ngx-decaf-button>
+          }
+        </div>
+
+        <div [class]="theme.panel" role="tabpanel" data-testid="workspace-session-panel">
+          @switch (tab()) {
+            @case ('graph') {
+              @if (projectId()) {
+                <ngx-decaf-run-graph-mini [projectId]="projectId()"></ngx-decaf-run-graph-mini>
+              } @else {
+                <p [class]="theme.empty" role="status" aria-live="polite">
+                  {{ 'harness.graph.empty' | translate }}
+                </p>
+              }
+            }
+            @case ('files') {
+              <h3 [class]="theme.panelTitle">
+                {{ 'harness.workspaces.session.changedFiles' | translate }}
+              </h3>
+              @if (!projection().changedFiles.length) {
+                <p [class]="theme.empty" role="status" aria-live="polite">
+                  {{ 'harness.workspaces.session.changedFilesEmpty' | translate }}
+                </p>
+              } @else {
+                <ul role="list" [class]="theme.list">
+                  @for (file of projection().changedFiles; track file.path) {
+                    <li [class]="theme.changedRow" data-testid="workspace-session-changed">
+                      <span [class]="theme.changedPath">{{ file.path }}</span>
+                      <span [class]="theme.countAdd">+{{ file.added }}</span>
+                      <span [class]="theme.countDel">-{{ file.removed }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+            @case ('usage') {
+              <h3 [class]="theme.panelTitle">
+                {{ 'harness.workspaces.session.cost' | translate }}
+              </h3>
+              @if (costError()) {
+                <p [class]="theme.empty" role="status" aria-live="polite">{{ costError() }}</p>
+              } @else if (costLoading()) {
+                <p [class]="theme.empty" role="status" aria-live="polite">
+                  {{ 'harness.workspaces.loading' | translate }}
+                </p>
+              } @else if (!costRows().length) {
+                <p [class]="theme.empty" role="status" aria-live="polite">
+                  {{ 'harness.workspaces.session.costEmpty' | translate }}
+                </p>
+              } @else {
+                @for (total of costTotals(); track total.currency) {
+                  <div [class]="theme.cost" data-testid="workspace-session-cost">
+                    <span [class]="theme.costLabel">
+                      {{ 'harness.workspaces.session.sessionTotal' | translate }}
+                      <span [class]="theme.costMeta">{{ total.calls }} · {{ total.currency }}</span>
+                    </span>
+                    <strong>{{ total.totalCost.toFixed(2) }}</strong>
+                  </div>
+                }
+                <div [class]="theme.bars">
+                  <div [class]="theme.barRow">
+                    <span [class]="theme.barName">
+                      {{ 'harness.workspaces.session.tokens.input' | translate }}
+                    </span>
+                    <div [class]="theme.bar">
+                      <span
+                        [class]="theme.barInput + ' ' + theme.barWidth[barStep(tokenWidth(tokenTotals().input))]"
+                      ></span>
+                    </div>
+                    <span [class]="theme.barValue">{{ tokenTotals().input }}</span>
+                  </div>
+                  <div [class]="theme.barRow">
+                    <span [class]="theme.barName">
+                      {{ 'harness.workspaces.session.tokens.output' | translate }}
+                    </span>
+                    <div [class]="theme.bar">
+                      <span
+                        [class]="theme.barOutput + ' ' + theme.barWidth[barStep(tokenWidth(tokenTotals().output))]"
+                      ></span>
+                    </div>
+                    <span [class]="theme.barValue">{{ tokenTotals().output }}</span>
+                  </div>
+                  <div [class]="theme.barRow">
+                    <span [class]="theme.barName">
+                      {{ 'harness.workspaces.session.tokens.reasoning' | translate }}
+                    </span>
+                    <div [class]="theme.bar">
+                      <span
+                        [class]="
+                          theme.barReasoning + ' ' + theme.barWidth[barStep(tokenWidth(tokenTotals().reasoning))]
+                        "
+                      ></span>
+                    </div>
+                    <span [class]="theme.barValue">{{ tokenTotals().reasoning }}</span>
+                  </div>
+                </div>
+              }
+            }
+            @case ('checks') {
+              <h3 [class]="theme.panelTitle">
+                {{ 'harness.workspaces.session.checks' | translate }}
+              </h3>
+              @if (!projection().checks.length) {
+                <p [class]="theme.empty" role="status" aria-live="polite">
+                  {{ 'harness.workspaces.session.checksEmpty' | translate }}
+                </p>
+              } @else {
+                <ul role="list" [class]="theme.checks">
+                  @for (check of projection().checks; track check.id) {
+                    <li
+                      [class]="check.passed ? theme.pillDone : theme.pillError"
+                      data-testid="workspace-session-check"
+                    >
+                      {{ check.label }}
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          }
+        </div>
+      </aside>
+    </div>
+  }
+</section>

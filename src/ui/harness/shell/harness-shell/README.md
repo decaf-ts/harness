@@ -90,8 +90,9 @@ catalog key is added. A consumer that needs another language binds the three inp
 
 ## Gotchas
 
-- **Hook classes are the `dcf-` contract**: `dcf-harness-shell` and its `__*` slots live in
-  `theme.ts`; the old flat classes and flat file path are gone. Import the class from the entry
+- **Root hook**: `dcf-harness-shell` is the stable non-BEM root selector in `theme.ts`; the
+  remaining slots are Tailwind utilities and the toggle/close controls render through
+  `ngx-decaf-button` with `data-testid` on the library host. Import the class from the entry
   (`@decaf-ts/for-angular/harness-ui`) or
   `harness-ui/shell/harness-shell/harness-shell.component`.
 - **The backdrop exists only while the drawer is open**: its slot keeps the `hidden` /

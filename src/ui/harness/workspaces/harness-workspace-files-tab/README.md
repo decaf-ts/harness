@@ -91,10 +91,10 @@ keeps the key but no library catalog gains it.
 
 ## Gotchas
 
-- **Hook classes are the `dcf-` contract**: `dcf-harness-workspace-files` and its `__*`
-  children live in `theme.ts`; do not select the old flat classes. The directory marker is
-  the `entryDirectory` slot (repeating every base token of `entry` plus
-  `dcf-harness-workspace-files__entry--directory`), not a state class.
+- **Root hook and buttons**: `dcf-harness-workspace-files` is the stable non-BEM root
+  selector in `theme.ts`; every button renders through `ngx-decaf-button` (`[unstyled]`,
+  `(clickEvent)`). The directory marker is the complete `entryDirectory` slot (repeating every
+  base token of `entry` plus the medium weight), not a state class.
 - **Image object URLs**: `openPreview` revokes the previous URL before each request, closing
   revokes it, and the destroy hook revokes any active URL. Do not skip the revoke or the
   component leaks blob URLs.

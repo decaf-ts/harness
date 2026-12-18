@@ -26,7 +26,7 @@ and its items. It never fetches or writes: the host owns the data. Styling comes
 | --- | --- | --- |
 | `sections` | `[]` | Input; projected sections, one per contributor. |
 | `open` | `true` | Public signal; whether the group body is expanded. |
-| `toggle()` | - | Flips `open`; the native toggle button calls it. |
+| `toggle()` | - | Flips `open`; the toggle library button calls it. |
 | `uid` | Generated | Unique `IDecafComponent` instance identifier. |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
 | `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
@@ -73,7 +73,7 @@ unknown contribution status is normalized to `inactive` upstream in
 | testid | Element |
 | --- | --- |
 | `session-activities` | Root group (absent when nothing renders). |
-| `session-activities-toggle` | Native `<button>` with `aria-expanded`. |
+| `session-activities-toggle` | `ngx-decaf-button` host with `aria-expanded` on the inner button. |
 | `session-activities-count` | Total badge, `role="status"`; rendered only when a visible section is counted. |
 | `session-activity-<key>` | One section (also `data-section-id`). |
 | `session-activity-count-<key>` | Section badge with `aria-live="polite"`; absent for `uncounted`. |
@@ -88,8 +88,8 @@ literal string time and the status label. Non-string times render no time label.
   `IDecafComponent` effect the `dark:` utilities never match; the effect toggles
   `dcf-palette-dark` on the host (asserted by the spec).
 - **Keep every data-testid and status key.** Downstream verification and the story's `play`
-  functions query them; the hook classes `dcf-harness-session-activities__*` are the spec's
-  selectors.
+  functions query them; the spec also hooks the time, status and dot spans through
+  `data-role="time"`, `data-role="activity-status"` and `data-role="dot"`.
 - **Do not count uncounted sections.** The total is the sum of counted section counts only; a
   fully uncounted input renders no total badge.
 - **The projection rules live in `session-activities-model.ts`** (29 tests). This component only

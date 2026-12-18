@@ -87,9 +87,12 @@ the inputs itself.
 
 ## Gotchas
 
-- **Hook classes are the `dcf-` contract**: `dcf-harness-command-palette` and its `__*` slots
-  live in `theme.ts`. The active option is the `optionActive` slot (repeating every base class
-  of `option` plus `dcf-harness-command-palette__option--active`), not a state class.
+- **Root hook and variants**: `dcf-harness-command-palette` is the stable non-BEM root
+  selector; the active option is the complete `optionActive` slot (repeating every base class
+  of `option` plus the brand pair), not a state class. No BEM hook exists.
+- **Search input**: rendered through `ngx-decaf-input`; `data-testid="command-palette-input"`
+  sits on the library host and the inner input is focused/selected on open and carries the
+  combobox key handling.
 - **Ids derive from `uid`**: `listId` and `optionId(i)` follow the `IDecafComponent` `uid`
   input; two instances never share aria ids, and changing `uid` re-derives them.
 - **The backdrop is `position: fixed`**: inside an Ionic `.ion-page` it anchors to the page,

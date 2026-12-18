@@ -97,7 +97,7 @@ describe('HarnessRewindConfirmComponent', () => {
     expect(dialog!.getAttribute('aria-labelledby')).toBeTruthy();
     expect(dialog!.getAttribute('aria-describedby')).toBeTruthy();
 
-    const facts = normalize(root(fixture).querySelector('.rw-facts')?.textContent);
+    const facts = normalize(byTestId(fixture, 'rewind-confirm-facts')?.textContent);
     expect(facts).toContain('Fork at');
     expect(facts).toContain('The completed turn boundary before this message');
     expect(facts).toContain('Child');
@@ -237,8 +237,8 @@ describe('HarnessRewindConfirmComponent', () => {
       cancelFallback: 'Keep going',
     });
 
-    expect(normalize(root(fixture).querySelector('.rw-title')?.textContent)).toBe('Fork this conversation?');
-    expect(normalize(root(fixture).querySelector('.rw-body p')?.textContent)).toBe(
+    expect(normalize(byTestId(fixture, 'rewind-confirm-title')?.textContent)).toBe('Fork this conversation?');
+    expect(normalize(byTestId(fixture, 'rewind-confirm-body')?.querySelector('p')?.textContent)).toBe(
       'Everything after this point moves to a child session.'
     );
     expect(normalize(inner(fixture, 'rewind-confirm-accept')?.textContent)).toBe('Fork now');

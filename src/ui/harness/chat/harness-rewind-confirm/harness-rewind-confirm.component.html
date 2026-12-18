@@ -1,11 +1,12 @@
 @if (open()) {
-  <button
+  <ngx-decaf-button
     type="button"
-    [class]="theme.backdrop"
+    [unstyled]="true"
+    [className]="theme.backdrop"
     data-testid="rewind-confirm-backdrop"
-    [attr.aria-label]="cancelFallback()"
-    (click)="onCancel()"
-  ></button>
+    [ariaLabel]="cancelFallback()"
+    (clickEvent)="onCancel()"
+  ></ngx-decaf-button>
   <div
     [class]="dialogClasses()"
     role="dialog"
@@ -21,15 +22,17 @@
     <h2
       [class]="theme.title"
       [id]="titleId"
+      data-testid="rewind-confirm-title"
     >
       {{ titleKey() | translateFallback: titleFallback() }}
     </h2>
     <div
       [class]="theme.body"
       [id]="bodyId"
+      data-testid="rewind-confirm-body"
     >
       <p class="m-0">{{ bodyKey() | translateFallback: bodyFallback() }}</p>
-      <ul [class]="theme.facts">
+      <ul [class]="theme.facts" data-testid="rewind-confirm-facts">
         <li class="grid grid-cols-[7rem_1fr] gap-2">
           <span class="font-semibold text-gray-500 dark:text-gray-400">
             {{ 'rewind.confirm.forkAt.label' | translateFallback: 'Fork at' }}
@@ -96,7 +99,7 @@
       @if (error()) {
         <p
           [class]="theme.error"
-          role="alert"
+          role="alert" aria-live="assertive"
           data-testid="rewind-confirm-error"
         >
           {{ error() }}

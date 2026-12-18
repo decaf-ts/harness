@@ -109,6 +109,10 @@ describe('HarnessSessionActivitiesComponent', () => {
     return root.querySelector(`[data-testid="${id}"]`);
   }
 
+  function innerButton(root: HTMLElement, id: string): HTMLButtonElement | null {
+    return byTestId(root, id)?.querySelector('button') ?? null;
+  }
+
   it('renders nothing when there are no sections', () => {
     const root = mount([]);
     expect(byTestId(root, 'session-activities')).toBeNull();
@@ -149,7 +153,7 @@ describe('HarnessSessionActivitiesComponent', () => {
     expect(group?.getAttribute('aria-label')).toBe('Activities');
     expect(root.textContent).toContain('Activities');
 
-    const toggle = byTestId(root, 'session-activities-toggle');
+    const toggle = innerButton(root, 'session-activities-toggle');
     expect(toggle?.getAttribute('aria-expanded')).toBe('true');
     expect(byTestId(root, 'session-activities-count')?.textContent?.trim()).toBe('3');
 
@@ -190,13 +194,13 @@ describe('HarnessSessionActivitiesComponent', () => {
     expect(entry?.getAttribute('title')).toBe('approval pending');
     expect(entry?.textContent).toContain('approval pending');
     expect(entry?.textContent).toContain('2m');
-    expect(entry?.querySelector('.dcf-harness-session-activities__time')?.textContent?.trim()).toBe('2m');
+    expect(entry?.querySelector('[data-role="time"]')?.textContent?.trim()).toBe('2m');
   });
 
   it('collapses and expands the group from the toggle', () => {
     const root = mount([section()]);
 
-    const toggle = byTestId(root, 'session-activities-toggle') as HTMLButtonElement;
+    const toggle = innerButton(root, 'session-activities-toggle') as HTMLButtonElement;
     expect(byTestId(root, 'session-activity-local:work')).not.toBeNull();
 
     toggle.click();
@@ -273,7 +277,7 @@ describe('HarnessSessionActivitiesComponent', () => {
 
     for (const status of STATUSES) {
       const entry = byTestId(root, `session-activity-item-local:statuses-job-${status}`);
-      const label = entry?.querySelector('.dcf-harness-session-activities__status')?.textContent?.trim();
+      const label = entry?.querySelector('[data-role="activity-status"]')?.textContent?.trim();
       expect(label, `fallback for ${status}`).toBe(STATUS_FALLBACKS[status]);
     }
   });
@@ -295,7 +299,7 @@ describe('HarnessSessionActivitiesComponent', () => {
 
     for (const status of STATUSES) {
       const entry = byTestId(root, `session-activity-item-local:statuses-job-${status}`);
-      const label = entry?.querySelector('.dcf-harness-session-activities__status')?.textContent?.trim();
+      const label = entry?.querySelector('[data-role="activity-status"]')?.textContent?.trim();
       expect(label, `translated key for ${status}`).toBe(`T:harness.sessionPanel.activityStatus.${status}`);
     }
   });
@@ -303,7 +307,7 @@ describe('HarnessSessionActivitiesComponent', () => {
   it('paints the status dot from the theme map for every status', () => {
     const root = mount([section({ key: 'local:statuses', id: 'statuses', items: statusItems() })]);
     const dots = Array.from(
-      root.querySelectorAll<HTMLElement>('.dcf-harness-session-activities__dot[data-status]')
+      root.querySelectorAll<HTMLElement>('[data-role="dot"][data-status]')
     );
 
     expect(dots).toHaveLength(STATUSES.length);

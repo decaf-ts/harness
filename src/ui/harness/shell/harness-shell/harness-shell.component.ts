@@ -20,7 +20,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IHarnessShellTheme } from './theme';
 import { harnessShellTheme } from './theme';
@@ -53,6 +59,7 @@ import { harnessShellTheme } from './theme';
   selector: 'ngx-decaf-harness-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DcfButtonComponent],
   templateUrl: './harness-shell.component.html',
   styleUrl: './harness-shell.component.scss',
 })

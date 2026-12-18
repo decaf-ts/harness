@@ -39,16 +39,17 @@
     [class.hidden]="!showInspector()"
     [attr.aria-label]="inspectorLabel()"
   >
-    <button
+    <ngx-decaf-button
       type="button"
-      [class]="theme.close"
+      [unstyled]="true"
+      [className]="theme.close"
       data-testid="harness-shell-inspector-close"
-      [attr.aria-label]="inspectorCloseLabel()"
+      [ariaLabel]="inspectorCloseLabel()"
       [attr.title]="inspectorCloseLabel()"
-      (click)="closeMobileInspector()"
+      (clickEvent)="closeMobileInspector()"
     >
       <span aria-hidden="true">✕</span>
-    </button>
+    </ngx-decaf-button>
     <ng-content select="[harnessInspector]"></ng-content>
   </aside>
   <footer
@@ -67,17 +68,18 @@
         (click)="closeMobileInspector()"
       ></div>
     }
-    <button
+    <ngx-decaf-button
       type="button"
-      [class]="theme.toggle"
+      [unstyled]="true"
+      [className]="theme.toggle"
       data-testid="inspector-toggle"
-      aria-controls="harness-shell-inspector"
-      [attr.aria-expanded]="mobileInspectorOpen()"
-      [attr.aria-label]="inspectorLabel()"
+      ariaControls="harness-shell-inspector"
+      [ariaExpanded]="mobileInspectorOpen()"
+      [ariaLabel]="inspectorLabel()"
       [attr.title]="inspectorLabel()"
-      (click)="toggleMobileInspector()"
+      (clickEvent)="toggleMobileInspector()"
     >
       <span aria-hidden="true">▤</span>
-    </button>
+    </ngx-decaf-button>
   }
 </div>

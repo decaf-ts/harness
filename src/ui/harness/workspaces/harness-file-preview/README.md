@@ -64,10 +64,10 @@ alt is `path`, falling back to the translated `harness.workspaces.preview.image`
 
 ## Gotchas
 
-- **Do not regress the hook classes**: `harness-file-preview`, `harness-file-preview__surface`,
-  `harness-file-preview__image`, `harness-file-preview__pre`, `harness-file-preview__markdown`
-  and `harness-file-preview__empty` are consumer selectors (`harness-workspaces-page` and
-  `harness-workspace-files-tab` specs query them). They live in `theme.ts`, not the template.
+- **Stable selectors are `data-testid` hooks**: `harness-file-preview` (root),
+  `harness-file-preview-surface`, `harness-file-preview-pre`, `harness-file-preview-markdown`,
+  `harness-file-preview-image` and `harness-file-preview-empty`; the root also keeps the
+  non-BEM `dcf-harness-file-preview` class. Images render through `ngx-decaf-image`.
 - **`svg` stays code**: raster formats only in `IMAGE_EXTENSIONS`; adding SVG to the image set
   turns a markdown viewer into a script surface.
 - **Heading level 6 reuses `heading5`**; there is no `heading6` slot.

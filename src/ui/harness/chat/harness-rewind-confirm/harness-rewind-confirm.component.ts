@@ -111,7 +111,7 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
   readonly bodyId = `rewind-confirm-body-${rewindConfirmSequence}`;
 
   /** Root class string joined with caller classes. */
-  readonly elementClass = computed(() => `harness-rewind-confirm ${this.className()}`.trim());
+  readonly elementClass = computed(() => `dcf-harness-rewind-confirm ${this.className()}`.trim());
   /** Dialog classes: theme slot merged with the root and caller classes. */
   readonly dialogClasses = computed(() => `${this.theme.dialog} ${this.elementClass()}`);
   /** Cancel action classes: hook slot plus the shared focus indicator. */

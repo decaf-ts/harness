@@ -96,14 +96,15 @@ stored (the host owns the data).
 | `chat-decisions-count` | Decision count. |
 | `chat-decision-<id>` | One card with `data-status` = decision status. |
 | `chat-decision-status-<id>` | Status pill of the card. |
-| `chat-decision-option-<id>-<index>` | One option button (native `button`, `disabled` when settled). |
+| `chat-decision-option-<id>-<index>` | One option `ngx-decaf-button` host (inner button `disabled` when settled). |
 | `chat-decision-option-index-<id>-<index>` | A/B/C badge of the option (`aria-hidden`). |
 | `chat-decision-discuss-<id>` | Discuss button, pending cards only. |
 | `chat-decision-chosen-<id>` | Chosen line, settled cards with a choice only. |
 | `chat-decisions-empty` | Empty state with `role="status"`. |
 
-The options list keeps `role="list"`; every option and the discuss button keep their native
-`button type="button"` controls and visible focus ring.
+The options list keeps `role="list"`; every option and the discuss button render through
+`ngx-decaf-button` (`[unstyled]`, `(clickEvent)`, default `type="button"`) and keep their
+visible focus ring.
 
 ## Gotchas
 
@@ -113,8 +114,9 @@ The options list keeps `role="list"`; every option and the discuss button keep t
 - **Keep every data-testid and the `data-status` attribute.** The story `play` functions and
   downstream verification query them; the theme-contract spec asserts the slots through
   this DOM.
-- **Every visual class comes from `theme.ts`** — the `dcf-harness-decisions__*` hook
-  classes ride along in the slot strings. Do not reintroduce the old `.dc-*` selectors.
+- **Every visual class comes from `theme.ts`** — the root keeps the stable non-BEM
+  `dcf-harness-decisions` selector and state slots are complete class strings. Do not
+  reintroduce BEM hooks or the old `.dc-*` selectors.
 - **State variants are complete class strings, never appended to the base slot.** A chosen
   option uses `optionChosen` INSTEAD of `option`, and an active A/B/C badge uses
   `optionIndexActive` INSTEAD of `optionIndex`. Stacking both put competing `bg-*`/`dark:bg-*`

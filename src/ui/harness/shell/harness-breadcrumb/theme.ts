@@ -43,11 +43,11 @@ export interface IHarnessBreadcrumbTheme {
  * @memberOf module:harness-ui/shell/harness-breadcrumb/theme
  */
 export const harnessBreadcrumbTheme = {
-  root: 'dcf-harness-breadcrumb min-w-0',
-  list: 'dcf-harness-breadcrumb__list m-0 flex list-none flex-wrap items-center gap-1 p-0 text-[0.8125rem]',
-  item: 'dcf-harness-breadcrumb__item inline-flex min-w-0 items-center gap-1',
-  link: 'dcf-harness-breadcrumb__link inline-flex max-w-[18ch] cursor-pointer items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.375rem] border-0 bg-transparent px-1 py-0.5 font-[inherit] text-gray-500 no-underline hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:outline-primary-400',
+  root:'dcf-harness-breadcrumb min-w-0',
+  list:'m-0 flex list-none flex-wrap items-center gap-1 p-0 text-[0.8125rem]',
+  item:'inline-flex min-w-0 items-center gap-1',
+  link:'inline-flex max-w-[18ch] cursor-pointer items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.375rem] border-0 bg-transparent px-1 py-0.5 font-[inherit] text-gray-500 no-underline hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white dark:focus-visible:outline-primary-400',
   current:
-    'dcf-harness-breadcrumb__current max-w-[32ch] overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-gray-900 dark:text-white',
-  separator: 'dcf-harness-breadcrumb__separator text-gray-500 dark:text-gray-400',
+   'max-w-[32ch] overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-gray-900 dark:text-white',
+  separator:'text-gray-500 dark:text-gray-400',
 } as const satisfies IHarnessBreadcrumbTheme;

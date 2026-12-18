@@ -7,7 +7,7 @@
  * in the same string. The `dot` slot is keyed by every
  * `SessionActivityItemStatus`, so each status paints its own indicator.
  */
-import type { SessionActivityItemStatus } from '@decaf-ts/ui-decorators/plugin';
+import type { SessionActivityItemStatus } from'@decaf-ts/ui-decorators/plugin';
 
 /**
  * @description Tailwind class slots rendered by the session activities group.
@@ -55,34 +55,34 @@ export interface IHarnessSessionActivitiesTheme {
 
 /** @description Tailwind classes consumed by the session activities template. @const harnessSessionActivitiesTheme @type {IHarnessSessionActivitiesTheme} */
 export const harnessSessionActivitiesTheme = {
-  root: 'dcf-harness-session-activities flex flex-col gap-1.5 rounded-[10px] border border-gray-200 bg-white px-2 pt-1.5 pb-2 dark:border-gray-700 dark:bg-white/[0.03]',
-  header: 'dcf-harness-session-activities__head flex items-center',
+  root:'dcf-harness-session-activities flex flex-col gap-1.5 rounded-[10px] border border-gray-200 bg-white px-2 pt-1.5 pb-2 dark:border-gray-700 dark:bg-white/[0.03]',
+  header:'flex items-center',
   toggle:
-    'dcf-harness-session-activities__toggle flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[11px] font-bold tracking-[0.03em] text-gray-500 uppercase hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:text-gray-200 dark:focus-visible:outline-primary-400',
-  chevron: 'dcf-harness-session-activities__chevron w-[10px] text-[9px] leading-none',
+   'flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[11px] font-bold tracking-[0.03em] text-gray-500 uppercase hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:text-gray-200 dark:focus-visible:outline-primary-400',
+  chevron:'w-[10px] text-[9px] leading-none',
   total:
-    'dcf-harness-session-activities__total ml-auto rounded-full bg-gray-100 px-[7px] text-[10px] text-gray-500 dark:bg-white/10 dark:text-gray-400',
-  sections: 'dcf-harness-session-activities__sections flex flex-col gap-2',
-  section: 'dcf-harness-session-activities__section flex flex-col gap-1',
-  sectionHeader: 'dcf-harness-session-activities__section-head flex items-center gap-1.5',
-  sectionTitle: 'dcf-harness-session-activities__section-title m-0 text-[11px] font-[650] text-gray-900 dark:text-white',
+   'ml-auto rounded-full bg-gray-100 px-[7px] text-[10px] text-gray-500 dark:bg-white/10 dark:text-gray-400',
+  sections:'flex flex-col gap-2',
+  section:'flex flex-col gap-1',
+  sectionHeader:'flex items-center gap-1.5',
+  sectionTitle:'m-0 text-[11px] font-[650] text-gray-900 dark:text-white',
   count:
-    'dcf-harness-session-activities__count rounded-full bg-gray-100 px-1.5 text-[9.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
-  items: 'dcf-harness-session-activities__items m-0 flex list-none flex-col gap-0.5 p-0',
-  item: 'dcf-harness-session-activities__item flex items-baseline gap-1.5 py-0.5 text-[11px] text-gray-900 dark:text-white',
+   'rounded-full bg-gray-100 px-1.5 text-[9.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
+  items:'m-0 flex list-none flex-col gap-0.5 p-0',
+  item:'flex items-baseline gap-1.5 py-0.5 text-[11px] text-gray-900 dark:text-white',
   dot: {
-    attention: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-warning-500 dark:bg-warning-400',
-    running: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-primary-500 dark:bg-primary-400',
-    waiting: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-gray-400 dark:bg-gray-500',
-    done: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-success-500 dark:bg-success-400',
-    failed: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-error-500 dark:bg-error-400',
-    canceled: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
-    inactive: 'dcf-harness-session-activities__dot h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
+    attention:'h-1.5 w-1.5 flex-none rounded-full bg-warning-500 dark:bg-warning-400',
+    running:'h-1.5 w-1.5 flex-none rounded-full bg-primary-500 dark:bg-primary-400',
+    waiting:'h-1.5 w-1.5 flex-none rounded-full bg-gray-400 dark:bg-gray-500',
+    done:'h-1.5 w-1.5 flex-none rounded-full bg-success-500 dark:bg-success-400',
+    failed:'h-1.5 w-1.5 flex-none rounded-full bg-error-500 dark:bg-error-400',
+    canceled:'h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
+    inactive:'h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
   },
-  text: 'dcf-harness-session-activities__text flex min-w-0 flex-col',
-  itemText: 'dcf-harness-session-activities__item-text truncate',
-  itemDetail: 'dcf-harness-session-activities__item-detail truncate text-[9.5px] text-gray-500 dark:text-gray-400',
-  time: 'dcf-harness-session-activities__time text-[9.5px] tabular-nums text-gray-500 dark:text-gray-400',
+  text:'flex min-w-0 flex-col',
+  itemText:'truncate',
+  itemDetail:'truncate text-[9.5px] text-gray-500 dark:text-gray-400',
+  time:'text-[9.5px] tabular-nums text-gray-500 dark:text-gray-400',
   status:
-    'dcf-harness-session-activities__status ml-auto whitespace-nowrap text-[9.5px] text-gray-500 dark:text-gray-400',
+   'ml-auto whitespace-nowrap text-[9.5px] text-gray-500 dark:text-gray-400',
 } as const satisfies IHarnessSessionActivitiesTheme;

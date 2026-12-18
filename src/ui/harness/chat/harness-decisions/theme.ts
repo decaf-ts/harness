@@ -6,7 +6,7 @@
  * class that changes between palettes carries its `dark:` counterpart in the same
  * string, and every colour comes from the library palette.
  */
-import type { HarnessDecision } from './harness-decisions.component';
+import type { HarnessDecision } from'./harness-decisions.component';
 
 /**
  * @description Tailwind class slots rendered by the decision cards.
@@ -24,7 +24,7 @@ import type { HarnessDecision } from './harness-decisions.component';
  * @property {Readonly<Record<HarnessDecision['kind'], string>>} kindTone - Kind badge tone per decision kind.
  * @property {string} headerText - Optional decision header text.
  * @property {string} status - Status pill base (padding, radius, typography).
- * @property {Readonly<Record<'pass' | 'fail', string>>} statusTone - Status pill text tone per outcome.
+ * @property {Readonly<Record<'pass'|'fail', string>>} statusTone - Status pill text tone per outcome.
  * @property {Readonly<Record<HarnessDecision['status'], string>>} accent - Card left border accent per status.
  * @property {string} question - Question paragraph.
  * @property {string} options - Option list reset.
@@ -60,7 +60,7 @@ export interface IHarnessDecisionsTheme {
   readonly kindTone: Readonly<Record<HarnessDecision['kind'], string>>;
   readonly headerText: string;
   readonly status: string;
-  readonly statusTone: Readonly<Record<'pass' | 'fail', string>>;
+  readonly statusTone: Readonly<Record<'pass'|'fail', string>>;
   readonly accent: Readonly<Record<HarnessDecision['status'], string>>;
   readonly question: string;
   readonly options: string;
@@ -85,65 +85,65 @@ export interface IHarnessDecisionsTheme {
  * @description Theme of the decision cards.
  * @summary `as const satisfies` keeps the class strings literal while the compiler
  * enforces that every slot of {@link IHarnessDecisionsTheme} and every key of its maps
- * is covered. The `dcf-harness-decisions__*` hook classes ride along with the slots as
- * stable selectors.
+ * is covered. The root keeps the stable non-BEM `dcf-harness-decisions` selector; the
+ * state variants are complete class strings selected by the template.
  * @const harnessDecisionsTheme
  * @type {IHarnessDecisionsTheme}
  * @memberOf module:harness-ui/chat/harness-decisions/theme
  */
 export const harnessDecisionsTheme = {
-  root: 'dcf-harness-decisions mx-auto flex w-full max-w-[820px] flex-col gap-2',
-  header: 'dcf-harness-decisions__head flex items-center gap-2',
+  root:'dcf-harness-decisions mx-auto flex w-full max-w-[820px] flex-col gap-2',
+  header:'flex items-center gap-2',
   title:
-    'dcf-harness-decisions__title m-0 text-xs font-bold tracking-[0.03em] text-gray-500 uppercase dark:text-gray-400',
+   'm-0 text-xs font-bold tracking-[0.03em] text-gray-500 uppercase dark:text-gray-400',
   count:
-    'dcf-harness-decisions__count rounded-full bg-gray-100 px-[7px] text-[10.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
+   'rounded-full bg-gray-100 px-[7px] text-[10.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
   card:
-    'dcf-harness-decisions__card rounded-[10px] border border-l-[3px] border-gray-200 bg-white px-3 py-2.5 text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
-  cardHead: 'dcf-harness-decisions__card-head flex items-center gap-1.5',
-  kind: 'dcf-harness-decisions__kind rounded-[5px] px-[7px] text-[9.5px] font-bold uppercase',
+   'rounded-[10px] border border-l-[3px] border-gray-200 bg-white px-3 py-2.5 text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
+  cardHead:'flex items-center gap-1.5',
+  kind:'rounded-[5px] px-[7px] text-[9.5px] font-bold uppercase',
   kindTone: {
-    question: 'bg-primary-50 text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400',
-    approval: 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
+    question:'bg-primary-50 text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400',
+    approval:'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
   },
-  headerText: 'dcf-harness-decisions__header text-[11px] text-gray-500 dark:text-gray-400',
+  headerText:'text-[11px] text-gray-500 dark:text-gray-400',
   status:
-    'dcf-harness-decisions__status ml-auto rounded-[5px] bg-gray-100 px-[7px] text-[9.5px] font-[650] uppercase dark:bg-white/10',
+   'ml-auto rounded-[5px] bg-gray-100 px-[7px] text-[9.5px] font-[650] uppercase dark:bg-white/10',
   statusTone: {
-    pass: 'text-success-600 dark:text-success-400',
-    fail: 'text-error-600 dark:text-error-400',
+    pass:'text-success-600 dark:text-success-400',
+    fail:'text-error-600 dark:text-error-400',
   },
   accent: {
-    pending: 'border-l-primary-500 dark:border-l-primary-400',
-    answered: 'border-l-success-500 dark:border-l-success-400',
-    approved: 'border-l-success-500 dark:border-l-success-400',
-    rejected: 'border-l-error-500 dark:border-l-error-400',
-    cancelled: 'border-l-error-500 dark:border-l-error-400',
+    pending:'border-l-primary-500 dark:border-l-primary-400',
+    answered:'border-l-success-500 dark:border-l-success-400',
+    approved:'border-l-success-500 dark:border-l-success-400',
+    rejected:'border-l-error-500 dark:border-l-error-400',
+    cancelled:'border-l-error-500 dark:border-l-error-400',
   },
   question:
-    'dcf-harness-decisions__question my-1.5 text-[13px] font-semibold leading-[1.4] text-gray-900 dark:text-white',
-  options: 'dcf-harness-decisions__options m-0 flex list-none flex-col gap-1.5 p-0',
+   'my-1.5 text-[13px] font-semibold leading-[1.4] text-gray-900 dark:text-white',
+  options:'m-0 flex list-none flex-col gap-1.5 p-0',
   option:
-    'dcf-harness-decisions__option flex w-full cursor-pointer items-start gap-2 rounded-lg border border-gray-200 bg-transparent px-2.5 py-[7px] text-left text-gray-900 hover:border-primary-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-gray-700 dark:text-white dark:hover:border-primary-400 dark:hover:bg-white/[0.04] dark:focus-visible:outline-primary-400',
+   'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-gray-200 bg-transparent px-2.5 py-[7px] text-left text-gray-900 hover:border-primary-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-gray-700 dark:text-white dark:hover:border-primary-400 dark:hover:bg-white/[0.04] dark:focus-visible:outline-primary-400',
   optionChosen:
-    'dcf-harness-decisions__option dcf-harness-decisions__option--chosen flex w-full cursor-pointer items-start gap-2 rounded-lg border border-success-500 bg-success-50 px-2.5 py-[7px] text-left text-gray-900 hover:border-success-600 hover:bg-success-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-success-400 dark:bg-success-500/10 dark:text-white dark:hover:border-success-400 dark:hover:bg-success-500/15 dark:focus-visible:outline-primary-400',
+   'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-success-500 bg-success-50 px-2.5 py-[7px] text-left text-gray-900 hover:border-success-600 hover:bg-success-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-success-400 dark:bg-success-500/10 dark:text-white dark:hover:border-success-400 dark:hover:bg-success-500/15 dark:focus-visible:outline-primary-400',
   optionRecommended:
-    'dcf-harness-decisions__option--recommended inset-ring-1 inset-ring-primary-500 dark:inset-ring-primary-400',
+   'inset-ring-1 inset-ring-primary-500 dark:inset-ring-primary-400',
   optionIndex:
-    'dcf-harness-decisions__option-index grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-gray-100 text-[10.5px] font-bold text-gray-500 dark:bg-white/10 dark:text-gray-400',
+   'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-gray-100 text-[10.5px] font-bold text-gray-500 dark:bg-white/10 dark:text-gray-400',
   optionIndexActive:
-    'dcf-harness-decisions__option-index dcf-harness-decisions__option-index--active grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-primary-500 text-[10.5px] font-bold text-white dark:bg-primary-400 dark:text-gray-900',
-  optionContent: 'dcf-harness-decisions__option-content flex min-w-0 flex-1 flex-col gap-0.5',
-  optionLabel: 'dcf-harness-decisions__option-label flex items-center gap-1.5 text-xs font-semibold',
+   'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-primary-500 text-[10.5px] font-bold text-white dark:bg-primary-400 dark:text-gray-900',
+  optionContent:'flex min-w-0 flex-1 flex-col gap-0.5',
+  optionLabel:'flex items-center gap-1.5 text-xs font-semibold',
   recommendation:
-    'dcf-harness-decisions__recommendation rounded-[5px] bg-primary-50 px-1.5 text-[9px] font-bold text-primary-600 uppercase dark:bg-primary-500/[0.12] dark:text-primary-400',
-  consequence: 'dcf-harness-decisions__consequence text-[10.5px] text-gray-500 dark:text-gray-400',
-  estimate: 'dcf-harness-decisions__estimate font-mono text-[10px] text-gray-500 dark:text-gray-400',
-  actions: 'dcf-harness-decisions__actions mt-2 flex gap-2',
+   'rounded-[5px] bg-primary-50 px-1.5 text-[9px] font-bold text-primary-600 uppercase dark:bg-primary-500/[0.12] dark:text-primary-400',
+  consequence:'text-[10.5px] text-gray-500 dark:text-gray-400',
+  estimate:'font-mono text-[10px] text-gray-500 dark:text-gray-400',
+  actions:'mt-2 flex gap-2',
   button:
-    'dcf-harness-decisions__button h-[26px] cursor-pointer rounded-[7px] border border-gray-200 bg-transparent px-2.5 text-[11.5px] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
-  chosen: 'dcf-harness-decisions__chosen mt-2 mb-0 text-[11px] text-gray-500 dark:text-gray-400',
-  chosenBy: 'dcf-harness-decisions__by text-gray-500 dark:text-gray-400',
+   'h-[26px] cursor-pointer rounded-[7px] border border-gray-200 bg-transparent px-2.5 text-[11.5px] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+  chosen:'mt-2 mb-0 text-[11px] text-gray-500 dark:text-gray-400',
+  chosenBy:'text-gray-500 dark:text-gray-400',
   empty:
-    'dcf-harness-decisions__empty rounded-lg p-2.5 text-center text-[11.5px] text-gray-500 dark:text-gray-400',
+   'rounded-lg p-2.5 text-center text-[11.5px] text-gray-500 dark:text-gray-400',
 } as const satisfies IHarnessDecisionsTheme;

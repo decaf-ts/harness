@@ -68,6 +68,10 @@ function byTestId<T extends HTMLElement = HTMLElement>(
   return root(fixture).querySelector(`[data-testid="${testId}"]`);
 }
 
+function innerButton(fixture: ComponentFixture<HarnessDecisionsComponent>, testId: string): HTMLButtonElement | null {
+  return byTestId(fixture, testId)?.querySelector('button') ?? null;
+}
+
 function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -179,7 +183,7 @@ describe('HarnessDecisionsComponent', () => {
     expect(byTestId(fixture, 'chat-decision-option-decision-1-0')).not.toBeNull();
     expect(byTestId(fixture, 'chat-decision-discuss-decision-1')).not.toBeNull();
     expectClasses(
-      byTestId(fixture, 'chat-decision-option-decision-1-0'),
+      innerButton(fixture, 'chat-decision-option-decision-1-0'),
       harnessDecisionsTheme.optionRecommended
     );
     expectClasses(
@@ -215,7 +219,7 @@ describe('HarnessDecisionsComponent', () => {
     const chosen: { id: string; option: string }[] = [];
     fixture.componentInstance.choose.subscribe((event) => chosen.push(event));
 
-    byTestId<HTMLButtonElement>(fixture, 'chat-decision-option-decision-1-1')?.click();
+    innerButton(fixture, 'chat-decision-option-decision-1-1')?.click();
 
     expect(chosen).toEqual([{ id: 'decision-1', option: 'Production' }]);
   });
@@ -225,7 +229,7 @@ describe('HarnessDecisionsComponent', () => {
     const discussed: string[] = [];
     fixture.componentInstance.discuss.subscribe((id) => discussed.push(id));
 
-    byTestId<HTMLButtonElement>(fixture, 'chat-decision-discuss-decision-1')?.click();
+    innerButton(fixture, 'chat-decision-discuss-decision-1')?.click();
 
     expect(discussed).toEqual(['decision-1']);
   });
@@ -255,7 +259,7 @@ describe('HarnessDecisionsComponent', () => {
     expect(byTestId(fixture, 'chat-decision-decision-2')?.textContent).toContain('Chosen');
     expect(byTestId(fixture, 'chat-decision-chosen-decision-2')?.textContent).toContain('Staging');
     expect(byTestId(fixture, 'chat-decision-chosen-decision-2')?.textContent).toContain('mara');
-    expect(byTestId<HTMLButtonElement>(fixture, 'chat-decision-option-decision-2-0')?.disabled).toBe(true);
+    expect(innerButton(fixture, 'chat-decision-option-decision-2-0')?.disabled).toBe(true);
     expect(byTestId(fixture, 'chat-decision-discuss-decision-2')).toBeNull();
 
     expectClasses(byTestId(fixture, 'chat-decision-status-decision-2'), harnessDecisionsTheme.status);
@@ -379,8 +383,8 @@ describe('HarnessDecisionsComponent', () => {
   it('keeps one state class over its base slot in the cascade with core.css loaded', () => {
     const fixture = mount({ decisions: ALL_STATES });
 
-    const chosen = byTestId(fixture, 'chat-decision-option-decision-answered-0');
-    const plain = byTestId(fixture, 'chat-decision-option-decision-1-1');
+    const chosen = innerButton(fixture, 'chat-decision-option-decision-answered-0');
+    const plain = innerButton(fixture, 'chat-decision-option-decision-1-1');
     expect(chosen?.classList.contains('bg-success-50')).toBe(true);
     expect(chosen?.classList.contains('bg-transparent')).toBe(false);
     expect(plain?.classList.contains('bg-transparent')).toBe(true);

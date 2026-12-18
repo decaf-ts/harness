@@ -104,15 +104,16 @@ describe('HarnessBreadcrumbComponent', () => {
     expect(current[1].textContent?.trim()).toBe('End');
   });
 
-  it('renders href items as links and href-less items as buttons', () => {
+  it('renders href items as links and href-less items as library buttons', () => {
     const fixture = mount({ items: ITEMS });
     const links = root(fixture).querySelectorAll('[data-testid="breadcrumb-link"]');
+    const button = links[1].querySelector('button');
 
     expect(links).toHaveLength(2);
     expect(links[0].tagName).toBe('A');
     expect(links[0].getAttribute('href')).toBe('/home');
-    expect(links[1].tagName).toBe('BUTTON');
-    expect(links[1].getAttribute('type')).toBe('button');
+    expect(links[1].tagName).toBe('NGX-DECAF-BUTTON');
+    expect(button?.getAttribute('type')).toBe('button');
   });
 
   it('renders a separator between items but not after the last', () => {
@@ -133,16 +134,16 @@ describe('HarnessBreadcrumbComponent', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('emits navigate for a button item and prevents its default action', () => {
+  it('emits navigate for a button item through the library button', () => {
     const fixture = mount({ items: ITEMS });
     const emitted: HarnessBreadcrumbItem[] = [];
     fixture.componentInstance.navigate.subscribe((item) => emitted.push(item));
 
-    const button = root(fixture).querySelectorAll('[data-testid="breadcrumb-link"]')[1];
-    const event = click(fixture, button);
+    const host = root(fixture).querySelectorAll('[data-testid="breadcrumb-link"]')[1];
+    const button = host.querySelector('button') as HTMLButtonElement;
+    click(fixture, button);
 
     expect(emitted).toEqual([ITEMS[1]]);
-    expect(event.defaultPrevented).toBe(true);
   });
 
   describe('theme contract', () => {
