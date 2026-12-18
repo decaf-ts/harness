@@ -4,17 +4,17 @@
  * @summary Rendered by the default lazy page through the route's `model` loader. Every part is declared with
  * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
  * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
+ * The right region is the tabbed panel host (`WorkspaceRightPanelComponent`): importing the panel
+ * registration modules exposes the inspector and browser entries it lists as launcher cards and tabs.
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { uislot } from "../../slots/slot.decorator";
-import {
-  BROWSER_PANEL_SLOT_OPTIONS,
-  BrowserPanelComponent,
-} from "../../plugins/browser-panel.registration";
+import "../../plugins/browser-panel.registration";
+import "../../components/workspace-inspector/workspace-inspector.registration";
 import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
-import { WorkspaceInspectorComponent } from "../../components/workspace-inspector/workspace-inspector.component";
+import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";
 import { WorkspaceSidebarComponent } from "../../components/workspace-sidebar/workspace-sidebar.component";
 import { WorkspaceTopbarComponent } from "../../components/workspace-topbar/workspace-topbar.component";
 import { BasePageModel } from "../../shared/BasePageModel";
@@ -37,7 +37,11 @@ export class WorkspacePageModel extends BasePageModel {
   @uislot(WorkspaceChatComponent)
   override main!: string;
 
-  @uislot(WorkspaceInspectorComponent)
-  @uislot(BrowserPanelComponent, "right", undefined, BROWSER_PANEL_SLOT_OPTIONS)
+  @uislot(WorkspaceRightPanelComponent, "right", undefined, {
+    id: "workspace.right.panel",
+    order: 0,
+    label: "Panel",
+    registrant: "workspace-right-panel",
+  })
   override right!: string;
 }

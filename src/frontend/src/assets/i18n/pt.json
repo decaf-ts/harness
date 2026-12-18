@@ -148,6 +148,24 @@
         "branchUnavailable": "Os dados do ramo Git ainda não são expostos pela API.",
         "account": "Conta",
         "accountUnavailable": "Não há dados de conta disponíveis."
+      },
+      "rightPanel": {
+        "newTab": "Nova aba",
+        "tabList": "Abas do painel direito",
+        "addTab": "Abrir uma nova aba",
+        "closeTab": "Fechar {title}",
+        "open": "Abrir",
+        "searchLabel": "Pesquisar painéis",
+        "noEntries": "Nenhum painel corresponde à pesquisa.",
+        "noTabs": "Nenhuma aba aberta.",
+        "noTabsHint": "Abra uma aba pelo iniciador.",
+        "inspector": {
+          "description": "Informação da sessão, modelo e utilização."
+        },
+        "browser": {
+          "label": "Navegador",
+          "description": "Navegue por sites e visualize aplicativos."
+        }
       }
     },
     "ai": {

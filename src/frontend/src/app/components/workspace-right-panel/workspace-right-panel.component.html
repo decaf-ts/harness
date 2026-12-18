@@ -1,0 +1,133 @@
+<div [class]="theme.root" data-testid="workspace-right-panel">
+  <div
+    [class]="theme.strip"
+    role="tablist"
+    [attr.aria-label]="'harness.workspace.rightPanel.tabList' | translate"
+    data-testid="workspace-right-panel-tablist"
+  >
+    <div [class]="theme.track">
+      @for (tab of tabs(); track tab.id) {
+        <div role="presentation" [class]="tab.id === activeId() ? theme.tabWrapActive : theme.tabWrap">
+          <button
+            type="button"
+            role="tab"
+            [id]="tabDomId(tab)"
+            [class]="theme.tab"
+            [attr.aria-selected]="tab.id === activeId()"
+            [attr.aria-controls]="panelDomId(tab)"
+            [attr.tabindex]="tab.id === activeId() ? 0 : -1"
+            data-testid="workspace-right-panel-tab"
+            (click)="handleActivate(tab.id)"
+            (keydown)="handleTabKeydown($event, tab)"
+          >
+            <ngx-decaf-icon [name]="iconOf(tab)" [size]="16" aria-hidden="true" />
+            <span [class]="theme.tabTitle">{{ titleKey(tab) | translate }}</span>
+          </button>
+          <button
+            type="button"
+            [class]="tab.id === activeId() ? theme.tabCloseActive : theme.tabClose"
+            [attr.aria-label]="closeLabel(tab)"
+            [attr.title]="closeLabel(tab)"
+            data-testid="workspace-right-panel-tab-close"
+            (click)="handleClose(tab.id, $event)"
+          >
+            <ngx-decaf-icon name="x" [size]="12" aria-hidden="true" />
+          </button>
+        </div>
+      }
+    </div>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.add"
+      [ariaLabel]="'harness.workspace.rightPanel.addTab' | translate"
+      data-testid="workspace-right-panel-add"
+      (clickEvent)="handleAddTab()"
+    >
+      <ngx-decaf-icon name="plus" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+
+  <div [class]="theme.content">
+    @if (tabs().length === 0) {
+      <div [class]="theme.empty" data-testid="workspace-right-panel-empty">
+        <ngx-decaf-empty-state
+          [showIcon]="false"
+          [title]="'harness.workspace.rightPanel.noTabs'"
+          [subtitle]="'harness.workspace.rightPanel.noTabsHint'"
+        />
+        <ngx-decaf-button
+          type="button"
+          [label]="'harness.workspace.rightPanel.newTab'"
+          data-testid="workspace-right-panel-empty-add"
+          (clickEvent)="handleAddTab()"
+        />
+      </div>
+    }
+    @for (tab of tabs(); track tab.id) {
+      @if (tab.entryId === null) {
+        <div
+          role="tabpanel"
+          [id]="panelDomId(tab)"
+          [attr.aria-labelledby]="tabDomId(tab)"
+          [class]="theme.panel"
+          [hidden]="tab.id !== activeId()"
+          data-testid="workspace-right-panel-launcher"
+        >
+          <div [class]="theme.launcher">
+            <ngx-decaf-searchbar
+              [debounce]="0"
+              [showShortcutBadge]="false"
+              [showCancelButton]="'never'"
+              [placeholder]="'harness.workspace.rightPanel.searchLabel' | translate"
+              data-testid="workspace-right-panel-search"
+              (searchEvent)="handleFilter($event)"
+            />
+            <section [class]="theme.section">
+              <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+                {{ 'harness.workspace.rightPanel.open' | translate }}
+              </ngx-decaf-card-title>
+              @if (filteredEntries().length === 0) {
+                <ngx-decaf-empty-state
+                  [showIcon]="false"
+                  [title]="'harness.workspace.rightPanel.noEntries'"
+                />
+              } @else {
+                <div [class]="theme.cards">
+                  @for (entry of filteredEntries(); track entry.id) {
+                    <button
+                      type="button"
+                      [class]="theme.card"
+                      [attr.data-testid]="'workspace-right-panel-card-' + entry.id"
+                      (click)="handleOpenEntry(entry)"
+                    >
+                      <span [class]="theme.cardIcon">
+                        <ngx-decaf-icon [name]="entry.icon" [size]="24" aria-hidden="true" />
+                      </span>
+                      <span [class]="theme.cardText">
+                        <span [class]="theme.cardTitle">{{ entry.labelKey | translate }}</span>
+                        <span [class]="theme.cardDescription">{{ entry.descriptionKey | translate }}</span>
+                      </span>
+                      <span [class]="theme.cardAction">{{ 'harness.workspace.rightPanel.open' | translate }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+          </div>
+        </div>
+      } @else if (entryOf(tab); as entry) {
+        <div
+          role="tabpanel"
+          [id]="panelDomId(tab)"
+          [attr.aria-labelledby]="tabDomId(tab)"
+          [class]="theme.panel"
+          [hidden]="tab.id !== activeId()"
+          data-testid="workspace-right-panel-panel"
+        >
+          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="entry.data ?? {}" />
+        </div>
+      }
+    }
+  </div>
+</div>

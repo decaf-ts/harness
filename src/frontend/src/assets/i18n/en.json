@@ -148,6 +148,24 @@
         "branchUnavailable": "Git branch data is not exposed by the API yet.",
         "account": "Account",
         "accountUnavailable": "No account data is available."
+      },
+      "rightPanel": {
+        "newTab": "New tab",
+        "tabList": "Right panel tabs",
+        "addTab": "Open a new tab",
+        "closeTab": "Close {title}",
+        "open": "Open",
+        "searchLabel": "Search panel plugins",
+        "noEntries": "No panels match the search.",
+        "noTabs": "No open tabs.",
+        "noTabsHint": "Open a tab from the launcher.",
+        "inspector": {
+          "description": "Session info, model and usage."
+        },
+        "browser": {
+          "label": "Browser",
+          "description": "Browse websites and preview apps."
+        }
       }
     },
     "ai": {
