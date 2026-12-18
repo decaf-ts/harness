@@ -12,7 +12,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
-import { NgxMenuService } from '@decaf-ts/for-angular';
+import { NgxMenuService, NgxRenderingEngine } from '@decaf-ts/for-angular';
+import { Metadata } from '@decaf-ts/decoration';
+import { UIKeys, getUIAttributeKey } from '@decaf-ts/ui-decorators';
 import { SLOT_REGISTRY } from '@harness/slots';
 import type { SlotRegistration } from '@harness/slots';
 import { filter } from 'rxjs';
@@ -99,9 +101,11 @@ export class PageSlotsService {
     const model = name ? (Model.get(name) as object | undefined) : undefined;
     if (!model) return;
     const slots = getModelSlots(model);
-    const components = getModelSlotComponents(model);
-    for (const [property, component] of Object.entries(components)) {
-      const slot = slots[property];
+    const explicit = getModelSlotComponents(model);
+    for (const [property, slot] of Object.entries(slots)) {
+      // `@slotComponent` wins; otherwise the component comes from the property's `@uielement` tag,
+      // resolved through the `@Dynamic()` registry (experiment: Workspace page).
+      const component = explicit[property] ?? this.componentOfUiElement(model, property);
       if (!slot || typeof component !== 'function') continue;
       if (slot === 'left') {
         this.publishLeftComponent(component);
@@ -131,6 +135,17 @@ export class PageSlotsService {
         ...(contribution.registrant !== undefined ? { registrant: contribution.registrant } : {}),
       });
       this.disposers.push(dispose);
+    }
+  }
+
+  /** Resolves the component registered (`@Dynamic()`) under the `@uielement` tag of a model property. */
+  private componentOfUiElement(model: object, property: string): unknown {
+    try {
+      const element = Metadata.get(model as never, getUIAttributeKey(property, UIKeys.ELEMENT)) as { tag?: string } | undefined;
+      const tag = element?.tag;
+      return tag ? NgxRenderingEngine.components(tag).constructor : undefined;
+    } catch {
+      return undefined;
     }
   }
 

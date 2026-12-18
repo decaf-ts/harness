@@ -8,12 +8,8 @@
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
-import {
-  slot,
-  slotComponent,
-  slotContribution,
-} from "../../slots/slot.decorator";
+import { hidden, uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { slot, slotContribution } from "../../slots/slot.decorator";
 import { browserPanelContribution } from "../../plugins/browser-panel.registration";
 import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
 import { WorkspaceInspectorComponent } from "../../components/workspace-inspector/workspace-inspector.component";
@@ -36,21 +32,23 @@ export class WorkspacePageModel extends BasePageModel {
   }
 
   @slot()
-  @slotComponent(WorkspaceTopbarComponent)
+  @uielement("app-workspace-topbar", {})
+  @hidden()
   override top!: string;
 
   @slot()
-  @slotComponent(WorkspaceSidebarComponent)
+  @uielement("app-workspace-sidebar", {})
+  @hidden()
   override left!: string;
 
   @slot()
-  @slotComponent(WorkspaceChatComponent)
   @uielement("app-workspace-chat", {})
   @uilayoutprop("full")
   override main!: string;
 
   @slot()
-  @slotComponent(WorkspaceInspectorComponent)
+  @uielement("app-workspace-inspector", {})
+  @hidden()
   override right!: string;
 
   @slotContribution(browserPanelContribution)
