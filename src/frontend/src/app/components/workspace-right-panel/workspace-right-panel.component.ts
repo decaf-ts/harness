@@ -82,7 +82,10 @@ export class WorkspaceRightPanelComponent {
 
   constructor() {
     const initial = this.entries();
-    if (initial.length === 0) return;
+    if (initial.length === 0) {
+      this.handleAddTab();
+      return;
+    }
     const tabs = initial.map((entry) => ({ id: this.nextTabId(), entryId: entry.id }));
     this.tabs.set(tabs);
     this.activeId.set(tabs[0].id);
@@ -176,6 +179,10 @@ export class WorkspaceRightPanelComponent {
     if (index < 0) return;
     const remaining = tabs.filter((tab) => tab.id !== id);
     this.tabs.set(remaining);
+    if (remaining.length === 0) {
+      this.handleAddTab();
+      return;
+    }
     if (this.activeId() !== id) return;
     const next = remaining[Math.min(index, remaining.length - 1)];
     this.activeId.set(next?.id ?? null);

@@ -49,21 +49,6 @@
   </div>
 
   <div [class]="theme.content">
-    @if (tabs().length === 0) {
-      <div [class]="theme.empty" data-testid="workspace-right-panel-empty">
-        <ngx-decaf-empty-state
-          [showIcon]="false"
-          [title]="'harness.workspace.rightPanel.noTabs'"
-          [subtitle]="'harness.workspace.rightPanel.noTabsHint'"
-        />
-        <ngx-decaf-button
-          type="button"
-          [label]="'harness.workspace.rightPanel.newTab'"
-          data-testid="workspace-right-panel-empty-add"
-          (clickEvent)="handleAddTab()"
-        />
-      </div>
-    }
     @for (tab of tabs(); track tab.id) {
       @if (tab.entryId === null) {
         <div
