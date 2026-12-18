@@ -19,7 +19,7 @@
             "polyfills": [
               "src/polyfills.ts"
             ],
-            "tsConfig": "tsconfig.app.json",
+            "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
               "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",

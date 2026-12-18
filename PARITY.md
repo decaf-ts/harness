@@ -273,6 +273,27 @@ side column of file tree, editor, workspace changes, tasks, and side chat)
 absorbed by the harness client shell (`src/frontend/`), so nothing in
 `plugins/` ports it.
 
+### browser (`@decaf-ts/harness-browser`) — dsh skt-browser
+
+- Source: dsh `src/tools/browser/**`, `src/web-sidebar/extended/services/screencast*.ts`,
+  `src/web-sidebar/extended/client/**`; mapping and line references live in
+  `workdocs/ai/specs/browser-plugin/analysis.md` and `plugins/browser/README.md`.
+- Package `@decaf-ts/harness-browser`; v2 manifest
+  `decaf.plugin = { apiVersion: 2, id: "browser", entry: "./dist/index.js" }` with
+  capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`. Round 1 ships
+  the scaffold, shared contracts (`src/shared`: settings model/defaults/validator, URL policy,
+  protocol types, constants, errors) and the right-sidebar panel UI (`src/ui`), with no
+  Chromium backend yet.
+- Viewer transport: SSE stream + REST command routes replace dsh's WebSocket
+  `/sidebar/ws/browser` (server-paced base64 frames, client ack dropped).
+- Frontend wiring: static plugin-UI import registers `BrowserPanelComponent` as list entry
+  `browser.panel` (`order: 100`) in `shell.sidebarRight`; `plugin-settings.registry.ts` adds the
+  Browser settings entry; `browser.*` i18n keys live in `src/frontend/src/assets/i18n/en.json`.
+- Dropped: Tauri native child-webview backend, sandboxed iframe backend, Cordis `browserUse`
+  fiber registry (harness capability claim), runtime hot-enable of an open viewer.
+- Upstream `upstream/deepseek` has no browser plugin; the dsh tree is the only port source and
+  stays untouched.
+
 ### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.2
 
 - Audit: `SAA-1886`, verdict **CLEAN**, commit `0caaae2c`; capability-surface

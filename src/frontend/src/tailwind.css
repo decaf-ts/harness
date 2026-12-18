@@ -1,3 +1,4 @@
 @import "@decaf-ts/for-angular/assets/tailwind.consumer.css";
 @source "./**/*.{html,ts}";
 @source "../../ui/harness/**/*.{html,ts}";
+@source "../../../plugins/browser/src/ui/**/*.{html,ts}";

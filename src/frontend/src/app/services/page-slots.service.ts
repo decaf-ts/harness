@@ -112,6 +112,8 @@ export class PageSlotsService {
       const dispose = this.registry.register({
         name: key,
         component,
+        // The right sidebar is a `list` slot; page parts need a stable unique entry id.
+        id: `page.${region}.${(component as { name?: string }).name ?? 'part'}`,
         registrant: 'page-slots',
       });
       this.disposers.push(dispose);

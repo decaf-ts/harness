@@ -82,7 +82,7 @@
     "start:web": "npm run patch-env && cd src/frontend && ng serve --port 4220",
     "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",
     "mmpm": "node ./bin/mmpm.cjs",
-    "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/files plugins/gen-ui plugins/inbox plugins/memory plugins/modlens plugins/office plugins/projects plugins/providers plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
+    "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/browser plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/files plugins/gen-ui plugins/inbox plugins/memory plugins/modlens plugins/office plugins/projects plugins/providers plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
     "prebuild": "npm run patch-env",
     "build": "build-scripts --dev",
     "prebuild:prod": "npm run patch-env",

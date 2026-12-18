@@ -8,6 +8,7 @@
  * submitted values.
  */
 import type { Model } from "@decaf-ts/decorator-validation";
+import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
@@ -53,6 +54,11 @@ export interface PluginSettingsEntry {
 
 /** Plugins with a settings screen, sorted by label. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
+  {
+    key: "browser",
+    label: "Browser",
+    model: BrowserSettings as unknown as PluginSettingsModel,
+  },
   {
     key: "files",
     label: "Files",
