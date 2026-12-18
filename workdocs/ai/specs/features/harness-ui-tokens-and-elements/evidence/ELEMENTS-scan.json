@@ -1,0 +1,759 @@
+{
+ "src/ui/harness/board/harness-board-page/harness-board-page.component.html": {
+  "cnt": {
+   "button": 13,
+   "label": 2,
+   "option": 4,
+   "select": 2
+  },
+  "spec": true,
+  "testid": 29,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/memory/harness-memory-skills/harness-memory-skills.component.html": {
+  "cnt": {
+   "button": 13,
+   "fieldset": 1,
+   "form": 3,
+   "input": 9,
+   "label": 9,
+   "legend": 1,
+   "table": 2
+  },
+  "spec": true,
+  "testid": 42,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/evals/harness-eval-results.page.ts": {
+  "cnt": {
+   "button": 2,
+   "table": 2
+  },
+  "spec": true,
+  "testid": 16,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/evals/harness-eval-run.page.ts": {
+  "cnt": {
+   "button": 4,
+   "table": 1
+  },
+  "spec": true,
+  "testid": 12,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/evals/harness-evals.page.ts": {
+  "cnt": {
+   "button": 4,
+   "input": 1,
+   "table": 2
+  },
+  "spec": true,
+  "testid": 22,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/evals/harness-prompt-eval.page.ts": {
+  "cnt": {
+   "button": 5,
+   "table": 1,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 18,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/testing/harness-ui-testing.ts": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": false,
+  "testid": 0,
+  "forms": true,
+  "area": "harness"
+ },
+ "src/ui/harness/projects/harness-workspace-picker/harness-workspace-picker.component.html": {
+  "cnt": {
+   "input": 1,
+   "label": 1,
+   "option": 2,
+   "select": 1
+  },
+  "spec": true,
+  "testid": 4,
+  "forms": true,
+  "area": "harness"
+ },
+ "src/ui/harness/projects/harness-scoped-credentials/harness-scoped-credentials.component.html": {
+  "cnt": {
+   "button": 9,
+   "form": 1,
+   "input": 4,
+   "label": 4
+  },
+  "spec": true,
+  "testid": 20,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/projects/harness-project-settings/harness-project-settings.component.html": {
+  "cnt": {
+   "button": 5,
+   "form": 1,
+   "input": 1,
+   "label": 4,
+   "option": 4,
+   "select": 2,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 16,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/projects/harness-projects-page/harness-projects-page.component.html": {
+  "cnt": {
+   "button": 11,
+   "form": 1,
+   "input": 4,
+   "label": 5,
+   "option": 3,
+   "select": 1,
+   "table": 1,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 48,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/projects/harness-scoped-integrations/harness-scoped-integrations.component.html": {
+  "cnt": {
+   "button": 8,
+   "form": 1,
+   "input": 3,
+   "label": 4,
+   "option": 3,
+   "select": 1
+  },
+  "spec": true,
+  "testid": 19,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/integrations/harness-integrations.page.ts": {
+  "cnt": {
+   "button": 13,
+   "input": 5,
+   "label": 6,
+   "option": 2,
+   "select": 2,
+   "table": 2
+  },
+  "spec": true,
+  "testid": 33,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workflow/harness-block-palette/harness-block-palette.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 2,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component.html": {
+  "cnt": {
+   "button": 13,
+   "input": 2,
+   "label": 3,
+   "option": 10,
+   "select": 5,
+   "table": 1
+  },
+  "spec": true,
+  "testid": 49,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workflow/harness-block-inspector/harness-block-inspector.component.html": {
+  "cnt": {
+   "button": 1,
+   "fieldset": 1,
+   "input": 12,
+   "label": 14,
+   "legend": 1,
+   "option": 2,
+   "select": 1,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 25,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workspaces/harness-workspace-session.page.ts": {
+  "cnt": {
+   "a": 3,
+   "button": 2,
+   "details": 1,
+   "summary": 1
+  },
+  "spec": true,
+  "testid": 13,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.html": {
+  "cnt": {
+   "button": 20,
+   "details": 1,
+   "input": 4,
+   "label": 3,
+   "option": 2,
+   "select": 1,
+   "summary": 1
+  },
+  "spec": true,
+  "testid": 56,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.html": {
+  "cnt": {
+   "button": 5,
+   "input": 1
+  },
+  "spec": true,
+  "testid": 42,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component.html": {
+  "cnt": {
+   "button": 5
+  },
+  "spec": true,
+  "testid": 16,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.html": {
+  "cnt": {
+   "a": 1,
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/chat/session-activities/harness-session-activities.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 6,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/chat/harness-plan-table/harness-plan-table.component.html": {
+  "cnt": {
+   "table": 1
+  },
+  "spec": true,
+  "testid": 5,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/chat/harness-rewind-confirm/harness-rewind-confirm.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 7,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/chat/harness-decisions/harness-decisions.component.html": {
+  "cnt": {
+   "button": 2
+  },
+  "spec": true,
+  "testid": 9,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/command-palette/harness-command-palette.component.html": {
+  "cnt": {
+   "input": 1
+  },
+  "spec": true,
+  "testid": 9,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/providers/harness-providers.page.ts": {
+  "cnt": {
+   "button": 3,
+   "details": 1,
+   "fieldset": 2,
+   "form": 1,
+   "input": 8,
+   "label": 10,
+   "legend": 2,
+   "option": 7,
+   "select": 5,
+   "summary": 1,
+   "table": 1
+  },
+  "spec": true,
+  "testid": 22,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.html": {
+  "cnt": {
+   "button": 9,
+   "form": 1,
+   "input": 6,
+   "label": 9,
+   "option": 3,
+   "select": 2,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 34,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/runners/harness-runners.page.ts": {
+  "cnt": {
+   "button": 4
+  },
+  "spec": true,
+  "testid": 18,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/recovery/harness-recoverable-group/harness-recoverable-group.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 5,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/recovery/harness-recovery-card/harness-recovery-card.component.html": {
+  "cnt": {
+   "button": 6
+  },
+  "spec": true,
+  "testid": 20,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/shell/harness-breadcrumb/harness-breadcrumb.component.html": {
+  "cnt": {
+   "a": 1,
+   "button": 1
+  },
+  "spec": true,
+  "testid": 7,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/shell/harness-shell/harness-shell.component.html": {
+  "cnt": {
+   "button": 2
+  },
+  "spec": true,
+  "testid": 10,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/shell/harness-rail/harness-rail.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 6,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/usage/harness-cost-attribution.page.ts": {
+  "cnt": {
+   "button": 3,
+   "details": 2,
+   "summary": 2,
+   "table": 1
+  },
+  "spec": true,
+  "testid": 40,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/usage/harness-usage.page.ts": {
+  "cnt": {
+   "table": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/graph/graph-canvas/graph-canvas.component.html": {
+  "cnt": {
+   "button": 12
+  },
+  "spec": true,
+  "testid": 20,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/studio/harness-agent-hierarchy.page.ts": {
+  "cnt": {
+   "a": 3,
+   "button": 20,
+   "form": 3,
+   "input": 7,
+   "label": 14,
+   "option": 7,
+   "select": 4,
+   "textarea": 3
+  },
+  "spec": true,
+  "testid": 58,
+  "forms": true,
+  "area": "harness"
+ },
+ "src/ui/harness/studio/harness-agentic-run.page.ts": {
+  "cnt": {
+   "a": 1,
+   "button": 3,
+   "form": 1,
+   "label": 2,
+   "option": 2,
+   "select": 1,
+   "textarea": 1
+  },
+  "spec": true,
+  "testid": 27,
+  "forms": true,
+  "area": "harness"
+ },
+ "src/ui/harness/studio/harness-agent-library/harness-agent-library.component.html": {
+  "cnt": {
+   "a": 2,
+   "button": 2,
+   "input": 1
+  },
+  "spec": true,
+  "testid": 11,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/studio/harness-agent-test-bench/harness-agent-test-bench.component.html": {
+  "cnt": {
+   "button": 1,
+   "input": 1
+  },
+  "spec": true,
+  "testid": 6,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/harness/studio/harness-agent-editor/harness-agent-editor.component.html": {
+  "cnt": {
+   "button": 2,
+   "form": 1,
+   "input": 8,
+   "label": 10,
+   "textarea": 2
+  },
+  "spec": true,
+  "testid": 14,
+  "forms": false,
+  "area": "harness"
+ },
+ "src/ui/agent/components/dsw-composer-shell/dsw-composer-shell.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-message-actions/chat-message-actions.component.html": {
+  "cnt": {
+   "button": 2
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-message-editor/chat-message-editor.component.html": {
+  "cnt": {
+   "form": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-slash-commands/chat-slash-commands.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 3,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-artifact-document/chat-artifact-document.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/dsw-settings-drawer/dsw-settings-drawer.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-attachment-preview/chat-attachment-preview.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-knowledge-base-selector/chat-knowledge-base-selector.component.html": {
+  "cnt": {
+   "input": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-artifact/chat-artifact.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-agent-step/chat-agent-step.component.html": {
+  "cnt": {
+   "details": 2,
+   "summary": 2
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-composer/chat-composer.component.html": {
+  "cnt": {
+   "form": 1,
+   "label": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-tool-orders/chat-tool-orders.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-attachment-part/chat-attachment-part.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-workflow-status/chat-workflow-status.component.html": {
+  "cnt": {
+   "details": 1,
+   "summary": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-skill-row/chat-skill-row.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-model-selector/chat-model-selector.component.html": {
+  "cnt": {
+   "button": 10
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-artifact-editor/chat-artifact-editor.component.html": {
+  "cnt": {
+   "img": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-message/chat-message.component.html": {
+  "cnt": {
+   "details": 1,
+   "summary": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/dsw-session-header/dsw-session-header.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/dsw-sidebar/dsw-sidebar.component.html": {
+  "cnt": {
+   "button": 3
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/agent/components/chat-visibility-selector/chat-visibility-selector.component.html": {
+  "cnt": {
+   "button": 2
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "agent"
+ },
+ "src/ui/gen-ui/components/genui-node/genui-node.component.html": {
+  "cnt": {
+   "a": 2,
+   "audio": 1,
+   "button": 13,
+   "details": 2,
+   "fieldset": 1,
+   "img": 4,
+   "input": 8,
+   "label": 8,
+   "legend": 1,
+   "option": 2,
+   "select": 1,
+   "summary": 2,
+   "table": 1,
+   "textarea": 2,
+   "video": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-action-provenance/genui-action-provenance.component.html": {
+  "cnt": {
+   "details": 1,
+   "summary": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-schedule/genui-schedule.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-map/genui-map.component.html": {
+  "cnt": {
+   "button": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-visual/genui-visual.component.html": {
+  "cnt": {
+   "iframe": 1
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-gantt/genui-gantt.component.html": {
+  "cnt": {
+   "button": 3
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ },
+ "src/ui/gen-ui/components/genui-social-post/genui-social-post.component.html": {
+  "cnt": {
+   "button": 3,
+   "img": 4
+  },
+  "spec": true,
+  "testid": 0,
+  "forms": false,
+  "area": "gen-ui"
+ }
+}
