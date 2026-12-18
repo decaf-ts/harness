@@ -2,7 +2,7 @@
 
 Owner addition (verbatim, 2026-12-18): "ngx-decaf-dsw- vira ngx-decaf-agent-".
 
-Base `f8b6c20` + owner's working tree. The four components under `src/ui/agent/components/`
+Base `11ac144` (owner commit; the four folders' README/scss edits are committed). The four components under `src/ui/agent/components/`
 carry the old DeepSeek-port `dsw` prefix; AGENTS.md says class and selector prefix is `dcf-`,
 never `dsw-`. This batch renames the four components to the owner's new selector pattern
 `ngx-decaf-agent-<name>`.
@@ -138,11 +138,14 @@ READMEs, specs). All belong to B11.
 
 ## 4. Preconditions and mechanics
 
-- The working tree already carries the owner's UNCOMMITTED edits in these folders (7 files:
-  `dsw-composer-shell/README.md` + `dsw-composer-shell.component.scss`,
-  `dsw-session-header/README.md` + `.scss`, `dsw-settings-drawer/README.md` + `.scss`,
-  `dsw-sidebar.component.scss` — the owner's `--dsw-` -> `--dcf-` rename). B11 runs only after
-  the owner commits them (add alongside the S1 precondition).
+- The owner's edits in these folders (7 files: README + scss in `dsw-composer-shell`,
+  `dsw-session-header`, `dsw-settings-drawer`, and `dsw-sidebar.component.scss` — the `--dcfh-`
+  -> `--dcf-` variable rename) are committed at `11ac144`. Verify at B11 start:
+  `git status --porcelain src/ui/agent/components/dsw-*` empty and `git log` contains `11ac144`.
+- B11 also carries the S3 standards conversion and element swaps for the four folders in the same
+  pass (`evidence/STANDARDS.md` R1–R10): after B11 the shells have zero `dcf-dsw-*__*`/`--` BEM
+  hooks (`chat-composer__*` in the composer scss included); any hook kept is non-BEM
+  `dcf-agent-*` under a documented irreducible scss rule (keyframes/pseudo/third-party DOM).
 - Use `git mv` for every folder/file rename in B11 (four folders and their files) so history
   follows the rename.
 - B11 edits `src/ui/harness/styles/variables.css` (`ngx-decaf-dsw-sidebar` block, 3 lines);

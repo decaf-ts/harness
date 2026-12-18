@@ -1,8 +1,10 @@
 # Token map — for-angular names -> `--dcf-harness-*` tokens -> user-suggestion values
 
-Base `f8b6c20` + owner's working tree. Inputs: `src/ui/harness/styles/tokens.css`
-(user-suggestion catalogue, 491 tokens currently prefixed `--dcf-`, owner is renaming the
-prefix), `src/ui/harness/styles/variables.css` (owner's uncommitted file), for-angular source
+Base `11ac144` (owner commit: the `--dcfh-` -> `--dcf-` prefix rename of `tokens.css` is landed;
+491 `--dcf-*` declarations, 81 dark overrides; `variables.css` is tracked; earlier scan at
+`f8b6c20` + owner working tree). Inputs: `src/ui/harness/styles/tokens.css`
+(user-suggestion catalogue, 491 declarations currently prefixed `--dcf-`, zero `--dcf-harness-`
+before S1), `src/ui/harness/styles/variables.css` (tracked at `11ac144`), for-angular source
 read-only (`/home/demerson/development/pdm/decaf/for-angular/src/assets/theme/variables.scss`,
 `src/tailwind.theme.css`, `src/harness-ui/theme/_tokens.scss`).
 
@@ -66,11 +68,15 @@ resolved by this table so the new file has no `var(--dcf-*)` chains). Formula to
 every mapped for-angular variable is declared in every block where it appeared as
 `--<for-angular-name>: var(--dcf-harness-<slug>);`. Unchanged variables (Table C) stay as-is.
 
-**Rule N5 — tokens renamed in slice S1.** The implementer rewrites `tokens.css` from the old
-`--dcf-*` names to the `--dcf-harness-*` names in Table A and Table B (deterministic: one row
-per name, values already resolved), and maps every mapped declaration in `variables.css` to
-`var(--dcf-harness-<slug>)`, as part of slice S1; the owner commits the uncommitted prefix rename
-of `tokens.css`/`variables.css` first (precondition).
+**Rule N5 — tokens renamed in slice S1.** The implementer rewrites `tokens.css` from the
+current `--dcf-*` names (491 declarations; owner prefix rename `--dcfh-` -> `--dcf-` committed at
+`11ac144`) to the `--dcf-harness-*` names in Table A and Table B (deterministic: one row per
+name, values already resolved), producing 548 distinct `--dcf-harness-*` declarations (Table A:
+125 rows -> 118 distinct harness names, 11 formula tokens; Table B: 431 rows; the two share
+`--dcf-harness-font-mono`), and maps every mapped declaration in `variables.css` to
+`var(--dcf-harness-<slug>)`, as part of slice S1 (owner answer "3 entra logo"). Precondition:
+verify at the start that commit `11ac144` is in history, `src/ui/harness/styles` is clean,
+`variables.css` is tracked, `tokens.css` has 491 `--dcf-*`, zero `--dcfh-`, zero `--dcf-harness-`.
 
 ## How the map is applied (owner's corrected single-entry layering)
 
@@ -95,12 +101,15 @@ of `tokens.css`/`variables.css` first (precondition).
   `html, body, *` font (flagged in `REPORT.md`).
 - **Unchanged variables** (Table C) keep their for-angular values; they have no harness token.
 
-## Table A — for-angular variables mapped to harness tokens (125 rows)
+## Table A — for-angular variables mapped to harness tokens (125 rows; 118 distinct harness names, 11 formula)
 
-Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf-harness-name`
+Table A and Table B share one harness name (`--dcf-harness-font-mono`), so the distinct
+`--dcf-harness-*` declarations after S1 are 118 + 431 - 1 = **548**.
+
+Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 rename) | `dcf-harness-name`
 (new name in `tokens.css`) | for-angular variable it feeds | light | dark | user-suggestion source.
 
-| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
+| current-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
 | --------- | ---------------- | ----------------------------- | ----- | ---- | ---------------------- |
 
 | `--dcf-color-danger` | `--dcf-harness-color-danger` | `--color-danger` | `#9d0006` | `#fb4934` | `--dcf-color-danger` tokens.css:138 |
@@ -233,7 +242,7 @@ Columns: `dcfh-name` (current token in `tokens.css` before the S1 rename) | `dcf
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
-| dcfh-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
+| current-name | dcf-harness-name | for-angular variable it feeds | light | dark | user-suggestion source |
 | --------- | ---------------- | ----------------------------- | ----- | ---- | ---------------------- |
 
 | `--dcf-accent` | `--dcf-harness-accent` | — (new harness token) | `oklch(0.945 0 0)` | `oklch(0.295 0.002 250)` | `--dcf-accent` tokens.css:22, 544 |

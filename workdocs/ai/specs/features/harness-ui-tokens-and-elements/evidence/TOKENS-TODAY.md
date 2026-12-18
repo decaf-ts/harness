@@ -1,4 +1,4 @@
-# How the frontend loads its tokens today (base `f8b6c20` + owner's working tree)
+# How the frontend loads its tokens today (base `11ac144`; the original scan was taken at `f8b6c20` + owner working tree and re-checked at `11ac144`)
 
 All paths relative to `/home/demerson/development/pdm/harness` unless stated. The for-angular
 library source is read-only at `/home/demerson/development/pdm/decaf/for-angular`; the built copy
@@ -146,8 +146,8 @@ layer; the two for-angular entries disappear from `angular.json`.
 
 ## 3. The harness UI stylesheets as the working tree stands
 
-- `src/ui/harness/styles/variables.css` (untracked in git, renamed from the committed
-  `harness-variables.css` in `9615a9c`; owner's working tree): 329 unique declarations in 8 blocks
+- `src/ui/harness/styles/variables.css` (tracked in git since commit `11ac144`, renamed from the
+  committed `harness-variables.css` in `9615a9c`): 329 unique declarations in 8 blocks
   — copied for-angular variables plus the Tailwind `@theme`/default tokens our code uses
   (`:root` palette at lines 14-291, library base tokens at 296, semantic surfaces at 336, dark
   overrides at 342-347, gen-ui dark palette at 354-375, radius/spacing/font at 381-389, Tailwind
@@ -155,37 +155,42 @@ layer; the two for-angular entries disappear from `angular.json`.
   Not imported anywhere yet at the base (the target is: registered in
   `src/frontend/angular.json` in place of the two for-angular entries, importing the for-angular
   sheets then `tokens.css`; see §2.1).
-- `src/ui/harness/styles/tokens.css` (committed in `f8b6c20`, renamed from `harness-tokens.css`):
-  491 user-suggestion design tokens, declared with the `--dcf-` prefix on `:root` (light) and
-  81 overrides on `.dcf-palette-dark` (dark). `TOKENS.md` records provenance. Not imported
-  anywhere yet.
+- `src/ui/harness/styles/tokens.css` (committed since `f8b6c20`; owner prefix rename `--dcfh-` ->
+  `--dcf-` committed at `11ac144`): 491 user-suggestion design-token declarations, all `--dcf-*`
+  on `:root` (light) and 81 overrides on `.dcf-palette-dark` (dark); zero `--dcfh-` and zero
+  `--dcf-harness-` names at `11ac144`. `TOKENS.md` records provenance. Not imported anywhere
+  yet.
 - `src/ui/harness/styles/INVENTORY.md`, `README.md`, `TOKENS.md`: the provenance/inventory docs;
   `ANALYSIS-18-12-2026-css-variables-after-dcfh-rename.md` (untracked, owner's) documents the
   post-rename inconsistencies: 109 undeclared `--dcf-*` host references (58 `--dcf-alias-*`,
   35 `--dcf-g-*`, 11 `--dcf-static-*`, ...), 12 dangling `--dcf-alias-*`, 29 `dcfh-*` class
   names, legacy `dsw-` selectors.
-- `src/ui/harness/theme/_tokens.scss` (owner's uncommitted edits): the same alias chain as
-  variables.css lines 447-728, imported by harness SCSS; still references undeclared
-  `--dcf-alias-*` host tokens.
+- `src/ui/harness/theme/_tokens.scss` (committed at `11ac144`): the same alias chain as
+  variables.css lines 447-728, pulled in by the harness scope selectors `.harness-ui`,
+  `[data-harness-ui]`, `.harness-board`, `.harness-projects`, `.harness-project-settings`,
+  `.harness-workspaces`, `.harness-graph`; still references undeclared `--dcf-alias-*` host
+  tokens. Pre-existing debt kept in `TICKET-18-12-2026-03`; shared-styles audit in
+  `evidence/STANDARDS.md` records no BEM hooks to convert.
 - `src/ui/harness/ng-package.json`: only `lib.entryFile` (no `assets`, no build step); `src/ui`
   is consumed in place by the Angular app through the `tsconfig` aliases `@harness/ui`,
   `@harness/slots`, `@harness/gen-ui`, `@harness/agent` (`src/frontend/tsconfig.json` paths), not
   through a published package.
 
-## 4. The owner's two token files and the pending rename
+## 4. The owner's two token files and the completed precondition
 
-- `tokens.css` (user-suggestion catalogue) is still `--dcf-*` in the working tree at the time
-  of this writing; the owner stated it is being renamed `--dcf-` -> `--dcf-`, after which its
-  names share the for-angular `--dcf-*` namespace. Overlap after that rename, computed from
-  tokens.css vs variables.css and the library source:
+- `tokens.css` is now `--dcf-*` at HEAD `11ac144`: the owner committed the prefix rename
+  `--dcfh-` -> `--dcf-` (491 `--dcf-*` declarations on `:root`, 81 `.dcf-palette-dark`
+  overrides, zero `--dcfh-`, zero `--dcf-harness-`). It shares the `--dcf-*` namespace with the
+  for-angular names until S1 renames it; overlap computed from tokens.css vs variables.css and
+  the library source:
   - names declared in `variables.css`: `--dcf-color-danger`, `--dcf-color-success`,
     `--dcf-color-warning`, `--dcf-radius-sm`, `--dcf-radius-md`, `--dcf-z-overlay`;
   - library `variables.scss` names (`--dcf-color-text-primary`, `--dcf-font-family-base`,
     `--dcf-font-weight-medium`) stay for-angular names; they resolve through the mapped
     for-angular variables/aliases.
-- `variables.css` references 16 distinct `--dcf-alias-*` / `--dcf-specific-sidebar-fill` host
-  tokens that no local stylesheet declares (the analysis's 109 undeclared `--dcf-*` includes the
-  component SCSS references).
+- `variables.css` is tracked in git since `11ac144`; it references 16 distinct undeclared
+  `--dcf-alias-*` / `--dcf-specific-sidebar-fill` host tokens that no local stylesheet declares
+  (the analysis's 109 undeclared `--dcf-*` includes the component SCSS references).
 - **Owner naming decision (final)**: "var(--dcf-harness - nome que tenha logica, baseado nos
   nomes do for angular)". `tokens.css` holds the user-suggestion values under
   `--dcf-harness-<role-name>` names derived from the for-angular variable vocabulary (TOKEN-MAP
@@ -194,9 +199,17 @@ layer; the two for-angular entries disappear from `angular.json`.
   `--dcf-harness-color-primary`; Rule N2: US-only tokens keep their role name under
   `--dcf-harness-`); `variables.css` overrides every mapped for-angular variable by its
   for-angular name with `var(--dcf-harness-<slug>)`. Slice S1 renames all 491 current
-  `--dcf-<role-name>` names to the 556 `--dcf-harness-*` names of TOKEN-MAP Tables A+B (125 mapped + 431
-  new) with resolved light/dark values; Table C (204 for-angular names) stays unchanged. The
-  references-vs-literals open question is closed (references by the harness names).
+  `--dcf-<role-name>` declarations to the 548 distinct `--dcf-harness-*` declarations derived
+  from TOKEN-MAP Tables A and B (125 Table A rows -> 118 distinct harness names, 11 formula; 431
+  Table B names, `--dcf-harness-font-mono` shared) with resolved light/dark values; Table C
+  (204 for-angular names) stays unchanged. Owner answer "3 entra logo" keeps the rename in S1.
+  The references-vs-literals open question is closed (references by the harness names).
+- **Precondition verified at planner cutoff (`11ac144`)**: `git status --porcelain
+  src/ui/harness/styles src/ui/agent/components/dsw-*` is empty; `git ls-files --error-unmatch
+  src/ui/harness/styles/variables.css` succeeds; `grep -c -- '--dcfh-' tokens.css` = 0;
+  `grep -c -- '--dcf-harness-' tokens.css` = 0; 491 `--dcf-*` declarations; the four dsw folders'
+  README/scss edits are committed; the only dirty path is the owner's `AGENTS.md` edit (untouched).
+  The implementer re-runs these exact greps at implementation start (AC 14).
 
 ## 5. Verification surface / gates at the base
 

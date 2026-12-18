@@ -1,6 +1,6 @@
 # Native-element inventory — `src/ui/**` (Part 2)
 
-Base `f8b6c20` + the owner's working tree (`refactoring`). Scanned every `.html` template and
+Base `f8b6c20` + the owner's working tree (`refactoring`); re-checked at `11ac144` (owner commit only renamed CSS custom properties and committed docs/scss, no template element change). Scanned every `.html` template and
 every inline `template: \`...\`` in production `.ts` under `src/ui/{harness,agent,gen-ui,slots}`
 (specs excluded; HTML comments stripped) for native elements that have a `@decaf-ts/for-angular`
 component equivalent. Raw data: `evidence/ELEMENTS-scan.json` (per-file counts).

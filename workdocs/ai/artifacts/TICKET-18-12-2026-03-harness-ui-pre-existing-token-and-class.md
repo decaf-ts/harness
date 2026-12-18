@@ -9,10 +9,13 @@ date: 2026-12-18
 ## Context
 
 Found while planning the `harness-ui-tokens-and-elements` spec
-(`workdocs/ai/specs/features/harness-ui-tokens-and-elements/`, base commit `f8b6c20`, 2026-12-18).
-The spec maps the user-suggestion tokens into `src/ui/harness/styles/variables.css` and fixes
-native elements; the items below are pre-existing problems the spec neither creates nor fixes
-(recorded in `evidence/TOKEN-MAP.md` and `evidence/TOKENS-TODAY.md`; the owner's analysis is
+(`workdocs/ai/specs/features/harness-ui-tokens-and-elements/`, base commit `11ac144` after
+`f8b6c20`, 2026-12-18). The spec maps the user-suggestion tokens into
+`src/ui/harness/styles/variables.css`, fixes native elements, converts the 110 component folders
+to the decaf standards (S3, `evidence/STANDARDS.md`) and runs the accessibility audit (S4); the
+items below are the remaining pre-existing problems the spec neither creates nor fixes
+(recorded in `evidence/TOKEN-MAP.md`, `evidence/TOKENS-TODAY.md` and `evidence/STANDARDS.md`; the
+owner's analysis is
 `workdocs/ai/analysys/ANALYSIS-18-12-2026-css-variables-after-dcfh-rename.md`).
 
 ## What is missing / broken
@@ -45,7 +48,13 @@ native elements; the items below are pre-existing problems the spec neither crea
    identifiers are moved to `ngx-decaf-agent-*` by batch B11 of the
    `harness-ui-tokens-and-elements` spec (`evidence/DSW-RENAME.md`); only the remaining `dsw`
    debt outside those four folders (plugin `--dsw-alias-*` themes/skills, stale
-   `INVENTORY.md`/`README.md` paths, e2e prose comments) stays here.
+   `INVENTORY.md`/`README.md` paths, e2e prose comments) stays here. The BEM/semantic class
+   hooks (`__`/`--`, `is-`/`has-`, `ct-`/`pe-`/`dcfh-`/`dsw-`/`dsl-`) and the two `dcfh-*`
+   hooks inside component folders are removed by S3 across batches B1–B18
+   (`evidence/STANDARDS.md`); the legacy scope selectors in `harness/theme/_tokens.scss`
+   (`.harness-ui`, `[data-harness-ui]`, `.harness-board`, `.harness-projects`,
+   `.harness-project-settings`, `.harness-workspaces`, `.harness-graph`) and the test-only
+   stub components in `harness/testing/harness-ui-testing.ts` stay here.
 5. **Docs drift**: `src/ui/harness/styles/INVENTORY.md` has three duplicate unresolved rows,
    misses `--anchor`/`--dcf-harness-shell-topbar-height`, still lists the four radius tokens now
    resolved by `tokens.css`, and does not cover the 491 user-suggestion tokens; `README.md` and
