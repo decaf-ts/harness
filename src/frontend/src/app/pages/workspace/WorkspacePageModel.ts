@@ -7,17 +7,21 @@
  * part into the shell menu. Only `main` stays in the page content rendered by the default page.
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
-import { model, type ModelArg } from '@decaf-ts/decorator-validation';
-import { uielement, uilayout, uilayoutprop } from '@decaf-ts/ui-decorators';
-import { slot, slotComponent, slotContribution } from '../../slots/slot.decorator';
-import { browserPanelContribution } from '../../plugins/browser-panel.registration';
-import { WorkspaceChatComponent } from '../../components/workspace-chat/workspace-chat.component';
-import { WorkspaceInspectorComponent } from '../../components/workspace-inspector/workspace-inspector.component';
-import { WorkspaceSidebarComponent } from '../../components/workspace-sidebar/workspace-sidebar.component';
-import { WorkspaceTopbarComponent } from '../../components/workspace-topbar/workspace-topbar.component';
-import { BasePageModel } from '../../shared/BasePageModel';
+import { model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import {
+  slot,
+  slotComponent,
+  slotContribution,
+} from "../../slots/slot.decorator";
+import { browserPanelContribution } from "../../plugins/browser-panel.registration";
+import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
+import { WorkspaceInspectorComponent } from "../../components/workspace-inspector/workspace-inspector.component";
+import { WorkspaceSidebarComponent } from "../../components/workspace-sidebar/workspace-sidebar.component";
+import { WorkspaceTopbarComponent } from "../../components/workspace-topbar/workspace-topbar.component";
+import { BasePageModel } from "../../shared/BasePageModel";
 
-@uilayout('ngx-decaf-section', true, 1)
+@uilayout("ngx-decaf-section", true, 1)
 @model()
 export class WorkspacePageModel extends BasePageModel {
   static ngxProviders = [
@@ -41,8 +45,8 @@ export class WorkspacePageModel extends BasePageModel {
 
   @slot()
   @slotComponent(WorkspaceChatComponent)
-  @uielement('app-workspace-chat', {})
-  @uilayoutprop('full')
+  @uielement("app-workspace-chat", {})
+  @uilayoutprop("full")
   override main!: string;
 
   @slot()
