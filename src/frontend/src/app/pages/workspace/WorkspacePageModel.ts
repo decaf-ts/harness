@@ -13,6 +13,7 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
 import "../../components/workspace-inspector/workspace-inspector.registration";
+import "../../components/workspace-panel-stubs/workspace-panel-stubs.registration";
 import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
 import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";
 import { WorkspaceSidebarComponent } from "../../components/workspace-sidebar/workspace-sidebar.component";

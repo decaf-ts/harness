@@ -38,7 +38,7 @@ export class ShellMenu extends Model {
    * @description Whether the imenu panel uses the frosted-glass treatment.
    */
   @prop()
-  glassEffect: boolean = true;
+  glassEffect: boolean = false;
 
   /** @description Keeps the menu always open on large screens and hides its pin button. */
   @prop()
