@@ -62,7 +62,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 
     try {
       await stream.ready;
-      await this.api.sendMessage(sessionId, request.message);
+      await this.api.sendMessage(sessionId, request.message, request.modelSelection);
     } catch (error) {
       this.finish(runId, active);
       active.controller.abort();

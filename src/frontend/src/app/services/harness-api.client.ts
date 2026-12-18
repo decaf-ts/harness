@@ -22,6 +22,8 @@ import { firstValueFrom } from "rxjs";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import { asError } from "../utils/errors";
+import { chatMessageBody } from "../transport/chat-message-body";
+import type { ChatMessageModelSelection } from "../transport/chat-message-body";
 import { Environment } from "../../environments/environment";
 import type { HarnessUiEnv } from "../../environments/types";
 
@@ -1037,11 +1039,17 @@ export class HarnessApiClient {
     }
   }
 
-  /** Enqueue a user message on a session. */
-  async sendMessage(sessionId: string, content: string): Promise<void> {
-    await this.request<unknown>("POST", `/sessions/${encodeURIComponent(sessionId)}/messages`, {
-      content,
-    });
+  /** Enqueue a user message on a session, optionally carrying the curated model selection. */
+  async sendMessage(
+    sessionId: string,
+    content: string,
+    selection?: ChatMessageModelSelection,
+  ): Promise<void> {
+    await this.request<unknown>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/messages`,
+      chatMessageBody(content, selection),
+    );
   }
 
   /**

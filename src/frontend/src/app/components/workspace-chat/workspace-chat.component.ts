@@ -15,7 +15,8 @@ import {
   DcfChatMessageComponent,
   DcfChatThinkingMessageComponent,
 } from '@harness/agent';
-import { DcfChatComposerComponent } from '@harness/agent';
+import { DcfChatComposerComponent, DcfChatModelSelectorComponent } from '@harness/agent';
+import type { AgentChatModel } from '@harness/agent';
 import { WorkspacePageService } from '../../services/workspace-page.service';
 import { workspaceChatTheme } from './theme';
 import type { IWorkspaceChatTheme } from './theme';
@@ -29,6 +30,7 @@ import type { IWorkspaceChatTheme } from './theme';
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
+    DcfChatModelSelectorComponent,
   ],
   templateUrl: './workspace-chat.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +50,12 @@ export class WorkspaceChatComponent {
   protected readonly running = this.chat.running;
   /** Last surfaced error, or `null`. */
   protected readonly error = this.chat.error;
+  /** Models offered by the provider catalogue. */
+  protected readonly models = this.page.models;
+  /** Selected model. */
+  protected readonly selectedModel = this.page.selectedModel;
+  /** Selected reasoning effort id, or `null` for the provider default. */
+  protected readonly selectedEffort = this.page.selectedEffort;
   /** Composer draft text. */
   protected readonly draft = signal('');
   /** Thinking placeholder shows while no assistant message is streaming yet. */
@@ -63,6 +71,16 @@ export class WorkspaceChatComponent {
   /** Sends the trimmed prompt with the curated model selection. */
   async handleSend(message: string): Promise<void> {
     await this.page.sendMessage(message);
+  }
+
+  /** Selects the model and resets the effort to the model default. */
+  protected handleModelChange(model: AgentChatModel): void {
+    this.page.selectModel(model);
+  }
+
+  /** Selects the reasoning effort, or `undefined` for the provider default. */
+  protected handleEffortChange(effort: string | undefined): void {
+    this.page.selectEffort(effort ?? null);
   }
 
   /** Stops the active run. */

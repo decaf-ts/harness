@@ -30,5 +30,16 @@
     (valueChange)="handleDraftChange($event)"
     (send)="handleSend($event)"
     (stop)="handleStop()"
-  />
+  >
+    <div chatComposerEnd [class]="theme.selectors">
+      <ngx-decaf-chat-model-selector
+        [models]="models()"
+        [model]="selectedModel()"
+        [effort]="selectedEffort()"
+        [disabled]="running()"
+        (modelChange)="handleModelChange($event)"
+        (effortChange)="handleEffortChange($event)"
+      />
+    </div>
+  </ngx-decaf-chat-composer>
 </section>
