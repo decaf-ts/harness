@@ -68,6 +68,91 @@
     }
   },
   "harness": {
+    "workspace": {
+      "common": {
+        "retry": "Tentar novamente"
+      },
+      "relative": {
+        "now": "agora",
+        "minutes": "há {{count}}m",
+        "hours": "há {{count}}h",
+        "days": "há {{count}}d"
+      },
+      "sidebar": {
+        "aria": "Sessões do workspace",
+        "search": "Pesquisar sessões",
+        "projectSelector": "Projeto",
+        "selectProject": "Selecionar um projeto",
+        "noWorkspace": "Selecione um projeto para ver as sessões.",
+        "sessions": "Sessões",
+        "projects": "Projetos",
+        "newSession": "Nova sessão",
+        "untitled": "Sessão sem título",
+        "loading": "A carregar workspaces…",
+        "loadError": "Não foi possível carregar as listas de workspace.",
+        "empty": "Ainda não há sessões nem workspaces.",
+        "emptyQuery": "Nenhuma sessão ou workspace corresponde à pesquisa.",
+        "sessionsEmpty": "Sem sessões sem projeto.",
+        "projectsEmpty": "Nenhum projeto registado.",
+        "projectEmpty": "Ainda sem sessões neste workspace."
+      },
+      "topbar": {
+        "newSession": "Nova sessão",
+        "toolbar": "Barra de sessão",
+        "showInspector": "Mostrar painel de informações",
+        "hideInspector": "Ocultar painel de informações"
+      },
+      "approval": {
+        "label": "Modo de aprovação",
+        "mode": {
+          "ask": "Perguntar antes de agir",
+          "edits": "Aprovar por mim",
+          "full": "Acesso total"
+        }
+      },
+      "inspector": {
+        "title": "Informação da sessão",
+        "workspace": "Workspace",
+        "workspaceName": "Nome",
+        "path": "Caminho",
+        "noWorkspace": "Nenhum workspace selecionado.",
+        "session": "Sessão",
+        "sessionTitle": "Título",
+        "sessionId": "Id da sessão",
+        "state": "Estado",
+        "updated": "Atualizada",
+        "noSession": "Nenhuma sessão selecionada.",
+        "model": "Modelo e raciocínio",
+        "modelName": "Modelo",
+        "provider": "Fornecedor",
+        "effort": "Raciocínio",
+        "approval": "Modo de aprovação",
+        "providerDefault": "Predefinição do fornecedor",
+        "noModel": "Nenhum modelo selecionado.",
+        "noModels": "Nenhum modelo disponível no catálogo de fornecedores.",
+        "usage": "Utilização",
+        "usageError": "Não foi possível carregar os dados de utilização.",
+        "usageLoading": "A carregar utilização…",
+        "totalCost": "Custo total",
+        "inputTokens": "Tokens de entrada",
+        "outputTokens": "Tokens de saída",
+        "calls": "Chamadas",
+        "budget": "Orçamento",
+        "budgetState": {
+          "unset": "Sem limite definido",
+          "ok": "Dentro do orçamento",
+          "warning": "Limite de aviso atingido",
+          "hard-stop": "Limite máximo atingido"
+        },
+        "budgetUsage": "Utilização do orçamento",
+        "budgetSpent": "{{spent}} de {{limit}} gastos",
+        "noBudget": "Nenhum limite de orçamento configurado.",
+        "branch": "Ramo",
+        "branchUnavailable": "Os dados do ramo Git ainda não são expostos pela API.",
+        "account": "Conta",
+        "accountUnavailable": "Não há dados de conta disponíveis."
+      }
+    },
     "ai": {
       "budget": {
         "title": "Orçamentos e limites",

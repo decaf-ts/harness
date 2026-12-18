@@ -42,6 +42,7 @@ export class AppRoutes {
       ),
     isCrud: false,
     title: "menu.workspace",
+    page: { fullscreen: true, card: "blank" },
     menu: { label: "menu.workspace", icon: "ti-folders" },
   })
   workspace!: IDcfUiRouteConfig;

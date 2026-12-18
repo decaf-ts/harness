@@ -10,6 +10,7 @@ import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { MainComponent } from "../../components/main/main.component";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
 import { BasePageModel } from "../../shared/BasePageModel";
+import { slot, slotComponent } from "../../slots/slot.decorator";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 
 @uilayout("ngx-decaf-section", true, 1)
@@ -29,6 +30,8 @@ export class SettingsPageModel extends BasePageModel {
   @uilayoutprop("full")
   override left!: string;
 
+  @slot()
+  @slotComponent(MainComponent)
   @uielement("app-main", {
     model: "settings",
     title: "settings",

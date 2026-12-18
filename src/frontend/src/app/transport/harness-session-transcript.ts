@@ -1,7 +1,7 @@
-import type { AgentChatComponent } from "@decaf-ts/for-angular/agent";
+import type { DcfAgentChatComponent } from "@decaf-ts/for-angular/agent";
 import type { HarnessSessionEvent } from "../services/harness-api.client";
 
-type ChatMessages = AgentChatComponent["service"]["chat"]["messages"];
+type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];
 
 /**
  * @description Project a durable session log into chat transcript messages
@@ -91,7 +91,7 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
  * @category Client
  */
 export async function restoreSessionHistory(
-  chat: AgentChatComponent,
+  chat: DcfAgentChatComponent,
   history: () => Promise<HarnessSessionEvent[]>,
   current: () => boolean,
   intervalMs = 2000

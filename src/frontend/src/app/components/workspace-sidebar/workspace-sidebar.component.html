@@ -1,0 +1,121 @@
+<div [class]="theme.root" data-testid="workspace-sidebar">
+  <div [class]="theme.selector">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.trigger"
+      [ariaLabel]="'harness.workspace.sidebar.projectSelector' | translate"
+      [ariaExpanded]="menuOpen()"
+      [ariaHasPopup]="'menu'"
+      data-testid="workspace-project-trigger"
+      (clickEvent)="handleToggleMenu()"
+    >
+      <ngx-decaf-icon name="folder" size="small" aria-hidden="true" />
+      <span [class]="theme.selectorValue">{{ activeTitle() }}</span>
+      <ngx-decaf-icon name="chevron-down" size="small" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-dropdown
+      [isOpen]="menuOpen()"
+      [ariaLabel]="'harness.workspace.sidebar.projectSelector' | translate"
+      [baseClassName]="theme.panel"
+      data-testid="workspace-project-menu"
+      (closeEvent)="menuOpen.set(false)"
+    >
+      @for (workspace of page.workspaces(); track workspace.workspaceId) {
+        <ngx-decaf-dropdown-item
+          [baseClassName]="workspace.workspaceId === activeWorkspaceId() ? theme.itemActive : theme.item"
+          [checked]="workspace.workspaceId === activeWorkspaceId()"
+          [ariaLabel]="workspaceLabel(workspace)"
+          [attr.data-testid]="'workspace-project-option-' + workspace.workspaceId"
+          (clickEvent)="handleSelectWorkspace(workspace)"
+        >
+          <span [class]="theme.itemLabel" [attr.title]="workspace.path">{{ workspaceLabel(workspace) }}</span>
+          @if (workspace.workspaceId === activeWorkspaceId()) {
+            <ngx-decaf-icon name="check" size="small" aria-hidden="true" />
+          }
+        </ngx-decaf-dropdown-item>
+      }
+      @if (!page.workspaces().length) {
+        <span [class]="theme.muted" role="status">{{ 'harness.workspace.sidebar.projectsEmpty' | translate }}</span>
+      }
+    </ngx-decaf-dropdown>
+  </div>
+
+  <div [class]="theme.search">
+    <ngx-decaf-searchbar
+      [placeholder]="'harness.workspace.sidebar.search' | translate"
+      [debounce]="150"
+      [showShortcutBadge]="false"
+      [showCancelButton]="'never'"
+      (searchEvent)="handleSearch($event)"
+    />
+  </div>
+
+  @if (loadError(); as error) {
+    <ngx-decaf-empty-state
+      [class]="theme.emptyState"
+      [translatable]="false"
+      [showIcon]="false"
+      [title]="error"
+      [subtitle]="'harness.workspace.sidebar.loadError' | translate"
+      [buttonText]="'harness.workspace.common.retry' | translate"
+      (buttonEvent)="handleRetry()"
+    />
+  } @else if (loading() && !page.workspaces().length && !page.sessions().length) {
+    <div [class]="theme.state" role="status">
+      <ngx-decaf-spinner name="crescent" color="primary" />
+      <span>{{ 'harness.workspace.sidebar.loading' | translate }}</span>
+    </div>
+  } @else {
+    <div [class]="theme.scroll">
+      <section data-testid="workspace-sidebar-sessions">
+        <div [class]="theme.groupHeader">
+          <span [class]="theme.groupTitle">{{ 'harness.workspace.sidebar.sessions' | translate }}</span>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.newButton"
+            [ariaLabel]="'harness.workspace.sidebar.newSession' | translate"
+            data-testid="workspace-sidebar-new"
+            (clickEvent)="handleNewSession()"
+          >
+            <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
+        @if (!activeWorkspaceId()) {
+          <p [class]="theme.muted" role="status">{{ 'harness.workspace.sidebar.noWorkspace' | translate }}</p>
+        } @else if (!empty()) {
+          <div role="list">
+            @for (session of sessions(); track session.sessionId) {
+              <button
+                type="button"
+                role="listitem"
+                [ngClass]="session.sessionId === activeSessionId() ? theme.sessionActive : theme.session"
+                [attr.aria-current]="session.sessionId === activeSessionId() ? 'true' : null"
+                [attr.data-testid]="'workspace-sidebar-session-' + session.sessionId"
+                (click)="handleSelectSession(session)"
+              >
+                <span [class]="theme.sessionTitle">{{
+                  session.title || ('harness.workspace.sidebar.untitled' | translate)
+                }}</span>
+                <span [class]="theme.sessionTime">{{ relativeTime(session.updatedAt) }}</span>
+              </button>
+            }
+          </div>
+        } @else {
+          <ngx-decaf-empty-state
+            [class]="theme.emptyState"
+            [showIcon]="false"
+            [translatable]="false"
+            [title]="
+              (query().trim()
+                ? 'harness.workspace.sidebar.emptyQuery'
+                : 'harness.workspace.sidebar.projectEmpty'
+              ) | translate
+            "
+          />
+        }
+      </section>
+    </div>
+  }
+</div>

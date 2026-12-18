@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import {
   CPTKN,
   provideDecafDarkMode,
@@ -10,6 +10,9 @@ import {
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HARNESS_UI_API_BASE } from '@harness/ui';
+import { SLOT_REGISTRY } from '@harness/slots';
+import { SHELL_SLOTS } from './components/shell/slot.directive';
+import { PageSlotsService } from './services/page-slots.service';
 import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@decaf-ts/for-angular/agent';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
@@ -23,6 +26,14 @@ export const appConfig: ApplicationConfig = {
   providers: [
     // ponytail: no provideDecafEnvironment/provideDecafDbAdapter yet; add them with src/environments and the data layer.
     { provide: CPTKN, useValue: provideDecafDynamicComponents() },
+    provideAppInitializer(() => {
+      const registry = inject(SLOT_REGISTRY);
+      for (const slot of SHELL_SLOTS) {
+        const key = `shell.${slot}`;
+        if (!registry.spec(key)) registry.declare(key, { kind: 'single' }, 'app-root-shell');
+      }
+      inject(PageSlotsService);
+    }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(),

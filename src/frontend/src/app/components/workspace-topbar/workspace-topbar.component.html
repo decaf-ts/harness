@@ -1,0 +1,20 @@
+<div [class]="theme.root" data-testid="workspace-topbar">
+  <div [class]="theme.tabsRow">
+    <ngx-decaf-tab
+      [items]="tabItems()"
+      [activeIndex]="activeIndex()"
+      [className]="theme.tabHost"
+      (tabChange)="handleTabChange($event)"
+    />
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.action"
+      [ariaLabel]="'harness.workspace.topbar.newSession' | translate"
+      data-testid="workspace-topbar-new"
+      (clickEvent)="handleNewSession()"
+    >
+      <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+</div>

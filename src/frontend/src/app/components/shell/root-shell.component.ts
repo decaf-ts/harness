@@ -11,6 +11,7 @@
  * menu/header visibility follows `NgxMenuService`.
  */
 import { CommonModule } from '@angular/common';
+import type { Type } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -224,6 +225,15 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /** Menu items pushed by a component; `undefined` falls back to the route-driven menu. */
   readonly menuItems = input<IDcfMenuItem[] | undefined>(undefined);
+  /** Optional component projected into the menu header in place of the brand logo. */
+  readonly menuHeader = input<Type<unknown> | null>(null);
+
+  /** Menu items handed to the library menu; a custom menu header hides the route-driven menu. */
+  protected readonly effectiveMenuItems = computed<IDcfMenuItem[] | undefined>(() => {
+    const items = this.menuItems();
+    if (items !== undefined) return items;
+    return this.menuHeader() ? [] : undefined;
+  });
 
   /** Whether a page or shell explicitly enables the header on wider viewports. */
   readonly headerEnabled = model<boolean>(false);

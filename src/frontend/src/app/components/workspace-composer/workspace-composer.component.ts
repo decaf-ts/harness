@@ -19,12 +19,19 @@ import {
   viewChild,
 } from '@angular/core';
 import { Dynamic } from '@decaf-ts/for-angular';
-import { AgentChatService, DcfChatComposerComponent } from '@decaf-ts/for-angular/agent';
+import {
+  AgentChatService,
+  DcfChatComposerComponent,
+  DcfChatModelSelectorComponent,
+} from '@decaf-ts/for-angular/agent';
+import type { AgentChatModel } from '@decaf-ts/for-angular/agent';
 import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
 import { HarnessAtFilePickerComponent } from '@harness/ui';
 import type { HarnessAtFileCandidate } from '@harness/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../../services/harness-api.client';
+import { WorkspacePageService } from '../../services/workspace-page.service';
+import { WorkspaceApprovalSelectorComponent } from '../workspace-approval-selector/workspace-approval-selector.component';
 import { workspaceComposerTheme } from './theme';
 import type { IWorkspaceComposerTheme } from './theme';
 
@@ -32,7 +39,12 @@ import type { IWorkspaceComposerTheme } from './theme';
 @Component({
   selector: 'app-workspace-composer',
   standalone: true,
-  imports: [DcfChatComposerComponent, HarnessAtFilePickerComponent],
+  imports: [
+    DcfChatComposerComponent,
+    DcfChatModelSelectorComponent,
+    HarnessAtFilePickerComponent,
+    WorkspaceApprovalSelectorComponent,
+  ],
   templateUrl: './workspace-composer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -44,6 +56,8 @@ export class WorkspaceComposerComponent implements OnInit {
   private readonly chat = inject(AgentChatService);
   private readonly api = inject(HarnessApiClient);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Shared state of the Workspace page slots. */
+  protected readonly page = inject(WorkspacePageService);
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
 
@@ -51,6 +65,12 @@ export class WorkspaceComposerComponent implements OnInit {
   protected readonly draft = signal('');
   /** Whether a response is running. */
   protected readonly running = this.chat.running;
+  /** Models offered by the provider catalogue. */
+  protected readonly models = this.page.models;
+  /** Selected model. */
+  protected readonly selectedModel = this.page.selectedModel;
+  /** Selected reasoning effort id, or `null` for the provider default. */
+  protected readonly selectedEffort = this.page.selectedEffort;
 
   /** Whether the Files plugin is enabled and its settings allow `@path` mentions. */
   protected readonly atFileEnabled = signal(false);
@@ -93,9 +113,19 @@ export class WorkspaceComposerComponent implements OnInit {
     this.draft.set(value);
   }
 
-  /** Sends the trimmed prompt through the shared chat service. */
+  /** Sends the trimmed prompt with the curated model selection. */
   async handleSend(message: string): Promise<void> {
-    await this.chat.send(message);
+    await this.page.sendMessage(message);
+  }
+
+  /** Selects the model and resets the effort to the model default. */
+  protected handleModelChange(model: AgentChatModel): void {
+    this.page.selectModel(model);
+  }
+
+  /** Selects the reasoning effort, or `undefined` for the provider default. */
+  protected handleEffortChange(effort: string | undefined): void {
+    this.page.selectEffort(effort ?? null);
   }
 
   /** Stops the active run. */

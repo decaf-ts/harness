@@ -1,5 +1,24 @@
-<app-root-shell [footerToggleLabel]="'shell.toggleFooter' | translate" [menuItems]="menuService.items()">
+<app-root-shell
+  [footerToggleLabel]="'shell.toggleFooter' | translate"
+  [menuItems]="menuService.items()"
+  [menuHeader]="menuService.header()"
+>
   <!-- The left sidebar is the library ngx-decaf-imenu rendered by the shell; it builds the menu from the routes. -->
   <div main [class]="theme.outlet"><ion-router-outlet /></div>
+  @if (hasSlotEntries('top')) {
+    <ngx-decaf-slot-outlet top name="shell.top" />
+  }
+  @if (hasSlotEntries('bottom')) {
+    <ngx-decaf-slot-outlet bottom name="shell.bottom" />
+  }
+  @if (hasSlotEntries('footer')) {
+    <ngx-decaf-slot-outlet footer name="shell.footer" />
+  }
+  @if (hasSlotEntries('sidebarRight')) {
+    <ngx-decaf-slot-outlet sidebarRight name="shell.sidebarRight" />
+  }
+  @if (hasSlotEntries('absolute')) {
+    <ngx-decaf-slot-outlet absolute name="shell.absolute" />
+  }
   <app-shell-menu-footer menuFooter (logoutEvent)="handleLogout()" />
 </app-root-shell>

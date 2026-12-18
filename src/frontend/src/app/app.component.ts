@@ -1,11 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
+import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
 import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
-import { ShellSlotDirective } from "./components/shell/slot.directive";
+import { SHELL_SLOTS, ShellSlotDirective } from "./components/shell/slot.directive";
+import type { ShellSlot } from "./components/shell/slot.directive";
 import { RootShellComponent } from "./components/shell/root-shell.component";
+
+/** Regions rendered through slot outlets; `main` stays the router outlet. */
+const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter((slot) => slot !== "main");
 
 @Component({
   selector: "ngx-harness-root",
@@ -13,6 +18,7 @@ import { RootShellComponent } from "./components/shell/root-shell.component";
   imports: [
     RootShellComponent,
     ShellSlotDirective,
+    SlotOutletComponent,
     ShellMenuFooterComponent,
     DcfTranslatePipe,
     IonRouterOutlet,
@@ -23,6 +29,26 @@ import { RootShellComponent } from "./components/shell/root-shell.component";
 export class AppComponent {
   protected readonly theme = appTheme;
   protected readonly menuService = inject(MenuService);
+  private readonly registry = inject(SLOT_REGISTRY);
+  private readonly slotRevision = signal(0);
+
+  constructor() {
+    for (const slot of OUTLET_SLOTS) {
+      this.registry.subscribe(`shell.${slot}`, () => this.slotRevision.update((value) => value + 1));
+    }
+  }
+
+  /**
+   * @description Reports whether a shell slot has at least one active entry.
+   * @summary Keeps empty region outlets out of the root shell content so `ShellSlotDirective`
+   * does not see the region as projected and the shell keeps hiding empty regions.
+   * @param {ShellSlot} slot - Region slot name.
+   * @returns {boolean} True when the slot currently has entries.
+   */
+  protected hasSlotEntries(slot: ShellSlot): boolean {
+    this.slotRevision();
+    return this.registry.entriesOfSlot(`shell.${slot}`).length > 0;
+  }
 
   /**
    * @description Handles the shell logout action.

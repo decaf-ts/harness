@@ -13,25 +13,31 @@
 >
   @if (menuService.visible()) {
     <ng-template #menuHeaderLogo>
-      <ngx-decaf-logo
-        menuHeader
-        [collapsed]="menuService.collapsed()"
-        [title]="shellModel().logo.title"
-        [subtitle]="shellModel().logo.subtitle"
-        [iconSrc]="shellModel().logo.iconSrc"
-        [logoSrc]="shellModel().logo.logoSrc"
-        [logoSrcDark]="shellModel().logo.logoSrcDark"
-        [logoWidth]="shellModel().logo.logoWidth"
-        [logoHeight]="shellModel().logo.logoHeight"
-        [iconSize]="shellModel().logo.iconSize"
-        [alt]="shellModel().logo.alt"
-      />
+      @if (menuHeader(); as header) {
+        <div class="w-full min-w-0" data-testid="root-shell-menu-header">
+          <ng-container [ngComponentOutlet]="header" />
+        </div>
+      } @else {
+        <ngx-decaf-logo
+          menuHeader
+          [collapsed]="menuService.collapsed()"
+          [title]="shellModel().logo.title"
+          [subtitle]="shellModel().logo.subtitle"
+          [iconSrc]="shellModel().logo.iconSrc"
+          [logoSrc]="shellModel().logo.logoSrc"
+          [logoSrcDark]="shellModel().logo.logoSrcDark"
+          [logoWidth]="shellModel().logo.logoWidth"
+          [logoHeight]="shellModel().logo.logoHeight"
+          [iconSize]="shellModel().logo.iconSize"
+          [alt]="shellModel().logo.alt"
+        />
+      }
     </ng-template>
     @if (menuConfig?.footer) {
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
-        [items]="menuItems()"
+        [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"
@@ -53,7 +59,7 @@
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
-        [items]="menuItems()"
+        [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
         [filterHandler]="shellModel().menu.filterHandler ?? menuConfig?.handlers?.filter"

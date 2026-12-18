@@ -1,0 +1,39 @@
+<div [class]="theme.root">
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="theme.trigger"
+    [ariaLabel]="currentKey() | translate"
+    [ariaExpanded]="open()"
+    [ariaHasPopup]="'menu'"
+    data-testid="workspace-approval-trigger"
+    (clickEvent)="handleToggle()"
+  >
+    <ngx-decaf-icon name="shield-check" size="small" aria-hidden="true" />
+    <span [class]="theme.label">{{ 'harness.workspace.approval.label' | translate }}</span>
+    <span [class]="theme.value">{{ currentKey() | translate }}</span>
+    <ngx-decaf-icon name="chevron-down" size="small" aria-hidden="true" />
+  </ngx-decaf-button>
+  <ngx-decaf-dropdown
+    [isOpen]="open()"
+    [ariaLabel]="'harness.workspace.approval.label' | translate"
+    [baseClassName]="theme.panel"
+    data-testid="workspace-approval-menu"
+    (closeEvent)="open.set(false)"
+  >
+    @for (mode of modes; track mode) {
+      <ngx-decaf-dropdown-item
+        [baseClassName]="mode === current() ? theme.itemActive : theme.item"
+        [checked]="mode === current()"
+        [ariaLabel]="'harness.workspace.approval.mode.' + mode | translate"
+        [attr.data-testid]="'workspace-approval-mode-' + mode"
+        (clickEvent)="handleSelect(mode)"
+      >
+        <span [class]="theme.itemLabel">{{ 'harness.workspace.approval.mode.' + mode | translate }}</span>
+        @if (mode === current()) {
+          <ngx-decaf-icon name="check" size="small" aria-hidden="true" />
+        }
+      </ngx-decaf-dropdown-item>
+    }
+  </ngx-decaf-dropdown>
+</div>

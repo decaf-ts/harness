@@ -68,6 +68,91 @@
     }
   },
   "harness": {
+    "workspace": {
+      "common": {
+        "retry": "Retry"
+      },
+      "relative": {
+        "now": "now",
+        "minutes": "{{count}}m ago",
+        "hours": "{{count}}h ago",
+        "days": "{{count}}d ago"
+      },
+      "sidebar": {
+        "aria": "Workspace sessions",
+        "search": "Search sessions",
+        "projectSelector": "Project",
+        "selectProject": "Select a project",
+        "noWorkspace": "Select a project to see its sessions.",
+        "sessions": "Sessions",
+        "projects": "Projects",
+        "newSession": "New session",
+        "untitled": "Untitled session",
+        "loading": "Loading workspaces…",
+        "loadError": "The workspace lists could not be loaded.",
+        "empty": "No sessions or workspaces yet.",
+        "emptyQuery": "No sessions or workspaces match your search.",
+        "sessionsEmpty": "No ungrouped sessions.",
+        "projectsEmpty": "No projects registered.",
+        "projectEmpty": "No sessions in this workspace yet."
+      },
+      "topbar": {
+        "newSession": "New session",
+        "toolbar": "Session toolbar",
+        "showInspector": "Show inspector panel",
+        "hideInspector": "Hide inspector panel"
+      },
+      "approval": {
+        "label": "Approval mode",
+        "mode": {
+          "ask": "Ask before actions",
+          "edits": "Approve for me",
+          "full": "Full access"
+        }
+      },
+      "inspector": {
+        "title": "Session info",
+        "workspace": "Workspace",
+        "workspaceName": "Name",
+        "path": "Path",
+        "noWorkspace": "No workspace selected.",
+        "session": "Session",
+        "sessionTitle": "Title",
+        "sessionId": "Session id",
+        "state": "State",
+        "updated": "Updated",
+        "noSession": "No session selected.",
+        "model": "Model and reasoning",
+        "modelName": "Model",
+        "provider": "Provider",
+        "effort": "Reasoning",
+        "approval": "Approval mode",
+        "providerDefault": "Provider default",
+        "noModel": "No model selected.",
+        "noModels": "No models available from the provider catalogue.",
+        "usage": "Usage",
+        "usageError": "Usage data could not be loaded.",
+        "usageLoading": "Loading usage…",
+        "totalCost": "Total cost",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "calls": "Calls",
+        "budget": "Budget",
+        "budgetState": {
+          "unset": "No limit set",
+          "ok": "Within budget",
+          "warning": "Warning threshold reached",
+          "hard-stop": "Hard stop reached"
+        },
+        "budgetUsage": "Budget usage",
+        "budgetSpent": "{{spent}} of {{limit}} spent",
+        "noBudget": "No budget limit configured.",
+        "branch": "Branch",
+        "branchUnavailable": "Git branch data is not exposed by the API yet.",
+        "account": "Account",
+        "accountUnavailable": "No account data is available."
+      }
+    },
     "ai": {
       "budget": {
         "title": "Budgets & caps",
