@@ -81,8 +81,6 @@
       "sidebar": {
         "aria": "Workspace sessions",
         "search": "Search sessions",
-        "projectSelector": "Project",
-        "selectProject": "Select a project",
         "noWorkspace": "Select a project to see its sessions.",
         "sessions": "Sessions",
         "projects": "Projects",
@@ -93,7 +91,6 @@
         "empty": "No sessions or workspaces yet.",
         "emptyQuery": "No sessions or workspaces match your search.",
         "sessionsEmpty": "No ungrouped sessions.",
-        "projectsEmpty": "No projects registered.",
         "projectEmpty": "No sessions in this workspace yet."
       },
       "topbar": {
@@ -1608,6 +1605,11 @@
       "loading": "Loading sessions…",
       "loadError": "The sessions list could not be loaded.",
       "orchestration": "Orchestration",
+      "workspace": {
+        "selector": {
+          "aria": "Project selector"
+        }
+      },
       "search": {
         "sessions": {
           "aria": "Search sessions"

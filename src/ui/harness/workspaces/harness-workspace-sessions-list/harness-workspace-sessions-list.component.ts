@@ -29,6 +29,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfDropdownComponent,
+  DcfDropdownItemComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
   DcfSpinnerComponent,
@@ -61,6 +63,13 @@ import type { IHarnessWorkspaceSessionsListTheme } from './theme';
 
 const UNGROUPED_KEY = '__ungrouped__';
 
+/** One workspace choice offered by the scoped header selector. */
+export interface IHarnessWorkspaceOption {
+  workspaceId: string;
+  label: string;
+  path?: string;
+}
+
 /**
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
  * @summary Reusable sessions list supporting a scoped single-workspace mode and an
@@ -78,6 +87,8 @@ const UNGROUPED_KEY = '__ungrouped__';
   imports: [
     CommonModule,
     DcfButtonComponent,
+    DcfDropdownComponent,
+    DcfDropdownItemComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
     DcfSpinnerComponent,
@@ -109,6 +120,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
 
   /** Workspace scope; `null` renders every workspace grouped. */
   readonly workspaceId = input<string | null>(null);
+  /** Workspace choices for the scoped header selector; plain title when omitted or single. */
+  readonly workspaceOptions = input<IHarnessWorkspaceOption[]>([]);
   /** Selected session id highlighted in the list. */
   readonly activeSessionId = input<string | null>(null);
   /** Render the orchestration pill; hidden by default. */
@@ -151,9 +164,15 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly expandedSessionGroups = signal<Set<string>>(new Set());
   /** Folded workspace group keys in all-workspaces mode. */
   readonly foldedGroups = signal<Set<string>>(new Set());
+  /** Whether the scoped header workspace selector menu is open. */
+  readonly workspaceMenuOpen = signal(false);
 
   /** Whether the component runs in scoped single-workspace mode. */
   readonly scoped = computed(() => this.workspaceId() !== null);
+  /** Whether the scoped header title renders as a workspace selector. */
+  readonly canSwitchWorkspace = computed(() => this.scoped() && this.workspaceOptions().length > 1);
+  /** DOM id of the scoped workspace selector menu. */
+  readonly workspaceMenuId = computed(() => `${this.uid()}-workspace-menu`);
   /** Derived workspace groups/sections. */
   readonly groups = computed<IHarnessSessionGroup[]>(() =>
     deriveGroups({
@@ -189,7 +208,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     });
     effect(() => {
       this.workspaceId();
-      untracked(() => this.closeSearch());
+      untracked(() => {
+        this.closeSearch();
+        this.workspaceMenuOpen.set(false);
+      });
     });
     this.load(false);
   }
@@ -263,6 +285,26 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     event.preventDefault();
     this.closeSearch();
     this.searchExpanded.set(false);
+  }
+
+  /**
+   * @description Open or close the scoped header workspace selector menu.
+   * @return {void}
+   * @method
+   */
+  handleToggleWorkspaceMenu(): void {
+    this.workspaceMenuOpen.update((open) => !open);
+  }
+
+  /**
+   * @description Close the workspace selector menu and emit the chosen workspace.
+   * @param {IHarnessWorkspaceOption} option - chosen workspace option.
+   * @return {void}
+   * @method
+   */
+  handleSelectWorkspaceOption(option: IHarnessWorkspaceOption): void {
+    this.workspaceMenuOpen.set(false);
+    if (option.workspaceId) this.workspaceSelected.emit({ workspaceId: option.workspaceId });
   }
 
   /**

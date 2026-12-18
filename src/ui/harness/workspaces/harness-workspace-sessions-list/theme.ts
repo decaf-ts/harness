@@ -18,6 +18,14 @@
  * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
  * @property {string} folder - Leading 16 px folder icon slot.
  * @property {string} headerTitle - Workspace title (single-line ellipsis, 14/20 px).
+ * @property {string} workspaceSelector - Relative wrapper of the scoped workspace selector.
+ * @property {string} workspaceTriggerHost - Flex host of the selector trigger button.
+ * @property {string} workspaceTrigger - Scoped workspace selector trigger (chevron pill geometry).
+ * @property {string} selectorChevron - 14 px selector chevron slot.
+ * @property {string} workspaceMenu - Workspace selector dropdown panel.
+ * @property {string} workspaceItem - Workspace selector menu item.
+ * @property {string} workspaceItemActive - Active workspace selector menu item.
+ * @property {string} workspaceItemLabel - Workspace selector item label.
  * @property {string} headerActions - Trailing icon button group.
  * @property {string} orchestrationButton - Orchestration pill (28 px, 12/18 px, 0.5 px outline).
  * @property {string} iconButton - 28 px circle icon button.
@@ -67,6 +75,14 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly headerFixed: string;
   readonly folder: string;
   readonly headerTitle: string;
+  readonly workspaceSelector: string;
+  readonly workspaceTriggerHost: string;
+  readonly workspaceTrigger: string;
+  readonly selectorChevron: string;
+  readonly workspaceMenu: string;
+  readonly workspaceItem: string;
+  readonly workspaceItemActive: string;
+  readonly workspaceItemLabel: string;
   readonly headerActions: string;
   readonly orchestrationButton: string;
   readonly iconButton: string;
@@ -123,6 +139,18 @@ export const harnessWorkspaceSessionsListTheme = {
   headerFixed: 'cursor-default',
   folder: 'flex size-4 shrink-0 items-center justify-center text-gray-600 dark:text-gray-300',
   headerTitle: 'min-w-0 flex-1 truncate text-sm leading-5',
+  workspaceSelector: 'relative flex min-w-0 flex-1 items-center gap-[6px]',
+  workspaceTriggerHost: 'flex min-w-0 flex-1 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1',
+  workspaceTrigger:
+    'flex h-7 min-w-0 flex-1 items-center gap-[6px] rounded-md bg-transparent text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+  selectorChevron: 'flex size-[14px] shrink-0 items-center justify-center text-gray-500 dark:text-gray-400',
+  workspaceMenu:
+    'absolute left-0 right-0 top-full z-40 mt-1 flex max-h-72 flex-col gap-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800',
+  workspaceItem:
+    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-gray-800 outline-none hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700',
+  workspaceItemActive:
+    'flex w-full items-center justify-between gap-2 rounded-md bg-gray-100 px-2 py-2 text-left text-xs font-semibold text-gray-900 outline-none focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:bg-gray-700 dark:text-white',
+  workspaceItemLabel: 'truncate',
   headerActions: 'flex shrink-0 items-center gap-1',
   orchestrationButton:
     'inline-flex h-7 items-center rounded-md border border-gray-300/70 bg-transparent px-[10px] text-xs leading-[18px] font-medium text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',

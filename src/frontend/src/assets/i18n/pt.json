@@ -81,8 +81,6 @@
       "sidebar": {
         "aria": "Sessões do workspace",
         "search": "Pesquisar sessões",
-        "projectSelector": "Projeto",
-        "selectProject": "Selecionar um projeto",
         "noWorkspace": "Selecione um projeto para ver as sessões.",
         "sessions": "Sessões",
         "projects": "Projetos",
@@ -93,7 +91,6 @@
         "empty": "Ainda não há sessões nem workspaces.",
         "emptyQuery": "Nenhuma sessão ou workspace corresponde à pesquisa.",
         "sessionsEmpty": "Sem sessões sem projeto.",
-        "projectsEmpty": "Nenhum projeto registado.",
         "projectEmpty": "Ainda sem sessões neste workspace."
       },
       "topbar": {
@@ -1513,6 +1510,11 @@
       "loading": "A carregar sessões…",
       "loadError": "Não foi possível carregar a lista de sessões.",
       "orchestration": "Orquestração",
+      "workspace": {
+        "selector": {
+          "aria": "Seletor de projeto"
+        }
+      },
       "search": {
         "sessions": {
           "aria": "Buscar sessões"

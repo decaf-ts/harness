@@ -6,22 +6,26 @@ touching the component internals.
 ## What it is
 
 Reusable sessions list of the harness workspace surface (`src/ui/harness`, entry
-`@harness/ui`). It supports two modes: **scoped** when `workspaceId` is set (fixed workspace
+`@harness/ui`). It supports two modes: **scoped** when `workspaceId` is set (workspace
 header with folder icon and title, Fixadas and Sessões sections, local title search) and
 **all-workspaces** when `workspaceId` is `null` (one foldable group per workspace in host
-order plus an ungrouped bucket). It self-loads `workspaces` and `sessions` through
-`HarnessUiApi`, hides archived sessions, maps workspace activity (`running`/`waiting`) onto
-row status, and keeps all interaction state local (section/group fold, 5-row overflow, search
-box; nothing is persisted). The "Orquestração" pill is hidden unless `showOrchestration` is
-true. Styling comes from `harnessWorkspaceSessionsListTheme` (`theme.ts` with `dcfh-` root
-hook and Tailwind utilities plus `dark:` pairs); the component implements `IDecafComponent`,
-carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
+order plus an ungrouped bucket). In scoped mode the header title becomes a workspace
+selector dropdown when `workspaceOptions` has more than one entry; picking an option emits
+`workspaceSelected` (with one entry or none the title stays plain and non-interactive). It
+self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived sessions, maps
+workspace activity (`running`/`waiting`) onto row status, and keeps all interaction state
+local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
+The "Orquestração" pill is hidden unless `showOrchestration` is true. Styling comes from
+`harnessWorkspaceSessionsListTheme` (`theme.ts` with `dcfh-` root hook and Tailwind utilities
+plus `dark:` pairs); the component implements `IDecafComponent`, carries `@Dynamic()` and
+OnPush, and follows the media service's dark palette.
 
 ## Consumer API
 
 ```html
 <ngx-decaf-harness-workspace-sessions-list
   [workspaceId]="workspaceId()"          <!-- string | null; null = all workspaces -->
+  [workspaceOptions]="workspaceOptions()" <!-- [{ workspaceId, label, path? }] -->
   [activeSessionId]="activeSessionId()"  <!-- highlighted row -->
   [showOrchestration]="false"            <!-- pill hidden by default -->
   [searchResultLimit]="50"
@@ -36,12 +40,13 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 | Member | Kind | Contract |
 | --- | --- | --- |
 | `workspaceId` | input, default `null` | Non-null scopes to that workspace (sessions from `workspace.sessionIds` union matching `workspaceId`); null groups every workspace. |
+| `workspaceOptions` | input, default `[]` | Scoped header selector choices (`{ workspaceId, label, path? }`); two or more turn the title into a dropdown that emits `workspaceSelected`; zero or one keeps the plain title. |
 | `activeSessionId` | input, default `null` | Marks the row/search result with `aria-selected="true"` and the selected fill. |
 | `showOrchestration` | input, default `false` | When false nothing of the Orchestration pill is rendered; when true the pill emits `orchestrationClick`. |
 | `searchResultLimit` | input, default `50` | Cap of local search results; overflow renders the `search.hasMore` status line. |
 | `sessionSelected` | output | Row or search result click: `{ sessionId, workspaceId? }`. |
 | `newSession` | output | Header new-session button: `{ workspaceId? }`. |
-| `workspaceSelected` | output | Multi-mode group header click or the first group's 4th switch icon (only when that group has a workspace id): `{ workspaceId? }`. |
+| `workspaceSelected` | output | Scoped header selector option pick, multi-mode group header click or the first group's 4th switch icon (only when that group has a workspace id): `{ workspaceId? }`. |
 | `orchestrationClick` | output | Pill click with the owning workspace id. |
 | `refreshDone` | output | Emitted after a manual refresh/retry completes (success or failure). |
 
@@ -57,10 +62,12 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
 - **Relative time** (`relativeTime` in `harness-session-list.model.ts`): `< 60 s` `now`,
   `< 1 h` minutes, `< 24 h` hours, `< 30 d` days, `< 365 d` months (30-day months), else years
   (365-day years), all floored; invalid timestamps render an empty string.
-- **Scoped mode**: Fixadas (collapsible, starts open, empty text `pinned.empty`) then Sessões
-  (collapsible, starts open, 5 ordinary rows with overflow `sessions.expand` / `sessions.collapse`,
-  blank rows always shown and not counted). The search button is disabled when the scope has no
-  sessions.
+- **Scoped mode**: header title is a workspace selector when `workspaceOptions` has more than one
+  entry (dropdown `ngx-decaf-dropdown` with checked active item and `workspace.selector.aria`
+  label); otherwise it is a plain title with no chevron. Fixadas (collapsible, starts open, empty
+  text `pinned.empty`) then Sessões (collapsible, starts open, 5 ordinary rows with overflow
+  `sessions.expand` / `sessions.collapse`, blank rows always shown and not counted). The search
+  button is disabled when the scope has no sessions.
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.
@@ -76,7 +83,8 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
 - Do not fake pin/unpin state; `pinnedSessionIds` is an input to the model only.
 - The Orchestration pill must stay hidden by default: render it only under
   `showOrchestration() && workspaceId`.
-- The 4th header icon renders only in all-workspaces mode on the first workspace group and emits `workspaceSelected` with that group's id; it never navigates (no router usage). Scoped mode has no 4th button (the host owns workspace switching).
+- The 4th header icon renders only in all-workspaces mode on the first workspace group and emits `workspaceSelected` with that group's id; it never navigates (no router usage). Scoped mode has no 4th button; workspace switching goes through the header selector (`workspaceOptions` + `workspaceSelected`).
+- The selector menu resets on `workspaceId` changes and after picking an option; the list never injects an app service and only emits `workspaceSelected`.
 - `ngx-decaf-searchbar` was skipped in favor of a native 28 px input styled in `theme.ts`
   so the print geometry (28 px box, 0.5 px border) is exact; see the parity analysis.
 

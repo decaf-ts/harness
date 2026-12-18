@@ -124,6 +124,11 @@ const SESSIONS: SessionSummary[] = [
 
 let mediaDark: WritableSignal<boolean>;
 
+const WORKSPACE_OPTIONS = [
+  { workspaceId: 'ws-1', label: 'Angular', path: '/home/user/angular' },
+  { workspaceId: 'ws-2', label: 'Other', path: '/home/user/other' },
+];
+
 function mediaProvider(): { provide: unknown; useValue: unknown } {
   mediaDark = signal(false);
   return {
@@ -207,6 +212,8 @@ describe('HarnessWorkspaceSessionsList', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
 
       expect(normalizeText(byTestId(fixture, 'sessions-list-workspace-title')?.textContent)).toBe('Angular');
+      expect(byTestId(fixture, 'sessions-list-workspace-trigger')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
       expect(byTestId(fixture, 'sessions-list-header')?.getAttribute('role')).toBeNull();
       expect(normalizeText(byTestId(fixture, 'sessions-list-pinned-empty')?.textContent)).toBe(
         'harness.sessionsList.pinned.empty'
@@ -340,6 +347,35 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(normalizeText(byTestId(fixture, 'sessions-list-sessions-empty')?.textContent)).toBe(
         'harness.sessionsList.sessions.empty'
       );
+    });
+
+    it('keeps the title plain with a single workspace option', () => {
+      const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: [WORKSPACE_OPTIONS[0]] });
+      expect(byTestId(fixture, 'sessions-list-workspace-trigger')).toBeNull();
+      expect(normalizeText(byTestId(fixture, 'sessions-list-workspace-title')?.textContent)).toBe('Angular');
+    });
+
+    it('turns the scoped header title into a workspace selector that emits workspaceSelected', () => {
+      const fixture = mount({ workspaceId: 'ws-1', workspaceOptions: WORKSPACE_OPTIONS });
+      const selected: { workspaceId?: string }[] = [];
+      fixture.componentInstance.workspaceSelected.subscribe((event) => selected.push(event));
+
+      const trigger = clickable(fixture, 'sessions-list-workspace-trigger');
+      expect(trigger.getAttribute('aria-label')).toBe('harness.sessionsList.workspace.selector.aria');
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+
+      clickTestId(fixture, 'sessions-list-workspace-trigger');
+      expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('true');
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).not.toBeNull();
+      expect(clickable(fixture, 'sessions-list-workspace-option-ws-1').getAttribute('aria-checked')).toBe('true');
+      expect(clickable(fixture, 'sessions-list-workspace-option-ws-2').getAttribute('aria-checked')).toBe('false');
+
+      clickTestId(fixture, 'sessions-list-workspace-option-ws-2');
+      expect(selected).toEqual([{ workspaceId: 'ws-2' }]);
+      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+      expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('false');
     });
   });
 
@@ -541,7 +577,9 @@ describe('HarnessWorkspaceSessionsList', () => {
         activeSessionId: 's1',
         showOrchestration: true,
         searchResultLimit: 2,
+        workspaceOptions: WORKSPACE_OPTIONS,
       });
+      clickTestId(main, 'sessions-list-workspace-trigger');
       clickTestId(main, 'sessions-list-search');
       typeSearch(main, 'deploy');
       const noMatch = mount({ workspaceId: 'ws-1' });
@@ -580,6 +618,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       }
       expect(isSignal(component.elementClass)).toBe(true);
       expect(isSignal(component.workspaceId)).toBe(true);
+      expect(isSignal(component.workspaceOptions)).toBe(true);
       expect(isSignal(component.activeSessionId)).toBe(true);
       expect(isSignal(component.showOrchestration)).toBe(true);
       expect(component.elementClass()).toContain(harnessWorkspaceSessionsListTheme.root);
