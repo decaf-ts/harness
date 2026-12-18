@@ -81,14 +81,7 @@ export class WorkspaceRightPanelComponent {
   });
 
   constructor() {
-    const initial = this.entries();
-    if (initial.length === 0) {
-      this.handleAddTab();
-      return;
-    }
-    const tabs = initial.map((entry) => ({ id: this.nextTabId(), entryId: entry.id }));
-    this.tabs.set(tabs);
-    this.activeId.set(tabs[0].id);
+    this.handleAddTab();
   }
 
   /** Element id of a tab button. */
