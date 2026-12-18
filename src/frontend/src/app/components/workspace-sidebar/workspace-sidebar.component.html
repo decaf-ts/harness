@@ -1,7 +1,52 @@
-<ngx-decaf-harness-workspace-sessions-list
-  [workspaceId]="page.activeWorkspaceId()"
-  [activeSessionId]="page.activeSessionId()"
-  (sessionSelected)="handleSessionSelected($event)"
-  (newSession)="handleNewSession()"
-  (workspaceSelected)="handleWorkspaceSelected($event)"
-/>
+<div [class]="theme.root" data-testid="workspace-sidebar">
+  <div [class]="theme.selector">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.trigger"
+      [ariaLabel]="'harness.workspace.sidebar.projectSelector' | translate"
+      [ariaExpanded]="menuOpen()"
+      [ariaHasPopup]="'menu'"
+      data-testid="workspace-project-trigger"
+      (clickEvent)="handleToggleMenu()"
+    >
+      <ngx-decaf-icon name="folder" size="small" aria-hidden="true" />
+      <span [class]="theme.selectorValue">{{ activeTitle() }}</span>
+      <ngx-decaf-icon name="chevron-down" size="small" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-dropdown
+      [isOpen]="menuOpen()"
+      [ariaLabel]="'harness.workspace.sidebar.projectSelector' | translate"
+      [baseClassName]="theme.panel"
+      data-testid="workspace-project-menu"
+      (closeEvent)="menuOpen.set(false)"
+    >
+      @for (workspace of page.workspaces(); track workspace.workspaceId) {
+        <ngx-decaf-dropdown-item
+          [baseClassName]="workspace.workspaceId === page.activeWorkspaceId() ? theme.itemActive : theme.item"
+          [checked]="workspace.workspaceId === page.activeWorkspaceId()"
+          [ariaLabel]="workspaceLabel(workspace)"
+          [attr.data-testid]="'workspace-project-option-' + workspace.workspaceId"
+          (clickEvent)="handleSelectWorkspace(workspace)"
+        >
+          <span [class]="theme.itemLabel" [attr.title]="workspace.path">{{ workspaceLabel(workspace) }}</span>
+          @if (workspace.workspaceId === page.activeWorkspaceId()) {
+            <ngx-decaf-icon name="check" size="small" aria-hidden="true" />
+          }
+        </ngx-decaf-dropdown-item>
+      }
+      @if (!page.workspaces().length) {
+        <span [class]="theme.muted" role="status">{{ 'harness.workspace.sidebar.projectsEmpty' | translate }}</span>
+      }
+    </ngx-decaf-dropdown>
+  </div>
+
+  <ngx-decaf-harness-workspace-sessions-list
+    [className]="theme.list"
+    [workspaceId]="page.activeWorkspaceId()"
+    [activeSessionId]="page.activeSessionId()"
+    (sessionSelected)="handleSessionSelected($event)"
+    (newSession)="handleNewSession()"
+    (workspaceSelected)="handleWorkspaceSelected($event)"
+  />
+</div>
