@@ -41,7 +41,7 @@ import {
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../src/server/models/settings.model";
+} from "../../../src/server/models/Settings";
 import { SettingsService } from "../../../src/server/services/SettingsService";
 import {
   BUILTIN_PROFILES,
@@ -194,7 +194,7 @@ const CAPABILITIES: readonly Capability[] = [
     id: "settings",
     name: "Settings model and service",
     sources: [
-      "src/server/models/settings.model.ts",
+      "src/server/models/Settings.ts",
       "src/server/services/SettingsService.ts",
     ],
     testTokens: ['"/settings"', "settings.body", "HARNESS_SETTINGS_ID"],

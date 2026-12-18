@@ -13,7 +13,7 @@ import type {
   SkillLayer,
   SkillSummary,
 } from "../../core/skills/SkillRegistryService";
-import { SkillRecord } from "../models/skill-record.model";
+import { SkillRecord } from "../models/SkillRecord";
 
 /**
  * @description Server-side skills facade

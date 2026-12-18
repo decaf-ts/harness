@@ -14,10 +14,7 @@ import {
   scheduleMinutes,
   validateSchedule,
 } from "@decaf-ts/for-angular/gen-ui";
-import type {
-  GenuiGantt,
-  GenuiSchedule,
-} from "@decaf-ts/for-angular/gen-ui";
+import type { GenuiGantt, GenuiSchedule } from "@decaf-ts/for-angular/gen-ui";
 
 describe("detectTimeScale", () => {
   it("detects clock, date and datetime scales", () => {
@@ -48,7 +45,7 @@ describe("time primitives", () => {
     expect(parseTimeValue("2026-11-04", "date") - day).toBe(1);
     expect(
       parseTimeValue("2026-11-03 09:00", "datetime") -
-        parseTimeValue("2026-11-03 08:00", "datetime"),
+        parseTimeValue("2026-11-03 08:00", "datetime")
     ).toBe(60);
   });
 
@@ -62,16 +59,31 @@ describe("time primitives", () => {
   it("formats ticks, short timestamps, ranges and durations", () => {
     expect(formatShortTimestamp("09:30", "clock")).toBe("09:30");
     expect(formatShortTimestamp("2026-11-03", "date")).toBe("11/03");
-    expect(formatShortTimestamp("2026-11-03 09:30", "datetime")).toBe("11/03 09:30");
+    expect(formatShortTimestamp("2026-11-03 09:30", "datetime")).toBe(
+      "11/03 09:30"
+    );
 
-    expect(formatCompactEventRange("09:00", "10:30", "clock")).toBe("09:00–10:30");
-    expect(formatCompactEventRange("2026-11-03", "2026-11-04", "date")).toBe("11/03–11/04");
-    expect(formatCompactEventRange("2026-11-03 23:00", "2026-11-04 01:00", "datetime")).toBe(
-      "23:00–01:00 +1d",
+    expect(formatCompactEventRange("09:00", "10:30", "clock")).toBe(
+      "09:00–10:30"
     );
-    expect(formatCompactEventRange("2026-11-03 09:00", "2026-11-03 09:00", "datetime", true)).toBe(
-      "11/03 09:00",
+    expect(formatCompactEventRange("2026-11-03", "2026-11-04", "date")).toBe(
+      "11/03–11/04"
     );
+    expect(
+      formatCompactEventRange(
+        "2026-11-03 23:00",
+        "2026-11-04 01:00",
+        "datetime"
+      )
+    ).toBe("23:00–01:00 +1d");
+    expect(
+      formatCompactEventRange(
+        "2026-11-03 09:00",
+        "2026-11-03 09:00",
+        "datetime",
+        true
+      )
+    ).toBe("11/03 09:00");
 
     const days = (n: number) => `${n}d`;
     expect(formatCompactDuration(45, "clock", days)).toBe("45m");
@@ -84,26 +96,35 @@ describe("generateAxisTicks", () => {
   it("produces inclusive date day-columns whose widths sum to 100%", () => {
     const { ticks, dayColumns } = generateAxisTicks(
       { start: "2026-11-01", end: "2026-11-08" },
-      "date",
+      "date"
     );
     expect(dayColumns).toHaveLength(8);
     expect(ticks).toHaveLength(9);
-    expect(dayColumns?.reduce((sum, column) => sum + column.width, 0)).toBeCloseTo(100, 5);
+    expect(
+      dayColumns?.reduce((sum, column) => sum + column.width, 0)
+    ).toBeCloseTo(100, 5);
     expect(dayColumns?.[0]).toMatchObject({ label: "11/01", weekend: true });
   });
 
   it("emits bounded clock ticks including the axis ends", () => {
-    const { ticks, dayColumns } = generateAxisTicks({ start: "08:00", end: "12:00" }, "clock");
+    const { ticks, dayColumns } = generateAxisTicks(
+      { start: "08:00", end: "12:00" },
+      "clock"
+    );
     expect(dayColumns).toBeUndefined();
     expect(ticks[0]).toMatchObject({ value: 480, pos: 0, label: "08:00" });
-    expect(ticks.at(-1)).toMatchObject({ value: 720, pos: 100, label: "12:00" });
+    expect(ticks.at(-1)).toMatchObject({
+      value: 720,
+      pos: 100,
+      label: "12:00",
+    });
     expect(ticks.length).toBeGreaterThanOrEqual(3);
   });
 
   it("caps extreme spans at a two-tick fallback", () => {
     const { ticks, dayColumns } = generateAxisTicks(
       { start: "1900-01-01", end: "2999-12-31" },
-      "date",
+      "date"
     );
     expect(ticks).toHaveLength(2);
     expect(ticks[0]).toMatchObject({ pos: 0 });
@@ -121,8 +142,8 @@ describe("safeScheduleColor", () => {
       "rgb(1, 2, 3)",
       "rgba(1, 2, 3, 0.5)",
       "hsl(210, 40%, 50%)",
-      "var(--dsw-static-deepseek-400)",
-      "var(--dsw-static-deepseek-400, #5b6ee1)",
+      "var(--dcfh-static-harness-400)",
+      "var(--dcfh-static-harness-400, #5b6ee1)",
     ]) {
       expect(safeScheduleColor(value)).toBe(value);
     }
@@ -140,7 +161,16 @@ describe("safeScheduleColor", () => {
     ]) {
       expect(safeScheduleColor(value)).toBeUndefined();
     }
-    for (const value of [undefined, null, 42, Number.NaN, true, {}, [], ["#fff"]]) {
+    for (const value of [
+      undefined,
+      null,
+      42,
+      Number.NaN,
+      true,
+      {},
+      [],
+      ["#fff"],
+    ]) {
       expect(safeScheduleColor(value)).toBeUndefined();
     }
   });
@@ -148,16 +178,24 @@ describe("safeScheduleColor", () => {
 
 describe("inferGanttAxis", () => {
   it("infers a snapped clock axis and a date axis from grouped rows", () => {
-    expect(inferGanttAxis([{ label: "Task", start: "09:10", end: "11:40" }])).toEqual({
+    expect(
+      inferGanttAxis([{ label: "Task", start: "09:10", end: "11:40" }])
+    ).toEqual({
       range: { start: "09:00", end: "12:00" },
       scale: "clock",
     });
     expect(
       inferGanttAxis([
-        { group: "Core", items: [{ label: "A", start: "2026-11-02", end: "2026-11-04" }] },
+        {
+          group: "Core",
+          items: [{ label: "A", start: "2026-11-02", end: "2026-11-04" }],
+        },
         { label: "B", start: "2026-11-03", end: "2026-11-06" },
-      ]),
-    ).toEqual({ range: { start: "2026-11-02", end: "2026-11-06" }, scale: "date" });
+      ])
+    ).toEqual({
+      range: { start: "2026-11-02", end: "2026-11-06" },
+      scale: "date",
+    });
   });
 
   it("returns undefined when no item yields a usable range", () => {
@@ -176,10 +214,23 @@ describe("repairSchedule — schedule", () => {
       {
         group: " Monday ",
         items: [
-          { label: " Lab ", start: "09:00", end: "10:00", hint: "Room 204", tone: "accent", color: "#fb923c", action: "open" },
+          {
+            label: " Lab ",
+            start: "09:00",
+            end: "10:00",
+            hint: "Room 204",
+            tone: "accent",
+            color: "#fb923c",
+            action: "open",
+          },
           { label: "Broken", start: "11:00", end: "13:00" },
           { label: "", start: "09:00", end: "10:00" },
-          { label: "Bad color", start: "09:30", end: "09:45", color: "url(javascript:alert(1))" },
+          {
+            label: "Bad color",
+            start: "09:30",
+            end: "09:45",
+            color: "url(javascript:alert(1))",
+          },
         ],
       },
       { label: "Review", start: "08:00", end: "08:30", tone: "warning" },
@@ -195,7 +246,10 @@ describe("repairSchedule — schedule", () => {
     expect(repaired.axis).toEqual({ start: "08:00", end: "12:00" });
     expect(repaired.rows).toHaveLength(2);
 
-    const group = repaired.rows[0] as Extract<GenuiSchedule["rows"][number], { group: string }>;
+    const group = repaired.rows[0] as Extract<
+      GenuiSchedule["rows"][number],
+      { group: string }
+    >;
     expect(group.group).toBe("Monday");
     expect(group.items).toHaveLength(2);
     expect(group.items[0]).toMatchObject({
@@ -209,16 +263,27 @@ describe("repairSchedule — schedule", () => {
     });
     expect(group.items[1]?.label).toBe("Bad color");
     expect(group.items[1]?.color).toBeUndefined();
-    expect(repaired.rows[1]).toMatchObject({ label: "Review", tone: "warning" });
+    expect(repaired.rows[1]).toMatchObject({
+      label: "Review",
+      tone: "warning",
+    });
   });
 
   it("rejects a schedule without a valid clock axis or with non-array rows", () => {
     expect(repairSchedule({ type: "schedule", rows: [] })).toBeNull();
     expect(
-      repairSchedule({ type: "schedule", axis: { start: "13:00", end: "12:00" }, rows: [] }),
+      repairSchedule({
+        type: "schedule",
+        axis: { start: "13:00", end: "12:00" },
+        rows: [],
+      })
     ).toBeNull();
     expect(
-      repairSchedule({ type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: "nope" }),
+      repairSchedule({
+        type: "schedule",
+        axis: { start: "08:00", end: "12:00" },
+        rows: "nope",
+      })
     ).toBeNull();
   });
 });
@@ -231,8 +296,19 @@ describe("repairSchedule — gantt", () => {
       now: "2026-11-03",
       nowLabel: " Today ",
       rows: [
-        { label: "Build", start: "2026-11-01", end: "2026-11-04", progress: 55.55, tone: "success" },
-        { label: "Ship", start: "2026-11-06", end: "2026-11-06", milestone: true },
+        {
+          label: "Build",
+          start: "2026-11-01",
+          end: "2026-11-04",
+          progress: 55.55,
+          tone: "success",
+        },
+        {
+          label: "Ship",
+          start: "2026-11-06",
+          end: "2026-11-06",
+          milestone: true,
+        },
         { label: "Outside", start: "2026-11-20", end: "2026-11-21" },
       ],
     }) as GenuiGantt;
@@ -265,7 +341,10 @@ describe("repairSchedule — gantt", () => {
         },
       ],
     }) as GenuiGantt;
-    const group = custom.rows[0] as Extract<GenuiGantt["rows"][number], { group: string }>;
+    const group = custom.rows[0] as Extract<
+      GenuiGantt["rows"][number],
+      { group: string }
+    >;
     expect(group.axis).toEqual({ start: "22:00", end: "24:00" });
     expect(group.now).toBe("23:00");
     expect(group.items[0]).toMatchObject({ label: "Run", progress: 30 });
@@ -278,7 +357,11 @@ describe("repairSchedule robustness", () => {
       {},
       { type: "schedule" },
       { type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: null },
-      { type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: [null, 5, "x"] },
+      {
+        type: "schedule",
+        axis: { start: "08:00", end: "12:00" },
+        rows: [null, 5, "x"],
+      },
       { type: "gantt" },
       { type: "gantt", rows: [{ group: 5, items: "x" }, null] },
       { type: "gantt", rows: [{ label: "", start: "nope", end: "nope" }] },
@@ -288,7 +371,13 @@ describe("repairSchedule robustness", () => {
       expect(() => repairSchedule(value)).not.toThrow();
     }
     // Rows that are not arrays are rejected outright.
-    expect(repairSchedule({ type: "schedule", axis: { start: "08:00", end: "12:00" }, rows: null })).toBeNull();
+    expect(
+      repairSchedule({
+        type: "schedule",
+        axis: { start: "08:00", end: "12:00" },
+        rows: null,
+      })
+    ).toBeNull();
   });
 });
 
@@ -304,12 +393,17 @@ describe("validateSchedule", () => {
             { label: "", start: "09:00", end: "10:00" },
             { label: "Outside", start: "13:00", end: "14:00" },
             { label: "Reversed", start: "11:00", end: "10:00" },
-            { label: "Color", start: "09:00", end: "10:00", color: "expression(alert(1))" },
+            {
+              label: "Color",
+              start: "09:00",
+              end: "10:00",
+              color: "expression(alert(1))",
+            },
           ],
         },
         "node",
-        errors,
-      ),
+        errors
+      )
     ).not.toThrow();
 
     expect(errors).toEqual(
@@ -318,7 +412,7 @@ describe("validateSchedule", () => {
         "node.rows[1] must fit within axis.start and axis.end",
         "node.rows[2].end must be after start on the same day",
         "node.rows[3].color must be a literal colour or host token",
-      ]),
+      ])
     );
   });
 
@@ -330,13 +424,18 @@ describe("validateSchedule", () => {
         axis: { start: "2026-11-01", end: "2026-11-08" },
         now: "2026-11-20",
         rows: [
-          { label: "Bad progress", start: "2026-11-01", end: "2026-11-02", progress: 120 },
+          {
+            label: "Bad progress",
+            start: "2026-11-01",
+            end: "2026-11-02",
+            progress: 120,
+          },
           { label: "Mixed", start: "09:00", end: "2026-11-02" },
           { label: "Milestone", start: "2026-11-06", milestone: true },
         ],
       },
       "node",
-      errors,
+      errors
     );
 
     expect(errors).toEqual(
@@ -344,7 +443,7 @@ describe("validateSchedule", () => {
         "node.rows[0].progress must be a number between 0 and 100",
         "node.rows[1].start and node.rows[1].end must use the same time format",
         "node.now must fit within axis.start and axis.end",
-      ]),
+      ])
     );
     expect(errors.some((error) => error.includes("Milestone"))).toBe(false);
   });

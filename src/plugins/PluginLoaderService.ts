@@ -167,6 +167,8 @@ interface LoadedPlugin {
   definitions: PluginDefinition[];
   llmProviders: LlmProviderContribution[];
   disposers: Array<() => void>;
+  alwaysDisposers: Array<() => void>;
+  alwaysRegistered: boolean;
   enabled: boolean;
   error?: string;
 }
@@ -536,14 +538,19 @@ export class PluginLoaderService extends Service {
           definitions: [],
           llmProviders: [],
           disposers: [],
+          alwaysDisposers: [],
+          alwaysRegistered: false,
           enabled: false,
         });
       }
+      const current = this.installed.get(plugin.name)!;
       if (disabled.has(plugin.name)) {
+        await this.registerAlwaysBestEffort(current, log);
         log.info(`Plugin "${plugin.name}" is disabled by configuration`);
         continue;
       }
       if (!enabled.has(plugin.name)) {
+        await this.registerAlwaysBestEffort(current, log);
         log.info(
           `Plugin "${plugin.name}" is not allowlisted; skipping activation`,
           {
@@ -557,6 +564,7 @@ export class PluginLoaderService extends Service {
       }
       if (this.isCreatorPlugin(plugin) && !this.creatorModeAvailable()) {
         // Never fail boot: npm-module mode simply has no creator mode.
+        await this.registerAlwaysBestEffort(current, log);
         log.info(
           `Creator mode is unavailable in ${this.resolvedLoadingMode} loading mode; skipping plugin "${plugin.name}"`
         );
@@ -608,18 +616,7 @@ export class PluginLoaderService extends Service {
         "The plugin loader has no bundle context factory"
       );
     }
-    if (
-      entry.bundles.length === 0 &&
-      entry.contributions.length === 0 &&
-      entry.definitions.length === 0 &&
-      entry.llmProviders.length === 0
-    ) {
-      const resolved = await this.resolveModules(entry.plugin, log);
-      entry.bundles = resolved.bundles;
-      entry.contributions = resolved.contributions;
-      entry.definitions = resolved.definitions;
-      entry.llmProviders = resolved.llmProviders;
-    }
+    await this.registerAlways(entry, log);
     const pluginId = entry.plugin.manifest.id ?? entry.plugin.name;
     const pending: Array<() => void> = [];
     const collect = (disposer: () => void) => {
@@ -903,6 +900,8 @@ export class PluginLoaderService extends Service {
         definitions: [],
         llmProviders: [],
         disposers: [],
+        alwaysDisposers: [],
+        alwaysRegistered: false,
         enabled: false,
       });
     }
@@ -969,6 +968,8 @@ export class PluginLoaderService extends Service {
         definitions: [],
         llmProviders: [],
         disposers: [],
+        alwaysDisposers: [],
+        alwaysRegistered: false,
         enabled: false,
       });
     }
@@ -1009,6 +1010,7 @@ export class PluginLoaderService extends Service {
     }
     const status = this.toStatus(entry);
     if (entry.enabled) await this.disable(name, ...args);
+    this.unwindAlways(entry, log);
     try {
       await rm(directory, { recursive: true, force: true });
     } catch (error: unknown) {
@@ -1059,6 +1061,7 @@ export class PluginLoaderService extends Service {
     try {
       const plugin = await this.installPackage(spec, root, true, options, log);
       this.installSources.set(plugin.name, spec);
+      this.unwindAlways(entry, log);
       this.installed.set(plugin.name, {
         plugin,
         bundles: [],
@@ -1066,6 +1069,8 @@ export class PluginLoaderService extends Service {
         definitions: [],
         llmProviders: [],
         disposers: [],
+        alwaysDisposers: [],
+        alwaysRegistered: false,
         enabled: false,
       });
       await this.discover(...args);
@@ -1126,6 +1131,8 @@ export class PluginLoaderService extends Service {
           definitions: [],
           llmProviders: [],
           disposers: [],
+          alwaysDisposers: [],
+          alwaysRegistered: false,
           enabled: false,
         });
       }
@@ -1514,6 +1521,28 @@ export class PluginLoaderService extends Service {
     }
   }
 
+  private unwindAlways(
+    entry: LoadedPlugin,
+    log: { error: (message: string, error: unknown) => void }
+  ): void {
+    while (entry.alwaysDisposers.length) {
+      const dispose = entry.alwaysDisposers.pop()!;
+      try {
+        dispose();
+      } catch (error) {
+        log.error(
+          `Failed to unwind an always effect of plugin "${entry.plugin.name}"`,
+          asHarnessError(
+            error,
+            `Failed to unwind an always effect of plugin "${entry.plugin.name}"`,
+            "PluginUnloadError"
+          )
+        );
+      }
+    }
+    entry.alwaysRegistered = false;
+  }
+
   private toStatus(entry: LoadedPlugin): PluginStatus {
     return {
       name: entry.plugin.name,
@@ -1756,6 +1785,104 @@ export class PluginLoaderService extends Service {
     );
     await copyFile(resolved, uniquePath);
     return uniquePath;
+  }
+
+  private async ensureResolved(
+    entry: LoadedPlugin,
+    log: { info: (message: string) => void; debug: (message: string, meta?: any) => void }
+  ): Promise<void> {
+    if (
+      entry.bundles.length === 0 &&
+      entry.contributions.length === 0 &&
+      entry.definitions.length === 0 &&
+      entry.llmProviders.length === 0
+    ) {
+      const resolved = await this.resolveModules(entry.plugin, log);
+      entry.bundles = resolved.bundles;
+      entry.contributions = resolved.contributions;
+      entry.definitions = resolved.definitions;
+      entry.llmProviders = resolved.llmProviders;
+    }
+  }
+
+  private async registerAlways(
+    entry: LoadedPlugin,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    if (entry.alwaysRegistered) return;
+    await this.ensureResolved(entry, log);
+    const factory = this.contextFactory;
+    if (!factory) {
+      throw new PluginLoadError(
+        "The plugin loader has no bundle context factory"
+      );
+    }
+    const pending: Array<() => void> = [];
+    const collect = (disposer: () => void) => {
+      pending.push(disposer);
+      entry.alwaysDisposers.push(disposer);
+    };
+    const fullContext = { ...factory(entry.plugin), effect: collect };
+    const capabilities = capabilitiesForManifest(entry.plugin.manifest);
+    const context = capabilities
+      ? restrictBundleContext(fullContext, capabilities)
+      : fullContext;
+    try {
+      for (const resolved of entry.bundles) {
+        const bundle = resolved.bundle as HarnessBundle & {
+          registerAlways?: (ctx: BundleContext) => void | Promise<void>;
+        };
+        if (typeof bundle.registerAlways === "function") {
+          await bundle.registerAlways(context);
+        }
+      }
+      entry.alwaysRegistered = true;
+    } catch (error) {
+      while (pending.length) {
+        const dispose = pending.pop()!;
+        const index = entry.alwaysDisposers.lastIndexOf(dispose);
+        if (index >= 0) entry.alwaysDisposers.splice(index, 1);
+        try {
+          dispose();
+        } catch {
+          // Best-effort cleanup of the failed always registration.
+        }
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      const failure = asHarnessError(
+        error,
+        `Failed to register always effects for plugin "${entry.plugin.name}"`,
+        "PluginLoadError"
+      );
+      throw failure instanceof PluginLoadError
+        ? failure
+        : new PluginLoadError(
+            `Failed to register always effects for plugin "${entry.plugin.name}": ${detail}`
+          );
+    }
+  }
+
+  private async registerAlwaysBestEffort(
+    entry: LoadedPlugin,
+    log: {
+      info: (message: string, meta?: any) => void;
+      debug: (message: string, meta?: any) => void;
+      warn: (message: string, meta?: any) => void;
+    }
+  ): Promise<void> {
+    try {
+      await this.registerAlways(entry, log);
+    } catch (error) {
+      log.warn(
+        `Skipping always registration for disabled plugin "${entry.plugin.name}": ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   private async resolveModules(

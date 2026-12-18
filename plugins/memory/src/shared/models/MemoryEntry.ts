@@ -7,6 +7,7 @@ import {
   model,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { MEMORY_ENTRY_TABLE } from "../constants";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import type {
   MemoryEntryKind,
@@ -47,8 +48,8 @@ import type {
  * });
  * ```
  */
-@table("harness_memory_entries")
-@uimodel("ngx-decaf-crud-form", { class: "dsw-memory-entry-model" })
+@table(MEMORY_ENTRY_TABLE)
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-memory-entry-model" })
 @model()
 export class MemoryEntry extends Model {
   static readonly description =

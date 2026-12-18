@@ -11,14 +11,15 @@ export const CREATOR_SETTINGS_ID = "creator";
   id: "creator.settings",
   slot: "sidebar",
   title: "harness.creator.title",
-  description: "Creator console settings for plugin generation and installation.",
+  description:
+    "Creator console settings for plugin generation and installation.",
   order: 70,
   weight: 1,
   width: "md",
   collapsible: true,
   props: { modelId: CREATOR_SETTINGS_ID },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-creator-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-creator-settings-model" })
 @model()
 export class CreatorSettingsModel extends Model {
   constructor(data?: ModelArg<CreatorSettingsModel>) {

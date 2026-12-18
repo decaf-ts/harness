@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { MEMORY_SKILL_ALIAS_TABLE } from "../constants";
 
 /**
  * @description Persisted alias from a retired skill name to its survivor
@@ -23,7 +24,7 @@ import { prop } from "@decaf-ts/decoration";
  * });
  * ```
  */
-@table("harness_memory_skill_aliases")
+@table(MEMORY_SKILL_ALIAS_TABLE)
 @model()
 export class MemorySkillAlias extends Model {
   static readonly description =

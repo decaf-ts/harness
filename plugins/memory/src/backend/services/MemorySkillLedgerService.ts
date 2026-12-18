@@ -10,11 +10,11 @@ import { digestJson, newMemoryId, requireSkillName } from "../../shared/defaults
 import { asMemoryError, MemoryValidationError } from "../../shared/errors";
 import {
   MemorySkillAlias,
-} from "../../shared/models/memory-skill-alias.model";
+} from "../../shared/models/MemorySkillAlias";
 import {
   MemorySkillVersion,
   type MemorySkillVersionReason,
-} from "../../shared/models/memory-skill-version.model";
+} from "../../shared/models/MemorySkillVersion";
 
 /**
  * @description One recorded version of a skill body

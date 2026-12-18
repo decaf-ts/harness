@@ -25,16 +25,17 @@ test.describe("SAA-3803 shell UI live", () => {
     await expect(page.locator(".harness-settings-page")).toBeVisible();
     // Settings is a standalone page, not the retired settings drawer.
     await expect(page.locator('[data-testid="settings-page"]')).toBeVisible();
-    await expect(page.locator("ngx-decaf-dsw-settings-drawer")).toHaveCount(0);
+    await expect(page.locator("ngx-decaf-dcfh-settings-drawer")).toHaveCount(0);
     await capture(
       page,
       {
         rowId: "UI-2",
         spec: SPEC,
         route: "/chat -> /settings",
-        detail: "Clicked the shell settings rail action; landed on the real settings page.",
+        detail:
+          "Clicked the shell settings rail action; landed on the real settings page.",
       },
-      "settings-rail",
+      "settings-rail"
     );
   });
 
@@ -48,15 +49,15 @@ test.describe("SAA-3803 shell UI live", () => {
     await expect
       .poll(async () =>
         page.evaluate(() =>
-          document.body.getAttribute("data-harness-color-scheme"),
-        ),
+          document.body.getAttribute("data-harness-color-scheme")
+        )
       )
       .toMatch(/light|dark/);
     const scheme = await page.evaluate(() =>
-      document.body.getAttribute("data-harness-color-scheme"),
+      document.body.getAttribute("data-harness-color-scheme")
     );
     const stored = await page.evaluate(() =>
-      localStorage.getItem("harness.color-scheme"),
+      localStorage.getItem("harness.color-scheme")
     );
     expect(stored).toBe(scheme);
     await capture(
@@ -67,7 +68,7 @@ test.describe("SAA-3803 shell UI live", () => {
         route: "/chat",
         detail: `Theme toggle set colour scheme to ${scheme} and persisted it to localStorage.`,
       },
-      `theme-${scheme}`,
+      `theme-${scheme}`
     );
 
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -75,8 +76,8 @@ test.describe("SAA-3803 shell UI live", () => {
     await expect
       .poll(async () =>
         page.evaluate(() =>
-          document.body.getAttribute("data-harness-color-scheme"),
-        ),
+          document.body.getAttribute("data-harness-color-scheme")
+        )
       )
       .toBe(scheme);
   });
@@ -88,7 +89,9 @@ test.describe("SAA-3803 shell UI live", () => {
     await pointClientAtApi(page);
     await openApp(page, `/chat/${sessionId}`);
 
-    const current = page.locator('.harness-breadcrumb__current[aria-current="page"]');
+    const current = page.locator(
+      '.harness-breadcrumb__current[aria-current="page"]'
+    );
     await expect(current).toBeVisible();
     await expect(current).toContainText("Breadcrumb session probe");
     await capture(
@@ -97,12 +100,15 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-4",
         spec: SPEC,
         route: `/chat/${sessionId}`,
-        detail: "Breadcrumb rendered the live session title as the current (non-link) crumb.",
+        detail:
+          "Breadcrumb rendered the live session title as the current (non-link) crumb.",
       },
-      "breadcrumb",
+      "breadcrumb"
     );
 
-    const ancestor = page.locator('a.harness-breadcrumb__link[href="/chat"]').first();
+    const ancestor = page
+      .locator('a.harness-breadcrumb__link[href="/chat"]')
+      .first();
     await expect(ancestor).toBeVisible();
     await ancestor.click();
     await expect(page).toHaveURL(/\/chat(\/.*)?$/);
@@ -118,7 +124,10 @@ test.describe("SAA-3803 shell UI live", () => {
     const sidebar = page.locator('[data-testid="context-sidebar"]');
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute(
+      "aria-controls",
+      "harness-context-sidebar"
+    );
     await expect(sidebar).toBeVisible();
     await capture(
       page,
@@ -129,7 +138,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Desktop chat defaults the sessions context sidebar to open; toggle aria-expanded=true.",
       },
-      "sidebar-open",
+      "sidebar-open"
     );
 
     await toggle.click();
@@ -144,7 +153,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Mouse click on the sidebar toggle closed the sidebar; aria-expanded=false.",
       },
-      "sidebar-closed",
+      "sidebar-closed"
     );
 
     await toggle.click();
@@ -160,7 +169,10 @@ test.describe("SAA-3803 shell UI live", () => {
 
     const toggle = page.locator('[data-testid="sidebar-toggle"]');
     const sidebar = page.locator('[data-testid="context-sidebar"]');
-    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute(
+      "aria-controls",
+      "harness-context-sidebar"
+    );
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(sidebar).toBeVisible();
 
@@ -168,12 +180,18 @@ test.describe("SAA-3803 shell UI live", () => {
     await page.keyboard.press("Space");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(sidebar).toBeHidden();
-    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute(
+      "aria-controls",
+      "harness-context-sidebar"
+    );
 
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(sidebar).toBeVisible();
-    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute(
+      "aria-controls",
+      "harness-context-sidebar"
+    );
 
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -182,7 +200,10 @@ test.describe("SAA-3803 shell UI live", () => {
     await page.keyboard.press("Space");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(sidebar).toBeVisible();
-    await expect(toggle).toHaveAttribute("aria-controls", "harness-context-sidebar");
+    await expect(toggle).toHaveAttribute(
+      "aria-controls",
+      "harness-context-sidebar"
+    );
 
     await capture(
       page,
@@ -193,7 +214,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Focused the sidebar toggle and drove Space/Enter through true -> false -> true -> false -> true with aria-controls preserved.",
       },
-      "sidebar-keyboard",
+      "sidebar-keyboard"
     );
   });
 
@@ -217,7 +238,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Non-chat route: the sessions context sidebar stays hidden and its toggle is absent.",
       },
-      "settings-no-sidebar",
+      "settings-no-sidebar"
     );
 
     await openApp(page, "/plugins");
@@ -233,7 +254,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Non-chat route: the sessions context sidebar stays hidden and its toggle is absent.",
       },
-      "plugins-no-sidebar",
+      "plugins-no-sidebar"
     );
   });
 
@@ -242,7 +263,7 @@ test.describe("SAA-3803 shell UI live", () => {
   }) => {
     const totals = await apiJson<{ totalCost: number; calls: number }>(
       "GET",
-      "/ai/cost/totals",
+      "/ai/cost/totals"
     );
     expect(totals.status).toBe(200);
     expect(totals.json.totalCost).toBe(0);
@@ -260,11 +281,13 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Shell polled the real GET /ai/cost/totals; totalCost=0, so the live cost chip is correctly hidden (visible state needs a priced model).",
       },
-      "live-cost-zero",
+      "live-cost-zero"
     );
   });
 
-  test("UI-8 session search filters the live session list", async ({ page }) => {
+  test("UI-8 session search filters the live session list", async ({
+    page,
+  }) => {
     await createSession("Searchable alpha planning");
     await createSession("Unrelated beta review");
     await pointClientAtApi(page);
@@ -277,7 +300,7 @@ test.describe("SAA-3803 shell UI live", () => {
       .poll(async () => page.locator(".harness-session").count())
       .toBe(1);
     await expect(page.locator(".harness-session__title")).toContainText(
-      "Searchable alpha planning",
+      "Searchable alpha planning"
     );
     await capture(
       page,
@@ -285,9 +308,10 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-8",
         spec: SPEC,
         route: "/chat",
-        detail: "Typed 'alpha' into session search; the live session list filtered to one row.",
+        detail:
+          "Typed 'alpha' into session search; the live session list filtered to one row.",
       },
-      "session-search",
+      "session-search"
     );
   });
 
@@ -298,9 +322,11 @@ test.describe("SAA-3803 shell UI live", () => {
     const group = page.locator(".harness-context__group").first();
     await expect(group).toBeVisible();
     await expect(
-      page.locator(".harness-context__group-label").first(),
+      page.locator(".harness-context__group-label").first()
     ).toBeVisible();
-    await expect(page.locator("a.harness-session[data-session-id]").first()).toBeVisible();
+    await expect(
+      page.locator("a.harness-session[data-session-id]").first()
+    ).toBeVisible();
     await capture(
       page,
       {
@@ -310,7 +336,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Live sessions rendered under a recency group label; empty-state markup is the same list region when GET /sessions returns [].",
       },
-      "sessions-grouped",
+      "sessions-grouped"
     );
 
     const empty = await apiJson<unknown[]>("GET", "/sessions");
@@ -337,9 +363,10 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-11",
         spec: SPEC,
         route: "/chat",
-        detail: "Language toggle switched the live UI between EN and PT without a reload.",
+        detail:
+          "Language toggle switched the live UI between EN and PT without a reload.",
       },
-      "language-toggle",
+      "language-toggle"
     );
   });
 
@@ -355,9 +382,10 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-12",
         spec: SPEC,
         route: "/chat",
-        detail: "Inspector slot mounted on /chat with plugin contribution outlet.",
+        detail:
+          "Inspector slot mounted on /chat with plugin contribution outlet.",
       },
-      "inspector-open",
+      "inspector-open"
     );
 
     await inspector.locator(".harness-inspector__close").click();
@@ -373,7 +401,7 @@ test.describe("SAA-3803 shell UI live", () => {
     const overlay = page.locator(".decaf-desktop-overlay").first();
     await expect(overlay).toBeVisible();
     const panels = overlay.locator(
-      ".decaf-desktop-overlay__panel[data-contribution-id]",
+      ".decaf-desktop-overlay__panel[data-contribution-id]"
     );
     await expect(panels.first()).toBeVisible();
     await capture(
@@ -385,7 +413,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "Desktop overlay outlet mounted a real !dummy plugin overlay contribution from the live catalog.",
       },
-      "desktop-overlay",
+      "desktop-overlay"
     );
   });
 
@@ -397,10 +425,9 @@ test.describe("SAA-3803 shell UI live", () => {
 
     await page.locator("body").click({ position: { x: 4, y: 4 } });
     await page.keyboard.press("[");
-    await expect(page.locator('[data-testid="sidebar-toggle"]')).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    await expect(
+      page.locator('[data-testid="sidebar-toggle"]')
+    ).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("]");
     await expect(page.locator('[data-testid="inspector"]')).toBeHidden();
     await capture(
@@ -409,9 +436,10 @@ test.describe("SAA-3803 shell UI live", () => {
         rowId: "UI-15",
         spec: SPEC,
         route: "/chat",
-        detail: "'[' hid the sidebar and ']' closed the inspector from the keyboard.",
+        detail:
+          "'[' hid the sidebar and ']' closed the inspector from the keyboard.",
       },
-      "shortcuts-toggled",
+      "shortcuts-toggled"
     );
   });
 
@@ -447,7 +475,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "At 390px the sessions sidebar starts closed (aria-expanded=false, no backdrop) and the rail collapses to the bottom row.",
       },
-      "drawer-closed",
+      "drawer-closed"
     );
 
     // The toggle opens the overlay drawer plus a scrim.
@@ -464,7 +492,7 @@ test.describe("SAA-3803 shell UI live", () => {
         detail:
           "The sidebar toggle opened the mobile drawer: context sidebar visible with a backdrop and aria-expanded=true.",
       },
-      "drawer-open",
+      "drawer-open"
     );
 
     // Close via the drawer's close button.

@@ -24,7 +24,7 @@ import {
 
 const SCREENSHOT_DIR = resolve(
   process.cwd(),
-  "workdocs/screenshots/phase2-p6/plugin-matrix",
+  "workdocs/screenshots/phase2-p6/plugin-matrix"
 );
 
 type Kind =
@@ -84,7 +84,7 @@ const panel = (
   id: string,
   title: string,
   component: string,
-  pluginId: string,
+  pluginId: string
 ): Contribution => ({
   kind: "panel",
   id,
@@ -103,7 +103,13 @@ const SPECS: PluginSpec[] = [
     contributions: [
       page("board", "/board", "HarnessBoardPage"),
       { kind: "boardSource", id: "local", label: "Local" },
-      { kind: "boardColumn", id: "todo", title: "To Do", sourceId: "local", order: 20 },
+      {
+        kind: "boardColumn",
+        id: "todo",
+        title: "To Do",
+        sourceId: "local",
+        order: 20,
+      },
     ],
     endpoint: { path: "/board/sources", kind: "json", body: [] },
   },
@@ -124,8 +130,18 @@ const SPECS: PluginSpec[] = [
     routeSelector: '[data-testid="usage-cost-page"]',
     contributions: [
       page("usage", "/usage", "HarnessUsagePage"),
-      { kind: "usageWidget", id: "usage.by-model", label: "By model", order: 10 },
-      { kind: "usageWidget", id: "usage.by-agent", label: "By agent", order: 20 },
+      {
+        kind: "usageWidget",
+        id: "usage.by-model",
+        label: "By model",
+        order: 10,
+      },
+      {
+        kind: "usageWidget",
+        id: "usage.by-agent",
+        label: "By agent",
+        order: 20,
+      },
     ],
     endpoint: { path: "/ai/cost", kind: "json", body: [] },
   },
@@ -135,7 +151,9 @@ const SPECS: PluginSpec[] = [
     route: "/creator",
     routeSelector: "ngx-harness-creator-page",
     tabLabel: "Creator",
-    contributions: [{ kind: "theme", id: "creator", name: "creator", stylesheets: [] }],
+    contributions: [
+      { kind: "theme", id: "creator", name: "creator", stylesheets: [] },
+    ],
     endpoint: { path: "/creator/requests", kind: "json", body: [] },
   },
   {
@@ -167,7 +185,11 @@ const SPECS: PluginSpec[] = [
     routeSelector: "ngx-harness-plugins-page",
     tabLabel: "Marketplace",
     contributions: [
-      page("extensions.marketplace", "/extensions", "HarnessExtensionsMarketplace"),
+      page(
+        "extensions.marketplace",
+        "/extensions",
+        "HarnessExtensionsMarketplace"
+      ),
     ],
     endpoint: { path: "/marketplace/catalog", kind: "json", body: [] },
   },
@@ -285,10 +307,34 @@ const SPECS: PluginSpec[] = [
     routeSelector: '[data-testid="runners-list"]',
     contributions: [
       page("runners", "/runners", "HarnessRunnersPage"),
-      { kind: "agentRunner", id: "native", label: "Native", capabilities: ["llm"], order: 10 },
-      { kind: "agentRunner", id: "opencode", label: "opencode", capabilities: ["cli"], order: 20 },
-      { kind: "agentRunner", id: "claude-code", label: "Claude Code", capabilities: ["cli"], order: 30 },
-      { kind: "agentRunner", id: "codex", label: "Codex", capabilities: ["cli"], order: 40 },
+      {
+        kind: "agentRunner",
+        id: "native",
+        label: "Native",
+        capabilities: ["llm"],
+        order: 10,
+      },
+      {
+        kind: "agentRunner",
+        id: "opencode",
+        label: "opencode",
+        capabilities: ["cli"],
+        order: 20,
+      },
+      {
+        kind: "agentRunner",
+        id: "claude-code",
+        label: "Claude Code",
+        capabilities: ["cli"],
+        order: 30,
+      },
+      {
+        kind: "agentRunner",
+        id: "codex",
+        label: "Codex",
+        capabilities: ["cli"],
+        order: 40,
+      },
     ],
     endpoint: {
       path: "/runners",
@@ -312,7 +358,12 @@ const SPECS: PluginSpec[] = [
               error: null,
             },
             health: { state: "healthy", reasons: [] },
-            auth: { state: "not-required", required: [], present: [], missing: [] },
+            auth: {
+              state: "not-required",
+              required: [],
+              present: [],
+              missing: [],
+            },
             registration: { registered: false, registeredAt: null },
             assignment: { assigned: false, assignedAt: null },
           },
@@ -337,7 +388,12 @@ const SPECS: PluginSpec[] = [
     routeSelector: '[data-testid="studio-agents-page"]',
     contributions: [
       page("studio.agents", "/studio/agents", "HarnessAgentLibrary"),
-      { kind: "inspectorTab", id: "studio.agent", title: "Agent", component: "HarnessAgentEditor" },
+      {
+        kind: "inspectorTab",
+        id: "studio.agent",
+        title: "Agent",
+        component: "HarnessAgentEditor",
+      },
     ],
     endpoint: { path: "/agents", kind: "json", body: [] },
   },
@@ -380,7 +436,11 @@ const SPECS: PluginSpec[] = [
     contributions: [
       panel("workflow.settings", "Workflow", "WorkflowSettings", "workflow"),
     ],
-    endpoint: { path: "/workflow/settings", kind: "json", body: WORKFLOW_SETTINGS },
+    endpoint: {
+      path: "/workflow/settings",
+      kind: "json",
+      body: WORKFLOW_SETTINGS,
+    },
   },
   {
     key: "workspaces",
@@ -492,14 +552,20 @@ interface MatrixState {
 
 async function installMatrix(
   pageRef: Page,
-  initialEnabled: readonly string[],
+  initialEnabled: readonly string[]
 ): Promise<MatrixState> {
   const enabled = new Set(initialEnabled);
   let revision = 1;
 
   await mockHarnessApi(pageRef, {
     plugins: [],
-    creatorStatus: { unlocked: false, provider: null, skills: 0, revision: 1, source: null },
+    creatorStatus: {
+      unlocked: false,
+      provider: null,
+      skills: 0,
+      revision: 1,
+      source: null,
+    },
     skills: [],
     unlockedSkills: [],
   });
@@ -581,7 +647,9 @@ async function installMatrix(
     const toggle = /^\/plugins\/([^/]+)\/(enable|disable)$/.exec(path);
     if (toggle && method === "POST") {
       const name = decodeURIComponent(toggle[1]);
-      const spec = SPECS.find((entry) => entry.name === name || entry.key === name);
+      const spec = SPECS.find(
+        (entry) => entry.name === name || entry.key === name
+      );
       if (spec) {
         if (toggle[2] === "enable") enabled.add(spec.key);
         else enabled.delete(spec.key);
@@ -589,7 +657,7 @@ async function installMatrix(
       return json(
         route,
         200,
-        statuses().find((entry) => entry["name"] === name) ?? statuses()[0],
+        statuses().find((entry) => entry["name"] === name) ?? statuses()[0]
       );
     }
 
@@ -645,8 +713,10 @@ async function installMatrix(
         : json(route, 404, { message: "Workflow plugin is not mounted" });
     }
 
-    if (LIST_PATHS[path] !== undefined) return json(route, 200, LIST_PATHS[path]);
-    if (OBJECT_PATHS[path] !== undefined) return json(route, 200, OBJECT_PATHS[path]);
+    if (LIST_PATHS[path] !== undefined)
+      return json(route, 200, LIST_PATHS[path]);
+    if (OBJECT_PATHS[path] !== undefined)
+      return json(route, 200, OBJECT_PATHS[path]);
 
     return route.fallback();
   });
@@ -655,8 +725,11 @@ async function installMatrix(
 }
 
 async function fetchCatalog(
-  pageRef: Page,
-): Promise<{ revision: number; entries: Array<{ kind: string; id: string; pluginId?: string }> }> {
+  pageRef: Page
+): Promise<{
+  revision: number;
+  entries: Array<{ kind: string; id: string; pluginId?: string }>;
+}> {
   return pageRef.evaluate(async (base) => {
     const response = await fetch(`${base}/plugins/ui-contributions`, {
       headers: { Accept: "application/json" },
@@ -691,12 +764,15 @@ async function fetchCatalog(
 
 async function fetchEndpoint(
   pageRef: Page,
-  path: string,
+  path: string
 ): Promise<{ status: number; text: string }> {
-  return pageRef.evaluate(async ({ base, path: endpoint }) => {
-    const response = await fetch(`${base}${endpoint}`);
-    return { status: response.status, text: await response.text() };
-  }, { base: HARNESS_API_BASE, path });
+  return pageRef.evaluate(
+    async ({ base, path: endpoint }) => {
+      const response = await fetch(`${base}${endpoint}`);
+      return { status: response.status, text: await response.text() };
+    },
+    { base: HARNESS_API_BASE, path }
+  );
 }
 
 async function openApp(pageRef: Page, path: string): Promise<void> {
@@ -722,57 +798,54 @@ function switchFor(pageRef: Page, name: string) {
 
 function expectIds(
   entries: Array<{ kind: string; id: string }>,
-  expected: Contribution[],
+  expected: Contribution[]
 ): void {
   for (const contribution of expected) {
     expect(
       entries.some(
-        (entry) => entry.kind === contribution.kind && entry.id === contribution.id,
+        (entry) =>
+          entry.kind === contribution.kind && entry.id === contribution.id
       ),
-      `expected catalog to contain ${contribution.kind}:${contribution.id}`,
+      `expected catalog to contain ${contribution.kind}:${contribution.id}`
     ).toBe(true);
   }
 }
 
 function expectAbsent(
   entries: Array<{ kind: string; id: string }>,
-  expected: Contribution[],
+  expected: Contribution[]
 ): void {
   for (const contribution of expected) {
     expect(
       entries.some(
-        (entry) => entry.kind === contribution.kind && entry.id === contribution.id,
+        (entry) =>
+          entry.kind === contribution.kind && entry.id === contribution.id
       ),
-      `expected catalog to omit ${contribution.kind}:${contribution.id}`,
+      `expected catalog to omit ${contribution.kind}:${contribution.id}`
     ).toBe(false);
   }
 }
 
 async function expectNoRailDestination(
   pageRef: Page,
-  label: string,
+  label: string
 ): Promise<void> {
   await openApp(pageRef, "/chat");
   await expect(pageRef.locator('[data-testid="harness-shell"]')).toBeVisible();
   await expect(
     pageRef.locator(`ngx-decaf-harness-rail button[aria-label="${label}"]`),
-    `rail must not offer destination "${label}"`,
+    `rail must not offer destination "${label}"`
   ).toHaveCount(0);
 }
 
-async function expectNoCommand(
-  pageRef: Page,
-  label: string,
-): Promise<void> {
+async function expectNoCommand(pageRef: Page, label: string): Promise<void> {
   await openApp(pageRef, "/chat");
-  await pageRef
-    .locator('[data-testid="command-palette-trigger"]')
-    .click();
+  await pageRef.locator('[data-testid="command-palette-trigger"]').click();
   const dialog = pageRef.getByRole("dialog", { name: "Command palette" });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole("option").filter({ hasText: label }),
-    `command palette must not offer "${label}"`,
+    `command palette must not offer "${label}"`
   ).toHaveCount(0);
   await pageRef.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -780,20 +853,20 @@ async function expectNoCommand(
 
 async function expectNoRouterLinkTo(
   pageRef: Page,
-  route: string,
+  route: string
 ): Promise<void> {
   for (const host of ["/chat", "/plugins"]) {
     await openApp(pageRef, host);
     await expect(
       pageRef.locator(`a[href="${route}"], a[href^="${route}/"]`),
-      `no anchor may target ${route}`,
+      `no anchor may target ${route}`
     ).toHaveCount(0);
   }
 }
 
 async function expectNoContributionOutsidePlugins(
   pageRef: Page,
-  spec: PluginSpec,
+  spec: PluginSpec
 ): Promise<void> {
   const ids = new Set<string>();
   if (spec.panelId) ids.add(spec.panelId);
@@ -806,7 +879,7 @@ async function expectNoContributionOutsidePlugins(
     for (const id of ids) {
       await expect(
         pageRef.locator(`[data-contribution-id="${id}"]`),
-        `${id} must not render outside /plugins`,
+        `${id} must not render outside /plugins`
       ).toHaveCount(0);
     }
   }
@@ -814,14 +887,17 @@ async function expectNoContributionOutsidePlugins(
 
 async function assertEnabledSurface(
   pageRef: Page,
-  spec: PluginSpec,
+  spec: PluginSpec
 ): Promise<void> {
   const catalog = await fetchCatalog(pageRef);
   expectIds(catalog.entries, spec.contributions);
 
   if (spec.endpoint) {
     const response = await fetchEndpoint(pageRef, spec.endpoint.path);
-    expect(response.status, `${spec.endpoint.path} should serve while enabled`).toBe(200);
+    expect(
+      response.status,
+      `${spec.endpoint.path} should serve while enabled`
+    ).toBe(200);
     if (spec.endpoint.kind === "text") {
       expect(response.text).toBe(String(spec.endpoint.body));
     }
@@ -836,7 +912,7 @@ async function assertEnabledSurface(
   if (spec.tabLabel) {
     await openApp(pageRef, "/plugins");
     await expect(
-      pageRef.getByRole("tab", { name: spec.tabLabel, exact: true }),
+      pageRef.getByRole("tab", { name: spec.tabLabel, exact: true })
     ).toBeVisible();
   }
 
@@ -847,12 +923,12 @@ async function assertEnabledSurface(
       await openApp(pageRef, "/plugins");
     }
     const panelLocator = pageRef.locator(
-      `[data-contribution-id="${spec.panelId}"]`,
+      `[data-contribution-id="${spec.panelId}"]`
     );
     await expect(panelLocator).toBeVisible();
 
     const panelContribution = spec.contributions.find(
-      (contribution) => contribution.kind === "panel",
+      (contribution) => contribution.kind === "panel"
     );
     const manifestId = panelContribution?.["pluginId"];
     if (typeof manifestId === "string") {
@@ -866,13 +942,13 @@ async function assertEnabledSurface(
       // `@panel` metadata, so `ngx-decaf-crud-form` renders with model fields.
       await expect(panelLocator.locator("ngx-decaf-crud-form")).toBeVisible();
       await expect(
-        panelLocator.getByLabel(spec.panelFieldLabel, { exact: true }),
+        panelLocator.getByLabel(spec.panelFieldLabel, { exact: true })
       ).toBeVisible();
       await expect(
-        panelLocator.locator(".decaf-contribution__state--error"),
+        panelLocator.locator(".decaf-contribution__state--error")
       ).toHaveCount(0);
       await expect(panelLocator).not.toContainText(
-        "This plugin contribution could not be loaded.",
+        "This plugin contribution could not be loaded."
       );
     }
   }
@@ -887,7 +963,7 @@ async function assertEnabledSurface(
 async function assertDisabledSurface(
   pageRef: Page,
   spec: PluginSpec,
-  sentinel: PluginSpec,
+  sentinel: PluginSpec
 ): Promise<void> {
   const catalog = await fetchCatalog(pageRef);
   expectAbsent(catalog.entries, spec.contributions);
@@ -907,7 +983,10 @@ async function assertDisabledSurface(
 
   if (spec.endpoint) {
     const response = await fetchEndpoint(pageRef, spec.endpoint.path);
-    expect(response.status, `${spec.endpoint.path} should 404 while disabled`).toBe(404);
+    expect(
+      response.status,
+      `${spec.endpoint.path} should 404 while disabled`
+    ).toBe(404);
   }
 
   if (spec.route && spec.routeSelector) {
@@ -916,18 +995,20 @@ async function assertDisabledSurface(
     await expect(pageRef.locator(spec.routeSelector)).toHaveCount(0);
     const main = pageRef.locator('[data-testid="harness-main"]');
     if (await main.count()) {
-      await expect(main).not.toContainText(/plugin (?:is )?(?:not enabled|disabled)/i);
+      await expect(main).not.toContainText(
+        /plugin (?:is )?(?:not enabled|disabled)/i
+      );
     }
   }
 
   if (spec.tabLabel) {
     await openApp(pageRef, "/plugins");
     await expect(
-      pageRef.getByRole("tab", { name: spec.tabLabel, exact: true }),
+      pageRef.getByRole("tab", { name: spec.tabLabel, exact: true })
     ).toHaveCount(0);
     await expect(pluginCard(pageRef, spec.name)).toHaveAttribute(
       "data-plugin-state",
-      "inactive",
+      "inactive"
     );
   }
 
@@ -938,7 +1019,7 @@ async function assertDisabledSurface(
     await pageRef.waitForSelector(".harness-shell", { timeout: 30_000 });
     await openApp(pageRef, spec.panelInDemo ? "/plugin-demo" : "/plugins");
     await expect(
-      pageRef.locator(`[data-contribution-id="${spec.panelId}"]`),
+      pageRef.locator(`[data-contribution-id="${spec.panelId}"]`)
     ).toHaveCount(0);
   }
 
@@ -998,7 +1079,7 @@ for (const spec of SPECS) {
       .filter((path) => guarded.has(path.replace(/^\/harness-api/, "")));
     expect(
       repeats,
-      `disabled ${spec.key} must not re-request ${[...guarded].join(", ")}`,
+      `disabled ${spec.key} must not re-request ${[...guarded].join(", ")}`
     ).toEqual([]);
   });
 }
@@ -1026,14 +1107,17 @@ test("creator: tab, route, onboarding link and command all disappear with the pl
   await expect(pageRef.locator(creator.routeSelector!).first()).toBeVisible();
   await openApp(pageRef, "/plugins");
   await expect(
-    pageRef.getByRole("tab", { name: "Creator", exact: true }),
+    pageRef.getByRole("tab", { name: "Creator", exact: true })
   ).toBeVisible();
   await expect(
-    pageRef.locator('[data-onboarding-surface="creator"]'),
+    pageRef.locator('[data-onboarding-surface="creator"]')
   ).toBeVisible();
   await pageRef.locator('[data-testid="command-palette-trigger"]').click();
   await expect(
-    pageRef.getByRole("dialog", { name: "Command palette" }).getByRole("option").filter({ hasText: "Creator console" }),
+    pageRef
+      .getByRole("dialog", { name: "Command palette" })
+      .getByRole("option")
+      .filter({ hasText: "Creator console" })
   ).toHaveCount(1);
   await pageRef.keyboard.press("Escape");
 
@@ -1047,12 +1131,14 @@ test("creator: tab, route, onboarding link and command all disappear with the pl
   await expect(pageRef.locator(creator.routeSelector!)).toHaveCount(0);
   await openApp(pageRef, "/plugins");
   await expect(
-    pageRef.getByRole("tab", { name: "Creator", exact: true }),
+    pageRef.getByRole("tab", { name: "Creator", exact: true })
   ).toHaveCount(0);
   await expect(
-    pageRef.locator('[data-onboarding-surface="creator"]'),
+    pageRef.locator('[data-onboarding-surface="creator"]')
   ).toHaveCount(0);
-  await expect(pageRef.locator('a[href="/creator"], a[href^="/creator/"]')).toHaveCount(0);
+  await expect(
+    pageRef.locator('a[href="/creator"], a[href^="/creator/"]')
+  ).toHaveCount(0);
   await expectNoCommand(pageRef, "Creator console");
 
   await openApp(pageRef, sentinel.route!);
@@ -1076,7 +1162,7 @@ test("terminal: route, rail, command and interactions endpoint stop with the plu
   await expect(pageRef.locator(terminal.routeSelector!).first()).toBeVisible();
   await openApp(pageRef, "/chat");
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Terminal"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Terminal"]')
   ).toHaveCount(1);
   await pageRef.waitForTimeout(300);
 
@@ -1090,7 +1176,9 @@ test("terminal: route, rail, command and interactions endpoint stop with the plu
   await expect(pageRef.locator(terminal.routeSelector!)).toHaveCount(0);
   await expectNoRailDestination(pageRef, "Terminal");
   await expectNoCommand(pageRef, "Open terminal");
-  await expect(pageRef.locator('a[href="/terminal"], a[href^="/terminal/"]')).toHaveCount(0);
+  await expect(
+    pageRef.locator('a[href="/terminal"], a[href^="/terminal/"]')
+  ).toHaveCount(0);
 
   const backgroundStart = requests.length;
   await openApp(pageRef, "/chat");
@@ -1100,7 +1188,7 @@ test("terminal: route, rail, command and interactions endpoint stop with the plu
   expect(
     requests
       .slice(backgroundStart)
-      .filter((path) => path === "/harness-api/terminal/interactions"),
+      .filter((path) => path === "/harness-api/terminal/interactions")
   ).toEqual([]);
 
   await openApp(pageRef, sentinel.route!);
@@ -1124,7 +1212,7 @@ test("files: composer and settings panel disappear and /files/settings is not po
   await expect(pageRef.locator("ngx-decaf-at-file-composer")).toBeVisible();
   await openApp(pageRef, "/plugin-demo");
   await expect(
-    pageRef.locator('[data-contribution-id="files.settings"]'),
+    pageRef.locator('[data-contribution-id="files.settings"]')
   ).toBeVisible();
 
   await openApp(pageRef, "/plugins");
@@ -1134,13 +1222,15 @@ test("files: composer and settings panel disappear and /files/settings is not po
 
   await openApp(pageRef, "/chat");
   await expect(pageRef.locator("ngx-decaf-at-file-composer")).toHaveCount(0);
-  await expect(pageRef.locator("ngx-decaf-dsw-composer-shell")).toBeVisible();
+  await expect(pageRef.locator("ngx-decaf-dcfh-composer-shell")).toBeVisible();
   await openApp(pageRef, "/plugin-demo");
   await expect(
-    pageRef.locator('[data-contribution-id="files.settings"]'),
+    pageRef.locator('[data-contribution-id="files.settings"]')
   ).toHaveCount(0);
   expect(
-    await fetchEndpoint(pageRef, "/files/settings").then((response) => response.status),
+    await fetchEndpoint(pageRef, "/files/settings").then(
+      (response) => response.status
+    )
   ).toBe(404);
 
   const backgroundStart = requests.length;
@@ -1154,8 +1244,8 @@ test("files: composer and settings panel disappear and /files/settings is not po
       .filter(
         (path) =>
           path === "/harness-api/files/settings" ||
-          path === "/harness-api/files/search",
-      ),
+          path === "/harness-api/files/search"
+      )
   ).toEqual([]);
 
   await openApp(pageRef, sentinel.route!);
@@ -1178,10 +1268,10 @@ test("cost: live badge, usage route, rail, command and /ai/cost/totals stop with
   await openApp(pageRef, "/chat");
   await expect(pageRef.locator('[data-testid="live-cost"]')).toBeVisible();
   expect(
-    requests.filter((path) => path === "/harness-api/ai/cost/totals").length,
+    requests.filter((path) => path === "/harness-api/ai/cost/totals").length
   ).toBeGreaterThan(0);
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Usage"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Usage"]')
   ).toHaveCount(1);
 
   await openApp(pageRef, "/plugins");
@@ -1195,7 +1285,9 @@ test("cost: live badge, usage route, rail, command and /ai/cost/totals stop with
   await expect(pageRef).toHaveURL(/\/chat(?:\/|$)/);
   await expectNoRailDestination(pageRef, "Usage");
   await expectNoCommand(pageRef, "Open usage");
-  await expect(pageRef.locator('a[href="/usage"], a[href^="/usage/"]')).toHaveCount(0);
+  await expect(
+    pageRef.locator('a[href="/usage"], a[href^="/usage/"]')
+  ).toHaveCount(0);
 
   const backgroundStart = requests.length;
   await openApp(pageRef, "/chat");
@@ -1205,7 +1297,7 @@ test("cost: live badge, usage route, rail, command and /ai/cost/totals stop with
   expect(
     requests
       .slice(backgroundStart)
-      .filter((path) => path === "/harness-api/ai/cost/totals"),
+      .filter((path) => path === "/harness-api/ai/cost/totals")
   ).toEqual([]);
 
   await openApp(pageRef, sentinel.route!);
@@ -1267,14 +1359,16 @@ test("board-github alone: no board/graph rail, routes, inspector or graph reques
   await expectNoRailDestination(pageRef, "Graph");
   await expect(
     pageRef.locator('[data-testid="chat-inspector"]'),
-    "chat inspector must not mount without the board plugin",
+    "chat inspector must not mount without the board plugin"
   ).toHaveCount(0);
   await expect(
     pageRef.locator('[data-testid="chat-run-graph-link"]'),
-    "chat inspector graph link must not mount without the board plugin",
+    "chat inspector graph link must not mount without the board plugin"
   ).toHaveCount(0);
   await expect(
-    pageRef.locator('a[href="/board"], a[href^="/board/"], a[href="/graph"], a[href^="/graph/"]'),
+    pageRef.locator(
+      'a[href="/board"], a[href^="/board/"], a[href="/graph"], a[href^="/graph/"]'
+    )
   ).toHaveCount(0);
 
   await openApp(pageRef, "/board");
@@ -1287,11 +1381,11 @@ test("board-github alone: no board/graph rail, routes, inspector or graph reques
   await openApp(pageRef, "/plugins");
   await expect(pluginCard(pageRef, "@decaf-ts/harness-board")).toHaveAttribute(
     "data-plugin-state",
-    "inactive",
+    "inactive"
   );
   await expect(
     pageRef.locator('[data-testid="extensions-integrations-link"]'),
-    "board-github must not satisfy the board-jira /integrations requirement",
+    "board-github must not satisfy the board-jira /integrations requirement"
   ).toHaveCount(0);
 
   await pageRef.waitForTimeout(300);
@@ -1312,8 +1406,12 @@ test("board-jira alone: /integrations enabled, board stays absent, no graph requ
   await openApp(pageRef, "/chat");
   await expectNoRailDestination(pageRef, "Board");
   await expectNoRailDestination(pageRef, "Graph");
-  await expect(pageRef.locator('[data-testid="chat-inspector"]')).toHaveCount(0);
-  await expect(pageRef.locator('[data-testid="chat-run-graph-link"]')).toHaveCount(0);
+  await expect(pageRef.locator('[data-testid="chat-inspector"]')).toHaveCount(
+    0
+  );
+  await expect(
+    pageRef.locator('[data-testid="chat-run-graph-link"]')
+  ).toHaveCount(0);
 
   await openApp(pageRef, "/board");
   await expect(pageRef).toHaveURL(/\/chat(?:\/|$)/);
@@ -1322,11 +1420,11 @@ test("board-jira alone: /integrations enabled, board stays absent, no graph requ
   await openApp(pageRef, "/plugins");
   await expect(
     pageRef.locator('[data-testid="extensions-integrations-link"]'),
-    "board-jira must satisfy the /integrations requirement",
+    "board-jira must satisfy the /integrations requirement"
   ).toHaveCount(1);
   await expect(pluginCard(pageRef, "@decaf-ts/harness-board")).toHaveAttribute(
     "data-plugin-state",
-    "inactive",
+    "inactive"
   );
 
   await pageRef.waitForTimeout(300);
@@ -1345,8 +1443,12 @@ test("chat inspector Graph panel tracks board enablement and targets /graph", as
   });
 
   await openApp(pageRef, "/chat");
-  await expect(pageRef.locator('[data-testid="chat-inspector"]')).toHaveCount(0);
-  await expect(pageRef.locator('[data-testid="chat-run-graph-link"]')).toHaveCount(0);
+  await expect(pageRef.locator('[data-testid="chat-inspector"]')).toHaveCount(
+    0
+  );
+  await expect(
+    pageRef.locator('[data-testid="chat-run-graph-link"]')
+  ).toHaveCount(0);
   await pageRef.waitForTimeout(300);
   expect(graphRequests(requests)).toEqual([]);
 
@@ -1378,10 +1480,10 @@ test("board alone keeps board + graph after github and jira are also enabled", a
 
   await openApp(pageRef, "/chat");
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Board"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Board"]')
   ).toHaveCount(1);
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Graph"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Graph"]')
   ).toHaveCount(1);
   await expect(pageRef.locator('[data-testid="chat-inspector"]')).toBeVisible();
 
@@ -1401,10 +1503,10 @@ test("board alone keeps board + graph after github and jira are also enabled", a
 
   await openApp(pageRef, "/chat");
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Board"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Board"]')
   ).toHaveCount(1);
   await expect(
-    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Graph"]'),
+    pageRef.locator('ngx-decaf-harness-rail button[aria-label="Graph"]')
   ).toHaveCount(1);
   await expect(pageRef.locator('[data-testid="chat-inspector"]')).toBeVisible();
   await openApp(pageRef, "/board");

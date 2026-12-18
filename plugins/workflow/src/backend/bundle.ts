@@ -8,9 +8,9 @@ import type {
   WorkflowHarnessBundle,
   WorkflowSkillProvider,
 } from "../shared/contracts";
-import { WorkflowRoleConfiguration } from "../shared/models/workflow-role.model";
-import { WorkflowPreferences } from "../shared/models/workflow-preferences.model";
-import { WorkflowPotetoMode } from "../shared/models/workflow-poteto-mode.model";
+import { WorkflowRoleConfiguration } from "../shared/models/WorkflowRoleConfiguration";
+import { WorkflowPreferences } from "../shared/models/WorkflowPreferences";
+import { WorkflowPotetoMode } from "../shared/models/WorkflowPotetoMode";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { WorkflowCatalogueService } from "./services/WorkflowCatalogueService";
 import { WorkflowPotetoCheckpointService } from "./services/WorkflowPotetoCheckpointService";
@@ -25,6 +25,7 @@ import { PstackModelsTool } from "./tools/pstack-models.tool";
 import { PstackRolesTool } from "./tools/pstack-roles.tool";
 import { PstackSubagentTool } from "./tools/pstack-subagent.tool";
 import { WorkflowController } from "./http/WorkflowController";
+import { WorkflowSettingsController } from "./http/WorkflowSettingsController";
 
 void WorkflowRoleConfiguration;
 void WorkflowPreferences;
@@ -64,6 +65,14 @@ const POTETO_FALLBACK =
  */
 export const workflowBundle: WorkflowHarnessBundle = {
   name: "workflow",
+  async registerAlways(ctx: WorkflowBundleContext): Promise<void> {
+    ctx.effect(ctx.registerModel(WorkflowPreferences));
+    if (ctx.registerController) {
+      ctx.effect(
+        ctx.registerController(WorkflowSettingsController, { always: true })
+      );
+    }
+  },
   async register(ctx: WorkflowBundleContext): Promise<void> {
     const settings = WorkflowEnvironment.workflow;
     const catalogue = Service.get<WorkflowCatalogueService>(

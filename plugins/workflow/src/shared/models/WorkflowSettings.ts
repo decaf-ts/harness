@@ -46,7 +46,7 @@ export const WORKFLOW_SETTINGS_PANEL_ID = "workflow.settings";
   collapsible: true,
   props: { modelId: "workflow" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-workflow-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-settings-model" })
 @model()
 export class WorkflowSettings extends Model {
   constructor(data?: ModelArg<WorkflowSettings>) {
@@ -55,57 +55,57 @@ export class WorkflowSettings extends Model {
 
   /** Whether any bundled skill provider is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Bundled skills",
-    type: "boolean",
+    switcher: true,
   })
   skillsEnabled: boolean = WorkflowEnvironment.workflow.skills.enabled;
 
   /** Whether the generated pstack skill tree is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Pstack skills",
-    type: "boolean",
+    switcher: true,
   })
   pstackSkillsEnabled: boolean = WorkflowEnvironment.workflow.skills.pstack;
 
   /** Whether the vendored cursor-team-kit subset is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Vendored skills",
-    type: "boolean",
+    switcher: true,
   })
   vendoredSkillsEnabled: boolean = WorkflowEnvironment.workflow.skills.vendored;
 
   /** Whether the authored project skills are registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Authored skills",
-    type: "boolean",
+    switcher: true,
   })
   authoredSkillsEnabled: boolean = WorkflowEnvironment.workflow.skills.authored;
 
   /** Whether the `pstack_models` tool is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Model catalogue tool",
-    type: "boolean",
+    switcher: true,
   })
   modelsEnabled: boolean = WorkflowEnvironment.workflow.models.enabled;
 
   /** Whether `pstack_roles` and the role service are registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Role catalog",
-    type: "boolean",
+    switcher: true,
   })
   rolesEnabled: boolean = WorkflowEnvironment.workflow.roles.enabled;
 
   /** Whether the delegation tools and service are registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Subagent delegation",
-    type: "boolean",
+    switcher: true,
   })
   subagentEnabled: boolean = WorkflowEnvironment.workflow.subagent.enabled;
 
@@ -119,25 +119,25 @@ export class WorkflowSettings extends Model {
 
   /** Whether the poteto settings surface and prompt section are registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Poteto workflow",
-    type: "boolean",
+    switcher: true,
   })
   potetoEnabled: boolean = WorkflowEnvironment.workflow.poteto.enabled;
 
   /** Default poteto state for sessions without an explicit switch. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Poteto default",
-    type: "boolean",
+    switcher: true,
   })
   potetoDefault: boolean = WorkflowEnvironment.workflow.poteto.defaultEnabled;
 
   /** Whether child routes must be declared in the role catalog. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Restrict subagent models",
-    type: "boolean",
+    switcher: true,
   })
   restrictSubagentModels: boolean =
     WorkflowEnvironment.workflow.subagent.restrictModels;
@@ -171,9 +171,9 @@ export class WorkflowSettings extends Model {
 
   /** Whether read-only session enforcement is installed. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Read-only guard",
-    type: "boolean",
+    switcher: true,
   })
   readonlyEnabled: boolean = WorkflowEnvironment.workflow.readonly.enabled;
 
@@ -187,9 +187,9 @@ export class WorkflowSettings extends Model {
 
   /** Whether the `/workflow` controller is mounted. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "HTTP surface",
-    type: "boolean",
+    switcher: true,
   })
   surfaceEnabled: boolean = WorkflowEnvironment.workflow.surface.enabled;
 }

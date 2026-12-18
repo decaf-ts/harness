@@ -80,7 +80,7 @@ collector:
 | `plugins` | `harness-plugins` | optional: the live `PluginLoaderService`, present only when the harness booted with plugin management |
 | `plugin` | — | `InstalledPlugin` identity (name, version, directory, manifest) |
 | `enableSse()` | — | optional: mount the SSE bridge for plugins that stream live frames |
-| `registerController(c)` | — | optional: mount a plugin Nest controller before the Nest module is built |
+| `registerController(c, options?)` | — | optional: mount a plugin Nest controller before the Nest module is built; `{ always: true }` keeps it reachable while the plugin is disabled (used by the bundle's `registerAlways` hook for settings routes) |
 | `registerModel(M)` | — | register a persisted model with the active adapter flavour so the server generates its REST routes (models must register before the module is built) |
 | `registerPanel(c)` / `registerPage(c)` / `registerFlowStep(c)` | — | optional: register client-plane panel/page/flow-step contributions through the revisioned `ContributionRegistry` (the v2 entry scan reaches the same paths from `@panel`/`@page`/`@flow` metadata) |
 | `registerTheme(c)` / `registerLocaleNamespace(c)` | — | optional: register a plugin stylesheet theme and a locale namespace (`@theme`/`@locale` metadata reaches the same paths) |
@@ -92,6 +92,10 @@ collector:
 Reversibility is the core invariant: disabling a bundle unwinds its effects in
 reverse order, so **every** registration a bundle performs must push its
 disposer through `effect(...)`; an unpushed registration leaks on disable.
+A bundle may also expose `registerAlways(ctx)`, which the loader runs for every
+discovered plugin and keeps mounted across disable/enable toggles (the plugin
+settings controller, model, and service imports); regular `register(ctx)` stays
+gated by the live enabled state.
 
 ## Extension points
 

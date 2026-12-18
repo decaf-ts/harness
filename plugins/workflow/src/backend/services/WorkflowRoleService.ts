@@ -24,7 +24,7 @@ import {
   shapeUsage,
   type WorkflowRoute,
 } from "../../shared/roles/route";
-import { WorkflowRoleConfiguration } from "../../shared/models/workflow-role.model";
+import { WorkflowRoleConfiguration } from "../../shared/models/WorkflowRoleConfiguration";
 
 /**
  * @description One configured route with live-catalogue annotations

@@ -8,11 +8,10 @@
  */
 
 jest.mock("@nestjs/common", () => {
-  const methodDecorator = () => (
-    _target: unknown,
-    _property: string,
-    descriptor: PropertyDescriptor
-  ) => descriptor;
+  const methodDecorator =
+    () =>
+    (_target: unknown, _property: string, descriptor: PropertyDescriptor) =>
+      descriptor;
   return {
     Controller: () => (target: unknown) => target,
     Get: () => methodDecorator(),
@@ -70,9 +69,15 @@ function makeTree(count = DECAF_SKILL_COUNT): DecryptedTree {
     const name = `skill-${index}`;
     tree.set(
       `${name}/SKILL.md`,
-      ["---", `name: ${name}`, `description: synthetic ${name}`, "---", "", `Body ${name}`, ""].join(
-        "\n"
-      )
+      [
+        "---",
+        `name: ${name}`,
+        `description: synthetic ${name}`,
+        "---",
+        "",
+        `Body ${name}`,
+        "",
+      ].join("\n")
     );
   }
   return tree;
@@ -118,7 +123,9 @@ function createFakeContext() {
         }
       };
     },
-    registerController(controller: new (...args: never[]) => unknown): () => void {
+    registerController(
+      controller: new (...args: never[]) => unknown
+    ): () => void {
       controllers.push(controller);
       return () => {
         const index = controllers.indexOf(controller);
@@ -390,7 +397,7 @@ describe("creator CSS contract", () => {
     expect(tokens.length).toBeGreaterThan(0);
     for (const token of tokens) {
       expect(
-        token.startsWith("--dsw-alias-") || token.startsWith("--dsh-")
+        token.startsWith("--dcfh-alias-") || token.startsWith("--dsh-")
       ).toBe(true);
     }
 
@@ -429,12 +436,14 @@ describe("creator manifest", () => {
 
   it("keeps with-ai as a devDependency plus an optional peer, never a runtime dependency", () => {
     expect(manifest.dependencies?.["@decaf-ts/with-ai"]).toBeUndefined();
-    expect(manifest.optionalDependencies?.["@decaf-ts/with-ai"]).toBeUndefined();
+    expect(
+      manifest.optionalDependencies?.["@decaf-ts/with-ai"]
+    ).toBeUndefined();
     expect(manifest.devDependencies?.["@decaf-ts/with-ai"]).toBe("2.11.0");
     expect(manifest.peerDependencies?.["@decaf-ts/with-ai"]).toBe("2.11.0");
-    expect(
-      manifest.peerDependenciesMeta?.["@decaf-ts/with-ai"]?.optional
-    ).toBe(true);
+    expect(manifest.peerDependenciesMeta?.["@decaf-ts/with-ai"]?.optional).toBe(
+      true
+    );
   });
 
   it("declares @decaf-ts/crypto as a runtime dependency", () => {

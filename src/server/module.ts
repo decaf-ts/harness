@@ -19,8 +19,8 @@ import {
   RootSseController,
   SseController,
 } from "./controllers/events.controller";
-import { Settings } from "./models/settings.model";
-import { SkillRecord } from "./models/skill-record.model";
+import { Settings } from "./models/Settings";
+import { SkillRecord } from "./models/SkillRecord";
 import { Attachment } from "../core/attachment/models";
 import { Secret } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";

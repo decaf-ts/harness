@@ -7,7 +7,7 @@ import {
   HARNESS_SETTINGS_ID,
   Settings,
   type HarnessSettingsDocument,
-} from "../models/settings.model";
+} from "../models/Settings";
 
 /**
  * @description Durable settings access for the harness server

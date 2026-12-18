@@ -1,7 +1,9 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
+import { WORKFLOW_POTETO_MODES_TABLE } from "../constants/tables";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { uielement } from "@decaf-ts/ui-decorators";
 
 /**
  * @description Durable per-session poteto workflow selection
@@ -14,7 +16,7 @@ import { prop } from "@decaf-ts/decoration";
  * @extends Model
  * @category Plugins
  */
-@table("harness_workflow_poteto_modes")
+@table(WORKFLOW_POTETO_MODES_TABLE)
 @model()
 export class WorkflowPotetoMode extends Model {
   static readonly description =
@@ -30,6 +32,10 @@ export class WorkflowPotetoMode extends Model {
 
   /** Whether the poteto workflow is enabled for the session. */
   @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "Enabled",
+    switcher: true,
+  })
   enabled!: boolean;
 
   /** Last update timestamp in epoch milliseconds. */

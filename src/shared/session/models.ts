@@ -76,7 +76,7 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
  * ```
  */
 @table("harness_sessions")
-@uimodel("div", { class: "dsw-session" })
+@uimodel("div", { class: "dcfh-session" })
 @model()
 export class Session extends Model {
   constructor(data?: ModelArg<Session>) {
@@ -198,7 +198,7 @@ export class Session extends Model {
  * ```
  */
 @table("harness_session_events")
-@uimodel("div", { class: "dsw-session-event" })
+@uimodel("div", { class: "dcfh-session-event" })
 @model()
 export class SessionEvent extends Model {
   constructor(data?: ModelArg<SessionEvent>) {
@@ -470,9 +470,11 @@ export function asLlmMessage(
 ): LlmMessage | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, any>;
-  if (typeof record["id"] !== "string" || record["id"].length === 0) return null;
+  if (typeof record["id"] !== "string" || record["id"].length === 0)
+    return null;
   if (record["content"] === undefined) return null;
-  const role = typeof record["role"] === "string" ? record["role"] : fallbackRole;
+  const role =
+    typeof record["role"] === "string" ? record["role"] : fallbackRole;
   if (!role) return null;
   return { ...record, role: role as LlmRole } as LlmMessage;
 }

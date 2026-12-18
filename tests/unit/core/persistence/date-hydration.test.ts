@@ -8,8 +8,8 @@ import { Session } from "../../../../src/shared/session/models";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../../src/server/models/settings.model";
-import { SkillRecord } from "../../../../src/server/models/skill-record.model";
+} from "../../../../src/server/models/Settings";
+import { SkillRecord } from "../../../../src/server/models/SkillRecord";
 import {
   installReporter,
   newReport,

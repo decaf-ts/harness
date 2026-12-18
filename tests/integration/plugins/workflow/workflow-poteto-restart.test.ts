@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { WorkflowPotetoService } from "../../../../plugins/workflow/src/backend/services/WorkflowPotetoService";
-import { WorkflowPotetoMode } from "../../../../plugins/workflow/src/shared/models/workflow-poteto-mode.model";
+import { WorkflowPotetoMode } from "../../../../plugins/workflow/src/shared/models/WorkflowPotetoMode";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
 
 class AdapterBoundModelService extends ModelService<WorkflowPotetoMode> {

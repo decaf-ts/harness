@@ -303,7 +303,7 @@ describe("src-boundaries import rules", () => {
     expect(
       await restricted(
         "src/frontend/src/app/pages/plugins/probe.ts",
-        'import * as x from "../../../../../../plugins/creator/src/shared/models/creator-settings.model";'
+        'import * as x from "../../../../../../plugins/creator/src/shared/models/CreatorSettingsModel";'
       )
     ).toBe(false);
   });

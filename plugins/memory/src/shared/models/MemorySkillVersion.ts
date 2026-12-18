@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { MEMORY_SKILL_VERSION_TABLE } from "../constants";
 
 /**
  * @description Why a skill version row was recorded
@@ -40,7 +41,7 @@ export type MemorySkillVersionReason =
  * });
  * ```
  */
-@table("harness_memory_skill_versions")
+@table(MEMORY_SKILL_VERSION_TABLE)
 @model()
 export class MemorySkillVersion extends Model {
   static readonly description =

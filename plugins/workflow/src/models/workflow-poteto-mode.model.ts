@@ -1,1 +1,1 @@
-export * from "../shared/models/workflow-poteto-mode.model";
+export * from "../shared/models/WorkflowPotetoMode";

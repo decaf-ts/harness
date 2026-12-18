@@ -235,7 +235,10 @@ export interface WorkflowBundleContext {
   registerModel(model: any): () => void;
   effect(disposer: () => void): void;
   enableSse?(): () => void;
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
 }
 
 /**
@@ -246,5 +249,13 @@ export interface WorkflowBundleContext {
  */
 export interface WorkflowHarnessBundle {
   readonly name: string;
+  /**
+   * @description Register the always-available part of the bundle
+   * @summary Runs for every discovered plugin, even while disabled, so the
+   * settings controller, preferences model, and service stay available.
+   * @param {WorkflowBundleContext} ctx - the harness bundle context.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: WorkflowBundleContext): void | Promise<void>;
   register(ctx: WorkflowBundleContext): void | Promise<void>;
 }

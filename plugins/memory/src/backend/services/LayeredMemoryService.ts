@@ -34,7 +34,7 @@ import {
   MemoryNotFoundError,
   MemoryValidationError,
 } from "../../shared/errors";
-import { MemoryEntry } from "../../shared/models/memory-entry.model";
+import { MemoryEntry } from "../../shared/models/MemoryEntry";
 
 /**
  * @description Ranking weight applied when ordering recalled records

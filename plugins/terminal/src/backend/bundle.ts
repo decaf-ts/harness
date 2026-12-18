@@ -6,7 +6,7 @@ import type {
   TerminalBundleContext,
   TerminalHarnessBundle,
 } from "../shared/contracts";
-import { TerminalInteraction } from "../shared/models/terminal-interaction.model";
+import { TerminalInteraction } from "../shared/models/TerminalInteraction";
 import { TerminalInteractionService } from "./services/TerminalInteractionService";
 import {
   TERMINAL_QUESTION_PROVIDER_ID,

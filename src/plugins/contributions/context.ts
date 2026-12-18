@@ -756,8 +756,11 @@ export function createPluginContext(
     },
     ...(typeof base.registerController === "function"
       ? {
-          registerController(controller: unknown) {
-            const dispose = base.registerController!(controller);
+          registerController(
+            controller: unknown,
+            options?: { always?: boolean }
+          ) {
+            const dispose = base.registerController!(controller, options);
             collectEffect(dispose);
             const id = nameOf(controller, "controller");
             recordSurface(

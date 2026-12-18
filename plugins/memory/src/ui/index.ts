@@ -6,5 +6,5 @@
  * can resolve the memory plugin by its manifest id without importing the
  * backend services.
  */
-export { MemoryEntry } from "../shared/models/memory-entry.model";
-export { MEMORY_SETTINGS_PANEL_ID, MemorySettings } from "../shared/models/memory-settings.model";
+export { MemoryEntry } from "../shared/models/MemoryEntry";
+export { MEMORY_SETTINGS_PANEL_ID, MemorySettings } from "../shared/models/MemorySettings";

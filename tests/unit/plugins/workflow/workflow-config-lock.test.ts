@@ -16,7 +16,7 @@ import { Injectables } from "@decaf-ts/injectable-decorators";
 import { withWorkflowConfigLock } from "../../../../plugins/workflow/src/backend/services/WorkflowConfigLock";
 import { WorkflowError } from "../../../../plugins/workflow/src/shared/errors";
 import { WorkflowPreferencesService } from "../../../../plugins/workflow/src/backend/services/WorkflowPreferencesService";
-import { WorkflowPreferences } from "../../../../plugins/workflow/src/shared/models/workflow-preferences.model";
+import { WorkflowPreferences } from "../../../../plugins/workflow/src/shared/models/WorkflowPreferences";
 
 function defaultConfigLockPath(): string {
   const digest = createHash("sha256")

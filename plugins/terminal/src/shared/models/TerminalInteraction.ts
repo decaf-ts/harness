@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
+import { TERMINAL_INTERACTIONS_TABLE } from "../constants";
 import {
   Model,
   type ModelArg,
@@ -83,8 +84,8 @@ export type TerminalInteractionStatus =
  * });
  * ```
  */
-@table("harness_terminal_interactions")
-@uimodel("ngx-decaf-crud-form", { class: "dsw-terminal-interaction-model" })
+@table(TERMINAL_INTERACTIONS_TABLE)
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-terminal-interaction-model" })
 @model()
 export class TerminalInteraction extends Model {
   static readonly description =

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
+import { FILES_SETTINGS_TABLE } from "../constants/tables";
 import {
   Model,
   type ModelArg,
@@ -50,7 +51,7 @@ export const FILES_SETTINGS_ID = "files";
  * console.log(row.id, row.enabled);
  * ```
  */
-@table("harness_files_settings")
+@table(FILES_SETTINGS_TABLE)
 @panel({
   id: "files.settings",
   slot: "sidebar",
@@ -62,7 +63,7 @@ export const FILES_SETTINGS_ID = "files";
   collapsible: true,
   props: { modelId: "files" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-files-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-files-settings-model" })
 @model()
 export class FilesSettings extends Model {
   static readonly description =
@@ -82,9 +83,9 @@ export class FilesSettings extends Model {
 
   /** Whether `@path` mentions are active. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "harness.files.settings.enabled.label",
-    type: "boolean",
+    switcher: true,
   })
   enabled!: boolean;
 
@@ -98,9 +99,9 @@ export class FilesSettings extends Model {
 
   /** Whether `ignoreFiles` was explicitly saved rather than defaulted. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "harness.files.settings.ignoreFilesConfigured.label",
-    type: "boolean",
+    switcher: true,
   })
   ignoreFilesConfigured!: boolean;
 
@@ -114,9 +115,9 @@ export class FilesSettings extends Model {
 
   /** Whether pasted `@` tokens are ignored. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "harness.files.settings.ignorePastedMentions.label",
-    type: "boolean",
+    switcher: true,
   })
   ignorePastedMentions!: boolean;
 

@@ -374,9 +374,13 @@ skills is superseded by `pstack_roles` and the HTTP role surface.
 
 Plugin-facing additions in the harness core: `ToolApprovalRequest.sessionId` /
 `ToolPipelineContext.sessionId` (the guard now tells the answerer which session
-is asking) and `HarnessServerSurface.registerController` (a plugin can mount a
-Nest controller before the module is built). Both are reversible and generic;
-they exist for plugin ports, not only for this one.
+is asking), `HarnessServerSurface.registerController` (a plugin can mount a
+Nest controller before the module is built), and `HarnessBundle.registerAlways`
+with `registerController(controller, { always: true })` (a plugin's settings
+routes stay mounted and reachable while the plugin is disabled, while the rest
+of its controllers, tools, hooks, and prompt contributions remain gated by the
+live enabled state). These additions are reversible and generic; they exist for
+plugin ports, not only for this one.
 
 ### files (`@decaf-ts/harness-files`) — dsh-at-file 0.7.0
 
@@ -406,20 +410,19 @@ they exist for plugin ports, not only for this one.
 | `paste.ts` — U+2060 pasted-token marker and strip policy | `shared/paste.ts` + `for-angular` composer paste handler | Ported verbatim; the marker is stripped at the host boundary and the composer protects pasted text when the setting is on. |
 | `files.ts` — bounded walk: ignoreDirs, exact/regex filters, canonical-ancestor symlink guard, FIFO/socket skip, `maxIndexedFiles`, truncation flag, abort | `backend/files.ts` — `indexWorkspace` (plain `node:fs`) | Ported. The audit's F-1 hardening is applied: directory symlinks are indexed but only descended when their real target stays inside the canonical root. Audit F-2 is applied: regex patterns are length-capped and nested-quantifier patterns are rejected at validation time. Unreadable directories warn through the logger instead of `console.warn`. |
 | `runtime.ts` / `contract.ts` / `typert.ts` — `atFile.search`, `getSettings`, `updateSettings` Remote + strict invocation descriptors | `backend/services/FileSearchService.ts` (`harness-files-search`), `backend/services/FilesSettingsService.ts` (`harness-files-settings`), `backend/http/FilesController.ts` (`GET /files/search`, `GET/PUT /files/settings`) | Typert descriptors are replaced by a Nest controller with explicit validation. `search` accepts an optional `sessionId`; the workspace root is the server-configured `harness.tools.workspaceRoot`, never a client-supplied agent/workspace id, and a supplied session must exist (BOLA/IDOR closed by construction — binding requirement 1). |
-| `settings.ts` / `defaults.ts` — durable `at-file` namespace: enabled, ignoreFiles (legacy strings = insensitive exact), workspaceIgnoreFiles, ignorePastedMentions; live reads | `shared/models/files-settings.model.ts` (`FilesSettings`, now `@panel`-decorated) + `backend/services/FilesSettingsService.ts` + `shared/defaults.ts` | One persisted singleton row replaces the Cordis settings namespace; defaults, legacy-string normalization, workspace keying, rule dedup, and live per-call reads are preserved. Regex validation adds the F-2 bounds. |
+| `settings.ts` / `defaults.ts` — durable `at-file` namespace: enabled, ignoreFiles (legacy strings = insensitive exact), workspaceIgnoreFiles, ignorePastedMentions; live reads | `shared/models/FilesSettings.ts` (`FilesSettings`, now `@panel`-decorated) + `backend/services/FilesSettingsService.ts` + `shared/defaults.ts` | One persisted singleton row replaces the Cordis settings namespace; defaults, legacy-string normalization, workspace keying, rule dedup, and live per-call reads are preserved. Regex validation adds the F-2 bounds. |
 | `index.ts` `Config` — `maxIndexedFiles` (5000), `ignoreDirs` (default list) | `shared/config.ts` — `FilesEnvironment` (`Environment.accumulate`) under `files.search` | Same defaults and override shape (`FILES__SEARCH__MAX_INDEXED_FILES`, `FILES__SEARCH__IGNORE_DIRS__*`). |
 | `client/source.ts` — per-session 30 s index cache, ranking, per-keystroke filtering, plain-text `@path` pick | `for-angular/files` `AtFileService` (TTL cache) + `utils.ts` (`rankEntries`, `candidateRows`, `insertReference`) | Ranking (exact/prefix/substring/subsequence, dirs-first browse, segment queries) and the 30 s TTL are ported as pure logic. |
 | `client/search.ts` — pure ranking | `for-angular/files` `utils.ts` | Ported verbatim as pure functions. |
 | `client/FilesDock.tsx` — draft token parse, remove, open | `ngx-decaf-at-file-dock` | Reimplemented in Angular. Removal edits the draft token span; `open` is an output the host may wire (no host open endpoint was added — the audit allowed dropping it). |
-| `client/FolderNavigator.tsx` — ArrowRight directory navigation | `ngx-decaf-at-file-picker` keyboard navigation (ArrowUp/Down, Enter, Escape) | Directory references are inserted with the trailing-slash chip form; ArrowRight segment navigation is **not** ported (UX-only, audit marked it low priority). |
+| `client/FolderNavigator.tsx` — ArrowRight directory navigation | `ngx-decaf-at-file-picker` keyboard navigation (ArrowUp/Down, Enter, Escape) + the workspace host (`app-workspace-composer` + `ngx-decaf-harness-at-file-picker`) | Directory references insert the trailing-slash chip form; ArrowRight on a highlighted folder replaces the token with `@relative/` and keeps the picker open inside it; Tab picks and Shift+Tab/Escape dismiss. |
 | `client/SettingsSection.tsx` — enable switch, pasted policy, global/workspace exact/regex/case filter manager | `ngx-decaf-at-file-settings` | Reimplemented in Angular; same scopes, rule kinds, case toggle, add/remove, restore-defaults and clear-workspace actions. |
 | `client/locales.ts` — zh/en copy | `for-angular/files/locales.ts` (`AT_FILE_EN`, `AT_FILE_PT`) | Ported to the harness's en/pt i18n surface; components render through `translateFallback`. |
 | `client/icons.tsx`, `styles.ts`, React components, Cordis lifecycle, Typert registry, schemastery, `dsh-invariants`, `cordis.patch.yml`, prebuilt `lib/`, screenshots | **Dropped** | Framework-specific mechanics reimplemented decaf-side (binding requirement 3: schemastery and the invariant companion are not ported; config stays in code); assets are not capability. |
 
-Deliberate parity gaps recorded here: (1) directory navigation with ArrowRight
-inside a folder segment is not ported; (2) the dock's "open path" action is an
+Deliberate parity gaps recorded here: (1) the dock's "open path" action is an
 output only — the harness has no host file-open endpoint and the audit allowed
-dropping it; (3) reference markers are rewritten onto the request for every
+dropping it; (2) reference markers are rewritten onto the request for every
 step rather than appended as one durable `at-file-mention` user message, so the
 durable transcript keeps the user's plain `@path` prose.
 
@@ -632,7 +635,7 @@ contribution catalog but different application points.
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | catalog query `flowForPhase` (`contribution-registry.ts:317-325`) | test fixture `tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs:31-43` |
 | Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host vocabulary `src/frontend/src/app/plugins/slot-vocabulary.ts:19-25` | `decaf-slot` / `decaf-desktop-overlay` outlets | `plugins/memory/src/shared/models/memory-settings.model.ts:37-48` |
 | Services | decaf `@service("key")` class; optional `ctx.registerService` (`src/plugins/contributions/context.ts:408-414`) | `Service.get` from any bundle | `plugins/terminal/src/backend/services/TerminalInteractionService.ts:115`, `plugins/terminal/src/backend/bundle.ts:55-66` |
-| Controllers / routes | `ctx.registerController` (`src/plugins/types.ts:32-40,80`) | added to the Nest module after activation (`src/server/bootstrap.ts:628,653-661`, `src/server/module.ts:109-112`) | `plugins/terminal/src/backend/http/TerminalController.ts:41` |
+| Controllers / routes | `ctx.registerController` (`src/plugins/types.ts:32-46,80`), optional `{ always: true }` via `HarnessBundle.registerAlways` for always-served settings routes | added to the Nest module after activation (`src/server/bootstrap.ts:628,653-661`, `src/server/module.ts:109-112`) | `plugins/terminal/src/backend/http/TerminalController.ts:41`; `plugins/files/src/backend/http/FilesSettingsController.ts:25` |
 | Models | `ctx.registerModel` (`src/plugins/types.ts:71-75`), `registerAdapterModel` (`PluginLoaderService.ts:1380-1389`) | flavoured before the adapter model snapshot (`src/server/module.ts:94-103`) | `plugins/workflow/src/backend/bundle.ts:77-78` |
 | UI screens / components | `PanelContribution.component` / page + flow `component` (`ui-decorators/src/plugin/types.ts:82-85,104-107,125-128`) | `contribution-renderer.component.ts:110-171` (model → `ModelRendererComponent`, component → `NgxRenderingEngine`) | `src/frontend/src/app/pages/chat/chat.page.ts:14` |
 | Themes | `@theme` (`ui-decorators/src/plugin/decorators.ts:377-392`), `registerTheme` (`ContributionRegistry.ts:236-241`) | `ThemeService` reconciles `<link data-theme>` (`src/frontend/src/app/plugins/theme.service.ts:142-202`) | `sample-contributions.ts:201-207` |
@@ -752,7 +755,7 @@ export class MemorySettings extends ... {}
 ```
 
 (`plugins/memory/src/shared/models/memory-settings.model.ts:37-48`; the same
-pattern is in `plugins/files/src/shared/models/files-settings.model.ts:53-66`.)
+pattern is in `plugins/files/src/shared/models/FilesSettings.ts:54-67`.)
 
 Manifest example:
 

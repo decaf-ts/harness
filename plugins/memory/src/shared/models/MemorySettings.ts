@@ -1,6 +1,8 @@
 import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { MEMORY_SETTINGS_TABLE } from "../constants";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { MemoryEnvironment } from "../config";
@@ -15,8 +17,16 @@ import { MemoryEnvironment } from "../config";
 export const MEMORY_SETTINGS_PANEL_ID = "memory.settings";
 
 /**
+ * @description Primary key of the memory settings singleton row
+ * @const MEMORY_SETTINGS_ID
+ * @type {string}
+ * @category Plugins
+ */
+export const MEMORY_SETTINGS_ID = "memory";
+
+/**
  * @description Read-only project of the active memory configuration
- * @summary A non-persisted, config-backed settings model. Its values mirror
+ * @summary A config-backed settings model registered under the `harness_memory_settings` table. Its values mirror
  * {@link MemoryEnvironment} so the shared decaf model renderer can show the
  * active layer, View, snapshot, tool and skill gates through the plugin's
  * `memory.settings` panel. Editing happens through `MEMORY__...` environment
@@ -34,6 +44,7 @@ export const MEMORY_SETTINGS_PANEL_ID = "memory.settings";
  * console.log(settings.enabled, settings.workingEnabled);
  * ```
  */
+@table(MEMORY_SETTINGS_TABLE)
 @panel({
   id: MEMORY_SETTINGS_PANEL_ID,
   slot: "sidebar",
@@ -45,90 +56,98 @@ export const MEMORY_SETTINGS_PANEL_ID = "memory.settings";
   collapsible: true,
   props: { modelId: "memory" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-memory-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-memory-settings-model" })
 @model()
 export class MemorySettings extends Model {
   constructor(data?: ModelArg<MemorySettings>) {
     super(data);
   }
 
+  /** Fixed singleton id; always {@link MEMORY_SETTINGS_ID}. */
+  @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Id",
+    hidden: ["create", "update", "read", "delete"],
+  })
+  id: string = MEMORY_SETTINGS_ID;
+
   /** Master switch for the plugin. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Master switch",
-    type: "boolean",
+    switcher: true,
   })
   enabled: boolean = MemoryEnvironment.memory.enabled;
 
   /** Whether the in-process working layer is active. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Working layer",
-    type: "boolean",
+    switcher: true,
   })
   workingEnabled: boolean = MemoryEnvironment.memory.working.enabled;
 
   /** Whether the persisted project layer is active. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Project layer",
-    type: "boolean",
+    switcher: true,
   })
   projectEnabled: boolean = MemoryEnvironment.memory.project.enabled;
 
   /** Whether the persisted cross-session layer is active. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Cross-session layer",
-    type: "boolean",
+    switcher: true,
   })
   crossSessionEnabled: boolean = MemoryEnvironment.memory.crossSession.enabled;
 
   /** Whether per-turn View composition is active. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "View composition",
-    type: "boolean",
+    switcher: true,
   })
   viewEnabled: boolean = MemoryEnvironment.memory.view.enabled;
 
   /** Whether the runtime snapshot is rendered into the prompt. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Snapshot rendering",
-    type: "boolean",
+    switcher: true,
   })
   snapshotEnabled: boolean = MemoryEnvironment.memory.snapshot.enabled;
 
   /** Whether `mnemon_view_route` is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "View route tool",
-    type: "boolean",
+    switcher: true,
   })
   viewRoute: boolean = MemoryEnvironment.memory.tools.viewRoute;
 
   /** Whether the approval-gated `mnemon_view_action` is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "View action tool",
-    type: "boolean",
+    switcher: true,
   })
   viewAction: boolean = MemoryEnvironment.memory.tools.viewAction;
 
   /** Whether the memory-backed skill provider is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Memory skills",
-    type: "boolean",
+    switcher: true,
   })
   skillsEnabled: boolean = MemoryEnvironment.memory.skills.enabled;
 
   /** Whether the memory-backed skill evolution surface (rename/merge) is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Skill evolution",
-    type: "boolean",
+    switcher: true,
   })
   skillsEvolution: boolean = MemoryEnvironment.memory.skills.evolution;
 

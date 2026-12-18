@@ -21,7 +21,7 @@ import {
   TerminalInteraction,
   isTerminalInteractionStatus,
   type TerminalInteractionStatus,
-} from "../../shared/models/terminal-interaction.model";
+} from "../../shared/models/TerminalInteraction";
 import type {
   TerminalInteractionCreateInput,
   TerminalInteractionSnapshot,

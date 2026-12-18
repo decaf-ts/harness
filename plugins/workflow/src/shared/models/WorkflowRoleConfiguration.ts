@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
+import { WORKFLOW_ROLES_TABLE } from "../constants/tables";
 import {
   Model,
   type ModelArg,
@@ -32,12 +33,11 @@ import type { WorkflowRoute } from "../roles/route";
  * });
  * ```
  */
-@table("harness_workflow_roles")
-@uimodel("ngx-decaf-crud-form", { class: "dsw-workflow-role-model" })
+@table(WORKFLOW_ROLES_TABLE)
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-role-model" })
 @model()
 export class WorkflowRoleConfiguration extends Model {
-  static readonly description =
-    "Persisted workflow role route configuration.";
+  static readonly description = "Persisted workflow role route configuration.";
 
   constructor(data?: ModelArg<WorkflowRoleConfiguration>) {
     super(data);

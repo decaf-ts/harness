@@ -320,9 +320,14 @@ export interface FilesBundleContext {
   /**
    * @description Optionally register a Nest controller
    * @param {any} controller - the controller class to mount.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - keep the controller reachable while the plugin is disabled.
    * @returns {Function} a disposer that unmounts the controller.
    */
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
 }
 
 /**
@@ -336,6 +341,14 @@ export interface FilesBundleContext {
 export interface FilesHarnessBundle {
   /** Bundle name reported by the loader. */
   readonly name: string;
+  /**
+   * @description Register the always-available part of the bundle
+   * @summary Runs for every discovered plugin, even while disabled, so the
+   * settings controller, settings model, and service stay available.
+   * @param {FilesBundleContext} ctx - the harness bundle context.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: FilesBundleContext): void | Promise<void>;
   /**
    * @description Register the bundle against the harness context
    * @param {FilesBundleContext} ctx - the harness bundle context.

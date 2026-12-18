@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
+import { WORKFLOW_PREFERENCES_TABLE } from "../constants/tables";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
@@ -35,12 +36,11 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
  * });
  * ```
  */
-@table("harness_workflow_preferences")
-@uimodel("ngx-decaf-crud-form", { class: "dsw-workflow-preferences-model" })
+@table(WORKFLOW_PREFERENCES_TABLE)
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {
-  static readonly description =
-    "Persisted workflow preferences singleton.";
+  static readonly description = "Persisted workflow preferences singleton.";
 
   constructor(data?: ModelArg<WorkflowPreferences>) {
     super(data);
@@ -56,9 +56,9 @@ export class WorkflowPreferences extends Model {
 
   /** Default poteto workflow state for sessions without an explicit switch. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "harness.workflow.preferences.potetoDefault.label",
-    type: "boolean",
+    switcher: true,
   })
   potetoDefault!: boolean;
 
@@ -72,9 +72,9 @@ export class WorkflowPreferences extends Model {
 
   /** Whether child delegation may only use routes configured in the role catalog. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "harness.workflow.preferences.restrictSubagentModels.label",
-    type: "boolean",
+    switcher: true,
   })
   restrictSubagentModels?: boolean;
 

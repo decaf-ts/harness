@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
+import { GENUI_SETTINGS_TABLE } from "../constants";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
@@ -8,11 +10,20 @@ import { GENUI_LIMITS } from "../genui/runtime/limits";
 
 export const GENUI_SETTINGS_PANEL_ID = "genui.settings";
 
+/**
+ * @description Primary key of the genui settings singleton row
+ * @const GENUI_SETTINGS_ID
+ * @type {string}
+ * @category Plugins
+ */
+export const GENUI_SETTINGS_ID = "genui";
+
 function fenceSectionLabel(): string {
   const section = GenuiEnvironment.genui.fence.section;
   return section === false ? "off" : section;
 }
 
+@table(GENUI_SETTINGS_TABLE)
 @panel({
   id: GENUI_SETTINGS_PANEL_ID,
   slot: "sidebar",
@@ -24,12 +35,20 @@ function fenceSectionLabel(): string {
   collapsible: true,
   props: { modelId: "genui" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-genui-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-genui-settings-model" })
 @model()
 export class GenuiSettings extends Model {
   constructor(data?: ModelArg<GenuiSettings>) {
     super(data);
   }
+
+  /** Fixed singleton id; always {@link GENUI_SETTINGS_ID}. */
+  @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Id",
+    hidden: ["create", "update", "read", "delete"],
+  })
+  id: string = GENUI_SETTINGS_ID;
 
   @prop()
   @uielement("ngx-decaf-crud-field", {
@@ -39,44 +58,44 @@ export class GenuiSettings extends Model {
   fenceSection: string = fenceSectionLabel();
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Fence feedback",
-    type: "boolean",
+    switcher: true,
   })
   fenceFeedback: boolean = GenuiEnvironment.genui.fence.feedback;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Render UI tool",
-    type: "boolean",
+    switcher: true,
   })
   renderUi: boolean = GenuiEnvironment.genui.tools.renderUi;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Validate tool",
-    type: "boolean",
+    switcher: true,
   })
   validate: boolean = GenuiEnvironment.genui.tools.validate;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Action relay",
-    type: "boolean",
+    switcher: true,
   })
   actions: boolean = GenuiEnvironment.genui.actions.enabled;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Lazy assets",
-    type: "boolean",
+    switcher: true,
   })
   assets: boolean = GenuiEnvironment.genui.assets.enabled;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "HTTP surface",
-    type: "boolean",
+    switcher: true,
   })
   surface: boolean = GenuiEnvironment.genui.surface.enabled;
 

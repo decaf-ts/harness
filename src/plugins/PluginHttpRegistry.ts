@@ -92,6 +92,7 @@ interface MountedDynamicRoute {
 interface ControllerGate {
   pluginName: string;
   prefixes: string[];
+  routes: CompiledControllerRoute[];
 }
 
 const log = Logging.for("PluginHttpRegistry");
@@ -128,6 +129,7 @@ interface MountedController {
   pluginName: string;
   controller: any;
   routes: CompiledControllerRoute[];
+  always: boolean;
 }
 
 const REQUEST_BODY_METHODS = new Set(["post", "put", "patch", "delete"]);
@@ -543,12 +545,20 @@ export class PluginHttpRegistry {
     const prefixes = controllerPrefixes(controller);
     if (!prefixes.length) return () => undefined;
     this.registeredControllers.add(controller);
-    this.gates.push({ pluginName, prefixes });
+    this.gates.push({
+      pluginName,
+      prefixes,
+      routes: buildControllerRoutes(controller),
+    });
     log.debug(`Gated plugin controller`, { plugin: pluginName, prefixes });
     return () => undefined;
   }
 
-  mountController(pluginName: string, controller: unknown): () => void {
+  mountController(
+    pluginName: string,
+    controller: unknown,
+    options?: { always?: boolean }
+  ): () => void {
     if (this.registeredControllers.has(controller)) return () => undefined;
     if (this.mountedControllers.has(controller)) {
       const existing = this.mountedControllers.get(controller)!;
@@ -560,7 +570,12 @@ export class PluginHttpRegistry {
     }
     const routes = buildControllerRoutes(controller);
     if (!routes.length) return () => undefined;
-    const entry: MountedController = { pluginName, controller, routes };
+    const entry: MountedController = {
+      pluginName,
+      controller,
+      routes,
+      always: options?.always === true,
+    };
     this.mountedControllers.set(controller, entry);
     log.debug(`Mounted plugin controller routes at runtime`, {
       plugin: pluginName,
@@ -666,7 +681,7 @@ export class PluginHttpRegistry {
     next: (error?: unknown) => void
   ): void {
     const run = async (): Promise<void> => {
-      if (this.enabledOf(entry.pluginName) !== true) {
+      if (!entry.always && this.enabledOf(entry.pluginName) !== true) {
         this.notFound(response);
         return;
       }
@@ -808,7 +823,7 @@ export class PluginHttpRegistry {
     }
 
     for (const gate of this.gates) {
-      if (!this.matchesPrefix(path, gate.prefixes)) continue;
+      if (!this.matchesGate(method, path, gate)) continue;
       // A gate only exists for a managed plugin, so anything other than a
       // live `enabled` state means the controller must answer 404: disabled,
       // or removed altogether.
@@ -887,6 +902,35 @@ export class PluginHttpRegistry {
       if (lower === prefix || lower.startsWith(`${prefix}/`)) return true;
     }
     return false;
+  }
+
+  /**
+   * @description Test whether a request belongs to a gated controller
+   * @summary When the controller exposes Nest route metadata, the gate matches
+   * only those declared routes so another always-served controller on the same
+   * prefix (a plugin's settings routes) is not blocked. Controllers without
+   * route metadata keep the original prefix-wide gate.
+   * @param {string} method Lowercased request method.
+   * @param {string} path Normalized request path.
+   * @param {ControllerGate} gate The controller gate.
+   * @returns {boolean} True when the gate owns the request.
+   * @method
+   */
+  private matchesGate(
+    method: string,
+    path: string,
+    gate: ControllerGate
+  ): boolean {
+    if (gate.routes.length) {
+      return gate.routes.some(
+        (route) =>
+          (route.method === "all" ||
+            route.method === method ||
+            (method === "head" && route.method === "get")) &&
+          route.regexp.test(path)
+      );
+    }
+    return this.matchesPrefix(path, gate.prefixes);
   }
 
   private notFound(response: any): void {

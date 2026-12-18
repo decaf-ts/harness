@@ -6,3 +6,4 @@ export * from "./services/FileOpenService";
 export * from "./services/FileSearchService";
 export * from "./services/FilesSettingsService";
 export * from "./http/FilesController";
+export * from "./http/FilesSettingsController";

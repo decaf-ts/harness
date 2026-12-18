@@ -39,9 +39,14 @@ export interface HarnessServerSurface {
    * after plugin activation, so every controller registered here participates
    * in the generated HTTP surface. A controller mounted this way is gated by
    * the live plugin state: disabling the plugin makes its routes answer `404`
-   * on the next request without a restart.
+   * on the next request without a restart. Pass `{ always: true }` for a
+   * controller that must stay reachable while the plugin is disabled (the
+   * plugin settings routes).
    */
-  registerController?(controller: any): () => void;
+  registerController?(
+    controller: any,
+    options?: { always?: boolean }
+  ): () => void;
   /**
    * Adds a plain HTTP route that is mounted before the framework router and
    * can be added or removed while the server is running. The returned disposer
@@ -145,6 +150,16 @@ export interface BundleContext extends HarnessServerSurface {
  */
 export interface HarnessBundle {
   readonly name: string;
+  /**
+   * @description Registers the part of the bundle that stays active while the
+   * plugin is disabled
+   * @summary The loader runs this hook for every discovered plugin and keeps
+   * its effects mounted across disable/enable toggles, so always-reachable
+   * surfaces (a plugin's settings controller, model, and service imports) stay
+   * available. The regular `register` still owns everything that only runs
+   * while the plugin is enabled.
+   */
+  registerAlways?(ctx: BundleContext): void | Promise<void>;
   register(ctx: BundleContext): void | Promise<void>;
 }
 

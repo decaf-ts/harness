@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
+import { MODLENS_SETTINGS_TABLE } from "../constants";
 import {
   Model,
   type ModelArg,
@@ -20,8 +22,16 @@ import { ModlensEnvironment } from "../config";
 export const MODLENS_SETTINGS_PANEL_ID = "modlens.settings";
 
 /**
+ * @description Primary key of the modlens settings singleton row
+ * @const MODLENS_SETTINGS_ID
+ * @type {string}
+ * @category Plugins
+ */
+export const MODLENS_SETTINGS_ID = "modlens";
+
+/**
  * @description Read-only projection of the active modlens configuration
- * @summary A non-persisted, config-backed settings model. Its values mirror
+ * @summary A config-backed settings model registered under the `harness_modlens_settings` table. Its values mirror
  * {@link ModlensEnvironment.modlens} so the shared decaf model renderer can
  * show the active providers, defaults, gates and tool through the plugin's
  * `modlens.settings` panel. Provider API keys are deliberately absent: secrets
@@ -40,6 +50,7 @@ export const MODLENS_SETTINGS_PANEL_ID = "modlens.settings";
  * console.log(settings.enabled, settings.providerOrder);
  * ```
  */
+@table(MODLENS_SETTINGS_TABLE)
 @panel({
   id: MODLENS_SETTINGS_PANEL_ID,
   slot: "sidebar",
@@ -51,29 +62,36 @@ export const MODLENS_SETTINGS_PANEL_ID = "modlens.settings";
   collapsible: true,
   props: { modelId: "modlens" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-modlens-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcfh-modlens-settings-model" })
 @model()
 export class ModlensSettings extends Model {
   constructor(data?: ModelArg<ModlensSettings>) {
     super(data);
   }
 
+  /** Fixed singleton id; always {@link MODLENS_SETTINGS_ID}. */
+  @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "Id",
+    hidden: ["create", "update", "read", "delete"],
+  })
+  id: string = MODLENS_SETTINGS_ID;
+
   /** Master switch for the plugin. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Master switch",
-    type: "boolean",
+    switcher: true,
   })
   enabled: boolean = ModlensEnvironment.modlens.enabled;
 
   /** Whether guarded downloads from `http(s)` URLs are permitted. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Remote images",
-    type: "boolean",
+    switcher: true,
   })
-  allowRemoteImages: boolean =
-    ModlensEnvironment.modlens.allowRemoteImages;
+  allowRemoteImages: boolean = ModlensEnvironment.modlens.allowRemoteImages;
 
   /** Preferred provider; empty means use the configured order. */
   @prop()
@@ -122,44 +140,44 @@ export class ModlensSettings extends Model {
 
   /** Whether the Gemini API provider is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Gemini API provider",
-    type: "boolean",
+    switcher: true,
   })
   geminiApiEnabled: boolean =
     ModlensEnvironment.modlens.providers.geminiApi.enabled;
 
   /** Whether the OpenAI-compatible provider is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "OpenAI provider",
-    type: "boolean",
+    switcher: true,
   })
   openaiEnabled: boolean = ModlensEnvironment.modlens.providers.openai.enabled;
 
   /** Whether the Anthropic API provider is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Anthropic provider",
-    type: "boolean",
+    switcher: true,
   })
   anthropicEnabled: boolean =
     ModlensEnvironment.modlens.providers.anthropic.enabled;
 
   /** Whether the Antigravity CLI provider is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Antigravity CLI provider",
-    type: "boolean",
+    switcher: true,
   })
   antigravityEnabled: boolean =
     ModlensEnvironment.modlens.providers.antigravity.enabled;
 
   /** Whether the Claude Code CLI provider is enabled. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Claude CLI provider",
-    type: "boolean",
+    switcher: true,
   })
   claudeCliEnabled: boolean =
     ModlensEnvironment.modlens.providers.claudeCli.enabled;
@@ -174,26 +192,25 @@ export class ModlensSettings extends Model {
 
   /** Whether the image tool requires approval. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Tool requires approval",
-    type: "boolean",
+    switcher: true,
   })
-  requiresApproval: boolean =
-    ModlensEnvironment.modlens.tool.requiresApproval;
+  requiresApproval: boolean = ModlensEnvironment.modlens.tool.requiresApproval;
 
   /** Whether the vision-bridge prompt section is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Vision prompt section",
-    type: "boolean",
+    switcher: true,
   })
   promptsEnabled: boolean = ModlensEnvironment.modlens.prompts.enabled;
 
   /** Whether the bundled modlens skill provider is registered. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-checkbox", {
     label: "Modlens skill",
-    type: "boolean",
+    switcher: true,
   })
   skillsEnabled: boolean = ModlensEnvironment.modlens.skills.enabled;
 }

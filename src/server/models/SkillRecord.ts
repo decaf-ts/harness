@@ -8,6 +8,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { HARNESS_SKILLS_TABLE } from "../../shared/constants/tables";
 
 /**
  * @description Durable record of one harness skill in the catalog
@@ -27,8 +28,8 @@ import { uielement, uimodel } from "@decaf-ts/ui-decorators";
  * });
  * ```
  */
-@table("harness_skills")
-@uimodel("div", { class: "dsw-skill" })
+@table(HARNESS_SKILLS_TABLE)
+@uimodel("div", { class: "dcfh-skill" })
 @model()
 export class SkillRecord extends Model {
   constructor(data?: ModelArg<SkillRecord>) {

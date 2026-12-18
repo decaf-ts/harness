@@ -1608,7 +1608,11 @@ export async function bootstrapHarnessServer(
   );
   const extraControllers: Array<any> = [];
   const runtimeControllerMount: {
-    mount?: (pluginName: string, controller: any) => () => void;
+    mount?: (
+      pluginName: string,
+      controller: any,
+      options?: { always?: boolean }
+    ) => () => void;
   } = {};
   const contextFor = (plugin: InstalledPlugin): BundleContext => ({
     plugin,
@@ -1635,12 +1639,14 @@ export async function bootstrapHarnessServer(
         disposeProvider();
       };
     },
-    registerController: (controller: any) => {
+    registerController: (controller: any, options?: { always?: boolean }) => {
       if (runtimeControllerMount.mount) {
-        return runtimeControllerMount.mount(plugin.name, controller);
+        return runtimeControllerMount.mount(plugin.name, controller, options);
       }
       extraControllers.push(controller);
-      pluginHttp.registerController(plugin.name, controller);
+      if (options?.always !== true) {
+        pluginHttp.registerController(plugin.name, controller);
+      }
       let disposed = false;
       return () => {
         if (disposed) return;
@@ -1799,8 +1805,8 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  runtimeControllerMount.mount = (pluginName, controller) =>
-    pluginHttp.mountController(pluginName, controller);
+  runtimeControllerMount.mount = (pluginName, controller, options) =>
+    pluginHttp.mountController(pluginName, controller, options);
   app.enableShutdownHooks();
 
   const server: HarnessServer = {
