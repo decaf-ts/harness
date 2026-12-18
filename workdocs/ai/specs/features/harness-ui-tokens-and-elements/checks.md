@@ -206,3 +206,4 @@ Proof: run ui | ✓ [C46]
 - **Boundary:** plan and checks frozen at base `11ac144`; no source file edited
 - **Abandoned:** none
 - **Walked:** no binding captures; S2/S3 screenshots are batch evidence under `evidence/screens/<batch-id>/`; S4 skill outputs are recorded in `REPORT.md` `## Accessibility audit` and `evidence/review-head-*`
+- **S1 implemented:** `variables.css` single entry (3 imports + Table A `var(--dcf-harness-*)` overrides, Table C untouched), `tokens.css` renamed to 548 `--dcf-harness-*` declarations, `angular.json` styles entry, `README.md`, `tests/unit/frontend/harness-ui/tokens-css.test.ts` (`[C1]`-`[C14]`, `[C25]`-`[C30]`) — build 0 errors, tsc 0, eslint 0, Jest 39/39; S2/S3/S4 batches not started in this S1-only run.

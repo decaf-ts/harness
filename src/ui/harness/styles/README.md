@@ -1,20 +1,47 @@
-# Harness CSS variables
+# Harness stylesheets
 
-`variables.css` is the harness-owned starting stylesheet: one plain CSS
-file holding the `@decaf-ts/for-angular` CSS variables (and the Tailwind design
-tokens behind the utilities) that the harness UI, gen-ui, agent, slots and app
-frontend actually use. It is not wired anywhere yet; a later step imports it.
+`variables.css` is the single app stylesheet entry for the harness token layer.
+`src/frontend/angular.json` registers it (`../ui/harness/styles/variables.css`)
+in place of the two direct `@decaf-ts/for-angular` entries
+(`assets/main.no-core.scss` and `assets/theme/overrides/ionic.scss`).
 
-## How it was derived
+## Layering
+
+`variables.css` starts with three imports, in order:
+
+1. `@import url("@decaf-ts/for-angular/assets/main.no-core.scss");` — the
+   for-angular base tokens and globals load first.
+2. `@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");` —
+   the Ionic overrides load next. (`url()` passes both SCSS sheets through the
+   Angular Sass pipeline; plain `@import "…scss"` fails in
+   `@tailwindcss/postcss`.)
+3. `@import "./tokens.css";` — the harness value catalogue loads after the
+   for-angular sheets.
+
+After the imports, `variables.css` overrides each mapped for-angular variable
+by its for-angular name with `var(--dcf-harness-<slug>)` (in every block where
+that name appears); for-angular names with no harness token stay unchanged.
+
+`tokens.css` holds the values copied from the user suggestion under
+`--dcf-harness-*` names: the light value on `:root`, the dark value on
+`.dcf-palette-dark` when it differs (dark mode is class-based, never
+`prefers-color-scheme`). It is the single value source; edit the look by
+editing `--dcf-harness-*` values there.
+
+The mapping between for-angular variable names and harness tokens (and the
+naming rules N1–N5) lives in
+`workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md`
+at the spec evidence.
+
+## How the for-angular names were derived
 
 1. Grepped `src/ui/harness/**`, `src/ui/agent/**`, `src/ui/slots/**`,
    `src/ui/gen-ui/**` and `src/frontend/src/**` (`.ts`, `.html`, `.scss`, `.css`,
    production files only) for `var(--x)` references and `--x:` declarations /
    Tailwind arbitrary property syntax.
-2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dcf-*`, `--dcf-g-*`,
-   `--dcf-*`, `--ds-*` and `--ds-plugin-*` name against the library source
-   first (`/home/demerson/development/pdm/decaf/for-angular/src`), then the
-   built `node_modules/@decaf-ts/for-angular` copy. Component-local variables
+2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dcf-g-*`, `--ds-*` and
+   `--ds-plugin-*` name against the library source first, then the built
+   `node_modules/@decaf-ts/for-angular` copy. Component-local variables
    (e.g. `--dcf-harness-shell-*`, `--gantt-*`, `--genui-*`, `--social-*`) are
    not from the for-angular layer and are excluded.
 3. Scanned the files' Tailwind utility classes (colour, radius, spacing,
@@ -28,36 +55,28 @@ frontend actually use. It is not wired anywhere yet; a later step imports it.
 
 ## Sources in for-angular
 
-| Group in `variables.css`                                             | Source file in for-angular                                                                     |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Palette base (`--dcf-color-*`, contrast)                             | `src/assets/theme/variables.scss`                                                              |
-| Semantic surface/text/background tokens                              | `src/assets/theme/variables.scss`                                                              |
-| Radius/spacing/typography/effects                                    | `src/assets/theme/variables.scss`                                                              |
-| Tailwind theme colours, scales, text, shadows, animation             | `src/tailwind.theme.css` (`@theme` and `@theme inline`)                                        |
-| Tailwind default palette/scale/spacing/font tokens                   | `tailwindcss/theme.css`, imported by `src/assets/tailwind.consumer.css`                        |
-| Harness-scoped aliases (`--dcf-alias-*`, `--dsh-*`, `--ds-plugin-*`) | `src/harness-ui/theme/_tokens.scss` (selector kept)                                            |
-| Gen-UI dark palette (`--decaf-*`)                                    | `src/gen-ui/components/_genui-palette.scss` (dark values only; light uses per-chain fallbacks) |
-| dsw sidebar component tokens                                         | `src/agent/components/dsw-sidebar/dsw-sidebar.component.scss`                                  |
+| Group in `variables.css`                                             | Source file in for-angular                                              |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Palette base (`--dcf-color-*`, contrast)                             | `src/assets/theme/variables.scss`                                       |
+| Semantic surface/text/background tokens                              | `src/assets/theme/variables.scss`                                       |
+| Radius/spacing/typography/effects                                    | `src/assets/theme/variables.scss`                                       |
+| Tailwind theme colours, scales, text, shadows, animation             | `src/tailwind.theme.css` (`@theme` and `@theme inline`)                 |
+| Tailwind default palette/scale/spacing/font tokens                   | `tailwindcss/theme.css`, imported by `src/assets/tailwind.consumer.css` |
+| Harness-scoped aliases (`--dcf-alias-*`, `--dsh-*`, `--ds-plugin-*`) | `src/harness-ui/theme/_tokens.scss` (selector kept)                     |
+| Gen-UI palette tokens (`--decaf-*`)                                  | `src/gen-ui/components/_genui-palette.scss`                             |
+| dsw sidebar component tokens                                         | `src/agent/components/dsw-sidebar/dsw-sidebar.component.scss`           |
 
 Dark mode is class-based (`.dcf-palette-dark`), never `prefers-color-scheme`.
 Tailwind `@theme inline` tokens are emitted as plain custom properties here
-because the task asks for the tokens behind used utilities; a Tailwind build
-still reads them from `src/tailwind.theme.css`, not from this file.
+because the harness references the tokens behind the utilities it uses; a
+Tailwind build still reads them from `src/tailwind.theme.css`, not from these
+files.
 
 ## Adding a variable later
 
-Only add a variable when one of our files references or sets it and for-angular
-defines it. Copy its exact name, value and selector/dark rule from the library
-source (never rename or invent a value), append a row to `INVENTORY.md` naming
-the consuming file, and make sure every `var(--…)` inside the file resolves to a
-declaration in the file or appears in the Unresolved table.
-
-## Export options (later step)
-
-The file can be shipped by referencing it as a plain global stylesheet from the
-harness UI entry point (for example adding it to `src/ui/harness/ng-package.json`
-`assets` and exposing it through an entry-point subpath such as
-`@harness/ui/styles/variables.css`), or imported from a harness shell
-stylesheet with `@import` once the app's CSS pipeline is ready to load it after
-the for-angular theme; it can also be published as a standalone CSS asset for
-other carriers. None of these are wired in this step.
+Add a user-suggestion value as `--dcf-harness-<slug>` in `tokens.css` (light on
+`:root`, dark on `.dcf-palette-dark` only when it differs), and, when it maps a
+for-angular variable, add `--<for-angular-name>: var(--dcf-harness-<slug>);` in
+`variables.css` and a row to `TOKEN-MAP.md` and `INVENTORY.md` naming the
+consuming file. Never declare bare `--dcf-*` or `--dcfh-*` names in
+`tokens.css`, and never inline a user-suggestion literal in `variables.css`.

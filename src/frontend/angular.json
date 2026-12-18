@@ -22,9 +22,8 @@
             "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
-              "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",
+              "../ui/harness/styles/variables.css",
               "src/global.scss",
-              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss",
               "src/theme/variables.scss"
             ],
             "assets": [
