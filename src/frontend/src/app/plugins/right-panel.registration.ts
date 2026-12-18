@@ -25,8 +25,14 @@ export interface RightPanelEntry {
   readonly component: Type<unknown>;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
-  /** Optional inputs forwarded to the component when it is mounted. */
+  /** Optional static inputs forwarded to the component when it is mounted. */
   readonly data?: Readonly<Record<string, unknown>>;
+  /**
+   * Host context input names forwarded to the component when it is mounted. The host supplies
+   * `sessionId` (active Workspace session id, when one is open) and `apiBaseUrl` (harness server
+   * base URL); names not listed here are not passed.
+   */
+  readonly hostInputs?: readonly string[];
 }
 
 const registered = signal<readonly RightPanelEntry[]>([]);

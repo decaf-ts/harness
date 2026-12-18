@@ -5,6 +5,7 @@ describe('closePlan', () => {
   it('stops with notices for 4404, 4503 and unknown codes', () => {
     expect(closePlan(4404, 0)).toEqual({ kind: 'stop', notice: 'gone' });
     expect(closePlan(4503, 0)).toEqual({ kind: 'stop', notice: 'no-chrome' });
+    expect(closePlan(4504, 0)).toEqual({ kind: 'stop', notice: 'unavailable' });
     expect(closePlan(4000, 0)).toEqual({ kind: 'stop', notice: 'failed' });
   });
 

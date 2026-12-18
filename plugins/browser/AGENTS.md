@@ -14,7 +14,10 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   defaults and validator, `BrowserSettings` model, errors, URL policy, frame and
   event protocol types, constants.
 - `src/backend/` — server-only surface (bundle, services, tools, controller).
-  Round 1 carries the export stub only; no Chromium or puppeteer code yet.
+  Round 1 carries the export stub only; no Chromium or puppeteer code yet. The
+  planned HTTP contract addresses a view by view id alone
+  (`/browser/view/:viewId/stream`, `/browser/view/:viewId/:command`); `sessionId`
+  is an optional `?sessionId=...` query parameter, never a path segment.
 - `src/ui/` — client-only surface: decorated UI settings model, pure helpers
   (frame codec, input mapping, reconnect plan, client URL policy), the live
   `BrowserPanelComponent`, overlays and `theme.ts`; the dev-only fake feed used

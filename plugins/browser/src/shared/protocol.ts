@@ -1,6 +1,10 @@
 /**
  * @module harness-browser/shared/protocol
  * @description Frame, event and command protocol types shared by the browser panel and backend.
+ * @summary A browser view is addressed by its view id alone (`/browser/view/:viewId/stream` for
+ * the SSE stream and `/browser/view/:viewId/:command` for command POSTs). The session is an
+ * optional association carried as the `?sessionId=...` query parameter when a session is open;
+ * the panel works without it.
  */
 import type { BrowserPermissionSetting } from "./permissions.js";
 
@@ -12,7 +16,8 @@ export type BrowserViewerStatus =
   | "lost"
   | "gone"
   | "no-chrome"
-  | "launch-failed";
+  | "launch-failed"
+  | "unavailable";
 
 /** Server state event. */
 export interface IBrowserStateEvent {

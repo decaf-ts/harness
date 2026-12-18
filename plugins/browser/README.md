@@ -21,10 +21,13 @@ Reference (read-only): `/home/demerson/development/saaskit/harness/dsh/src/web-s
 
 - Selector `ngx-decaf-browser-panel`, `@Dynamic()`, OnPush, `IDecafComponent` surface, theme
   class map in `theme.ts`, styles via `styleUrl`, class prefix `dcfh-`.
-- Inputs: `sessionId`, `viewId`, `initialUrl`, `allowedLoopback`, `devFixture`, `feed`,
-  `apiBaseUrl`, `apiToken`, plus the `IDecafComponent` inputs.
+- Inputs: `sessionId` (optional), `viewId`, `initialUrl`, `allowedLoopback`, `devFixture`, `feed`,
+  `apiBaseUrl`, `apiToken`, plus the `IDecafComponent` inputs. `sessionId` only associates the view
+  with an open session; the panel works without it and never shows a no-session restriction.
 - Output: `inspectPickEvent` (picked page element).
-- Default feed: HTTP/SSE `/browser/view/:sessionId/:viewId/stream` + REST command POSTs.
+- Default feed: a view is addressed by view id alone — HTTP/SSE `/browser/view/:viewId/stream` +
+  REST `/browser/view/:viewId/:command` POSTs. When a session is open, `sessionId` is sent as the
+  optional `?sessionId=...` query parameter on both routes.
   The feed closes its `EventSource` on transport error, on server `close` / close-coded `error`
   events and on retry/replacement; HTTP statuses map 404/410→4404, 4503, 429/503→1013,
   502/504→1012, other 5xx→1011 (`closeCodeForHttpStatus`).

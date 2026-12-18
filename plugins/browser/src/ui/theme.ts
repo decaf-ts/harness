@@ -105,12 +105,12 @@ export const browserPanelTheme = {
   tabIcon: "flex-none",
   tabLabel: "min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap",
   tabClose: `inline-flex size-[22px] flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-gray-500 hover:text-gray-900 ${focusRing} dark:text-gray-400 dark:hover:text-gray-100`,
-  toolbar: "flex shrink-0 items-center gap-2 border-b border-gray-200 px-4 py-2 dark:border-gray-700",
+  toolbar: "flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-2 dark:border-gray-700",
   toolButton: `${toolButtonBase} ${focusRing}`,
   toolButtonActive: `${toolButtonBase} ${focusRing} bg-primary-50 text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400`,
   toolButtonWithDot: `${toolButtonBase} ${focusRing} relative overflow-visible after:absolute after:right-[3px] after:top-[3px] after:size-[7px] after:rounded-full after:bg-primary-500 dark:after:bg-primary-400`,
   addressWrap:
-    "relative flex h-8 min-w-0 flex-[1_1_6rem] items-center rounded-full border border-gray-300 bg-gray-50 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-primary-500/20 dark:border-gray-600 dark:bg-white/[0.06] dark:focus-within:outline-primary-400/30",
+    "relative flex h-8 min-w-0 flex-[1_1_10rem] items-center rounded-full border border-gray-300 bg-gray-50 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-primary-500/20 dark:border-gray-600 dark:bg-white/[0.06] dark:focus-within:outline-primary-400/30",
   addressInput:
     "h-full min-w-0 flex-1 border-0 bg-transparent px-4 text-center text-[13px] leading-4 text-gray-900 outline-none placeholder:text-gray-500 focus:outline-hidden dark:text-gray-100 dark:placeholder:text-gray-400",
   agent:

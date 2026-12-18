@@ -110,7 +110,7 @@
           [hidden]="tab.id !== activeId()"
           data-testid="workspace-right-panel-panel"
         >
-          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="entry.data ?? {}" />
+          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="inputsFor(entry)" />
         </div>
       }
     }

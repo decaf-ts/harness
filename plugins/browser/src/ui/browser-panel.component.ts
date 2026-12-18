@@ -109,7 +109,10 @@ interface IFeedConfig {
  * auth, select and permission overlays, and the 13-row site permissions modal. The component
  * renders the pure theme map in `theme.ts`; styling lives only in `browser-panel.component.scss`.
  * A backend-less dev fixture (`?browserFixture=1` or the `devFixture` input) is opt-in only and
- * never the default behaviour.
+ * never the default behaviour. The view is identified by its view id alone; `sessionId` is an
+ * optional association passed to the backend when a session is open. With no feed source or a
+ * missing backend route the panel renders a translated blocked notice (`unavailable`) instead of
+ * an idle canvas.
  * @class BrowserPanelComponent
  */
 @Dynamic()
@@ -140,7 +143,7 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  /** Session id whose browser view is shown. */
+  /** Optional session id associated with the browser view (agent-driven browser binding). */
   readonly sessionId = input<string | undefined>(undefined);
   /** View id of this panel instance. */
   readonly viewId = input<string>("view");
@@ -299,7 +302,13 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Whether the stream is in a blocked notice state. */
   protected readonly blocked = computed(() => {
     const current = this.status();
-    return current === "no-chrome" || current === "launch-failed" || current === "gone" || current === "lost";
+    return (
+      current === "no-chrome" ||
+      current === "launch-failed" ||
+      current === "gone" ||
+      current === "lost" ||
+      current === "unavailable"
+    );
   });
   /** Translated title of the blocked notice. */
   protected readonly noticeTitle = computed(() => {
@@ -310,6 +319,8 @@ export class BrowserPanelComponent implements IDecafComponent {
         return this.translate.instant("browser.screencastClosed");
       case "lost":
         return this.translate.instant("browser.connectionLost");
+      case "unavailable":
+        return this.translate.instant("browser.backendUnavailable");
       default:
         return this.translate.instant("browser.screencastLaunchFailed");
     }
@@ -471,10 +482,9 @@ export class BrowserPanelComponent implements IDecafComponent {
       const module = await import("./dev-fake-feed.js");
       return module.createDevFakeFeed();
     }
-    if (!config.sessionId) return undefined;
     return createHttpBrowserFeed({
       baseUrl: config.baseUrl,
-      sessionId: config.sessionId,
+      ...(config.sessionId ? { sessionId: config.sessionId } : {}),
       viewId: config.viewId,
       token: config.token,
     });
@@ -486,7 +496,10 @@ export class BrowserPanelComponent implements IDecafComponent {
       feed?.close();
       return;
     }
-    if (!feed) return;
+    if (!feed) {
+      this.status.set("unavailable");
+      return;
+    }
     this.activeFeed = feed;
     this.connectFeed(feed);
   }
@@ -500,7 +513,10 @@ export class BrowserPanelComponent implements IDecafComponent {
       feed?.close();
       return;
     }
-    if (!feed) return;
+    if (!feed) {
+      this.status.set("unavailable");
+      return;
+    }
     this.activeFeed = feed;
     this.connectFeed(feed);
   }
@@ -560,6 +576,10 @@ export class BrowserPanelComponent implements IDecafComponent {
     if (plan.notice === "no-chrome") {
       this.noChromeReason.set(reason ?? "");
       this.status.set("no-chrome");
+      return;
+    }
+    if (plan.notice === "unavailable") {
+      this.status.set("unavailable");
       return;
     }
     if (plan.notice === "failed") {
@@ -702,6 +722,10 @@ export class BrowserPanelComponent implements IDecafComponent {
     this.message.set(null);
     this.url.set(result.url);
     this.input.set(addressValue(result.url));
+    if (!this.activeFeed) {
+      this.message.set(this.translate.instant("browser.backendUnavailable"));
+      return;
+    }
     if (this.opened) this.sendCommand({ t: "nav", url: result.url });
     else this.sendOpen();
   }

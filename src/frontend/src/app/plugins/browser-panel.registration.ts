@@ -21,6 +21,7 @@ export const BROWSER_PANEL_ENTRY: RightPanelEntry = {
   order: 100,
   registrant: 'browser-plugin',
   component: BrowserPanelComponent,
+  hostInputs: ['sessionId', 'apiBaseUrl'],
 };
 
 registerRightPanelEntry(BROWSER_PANEL_ENTRY);

@@ -77,6 +77,14 @@ export const BROWSER_ZOOM_CHOICES = ["fit", "50", "75", "100", "125", "150"] as 
 /** Zoom choice type. */
 export type BrowserZoomChoice = (typeof BROWSER_ZOOM_CHOICES)[number];
 
+/**
+ * HTTP route prefix of a browser view: `/browser/view/:viewId/stream` and
+ * `/browser/view/:viewId/:command`, with the optional `?sessionId=...` query parameter when
+ * the view is associated with an open session.
+ */
+export const BROWSER_VIEW_PATH = "/browser/view";
+/** Close code reported when the backend has no browser route (plugin backend missing). */
+export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
 /** Reconnect backoff delays after 1012/1006/1001/1005, in ms. */
 export const BROWSER_RECONNECT_DELAYS_MS = [500, 1000, 2000, 4000, 8000, 8000, 8000, 8000] as const;
 /** Retry delay after 1013 (busy), in ms. */

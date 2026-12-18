@@ -56,6 +56,7 @@ describe('http browser feed', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
     vi.stubGlobal('EventSource', FakeEventSource);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -76,14 +77,58 @@ describe('http browser feed', () => {
     expect(closeCodeForServerCode('url-blocked')).toBeUndefined();
   });
 
-  it('closes the EventSource and reports 1006 on a transport error', () => {
+  it('closes the EventSource and reports 1006 on a transport error', async () => {
     const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
     const h = handlers();
     feed.open(h);
     const source = FakeEventSource.instances[0]!;
     source.fail();
+    await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
     expect(source.closed).toBe(true);
-    expect(h.closed).toEqual([{ code: 1006, reason: undefined }]);
+  });
+
+  it('addresses the stream and command routes by view id with an optional sessionId query', () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('network down'));
+    vi.stubGlobal('fetch', fetchMock);
+    const withSession = createHttpBrowserFeed({ baseUrl: 'http://h', sessionId: 's/1', viewId: 'v' });
+    withSession.open(handlers());
+    expect(FakeEventSource.instances[0]!.url).toBe('http://h/browser/view/v/stream?sessionId=s%2F1');
+    withSession.send({ t: 'reload' });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'http://h/browser/view/v/reload?sessionId=s%2F1',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    withSession.close();
+    const noSession = createHttpBrowserFeed({ baseUrl: 'http://h', viewId: 'v' });
+    noSession.open(handlers());
+    expect(FakeEventSource.instances[1]!.url).toBe('http://h/browser/view/v/stream');
+    noSession.send({ t: 'reload' });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'http://h/browser/view/v/reload',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    noSession.close();
+  });
+
+  it('reports backend unavailable when the stream route is missing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ status: 404, error: 'Cannot GET /browser/view/v/stream?sessionId=s' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        }),
+      ),
+    );
+    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
+    const h = handlers();
+    feed.open(h);
+    const source = FakeEventSource.instances[0]!;
+    source.fail();
+    await vi.waitFor(() =>
+      expect(h.closed).toEqual([{ code: 4504, reason: 'backend-unavailable' }]),
+    );
+    expect(source.closed).toBe(true);
   });
 
   it('maps an HTTP status carried by the error event', () => {

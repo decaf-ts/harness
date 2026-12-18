@@ -2,6 +2,7 @@
  * @module harness-browser/ui/browser-feed
  * @description Feed contract and HTTP/SSE feed factory used by the browser panel.
  */
+import { BROWSER_BACKEND_UNAVAILABLE_CODE, BROWSER_VIEW_PATH } from "../shared/constants.js";
 import type { BrowserClientCommand, BrowserServerEvent } from "../shared/protocol.js";
 
 /** Handlers a panel passes to a browser feed. */
@@ -28,8 +29,8 @@ export interface IBrowserFeed {
 export interface IHttpBrowserFeedOptions {
   /** Base URL of the harness server (empty string for the current origin). */
   readonly baseUrl?: string;
-  /** Session id of the view. */
-  readonly sessionId: string;
+  /** Optional session id associated with the view (agent-driven browser binding). */
+  readonly sessionId?: string;
   /** View id of the view. */
   readonly viewId: string;
   /** Optional bearer token for the REST command route. */
@@ -120,13 +121,20 @@ function parseEventData(message: MessageEvent): Record<string, unknown> | undefi
 
 /**
  * @description Create the HTTP/SSE feed of the browser panel.
+ * @summary URLs are view-scoped: `/browser/view/:viewId/stream` and
+ * `/browser/view/:viewId/:command`, with an optional `?sessionId=...` query parameter when the
+ * view is associated with a session. A transport error before the stream opens probes the
+ * stream route once; when the server answers 404 for a missing route (`Cannot GET`), the feed
+ * closes with {@link BROWSER_BACKEND_UNAVAILABLE_CODE} (`backend-unavailable`) instead of
+ * looping on 1006.
  * @param {IHttpBrowserFeedOptions} options - endpoint coordinates.
  * @returns {IBrowserFeed} feed instance.
  * @function createHttpBrowserFeed
  */
 export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowserFeed {
   const base = (options.baseUrl ?? "").replace(/\/$/u, "");
-  const view = `${base}/browser/view/${encodeURIComponent(options.sessionId)}/${encodeURIComponent(options.viewId)}`;
+  const view = `${base}${BROWSER_VIEW_PATH}/${encodeURIComponent(options.viewId)}`;
+  const query = options.sessionId ? `?sessionId=${encodeURIComponent(options.sessionId)}` : "";
   let source: IEventSourceLike | undefined;
   let closed = false;
   let handlers: IBrowserFeedHandlers | undefined;
@@ -179,15 +187,55 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
         emitClose(1011);
         return;
       }
-      const stream = new EventSource(`${view}/stream`) as unknown as IEventSourceLike;
+      const stream = new EventSource(`${view}/stream${query}`) as unknown as IEventSourceLike;
       source = stream;
+      let opened = false;
+      let probing = false;
+      // EventSource hides the HTTP status on a failed handshake; probe the stream route once so a
+      // missing backend route reports "unavailable" instead of looping on 1006 reconnects.
+      const probeUnavailable = async (): Promise<void> => {
+        if (probing) return;
+        probing = true;
+        const controller = typeof AbortController === "undefined" ? undefined : new AbortController();
+        const timer = controller === undefined ? undefined : setTimeout(() => controller.abort(), 2000);
+        try {
+          const response = await fetch(`${view}/stream${query}`, {
+            method: "GET",
+            headers: { accept: "text/event-stream" },
+            ...(controller ? { signal: controller.signal } : {}),
+          });
+          if (closed || handlers !== next) return;
+          if (response.status === 404) {
+            const body = await response.text();
+            if (/Cannot (GET|POST)/u.test(body)) {
+              emitClose(BROWSER_BACKEND_UNAVAILABLE_CODE, "backend-unavailable");
+              return;
+            }
+          }
+          void response.body?.cancel?.().catch(() => undefined);
+        } catch {
+          if (closed || handlers !== next) return;
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
+          probing = false;
+        }
+        if (!closed && handlers === next) emitClose(1006);
+      };
       stream.onopen = (): void => {
+        opened = true;
         next.onOpen();
       };
       stream.onerror = (event: Event): void => {
         const status = eventStatus(event);
-        const code = status !== undefined ? (closeCodeForHttpStatus(status) ?? 1011) : 1006;
-        emitClose(code);
+        if (status !== undefined) {
+          emitClose(closeCodeForHttpStatus(status) ?? 1011);
+          return;
+        }
+        if (!opened) {
+          void probeUnavailable();
+          return;
+        }
+        emitClose(1006);
       };
       for (const name of SERVER_EVENT_NAMES) {
         stream.addEventListener(name, (message: MessageEvent) => {
@@ -200,7 +248,7 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
       if (closed || typeof fetch === "undefined") return;
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (options.token) headers["authorization"] = `Bearer ${options.token}`;
-      void fetch(`${view}/${encodeURIComponent(command.t)}`, {
+      void fetch(`${view}/${encodeURIComponent(command.t)}${query}`, {
         method: "POST",
         headers,
         body: JSON.stringify(command),

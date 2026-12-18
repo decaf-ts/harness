@@ -179,12 +179,37 @@ describe('BrowserPanelComponent', () => {
     expect(canvas?.getAttribute('tabindex')).toBe('0');
   });
 
-  it('does not ship fake data as default behaviour', () => {
+  it('does not ship fake data as default behaviour and never shows a no-session restriction', async () => {
     const fixture = TestBed.createComponent(BrowserPanelComponent);
     fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'browser-blocked')).toBeTruthy();
+    });
+    expect(byTestId(fixture, 'browser-blocked')?.textContent).not.toContain('browser.noSession');
     expect(byTestId(fixture, 'browser-tabs')).toBeNull();
-    expect(byTestId(fixture, 'browser-stage')).toBeTruthy();
-    expect(byTestId(fixture, 'browser-start')?.textContent?.trim()).toBe('browser.start');
+    expect(byTestId(fixture, 'browser-stage')).toBeNull();
+  });
+
+  it('works without a session: toolbar and address bar stay enabled and navigation sends commands', () => {
+    const { fixture, feed } = mount();
+    expect(byTestId(fixture, 'browser-blocked')).toBeNull();
+    expect(byTestId(fixture, 'browser-toolbar')).toBeTruthy();
+    const input = byTestId<HTMLInputElement>(fixture, 'browser-address')!;
+    input.value = 'https://example.com/page';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(feed.commands).toContainEqual({ t: 'nav', url: 'https://example.com/page' });
+    expect(byTestId(fixture, 'browser-blocked')).toBeNull();
+  });
+
+  it('reports the backend unavailable state without a session when the feed route is missing', () => {
+    const { fixture, feed } = mount();
+    feed.emitClose(4504, 'backend-unavailable');
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('browser.backendUnavailable');
   });
 
   it('uses the opt-in dev fixture with canned tabs and a static frame', async () => {

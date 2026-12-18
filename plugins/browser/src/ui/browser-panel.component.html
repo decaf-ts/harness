@@ -229,6 +229,11 @@
       @if (status() === 'no-chrome' && noChromeReason() !== '') {
         <div [class]="theme.blockedDesc">{{ noChromeReason() }}</div>
       }
+      @if (status() === 'unavailable') {
+        <div [class]="theme.blockedDesc">
+          {{ 'browser.backendUnavailableHint' | translate }}
+        </div>
+      }
       <div [class]="theme.blockedActions">
         @if (status() === 'lost') {
           <!-- Native button: compact blocked-notice action matching dsh pixels; ngx-decaf-button adds its own padding. -->

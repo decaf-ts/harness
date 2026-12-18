@@ -25,6 +25,8 @@ import {
 } from '@decaf-ts/for-angular';
 import { rightPanelEntries } from '../../plugins/right-panel.registration';
 import type { RightPanelEntry } from '../../plugins/right-panel.registration';
+import { resolveHarnessApiBase } from '../../services/harness-api.client';
+import { WorkspacePageService } from '../../services/workspace-page.service';
 import { workspaceRightPanelTheme } from './theme';
 import type { IWorkspaceRightPanelTheme } from './theme';
 
@@ -57,6 +59,8 @@ export class WorkspaceRightPanelComponent {
   protected readonly uid = `workspace-right-panel-${generateRandomValue()}`;
 
   private readonly translate = inject(TranslateService);
+  private readonly page = inject(WorkspacePageService);
+  private readonly apiBaseUrl = resolveHarnessApiBase();
   private tabSeq = 0;
 
   /** Registered panel plugins, sorted by order. */
@@ -98,6 +102,23 @@ export class WorkspaceRightPanelComponent {
   protected entryOf(tab: RightPanelTab): RightPanelEntry | undefined {
     if (tab.entryId === null) return undefined;
     return this.entries().find((entry) => entry.id === tab.entryId);
+  }
+
+  /**
+   * Inputs forwarded to the mounted component of an entry: its static `data` merged with the
+   * host context inputs named in `hostInputs` (`sessionId`, `apiBaseUrl`).
+   */
+  protected inputsFor(entry: RightPanelEntry): Record<string, unknown> {
+    const inputs: Record<string, unknown> = { ...(entry.data ?? {}) };
+    if (!entry.hostInputs?.length) return inputs;
+    const context: Record<string, unknown> = {
+      sessionId: this.page.activeSessionId() ?? undefined,
+      apiBaseUrl: this.apiBaseUrl,
+    };
+    for (const name of entry.hostInputs) {
+      if (name in context) inputs[name] = context[name];
+    }
+    return inputs;
   }
 
   /** Translation key of the tab label. */
