@@ -142,7 +142,7 @@ export const harnessWorkspaceSessionsListTheme = {
   workspaceSelector: 'relative flex min-w-0 flex-1 items-center gap-[6px]',
   workspaceTriggerHost: 'flex min-w-0 flex-1 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1',
   workspaceTrigger:
-    'flex h-7 min-w-0 flex-1 items-center gap-[6px] rounded-md bg-transparent text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   selectorChevron: 'flex size-[14px] shrink-0 items-center justify-center text-gray-500 dark:text-gray-400',
   workspaceMenu:
     'absolute left-0 right-0 top-full z-40 mt-1 flex max-h-72 flex-col gap-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800',
