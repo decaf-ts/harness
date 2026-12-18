@@ -20,7 +20,7 @@
           data-testid="harness-rail-button"
           [disabled]="!!item.disabled"
           [ariaLabel]="item.ariaLabel || item.label"
-          [attr.aria-current]="item.active ? 'page' : null"
+          [harnessInnerAria]="{ 'aria-current': item.active ? 'page' : null }"
           (clickEvent)="activate(item)"
         >
           <span

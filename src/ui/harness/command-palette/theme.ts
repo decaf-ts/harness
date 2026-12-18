@@ -57,21 +57,21 @@ export interface IHarnessCommandPaletteTheme {
  */
 export const harnessCommandPaletteTheme = {
   root:
-   'dcf-harness-command-palette fixed left-1/2 top-12 z-[1001] flex w-[min(640px,calc(100vw-2rem))] max-h-[min(70vh,560px)] -translate-x-1/2 flex-col overflow-hidden rounded-[0.875rem] border border-gray-200 bg-white text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-white',
-  backdrop:'fixed inset-0 z-[1000] bg-black/40',
-  search:'border-b border-gray-200 p-3 dark:border-gray-700',
+    'dcf-harness-command-palette fixed left-1/2 top-12 z-[1001] flex w-[min(640px,calc(100vw-2rem))] max-h-[min(70vh,560px)] -translate-x-1/2 flex-col overflow-hidden rounded-[0.875rem] border border-gray-200 bg-white text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-white',
+  backdrop: 'fixed inset-0 z-[1000] bg-black/40',
+  search: 'border-b border-gray-200 p-3 dark:border-gray-700',
   input:
-   'w-full rounded-[0.625rem] border border-gray-200 bg-white px-3 py-2 font-[inherit] text-base text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
-  list:'m-0 list-none overflow-y-auto p-2',
-  empty:'p-4 text-center text-gray-500 dark:text-gray-400',
+    'w-full rounded-[0.625rem] border border-gray-200 bg-white px-3 py-2 font-[inherit] text-base text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
+  list: 'm-0 list-none overflow-y-auto p-2',
+  empty: 'p-4 text-center text-gray-500 dark:text-gray-400',
   option:
-   'flex cursor-pointer items-center gap-2 rounded-[0.625rem] px-3 py-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 aria-disabled:opacity-45 aria-disabled:cursor-not-allowed dark:focus-visible:outline-primary-400',
+    'flex cursor-pointer items-center gap-2 rounded-[0.625rem] px-3 py-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 aria-disabled:opacity-45 aria-disabled:cursor-not-allowed dark:focus-visible:outline-primary-400',
   optionActive:
-   'flex cursor-pointer items-center gap-2 rounded-[0.625rem] px-3 py-2 bg-primary-50 text-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 aria-disabled:opacity-45 aria-disabled:cursor-not-allowed dark:bg-primary-500/[0.12] dark:text-primary-400 dark:focus-visible:outline-primary-400',
+    'flex cursor-pointer items-center gap-2 rounded-[0.625rem] px-3 py-2 bg-primary-50 text-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 aria-disabled:opacity-45 aria-disabled:cursor-not-allowed dark:bg-primary-500/[0.12] dark:text-primary-400 dark:focus-visible:outline-primary-400',
   label:
-   'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap',
+    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap',
   category:
-   'flex-none text-xs capitalize text-gray-500 dark:text-gray-400',
+    'flex-none text-xs capitalize text-gray-500 dark:text-gray-400',
   shortcut:
-   'flex-none rounded-[0.375rem] border border-gray-200 px-[0.375rem] py-0 font-mono text-[0.6875rem] leading-[1.5] text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'flex-none rounded-[0.375rem] border border-gray-200 px-[0.375rem] py-0 font-mono text-[0.6875rem] leading-[1.5] text-gray-500 dark:border-gray-700 dark:text-gray-400',
 } as const satisfies IHarnessCommandPaletteTheme;

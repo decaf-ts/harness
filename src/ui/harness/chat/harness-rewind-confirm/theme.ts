@@ -50,19 +50,19 @@ export interface IHarnessRewindConfirmTheme {
  * @memberOf module:harness-ui/chat/harness-rewind-confirm/theme
  */
 export const harnessRewindConfirmTheme = {
-  backdrop:'fixed inset-0 z-[60] cursor-default border-0 bg-black/40 p-0',
+  backdrop: 'fixed inset-0 z-[60] cursor-default border-0 bg-black/40 p-0',
   dialog:
-   'fixed left-1/2 top-1/2 z-[61] max-h-[calc(100vh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-white',
-  title:'m-0 mb-2.5 text-lg font-semibold',
-  body:'space-y-2 text-sm leading-6',
-  facts:'m-0 grid list-none gap-1.5 p-0',
-  running:'text-error-600 dark:text-error-400',
+    'fixed left-1/2 top-1/2 z-[61] max-h-[calc(100vh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-white',
+  title: 'm-0 mb-2.5 text-lg font-semibold',
+  body: 'space-y-2 text-sm leading-6',
+  facts: 'm-0 grid list-none gap-1.5 p-0',
+  running: 'text-error-600 dark:text-error-400',
   preview:
-   'm-0 whitespace-pre-wrap border-s-[3px] border-gray-200 bg-gray-50 p-2.5 text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300',
-  error:'m-0 text-error-600 dark:text-error-400',
-  actions:'mt-4 flex justify-end gap-2',
-  cancel:'',
-  confirm:'',
+    'm-0 whitespace-pre-wrap border-s-[3px] border-gray-200 bg-gray-50 p-2.5 text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300',
+  error: 'm-0 text-error-600 dark:text-error-400',
+  actions: 'mt-4 flex justify-end gap-2',
+  cancel: '',
+  confirm: '',
   focus:
-   'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-700 focus-visible:outline-offset-2 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+    'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-700 focus-visible:outline-offset-2 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
 } as const satisfies IHarnessRewindConfirmTheme;

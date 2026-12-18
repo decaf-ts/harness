@@ -18,6 +18,7 @@ import type { AgenticSessionEvent, ProjectView, SessionSummary, WorkspaceView } 
 import type { HarnessCostRow } from '../ai/types';
 import { summarizeCostRows } from '../ai/types';
 import { RunGraphMini } from '../graph/run-graph-mini/run-graph-mini.component';
+import { HarnessInnerAriaDirective } from '../shell/harness-rail/harness-inner-aria.directive';
 import { projectWorkspaceSession } from './workspace-session-model';
 import type { IHarnessWorkspaceSessionTheme } from './theme';
 import { harnessWorkspaceSessionTheme } from './theme';
@@ -45,7 +46,7 @@ type InspectorTab = 'graph' | 'files' | 'usage' | 'checks';
   selector: 'ngx-decaf-harness-workspace-session',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, RouterLink, DcfTranslatePipe, RunGraphMini],
+  imports: [DcfButtonComponent, RouterLink, DcfTranslatePipe, RunGraphMini, HarnessInnerAriaDirective],
   templateUrl: './harness-workspace-session.page.html',
   styleUrl: './harness-workspace-session.page.scss',
 })

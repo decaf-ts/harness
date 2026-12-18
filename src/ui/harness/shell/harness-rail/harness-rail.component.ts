@@ -27,16 +27,17 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { HarnessRailItem } from '../../types';
+import { HarnessInnerAriaDirective } from './harness-inner-aria.directive';
 import type { IHarnessRailTheme } from './theme';
 import { harnessRailTheme } from './theme';
 
 /**
  * @description Primary navigation rail rendering a vertical list of items.
  * @summary Renders each {@link HarnessRailItem} as an accessible button, shows
- * an icon or the label's first letter, and emits the activated item. Disabled
- * items are ignored. The rail switches to a horizontal layout on narrow screens.
- * Every visual class comes from {@link harnessRailTheme}; the host palette
- * follows {@link NgxMediaService}.
+ * an icon or the label's first letter, and emits the activated item. The active
+ * item's inner button carries `aria-current="page"`. Disabled items are ignored.
+ * The rail switches to a horizontal layout on narrow screens. Every visual class
+ * comes from {@link harnessRailTheme}; the host palette follows {@link NgxMediaService}.
  *
  * @example
  * ```html
@@ -54,7 +55,7 @@ import { harnessRailTheme } from './theme';
   selector: 'ngx-decaf-harness-rail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent],
+  imports: [DcfButtonComponent, HarnessInnerAriaDirective],
   templateUrl: './harness-rail.component.html',
   styleUrl: './harness-rail.component.scss',
 })

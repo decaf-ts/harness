@@ -38,8 +38,9 @@ host owns navigation. Styling comes from `harnessRailTheme` (`theme.ts`); the co
 
 - One `<li>` and one `ngx-decaf-button` (`[unstyled]`, `(clickEvent)`) render per item; the list
   carries `role="list"` and the nav carries `[attr.aria-label]="label()"`.
-- The active item (`item.active`) carries `aria-current="page"` and the `buttonActive` theme slot;
-  every other item carries the `button` slot. There is no `is-active` class.
+- The active item (`item.active`) carries `aria-current="page"` on the inner native button
+  (forwarded by `harnessInnerAria`) and the `buttonActive` theme slot; every other item carries
+  the `button` slot. There is no `is-active` class.
 - A disabled item binds `[disabled]="!!item.disabled"` on the library button (inner native
   `disabled`) and `activate(item)` never emits for it.
 - The glyph shows `item.icon` when present, else `item.label.charAt(0)`, uppercased via CSS and
@@ -56,8 +57,8 @@ Static testids only; no dynamic testid or project-authored id:
 - `harness-rail` (nav), `harness-rail-list` (list), `harness-rail-item` (every entry),
   `harness-rail-button` (every button), `harness-rail-glyph`, `harness-rail-badge`.
 
-ARIA wiring stays: `aria-label` on nav and buttons, `aria-current="page"` on the active item,
-`aria-hidden` on the glyph and native `disabled` on disabled items.
+ARIA wiring stays: `aria-label` on nav and buttons, `aria-current="page"` on the active item's
+inner button, `aria-hidden` on the glyph and native `disabled` on disabled items.
 
 ## English defaults and translation
 

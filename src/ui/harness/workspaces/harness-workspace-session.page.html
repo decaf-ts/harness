@@ -88,7 +88,7 @@
                   type="button"
                   [unstyled]="true"
                   [className]="session.sessionId === activeSessionId() ? theme.sessionActive : theme.session"
-                  [attr.aria-current]="session.sessionId === activeSessionId() ? 'true' : null"
+                  [harnessInnerAria]="{ 'aria-current': session.sessionId === activeSessionId() ? 'true' : null }"
                   [attr.data-testid]="'workspace-session-' + session.sessionId"
                   (clickEvent)="selectSession(session.sessionId)"
                 >
@@ -232,8 +232,7 @@
               type="button"
               [unstyled]="true"
               [className]="tab() === item.id ? theme.tabActive : theme.tab"
-              [attr.role]="'tab'"
-              [attr.aria-selected]="tab() === item.id"
+              [harnessInnerAria]="{ role: 'tab', 'aria-selected': tab() === item.id }"
               [attr.data-testid]="'workspace-session-tab-' + item.id"
               (clickEvent)="tab.set(item.id)"
             >

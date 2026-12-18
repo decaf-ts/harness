@@ -74,16 +74,17 @@ Static testids only; no dynamic testid or project-authored id:
 
 ARIA wiring stays: `role="dialog"` + `aria-modal="true"` + `aria-label` on the dialog;
 `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded="true"`, `aria-controls`,
-`aria-activedescendant` on the input; `role="listbox"` with the uid-derived id on the list;
-`role="option"`, `tabindex="-1"`, `aria-selected`, `aria-disabled` on every option; the
-`aria-hidden` backdrop; the `kbd` shortcut hint.
+`aria-activedescendant` and `aria-label` on the inner search `<input>`; `role="listbox"` with
+the uid-derived id on the list; `role="option"`, `tabindex="-1"`, `aria-selected`,
+`aria-disabled` on every option; the `aria-hidden` backdrop; the `kbd` shortcut hint.
 
 ## English defaults and translation
 
 The four label inputs (`label`, `placeholder`, `emptyLabel`, plus the `commands` data) keep
-their English defaults. The component renders no library translation key: no `translate` pipe
-is used and no `harness.*` catalog key is added. A consumer that needs another language binds
-the inputs itself.
+their English defaults. The component template renders no `translate` pipe and adds no
+`harness.*` catalog key; the `ngx-decaf-label` and `ngx-decaf-input` library components run
+the passed `label`/`placeholder` through their internal `TranslatePipe`. A consumer that
+needs another language binds the inputs itself with translated strings or keys.
 
 ## Gotchas
 
@@ -91,10 +92,12 @@ the inputs itself.
   selector; the active option is the complete `optionActive` slot (repeating every base class
   of `option` plus the brand pair), not a state class. No BEM hook exists.
 - **Search input**: rendered through `ngx-decaf-input`; `data-testid="command-palette-input"`
-  sits on the library host and the inner input is focused/selected on open and carries the
-  combobox key handling.
-- **Ids derive from `uid`**: `listId` and `optionId(i)` follow the `IDecafComponent` `uid`
-  input; two instances never share aria ids, and changing `uid` re-derives them.
+  sits on the library host, while the inner `<input>` receives the combobox ARIA attributes
+  through `harnessInnerAria`, is focused/selected on open and bubbles keydown events to the
+  host handler.
+- **Ids derive from `uid`**: `searchInputId` (`<uid>-search`, shared by the label and input),
+  `listId` (`<uid>-list`) and `optionId(i)` (`<uid>-option-<i>`) follow the `IDecafComponent`
+  `uid` input; two instances never share ids, and changing `uid` re-derives all of them.
 - **The backdrop is `position: fixed`**: inside an Ionic `.ion-page` it anchors to the page,
   not the viewport (see the styling skill). Host pages must not paint above `z-[1001]`.
 - **Disabled cue is keyed on `aria-disabled`** (`aria-disabled:opacity-45

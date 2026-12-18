@@ -134,16 +134,17 @@ describe('HarnessBreadcrumbComponent', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('emits navigate for a button item through the library button', () => {
+  it('emits navigate for a button item and prevents its default action', () => {
     const fixture = mount({ items: ITEMS });
     const emitted: HarnessBreadcrumbItem[] = [];
     fixture.componentInstance.navigate.subscribe((item) => emitted.push(item));
 
     const host = root(fixture).querySelectorAll('[data-testid="breadcrumb-link"]')[1];
     const button = host.querySelector('button') as HTMLButtonElement;
-    click(fixture, button);
+    const event = click(fixture, button);
 
     expect(emitted).toEqual([ITEMS[1]]);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   describe('theme contract', () => {

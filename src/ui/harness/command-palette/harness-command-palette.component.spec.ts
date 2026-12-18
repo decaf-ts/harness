@@ -162,24 +162,24 @@ describe('HarnessCommandPaletteComponent', () => {
     const input = searchInput(fixture);
     const optionId = (index: number) => fixture.componentInstance.optionId(index);
 
-    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(0));
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(0));
     expectClasses(options(fixture)[0], harnessCommandPaletteTheme.optionActive);
     expectClasses(options(fixture)[1], harnessCommandPaletteTheme.option);
     expect(options(fixture)[1].classList.contains('bg-primary-50')).toBe(false);
 
     press(input, 'ArrowDown');
     fixture.detectChanges();
-    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(1));
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(1));
     expectClasses(options(fixture)[1], harnessCommandPaletteTheme.optionActive);
     expectClasses(options(fixture)[0], harnessCommandPaletteTheme.option);
 
     press(input, 'ArrowUp');
     fixture.detectChanges();
-    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(0));
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(0));
 
     press(input, 'ArrowUp');
     fixture.detectChanges();
-    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBe(optionId(COMMANDS.length - 1));
+    expect(input.getAttribute('aria-activedescendant')).toBe(optionId(COMMANDS.length - 1));
   });
 
   it('emits commandSelected for the active command on Enter and closes', async () => {
@@ -304,7 +304,7 @@ describe('HarnessCommandPaletteComponent', () => {
 
     expect(options(fixture)).toHaveLength(0);
     expect(byTestId(fixture, 'command-palette-empty')?.textContent?.trim()).toBe('Nothing here');
-    expect(searchInputHost(fixture).getAttribute('aria-activedescendant')).toBeNull();
+    expect(searchInput(fixture).getAttribute('aria-activedescendant')).toBeNull();
   });
 
   describe('theme contract', () => {
@@ -329,18 +329,41 @@ describe('HarnessCommandPaletteComponent', () => {
   });
 
   describe('component contract', () => {
-    it('derives the list and option ids from the per-instance uid', async () => {
+    it('derives the search, list and option ids from the per-instance uid', async () => {
       const fixture = mount({ commands: COMMANDS });
       const other = mount({ commands: COMMANDS });
       await openPalette(fixture);
+      await openPalette(other);
       const component = fixture.componentInstance;
 
       expect(component.uid()).toMatch(/^dcf-harness-command-palette-/);
       expect(component.listId()).toBe(`${component.uid()}-list`);
       expect(component.optionId(2)).toBe(`${component.uid()}-option-2`);
       expect(component.listId()).not.toBe(other.componentInstance.listId());
-      expect(searchInputHost(fixture).getAttribute('aria-controls')).toBe(component.listId());
+      expect(searchInput(fixture).id).toBe(`${component.uid()}-search`);
+      expect(searchInput(fixture).id).not.toBe(searchInput(other).id);
+      expect(root(fixture).querySelector(`label[for="${searchInput(fixture).id}"]`)).not.toBeNull();
+      expect(root(other).querySelector(`label[for="${searchInput(other).id}"]`)).not.toBeNull();
+      expect(searchInput(fixture).getAttribute('aria-controls')).toBe(component.listId());
       expect(byTestId(fixture, 'command-palette-list')?.id).toBe(component.listId());
+
+      fixture.componentRef.setInput('uid', 'custom-palette');
+      fixture.detectChanges();
+      expect(searchInput(fixture).id).toBe('custom-palette-search');
+    });
+
+    it('applies the combobox ARIA attributes to the inner search input', async () => {
+      const fixture = mount({ commands: COMMANDS });
+      await openPalette(fixture);
+      const input = searchInput(fixture);
+
+      expect(input.getAttribute('role')).toBe('combobox');
+      expect(input.getAttribute('aria-autocomplete')).toBe('list');
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+      expect(input.getAttribute('aria-controls')).toBe(fixture.componentInstance.listId());
+      expect(input.getAttribute('aria-activedescendant')).toBe(fixture.componentInstance.optionId(0));
+      expect(input.getAttribute('aria-label')).toBe('Search commands');
+      expect(searchInputHost(fixture).getAttribute('role')).toBeNull();
     });
 
     it('implements IDecafComponent with its signal members and joins caller classes', async () => {

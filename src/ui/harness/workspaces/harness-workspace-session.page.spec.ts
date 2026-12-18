@@ -258,9 +258,31 @@ describe('HarnessWorkspaceSessionPage', () => {
     expect(harnessRoot(fixture).querySelector('ngx-decaf-run-graph-mini')).not.toBeNull();
   });
 
+  it('applies session and tab ARIA state to the inner library controls', async () => {
+    const fixture = mount();
+
+    const sessionButton = byTestId(fixture, 'workspace-session-sess-1')?.querySelector('button');
+    expect(sessionButton?.getAttribute('aria-current')).toBe('true');
+
+    const graphButton = byTestId(fixture, 'workspace-session-tab-graph')?.querySelector('button');
+    const files = byTestId(fixture, 'workspace-session-tab-files');
+    const filesButton = files?.querySelector('button');
+    expect(graphButton?.getAttribute('role')).toBe('tab');
+    expect(graphButton?.getAttribute('aria-selected')).toBe('true');
+    expect(filesButton?.getAttribute('role')).toBe('tab');
+    expect(filesButton?.getAttribute('aria-selected')).toBe('false');
+
+    (filesButton as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(filesButton?.getAttribute('aria-selected')).toBe('true');
+    expect(graphButton?.getAttribute('aria-selected')).toBe('false');
+  });
+
   it('links back to the workspace list and opens the session in chat', () => {
     const fixture = mount();
-    const root = harnessRoot(fixture);
 
     expect(byTestId(fixture, 'workspace-session-back')?.getAttribute('href')).toBe('/workspaces');
     expect(byTestId(fixture, 'workspace-session-open-chat')?.getAttribute('href')).toBe('/chat/sess-1');

@@ -3,8 +3,8 @@
  * @description Accessible command palette with fuzzy filtering and keyboard navigation.
  * @summary Renders a searchable list of {@link HarnessCommand} entries inside a modal dialog
  * through an external template and the {@link harnessCommandPaletteTheme} slots. The per-instance
- * list and option ids derive from the {@link IDecafComponent} `uid`; the host palette follows
- * {@link NgxMediaService}.
+ * search input, list and option ids derive from the {@link IDecafComponent} `uid`; the host
+ * palette follows {@link NgxMediaService}.
  */
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
@@ -32,6 +32,8 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../shell/harness-rail/harness-inner-aria.directive';
+import type { HarnessInnerAriaAttributes } from '../shell/harness-rail/harness-inner-aria.directive';
 import type { HarnessCommand } from '../types';
 import type { IHarnessCommandPaletteTheme } from './theme';
 import { harnessCommandPaletteTheme } from './theme';
@@ -43,8 +45,8 @@ import { harnessCommandPaletteTheme } from './theme';
  * modal dialog. Supports arrow-key, Home/End, Enter, and Escape navigation plus
  * a document-level Cmd/Ctrl+K toggle. The `open` model is two-way bindable;
  * selecting a command emits `commandSelected` and closes the palette. Every
- * visual class comes from {@link harnessCommandPaletteTheme}; the list and option
- * ids derive from the `uid` input, and the host palette follows
+ * visual class comes from {@link harnessCommandPaletteTheme}; the search input,
+ * list and option ids derive from the `uid` input, and the host palette follows
  * {@link NgxMediaService}.
  *
  * @example
@@ -64,7 +66,7 @@ import { harnessCommandPaletteTheme } from './theme';
   selector: 'ngx-decaf-harness-command-palette',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfInputFieldComponent, DcfLabelComponent],
+  imports: [CommonModule, DcfInputFieldComponent, DcfLabelComponent, HarnessInnerAriaDirective],
   templateUrl: './harness-command-palette.component.html',
   styleUrl: './harness-command-palette.component.scss',
 })
@@ -76,8 +78,8 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
   private readonly searchInput = viewChild<ElementRef<HTMLElement>>('searchInput');
-  /** Stable DOM id shared by the search label and the library input's inner control. */
-  protected readonly searchInputId = 'command-palette-search';
+  /** Stable DOM id shared by the search label and the library input's inner control, derived from {@link uid}. */
+  protected readonly searchInputId = computed(() => `${this.uid()}-search`);
 
   /** Commands offered by the palette. */
   readonly commands = input<readonly HarnessCommand[]>([]);
@@ -113,6 +115,16 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
 
   /** Id of the listbox controlling the search input, derived from {@link uid}. */
   readonly listId = computed(() => `${this.uid()}-list`);
+
+  /** Combobox ARIA attributes mirrored onto the library input's inner control. */
+  protected readonly searchInputAria = computed<HarnessInnerAriaAttributes>(() => ({
+    role: 'combobox',
+    'aria-autocomplete': 'list',
+    'aria-expanded': 'true',
+    'aria-controls': this.listId(),
+    'aria-activedescendant': this.activeDescendant(),
+    'aria-label': this.placeholder(),
+  }));
 
   /** Commands matching the current query, in source order. */
   readonly filtered = computed<readonly HarnessCommand[]>(() => {

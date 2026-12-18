@@ -114,9 +114,9 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
   readonly elementClass = computed(() => `dcf-harness-rewind-confirm ${this.className()}`.trim());
   /** Dialog classes: theme slot merged with the root and caller classes. */
   readonly dialogClasses = computed(() => `${this.theme.dialog} ${this.elementClass()}`);
-  /** Cancel action classes: hook slot plus the shared focus indicator. */
+  /** Cancel action classes: theme slot plus the shared focus indicator. */
   readonly cancelClasses = computed(() => `${this.theme.cancel} ${this.theme.focus}`);
-  /** Confirm action classes: hook slot plus the shared focus indicator. */
+  /** Confirm action classes: theme slot plus the shared focus indicator. */
   readonly confirmClasses = computed(() => `${this.theme.confirm} ${this.theme.focus}`);
 
   private readonly cancelButton = viewChild('cancelButton', { read: ElementRef });
