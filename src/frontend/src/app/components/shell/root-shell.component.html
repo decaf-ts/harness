@@ -11,7 +11,7 @@
     'dcf-fixed': menuService.fixed(),
   }"
 >
-  @if (menuService.visible()) {
+  @if (menuService.visible() && menuReady()) {
     <ng-template #menuLogo>
       <ngx-decaf-logo
         [collapsed]="menuService.collapsed()"
@@ -28,20 +28,25 @@
     </ng-template>
     <ng-template #menuHeaderLogo>
       @if (menuHeader(); as header) {
-        <!-- A page left part (sessions list) replaces the route menu, but the brand row keeps the
-             imenu signature: logo + the collapse/pin button (same cycle as the library button). -->
-        <div [class]="shellTheme.menuHeaderStack" data-testid="root-shell-menu-header">
-          <div
-            [class]="
-              menuService.collapsed() && !menuService.fixed()
-                ? shellTheme.menuHeaderRow + ' ' + shellTheme.menuHeaderRowRail
-                : shellTheme.menuHeaderRow
-            "
-          >
-            <ng-container [ngTemplateOutlet]="menuLogo" />
+        <!-- A page left part (sessions list) replaces the route menu. Its header row mirrors the
+             dsh compact sidebar header: icon-only logo, actions area (Home, extensible through
+             menu-actions.registry) and the collapse/pin button at the right; the 64px rail keeps
+             the same pieces stacked. -->
+        <div [class]="menuHeaderRail() ? shellTheme.menuHeaderStackRail : shellTheme.menuHeaderStack" data-testid="root-shell-menu-header">
+          <div [class]="menuHeaderRail() ? shellTheme.menuHeaderRowRail : shellTheme.menuHeaderRow">
+            <ngx-decaf-logo
+              [collapsed]="true"
+              [iconSrc]="shellModel().logo.iconSrc"
+              [iconSize]="shellModel().logo.iconSize"
+              [alt]="shellModel().logo.alt || ('shell.menuActions.brand' | translate)"
+              data-testid="root-shell-menu-logo"
+            />
+            <div [class]="menuHeaderRail() ? shellTheme.menuActionsRail : shellTheme.menuActions">
+              <app-shell-menu-actions [collapsed]="menuHeaderRail()" />
+            </div>
             <button
               type="button"
-              [class]="shellTheme.menuPinButton"
+              [class]="menuHeaderRail() ? shellTheme.menuPinButtonRail : shellTheme.menuPinButton"
               [attr.aria-pressed]="menuService.fixed()"
               [attr.title]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
               [attr.aria-label]="(menuService.fixed() ? 'menu.collapse' : 'menu.fixed') | translate"
@@ -63,6 +68,7 @@
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
+        [attr.data-menu-instant]="appMenu.layoutInstant() ? '' : null"
         [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"
@@ -86,6 +92,7 @@
       <ngx-decaf-imenu
         [uid]="contentId"
         [contentId]="contentId"
+        [attr.data-menu-instant]="appMenu.layoutInstant() ? '' : null"
         [items]="effectiveMenuItems()"
         [glassEffect]="shellModel().menu.glassEffect"
         [fixedOnly]="shellModel().menu.fixedOnly"

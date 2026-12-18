@@ -41,12 +41,16 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
+import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ShellAbsoluteComponent } from './absolute/absolute.component';
 import { ShellBottomComponent } from './bottom/bottom.component';
 import { ShellFooterComponent } from './footer/footer.component';
 import { ShellHeaderComponent } from './header/header.component';
 import { ShellMainComponent } from './main/main.component';
+import { ShellMenuActionsComponent } from '../shell-menu-actions/shell-menu-actions.component';
 import { ShellRightComponent } from './right/right.component';
 import { ShellModel } from './ShellModel';
 import { ShellSlotDirective } from './slot.directive';
@@ -57,6 +61,7 @@ import type { ShellHeaderBackground } from './header/theme';
 import type { IRootShellTheme } from './theme';
 import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
+import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
@@ -84,7 +89,10 @@ const PERSIST_DEBOUNCE_MS = 250;
  * `harness.shell-layout.v1`.
  *
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
- * below) in its `slot="end"` projection. The right sidebar menu moves it to another edge,
+ * below) in its `slot="end"` projection. When a page left part replaces the route menu
+ * (`menuHeader`), the menu header row renders the icon-only logo, the extensible actions area
+ * (`app-shell-menu-actions`) and the collapse/pin button; the 64px rail stacks the same pieces.
+ * The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
  * Each region renders only when the caller projects content into its slot (the projecting
  * component imports `ShellSlotDirective`) and, when the active route hides both menu and
@@ -120,6 +128,7 @@ const PERSIST_DEBOUNCE_MS = 250;
     ShellFooterComponent,
     ShellHeaderComponent,
     ShellMainComponent,
+    ShellMenuActionsComponent,
     ShellRightComponent,
     ShellTopComponent,
     TranslatePipe,
@@ -178,6 +187,37 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @type {NgxMenuService}
    */
   protected readonly menuService = inject(NgxMenuService);
+
+  /**
+   * @description App shell menu bridge; `layoutInstant()` suppresses the rail width transition
+   * for the entry frame (see {@link MenuService.suppressLayoutTransition}).
+   * @type {MenuService}
+   */
+  protected readonly appMenu = inject(MenuService);
+
+  /**
+   * @description Router used to delay the first menu render until the initial navigation settles,
+   * so a lazy page can publish its left part (menu expanded and pinned) before the sidebar paints.
+   * @type {Router}
+   */
+  private readonly shellRouter = inject(Router);
+
+  /**
+   * @description Whether the first navigation has settled; the sidebar stays unrendered until then
+   * so it never paints the default collapsed rail before a page applies its entry state.
+   * @type {Signal<boolean>}
+   */
+  protected readonly menuReady = signal(this.shellRouter.navigated);
+
+  /**
+   * @description Whether the sidebar renders in its 64px collapsed rail state.
+   * @summary Drives the Workspace menu header row: stacked icon logo, actions and pin in the
+   * rail, one row when expanded or pinned.
+   * @type {Signal<boolean>}
+   */
+  protected readonly menuHeaderRail = computed(
+    () => this.menuService.collapsed() && !this.menuService.fixed(),
+  );
 
   /**
    * @description Cycles the menu like the library button: collapsed to expanded, expanded to
@@ -400,6 +440,12 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     super();
     const destroyRef = inject(DestroyRef);
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    this.shellRouter.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd || event instanceof NavigationCancel || event instanceof NavigationError),
+        takeUntilDestroyed(destroyRef)
+      )
+      .subscribe(() => this.menuReady.set(true));
     effect(() => {
       const source = this.model() as ShellModel | string | undefined;
       const id = this.modelId();

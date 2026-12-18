@@ -190,6 +190,9 @@
           "title": "Not available yet.",
           "hint": "This panel has no plugin installed."
         }
+      },
+      "route": {
+        "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list."
       }
     },
     "ai": {
@@ -1861,6 +1864,11 @@
       "themeSystem": "System",
       "settings": "Settings",
       "logout": "Log out"
+    },
+    "menuActions": {
+      "label": "Sidebar actions",
+      "overflow": "More actions",
+      "brand": "Decaf Harness"
     }
   },
   "settings": {
@@ -1985,6 +1993,8 @@
       "scriptMaxBytes": "Script max bytes",
       "outputDir": "Output directory",
       "maxContextDeltas": "Max context deltas"
-    }
+    },
+    "backendUnavailable": "Browser viewer unavailable",
+    "backendUnavailableHint": "The harness server has no browser backend running. Enable the browser plugin with its Chromium backend to view pages here."
   }
 }

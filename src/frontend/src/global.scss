@@ -23,6 +23,76 @@ body {
   scrollbar-gutter: stable;
 }
 
+// Thin, discreet scrollbars (ported from the dsh global scrollbar skin): thin track, transparent
+// until the pointer or keyboard focus enters the scroll container, then a faint thumb; no
+// visible track. Applies to every scroll container (chat list, sessions, right panel, composer,
+// settings, dialogs). Colors come from the Tailwind gray tokens; gray-500/gray-600 keep the thumb
+// visible on hover/focus in both palettes. Firefox uses scrollbar-width/-color; WebKit uses the
+// pseudo-elements (Chromium ignores the ::-webkit-* rules once scrollbar-width/color are set,
+// hence both paths carry the same look).
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover,
+*:focus-within {
+  scrollbar-color: var(--color-gray-500) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+*:hover::-webkit-scrollbar-thumb,
+*:focus-within::-webkit-scrollbar-thumb {
+  background: var(--color-gray-500);
+}
+
+*:hover::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-600);
+}
+
+.dcf-palette-dark *:hover,
+.dcf-palette-dark *:focus-within {
+  scrollbar-color: var(--color-gray-500) transparent;
+}
+
+.dcf-palette-dark *:hover::-webkit-scrollbar-thumb,
+.dcf-palette-dark *:focus-within::-webkit-scrollbar-thumb {
+  background: var(--color-gray-500);
+}
+
+.dcf-palette-dark *:hover::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400);
+}
+
+// Library imenu panel (`transition-all duration-300` for the rail width animation): restrict it
+// to the width so the rail still animates when collapsing/pinning, but the palette swap is
+// instant like the rest of the app. With `transition-all` the panel background, border and text
+// colour faded over 300 ms while the footer bar, header borders and shell grid switched
+// instantly, leaving the sidebar out of sync and its text mid-contrast during the fade.
+ngx-decaf-imenu aside.dcf-menu-panel {
+  transition-property: width;
+}
+
+// Suppress the rail width transition for the entry frame only (page entry forcing the menu
+// expanded and pinned, see MenuService.suppressLayoutTransition): the shell sets
+// `data-menu-instant` on the imenu for two frames, so the sidebar paints at its final width.
+ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
+  transition-property: none;
+}
+
 // Settings-style form rows: one row per field, separated by a border; the last row has none.
 // The border and the switch track mix the current text colour, so both palettes work.
 .dcf-crud-form-grid > ngx-decaf-col {
@@ -147,4 +217,13 @@ ngx-decaf-checkbox
     opacity: 0;
     transform: translateY(4px);
   }
+}
+
+// Shell sidebar: drop the horizontal divider the library imenu draws above the menu footer
+// (library `menuTheme.footer` carries `border-t border-gray-200 dark:border-gray-700`). Our
+// footer toolbar paints its own solid surface (`bg-white dark:bg-gray-900`); the higher
+// specificity descendant selector overrides the utility without editing the read-only library
+// build. Applies to every route (Workspace, Home, Settings) that renders the imenu.
+ngx-decaf-imenu .dcf-menu-footer {
+  border-top-width: 0;
 }

@@ -1,0 +1,57 @@
+<div
+  [class]="collapsed() ? theme.rootRail : theme.root"
+  role="group"
+  [attr.aria-label]="'shell.menuActions.label' | translate"
+  data-testid="shell-menu-actions"
+>
+  @for (action of inlineActions(); track action.id) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="actionClass()"
+      [ariaLabel]="action.labelKey | translate"
+      [ngx-decaf-tooltip]="action.labelKey | translate"
+      [attr.data-testid]="'shell-menu-action-' + action.id"
+      (clickEvent)="handleAction(action)"
+    >
+      <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+    </ngx-decaf-button>
+  }
+  @if (overflowActions().length > 0) {
+    <div class="relative flex">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="actionClass()"
+        [ariaLabel]="'shell.menuActions.overflow' | translate"
+        [attr.aria-haspopup]="'menu'"
+        [attr.aria-expanded]="overflowOpen()"
+        [attr.aria-controls]="overflowMenuId"
+        [ngx-decaf-tooltip]="'shell.menuActions.overflow' | translate"
+        data-testid="shell-menu-actions-overflow"
+        (clickEvent)="handleOverflowToggle()"
+      >
+        <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-dropdown
+        [id]="overflowMenuId"
+        [isOpen]="overflowOpen()"
+        [ariaLabel]="'shell.menuActions.overflow' | translate"
+        (closeEvent)="handleOverflowClose()"
+      >
+        @for (action of overflowActions(); track action.id) {
+          <ngx-decaf-dropdown-item
+            [route]="action.route ?? ''"
+            [ariaLabel]="action.labelKey | translate"
+            [baseClassName]="theme.overflowItem"
+            [attr.data-testid]="'shell-menu-action-overflow-' + action.id"
+            (clickEvent)="handleAction(action)"
+          >
+            <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+            <span>{{ action.labelKey | translate }}</span>
+          </ngx-decaf-dropdown-item>
+        }
+      </ngx-decaf-dropdown>
+    </div>
+  }
+</div>

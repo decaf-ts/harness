@@ -22,11 +22,17 @@ export class MenuService {
   private readonly menuItems = signal<IDcfMenuItem[] | undefined>(undefined);
   /** Header component projected into the menu header area; `null` keeps the shell brand logo. */
   private readonly menuHeader = signal<Type<unknown> | null>(null);
+  /** Whether the shell must suppress the rail width transition for the current frame. */
+  private readonly instantLayout = signal(false);
+  /** Generation token so overlapping {@link MenuService.suppressLayoutTransition} calls keep the flag until the last frame. */
+  private suppressGeneration = 0;
 
   /** Read-only view of {@link MenuService.menuItems}. */
   readonly items: Signal<IDcfMenuItem[] | undefined> = this.menuItems.asReadonly();
   /** Read-only view of {@link MenuService.menuHeader}. */
   readonly header: Signal<Type<unknown> | null> = this.menuHeader.asReadonly();
+  /** Read-only view of {@link MenuService.instantLayout}; the shell disables the rail width transition while true. */
+  readonly layoutInstant: Signal<boolean> = this.instantLayout.asReadonly();
 
   /**
    * @description Pushes the given items to the shell sidebar.
@@ -60,5 +66,25 @@ export class MenuService {
    */
   clear(): void {
     this.menuItems.set(undefined);
+  }
+
+  /**
+   * @description Suppresses the rail width transition for two animation frames so a programmatic
+   * rail change (such as a page entry forcing the menu expanded and pinned) paints at its final
+   * width instead of animating open.
+   * @returns {void}
+   */
+  suppressLayoutTransition(): void {
+    const generation = ++this.suppressGeneration;
+    this.instantLayout.set(true);
+    if (typeof requestAnimationFrame !== 'function') {
+      this.instantLayout.set(false);
+      return;
+    }
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (generation === this.suppressGeneration) this.instantLayout.set(false);
+      })
+    );
   }
 }

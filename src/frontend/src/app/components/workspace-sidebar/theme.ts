@@ -8,6 +8,8 @@ export interface IWorkspaceSidebarTheme {
 }
 
 export const workspaceSidebarTheme = {
-  root: 'flex max-h-[calc(100dvh_-_20rem)] min-h-0 w-full flex-col',
+  // Leaves enough menu body height for the three-row workspace footer (theme, settings, logout):
+  // the library caps the footer at 50% of the menu body, so the list cap must leave ~25rem.
+  root: 'flex max-h-[calc(100dvh_-_25rem)] min-h-0 w-full flex-col',
   list: 'min-h-0 flex-1',
 } as const satisfies IWorkspaceSidebarTheme;

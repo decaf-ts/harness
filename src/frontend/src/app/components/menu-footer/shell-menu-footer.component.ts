@@ -69,7 +69,7 @@ export class ShellMenuFooterComponent {
     ),
     { initialValue: this.router.url.split(/[?#]/)[0] }
   );
-  /** Route section: Settings keeps only logout, Workspace theme and logout, others every control. */
+  /** Route section: Settings keeps only logout, Workspace theme, settings and logout, others every control. */
   private readonly section = computed(() => {
     const path = this.path();
     if (path.startsWith('/settings')) return 'settings';
@@ -80,8 +80,8 @@ export class ShellMenuFooterComponent {
   protected readonly themeShown = computed(() => this.showTheme() && this.section() !== 'settings');
   /** Language control after the route rule. */
   protected readonly languageShown = computed(() => this.showLanguage() && this.section() === 'default');
-  /** Settings button after the route rule. */
-  protected readonly settingsShown = computed(() => this.showSettings() && this.section() === 'default');
+  /** Settings button after the route rule (hidden only in Settings itself). */
+  protected readonly settingsShown = computed(() => this.showSettings() && this.section() !== 'settings');
 
   /** Emitted when the logout button is clicked. */
   readonly logoutEvent = output<void>();

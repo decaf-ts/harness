@@ -190,6 +190,9 @@
           "title": "Ainda não disponível.",
           "hint": "Este painel não tem plugin instalado."
         }
+      },
+      "route": {
+        "unknownWorkspace": "Workspace “{id}” não foi encontrado. Escolha um workspace da lista."
       }
     },
     "ai": {
@@ -1766,6 +1769,11 @@
       "themeSystem": "Sistema",
       "settings": "Configurações",
       "logout": "Sair"
+    },
+    "menuActions": {
+      "label": "Ações da barra lateral",
+      "overflow": "Mais ações",
+      "brand": "Decaf Harness"
     }
   },
   "settings": {
@@ -1796,5 +1804,102 @@
     "pluginDisabledToast": "Plugin {{name}} desativado.",
     "settingsSavedToast": "Definições guardadas.",
     "settingsSaveError": "Não foi possível guardar as definições."
+  },
+  "browser": {
+    "address": "Endereço",
+    "placeholder": "Digite uma URL, ex. exemplo.com",
+    "start": "Digite uma URL para começar a navegar",
+    "toolbar": "Barra do navegador",
+    "tabs": "Abas do navegador",
+    "tabNew": "Nova aba",
+    "tabClose": "Fechar aba",
+    "back": "Voltar",
+    "forward": "Avançar",
+    "reload": "Recarregar",
+    "agentBusy": "Agente usando o navegador",
+    "freeSize": "Tamanho livre: definir largura e altura da página",
+    "inspect": "Inspecionar: clique em um elemento da página para enviá-lo ao chat",
+    "more": "Mais opções",
+    "fullscreen": "Tela cheia",
+    "preset": "Viewport",
+    "presetCustom": "Personalizado",
+    "presetPhone": "Celular",
+    "presetTablet": "Tablet",
+    "presetDesktop": "Desktop",
+    "width": "Largura",
+    "height": "Altura",
+    "zoom": "Zoom",
+    "zoomFit": "Ajustar à janela",
+    "invalid": "URL inválida",
+    "blockedScheme": "Bloqueado: apenas links http/https são suportados",
+    "blockedLoopback": "Bloqueado: endereços locais ou internos não são permitidos no navegador",
+    "blockedHarness": "Bloqueado: a porta do servidor do harness não é alcançável pelo navegador",
+    "screencastNoChrome": "Sem Chrome no servidor. Instale-o em Configurações > Navegador > Instalar Chrome.",
+    "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
+    "screencastClosed": "O navegador foi fechado.",
+    "connectionLost": "A conexão com o navegador do servidor foi perdida.",
+    "reconnecting": "Reconectando ao navegador do servidor…",
+    "retry": "Tentar novamente",
+    "selectOptions": "Opções",
+    "dialogOk": "OK",
+    "dialogCancel": "Cancelar",
+    "dialogLeave": "Esta página tem alterações não salvas.",
+    "authTitle": "Autenticação necessária",
+    "authUser": "Usuário",
+    "authPass": "Senha",
+    "authSignIn": "Entrar",
+    "sitePermissions": "Permissões do site",
+    "perm": {
+      "loading": "Carregando permissões do site…",
+      "close": "Fechar",
+      "setSuffix": "permissões definidas",
+      "reset": "Redefinir permissões do site",
+      "ask": "Perguntar",
+      "allow": "Permitir",
+      "block": "Bloquear",
+      "fail": "Não foi possível alterar {permission}",
+      "unsupported": "Não suportado por este Chrome",
+      "modalNote": "Também se aplica ao agente desta conversa",
+      "insecureNote": "Origem insegura: o Chrome só permite estas permissões em origens seguras (https ou localhost).",
+      "insecureRow": "Indisponível em origens inseguras",
+      "askWants": "{origin} quer usar {permission}",
+      "rows": {
+        "cameraMicrophone": "câmera e microfone",
+        "clipboard": "leitura da área de transferência",
+        "location": "localização",
+        "notifications": "notificações",
+        "midi": "dispositivos MIDI",
+        "midiSysex": "dispositivos MIDI",
+        "idleDetection": "detecção de ociosidade",
+        "speakerSelection": "seleção de saída de áudio",
+        "windowManagement": "gerenciamento de janelas",
+        "storageAccess": "acesso ao armazenamento",
+        "topLevelStorageAccess": "acesso ao armazenamento",
+        "keyboardLock": "bloqueio de teclado",
+        "fileSystem": "acesso a arquivos"
+      },
+      "desc": {
+        "midiSysex": "MIDI com mensagens SysEx",
+        "topLevelStorage": "acesso ao armazenamento de nível superior"
+      }
+    },
+    "settings": {
+      "id": "Id",
+      "enabled": "Ativado",
+      "chromePath": "Caminho do Chrome",
+      "headless": "Sem interface (headless)",
+      "noSandbox": "Desativar sandbox (inseguro)",
+      "approvalMode": "Modo de aprovação (off, mutating, always)",
+      "viewportWidth": "Largura do viewport",
+      "viewportHeight": "Altura do viewport",
+      "toolTimeoutMs": "Tempo limite da ferramenta (ms)",
+      "maxWaitSeconds": "Espera máxima (s)",
+      "scriptMaxLines": "Máximo de linhas do script",
+      "scriptMaxBytes": "Máximo de bytes do script",
+      "outputDir": "Diretório de saída",
+      "maxContextDeltas": "Máximo de deltas de contexto"
+    },
+    "backendUnavailable": "Visualizador do navegador indisponível",
+    "backendUnavailableHint": "O servidor do harness não tem um backend de navegador em execução. Ative o plugin de navegador com seu backend Chromium para ver páginas aqui."
   }
 }

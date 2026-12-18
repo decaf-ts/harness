@@ -108,8 +108,9 @@ export class PageSlotsService {
 
   /**
    * Publishes the page's left part into the shell menu header, hiding the route-driven menu.
-   * The menu starts expanded and pinned; the user can then collapse or unpin it with the header
-   * button, and the previous state returns when the page leaves.
+   * The menu starts expanded and pinned with the rail width transition suppressed for the entry
+   * frame; the user can then collapse or unpin it with the header button, and the previous state
+   * returns when the page leaves.
    */
   private publishLeftComponent(component: unknown): void {
     if (!this.previousMenuState) {
@@ -119,6 +120,8 @@ export class PageSlotsService {
       };
     }
     this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
+    // Paint the expanded, pinned rail on entry without the width transition.
+    this.menu.suppressLayoutTransition();
     this.layoutMenu.fixed.set(true);
     this.layoutMenu.collapsed.set(false);
     this.disposers.push(() => {
