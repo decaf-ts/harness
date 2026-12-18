@@ -33,7 +33,7 @@ media service's dark palette.
 | `scopeId` | `null` | Input; direct scope id; null renders empty rows and credential options and disables the add action. |
 | `workspaceId` | `null` | Input; workspace consulted for inherited bindings under a project scope. |
 | `providerHints` | eight ids | `PROVIDER_HINTS` offered as `<datalist>` hints. |
-| `providerListId` | computed | Stable id of the `<datalist>` keyed by scope kind and id. |
+| `providerListId` | computed | Stable id of the `<datalist>`, unique per `uid` and keyed by scope kind and id. |
 | `loading` | `false` | Signal; a scope read is in flight. |
 | `saving` | `false` | Signal; a create or delete is in flight (blocks a second submit). |
 | `error` | `null` | Signal; load/delete failure message with a retry action. |
@@ -46,7 +46,7 @@ media service's dark palette.
 | `maxProviderLength` | `120` | `MAX_PROVIDER_LENGTH` bound carried by the provider input. |
 | `load()` | - | Reload integrations, inherited bindings and credential options of the current scope. |
 | `startAdd()` / `startOverride(row)` / `cancelAdd()` | - | Open/close the add or override form. |
-| `patchDraft(field, event)` / `patchEnabled(event)` | - | Patch one draft field or the enabled flag. |
+| `patchDraft(field, value)` / `patchEnabledValue(checked)` | - | Patch one draft field or the enabled flag from the library control value. |
 | `save(event)` | - | Validate and create the binding; closes and reloads on success. |
 | `requestRemove` / `confirmRemove` / `cancelRemove` / `remove(row)` | - | Inline removal confirmation and delete. |
 | `sourceOf(row)` | - | `project`, `workspace`, `organization` or `unresolved`. |
@@ -117,7 +117,7 @@ noCredential, overrideHere, removeConfirm, removeOverride, source.*, validation.
 | `integrations-bindings-section` | Root `<section>` with `data-scope-kind` and `aria-busy`. |
 | `integration-binding-add` | Add action (disabled without a scope id). |
 | `integration-binding-form` | Add/override `<form>` (stable hook for submit gestures). |
-| `integration-binding-provider`, `integration-binding-credential`, `integration-binding-description`, `integration-binding-enabled` | Form controls; the provider input owns the `<datalist>`. |
+| `integration-binding-provider`, `integration-binding-credential`, `integration-binding-description`, `integration-binding-enabled` | `ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-input` and `ngx-decaf-checkbox` hosts; the provider input's inner `<input>` receives `list` through `harnessInnerAria` so it owns the `<datalist>`. Control ids derive from `uid` (`<uid>-provider`, `<uid>-credential`, `<uid>-description`, `<uid>-enabled`). |
 | `integration-binding-error` | Inline validation error (`role="alert"`). |
 | `integration-binding-save`, `integration-binding-cancel` | Form actions. |
 | `integrations-bindings-empty` | Empty state (`role="status"`). |
@@ -135,10 +135,12 @@ noCredential, overrideHere, removeConfirm, removeOverride, source.*, validation.
   only; the spec asserts a binding carrying resolved values still renders only the reference.
 - **Keep every data-testid, `data-source`, `data-scope-kind`, `aria-busy` and role.** Downstream
   verification and the app integrations page submit through `integration-binding-form`.
-- **Do not wire the form submit through the old class name.** The theme conversion removed the
-  `.harness-int-bindings__form` hook; submit through `[data-testid="integration-binding-form"]`.
-- **The `<datalist>` must stay bound to `providerListId()`**; it is keyed by scope so two panels on
-  one page never share option ids.
+- **Actions are library buttons.** `integration-binding-add`, `integration-binding-save`,
+  `integration-binding-cancel` and the row actions render through `ngx-decaf-button` (`[unstyled]`);
+  click the inner native `<button>` and submit through `[data-testid="integration-binding-form"]`.
+- **The `<datalist>` must stay bound to `providerListId()`** through the inner input's `list`
+  attribute (`[harnessInnerAria]="{ list: providerListId() }"`); it is keyed by `uid` and scope so
+  two panels on one page never share option ids.
 - **The dark palette comes from the media service, not from CSS alone.** Without the
   `IDecafComponent` effect the `dark:` utilities never match; the effect toggles
   `dcf-palette-dark` on the host.

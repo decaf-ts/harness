@@ -4,36 +4,47 @@
       {{ 'harness.projects.title' | translate }}
     </h1>
     @if (!error() && !loading() && projects().length) {
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.button"
+        [unstyled]="true"
+        [className]="theme.button"
         data-testid="projects-new"
         [disabled]="saving()"
-        (click)="startCreate($event)"
+        (clickEvent)="startCreate($event)"
       >
         {{ 'harness.projects.new' | translate }}
-      </button>
+      </ngx-decaf-button>
     }
   </header>
 
   @if (error()) {
-    <div [ngClass]="theme.stateError" role="alert" data-testid="projects-error">
+    <div [ngClass]="theme.stateError" role="alert" aria-live="assertive" data-testid="projects-error">
       <p>{{ error() }}</p>
-      <button type="button" [class]="theme.button" (click)="load()">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        (clickEvent)="load()"
+      >
         {{ 'harness.common.retry' | translate }}
-      </button>
+      </ngx-decaf-button>
     </div>
   } @else {
     @if (loading()) {
-      <p [class]="theme.state" role="status" data-testid="projects-state">
+      <p [class]="theme.state" role="status" aria-live="polite" data-testid="projects-state">
         {{ 'harness.projects.loading' | translate }}
       </p>
     } @else if (!projects().length && mode() === 'idle') {
-      <div [class]="theme.state" role="status" data-testid="projects-state">
+      <div [class]="theme.state" role="status" aria-live="polite" data-testid="projects-state">
         <p>{{ 'harness.projects.empty' | translate }}</p>
-        <button type="button" [class]="theme.button" (click)="startCreate($event)">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          (clickEvent)="startCreate($event)"
+        >
           {{ 'harness.projects.new' | translate }}
-        </button>
+        </ngx-decaf-button>
       </div>
     } @else {
       <div [class]="theme.layout">
@@ -45,28 +56,38 @@
           <div [class]="theme.sidebarHead">
             <span [class]="theme.sidebarTitle">{{ 'harness.projects.title' | translate }}</span>
           </div>
-          <input
-            [class]="theme.search"
-            type="search"
-            data-testid="projects-search"
-            [attr.placeholder]="'harness.projects.search' | translate"
-            [attr.aria-label]="'harness.projects.search' | translate"
-            [value]="search()"
-            (input)="onSearch($event)"
-          />
+          <div class="flex flex-col">
+            <ngx-decaf-label
+              [for]="searchInputId()"
+              [label]="'harness.projects.search' | translate"
+              className="sr-only"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
+              [for]="searchInputId()"
+              [name]="'projects-search'"
+              type="search"
+              [className]="theme.search"
+              data-testid="projects-search"
+              [placeholder]="'harness.projects.search' | translate"
+              [value]="search()"
+              (inputEvent)="onSearchValue(($event.value ?? '').toString())"
+            ></ngx-decaf-input>
+          </div>
           <div [class]="theme.navSection">{{ 'harness.projects.sidebar.all' | translate }}</div>
           <ul [class]="theme.nav" role="list">
             @for (project of filteredProjects(); track project.id) {
               <li>
-                <button
+                <ngx-decaf-button
                   type="button"
-                  [ngClass]="project.id === selectedProjectId() ? theme.navItemActive : theme.navItem"
-                  [attr.aria-current]="project.id === selectedProjectId() ? 'true' : null"
+                  [unstyled]="true"
+                  [className]="project.id === selectedProjectId() ? theme.navItemActive : theme.navItem"
+                  [harnessInnerAria]="{ 'aria-current': project.id === selectedProjectId() ? 'true' : null }"
                   [attr.data-testid]="'project-nav-' + project.id"
-                  (click)="selectProject(project)"
+                  (clickEvent)="selectProject(project)"
                 >
                   <span
                     [ngClass]="[theme.dot, projectMarkTone(project)]"
+                    aria-hidden="true"
                   ></span>
                   <span [class]="theme.navName">{{ project.name }}</span>
                   @if (project.id === selectedProjectId()) {
@@ -74,7 +95,7 @@
                       'harness.projects.sidebar.active' | translate
                     }}</span>
                   }
-                </button>
+                </ngx-decaf-button>
               </li>
             }
           </ul>
@@ -152,14 +173,16 @@
                 [attr.data-testid]="'project-card-' + project.id"
                 [attr.data-project-key]="project.key"
               >
-                <!-- eslint-disable-next-line @angular-eslint/template/elements-content -- contentless overlay hit-area; its accessible name comes from aria-labelledby. -->
-                <button
+                <ngx-decaf-button
                   type="button"
-                  [class]="theme.cardHit"
-                  [attr.aria-labelledby]="'dcf-project-card-name-' + project.id"
-                  [attr.aria-current]="project.id === selectedProjectId() ? 'true' : null"
-                  (click)="selectProject(project)"
-                ></button>
+                  [unstyled]="true"
+                  [className]="theme.cardHit"
+                  [harnessInnerAria]="{
+                    'aria-labelledby': cardNameId(project),
+                    'aria-current': project.id === selectedProjectId() ? 'true' : null,
+                  }"
+                  (clickEvent)="selectProject(project)"
+                ></ngx-decaf-button>
                 <div [class]="theme.projHead">
                   <span
                     [ngClass]="[theme.mark, projectMarkTone(project)]"
@@ -171,7 +194,7 @@
                     <span
                       [class]="theme.itemName"
                       data-testid="project-card-name"
-                      [attr.id]="'dcf-project-card-name-' + project.id"
+                      [attr.id]="cardNameId(project)"
                       >{{ project.name }}</span
                     >
                     <span [class]="theme.itemKey" data-testid="project-card-key">{{ project.key }}</span>
@@ -226,20 +249,21 @@
                   <span [class]="theme.pill" data-testid="project-card-visibility">{{
                     'harness.projects.visibility.' + project.visibility | translate
                   }}</span>
-                  <button
+                  <ngx-decaf-button
                     type="button"
-                    [class]="theme.link"
+                    [unstyled]="true"
+                    [className]="theme.link"
                     [attr.data-testid]="'project-edit-' + project.id"
-                    [attr.aria-label]="'harness.projects.editNamed' | translate: { name: project.name }"
+                    [ariaLabel]="'harness.projects.editNamed' | translate: { name: project.name }"
                     [disabled]="saving()"
-                    (click)="startEdit(project, $event)"
+                    (clickEvent)="startEdit(project, $event)"
                   >
                     {{ 'harness.common.edit' | translate }}
-                  </button>
+                  </ngx-decaf-button>
                 </div>
               </li>
             } @empty {
-              <li [class]="theme.state" role="status" data-testid="projects-state">
+              <li [class]="theme.state" role="status" aria-live="polite" data-testid="projects-state">
                 {{ 'harness.projects.emptyFiltered' | translate }}
               </li>
             }
@@ -260,6 +284,7 @@
               [attr.aria-label]="'harness.projects.activity.title' | translate"
             >
               <table [class]="theme.table" data-testid="projects-table">
+                <caption class="sr-only">{{ 'harness.projects.activity.title' | translate }}</caption>
                 <thead>
                   <tr>
                     <th [class]="theme.tableHead" scope="col">{{ 'harness.projects.table.project' | translate }}</th>
@@ -276,6 +301,7 @@
                       <td [class]="theme.tableStrong">
                         <span
                           [ngClass]="[theme.dot, projectMarkTone(project)]"
+                          aria-hidden="true"
                         ></span>
                         {{ project.name }}
                       </td>
@@ -388,13 +414,14 @@
                 </div>
                 <span [class]="theme.mono">{{ spendFor(project.id) }}</span>
               </div>
-              <button
+              <ngx-decaf-button
                 type="button"
-                [class]="theme.inspectorAction"
-                (click)="startEdit(project, $event)"
+                [unstyled]="true"
+                [className]="theme.inspectorAction"
+                (clickEvent)="startEdit(project, $event)"
               >
                 {{ 'harness.projects.inspector.open' | translate }}
-              </button>
+              </ngx-decaf-button>
             </div>
           </aside>
         }
@@ -409,7 +436,7 @@
         [class]="theme.dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="dcf-project-dialog-title"
+        [attr.aria-labelledby]="dialogTitleId()"
         data-testid="project-dialog"
         (keydown)="onDialogKey($event)"
       >
@@ -422,92 +449,110 @@
             (mode() === 'create' ? 'harness.projects.createTitle' : 'harness.projects.editTitle') | translate
           "
         >
-          <h2 id="dcf-project-dialog-title" [class]="theme.formTitle">
+          <h2 [id]="dialogTitleId()" [class]="theme.formTitle">
             {{ (mode() === 'create' ? 'harness.projects.createTitle' : 'harness.projects.editTitle') | translate }}
           </h2>
 
           @if (formError()) {
-            <p [class]="theme.formError" role="alert" data-testid="project-form-error">{{ formError() }}</p>
+            <p [class]="theme.formError" role="alert" aria-live="assertive" data-testid="project-form-error">{{ formError() }}</p>
           }
 
-          <label [class]="theme.field" for="dcf-project-name">
-            <span>{{ 'harness.projects.field.name' | translate }}</span>
-            <input
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="nameInputId()"
+              [label]="'harness.projects.field.name' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
               #projectNameInput
-              id="dcf-project-name"
               type="text"
-              [class]="theme.fieldControl"
+              [for]="nameInputId()"
+              [name]="'name'"
+              [formGroup]="form"
+              [className]="theme.fieldControl"
               data-testid="project-form-name"
-              formControlName="name"
-              maxlength="160"
-              required
-            />
-          </label>
+              [maxlength]="160"
+              [required]="true"
+            ></ngx-decaf-input>
+          </div>
 
-          <label [class]="theme.field" for="dcf-project-key">
-            <span>{{ 'harness.projects.field.key' | translate }}</span>
-            <input
-              id="dcf-project-key"
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="keyInputId()"
+              [label]="'harness.projects.field.key' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
               type="text"
-              [class]="theme.fieldControl"
+              [for]="keyInputId()"
+              [name]="'key'"
+              [formGroup]="form"
+              [className]="theme.fieldControl"
               data-testid="project-form-key"
-              formControlName="key"
-              maxlength="40"
-              required
-            />
-          </label>
+              [maxlength]="40"
+              [required]="true"
+            ></ngx-decaf-input>
+          </div>
 
-          <label [class]="theme.formWide" for="dcf-project-description">
-            <span>{{ 'harness.projects.field.description' | translate }}</span>
-            <textarea
-              id="dcf-project-description"
-              [class]="theme.fieldTextarea"
+          <div [class]="theme.formWide">
+            <ngx-decaf-label
+              [for]="descriptionInputId()"
+              [label]="'harness.projects.field.description' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-text-area
+              [for]="descriptionInputId()"
+              [name]="'description'"
+              [formGroup]="form"
+              [rows]="4"
+              [className]="theme.fieldTextarea"
               data-testid="project-form-description"
-              formControlName="description"
-              rows="4"
-            ></textarea>
-          </label>
+            ></ngx-decaf-text-area>
+          </div>
 
           <div [class]="theme.field">
             <span>{{ 'harness.projects.field.workspace' | translate }}</span>
             <ngx-decaf-harness-workspace-picker
               formControlName="workspaceId"
-              controlId="dcf-project-workspace"
+              [controlId]="workspaceControlId()"
               testIdPrefix="project-workspace-picker"
               [workspaces]="workspaces()"
             ></ngx-decaf-harness-workspace-picker>
           </div>
 
-          <label [class]="theme.field" for="dcf-project-branch">
-            <span>{{ 'harness.projects.field.branch' | translate }}</span>
-            <input
-              id="dcf-project-branch"
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="branchInputId()"
+              [label]="'harness.projects.field.branch' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
               type="text"
-              [class]="theme.fieldControl"
+              [for]="branchInputId()"
+              [name]="'defaultBranch'"
+              [formGroup]="form"
+              [className]="theme.fieldControl"
               data-testid="project-form-branch"
-              formControlName="defaultBranch"
-              maxlength="240"
-            />
-          </label>
+              [maxlength]="240"
+            ></ngx-decaf-input>
+          </div>
 
-          <label [class]="theme.field" for="dcf-project-visibility">
-            <span>{{ 'harness.projects.field.visibility' | translate }}</span>
-            <select
-              id="dcf-project-visibility"
-              [class]="theme.fieldControl"
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="visibilitySelectId()"
+              [label]="'harness.projects.field.visibility' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="visibilitySelectId()"
+              [name]="'visibility'"
+              [formGroup]="form"
+              [className]="theme.fieldControl"
+              [options]="visibilityOptions"
+              [translatable]="true"
               data-testid="project-form-visibility"
-              formControlName="visibility"
-            >
-              <option value="private">{{ 'harness.projects.visibility.private' | translate }}</option>
-              <option value="team">{{ 'harness.projects.visibility.team' | translate }}</option>
-              <option value="public">{{ 'harness.projects.visibility.public' | translate }}</option>
-            </select>
-          </label>
+            ></ngx-decaf-select>
+          </div>
 
           @if (pendingReassign(); as change) {
             <div
               [class]="theme.confirm"
-              role="alert"
+              role="alert" aria-live="assertive"
               aria-live="polite"
               data-testid="project-workspace-confirm"
             >
@@ -515,46 +560,50 @@
                 {{ 'harness.projects.workspace.reassignConfirm' | translate: { from: change.from, to: change.to } }}
               </p>
               <div [class]="theme.formActions">
-                <button
+                <ngx-decaf-button
                   type="button"
-                  [class]="theme.button"
+                  [unstyled]="true"
+                  [className]="theme.button"
                   data-testid="project-workspace-confirm-button"
                   [disabled]="saving()"
-                  (click)="confirmReassign()"
+                  (clickEvent)="confirmReassign()"
                 >
                   {{ 'harness.projects.workspace.confirm' | translate }}
-                </button>
-                <button
+                </ngx-decaf-button>
+                <ngx-decaf-button
                   type="button"
-                  [class]="theme.buttonGhost"
+                  [unstyled]="true"
+                  [className]="theme.buttonGhost"
                   data-testid="project-workspace-confirm-cancel"
                   [disabled]="saving()"
-                  (click)="cancelReassign()"
+                  (clickEvent)="cancelReassign()"
                 >
                   {{ 'harness.common.cancel' | translate }}
-                </button>
+                </ngx-decaf-button>
               </div>
             </div>
           }
 
           <div [class]="theme.formActions">
-            <button
+            <ngx-decaf-button
               type="submit"
-              [class]="theme.button"
+              [unstyled]="true"
+              [className]="theme.button"
               data-testid="project-form-save"
               [disabled]="form.invalid || saving()"
             >
               {{ 'harness.common.save' | translate }}
-            </button>
-            <button
+            </ngx-decaf-button>
+            <ngx-decaf-button
               type="button"
-              [class]="theme.buttonGhost"
+              [unstyled]="true"
+              [className]="theme.buttonGhost"
               data-testid="project-form-cancel"
               [disabled]="saving()"
-              (click)="cancel()"
+              (clickEvent)="cancel()"
             >
               {{ 'harness.common.cancel' | translate }}
-            </button>
+            </ngx-decaf-button>
           </div>
         </form>
       </section>

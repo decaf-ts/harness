@@ -1,3 +1,10 @@
+/**
+ * @module harness-ui/projects/harness-workspace-picker/harness-workspace-picker.component.spec
+ * @summary Unit and contract coverage for {@link HarnessWorkspacePickerComponent}: the library
+ * select options, the form-value mirror, the search filter, the unknown-workspace warning, the
+ * disabled state, every `theme.ts` slot through the rendered DOM, the `IDecafComponent` surface,
+ * the dark palette reaction and WCAG A/AA.
+ */
 import { vi } from 'vitest';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
@@ -78,14 +85,54 @@ describe('HarnessWorkspacePickerComponent', () => {
     return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
   }
 
-  it('renders an empty option plus one option per registered workspace', () => {
+  function combobox(
+    fixture: ComponentFixture<HarnessWorkspacePickerComponent>,
+    testId = 'workspace-picker-select'
+  ): HTMLElement {
+    const host = byTestId(fixture, testId);
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, `combobox inside ${testId}`).not.toBeNull();
+    return control as HTMLElement;
+  }
+
+  function openOptions(
+    fixture: ComponentFixture<HarnessWorkspacePickerComponent>,
+    testId = 'workspace-picker-select'
+  ): HTMLElement[] {
+    combobox(fixture, testId).click();
+    fixture.detectChanges();
+    return Array.from(
+      byTestId(fixture, testId)?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    );
+  }
+
+  function optionTexts(fixture: ComponentFixture<HarnessWorkspacePickerComponent>): string[] {
+    return openOptions(fixture).map((option) => normalizeText(option.textContent));
+  }
+
+  function chooseOption(fixture: ComponentFixture<HarnessWorkspacePickerComponent>, text: string): void {
+    const option = openOptions(fixture).find((candidate) => normalizeText(candidate.textContent) === text);
+    expect(option, `option ${text}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+  }
+
+  function searchInput(fixture: ComponentFixture<HarnessWorkspacePickerComponent>): HTMLInputElement {
+    const host = byTestId(fixture, 'workspace-picker-search');
+    const input = host?.querySelector<HTMLInputElement>('input') ?? null;
+    expect(input, 'inner search input').not.toBeNull();
+    return input as HTMLInputElement;
+  }
+
+  it('renders a "none" option plus one option per registered workspace', () => {
     const fixture = mount({ workspaces: WORKSPACES });
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    expect(select).not.toBeNull();
-    expect(Array.from(select!.options).map((option) => option.value)).toEqual(['', 'ws-1', 'ws-2']);
-    expect(normalizeText(select!.options[0].textContent)).toBe('harness.projects.workspace.none');
-    expect(normalizeText(select!.options[1].textContent)).toBe('Main workspace — /work/main');
+    expect(optionTexts(fixture)).toEqual([
+      'harness.projects.workspace.none',
+      'Main workspace — /work/main',
+      'Scratch workspace — /work/scratch',
+    ]);
+    expect(normalizeText(combobox(fixture).textContent)).toBe('harness.projects.workspace.none');
   });
 
   it('reflects a form value through writeValue without emitting onChange', () => {
@@ -96,8 +143,7 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.writeValue('ws-2');
     fixture.detectChanges();
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    expect(select!.value).toBe('ws-2');
+    expect(normalizeText(combobox(fixture).textContent)).toBe('Scratch workspace — /work/scratch');
     expect(fixture.componentInstance.value()).toBe('ws-2');
     expect(onChange).not.toHaveBeenCalled();
     expect(byTestId(fixture, 'workspace-picker-invalid')).toBeNull();
@@ -110,10 +156,7 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.registerOnChange(onChange);
     fixture.componentInstance.registerOnTouched(onTouched);
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    select!.value = 'ws-1';
-    select!.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    chooseOption(fixture, 'Main workspace — /work/main');
 
     expect(onChange).toHaveBeenCalledWith('ws-1');
     expect(onTouched).toHaveBeenCalled();
@@ -127,10 +170,7 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.writeValue('ws-1');
     fixture.detectChanges();
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    select!.value = '';
-    select!.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    chooseOption(fixture, 'harness.projects.workspace.none');
 
     expect(onChange).toHaveBeenCalledWith('');
     expect(fixture.componentInstance.value()).toBeNull();
@@ -141,15 +181,15 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.writeValue('ws-missing');
     fixture.detectChanges();
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    expect(select!.value).toBe('ws-missing');
-    expect(select!.getAttribute('aria-invalid')).toBe('true');
+    const control = combobox(fixture);
+    expect(normalizeText(control.textContent)).toBe('ws-missing');
+    expect(control.getAttribute('aria-invalid')).toBe('true');
 
     const invalid = byTestId(fixture, 'workspace-picker-invalid');
     expect(invalid).not.toBeNull();
     expect(invalid!.getAttribute('role')).toBe('status');
     expect(normalizeText(invalid!.textContent)).toContain('id=ws-missing');
-    expect(select!.getAttribute('aria-describedby')).toBe(invalid!.getAttribute('id'));
+    expect(control.getAttribute('aria-describedby')).toBe(invalid!.getAttribute('id'));
   });
 
   it('filters options by the search term while keeping the current selection', () => {
@@ -157,13 +197,15 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.writeValue('ws-2');
     fixture.detectChanges();
 
-    const search = byTestId<HTMLInputElement>(fixture, 'workspace-picker-search');
-    search!.value = 'scratch';
-    search!.dispatchEvent(new Event('input', { bubbles: true }));
+    const search = searchInput(fixture);
+    search.value = 'scratch';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select');
-    expect(Array.from(select!.options).map((option) => option.value)).toEqual(['', 'ws-2']);
+    expect(optionTexts(fixture)).toEqual([
+      'harness.projects.workspace.none',
+      'Scratch workspace — /work/scratch',
+    ]);
     expect(fixture.componentInstance.search()).toBe('scratch');
   });
 
@@ -181,9 +223,8 @@ describe('HarnessWorkspacePickerComponent', () => {
       testIdPrefix: 'settings-workspace-picker',
     });
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'settings-workspace-picker-select');
-    expect(select?.id).toBe('settings-workspace');
-    expect(byTestId(fixture, 'settings-workspace-picker-search')?.getAttribute('id')).toBe('settings-workspace-search');
+    expect(combobox(fixture, 'settings-workspace-picker-select').id).toBe('settings-workspace');
+    expect(searchInput(fixture).id).toBe('settings-workspace-search');
   });
 
   it('disables the search and select controls when the form control is disabled', () => {
@@ -191,8 +232,9 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.componentInstance.setDisabledState(true);
     fixture.detectChanges();
 
-    expect((byTestId<HTMLSelectElement>(fixture, 'workspace-picker-select') as HTMLSelectElement).disabled).toBe(true);
-    expect((byTestId<HTMLInputElement>(fixture, 'workspace-picker-search') as HTMLInputElement).disabled).toBe(true);
+    expect(combobox(fixture).getAttribute('aria-disabled')).toBe('true');
+    expect(combobox(fixture).getAttribute('tabindex')).toBe('-1');
+    expect(searchInput(fixture).disabled).toBe(true);
   });
 
   it('declares exactly the seven theme slots', () => {

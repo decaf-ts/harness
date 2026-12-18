@@ -3376,7 +3376,7 @@ test.describe("workspace session surface", () => {
 
     // Sessions list from the workspace's `sessionIds`, first auto-selected.
     const sessionList = page.locator(
-      ".harness-workspace-session__session-list",
+      '[data-testid="workspace-session-page"] nav',
     );
     await expect(sessionList).toContainText("Fix login flow");
     await expect(sessionList).toContainText("Refactor billing");
@@ -3414,9 +3414,11 @@ test.describe("workspace session surface", () => {
     await page.locator('[data-testid="workspace-session-tab-usage"]').click();
     const cost = page.locator('[data-testid="workspace-session-cost"]');
     await expect(cost).toContainText("1.21");
-    await expect(page.locator(".harness-workspace-session__bar-row")).toHaveCount(
-      3,
-    );
+    await expect(
+      page.locator(
+        '[data-testid="workspace-session-panel"] div[class~="flex-col"][class~="gap-1.5"] > div',
+      ),
+    ).toHaveCount(3);
 
     // Graph tab: reuses the shared run-graph mini component.
     await page.locator('[data-testid="workspace-session-tab-graph"]').click();
@@ -3444,7 +3446,9 @@ test.describe("workspace session surface", () => {
 
     // No sessions: the list renders its empty text.
     await expect(
-      page.locator(".harness-workspace-session__empty").first(),
+      page
+        .locator('[data-testid="workspace-session-page"] [role="status"]')
+        .first(),
     ).toContainText("No sessions are recorded for this workspace.");
     await expect(
       page
@@ -3463,7 +3467,7 @@ test.describe("workspace session surface", () => {
         ),
       ).toHaveAttribute("aria-selected", "true");
       await expect(
-        page.locator(".harness-workspace-session__panel [role='status']"),
+        page.locator('[data-testid="workspace-session-panel"] [role="status"]'),
       ).toHaveText(expected);
     };
 
@@ -3542,7 +3546,10 @@ for (const viewport of SESSION_VIEWPORTS) {
       // are keyboard reachable with the same visible focus ring.
       for (const [label, selector] of [
         ["transcript region", '[data-testid="workspace-session"]'],
-        ["tool pre", ".harness-workspace-session__pre"],
+        [
+          "tool pre",
+          '[data-testid^="workspace-session-tool-"] pre[role="region"]',
+        ],
         ["inline diff", '[data-testid="workspace-session-diff"]'],
       ] as const) {
         const outline = await tabToSelector(page, selector);

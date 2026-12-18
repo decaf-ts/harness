@@ -80,7 +80,7 @@ place.
 | testid | Element |
 | --- | --- |
 | `project-settings` | Root section with `aria-busy`. |
-| `settings-project-select` | Project `<select>` (`#dcf-settings-project`). |
+| `settings-project-select` | `ngx-decaf-select` host of the project select. |
 | `settings-edit` | Edit/cancel trigger with `aria-expanded`/`aria-controls`. |
 | `settings-edit-panel` | Edit `<form>` (also `[hidden]` while collapsed). |
 | `settings-error` / `settings-empty` | Error and empty states. |
@@ -89,16 +89,20 @@ place.
 | `settings-fact-<key>` | One fact row (`workspace`, `branch`, `visibility`, `description`). |
 | `settings-workspace-confirm` | Inline confirmation card. |
 | `settings-workspace-confirm-button` / `-cancel` | Confirmation actions. |
-| `settings-save` | Submit button. |
+| `settings-save` | Submit button (`ngx-decaf-button`, inner `type="submit"`). |
+| `settings-description-input` | `ngx-decaf-text-area` host of the description field. |
+| `settings-branch-input` | `ngx-decaf-input` host of the default-branch field. |
+| `settings-visibility-select` | `ngx-decaf-select` host of the visibility field. |
 
-Project-authored ids carry the `dcf-` prefix: `dcf-settings-project`,
-`dcf-settings-edit-panel`, `dcf-settings-description`, `dcf-settings-branch`,
-`dcf-settings-visibility`; every `for`/`aria-controls` reference matches.
+Every control id derives from the component `uid` and is unique per instance:
+`<uid>-project`, `<uid>-edit-panel`, `<uid>-description`, `<uid>-branch`,
+`<uid>-visibility`, `<uid>-workspace`; every `for`/`aria-controls` reference matches the
+rendered inner control.
 
 ## Hosted child components
 
 `ngx-decaf-harness-workspace-picker` (`formControlName="workspaceId"`, `controlId`
-`settings-workspace`, `testIdPrefix` `settings-workspace-picker`),
+`<uid>-workspace`, `testIdPrefix` `settings-workspace-picker`),
 `ngx-decaf-harness-scoped-credentials` and `ngx-decaf-harness-scoped-integrations`
 (`scopeKind="project"`, `scopeId`, `workspaceId`). The bindings are part of this
 component's contract.

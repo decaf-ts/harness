@@ -44,7 +44,7 @@ values are never rendered — only the `secretRef` reference token. Styling come
 | `maxProviderLength` | `120` | `MAX_PROVIDER_LENGTH` bound carried by the provider input. |
 | `load()` | - | Reload the direct, inherited and effective bindings of the current scope. |
 | `startAdd()` / `startOverride(row)` / `cancelAdd()` | - | Open/close the add or override form. |
-| `patchDraft(field, event)` | - | Patch one draft field from an input event. |
+| `patchDraft(field, value)` | - | Patch one draft field from the library input value. |
 | `save(event)` | - | Validate and create the binding; closes and reloads on success. |
 | `requestRemove` / `confirmRemove` / `cancelRemove` / `remove(row)` | - | Inline removal confirmation and delete. |
 | `sourceOf(row)` | - | `project`, `workspace`, `organization` or `unresolved`. |
@@ -104,7 +104,7 @@ shared `harness.common.*` (retry, save, cancel, confirm). The library ships thes
 | `credentials-section` | Root `<section>` with `data-scope-kind` and `aria-busy`. |
 | `credential-add` | Add action (disabled without a scope id). |
 | `credential-form` | Add/override `<form>` (stable hook for submit gestures). |
-| `credential-key-input`, `credential-secretref-input`, `credential-provider-input`, `credential-description-input` | Form controls. |
+| `credential-key-input`, `credential-secretref-input`, `credential-provider-input`, `credential-description-input` | `ngx-decaf-input` hosts of the form controls; control ids derive from `uid` (`<uid>-key`, `<uid>-secret-ref`, `<uid>-provider`, `<uid>-description`). |
 | `credential-form-error` | Inline validation error (`role="alert"`). |
 | `credential-save`, `credential-cancel` | Form actions. |
 | `credentials-empty` | Empty state (`role="status"`). |
@@ -123,8 +123,9 @@ shared `harness.common.*` (retry, save, cancel, confirm). The library ships thes
   binding carrying resolved values still renders only the reference.
 - **Keep every data-testid, `data-source`, `data-scope-kind`, `aria-busy` and role.** Downstream
   verification and the app integrations page submit through `credential-form`.
-- **Do not wire the form submit through the old class name.** The theme conversion removed the
-  `.harness-credentials__form` hook; submit through `[data-testid="credential-form"]`.
+- **Actions are library buttons.** `credential-add`, `credential-save`, `credential-cancel` and the
+  per-row actions render through `ngx-decaf-button` (`[unstyled]`); click the inner native
+  `<button>` and submit through `[data-testid="credential-form"]`.
 - **The dark palette comes from the media service, not from CSS alone.** Without the
   `IDecafComponent` effect the `dark:` utilities never match; the effect toggles
   `dcf-palette-dark` on the host.

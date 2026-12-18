@@ -96,11 +96,14 @@ Dynamic testids: `new-workspace-browser-entry-<name>`, `workspace-project-<id>`,
 `workspace-session-archive-<id>`, `workspace-archived-session-<id>` and
 `workspace-session-restore-<id>`.
 
-Authored ids carry the `dcf-` prefix: `dcf-new-workspace-title` (dialog heading, the
-`aria-labelledby` target), `dcf-new-workspace-path`, `dcf-new-workspace-title-input` and
-`dcf-new-workspace-project`, each matched by its label `for`. Hook classes live in `theme.ts` as
-`dcf-harness-workspaces` and `dcf-harness-workspaces__*`; the active workspace item also keeps
-`aria-current="true"`.
+Every authored id derives from the component `uid`: `<uid>-new-workspace-title` (dialog heading,
+the `aria-labelledby` target), `<uid>-new-workspace-path`, `<uid>-new-workspace-title-input`,
+`<uid>-new-workspace-project`, `<uid>-new-workspace-folder-name` and
+`<uid>-session-check-<sessionId>`, each matched by its label `for`. The theme keeps only the
+non-BEM `dcf-harness-workspaces` root hook. Inputs, select, checkbox and buttons render through
+`ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-checkbox`, `ngx-decaf-label` and
+`ngx-decaf-button`; the active workspace item's inner button carries `aria-current="true"` and
+the session checkbox's inner input carries `aria-label`, both through `harnessInnerAria`.
 
 ## Translation keys
 

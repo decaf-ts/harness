@@ -7,9 +7,10 @@ touching the component internals.
 
 Workspace picker of the harness project screens (`src/harness-ui`, entry
 `@decaf-ts/for-angular/harness-ui`). It replaces the free-text workspace input with a
-searchable, validated `<select>` backed by the registered workspace list: an empty "no
-workspace" option, one option per registered workspace rendered as `title — path`, and an
-explicit invalid option plus status hint when the stored id is not registered. It is a
+searchable, validated `ngx-decaf-select` backed by the registered workspace list: an empty
+"no workspace" option, one option per registered workspace rendered as `title — path`, and
+an explicit invalid option plus status hint when the stored id is not registered. The
+search field is an `ngx-decaf-input` with a visually hidden `ngx-decaf-label`. It is a
 `ControlValueAccessor`, so a parent `ReactiveFormsModule` form binds it with
 `formControlName`. Styling comes from `harnessWorkspacePickerTheme` (`theme.ts`); the
 component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the
@@ -31,7 +32,7 @@ media service's dark palette.
 | Member | Default | Contract |
 | --- | --- | --- |
 | `workspaces` | `[]` | Input; registered workspaces to pick from. |
-| `controlId` | `'workspace-picker'` | Input; `<select>` id and the `<controlId>-search` / `<controlId>-invalid` prefixes. |
+| `controlId` | `'workspace-picker'` | Input; id of the inner select combobox and the `<controlId>-search` / `<controlId>-invalid` prefixes. |
 | `testIdPrefix` | `'workspace-picker'` | Input; prefix of every `data-testid` hook. |
 | `value` | `null` | Signal; current stored workspace id. |
 | `disabled` | `false` | Signal; set by `setDisabledState`; disables both controls. |
@@ -46,18 +47,18 @@ media service's dark palette.
 | `elementClass` | Computed | Root slot plus caller classes. |
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
-No outputs. The picker renders its own native `input` and `select`; no library form
-primitive replaces them.
+No outputs. The search field is an `ngx-decaf-input` with a hidden `ngx-decaf-label`, and the
+picker control is an `ngx-decaf-select` (combobox trigger with a listbox panel).
 
 ## ControlValueAccessor behaviour
 
 - `writeValue(value)` sets the signal; it never emits `onChange`.
 - `registerOnChange(fn)` / `registerOnTouched(fn)` store the form callbacks.
-- `onSelect(event)` emits the raw selected string through `onChange` and marks the control
+- `onSelectValue(value)` emits the raw selected string through `onChange` and marks the control
   touched through `onTouchedFn`.
 - The blank option emits `''` and sets the signal to `null` (an unassign).
 - `setDisabledState(disabled)` disables the search input and the select.
-- `onSearch(event)` updates the search term only; it never emits a form value.
+- `onSearchValue(value)` updates the search term only; it never emits a form value.
 
 ## Search and unknown-id rules
 
@@ -77,15 +78,15 @@ Rendered through `DcfTranslatePipe`; no key is added or renamed by consumers:
 | `harness.projects.workspace.none` | Empty "no workspace" option. |
 | `harness.projects.workspace.unknown` | Invalid stored id hint (`{id}` interpolation). |
 | `harness.projects.workspace.noneRegistered` | Empty registry hint. |
-| `harness.projects.field.workspace` | `aria-label` of the select. |
+| `harness.projects.field.workspace` | Accessible name (`aria-label`) of the select combobox. |
 
 ## data-testid contract (do not regress)
 
 | testid | Element |
 | --- | --- |
 | `testIdPrefix()` | Root element. |
-| `testIdPrefix() + '-search'` | Search input. |
-| `testIdPrefix() + '-select'` | Workspace select. |
+| `testIdPrefix() + '-search'` | `ngx-decaf-input` host of the search field. |
+| `testIdPrefix() + '-select'` | `ngx-decaf-select` host of the workspace select. |
 | `testIdPrefix() + '-invalid'` | Unknown-id hint, `role="status"`. |
 
 The `noneRegistered` hint also carries `role="status"` but no testid.

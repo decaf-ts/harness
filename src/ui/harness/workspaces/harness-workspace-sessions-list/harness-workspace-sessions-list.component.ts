@@ -33,12 +33,15 @@ import {
   DcfDropdownItemComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
@@ -61,7 +64,7 @@ import type {
 import { harnessWorkspaceSessionsListTheme } from './theme';
 import type { IHarnessWorkspaceSessionsListTheme } from './theme';
 
-const UNGROUPED_KEY = '__ungrouped__';
+const UNGROUPED_KEY = 'ungrouped';
 
 /** One workspace choice offered by the scoped header selector. */
 export interface IHarnessWorkspaceOption {
@@ -91,8 +94,11 @@ export interface IHarnessWorkspaceOption {
     DcfDropdownItemComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: './harness-workspace-sessions-list.component.html',
   styleUrl: './harness-workspace-sessions-list.component.scss',
@@ -200,6 +206,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
+  /** Uid-derived id of the inline search input. */
+  readonly searchInputId = computed(() => `${this.uid()}-search`);
+
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
@@ -252,15 +261,15 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   /**
-   * @description Update the local search query from the input value.
-   * @param {Event} event - input event.
+   * @description Update the local search query from the library input value.
+   * @param {string} value - current search input value.
    * @return {void}
    * @method
    */
-  handleSearchInput(event: Event): void {
-    const value = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.queryInput.set(value);
-    this.query.set(sanitizeSearchQuery(value));
+  handleSearchInputValue(value: string): void {
+    const next = value ?? '';
+    this.queryInput.set(next);
+    this.query.set(sanitizeSearchQuery(next));
   }
 
   /**
@@ -513,9 +522,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private focusSearchInput(): void {
     afterNextRender(
       () => {
-        const input = this.host.nativeElement.querySelector<HTMLInputElement>(
+        const host = this.host.nativeElement.querySelector<HTMLElement>(
           '[data-testid="sessions-list-search-input"]'
         );
+        const input = host?.querySelector<HTMLInputElement>('input') ?? (host as HTMLInputElement | null);
         input?.focus();
       },
       { injector: this.injector }

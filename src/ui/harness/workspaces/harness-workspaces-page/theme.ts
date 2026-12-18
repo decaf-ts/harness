@@ -180,109 +180,109 @@ export interface IHarnessWorkspacesPageTheme {
 export const harnessWorkspacesPageTheme = {
   root:
     'dcf-harness-workspaces flex h-full flex-col gap-3 p-3 text-gray-900 max-[520px]:p-2 dark:text-white',
-  header: 'dcf-harness-workspaces__header flex items-center justify-between',
-  title: 'dcf-harness-workspaces__title m-0 text-xl font-semibold',
-  headerActions: 'dcf-harness-workspaces__header-actions flex flex-wrap items-center gap-2',
-  notice: 'dcf-harness-workspaces__notice m-0 text-[0.82rem] text-success-700 dark:text-success-400',
+  header: 'flex items-center justify-between',
+  title: 'm-0 text-xl font-semibold',
+  headerActions: 'flex flex-wrap items-center gap-2',
+  notice: 'm-0 text-[0.82rem] text-success-700 dark:text-success-400',
   button:
-    'dcf-harness-workspaces__button mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
+    'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
   buttonPrimary:
-    'dcf-harness-workspaces__button dcf-harness-workspaces__button--primary mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border px-3 font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 border-primary-600 bg-primary-500 text-white dark:border-primary-500 dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
+    'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border px-3 font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 border-primary-600 bg-primary-500 text-white dark:border-primary-500 dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
   buttonQuiet:
-    'dcf-harness-workspaces__button dcf-harness-workspaces__button--quiet mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[0.78rem] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
+    'mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[0.78rem] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
   overlay:
-    'dcf-harness-workspaces__overlay fixed inset-0 z-[1000] flex items-center justify-center bg-gray-950/40 p-4 dark:bg-gray-950/70',
+    'fixed inset-0 z-[1000] flex items-center justify-center bg-gray-950/40 p-4 dark:bg-gray-950/70',
   dialog:
-    'dcf-harness-workspaces__dialog flex max-h-[min(90vh,760px)] w-[min(640px,100%)] flex-col gap-3 overflow-auto rounded-[0.875rem] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-white/[0.03]',
-  sectionTitle: 'dcf-harness-workspaces__section-title m-0 text-[0.95rem] font-semibold',
-  hint: 'dcf-harness-workspaces__hint m-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  field: 'dcf-harness-workspaces__field flex flex-col gap-1 text-[0.82rem]',
+    'flex max-h-[min(90vh,760px)] w-[min(640px,100%)] flex-col gap-3 overflow-auto rounded-[0.875rem] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-white/[0.03]',
+  sectionTitle: 'm-0 text-[0.95rem] font-semibold',
+  hint: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
+  field: 'flex flex-col gap-1 text-[0.82rem]',
   fieldControl:
-    'dcf-harness-workspaces__field-control min-h-9 w-full rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
-  pathRow: 'dcf-harness-workspaces__path-row flex flex-wrap items-stretch gap-2',
+    'min-h-9 w-full rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
+  pathRow: 'flex flex-wrap items-stretch gap-2',
   fieldText:
-    'dcf-harness-workspaces__field-control dcf-harness-workspaces__field-text min-h-9 w-full flex-[1_1_14rem] rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
+    'min-h-9 w-full flex-[1_1_14rem] rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
   browser:
-    'dcf-harness-workspaces__browser flex flex-col gap-2 rounded-[0.625rem] border border-gray-200 p-2 dark:border-gray-700',
-  browserHeader: 'dcf-harness-workspaces__browser-header flex flex-wrap items-center gap-2',
+    'flex flex-col gap-2 rounded-[0.625rem] border border-gray-200 p-2 dark:border-gray-700',
+  browserHeader: 'flex flex-wrap items-center gap-2',
   browserPath:
-    'dcf-harness-workspaces__browser-path min-w-0 flex-[1_1_auto] overflow-hidden text-ellipsis text-[0.74rem]',
+    'min-w-0 flex-[1_1_auto] overflow-hidden text-ellipsis text-[0.74rem]',
   browserList:
-    'dcf-harness-workspaces__browser-list m-0 flex max-h-[200px] list-none flex-col gap-[2px] overflow-auto p-0',
+    'm-0 flex max-h-[200px] list-none flex-col gap-[2px] overflow-auto p-0',
   browserEntry:
-    'dcf-harness-workspaces__browser-entry min-h-8 w-full cursor-pointer rounded-[0.5rem] border-0 bg-transparent px-[0.45rem] py-1 text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
-  browserCreate: 'dcf-harness-workspaces__browser-create flex flex-wrap items-center gap-2',
-  dialogActions: 'dcf-harness-workspaces__dialog-actions flex flex-wrap items-center gap-2',
-  state: 'dcf-harness-workspaces__state rounded-[0.625rem] p-3 text-center',
+    'min-h-8 w-full cursor-pointer rounded-[0.5rem] border-0 bg-transparent px-[0.45rem] py-1 text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+  browserCreate: 'flex flex-wrap items-center gap-2',
+  dialogActions: 'flex flex-wrap items-center gap-2',
+  state: 'rounded-[0.625rem] p-3 text-center',
   stateError:
-    'dcf-harness-workspaces__state dcf-harness-workspaces__state--error rounded-[0.625rem] p-3 text-center text-error-600 dark:text-error-400',
-  empty: 'dcf-harness-workspaces__empty m-0 text-[0.85rem] text-gray-500 dark:text-gray-400',
+    'rounded-[0.625rem] p-3 text-center text-error-600 dark:text-error-400',
+  empty: 'm-0 text-[0.85rem] text-gray-500 dark:text-gray-400',
   resources:
-    'dcf-harness-workspaces__resources grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-3',
+    'grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-3',
   projects:
-    'dcf-harness-workspaces__projects flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  projectList: 'dcf-harness-workspaces__project-list m-0 flex list-none flex-col gap-1 p-0',
+    'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  projectList: 'm-0 flex list-none flex-col gap-1 p-0',
   project:
-    'dcf-harness-workspaces__project flex items-baseline gap-[0.4rem] rounded-[0.5rem] bg-gray-50 px-[0.35rem] py-1 dark:bg-white/[0.06]',
-  projectName: 'dcf-harness-workspaces__project-name font-medium',
-  projectKey: 'dcf-harness-workspaces__project-key font-mono text-xs text-gray-500 dark:text-gray-400',
+    'flex items-baseline gap-[0.4rem] rounded-[0.5rem] bg-gray-50 px-[0.35rem] py-1 dark:bg-white/[0.06]',
+  projectName: 'font-medium',
+  projectKey: 'font-mono text-xs text-gray-500 dark:text-gray-400',
   activity:
-    'dcf-harness-workspaces__activity flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  activityHeader: 'dcf-harness-workspaces__activity-header flex flex-wrap items-center gap-2',
+    'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  activityHeader: 'flex flex-wrap items-center gap-2',
   indexTag:
-    'dcf-harness-workspaces__index-tag inline-flex items-center gap-[0.35rem] rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.15rem] text-[0.72rem] text-gray-500 tabular-nums dark:border-gray-700 dark:bg-white/[0.06] dark:text-gray-400',
+    'inline-flex items-center gap-[0.35rem] rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.15rem] text-[0.72rem] text-gray-500 tabular-nums dark:border-gray-700 dark:bg-white/[0.06] dark:text-gray-400',
   indexDot:
-    'dcf-harness-workspaces__index-dot inline-block size-2 flex-none rounded-full bg-success-500 dark:bg-success-400',
+    'inline-block size-2 flex-none rounded-full bg-success-500 dark:bg-success-400',
   indexDotRunning:
-    'dcf-harness-workspaces__index-dot dcf-harness-workspaces__index-dot--running inline-block size-2 flex-none animate-pulse rounded-full bg-warning-500 dark:bg-warning-400',
-  sessionList: 'dcf-harness-workspaces__session-list m-0 flex list-none flex-col gap-[2px] p-0',
+    'inline-block size-2 flex-none animate-pulse rounded-full bg-warning-500 dark:bg-warning-400',
+  sessionList: 'm-0 flex list-none flex-col gap-[2px] p-0',
   session:
-    'dcf-harness-workspaces__session flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] dark:bg-white/[0.06]',
+    'flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] dark:bg-white/[0.06]',
   sessionArchived:
-    'dcf-harness-workspaces__session dcf-harness-workspaces__session--archived flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] opacity-[0.85] dark:bg-white/[0.06]',
+    'flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] opacity-[0.85] dark:bg-white/[0.06]',
   sessionCheck:
-    'dcf-harness-workspaces__session-check size-4 accent-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:accent-primary-400 dark:focus-visible:outline-primary-400',
-  sessionTitle: 'dcf-harness-workspaces__session-title font-medium [overflow-wrap:anywhere]',
+    'size-4 accent-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:accent-primary-400 dark:focus-visible:outline-primary-400',
+  sessionTitle: 'font-medium [overflow-wrap:anywhere]',
   sessionMeta:
-    'dcf-harness-workspaces__session-meta text-[0.72rem] text-gray-500 dark:text-gray-400',
-  sessionActions: 'dcf-harness-workspaces__session-actions ms-auto inline-flex gap-1',
-  archived: 'dcf-harness-workspaces__archived flex flex-col gap-[0.35rem]',
+    'text-[0.72rem] text-gray-500 dark:text-gray-400',
+  sessionActions: 'ms-auto inline-flex gap-1',
+  archived: 'flex flex-col gap-[0.35rem]',
   archivedSummary:
-    'dcf-harness-workspaces__archived-summary cursor-pointer text-[0.82rem] text-gray-500 dark:text-gray-400',
-  filesHeader: 'dcf-harness-workspaces__files-header mb-2 flex flex-wrap items-center gap-2',
-  path: 'dcf-harness-workspaces__path break-all text-[0.72rem] text-gray-500 dark:text-gray-400',
-  entries: 'dcf-harness-workspaces__entries m-0 flex list-none flex-col gap-[2px] p-0',
+    'cursor-pointer text-[0.82rem] text-gray-500 dark:text-gray-400',
+  filesHeader: 'mb-2 flex flex-wrap items-center gap-2',
+  path: 'break-all text-[0.72rem] text-gray-500 dark:text-gray-400',
+  entries: 'm-0 flex list-none flex-col gap-[2px] p-0',
   entry:
-    'dcf-harness-workspaces__entry flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+    'flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
   entryDirectory:
-    'dcf-harness-workspaces__entry dcf-harness-workspaces__entry--directory flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
-  entryIcon: 'dcf-harness-workspaces__entry-icon flex-none',
+    'flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+  entryIcon: 'flex-none',
   workspaceItem:
-    'dcf-harness-workspaces__workspace flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+    'flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
   workspaceActive:
-    'dcf-harness-workspaces__workspace dcf-harness-workspaces__workspace--active flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border px-2 py-[0.35rem] text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 border-primary-500 bg-primary-50 text-primary-500 hover:bg-primary-50 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400',
-  workspaceTitle: 'dcf-harness-workspaces__workspace-title font-medium',
+    'flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border px-2 py-[0.35rem] text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 border-primary-500 bg-primary-50 text-primary-500 hover:bg-primary-50 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400',
+  workspaceTitle: 'font-medium',
   layout:
-    'dcf-harness-workspaces__layout grid min-h-0 flex-1 grid-cols-[minmax(180px,220px)_minmax(200px,260px)_minmax(0,1fr)] gap-3 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1',
+    'grid min-h-0 flex-1 grid-cols-[minmax(180px,220px)_minmax(200px,260px)_minmax(0,1fr)] gap-3 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1',
   listPane:
-    'dcf-harness-workspaces__list min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
+    'min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
   filesPane:
-    'dcf-harness-workspaces__files min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
+    'min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
   editor:
-    'dcf-harness-workspaces__editor flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-[0.625rem] border border-gray-200 bg-white p-2 max-[900px]:col-span-full dark:border-gray-700 dark:bg-white/[0.03]',
+    'flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-[0.625rem] border border-gray-200 bg-white p-2 max-[900px]:col-span-full dark:border-gray-700 dark:bg-white/[0.03]',
   editorSurface:
-    'dcf-harness-workspaces__editor-surface flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden',
+    'flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden',
   editorSurfaceEmpty:
-    'dcf-harness-workspaces__editor-surface dcf-harness-workspaces__editor-surface--empty flex min-h-0 flex-[1_1_auto] flex-col items-center justify-center overflow-hidden rounded-[0.625rem] border border-dashed border-gray-200 p-4 text-center dark:border-gray-700',
-  terminal: 'dcf-harness-workspaces__terminal max-h-[30%] min-h-[120px] flex-none overflow-auto',
+    'flex min-h-0 flex-[1_1_auto] flex-col items-center justify-center overflow-hidden rounded-[0.625rem] border border-dashed border-gray-200 p-4 text-center dark:border-gray-700',
+  terminal: 'max-h-[30%] min-h-[120px] flex-none overflow-auto',
   sessionStateTone: {
     running:
-      'dcf-harness-workspaces__session-state dcf-harness-workspaces__session-state--running rounded-full border border-success-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-success-700 capitalize dark:border-success-400 dark:text-success-400',
+      'rounded-full border border-success-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-success-700 capitalize dark:border-success-400 dark:text-success-400',
     waiting:
-      'dcf-harness-workspaces__session-state dcf-harness-workspaces__session-state--waiting rounded-full border border-warning-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-warning-700 capitalize dark:border-warning-400 dark:text-warning-400',
+      'rounded-full border border-warning-500 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-warning-700 capitalize dark:border-warning-400 dark:text-warning-400',
     idle:
-      'dcf-harness-workspaces__session-state dcf-harness-workspaces__session-state--idle rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize dark:border-gray-700 dark:text-gray-400',
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize dark:border-gray-700 dark:text-gray-400',
     archived:
-      'dcf-harness-workspaces__session-state dcf-harness-workspaces__session-state--archived rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize opacity-70 dark:border-gray-700 dark:text-gray-400',
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[0.7rem] text-gray-500 capitalize opacity-70 dark:border-gray-700 dark:text-gray-400',
   },
 } as const satisfies IHarnessWorkspacesPageTheme;

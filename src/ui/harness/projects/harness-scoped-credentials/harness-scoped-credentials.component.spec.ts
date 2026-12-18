@@ -119,21 +119,37 @@ describe('HarnessScopedCredentialsComponent', () => {
     return byTestId(fixture, `credential-row-${key}`);
   }
 
+  function clickButton(fixture: ComponentFixture<HarnessScopedCredentialsComponent>, testId: string): void {
+    const host = byTestId(fixture, testId);
+    const button = host?.querySelector('button');
+    expect(button, `button inside ${testId}`).not.toBeNull();
+    button!.click();
+    fixture.detectChanges();
+  }
+
+  function inputByTestId(
+    fixture: ComponentFixture<HarnessScopedCredentialsComponent>,
+    testId: string
+  ): HTMLInputElement {
+    const host = byTestId(fixture, testId);
+    const input = host?.querySelector('input');
+    expect(input, `input inside ${testId}`).not.toBeNull();
+    return input as HTMLInputElement;
+  }
+
   function setInput(fixture: ComponentFixture<HarnessScopedCredentialsComponent>, testId: string, value: string): void {
-    const input = byTestId<HTMLInputElement>(fixture, testId);
-    input!.value = value;
-    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    const input = inputByTestId(fixture, testId);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   }
 
   function openAdd(fixture: ComponentFixture<HarnessScopedCredentialsComponent>): void {
-    byTestId<HTMLButtonElement>(fixture, 'credential-add')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'credential-add');
   }
 
   function save(fixture: ComponentFixture<HarnessScopedCredentialsComponent>): void {
-    byTestId<HTMLButtonElement>(fixture, 'credential-save')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'credential-save');
   }
 
   function formError(fixture: ComponentFixture<HarnessScopedCredentialsComponent>): string {
@@ -214,23 +230,14 @@ describe('HarnessScopedCredentialsComponent', () => {
     respondWithScopes({});
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-add')?.click();
+    clickButton(fixture, 'credential-add');
     fixture.detectChanges();
 
-    (byTestId<HTMLInputElement>(fixture, 'credential-key-input') as HTMLInputElement).value = 'NEW_KEY';
-    byTestId<HTMLInputElement>(fixture, 'credential-key-input')?.dispatchEvent(new Event('input', { bubbles: true }));
-    (byTestId<HTMLInputElement>(fixture, 'credential-secretref-input') as HTMLInputElement).value =
-      'secretRef:NEW_VALUE';
-    byTestId<HTMLInputElement>(fixture, 'credential-secretref-input')?.dispatchEvent(
-      new Event('input', { bubbles: true })
-    );
-    (byTestId<HTMLInputElement>(fixture, 'credential-provider-input') as HTMLInputElement).value = 'custom';
-    byTestId<HTMLInputElement>(fixture, 'credential-provider-input')?.dispatchEvent(
-      new Event('input', { bubbles: true })
-    );
-    fixture.detectChanges();
+    setInput(fixture, 'credential-key-input', 'NEW_KEY');
+    setInput(fixture, 'credential-secretref-input', 'secretRef:NEW_VALUE');
+    setInput(fixture, 'credential-provider-input', 'custom');
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-save')?.click();
+    clickButton(fixture, 'credential-save');
     fixture.detectChanges();
 
     expect(api.createCredential).toHaveBeenCalledWith(
@@ -250,24 +257,17 @@ describe('HarnessScopedCredentialsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-override-JIRA_TOKEN')?.click();
+    clickButton(fixture, 'credential-override-JIRA_TOKEN');
     fixture.detectChanges();
 
-    const keyInput = byTestId<HTMLInputElement>(fixture, 'credential-key-input') as HTMLInputElement;
+    const keyInput = inputByTestId(fixture, 'credential-key-input');
     expect(keyInput.value).toBe('JIRA_TOKEN');
     expect(keyInput.readOnly).toBe(true);
-    expect((byTestId<HTMLInputElement>(fixture, 'credential-secretref-input') as HTMLInputElement).value).toBe(
-      'secretRef:WS_JIRA'
-    );
+    expect(inputByTestId(fixture, 'credential-secretref-input').value).toBe('secretRef:WS_JIRA');
 
-    (byTestId<HTMLInputElement>(fixture, 'credential-secretref-input') as HTMLInputElement).value =
-      'secretRef:PROJ_JIRA';
-    byTestId<HTMLInputElement>(fixture, 'credential-secretref-input')?.dispatchEvent(
-      new Event('input', { bubbles: true })
-    );
-    fixture.detectChanges();
+    setInput(fixture, 'credential-secretref-input', 'secretRef:PROJ_JIRA');
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-save')?.click();
+    clickButton(fixture, 'credential-save');
     fixture.detectChanges();
 
     expect(api.createCredential).toHaveBeenCalledWith(
@@ -282,7 +282,7 @@ describe('HarnessScopedCredentialsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-remove-GITHUB_TOKEN')?.click();
+    clickButton(fixture, 'credential-remove-GITHUB_TOKEN');
     fixture.detectChanges();
 
     const confirm = byTestId(fixture, 'credential-remove-confirm-GITHUB_TOKEN');
@@ -290,7 +290,7 @@ describe('HarnessScopedCredentialsComponent', () => {
     expect(confirm?.getAttribute('role')).toBe('alert');
     expect(api.deleteCredential).not.toHaveBeenCalled();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-remove-confirm-button-GITHUB_TOKEN')?.click();
+    clickButton(fixture, 'credential-remove-confirm-button-GITHUB_TOKEN');
     fixture.detectChanges();
 
     expect(api.deleteCredential).toHaveBeenCalledWith('cred-proj', 'org-1');
@@ -302,11 +302,11 @@ describe('HarnessScopedCredentialsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-remove-GITHUB_TOKEN')?.click();
+    clickButton(fixture, 'credential-remove-GITHUB_TOKEN');
     fixture.detectChanges();
     expect(byTestId(fixture, 'credential-remove-confirm-GITHUB_TOKEN')).not.toBeNull();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-remove-cancel-GITHUB_TOKEN')?.click();
+    clickButton(fixture, 'credential-remove-cancel-GITHUB_TOKEN');
     fixture.detectChanges();
 
     expect(api.deleteCredential).not.toHaveBeenCalled();
@@ -318,14 +318,11 @@ describe('HarnessScopedCredentialsComponent', () => {
     respondWithScopes({});
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-add')?.click();
+    clickButton(fixture, 'credential-add');
     fixture.detectChanges();
 
-    (byTestId<HTMLInputElement>(fixture, 'credential-secretref-input') as HTMLInputElement).value = 'plain-value';
-    byTestId<HTMLInputElement>(fixture, 'credential-secretref-input')?.dispatchEvent(
-      new Event('input', { bubbles: true })
-    );
-    byTestId<HTMLButtonElement>(fixture, 'credential-save')?.click();
+    setInput(fixture, 'credential-secretref-input', 'plain-value');
+    clickButton(fixture, 'credential-save');
     fixture.detectChanges();
 
     expect(normalizeText(byTestId(fixture, 'credential-form-error')?.textContent)).toBe(
@@ -333,9 +330,8 @@ describe('HarnessScopedCredentialsComponent', () => {
     );
     expect(api.createCredential).not.toHaveBeenCalled();
 
-    (byTestId<HTMLInputElement>(fixture, 'credential-key-input') as HTMLInputElement).value = 'KEY';
-    byTestId<HTMLInputElement>(fixture, 'credential-key-input')?.dispatchEvent(new Event('input', { bubbles: true }));
-    byTestId<HTMLButtonElement>(fixture, 'credential-save')?.click();
+    setInput(fixture, 'credential-key-input', 'KEY');
+    clickButton(fixture, 'credential-save');
     fixture.detectChanges();
 
     expect(normalizeText(byTestId(fixture, 'credential-form-error')?.textContent)).toBe(
@@ -573,9 +569,9 @@ describe('HarnessScopedCredentialsComponent', () => {
     save(fixture);
     expectSlotRendered(fixture, harnessScopedCredentialsTheme.error);
 
-    byTestId<HTMLButtonElement>(fixture, 'credential-cancel')?.click();
+    clickButton(fixture, 'credential-cancel');
     fixture.detectChanges();
-    byTestId<HTMLButtonElement>(fixture, 'credential-remove-GITHUB_TOKEN')?.click();
+    clickButton(fixture, 'credential-remove-GITHUB_TOKEN');
     fixture.detectChanges();
     expectSlotRendered(fixture, harnessScopedCredentialsTheme.confirm);
     expectSlotRendered(fixture, harnessScopedCredentialsTheme.confirmText);

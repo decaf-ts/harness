@@ -135,6 +135,21 @@ describe('HarnessProjectsPage', () => {
     return byTestId(fixture, 'project-dialog');
   }
 
+  function clickButton(fixture: ComponentFixture<HarnessProjectsPage>, testId: string): void {
+    const host = byTestId(fixture, testId);
+    const button = host?.querySelector('button');
+    expect(button, `button inside ${testId}`).not.toBeNull();
+    button!.click();
+    fixture.detectChanges();
+  }
+
+  function inputIn(fixture: ComponentFixture<HarnessProjectsPage>, testId: string, selector = 'input'): HTMLInputElement {
+    const host = byTestId(fixture, testId);
+    const control = host?.querySelector(selector);
+    expect(control, `${selector} inside ${testId}`).not.toBeNull();
+    return control as HTMLInputElement;
+  }
+
   function newButtons(fixture: ComponentFixture<HarnessProjectsPage>): HTMLButtonElement[] {
     return Array.from(harnessRoot(fixture).querySelectorAll('button')).filter(
       (button) => normalizeText(button.textContent) === 'harness.projects.new'
@@ -265,8 +280,12 @@ describe('HarnessProjectsPage', () => {
     expect(normalizeText(alphaEdit[0].textContent)).toBe('harness.common.edit');
 
     // The selected project is exposed through aria-current on the nav row and the card hit area.
-    expect(byTestId(fixture, 'project-nav-p1')?.getAttribute('aria-current')).toBe('true');
-    expect(byTestId(fixture, 'project-nav-p2')?.getAttribute('aria-current')).toBeNull();
+    expect(
+      byTestId(fixture, 'project-nav-p1')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBe('true');
+    expect(
+      byTestId(fixture, 'project-nav-p2')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBeNull();
     expect(alpha.querySelector('button[aria-current="true"]')).not.toBeNull();
 
     const beta = items[1];
@@ -331,14 +350,16 @@ describe('HarnessProjectsPage', () => {
     expect(open).not.toBeNull();
     expect(open?.getAttribute('role')).toBe('dialog');
     expect(open?.getAttribute('aria-modal')).toBe('true');
-    expect(open?.getAttribute('aria-labelledby')).toBe('dcf-project-dialog-title');
+    expect(open?.getAttribute('aria-labelledby')).toBe(fixture.componentInstance.dialogTitleId());
+    expect(open?.querySelector('h2')?.id).toBe(fixture.componentInstance.dialogTitleId());
     expect(normalizeText(open?.querySelector('h2')?.textContent)).toBe('harness.projects.createTitle');
     expect(form(fixture)?.getAttribute('aria-label')).toBe('harness.projects.createTitle');
 
-    const description = root.querySelector('#dcf-project-description') as HTMLTextAreaElement;
+    const description = inputIn(fixture, 'project-form-description', 'textarea');
     expect(description).not.toBeNull();
-    expect(description.closest('label')).not.toBeNull();
-    expectClasses(description.closest('label'), harnessProjectsPageTheme.formWide);
+    const descriptionHost = byTestId(fixture, 'project-form-description');
+    expectClasses(descriptionHost?.parentElement ?? null, harnessProjectsPageTheme.formWide);
+    expect(root.querySelector(`label[for="${description.id}"]`)).not.toBeNull();
     expect(harnessProjectsPageTheme.fieldTextarea.split(/\s+/)).toContain('min-h-24');
     expectClasses(description, harnessProjectsPageTheme.fieldTextarea);
 
@@ -371,11 +392,19 @@ describe('HarnessProjectsPage', () => {
     expect(open?.getAttribute('role')).toBe('dialog');
     expect(form(fixture)?.getAttribute('aria-label')).toBe('harness.projects.editTitle');
     expect(fixture.componentInstance.editingId()).toBe('p1');
-    expect((root.querySelector('#dcf-project-name') as HTMLInputElement).value).toBe('Alpha');
-    expect((root.querySelector('#dcf-project-key') as HTMLInputElement).value).toBe('ALP');
-    expect((root.querySelector('#dcf-project-description') as HTMLTextAreaElement).value).toBe('First project');
-    expect((root.querySelector('#dcf-project-workspace') as HTMLSelectElement).value).toBe('ws-1');
-    expect((root.querySelector('#dcf-project-visibility') as HTMLSelectElement).value).toBe('private');
+    expect(inputIn(fixture, 'project-form-name').value).toBe('Alpha');
+    expect(inputIn(fixture, 'project-form-key').value).toBe('ALP');
+    expect(inputIn(fixture, 'project-form-description', 'textarea').value).toBe('First project');
+    expect(
+      normalizeText(
+        byTestId(fixture, 'project-workspace-picker-select')?.querySelector('[role="combobox"]')?.textContent
+      )
+    ).toBe('ws-1');
+    expect(
+      normalizeText(
+        byTestId(fixture, 'project-form-visibility')?.querySelector('[role="combobox"]')?.textContent
+      )
+    ).toBe('harness.projects.visibility.private');
 
     press(open as HTMLElement, 'Escape');
     fixture.detectChanges();
@@ -458,14 +487,28 @@ describe('HarnessProjectsPage', () => {
     expect(newButtons(fixture)[0]?.disabled).toBe(true);
   });
 
-  function workspaceSelect(fixture: ComponentFixture<HarnessProjectsPage>): HTMLSelectElement {
-    return harnessRoot(fixture).querySelector('#dcf-project-workspace') as HTMLSelectElement;
+  function workspaceSelect(fixture: ComponentFixture<HarnessProjectsPage>): HTMLElement {
+    const host = byTestId(fixture, 'project-workspace-picker-select');
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, 'workspace picker combobox').not.toBeNull();
+    return control as HTMLElement;
   }
 
+  const WORKSPACE_LABELS: Record<string, string> = {
+    '': 'harness.projects.workspace.none',
+    'ws-1': 'Main workspace — /main',
+    'ws-2': 'Scratch workspace — /scratch',
+  };
+
   function selectWorkspace(fixture: ComponentFixture<HarnessProjectsPage>, workspaceId: string): void {
-    const select = workspaceSelect(fixture);
-    select.value = workspaceId;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    workspaceSelect(fixture).click();
+    fixture.detectChanges();
+    const label = WORKSPACE_LABELS[workspaceId] ?? workspaceId;
+    const option = Array.from(
+      byTestId(fixture, 'project-workspace-picker-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).find((candidate) => normalizeText(candidate.textContent) === label);
+    expect(option, `workspace option ${label}`).toBeTruthy();
+    option!.click();
     fixture.detectChanges();
   }
 
@@ -485,7 +528,7 @@ describe('HarnessProjectsPage', () => {
     fixture.componentInstance.form.patchValue({ name: 'Gamma', key: 'GAM' });
     fixture.detectChanges();
 
-    expect(workspaceSelect(fixture).value).toBe('');
+    expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('harness.projects.workspace.none');
     selectWorkspace(fixture, 'ws-1');
     submitForm(fixture);
 
@@ -547,8 +590,7 @@ describe('HarnessProjectsPage', () => {
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
     expect(byTestId(fixture, 'project-workspace-confirm')).not.toBeNull();
 
-    (byTestId(fixture, 'project-workspace-confirm-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    clickButton(fixture, 'project-workspace-confirm-button');
 
     expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-2', true);
     expect(fixture.componentInstance.pendingReassign()).toBeNull();
@@ -576,8 +618,7 @@ describe('HarnessProjectsPage', () => {
     });
     expect(api.clearProjectWorkspace).not.toHaveBeenCalled();
 
-    (byTestId(fixture, 'project-workspace-confirm-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    clickButton(fixture, 'project-workspace-confirm-button');
 
     expect(api.clearProjectWorkspace).toHaveBeenCalledWith('p1');
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
@@ -596,8 +637,7 @@ describe('HarnessProjectsPage', () => {
     selectWorkspace(fixture, 'ws-2');
     submitForm(fixture);
 
-    (byTestId(fixture, 'project-workspace-confirm-cancel') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    clickButton(fixture, 'project-workspace-confirm-cancel');
 
     expect(fixture.componentInstance.pendingReassign()).toBeNull();
     expect(api.updateProject).not.toHaveBeenCalled();
@@ -706,8 +746,7 @@ describe('HarnessProjectsPage', () => {
     // The default selection has no agents: the muted hint renders; selecting Beta
     // swaps it for the member rows.
     expectSlotRendered(fixture, theme.muted);
-    (byTestId(fixture, 'project-nav-p2') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    clickButton(fixture, 'project-nav-p2');
     for (const slot of [theme.member, theme.avatar, theme.memberName, theme.memberRole]) {
       expectSlotRendered(fixture, slot);
     }
@@ -715,8 +754,7 @@ describe('HarnessProjectsPage', () => {
       expectSlotRendered(fixture, slot);
     }
 
-    (byTestId(fixture, 'projects-new') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    clickButton(fixture, 'projects-new');
     for (const slot of [
       theme.buttonGhost,
       theme.overlay,

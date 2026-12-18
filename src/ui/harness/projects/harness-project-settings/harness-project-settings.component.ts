@@ -23,6 +23,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
+  DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -58,9 +63,10 @@ import { harnessProjectSettingsTheme } from './theme';
  * `settings-edit-panel`, `settings-error`, `settings-empty`, `settings-saved`,
  * `settings-facts`, `settings-fact-<key>`, `settings-workspace-confirm`,
  * `settings-workspace-confirm-button`, `settings-workspace-confirm-cancel`,
- * `settings-save`) are the verification contract; the project-authored ids carry
- * the `dcf-` prefix (`dcf-settings-project`, `dcf-settings-edit-panel`,
- * `dcf-settings-description`, `dcf-settings-branch`, `dcf-settings-visibility`).
+ * `settings-save`, `settings-description-input`, `settings-branch-input`,
+ * `settings-visibility-select`) are the verification contract; every control id
+ * derives from the component `uid` (`<uid>-project`, `<uid>-edit-panel`,
+ * `<uid>-description`, `<uid>-branch`, `<uid>-visibility`, `<uid>-workspace`).
  * @class HarnessProjectSettings
  * @category Harness UI
  */
@@ -70,6 +76,11 @@ import { harnessProjectSettingsTheme } from './theme';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTextAreaComponent,
     DcfTranslatePipe,
     ReactiveFormsModule,
     HarnessWorkspacePickerComponent,
@@ -88,7 +99,7 @@ export class HarnessProjectSettings implements IDecafComponent {
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
-  private readonly descriptionInput = viewChild<ElementRef<HTMLTextAreaElement>>('settingsDescription');
+  private readonly descriptionInput = viewChild<ElementRef<HTMLElement>>('settingsDescription');
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -131,6 +142,34 @@ export class HarnessProjectSettings implements IDecafComponent {
 
   /** Description textarea classes: the control slot plus its height slot. */
   readonly textareaClass = computed(() => `${this.theme.fieldControl} ${this.theme.fieldTextarea}`);
+
+  /** Uid-derived id of the project select combobox. */
+  readonly projectSelectId = computed(() => `${this.uid()}-project`);
+  /** Uid-derived id of the collapsible edit panel form. */
+  readonly editPanelId = computed(() => `${this.uid()}-edit-panel`);
+  /** Uid-derived id of the description textarea. */
+  readonly descriptionInputId = computed(() => `${this.uid()}-description`);
+  /** Uid-derived id of the default-branch input. */
+  readonly branchInputId = computed(() => `${this.uid()}-branch`);
+  /** Uid-derived id of the visibility select combobox. */
+  readonly visibilitySelectId = computed(() => `${this.uid()}-visibility`);
+  /** Uid-derived id of the workspace picker control. */
+  readonly workspaceControlId = computed(() => `${this.uid()}-workspace`);
+
+  /** Options of the project select: `name (key)` per project. */
+  readonly projectOptions = computed<{ value: string; text: string }[]>(() =>
+    this.projects().map((project) => ({
+      value: project.id,
+      text: `${project.name} (${project.key})`,
+    }))
+  );
+
+  /** Options of the visibility select (translated keys). */
+  readonly visibilityOptions = [
+    { value: 'private', text: 'harness.projects.visibility.private' },
+    { value: 'team', text: 'harness.projects.visibility.team' },
+    { value: 'public', text: 'harness.projects.visibility.public' },
+  ];
 
   constructor() {
     effect(() => {
@@ -223,7 +262,7 @@ export class HarnessProjectSettings implements IDecafComponent {
     if (target instanceof HTMLElement) this.lastTrigger = target;
     this.saved.set(false);
     this.editing.set(true);
-    setTimeout(() => this.descriptionInput()?.nativeElement?.focus(), 0);
+    setTimeout(() => this.focusDescription(), 0);
   }
 
   /**
@@ -330,6 +369,13 @@ export class HarnessProjectSettings implements IDecafComponent {
           this.error.set(harnessErrorMessage(error));
         },
       });
+  }
+
+  /** Focus the inner textarea rendered by the library text-area host. */
+  private focusDescription(): void {
+    const host = this.descriptionInput()?.nativeElement;
+    const control = host?.querySelector<HTMLElement>('textarea');
+    (control ?? host)?.focus();
   }
 
   private setWorkspaceLocked(locked: boolean): void {

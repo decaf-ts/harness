@@ -30,11 +30,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
+  DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { of, switchMap } from 'rxjs';
@@ -76,7 +82,18 @@ import { harnessProjectsPageTheme } from './theme';
   selector: 'ngx-decaf-harness-projects-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfTranslatePipe, ReactiveFormsModule, HarnessWorkspacePickerComponent],
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+    ReactiveFormsModule,
+    HarnessWorkspacePickerComponent,
+  ],
   templateUrl: './harness-projects-page.component.html',
   styleUrl: './harness-projects-page.component.scss',
 })
@@ -89,7 +106,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
-  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('projectNameInput');
+  private readonly nameInput = viewChild<ElementRef<HTMLElement>>('projectNameInput');
   private readonly dialogRef = viewChild<ElementRef<HTMLElement>>('dialog');
 
   private lastTrigger: HTMLElement | null = null;
@@ -175,6 +192,39 @@ export class HarnessProjectsPage implements IDecafComponent {
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
+  /** Uid-derived id of the sidebar search input. */
+  readonly searchInputId = computed(() => `${this.uid()}-search`);
+  /** Uid-derived id of the dialog title heading. */
+  readonly dialogTitleId = computed(() => `${this.uid()}-dialog-title`);
+  /** Uid-derived id of the project name input. */
+  readonly nameInputId = computed(() => `${this.uid()}-name`);
+  /** Uid-derived id of the project key input. */
+  readonly keyInputId = computed(() => `${this.uid()}-key`);
+  /** Uid-derived id of the project description textarea. */
+  readonly descriptionInputId = computed(() => `${this.uid()}-description`);
+  /** Uid-derived id of the default-branch input. */
+  readonly branchInputId = computed(() => `${this.uid()}-branch`);
+  /** Uid-derived id of the visibility select combobox. */
+  readonly visibilitySelectId = computed(() => `${this.uid()}-visibility`);
+  /** Uid-derived id of the workspace picker control. */
+  readonly workspaceControlId = computed(() => `${this.uid()}-workspace`);
+
+  /** Options of the visibility select (translated keys). */
+  readonly visibilityOptions = [
+    { value: 'private', text: 'harness.projects.visibility.private' },
+    { value: 'team', text: 'harness.projects.visibility.team' },
+    { value: 'public', text: 'harness.projects.visibility.public' },
+  ];
+
+  /**
+   * @description Uid-derived id of the card name element used as the card hit area's label.
+   * @param {ProjectView} project - the project whose card name element is labelled.
+   * @returns {string} the DOM id of the card name span.
+   */
+  cardNameId(project: ProjectView): string {
+    return `${this.uid()}-card-name-${project.id}`;
+  }
+
   /** Counts tasks in one status per project id. */
   private countByProject(status: TaskView['status']): Map<string, number> {
     const counts = new Map<string, number>();
@@ -185,8 +235,13 @@ export class HarnessProjectsPage implements IDecafComponent {
     return counts;
   }
 
-  onSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
+  /**
+   * @description Update the sidebar search term from the library search input.
+   * @param {string} value - Current search input value.
+   * @returns {void}
+   */
+  onSearchValue(value: string): void {
+    this.search.set(value ?? '');
   }
 
   selectProject(project: ProjectView): void {
@@ -576,6 +631,10 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   private focusName(): void {
-    setTimeout(() => this.nameInput()?.nativeElement?.focus(), 0);
+    setTimeout(() => {
+      const host = this.nameInput()?.nativeElement;
+      const control = host?.querySelector<HTMLElement>('input');
+      (control ?? host)?.focus();
+    }, 0);
   }
 }

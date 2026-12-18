@@ -11,8 +11,8 @@
 /**
  * @description Tailwind class slots rendered by the harness workspace sessions list.
  * @summary Colours come from the palette (`gray-*`, `white`, `primary-*`, `warning-*`,
- * `success-*`); muted text uses `text-gray-500 dark:text-gray-400`. Hook classes use the
- * `dcfh-` prefix on the root only; tests select through roles and `data-testid`s.
+ * `success-*`); muted text uses `text-gray-500 dark:text-gray-400`. The root carries only the
+ * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
  * @property {string} header - Project header row base (34 px, padding, gap, radius).
  * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
@@ -63,7 +63,7 @@
  * @property {string} searchResultTitle - Result title (14/20 px ellipsis).
  * @property {string} searchResultMeta - Result workspace meta (indented 20 px).
  * @property {string} searchEmpty - No-match message.
- * @property {string} searchStatus - Search status line (has-more notice).
+ * @property {string} searchStatus - Search status line (overflow notice).
  * @property {string} state - Loading/status block.
  * @property {string} emptyState - Library empty-state host reset.
  * @interface IHarnessWorkspaceSessionsListTheme
@@ -134,7 +134,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
  * @memberOf module:harness-ui/workspaces/harness-workspace-sessions-list/theme
  */
 export const harnessWorkspaceSessionsListTheme = {
-  root: 'dcfh-sessions-list flex min-h-0 w-full flex-col text-gray-900 dark:text-white',
+  root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-gray-900 dark:text-white',
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-gray-900 select-none dark:text-white',
   headerFixed: 'cursor-default',
   folder: 'flex size-4 shrink-0 items-center justify-center text-gray-600 dark:text-gray-300',

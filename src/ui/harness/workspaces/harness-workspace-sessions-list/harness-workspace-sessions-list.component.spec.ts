@@ -171,11 +171,17 @@ function clickTestId(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, te
   fixture.detectChanges();
 }
 
+function searchInput(fixture: ComponentFixture<HarnessWorkspaceSessionsList>): HTMLInputElement {
+  const host = byTestId(fixture, 'sessions-list-search-input');
+  const input = host?.querySelector('input') ?? null;
+  expect(input, 'inner search input').not.toBeNull();
+  return input as HTMLInputElement;
+}
+
 function typeSearch(fixture: ComponentFixture<HarnessWorkspaceSessionsList>, value: string): void {
-  const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input');
-  expect(input).not.toBeNull();
-  input!.value = value;
-  input!.dispatchEvent(new Event('input'));
+  const input = searchInput(fixture);
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
   fixture.detectChanges();
 }
 
@@ -226,7 +232,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       );
 
       const rows = rowsOf(fixture, 'sessions-list-sessions');
-      expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+      expect(rows.map((row) => row.closest('ngx-decaf-button')?.getAttribute('data-testid'))).toEqual([
         'sessions-list-session-s1',
         'sessions-list-session-s2',
         'sessions-list-session-s3',
@@ -300,12 +306,12 @@ describe('HarnessWorkspaceSessionsList', () => {
 
     it('highlights the active row and emits sessionSelected on click', () => {
       const fixture = mount({ workspaceId: 'ws-1', activeSessionId: 's2' });
-      const selected = byTestId(fixture, 'sessions-list-session-s2');
-      const other = byTestId(fixture, 'sessions-list-session-s1');
-      expect(selected?.getAttribute('aria-current')).toBe('true');
-      expect(other?.getAttribute('aria-current')).toBeNull();
+      const selected = clickable(fixture, 'sessions-list-session-s2');
+      const other = clickable(fixture, 'sessions-list-session-s1');
+      expect(selected.getAttribute('aria-current')).toBe('true');
+      expect(other.getAttribute('aria-current')).toBeNull();
       for (const token of harnessWorkspaceSessionsListTheme.sessionRowSelected.split(/\s+/).filter(Boolean)) {
-        expect(selected?.classList.contains(token)).toBe(true);
+        expect(selected.classList.contains(token)).toBe(true);
       }
 
       const selectedEvents: { sessionId: string; workspaceId?: string }[] = [];
@@ -385,14 +391,14 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(byTestId(fixture, 'sessions-list-search-input')).toBeNull();
       clickTestId(fixture, 'sessions-list-search');
       expect(clickable(fixture, 'sessions-list-search').getAttribute('aria-expanded')).toBe('true');
-      const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input');
-      expect(input?.getAttribute('aria-label')).toBe('harness.sessionsList.search.sessions.aria');
-      expect(input?.getAttribute('placeholder')).toBe('harness.sessionsList.search.placeholder');
+      const input = searchInput(fixture);
+      expect(input.getAttribute('aria-label')).toBe('harness.sessionsList.search.sessions.aria');
+      expect(input.getAttribute('placeholder')).toBe('harness.sessionsList.search.placeholder');
 
       typeSearch(fixture, 'deploy');
       expect(byTestId(fixture, 'sessions-list-sessions')).toBeNull();
       const results = rowsOf(fixture, 'sessions-list-search-results');
-      expect(results.map((row) => row.getAttribute('data-testid'))).toEqual([
+      expect(results.map((row) => row.closest('ngx-decaf-button')?.getAttribute('data-testid'))).toEqual([
         'sessions-list-search-result-s1',
         'sessions-list-search-result-s2',
       ]);
@@ -407,10 +413,10 @@ describe('HarnessWorkspaceSessionsList', () => {
       clickTestId(fixture, 'sessions-list-search-clear');
       expect(byTestId(fixture, 'sessions-list-search-results')).toBeNull();
       expect(byTestId(fixture, 'sessions-list-sessions')).not.toBeNull();
-      expect(byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input')?.value).toBe('');
+      expect(searchInput(fixture).value).toBe('');
     });
 
-    it('shows the no-match state and caps results with the has-more line', () => {
+    it('shows the no-match state and caps results with the overflow line', () => {
       const fixture = mount({ workspaceId: 'ws-1', searchResultLimit: 1 });
       clickTestId(fixture, 'sessions-list-search');
 
@@ -431,8 +437,8 @@ describe('HarnessWorkspaceSessionsList', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
       clickTestId(fixture, 'sessions-list-search');
       typeSearch(fixture, 'deploy');
-      const input = byTestId<HTMLInputElement>(fixture, 'sessions-list-search-input')!;
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      const input = searchInput(fixture);
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'sessions-list-search-input')).toBeNull();
@@ -497,18 +503,22 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(byTestId(fixture, 'sessions-list-pinned-toggle')).toBeNull();
       expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-ws-1')?.textContent)).toBe('Angular');
       expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-ws-2')?.textContent)).toBe('Other');
-      expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-__ungrouped__')?.textContent)).toBe(
+      expect(normalizeText(byTestId(fixture, 'sessions-list-group-title-ungrouped')?.textContent)).toBe(
         'harness.sessionsList.group.ungrouped'
       );
 
-      expect(rowsOf(fixture, 'sessions-list-group-rows-ws-1').map((row) => row.getAttribute('data-testid'))).toEqual([
+      expect(
+        rowsOf(fixture, 'sessions-list-group-rows-ws-1').map((row) =>
+          row.closest('ngx-decaf-button')?.getAttribute('data-testid')
+        )
+      ).toEqual([
         'sessions-list-session-s1',
         'sessions-list-session-s2',
         'sessions-list-session-s3',
       ]);
       expect(rowsOf(fixture, 'sessions-list-group-rows-ws-2')).toHaveLength(1);
-      expect(rowsOf(fixture, 'sessions-list-group-rows-__ungrouped__')).toHaveLength(1);
-      expect(byTestId(fixture, 'sessions-list-group-toggle-__ungrouped__')).not.toBeNull();
+      expect(rowsOf(fixture, 'sessions-list-group-rows-ungrouped')).toHaveLength(1);
+      expect(byTestId(fixture, 'sessions-list-group-toggle-ungrouped')).not.toBeNull();
     });
 
     it('folds a group header and emits workspaceSelected', () => {
@@ -522,7 +532,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(byTestId(fixture, 'sessions-list-group-rows-ws-1')).toBeNull();
       expect(selected).toEqual([{ workspaceId: 'ws-1' }]);
 
-      clickTestId(fixture, 'sessions-list-group-toggle-__ungrouped__');
+      clickTestId(fixture, 'sessions-list-group-toggle-ungrouped');
       expect(selected).toEqual([{ workspaceId: 'ws-1' }]);
     });
 
@@ -534,7 +544,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       clickable(fixture, 'sessions-list-new-ws-2').click();
       fixture.detectChanges();
       expect(created).toEqual([{ workspaceId: 'ws-2' }]);
-      expect(byTestId(fixture, 'sessions-list-new-__ungrouped__')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-new-ungrouped')).toBeNull();
     });
 
     it('emits workspaceSelected from the first group 4th switch button', () => {
@@ -566,7 +576,9 @@ describe('HarnessWorkspaceSessionsList', () => {
       clickTestId(search, 'sessions-list-search');
       typeSearch(search, 'other');
       const results = rowsOf(search, 'sessions-list-search-results');
-      expect(results.map((row) => row.getAttribute('data-testid'))).toEqual(['sessions-list-search-result-s4']);
+      expect(
+        results.map((row) => row.closest('ngx-decaf-button')?.getAttribute('data-testid'))
+      ).toEqual(['sessions-list-search-result-s4']);
     });
   });
 

@@ -21,11 +21,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { TerminalSurfaceComponent, type TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
@@ -86,7 +92,13 @@ import { harnessWorkspacesPageTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
     DcfTranslatePipe,
+    HarnessInnerAriaDirective,
     TerminalSurfaceComponent,
     HarnessScopedCredentialsComponent,
     HarnessScopedIntegrationsComponent,
@@ -239,6 +251,35 @@ export class HarnessWorkspacesPage implements IDecafComponent {
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Uid-derived id of the new-workspace dialog title. */
+  readonly dialogTitleId = computed(() => `${this.uid()}-new-workspace-title`);
+  /** Uid-derived id of the new-workspace path input. */
+  readonly pathInputId = computed(() => `${this.uid()}-new-workspace-path`);
+  /** Uid-derived id of the new-workspace title input. */
+  readonly titleInputId = computed(() => `${this.uid()}-new-workspace-title-input`);
+  /** Uid-derived id of the new-workspace project select combobox. */
+  readonly projectSelectId = computed(() => `${this.uid()}-new-workspace-project`);
+  /** Uid-derived id of the browser new-folder input. */
+  readonly folderNameInputId = computed(() => `${this.uid()}-new-workspace-folder-name`);
+
+  /** Select options of the project picker: the "no project" entry plus the loaded catalog. */
+  readonly projectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: this.translate.instant('harness.workspaces.field.noProject') },
+    ...this.projectsCatalog().map((project) => ({
+      value: project.id,
+      text: `${project.name} (${project.key})`,
+    })),
+  ]);
+
+  /**
+   * @description Uid-derived id of a session row checkbox.
+   * @param {WorkspaceSessionRow} row - the session row whose checkbox id is derived.
+   * @returns {string} the DOM id of the checkbox input.
+   */
+  sessionCheckId(row: WorkspaceSessionRow): string {
+    return `${this.uid()}-session-check-${row.sessionId}`;
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => this.revokeFileImage());

@@ -13,112 +13,133 @@
         {{ 'harness.intBindings.subtitle' | translate }}
       </p>
     </div>
-    <button
+    <ngx-decaf-button
       type="button"
-      [class]="theme.button"
+      [unstyled]="true"
+      [className]="theme.button"
       data-testid="integration-binding-add"
       [disabled]="loading() || !scopeId()"
-      (click)="startAdd()"
+      (clickEvent)="startAdd()"
     >
       {{ 'harness.intBindings.add' | translate }}
-    </button>
+    </ngx-decaf-button>
   </header>
 
   @if (error()) {
-    <div [class]="theme.error" role="alert">
+    <div [class]="theme.error" role="alert" aria-live="assertive">
       <p>{{ error() }}</p>
-      <button type="button" [class]="theme.link" (click)="load()">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.link"
+        (clickEvent)="load()"
+      >
         {{ 'harness.common.retry' | translate }}
-      </button>
+      </ngx-decaf-button>
     </div>
   }
 
   @if (adding()) {
     <form [class]="theme.form" data-testid="integration-binding-form" (submit)="save($event)">
-      <label [class]="theme.field">
-        <span>{{ 'harness.intBindings.field.provider' | translate }}</span>
-        <input
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="providerInputId()"
+          [label]="'harness.intBindings.field.provider' | translate"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
-          [class]="theme.input + ' ' + theme.mono"
+          [for]="providerInputId()"
+          [name]="providerInputId()"
+          [className]="theme.input + ' ' + theme.mono"
           data-testid="integration-binding-provider"
-          [attr.list]="providerListId()"
           [value]="draft().provider"
-          [attr.maxlength]="maxProviderLength"
-          (input)="patchDraft('provider', $event)"
-        />
+          [maxlength]="maxProviderLength"
+          [harnessInnerAria]="{ list: providerListId() }"
+          (inputEvent)="patchDraft('provider', (($event.value ?? '').toString()))"
+        ></ngx-decaf-input>
         <datalist [id]="providerListId()">
           @for (provider of providerHints; track provider) {
             <option [value]="provider"></option>
           }
         </datalist>
-      </label>
-      <label [class]="theme.field">
-        <span>{{ 'harness.intBindings.field.credential' | translate }}</span>
-        <select
-          [class]="theme.input"
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="credentialSelectId()"
+          [label]="'harness.intBindings.field.credential' | translate"
+        ></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="credentialSelectId()"
+          [name]="credentialSelectId()"
+          [className]="theme.input"
           data-testid="integration-binding-credential"
+          [options]="credentialSelectOptions()"
           [value]="draft().credentialBindingId"
-          (change)="patchDraft('credentialBindingId', $event)"
-        >
-          <option value="" [selected]="draft().credentialBindingId === ''">
-            {{ 'harness.intBindings.noCredential' | translate }}
-          </option>
-          @for (option of credentialOptions(); track option.binding.id) {
-            <option [value]="option.binding.id" [selected]="option.binding.id === draft().credentialBindingId">
-              {{ option.binding.key }} — {{ 'harness.credentials.level.' + option.scopeType | translate }}
-            </option>
-          }
-        </select>
-      </label>
-      <label [class]="theme.field">
-        <span>{{ 'harness.intBindings.field.description' | translate }}</span>
-        <input
+          [translatable]="false"
+          (changeEvent)="patchDraft('credentialBindingId', (($event.value ?? '').toString()))"
+        ></ngx-decaf-select>
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="descriptionInputId()"
+          [label]="'harness.intBindings.field.description' | translate"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
-          [class]="theme.input"
+          [for]="descriptionInputId()"
+          [name]="descriptionInputId()"
+          [className]="theme.input"
           data-testid="integration-binding-description"
           [value]="draft().description"
-          maxlength="240"
-          (input)="patchDraft('description', $event)"
-        />
-      </label>
-      <label [class]="theme.toggle">
-        <input
-          type="checkbox"
-          class="accent-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400"
-          data-testid="integration-binding-enabled"
+          [maxlength]="240"
+          (inputEvent)="patchDraft('description', (($event.value ?? '').toString()))"
+        ></ngx-decaf-input>
+      </div>
+      <div [class]="theme.toggle">
+        <ngx-decaf-checkbox
+          [for]="enabledInputId()"
+          [name]="enabledInputId()"
+          [label]="'harness.intBindings.field.enabled' | translate"
           [checked]="draft().enabled"
-          (change)="patchEnabled($event)"
-        />
-        <span>{{ 'harness.intBindings.field.enabled' | translate }}</span>
-      </label>
+          data-testid="integration-binding-enabled"
+          (changeEvent)="patchEnabledValue($event.value === 'true')"
+        ></ngx-decaf-checkbox>
+      </div>
       @if (formError()) {
-        <p [class]="theme.error" role="alert" data-testid="integration-binding-error">
+        <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="integration-binding-error">
           {{ (formError() ?? '') | translate }}
         </p>
       }
       <div [class]="theme.formActions">
-        <button type="submit" [class]="theme.button" data-testid="integration-binding-save" [disabled]="saving()">
+        <ngx-decaf-button
+          type="submit"
+          [unstyled]="true"
+          [className]="theme.button"
+          data-testid="integration-binding-save"
+          [disabled]="saving()"
+        >
           {{ 'harness.common.save' | translate }}
-        </button>
-        <button
+        </ngx-decaf-button>
+        <ngx-decaf-button
           type="button"
-          [class]="theme.link"
+          [unstyled]="true"
+          [className]="theme.link"
           data-testid="integration-binding-cancel"
           [disabled]="saving()"
-          (click)="cancelAdd()"
+          (clickEvent)="cancelAdd()"
         >
           {{ 'harness.common.cancel' | translate }}
-        </button>
+        </ngx-decaf-button>
       </div>
     </form>
   }
 
   @if (loading()) {
-    <p [class]="theme.state" role="status">
+    <p [class]="theme.state" role="status" aria-live="polite">
       {{ 'harness.intBindings.loading' | translate }}
     </p>
   } @else if (!rows().length) {
-    <p [class]="theme.state" role="status" data-testid="integrations-bindings-empty">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="integrations-bindings-empty">
       {{ 'harness.intBindings.empty' | translate }}
     </p>
   } @else {
@@ -170,7 +191,7 @@
               @if (pendingRemoveProvider() === row.provider) {
                 <div
                   [class]="theme.confirm"
-                  role="alert"
+                  role="alert" aria-live="assertive"
                   aria-live="polite"
                   [attr.data-testid]="'integration-binding-remove-confirm-' + row.provider"
                 >
@@ -178,46 +199,50 @@
                     {{ 'harness.intBindings.removeConfirm' | translate: { provider: row.provider } }}
                   </p>
                   <div [class]="theme.formActions">
-                    <button
+                    <ngx-decaf-button
                       type="button"
-                      [class]="theme.link"
+                      [unstyled]="true"
+                      [className]="theme.link"
                       [attr.data-testid]="'integration-binding-remove-confirm-button-' + row.provider"
                       [disabled]="saving()"
-                      (click)="confirmRemove(row)"
+                      (clickEvent)="confirmRemove(row)"
                     >
                       {{ 'harness.common.confirm' | translate }}
-                    </button>
-                    <button
+                    </ngx-decaf-button>
+                    <ngx-decaf-button
                       type="button"
-                      [class]="theme.link"
+                      [unstyled]="true"
+                      [className]="theme.link"
                       [attr.data-testid]="'integration-binding-remove-cancel-' + row.provider"
                       [disabled]="saving()"
-                      (click)="cancelRemove()"
+                      (clickEvent)="cancelRemove()"
                     >
                       {{ 'harness.common.cancel' | translate }}
-                    </button>
+                    </ngx-decaf-button>
                   </div>
                 </div>
               } @else {
-                <button
+                <ngx-decaf-button
                   type="button"
-                  [class]="theme.link"
+                  [unstyled]="true"
+                  [className]="theme.link"
                   [attr.data-testid]="'integration-binding-remove-' + row.provider"
                   [disabled]="saving()"
-                  (click)="requestRemove(row)"
+                  (clickEvent)="requestRemove(row)"
                 >
                   {{ 'harness.intBindings.removeOverride' | translate }}
-                </button>
+                </ngx-decaf-button>
               }
             } @else if (row.effective) {
-              <button
+              <ngx-decaf-button
                 type="button"
-                [class]="theme.link"
+                [unstyled]="true"
+                [className]="theme.link"
                 [attr.data-testid]="'integration-binding-override-' + row.provider"
-                (click)="startOverride(row)"
+                (clickEvent)="startOverride(row)"
               >
                 {{ 'harness.intBindings.overrideHere' | translate }}
-              </button>
+              </ngx-decaf-button>
             }
           </div>
         </li>

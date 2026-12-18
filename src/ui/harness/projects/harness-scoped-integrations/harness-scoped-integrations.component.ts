@@ -23,11 +23,18 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from '@decaf-ts/for-angular';
+import { TranslateService } from '@ngx-translate/core';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { catchError, forkJoin, of } from 'rxjs';
 import { HarnessUiApi } from '../../api/harness-api.service';
@@ -103,7 +110,15 @@ function emptyDraft(): IntegrationDraft {
   selector: 'ngx-decaf-harness-scoped-integrations',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+  ],
   templateUrl: './harness-scoped-integrations.component.html',
   styleUrl: './harness-scoped-integrations.component.scss',
 })
@@ -114,6 +129,7 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly translate = inject(TranslateService);
 
   readonly providerHints = PROVIDER_HINTS;
 
@@ -145,13 +161,31 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   readonly rows = signal<IntegrationRow[]>([]);
   readonly credentialOptions = signal<CredentialOption[]>([]);
   readonly maxProviderLength = MAX_PROVIDER_LENGTH;
-  /** Stable id for the provider `<datalist>` keyed by the current scope. */
+  /** Stable id for the provider `<datalist>`, unique per instance and keyed by the current scope. */
   readonly providerListId = computed(
-    () => `harness-integration-provider-hints-${this.scopeKind()}-${this.scopeId() ?? 'none'}`
+    () => `harness-integration-provider-hints-${this.uid()}-${this.scopeKind()}-${this.scopeId() ?? 'none'}`
   );
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Uid-derived id of the provider input. */
+  readonly providerInputId = computed(() => `${this.uid()}-provider`);
+  /** Uid-derived id of the credential select combobox. */
+  readonly credentialSelectId = computed(() => `${this.uid()}-credential`);
+  /** Uid-derived id of the description input. */
+  readonly descriptionInputId = computed(() => `${this.uid()}-description`);
+  /** Uid-derived id of the enabled checkbox. */
+  readonly enabledInputId = computed(() => `${this.uid()}-enabled`);
+
+  /** Select options of the credential binding picker: none plus each loaded credential binding. */
+  readonly credentialSelectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: this.translate.instant('harness.intBindings.noCredential') },
+    ...this.credentialOptions().map((option) => ({
+      value: option.binding.id,
+      text: `${option.binding.key} — ${this.translate.instant('harness.credentials.level.' + option.scopeType)}`,
+    })),
+  ]);
 
   constructor() {
     effect(() => {
@@ -314,24 +348,22 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   }
 
   /**
-   * @description Patch one field of the draft from an input event.
-   * @param {string} field - the draft field name to update.
-   * @param {Event} event - the input/change event carrying the new value.
+   * @description Patch one field of the draft from the library control value.
+   * @param {keyof IntegrationDraft} field - the draft field name to update.
+   * @param {string} value - the current input or select value.
    * @returns {void}
    */
-  patchDraft(field: keyof IntegrationDraft, event: Event): void {
-    const target = event.target as HTMLInputElement | HTMLSelectElement | null;
-    this.draft.update((current) => ({ ...current, [field]: target?.value ?? '' }));
+  patchDraft(field: keyof IntegrationDraft, value: string): void {
+    this.draft.update((current) => ({ ...current, [field]: value ?? '' }));
   }
 
   /**
-   * @description Patch the draft's enabled flag from a checkbox event.
-   * @param {Event} event - the change event carrying the checked state.
+   * @description Patch the draft's enabled flag from the library checkbox change.
+   * @param {boolean} checked - whether the checkbox is checked.
    * @returns {void}
    */
-  patchEnabled(event: Event): void {
-    const checked = Boolean((event.target as HTMLInputElement | null)?.checked);
-    this.draft.update((current) => ({ ...current, enabled: checked }));
+  patchEnabledValue(checked: boolean): void {
+    this.draft.update((current) => ({ ...current, enabled: Boolean(checked) }));
   }
 
   /**

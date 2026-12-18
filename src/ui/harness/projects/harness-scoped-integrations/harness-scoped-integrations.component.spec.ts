@@ -34,14 +34,6 @@ import {
 } from '../../testing/harness-ui-testing';
 import { harnessScopedIntegrationsTheme } from './theme';
 
-const ORG_CREDENTIAL = credentialBindingView({
-  id: 'cred-org',
-  key: 'OPENAI_API_KEY',
-  scopeType: 'organization',
-  scopeId: 'organization',
-  secretRef: 'secretRef:ORG_OPENAI',
-});
-
 const WORKSPACE_CREDENTIAL = credentialBindingView({
   id: 'cred-ws',
   key: 'JIRA_TOKEN',
@@ -160,25 +152,70 @@ describe('HarnessScopedIntegrationsComponent', () => {
     );
   }
 
+  function clickButton(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>, testId: string): void {
+    const host = byTestId(fixture, testId);
+    const button = host?.querySelector('button');
+    expect(button, `button inside ${testId}`).not.toBeNull();
+    button!.click();
+    fixture.detectChanges();
+  }
+
+  function inputByTestId(
+    fixture: ComponentFixture<HarnessScopedIntegrationsComponent>,
+    testId: string
+  ): HTMLInputElement {
+    const host = byTestId(fixture, testId);
+    const input = host?.querySelector('input');
+    expect(input, `input inside ${testId}`).not.toBeNull();
+    return input as HTMLInputElement;
+  }
+
+  function credentialCombobox(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>): HTMLElement {
+    const host = byTestId(fixture, 'integration-binding-credential');
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, 'credential select combobox').not.toBeNull();
+    return control as HTMLElement;
+  }
+
+  function credentialOptionTexts(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>): string[] {
+    credentialCombobox(fixture).click();
+    fixture.detectChanges();
+    const options = Array.from(
+      byTestId(fixture, 'integration-binding-credential')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).map((option) => normalizeText(option.textContent));
+    credentialCombobox(fixture).click();
+    fixture.detectChanges();
+    return options;
+  }
+
+  function chooseCredential(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>, text: string): void {
+    credentialCombobox(fixture).click();
+    fixture.detectChanges();
+    const option = Array.from(
+      byTestId(fixture, 'integration-binding-credential')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).find((candidate) => normalizeText(candidate.textContent) === text);
+    expect(option, `credential option ${text}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+  }
+
   function setInput(
     fixture: ComponentFixture<HarnessScopedIntegrationsComponent>,
     testId: string,
     value: string
   ): void {
-    const input = byTestId<HTMLInputElement>(fixture, testId);
-    input!.value = value;
-    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    const input = inputByTestId(fixture, testId);
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   }
 
   function openAdd(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>): void {
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-add')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-binding-add');
   }
 
   function save(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>): void {
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-save')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-binding-save');
   }
 
   function formError(fixture: ComponentFixture<HarnessScopedIntegrationsComponent>): string {
@@ -202,7 +239,9 @@ describe('HarnessScopedIntegrationsComponent', () => {
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect(fixture.componentInstance.credentialOptions()).toEqual([]);
     expect(byTestId(fixture, 'integrations-bindings-empty')).not.toBeNull();
-    expect(byTestId<HTMLButtonElement>(fixture, 'integration-binding-add')?.disabled).toBe(true);
+    expect(
+      (byTestId(fixture, 'integration-binding-add')?.querySelector('button') as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 
   it('renders a project override with the effective credential used', () => {
@@ -251,19 +290,13 @@ describe('HarnessScopedIntegrationsComponent', () => {
     respondWithScopes({}, { workspace: [WORKSPACE_CREDENTIAL] });
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-add')?.click();
+    clickButton(fixture, 'integration-binding-add');
     fixture.detectChanges();
 
-    const provider = byTestId<HTMLInputElement>(fixture, 'integration-binding-provider') as HTMLInputElement;
-    provider.value = 'Slack';
-    provider.dispatchEvent(new Event('input', { bubbles: true }));
+    setInput(fixture, 'integration-binding-provider', 'Slack');
+    chooseCredential(fixture, 'JIRA_TOKEN — harness.credentials.level.workspace');
 
-    const credential = byTestId<HTMLSelectElement>(fixture, 'integration-binding-credential') as HTMLSelectElement;
-    credential.value = 'cred-ws';
-    credential.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
-
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-save')?.click();
+    clickButton(fixture, 'integration-binding-save');
     fixture.detectChanges();
 
     expect(api.createIntegration).toHaveBeenCalledWith(
@@ -285,22 +318,17 @@ describe('HarnessScopedIntegrationsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-override-github')?.click();
+    clickButton(fixture, 'integration-binding-override-github');
     fixture.detectChanges();
 
-    expect((byTestId<HTMLInputElement>(fixture, 'integration-binding-provider') as HTMLInputElement).value).toBe(
-      'github'
-    );
-    const credentialSelect = byTestId<HTMLSelectElement>(
-      fixture,
-      'integration-binding-credential'
-    ) as HTMLSelectElement;
+    expect(inputByTestId(fixture, 'integration-binding-provider').value).toBe('github');
     expect(fixture.componentInstance.draft().credentialBindingId).toBe('cred-ws');
-    expect(Array.from(credentialSelect.options).map((option) => option.value)).toContain('cred-ws');
-    fixture.detectChanges();
-    expect(credentialSelect.value).toBe('cred-ws');
+    expect(credentialOptionTexts(fixture)).toContain('JIRA_TOKEN — harness.credentials.level.workspace');
+    expect(normalizeText(credentialCombobox(fixture).textContent)).toBe(
+      'JIRA_TOKEN — harness.credentials.level.workspace'
+    );
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-save')?.click();
+    clickButton(fixture, 'integration-binding-save');
     fixture.detectChanges();
 
     expect(api.createIntegration).toHaveBeenCalledWith(
@@ -317,7 +345,7 @@ describe('HarnessScopedIntegrationsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-remove-linear')?.click();
+    clickButton(fixture, 'integration-binding-remove-linear');
     fixture.detectChanges();
 
     const confirm = byTestId(fixture, 'integration-binding-remove-confirm-linear');
@@ -325,7 +353,7 @@ describe('HarnessScopedIntegrationsComponent', () => {
     expect(confirm?.getAttribute('role')).toBe('alert');
     expect(api.deleteIntegration).not.toHaveBeenCalled();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-remove-confirm-button-linear')?.click();
+    clickButton(fixture, 'integration-binding-remove-confirm-button-linear');
     fixture.detectChanges();
 
     expect(api.deleteIntegration).toHaveBeenCalledWith('int-proj', 'org-1');
@@ -339,11 +367,11 @@ describe('HarnessScopedIntegrationsComponent', () => {
 
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-remove-linear')?.click();
+    clickButton(fixture, 'integration-binding-remove-linear');
     fixture.detectChanges();
     expect(byTestId(fixture, 'integration-binding-remove-confirm-linear')).not.toBeNull();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-remove-cancel-linear')?.click();
+    clickButton(fixture, 'integration-binding-remove-cancel-linear');
     fixture.detectChanges();
 
     expect(api.deleteIntegration).not.toHaveBeenCalled();
@@ -355,10 +383,10 @@ describe('HarnessScopedIntegrationsComponent', () => {
     respondWithScopes({});
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-add')?.click();
+    clickButton(fixture, 'integration-binding-add');
     fixture.detectChanges();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-save')?.click();
+    clickButton(fixture, 'integration-binding-save');
     fixture.detectChanges();
 
     expect(normalizeText(byTestId(fixture, 'integration-binding-error')?.textContent)).toBe(
@@ -561,9 +589,9 @@ describe('HarnessScopedIntegrationsComponent', () => {
     save(fixture);
     expectSlotRendered(fixture, harnessScopedIntegrationsTheme.error);
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-cancel')?.click();
+    clickButton(fixture, 'integration-binding-cancel');
     fixture.detectChanges();
-    byTestId<HTMLButtonElement>(fixture, 'integration-binding-remove-linear')?.click();
+    clickButton(fixture, 'integration-binding-remove-linear');
     fixture.detectChanges();
     expectSlotRendered(fixture, harnessScopedIntegrationsTheme.confirm);
     expectSlotRendered(fixture, harnessScopedIntegrationsTheme.confirmText);

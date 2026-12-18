@@ -16,7 +16,8 @@ self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived se
 workspace activity (`running`/`waiting`) onto row status, and keeps all interaction state
 local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
 The "Orquestração" pill is hidden unless `showOrchestration` is true. Styling comes from
-`harnessWorkspaceSessionsListTheme` (`theme.ts` with `dcfh-` root hook and Tailwind utilities
+`harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root
+hook and Tailwind utilities
 plus `dark:` pairs); the component implements `IDecafComponent`, carries `@Dynamic()` and
 OnPush, and follows the media service's dark palette.
 
@@ -41,7 +42,7 @@ OnPush, and follows the media service's dark palette.
 | --- | --- | --- |
 | `workspaceId` | input, default `null` | Non-null scopes to that workspace (sessions from `workspace.sessionIds` union matching `workspaceId`); null groups every workspace. |
 | `workspaceOptions` | input, default `[]` | Scoped header selector choices (`{ workspaceId, label, path? }`); two or more turn the title into a dropdown that emits `workspaceSelected`; zero or one keeps the plain title. |
-| `activeSessionId` | input, default `null` | Marks the row/search result with `aria-selected="true"` and the selected fill. |
+| `activeSessionId` | input, default `null` | Marks the row/search result inner button with `aria-current="true"` and the selected fill. |
 | `showOrchestration` | input, default `false` | When false nothing of the Orchestration pill is rendered; when true the pill emits `orchestrationClick`. |
 | `searchResultLimit` | input, default `50` | Cap of local search results; overflow renders the `search.hasMore` status line. |
 | `sessionSelected` | output | Row or search result click: `{ sessionId, workspaceId? }`. |
@@ -85,8 +86,11 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   `showOrchestration() && workspaceId`.
 - The 4th header icon renders only in all-workspaces mode on the first workspace group and emits `workspaceSelected` with that group's id; it never navigates (no router usage). Scoped mode has no 4th button; workspace switching goes through the header selector (`workspaceOptions` + `workspaceSelected`).
 - The selector menu resets on `workspaceId` changes and after picking an option; the list never injects an app service and only emits `workspaceSelected`.
-- `ngx-decaf-searchbar` was skipped in favor of a native 28 px input styled in `theme.ts`
-  so the print geometry (28 px box, 0.5 px border) is exact; see the parity analysis.
+- **Controls are library components.** The search box renders through `ngx-decaf-input` with a
+  visually hidden `ngx-decaf-label` (`<uid>-search`); the rows, section toggles and action icons
+  render through `ngx-decaf-button` (`[unstyled]`, `[ariaLabel]`, `[ariaExpanded]`). Session and
+  search-result rows carry `role="listitem"` and `aria-current` on the inner focusable `<button>`
+  through `harnessInnerAria`, while `data-testid` stays on the `ngx-decaf-button` host.
 
 ## Tests
 

@@ -44,7 +44,8 @@ No inputs beyond the shared `IDecafComponent` surface and no outputs.
 The public helpers `workspaceLabel`, `spendFor`, `agentsFor`, `topAgent`, `healthTone`,
 `healthLabel`, `initials`, `projectMarkTone`, `load`, `loadTasks`, `loadWorkspaces`,
 `startCreate`, `startEdit`, `cancel`, `confirmReassign`, `cancelReassign`, `save`,
-`onOverlayClick`, `onDialogKey`, `selectProject` and `onSearch` are the template/behavior surface;
+`onOverlayClick`, `onDialogKey`, `selectProject`, `onSearchValue` and `cardNameId` are the
+template/behavior surface;
 the page takes no route input and owns its own load.
 
 ## API flow
@@ -86,13 +87,16 @@ edit that keeps the current workspace never ask.
 | `project-form-name`, `-key`, `-description`, `-branch`, `-visibility`, `-error`, `-save`, `-cancel` | Dialog fields and actions. |
 | `project-workspace-confirm`, `-button`, `-cancel` | Inline reassign confirmation. |
 
-The six authored ids carry the `dcf-` prefix (`dcf-project-dialog-title`, `dcf-project-name`,
-`dcf-project-key`, `dcf-project-description`, `dcf-project-branch`, `dcf-project-visibility`), the
-picker receives `controlId="dcf-project-workspace"` and keeps
-`testIdPrefix="project-workspace-picker"`, and the dynamic card name id is
-`dcf-project-card-name-<id>`. The selected nav row and the selected card hit area expose
-`aria-current="true"`; the grid keeps `aria-busy`, `role="status"`/`alert`/`dialog`/`list`/`group`
-wiring, `aria-modal`, `aria-labelledby` and `aria-live="polite"`.
+Every rendered control id derives from the component `uid`: `<uid>-dialog-title`, `<uid>-search`,
+`<uid>-name`, `<uid>-key`, `<uid>-description`, `<uid>-branch`, `<uid>-visibility`,
+`<uid>-workspace` (the picker `controlId`, keeping `testIdPrefix="project-workspace-picker"`) and
+`<uid>-card-name-<id>`. The selected nav row and the selected card hit area expose
+`aria-current="true"` on their inner native buttons (`harnessInnerAria`); the grid keeps
+`aria-busy`, `role="status"`/`alert`/`dialog`/`list`/`group` wiring, `aria-modal`,
+`aria-labelledby` (the dialog title id) and `aria-live="polite"`. Controls render through
+`ngx-decaf-button`, `ngx-decaf-input`, `ngx-decaf-label`, `ngx-decaf-text-area` and
+`ngx-decaf-select`; the activity table stays a native semantic `<table>` because its rich cells
+(tone dots/pills) and header keys do not fit the library table's plain-cell model.
 
 ## i18n key groups
 
@@ -118,14 +122,15 @@ is rendered raw.
 - **Focus is restored to the opening trigger** after Escape, cancel or a successful save;
   `rememberTrigger`/`restoreTrigger` own it and the Tab trap stays inside the dialog.
 - **The card hit area is a sibling button, not a role button on the card** - the edit action must
-  not be an interactive descendant (WCAG 4.1.2); its accessible name comes from
-  `aria-labelledby`.
+  not be an interactive descendant (WCAG 4.1.2); it renders as an unstyled `ngx-decaf-button`
+  whose inner native button receives `aria-labelledby` and `aria-current` through
+  `harnessInnerAria`.
 - **Theme slots are complete class sets.** Modifier slots (`cardActive`, `navItemActive`,
   `buttonGhost`, ...) repeat their base; never stack a modifier over its base, the compiled
   Tailwind order decides otherwise.
-- **Do not select the old component classes.** The spec, the app spec and the story plays use the
-  testids, the `dcf-` ids and `aria-current`; the `dcf-harness-projects-page__*` hooks are the
-  theme's own selectors.
+- **Do not select old component classes.** The spec, the app spec and the story plays use the
+  testids and `aria-current`; the theme keeps only the non-BEM `dcf-harness-projects-page` root
+  hook.
 
 ## Spec
 

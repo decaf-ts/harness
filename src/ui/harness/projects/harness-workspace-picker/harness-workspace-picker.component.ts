@@ -2,7 +2,7 @@
  * @module harness-ui/projects/harness-workspace-picker/harness-workspace-picker.component
  * @description Reusable workspace picker of the harness project screens.
  * @summary Replaces the free-text workspace input with a searchable, validated
- * `<select>` backed by the registered workspace list. Renders through the external
+ * `ngx-decaf-select` backed by the registered workspace list. Renders through the external
  * template and the {@link harnessWorkspacePickerTheme} slots; the host palette follows
  * {@link NgxMediaService}.
  */
@@ -22,6 +22,9 @@ import {
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import {
   AngularEngineKeys,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -35,7 +38,7 @@ import { harnessWorkspacePickerTheme } from './theme';
 /**
  * @description Reusable workspace picker (`ngx-decaf-harness-workspace-picker`).
  * @summary Replaces the free-text workspace input with a searchable, validated
- * `<select>` backed by the registered workspace list. It is a
+ * `ngx-decaf-select` backed by the registered workspace list. It is a
  * {@link ControlValueAccessor}, so a parent `ReactiveFormsModule` form can bind
  * it with `formControlName`. The empty option means "no workspace" (an
  * unassign); a stored id that is not in the list is shown as an explicit
@@ -53,7 +56,7 @@ import { harnessWorkspacePickerTheme } from './theme';
   selector: 'ngx-decaf-harness-workspace-picker',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [DcfInputFieldComponent, DcfLabelComponent, DcfSelectComponent, DcfTranslatePipe],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -83,7 +86,7 @@ export class HarnessWorkspacePickerComponent implements IDecafComponent, Control
 
   /** Available registered workspaces to pick from. */
   readonly workspaces = input<WorkspaceView[]>([]);
-  /** Id applied to the underlying `<select>` so a parent `<label for>` works. */
+  /** Id applied to the inner select combobox so a parent `<label for>` works. */
   readonly controlId = input<string>('workspace-picker');
   /** Prefix for stable `data-testid` hooks. */
   readonly testIdPrefix = input<string>('workspace-picker');
@@ -97,6 +100,9 @@ export class HarnessWorkspacePickerComponent implements IDecafComponent, Control
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Stable DOM id shared by the search label and the library search input's inner control. */
+  readonly searchInputId = computed(() => `${this.controlId()}-search`);
 
   readonly options = computed<WorkspaceView[]>(() => {
     const all = this.workspaces();
@@ -129,6 +135,15 @@ export class HarnessWorkspacePickerComponent implements IDecafComponent, Control
     return filtered;
   });
 
+  /** Select options: the "none" entry followed by the filtered workspaces. */
+  readonly selectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: 'harness.projects.workspace.none' },
+    ...this.options().map((workspace) => ({
+      value: workspace.workspaceId,
+      text: `${workspace.title} — ${workspace.path}`,
+    })),
+  ]);
+
   readonly isUnknown = computed(() => {
     const current = this.value();
     if (!current) return false;
@@ -159,12 +174,22 @@ export class HarnessWorkspacePickerComponent implements IDecafComponent, Control
     this.disabled.set(disabled);
   }
 
-  onSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement | null)?.value ?? '');
+  /**
+   * @description Update the search term from the library search input.
+   * @param {string} value - Current search input value.
+   * @returns {void}
+   */
+  onSearchValue(value: string): void {
+    this.search.set(value ?? '');
   }
 
-  onSelect(event: Event): void {
-    const next = (event.target as HTMLSelectElement | null)?.value ?? '';
+  /**
+   * @description Apply a select choice and mark the control touched.
+   * @param {string} value - Selected option value (empty string unassigns).
+   * @returns {void}
+   */
+  onSelectValue(value: string): void {
+    const next = value ?? '';
     this.value.set(next || null);
     this.onChange(next);
     this.onTouchedFn();

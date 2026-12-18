@@ -23,6 +23,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -89,7 +92,7 @@ function emptyDraft(): DraftState {
   selector: 'ngx-decaf-harness-scoped-credentials',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfInputFieldComponent, DcfLabelComponent, DcfTranslatePipe],
   templateUrl: './harness-scoped-credentials.component.html',
   styleUrl: './harness-scoped-credentials.component.scss',
 })
@@ -134,6 +137,15 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Uid-derived id of the credential key input. */
+  readonly keyInputId = computed(() => `${this.uid()}-key`);
+  /** Uid-derived id of the secret-reference input. */
+  readonly secretRefInputId = computed(() => `${this.uid()}-secret-ref`);
+  /** Uid-derived id of the provider input. */
+  readonly providerInputId = computed(() => `${this.uid()}-provider`);
+  /** Uid-derived id of the description input. */
+  readonly descriptionInputId = computed(() => `${this.uid()}-description`);
 
   constructor() {
     effect(() => {
@@ -293,14 +305,13 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
   }
 
   /**
-   * @description Patch one field of the draft from an input event.
-   * @param {string} field - the draft field name to update.
-   * @param {Event} event - the input/change event carrying the new value.
+   * @description Patch one field of the draft from the library input value.
+   * @param {keyof DraftState} field - the draft field name to update.
+   * @param {string} value - the current input value.
    * @returns {void}
    */
-  patchDraft(field: keyof DraftState, event: Event): void {
-    const value = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.draft.update((current) => ({ ...current, [field]: value }));
+  patchDraft(field: keyof DraftState, value: string): void {
+    this.draft.update((current) => ({ ...current, [field]: value ?? '' }));
   }
 
   /**

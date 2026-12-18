@@ -122,14 +122,27 @@ describe('HarnessWorkspacesPage', () => {
     return mountHarness(HarnessWorkspacesPage, inputs);
   }
 
+  function innerButton(host: Element | null): HTMLButtonElement {
+    const button = host?.querySelector('button') ?? null;
+    expect(button, 'inner native button').not.toBeNull();
+    return button as HTMLButtonElement;
+  }
+
   function workspaceButtons(fixture: ComponentFixture<HarnessWorkspacesPage>): HTMLButtonElement[] {
-    return WORKSPACES.map((workspace) => byTestId<HTMLButtonElement>(fixture, `workspace-${workspace.workspaceId}`)).filter(
-      (button): button is HTMLButtonElement => button !== null
-    );
+    return WORKSPACES.map((workspace) => byTestId(fixture, `workspace-${workspace.workspaceId}`))
+      .filter((host): host is HTMLElement => host !== null)
+      .map((host) => innerButton(host));
   }
 
   function entryButtons(fixture: ComponentFixture<HarnessWorkspacesPage>): HTMLButtonElement[] {
-    return Array.from(harnessRoot(fixture).querySelectorAll('[data-testid="workspaces-entry"]')) as HTMLButtonElement[];
+    return Array.from(harnessRoot(fixture).querySelectorAll('[data-testid="workspaces-entry"]')).map((host) =>
+      innerButton(host)
+    );
+  }
+
+  function clickTestId(fixture: ComponentFixture<HarnessWorkspacesPage>, testId: string): void {
+    innerButton(byTestId(fixture, testId)).click();
+    fixture.detectChanges();
   }
 
   it('renders the workspace loading state', () => {
@@ -259,7 +272,7 @@ describe('HarnessWorkspacesPage', () => {
     expect(fixture.componentInstance.fileContent()).toBe('export const answer = 42;');
     expect(
       normalizeText(
-        harnessRoot(fixture).querySelector('[data-testid="workspaces-editor-surface"] .harness-file-preview__pre')
+        harnessRoot(fixture).querySelector('[data-testid="workspaces-editor-surface"] [data-testid="harness-file-preview-pre"]')
           ?.textContent
       )
     ).toBe('export const answer = 42;');
@@ -272,7 +285,9 @@ describe('HarnessWorkspacesPage', () => {
     const pending = new Subject<never>();
     api.workspaceFile.mockReturnValue(pending.asObservable());
     const loading = mount();
-    (loading.nativeElement.querySelectorAll('[data-testid="workspaces-entry"]')[1] as HTMLButtonElement).click();
+    (
+      loading.nativeElement.querySelectorAll('[data-testid="workspaces-entry"] button')[1] as HTMLButtonElement
+    ).click();
     loading.detectChanges();
     expect(
       normalizeText(loading.nativeElement.querySelector('[data-testid="workspaces-editor-state"]')?.textContent)
@@ -282,7 +297,9 @@ describe('HarnessWorkspacesPage', () => {
     api.workspaceFile.mockReturnValue(throwError(() => ({ status: 500, error: 'file-boom' })));
     const errored = mount();
     const beforeError = api.workspaceFile.mock.calls.length;
-    (errored.nativeElement.querySelectorAll('[data-testid="workspaces-entry"]')[1] as HTMLButtonElement).click();
+    (
+      errored.nativeElement.querySelectorAll('[data-testid="workspaces-entry"] button')[1] as HTMLButtonElement
+    ).click();
     errored.detectChanges();
     const editorAlert = errored.nativeElement.querySelector(
       '[data-testid="workspaces-editor-error"]'
@@ -367,7 +384,7 @@ describe('HarnessWorkspacesPage', () => {
     expect(normalizeText(alert?.textContent)).toContain('projects-boom');
 
     const callsBefore = api.workspaceProjects.mock.calls.length;
-    (alert.querySelector("[data-testid='workspace-projects-retry']") as HTMLButtonElement).click();
+    (alert.querySelector("[data-testid='workspace-projects-retry'] button") as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(api.workspaceProjects.mock.calls.length).toBeGreaterThan(callsBefore);
@@ -432,10 +449,12 @@ describe('HarnessWorkspacesPage', () => {
     ];
 
     function selectRow(fixture: ComponentFixture<HarnessWorkspacesPage>, sessionId: string): void {
-      const checkbox = byTestId<HTMLInputElement>(fixture, `workspace-session-${sessionId}`)?.querySelector(
+      const host = byTestId(fixture, `workspace-session-${sessionId}`)?.querySelector(
         '[data-testid="workspaces-session-check"]'
-      ) as HTMLInputElement;
-      checkbox.dispatchEvent(new Event('change'));
+      );
+      const checkbox = host?.querySelector('input') as HTMLInputElement;
+      expect(checkbox, 'session checkbox input').not.toBeNull();
+      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
       fixture.detectChanges();
     }
 
@@ -608,8 +627,7 @@ describe('HarnessWorkspacesPage', () => {
       expect(byTestId(fixture, 'workspace-archived-session-s-2')).not.toBeNull();
       expect(byTestId(fixture, 'workspace-session-s-2')).toBeNull();
 
-      (byTestId<HTMLButtonElement>(fixture, 'workspace-session-restore-s-2') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickTestId(fixture, 'workspace-session-restore-s-2');
 
       expect(api.unarchiveWorkspaceSession).toHaveBeenCalledWith('s-2');
       expect(byTestId(fixture, 'workspace-archived')).toBeNull();
@@ -637,8 +655,7 @@ describe('HarnessWorkspacesPage', () => {
 
       const fixture = mount();
 
-      (byTestId<HTMLButtonElement>(fixture, 'workspace-session-archive-s-1') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickTestId(fixture, 'workspace-session-archive-s-1');
 
       expect(api.archiveWorkspaceSession).toHaveBeenCalledWith('s-1', {
         stopActivity: false,
@@ -673,7 +690,7 @@ describe('HarnessWorkspacesPage', () => {
       selectRow(fixture, 's-1');
       selectRow(fixture, 's-2');
 
-      const archiveSelected = byTestId<HTMLButtonElement>(fixture, 'workspace-archive-selected') as HTMLButtonElement;
+      const archiveSelected = innerButton(byTestId(fixture, 'workspace-archive-selected'));
       expect(archiveSelected.disabled).toBe(false);
       expect(normalizeText(archiveSelected.textContent)).toContain('(2)');
 
@@ -711,17 +728,15 @@ describe('HarnessWorkspacesPage', () => {
 
       const fixture = mount();
       selectRow(fixture, 's-1');
-      (byTestId<HTMLButtonElement>(fixture, 'workspace-archive-selected') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickTestId(fixture, 'workspace-archive-selected');
 
       const alert = byTestId(fixture, 'workspace-activity-error');
       expect(alert?.getAttribute('role')).toBe('alert');
       expect(normalizeText(alert?.textContent)).toContain('session is active');
-      const force = byTestId<HTMLButtonElement>(fixture, 'workspace-archive-force');
+      const force = byTestId(fixture, 'workspace-archive-force');
       expect(force).not.toBeNull();
 
-      (force as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickTestId(fixture, 'workspace-archive-force');
 
       expect(api.archiveWorkspaceSession).toHaveBeenLastCalledWith('s-1', {
         stopActivity: true,
@@ -747,8 +762,7 @@ describe('HarnessWorkspacesPage', () => {
       api.archiveWorkspaceSession.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
 
       const fixture = mount();
-      (byTestId<HTMLButtonElement>(fixture, 'workspace-session-archive-s-1') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickTestId(fixture, 'workspace-session-archive-s-1');
 
       expect(normalizeText(byTestId(fixture, 'workspace-activity-error')?.textContent)).toContain('boom');
       expect(byTestId(fixture, 'workspace-archive-force')).toBeNull();
@@ -876,8 +890,8 @@ describe('HarnessWorkspacesPage', () => {
     api.workspaceProjects.mockReturnValue(of([]));
 
     const fixture = mount();
-    const active = byTestId(fixture, 'workspace-ws-1');
-    const inactive = byTestId(fixture, 'workspace-ws-2');
+    const active = innerButton(byTestId(fixture, 'workspace-ws-1'));
+    const inactive = innerButton(byTestId(fixture, 'workspace-ws-2'));
     for (const state of [
       'bg-primary-50',
       'text-primary-500',
@@ -903,7 +917,7 @@ describe('HarnessWorkspacesPage', () => {
       expect(inactive?.classList.contains(state), `inactive workspace must not carry ${state}`).toBe(false);
     }
 
-    const primary = byTestId(fixture, 'new-workspace-open');
+    const primary = innerButton(byTestId(fixture, 'new-workspace-open'));
     for (const state of [
       'bg-primary-500',
       'text-white',
@@ -926,7 +940,7 @@ describe('HarnessWorkspacesPage', () => {
 
     fixture.componentInstance.startCreate();
     fixture.detectChanges();
-    const quiet = byTestId(fixture, 'new-workspace-cancel');
+    const quiet = innerButton(byTestId(fixture, 'new-workspace-cancel'));
     expect(quiet?.classList.contains('bg-transparent')).toBe(true);
     expect(quiet?.classList.contains('text-gray-900')).toBe(true);
     expect(quiet?.classList.contains('bg-primary-500')).toBe(false);

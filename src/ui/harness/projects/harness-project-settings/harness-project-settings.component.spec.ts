@@ -109,7 +109,37 @@ describe('HarnessProjectSettings', () => {
   }
 
   function editButton(fixture: ComponentFixture<HarnessProjectSettings>): HTMLButtonElement {
-    return byTestId<HTMLButtonElement>(fixture, 'settings-edit') as HTMLButtonElement;
+    return byTestId<HTMLElement>(fixture, 'settings-edit')!.querySelector('button') as HTMLButtonElement;
+  }
+
+  function projectCombobox(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
+    const host = byTestId(fixture, 'settings-project-select');
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, 'project select combobox').not.toBeNull();
+    return control as HTMLElement;
+  }
+
+  function selectProject(fixture: ComponentFixture<HarnessProjectSettings>, text: string): void {
+    projectCombobox(fixture).click();
+    fixture.detectChanges();
+    const option = Array.from(
+      byTestId(fixture, 'settings-project-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).find((candidate) => normalizeText(candidate.textContent) === text);
+    expect(option, `project option ${text}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+  }
+
+  function descriptionArea(fixture: ComponentFixture<HarnessProjectSettings>): HTMLTextAreaElement {
+    return byTestId(fixture, 'settings-description-input')!.querySelector('textarea') as HTMLTextAreaElement;
+  }
+
+  function branchInput(fixture: ComponentFixture<HarnessProjectSettings>): HTMLInputElement {
+    return byTestId(fixture, 'settings-branch-input')!.querySelector('input') as HTMLInputElement;
+  }
+
+  function visibilityCombobox(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
+    return byTestId(fixture, 'settings-visibility-select')!.querySelector('[role="combobox"]') as HTMLElement;
   }
 
   function facts(fixture: ComponentFixture<HarnessProjectSettings>): Map<string, string> {
@@ -143,12 +173,11 @@ describe('HarnessProjectSettings', () => {
     api.projects.mockReturnValue(of([]));
 
     const fixture = mount();
-    const root = harnessRoot(fixture);
     const empty = byTestId(fixture, 'settings-empty');
 
     expect(normalizeText(empty?.textContent)).toBe('harness.projects.empty');
     expect(byTestId(fixture, 'settings-facts')).toBeNull();
-    expect(root.querySelector('#dcf-settings-project')).toBeNull();
+    expect(byTestId(fixture, 'settings-project-select')).toBeNull();
     expect(editForm(fixture)).toBeNull();
   });
 
@@ -171,11 +200,19 @@ describe('HarnessProjectSettings', () => {
 
     const fixture = mount();
     const root = harnessRoot(fixture);
-    const select = root.querySelector('#dcf-settings-project') as HTMLSelectElement;
+    const select = projectCombobox(fixture);
 
     expect(fixture.componentInstance.selectedId()).toBe('p1');
-    expect(select.value).toBe('p1');
-    expect(Array.from(select.options).map((option) => option.value)).toEqual(['p1', 'p2']);
+    expect(select.id).toBe(fixture.componentInstance.projectSelectId());
+    expect(normalizeText(select.textContent)).toBe('Alpha (ALP)');
+    select.click();
+    fixture.detectChanges();
+    const optionLabels = Array.from(
+      byTestId(fixture, 'settings-project-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).map((option) => normalizeText(option.textContent));
+    expect(optionLabels).toEqual(['Alpha (ALP)', 'Beta (BET)']);
+    select.click();
+    fixture.detectChanges();
 
     const summary = facts(fixture);
     expect(summary.get('harness.projects.field.workspace')).toBe('ws-1');
@@ -193,17 +230,15 @@ describe('HarnessProjectSettings', () => {
     expect(normalizeText(trigger.textContent)).toBe('harness.common.edit');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('aria-controls')).toBe(editForm(fixture).id);
-    expect(editForm(fixture).id).toBe('dcf-settings-edit-panel');
+    expect(editForm(fixture).id).toBe(fixture.componentInstance.editPanelId());
+    expect(editForm(fixture).id).toBe(`${fixture.componentInstance.uid()}-edit-panel`);
   });
 
   it('updates the summary when the selected project changes', () => {
     api.projects.mockReturnValue(of(PROJECTS));
 
     const fixture = mount();
-    const select = harnessRoot(fixture).querySelector('#dcf-settings-project') as HTMLSelectElement;
-    select.value = 'p2';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    selectProject(fixture, 'Beta (BET)');
 
     expect(fixture.componentInstance.selectedId()).toBe('p2');
 
@@ -218,7 +253,6 @@ describe('HarnessProjectSettings', () => {
     api.projects.mockReturnValue(of(PROJECTS));
 
     const fixture = mount();
-    const root = harnessRoot(fixture);
     const trigger = editButton(fixture);
 
     trigger.click();
@@ -229,12 +263,12 @@ describe('HarnessProjectSettings', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(normalizeText(trigger.textContent)).toBe('harness.common.cancel');
 
-    const description = root.querySelector('#dcf-settings-description') as HTMLTextAreaElement;
+    const description = descriptionArea(fixture);
     expect(description).not.toBeNull();
     expect(description.value).toBe('First project');
-    expect((root.querySelector('#dcf-settings-branch') as HTMLInputElement).value).toBe('main');
-    expect((root.querySelector('#settings-workspace') as HTMLInputElement).value).toBe('ws-1');
-    expect((root.querySelector('#dcf-settings-visibility') as HTMLSelectElement).value).toBe('private');
+    expect(branchInput(fixture).value).toBe('main');
+    expect(normalizeText(workspaceSelect(fixture).textContent)).toContain('ws-1');
+    expect(normalizeText(visibilityCombobox(fixture).textContent)).toBe('harness.projects.visibility.private');
 
     // The textarea height lives in the `fieldTextarea` slot and must render.
     for (const token of harnessProjectSettingsTheme.fieldTextarea.split(/\s+/).filter(Boolean)) {
@@ -249,21 +283,17 @@ describe('HarnessProjectSettings', () => {
     api.projects.mockReturnValue(of(PROJECTS));
 
     const fixture = mount();
-    const root = harnessRoot(fixture);
 
     editButton(fixture).click();
     fixture.detectChanges();
 
-    expect((root.querySelector('#dcf-settings-description') as HTMLTextAreaElement).value).toBe('First project');
+    expect(descriptionArea(fixture).value).toBe('First project');
 
-    const select = root.querySelector('#dcf-settings-project') as HTMLSelectElement;
-    select.value = 'p2';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    selectProject(fixture, 'Beta (BET)');
 
-    expect((root.querySelector('#dcf-settings-description') as HTMLTextAreaElement).value).toBe('Second project');
-    expect((root.querySelector('#dcf-settings-branch') as HTMLInputElement).value).toBe('');
-    expect((root.querySelector('#dcf-settings-visibility') as HTMLSelectElement).value).toBe('public');
+    expect(descriptionArea(fixture).value).toBe('Second project');
+    expect(branchInput(fixture).value).toBe('');
+    expect(normalizeText(visibilityCombobox(fixture).textContent)).toBe('harness.projects.visibility.public');
   });
 
   it('saves settings through updateProject, announces success, and collapses the panel', () => {
@@ -333,23 +363,41 @@ describe('HarnessProjectSettings', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  function workspaceSelect(fixture: ComponentFixture<HarnessProjectSettings>): HTMLSelectElement {
-    return harnessRoot(fixture).querySelector('#settings-workspace') as HTMLSelectElement;
+  const WORKSPACE_LABELS: Record<string, string> = {
+    'ws-1': 'Main workspace — /main',
+    'ws-2': 'Scratch workspace — /scratch',
+    'ws-3': 'Other workspace — /other',
+    '': 'harness.projects.workspace.none',
+  };
+
+  function workspaceSelect(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
+    const host = byTestId(fixture, 'settings-workspace-picker-select');
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, 'workspace picker combobox').not.toBeNull();
+    return control as HTMLElement;
   }
 
   function workspaceSearch(fixture: ComponentFixture<HarnessProjectSettings>): HTMLInputElement {
-    return harnessRoot(fixture).querySelector("[data-testid='settings-workspace-picker-search']") as HTMLInputElement;
+    const host = byTestId(fixture, 'settings-workspace-picker-search');
+    const input = host?.querySelector<HTMLInputElement>('input') ?? null;
+    expect(input, 'workspace picker search input').not.toBeNull();
+    return input as HTMLInputElement;
   }
 
   function selectWorkspace(fixture: ComponentFixture<HarnessProjectSettings>, workspaceId: string): void {
-    const select = workspaceSelect(fixture);
-    select.value = workspaceId;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    workspaceSelect(fixture).click();
+    fixture.detectChanges();
+    const label = WORKSPACE_LABELS[workspaceId] ?? workspaceId;
+    const option = Array.from(
+      byTestId(fixture, 'settings-workspace-picker-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).find((candidate) => normalizeText(candidate.textContent) === label);
+    expect(option, `workspace option ${label}`).toBeTruthy();
+    option!.click();
     fixture.detectChanges();
   }
 
   function confirmButton(fixture: ComponentFixture<HarnessProjectSettings>): HTMLButtonElement {
-    return byTestId<HTMLButtonElement>(fixture, 'settings-workspace-confirm-button') as HTMLButtonElement;
+    return byTestId<HTMLElement>(fixture, 'settings-workspace-confirm-button')!.querySelector('button') as HTMLButtonElement;
   }
 
   function submit(fixture: ComponentFixture<HarnessProjectSettings>): void {
@@ -369,7 +417,7 @@ describe('HarnessProjectSettings', () => {
     editButton(fixture).click();
     fixture.detectChanges();
 
-    expect(workspaceSelect(fixture).value).toBe('');
+    expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('harness.projects.workspace.none');
     selectWorkspace(fixture, 'ws-1');
     submit(fixture);
 
@@ -464,17 +512,17 @@ describe('HarnessProjectSettings', () => {
       from: 'ws-1',
       to: 'ws-2',
     });
-    expect(workspaceSelect(fixture).disabled).toBe(true);
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('true');
     expect(workspaceSearch(fixture).disabled).toBe(true);
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
 
-    byTestId<HTMLButtonElement>(fixture, 'settings-workspace-confirm-cancel')!.click();
+    byTestId<HTMLElement>(fixture, 'settings-workspace-confirm-cancel')!.querySelector('button')!.click();
     fixture.detectChanges();
 
     // Cancel restores the stored workspace (ws-1) and unlocks the picker.
     expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(workspaceSelect(fixture).value).toBe('ws-1');
-    expect(workspaceSelect(fixture).disabled).toBe(false);
+    expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('Main workspace — /main');
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('false');
     expect(workspaceSearch(fixture).disabled).toBe(false);
     expect(api.updateProject).not.toHaveBeenCalled();
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
@@ -502,13 +550,14 @@ describe('HarnessProjectSettings', () => {
       from: 'ws-1',
       to: 'ws-2',
     });
-    expect(workspaceSelect(fixture).disabled).toBe(true);
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('true');
     expect(workspaceSearch(fixture).disabled).toBe(true);
 
-    // Force W3 through the (frozen) picker while the dialog is open. Even if the
+    // Force W3 through the (frozen) form control while the dialog is open. Even if the
     // disabled form control accepts the programmatic change, Confirm must apply
     // the target the dialog named (W2).
-    selectWorkspace(fixture, 'ws-3');
+    fixture.componentInstance.form.controls.workspaceId.setValue('ws-3');
+    fixture.detectChanges();
     expect(fixture.componentInstance.form.getRawValue().workspaceId).toBe('ws-3');
 
     confirmButton(fixture).click();
@@ -518,7 +567,7 @@ describe('HarnessProjectSettings', () => {
     expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-2', true);
     expect(api.assignProjectWorkspace).not.toHaveBeenCalledWith('p1', 'ws-3', expect.anything());
     expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(workspaceSelect(fixture).disabled).toBe(false);
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('false');
     expect(workspaceSearch(fixture).disabled).toBe(false);
     expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-2');
   });
