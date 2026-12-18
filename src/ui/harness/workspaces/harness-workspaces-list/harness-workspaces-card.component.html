@@ -4,6 +4,7 @@
     [divider]="false"
     [boxShadow]="'none'"
     [className]="theme.card + ' ' + className()"
+    [animate.enter]="theme.cardEnter"
   >
     <div [class]="theme.cardBody" data-testid="workspaces-list-card" [attr.data-workspace-id]="ws.workspaceId">
       <div [class]="theme.cardHead">

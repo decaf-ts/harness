@@ -1,21 +1,24 @@
+@if (!leaving()) {
 <section
   [class]="elementClass()"
   role="group"
   [attr.aria-label]="'harness.atFile.aria' | translate"
   data-testid="harness-at-file-picker"
-  (keydown.escape)="dismiss.emit()"
+  [animate.enter]="theme.panelEnter"
+  [animate.leave]="theme.panelLeave"
+  (keydown.escape)="handleDismiss()"
 >
   <header [class]="theme.header">
     <span [class]="theme.title" data-testid="harness-at-file-picker-header">{{ 'harness.atFile.header' | translate }}</span>
   </header>
 
   @if (error()) {
-    <p [class]="theme.error" role="alert" data-testid="harness-at-file-picker-error">
+    <p [class]="theme.error" role="alert" data-testid="harness-at-file-picker-error" [animate.enter]="theme.stateEnter">
       {{ 'harness.atFile.error' | translate }}
       <span>{{ error() }}</span>
     </p>
   } @else if (loading()) {
-    <p [class]="theme.status" role="status" aria-busy="true" data-testid="harness-at-file-picker-loading">
+    <p [class]="theme.status" role="status" aria-busy="true" data-testid="harness-at-file-picker-loading" [animate.enter]="theme.stateEnter">
       {{ 'harness.atFile.loading' | translate }}
     </p>
   }
@@ -53,7 +56,7 @@
       }
     </ul>
   } @else if (!loading() && !error()) {
-    <p [class]="theme.empty" role="status" data-testid="harness-at-file-picker-empty">
+    <p [class]="theme.empty" role="status" data-testid="harness-at-file-picker-empty" [animate.enter]="theme.stateEnter">
       {{ 'harness.atFile.empty' | translate }}
     </p>
   }
@@ -64,3 +67,4 @@
     </p>
   }
 </section>
+}

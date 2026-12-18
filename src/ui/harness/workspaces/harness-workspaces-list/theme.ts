@@ -40,6 +40,7 @@ export interface IHarnessWorkspacesListTheme {
   readonly list: string;
   readonly grid: string;
   readonly card: string;
+  readonly cardEnter: string;
   readonly cardBody: string;
   readonly cardHead: string;
   readonly cardTitle: string;
@@ -80,6 +81,7 @@ export const harnessWorkspacesListTheme = {
   grid: 'dcfh-workspaces-list__grid',
   card:
     'dcfh-workspaces-list__card h-full rounded-xl! border-gray-200! shadow-theme-xs! dark:border-gray-700!',
+  cardEnter: 'animate-[dcfh-fade-rise_160ms_ease-out_both]',
   cardBody: 'dcfh-workspaces-list__card-body flex h-full min-h-[170px] flex-col gap-3',
   cardHead: 'dcfh-workspaces-list__card-head flex items-start justify-between gap-2',
   cardTitle:

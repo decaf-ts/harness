@@ -8,6 +8,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -15,6 +16,7 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
 } from '@angular/core';
 import {
@@ -66,6 +68,8 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
   protected readonly theme: IHarnessAtFilePickerTheme = harnessAtFilePickerTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly destroyRef = inject(DestroyRef);
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -104,6 +108,8 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
     if (length === 0) return -1;
     return Math.min(Math.max(this.activeIndex(), 0), length - 1);
   });
+  /** Whether the panel is playing its leave animation before emitting `pick` or `dismiss`. */
+  protected readonly leaving = signal(false);
   /** Per-instance id of the listbox element. */
   protected readonly listId = computed(() => `${this.uid()}-listbox`);
   /** Per-instance id of the active option, or `null` when none is active. */
@@ -117,6 +123,9 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.leaveTimer) clearTimeout(this.leaveTimer);
     });
   }
 
@@ -139,12 +148,31 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
   }
 
   /**
-   * @description Emit the accepted candidate.
+   * @description Emit the accepted candidate after the panel's leave animation.
    * @param {HarnessAtFileCandidate} candidate - the selected row.
    * @returns {void}
    */
   choose(candidate: HarnessAtFileCandidate): void {
-    this.pick.emit(candidate);
+    this.finish(() => this.pick.emit(candidate));
+  }
+
+  /**
+   * @description Dismiss the picker after the panel's leave animation.
+   * @returns {void}
+   */
+  handleDismiss(): void {
+    this.finish(() => this.dismiss.emit());
+  }
+
+  /**
+   * @description Play the leave animation once, then emit the terminal event.
+   * @param {() => void} emit - event emission executed after the leave duration.
+   * @returns {void}
+   */
+  private finish(emit: () => void): void {
+    if (this.leaving()) return;
+    this.leaving.set(true);
+    this.leaveTimer = setTimeout(emit, 100);
   }
 
   /**
@@ -153,7 +181,7 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
    * @returns {void}
    */
   navigateCandidate(candidate: HarnessAtFileCandidate): void {
-    if (candidate.kind !== 'dir') return;
+    if (candidate.kind !== 'dir' || this.leaving()) return;
     this.navigate.emit(candidate);
   }
 

@@ -66,7 +66,7 @@ export class MainComponent {
   protected readonly renderGlobals: Record<string, unknown> = { operation: 'update' };
 
   /** Renderer event handlers: the submit action calls the page's save function. */
-  protected readonly renderHandlers: Record<string, unknown> = {
+  protected readonly renderHandlers: Record<string, (event: unknown, data?: unknown) => Promise<void>> = {
     [ComponentEventNames.Submit]: (_event: unknown, data?: unknown): Promise<void> =>
       this.handleSubmit((data ?? {}) as Record<string, unknown>),
   };

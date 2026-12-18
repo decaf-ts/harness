@@ -35,6 +35,13 @@
   }
 }
 
+/* Stagger the card entrance up to the 12-item page size; later cards enter without delay. */
+@for $i from 2 through 12 {
+  :host ::ng-deep ngx-decaf-renderer:nth-child(#{$i}) ngx-decaf-harness-workspace-card ngx-decaf-card {
+    animation-delay: (($i - 1) * 20ms);
+  }
+}
+
 /* Forced override: table action cells are clickable cells rendered by the library table. */
 :host ::ng-deep ngx-decaf-table .dcf-table td[role='button'] {
   cursor: pointer;
