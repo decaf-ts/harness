@@ -1,0 +1,29 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../../../../dist/out-tsc/app",
+    "types": [],
+    "paths": {
+      "@angular/*": ["../../node_modules/@angular/*"],
+      "@decaf-ts/core/ram": ["../../node_modules/@decaf-ts/core/lib/ram"],
+      "@decaf-ts/overrides/ui-decorators": [
+        "../../node_modules/@decaf-ts/ui-decorators/lib/esm/model/overrides.js"
+      ],
+      "@harness/ui": ["../ui/harness/public-api.ts"],
+      "@harness/slots": ["../ui/slots/public-api.ts"],
+      "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
+      "@decaf-ts/harness-browser/ui": ["../../plugins/browser/src/ui/index.ts"],
+      "@decaf-ts/harness/shared": ["../shared/index.ts"],
+      "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
+    }
+  },
+  "files": ["../../main.ts", "../../polyfills.ts"],
+  "include": [
+    "../../**/*.d.ts",
+    "../../../../../node_modules/@decaf-ts/**/*.d.ts",
+    "../../../../../plugins/browser/src/ui/**/*.ts",
+    "../../../../../plugins/browser/src/shared/**/*.ts"
+  ],
+  "exclude": ["../../../../../plugins/browser/src/ui/**/*.spec.ts"]
+}

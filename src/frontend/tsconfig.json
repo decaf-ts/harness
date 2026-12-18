@@ -37,6 +37,7 @@
       "@harness/ui": ["../ui/harness/public-api.ts"],
       "@harness/slots": ["../ui/slots/public-api.ts"],
       "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
+      "@decaf-ts/harness-browser/ui": ["src/app/plugins/browser-ui.d.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
