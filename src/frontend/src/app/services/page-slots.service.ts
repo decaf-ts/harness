@@ -7,11 +7,12 @@
  * page leaves (`NavigationStart`) or the service is destroyed. No plugin or page names are known
  * here: the page model is the only source of truth.
  */
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
+import { NgxMenuService } from '@decaf-ts/for-angular';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { filter } from 'rxjs';
 import { getModelSlotComponents, getModelSlots } from '../slots/slot.decorator';
@@ -37,10 +38,27 @@ export class PageSlotsService {
   private readonly router = inject(Router);
   private readonly registry = inject(SLOT_REGISTRY);
   private readonly menu = inject(MenuService);
+  private readonly layoutMenu = inject(NgxMenuService);
   private disposers: Array<() => void> = [];
   private activePath: string | null = null;
+  /** Whether a page-owned left part currently occupies the menu header. */
+  private readonly leftActive = signal(false);
+  /** Menu presentation state saved before a left part forced the menu expanded and fixed. */
+  private previousMenuState: { collapsed: boolean; fixed: boolean } | null = null;
 
   constructor() {
+    // A page's left part needs the full menu width: keep the menu expanded and pinned while
+    // that page is active, even across breakpoint changes or external toggles.
+    effect(() => {
+      if (!this.leftActive()) return;
+      const fixed = this.layoutMenu.fixed();
+      const collapsed = this.layoutMenu.collapsed();
+      if (fixed && !collapsed) return;
+      untracked(() => {
+        this.layoutMenu.fixed.set(true);
+        this.layoutMenu.collapsed.set(false);
+      });
+    });
     this.router.events
       .pipe(
         filter((event): event is NavigationStart | NavigationEnd => event instanceof NavigationStart || event instanceof NavigationEnd),
@@ -102,8 +120,25 @@ export class PageSlotsService {
 
   /** Publishes the page's left part into the shell menu header, hiding the route-driven menu. */
   private publishLeftComponent(component: unknown): void {
+    if (!this.previousMenuState) {
+      this.previousMenuState = {
+        collapsed: this.layoutMenu.collapsed(),
+        fixed: this.layoutMenu.fixed(),
+      };
+    }
     this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
-    this.disposers.push(() => this.menu.clearHeader());
+    this.layoutMenu.fixed.set(true);
+    this.layoutMenu.collapsed.set(false);
+    this.leftActive.set(true);
+    this.disposers.push(() => {
+      this.leftActive.set(false);
+      this.menu.clearHeader();
+      const previous = this.previousMenuState;
+      this.previousMenuState = null;
+      if (!previous) return;
+      this.layoutMenu.collapsed.set(previous.collapsed);
+      this.layoutMenu.fixed.set(previous.fixed);
+    });
   }
 
   /** Model name resolved by the deepest active route snapshot. */
