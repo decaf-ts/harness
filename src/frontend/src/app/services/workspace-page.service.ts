@@ -12,7 +12,7 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
-import type { AgentChatModel, AgentChatModelSelection, DcfAgentChatComponent } from '@harness/agent';
+import type { AgentChatModel, AgentChatModelReasoning, AgentChatModelSelection, DcfAgentChatComponent } from '@harness/agent';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -60,6 +60,20 @@ function errorMessageOf(error: unknown): string {
   return String(error);
 }
 
+/**
+ * Reasoning efforts per provider id. The catalogue (`/ai/providers`) does not advertise reasoning metadata
+ * yet, so the selector would hide its reasoning row; DeepSeek models take `high` and `max` (the dsh harness
+ * sends both as `reasoningEffort`). No default effort: the selector offers "provider default" first.
+ */
+const REASONING_BY_PROVIDER: Readonly<Record<string, AgentChatModelReasoning>> = {
+  deepseek: {
+    efforts: [
+      { id: 'high', name: 'High' },
+      { id: 'max', name: 'Max' },
+    ],
+  },
+};
+
 /** Flattens the provider catalogue into the selector model list. */
 function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
   const seen = new Set<string>();
@@ -70,11 +84,13 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
       const key = `${group}:${model}`;
       if (!model || seen.has(key)) continue;
       seen.add(key);
+      const reasoning = REASONING_BY_PROVIDER[provider.id];
       models.push({
         id: model,
         name: model,
         provider: group,
         ...(provider.description ? { description: provider.description } : {}),
+        ...(reasoning ? { reasoning } : {}),
       });
     }
   }
