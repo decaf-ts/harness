@@ -1,0 +1,476 @@
+/**
+ * @module harness-ui/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
+ * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
+ * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
+ * null (one foldable group per workspace in host order plus an ungrouped bucket). Data loads
+ * through {@link HarnessUiApi} (`workspaces` + `sessions`) and refreshes on demand. The
+ * orchestration pill is hidden unless `showOrchestration` is true. Every visual class comes from
+ * {@link harnessWorkspaceSessionsListTheme}; the host palette follows {@link NgxMediaService}.
+ */
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  DcfEmptyStateComponent,
+  DcfIconComponent,
+  DcfSpinnerComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
+import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { TranslateService } from '@ngx-translate/core';
+import { forkJoin } from 'rxjs';
+import { harnessErrorMessage } from '../../api/errors';
+import { HarnessUiApi } from '../../api/harness-api.service';
+import type { WorkspaceView } from '../../api/types';
+import {
+  collapseSessionRows,
+  deriveGroups,
+  deriveSearchResults,
+  relativeTime,
+  sanitizeSearchQuery,
+} from './harness-session-list.model';
+import type {
+  ICollapsedRowsResult,
+  IHarnessSessionGroup,
+  IHarnessSessionListSession,
+  IHarnessSessionRow,
+} from './harness-session-list.model';
+import { harnessWorkspaceSessionsListTheme } from './theme';
+import type { IHarnessWorkspaceSessionsListTheme } from './theme';
+
+const UNGROUPED_KEY = '__ungrouped__';
+
+/**
+ * @description Harness workspace sessions list (`ngx-decaf-harness-workspace-sessions-list`).
+ * @summary Reusable sessions list supporting a scoped single-workspace mode and an
+ * all-workspaces grouped mode. Self-loads workspaces and sessions through {@link HarnessUiApi},
+ * exposes search, refresh, section/group fold and 5-row collapse as local state, and emits the
+ * host actions through outputs. No router usage inside the component.
+ * @class HarnessWorkspaceSessionsList
+ * @category Harness UI
+ */
+@Dynamic()
+@Component({
+  selector: 'ngx-decaf-harness-workspace-sessions-list',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfEmptyStateComponent,
+    DcfIconComponent,
+    DcfSpinnerComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: './harness-workspace-sessions-list.component.html',
+  styleUrl: './harness-workspace-sessions-list.component.scss',
+})
+export class HarnessWorkspaceSessionsList implements IDecafComponent {
+  /** Theme slots of the sessions list. */
+  protected readonly theme: IHarnessWorkspaceSessionsListTheme = harnessWorkspaceSessionsListTheme;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly mediaService = inject(NgxMediaService);
+  private readonly api = inject(HarnessUiApi);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Caller-provided classes joined to the root slot. */
+  readonly className = input('');
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-workspace-sessions-list-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model('');
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the media service's dark palette. */
+  readonly enableDarkMode = input(true);
+
+  /** Workspace scope; `null` renders every workspace grouped. */
+  readonly workspaceId = input<string | null>(null);
+  /** Selected session id highlighted in the list. */
+  readonly activeSessionId = input<string | null>(null);
+  /** Render the orchestration pill; hidden by default. */
+  readonly showOrchestration = input(false);
+  /** Cap of local search results. */
+  readonly searchResultLimit = input(50);
+
+  /** Emitted when a session row or search result is selected. */
+  readonly sessionSelected = output<{ sessionId: string; workspaceId?: string }>();
+  /** Emitted when the new-session button is triggered. */
+  readonly newSession = output<{ workspaceId?: string }>();
+  /** Emitted when a workspace is selected (multi-mode header or switch button). */
+  readonly workspaceSelected = output<{ workspaceId?: string }>();
+  /** Emitted when the orchestration pill is clicked. */
+  readonly orchestrationClick = output<{ workspaceId: string }>();
+  /** Emitted after a manual refresh or retry completes. */
+  readonly refreshDone = output<void>();
+
+  /** Registered workspaces loaded from the API. */
+  readonly workspaces = signal<WorkspaceView[]>([]);
+  /** Session summaries loaded from the API. */
+  readonly sessions = signal<IHarnessSessionListSession[]>([]);
+  /** Pinned session ids (empty until the API exposes a baseline). */
+  readonly pinnedSessionIds = signal<string[]>([]);
+  /** Whether the initial or refresh load is in flight. */
+  readonly loading = signal(false);
+  /** Last load failure, or `null`. */
+  readonly error = signal<string | null>(null);
+  /** Sanitized active search query. */
+  readonly query = signal('');
+  /** Raw search input value (clear button visibility). */
+  readonly queryInput = signal('');
+  /** Whether the inline search box is expanded. */
+  readonly searchExpanded = signal(false);
+  /** Whether the Fixadas section is folded. */
+  readonly foldedPinned = signal(false);
+  /** Whether the Sessões section is folded. */
+  readonly foldedSessions = signal(false);
+  /** Workspace group keys whose session rows are expanded beyond 5. */
+  readonly expandedSessionGroups = signal<Set<string>>(new Set());
+  /** Folded workspace group keys in all-workspaces mode. */
+  readonly foldedGroups = signal<Set<string>>(new Set());
+
+  /** Whether the component runs in scoped single-workspace mode. */
+  readonly scoped = computed(() => this.workspaceId() !== null);
+  /** Derived workspace groups/sections. */
+  readonly groups = computed<IHarnessSessionGroup[]>(() =>
+    deriveGroups({
+      workspaces: this.workspaces(),
+      sessions: this.sessions(),
+      workspaceId: this.workspaceId(),
+      pinnedSessionIds: this.pinnedSessionIds(),
+      orderBy: 'updated',
+    })
+  );
+  /** The scoped group, or `null` in all-workspaces mode. */
+  readonly scopedGroup = computed<IHarnessSessionGroup | null>(() =>
+    this.scoped() ? (this.groups()[0] ?? null) : null
+  );
+  /** Display title of the scoped workspace. */
+  readonly scopedTitle = computed(() => this.scopedGroup()?.title ?? '');
+  /** Every visible row across all groups (search source). */
+  readonly allRows = computed<IHarnessSessionRow[]>(() => this.groups().flatMap((group) => group.rows));
+  /** Local search results. */
+  readonly searchResults = computed(() => deriveSearchResults({ rows: this.allRows(), query: this.query(), limit: this.searchResultLimit() }));
+  /** Whether a search query is active. */
+  readonly searching = computed(() => this.query().length > 0);
+  /** Search toggle disabled when no session is available. */
+  readonly searchDisabled = computed(() => this.allRows().length === 0);
+  /** Root theme classes joined with caller classes. */
+  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  constructor() {
+    effect(() => {
+      const enabled = this.enableDarkMode();
+      const isDark = enabled && this.mediaService.isDarkModeSignal();
+      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+    });
+    effect(() => {
+      this.workspaceId();
+      untracked(() => this.closeSearch());
+    });
+    this.load(false);
+  }
+
+  /**
+   * @description Reload workspaces and sessions from the API.
+   * @summary Emits `refreshDone` when the reload completes (success or failure).
+   * @return {void}
+   * @method
+   */
+  refresh(): void {
+    this.load(true);
+  }
+
+  /**
+   * @description Expand the inline search box and focus its input.
+   * @return {void}
+   * @method
+   */
+  focusSearch(): void {
+    this.searchExpanded.set(true);
+    this.focusSearchInput();
+  }
+
+  /**
+   * @description Toggle the inline search box; collapsing clears the query.
+   * @return {void}
+   * @method
+   */
+  handleToggleSearch(): void {
+    if (this.searchExpanded()) {
+      this.closeSearch();
+      this.searchExpanded.set(false);
+      return;
+    }
+    this.searchExpanded.set(true);
+    this.focusSearchInput();
+  }
+
+  /**
+   * @description Update the local search query from the input value.
+   * @param {Event} event - input event.
+   * @return {void}
+   * @method
+   */
+  handleSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.queryInput.set(value);
+    this.query.set(sanitizeSearchQuery(value));
+  }
+
+  /**
+   * @description Clear the search query and refocus the input.
+   * @return {void}
+   * @method
+   */
+  handleSearchClear(): void {
+    this.clearSearch();
+    this.focusSearchInput();
+  }
+
+  /**
+   * @description Handle Escape inside the search box.
+   * @summary Escape clears the query and collapses the search box.
+   * @param {KeyboardEvent} event - keydown event.
+   * @return {void}
+   * @method
+   */
+  handleSearchKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    this.closeSearch();
+    this.searchExpanded.set(false);
+  }
+
+  /**
+   * @description Toggle the Fixadas section fold.
+   * @return {void}
+   * @method
+   */
+  handleTogglePinned(): void {
+    this.foldedPinned.update((folded) => !folded);
+  }
+
+  /**
+   * @description Toggle the Sessões section fold.
+   * @return {void}
+   * @method
+   */
+  handleToggleSessions(): void {
+    this.foldedSessions.update((folded) => !folded);
+  }
+
+  /**
+   * @description Toggle a multi-workspace group fold and emit workspace selection.
+   * @param {IHarnessSessionGroup} group - the clicked group.
+   * @return {void}
+   * @method
+   */
+  handleGroupHeaderClick(group: IHarnessSessionGroup): void {
+    const key = this.groupKey(group);
+    this.foldedGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    if (!group.ungrouped && group.workspaceId) this.workspaceSelected.emit({ workspaceId: group.workspaceId });
+  }
+
+  /**
+   * @description Toggle the 5-row overflow of one group.
+   * @param {IHarnessSessionGroup} group - the group whose rows expand or collapse.
+   * @return {void}
+   * @method
+   */
+  handleToggleOverflow(group: IHarnessSessionGroup): void {
+    const key = this.groupKey(group);
+    this.expandedSessionGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  /**
+   * @description Emit selection for a session row or search result.
+   * @param {IHarnessSessionRow} row - the selected row.
+   * @return {void}
+   * @method
+   */
+  handleSelectSession(row: IHarnessSessionRow): void {
+    this.sessionSelected.emit({
+      sessionId: row.sessionId,
+      ...(row.workspaceId ? { workspaceId: row.workspaceId } : {}),
+    });
+  }
+
+  /**
+   * @description Emit the new-session request for a workspace.
+   * @param {string|null} workspaceId - workspace scope, or `null` when absent.
+   * @return {void}
+   * @method
+   */
+  handleNewSession(workspaceId: string | null | undefined): void {
+    this.newSession.emit(workspaceId ? { workspaceId } : {});
+  }
+
+  /**
+   * @description Emit the workspace-selected output from the 4th header button.
+   * @return {void}
+   * @method
+   */
+  handleWorkspaceSwitch(): void {
+    const workspaceId = this.workspaceId();
+    this.workspaceSelected.emit(workspaceId ? { workspaceId } : {});
+  }
+
+  /**
+   * @description Emit the orchestration click for a workspace.
+   * @param {string} workspaceId - workspace whose pill was clicked.
+   * @return {void}
+   * @method
+   */
+  handleOrchestrationClick(workspaceId: string): void {
+    this.orchestrationClick.emit({ workspaceId });
+  }
+
+  /**
+   * @description Format a timestamp with the compact relative-time buckets.
+   * @param {number} at - epoch milliseconds.
+   * @return {string} translated compact label, or an empty string for invalid values.
+   * @method
+   */
+  relativeLabel(at: number): string {
+    const value = relativeTime(at, Date.now());
+    if (!value) return '';
+    if (value.bucket === 'now') return this.translate.instant('harness.sessionsList.time.now');
+    return this.translate.instant(`harness.sessionsList.time.${value.bucket}`, { n: value.count });
+  }
+
+  /**
+   * @description Stable tracking key for one group.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {string} workspace id or the ungrouped key.
+   * @method
+   */
+  groupKey(group: IHarnessSessionGroup): string {
+    return group.workspaceId ?? UNGROUPED_KEY;
+  }
+
+  /**
+   * @description Whether a multi-workspace group is folded.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {boolean} `true` when folded.
+   * @method
+   */
+  isGroupFolded(group: IHarnessSessionGroup): boolean {
+    return this.foldedGroups().has(this.groupKey(group));
+  }
+
+  /**
+   * @description Whether a group shows its rows expanded beyond the 5-row limit.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {boolean} `true` when expanded.
+   * @method
+   */
+  isGroupExpanded(group: IHarnessSessionGroup): boolean {
+    return this.expandedSessionGroups().has(this.groupKey(group));
+  }
+
+  /**
+   * @description Rows rendered by a group's sessions list.
+   * @summary Scoped mode splits pinned rows into the Fixadas section; all-workspaces mode lists
+   * every row of the group.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {IHarnessSessionRow[]} rows for the group list.
+   * @method
+   */
+  sessionRowsFor(group: IHarnessSessionGroup): IHarnessSessionRow[] {
+    return this.scoped() ? group.unpinnedRows : group.rows;
+  }
+
+  /**
+   * @description Visible rows and overflow data of a group's 5-row collapse.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {ICollapsedRowsResult} collapse state.
+   * @method
+   */
+  collapseState(group: IHarnessSessionGroup): ICollapsedRowsResult {
+    return collapseSessionRows(this.sessionRowsFor(group), !this.isGroupExpanded(group));
+  }
+
+  /**
+   * @description Accessible label for a group's new-session button.
+   * @param {IHarnessSessionGroup} group - derived group.
+   * @return {string} translated aria-label.
+   * @method
+   */
+  newSessionAria(group: IHarnessSessionGroup): string {
+    const name = group.ungrouped
+      ? this.translate.instant('harness.sessionsList.group.ungrouped')
+      : group.title;
+    return this.translate.instant('harness.sessionsList.actions.newSession.aria', { name });
+  }
+
+  private load(emitDone: boolean): void {
+    this.loading.set(true);
+    this.error.set(null);
+    forkJoin({ workspaces: this.api.workspaces(), sessions: this.api.sessions() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ workspaces, sessions }) => {
+          this.workspaces.set(Array.isArray(workspaces) ? workspaces : []);
+          this.sessions.set(Array.isArray(sessions) ? (sessions as IHarnessSessionListSession[]) : []);
+          this.loading.set(false);
+          if (emitDone) this.refreshDone.emit();
+        },
+        error: (error: unknown) => {
+          this.error.set(harnessErrorMessage(error));
+          this.loading.set(false);
+          if (emitDone) this.refreshDone.emit();
+        },
+      });
+  }
+
+  private closeSearch(): void {
+    this.query.set('');
+    this.queryInput.set('');
+    this.searchExpanded.set(false);
+  }
+
+  private clearSearch(): void {
+    this.query.set('');
+    this.queryInput.set('');
+  }
+
+  private focusSearchInput(): void {
+    Promise.resolve().then(() => {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(
+        '[data-testid="sessions-list-search-input"]'
+      );
+      input?.focus();
+    });
+  }
+}

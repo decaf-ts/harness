@@ -1602,6 +1602,68 @@
         "workspace": "Open workspace folder form",
         "session": "Open workspace sessions"
       }
+    },
+    "sessionsList": {
+      "aria": "Workspace sessions",
+      "loading": "Loading sessions…",
+      "loadError": "The sessions list could not be loaded.",
+      "orchestration": "Orchestration",
+      "search": {
+        "sessions": {
+          "aria": "Search sessions"
+        },
+        "placeholder": "Search session names",
+        "clear": "Clear search",
+        "results": {
+          "aria": "Search results"
+        },
+        "noMatches": "No matching sessions",
+        "hasMore": "Showing the first {n} results. Narrow your search."
+      },
+      "actions": {
+        "refresh": {
+          "aria": "Refresh sessions"
+        },
+        "newSession": {
+          "aria": "New session in {name}"
+        },
+        "switchWorkspace": {
+          "aria": "Switch workspace"
+        }
+      },
+      "section": {
+        "pinned": "Pinned",
+        "sessions": "Sessions"
+      },
+      "pinned": {
+        "empty": "No pinned sessions yet"
+      },
+      "sessions": {
+        "empty": "No Historic Yet",
+        "expand": "Show {n} more sessions",
+        "collapse": "Show less"
+      },
+      "empty": {
+        "none": "No sessions yet"
+      },
+      "group": {
+        "ungrouped": "Ungrouped"
+      },
+      "session": {
+        "new": "New Session"
+      },
+      "status": {
+        "running": "Running",
+        "waiting": "Waiting"
+      },
+      "time": {
+        "now": "now",
+        "minutes": "{n}min",
+        "hours": "{n}h",
+        "days": "{n}d",
+        "months": "{n}mo",
+        "years": "{n}y"
+      }
     }
   },
   "at": {

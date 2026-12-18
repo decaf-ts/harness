@@ -293,6 +293,13 @@ export {
 export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
 export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
 export { HarnessWorkspaceFilesTab } from "./workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component";
+export { HarnessWorkspaceSessionsList } from "./workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+export type {
+  IHarnessSessionGroup,
+  IHarnessSessionListSession,
+  IHarnessSessionRow,
+  RelativeTimeBucket,
+} from "./workspaces/harness-workspace-sessions-list/harness-session-list.model";
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export {
   HarnessFilePreviewComponent,

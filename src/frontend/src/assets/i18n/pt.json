@@ -1507,6 +1507,68 @@
         "workspace": "Abrir formulário de pasta de workspace",
         "session": "Abrir sessões do workspace"
       }
+    },
+    "sessionsList": {
+      "aria": "Sessões do workspace",
+      "loading": "A carregar sessões…",
+      "loadError": "Não foi possível carregar a lista de sessões.",
+      "orchestration": "Orquestração",
+      "search": {
+        "sessions": {
+          "aria": "Buscar sessões"
+        },
+        "placeholder": "Pesquisar nomes de sessões",
+        "clear": "Limpar pesquisa",
+        "results": {
+          "aria": "Resultados da pesquisa"
+        },
+        "noMatches": "Nenhuma sessão correspondente",
+        "hasMore": "Mostrando os primeiros {n} resultados. Restrinja sua pesquisa."
+      },
+      "actions": {
+        "refresh": {
+          "aria": "Atualizar sessões"
+        },
+        "newSession": {
+          "aria": "Nova sessão em {name}"
+        },
+        "switchWorkspace": {
+          "aria": "Trocar de workspace"
+        }
+      },
+      "section": {
+        "pinned": "Fixadas",
+        "sessions": "Sessões"
+      },
+      "pinned": {
+        "empty": "Nenhuma sessão fixada ainda"
+      },
+      "sessions": {
+        "empty": "Nenhum histórico ainda",
+        "expand": "Mostrar mais {n} sessões",
+        "collapse": "Mostrar menos"
+      },
+      "empty": {
+        "none": "Ainda não há sessões"
+      },
+      "group": {
+        "ungrouped": "Desagrupado"
+      },
+      "session": {
+        "new": "Nova sessão"
+      },
+      "status": {
+        "running": "Em execução",
+        "waiting": "A aguardar"
+      },
+      "time": {
+        "now": "agora",
+        "minutes": "{n}min",
+        "hours": "{n}h",
+        "days": "{n}d",
+        "months": "{n} mês",
+        "years": "{n}s"
+      }
     }
   },
   "at": {
