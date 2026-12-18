@@ -534,14 +534,11 @@
           </div>
 
           <div [class]="theme.field">
-            <ngx-decaf-label
-              [for]="visibilitySelectId()"
-              [label]="'harness.projects.field.visibility' | translate"
-            ></ngx-decaf-label>
             <ngx-decaf-select
               [for]="visibilitySelectId()"
               [name]="'visibility'"
               [formGroup]="form"
+              [label]="'harness.projects.field.visibility'"
               [className]="theme.fieldControl"
               [options]="visibilityOptions"
               [translatable]="true"
@@ -553,7 +550,6 @@
             <div
               [class]="theme.confirm"
               role="alert" aria-live="assertive"
-              aria-live="polite"
               data-testid="project-workspace-confirm"
             >
               <p [class]="theme.confirmText">

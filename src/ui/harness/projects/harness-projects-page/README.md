@@ -69,7 +69,7 @@ shows `harness.projects.workspace.reassignConfirm` with the from/to labels and t
 clears `pendingReassign` and keeps the dialog open. A first assignment (empty -> workspace) and an
 edit that keeps the current workspace never ask.
 
-## data-testid and `dcf-` id contract (do not regress)
+## data-testid and uid-derived id contract (do not regress)
 
 | testid | Element |
 | --- | --- |
@@ -95,7 +95,9 @@ Every rendered control id derives from the component `uid`: `<uid>-dialog-title`
 `aria-busy`, `role="status"`/`alert`/`dialog`/`list`/`group` wiring, `aria-modal`,
 `aria-labelledby` (the dialog title id) and `aria-live="polite"`. Controls render through
 `ngx-decaf-button`, `ngx-decaf-input`, `ngx-decaf-label`, `ngx-decaf-text-area` and
-`ngx-decaf-select`; the activity table stays a native semantic `<table>` because its rich cells
+`ngx-decaf-select`; the visibility select binds the library `[label]` input (internal label and
+`aria-labelledby` on the combobox, no external `<label for>`), and the workspace picker select is
+named by its `[placeholder]`; the activity table stays a native semantic `<table>` because its rich cells
 (tone dots/pills) and header keys do not fit the library table's plain-cell model.
 
 ## i18n key groups

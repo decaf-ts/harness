@@ -136,4 +136,27 @@ describe("batch B2 standards and native elements", () => {
       }
     }
   });
+
+  it("names every B2 select and keeps at most one aria-live attribute per element", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith(".html"))) {
+      const source = read(file);
+      for (const tag of source.match(/<[a-zA-Z][^>]*>/g) ?? []) {
+        const live = tag.match(/\baria-live\s*=/g) ?? [];
+        expect({ file, tag, duplicateLive: live.length > 1 }).toEqual({
+          file,
+          tag,
+          duplicateLive: false,
+        });
+      }
+      if (file.match(/harness-(project-settings|projects-page|scoped-integrations|workspace-picker)/)) {
+        for (const tag of source.match(/<ngx-decaf-select\b[^>]*>/g) ?? []) {
+          expect({ file, tag, named: /\[label\]|\[placeholder\]/.test(tag) }).toEqual({
+            file,
+            tag,
+            named: true,
+          });
+        }
+      }
+    }
+  });
 });

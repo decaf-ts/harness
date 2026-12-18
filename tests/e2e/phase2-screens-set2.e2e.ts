@@ -3300,7 +3300,10 @@ async function tabToFocus(page: Page, testId: string, max = 90): Promise<string>
       if (!element) return null;
       const style = getComputedStyle(element);
       return {
-        testId: element.getAttribute("data-testid") ?? element.tagName.toLowerCase(),
+        testId:
+          element.getAttribute("data-testid") ??
+          element.closest("[data-testid]")?.getAttribute("data-testid") ??
+          element.tagName.toLowerCase(),
         outlineStyle: style.outlineStyle,
         outlineWidth: style.outlineWidth,
       };
@@ -3381,7 +3384,7 @@ test.describe("workspace session surface", () => {
     await expect(sessionList).toContainText("Fix login flow");
     await expect(sessionList).toContainText("Refactor billing");
     await expect(
-      page.locator('[data-testid="workspace-session-sess-1"]'),
+      page.locator('[data-testid="workspace-session-sess-1"] button'),
     ).toHaveAttribute("aria-current", "true");
 
     // Transcript: user text, assistant text, matched tool card.
@@ -3395,9 +3398,9 @@ test.describe("workspace session surface", () => {
     await expect(toolCard).toContainText("done");
 
     // Files tab: changed file + counts derived from the patch call.
-    await page.locator('[data-testid="workspace-session-tab-files"]').click();
+    await page.locator('[data-testid="workspace-session-tab-files"] button').click();
     await expect(
-      page.locator('[data-testid="workspace-session-tab-files"]'),
+      page.locator('[data-testid="workspace-session-tab-files"] button'),
     ).toHaveAttribute("aria-selected", "true");
     const changed = page.locator('[data-testid="workspace-session-changed"]');
     await expect(changed).toContainText("src/app.ts");
@@ -3405,13 +3408,13 @@ test.describe("workspace session surface", () => {
     await expect(changed).toContainText("-1");
 
     // Checks tab: check-like tool result surfaces as a pill.
-    await page.locator('[data-testid="workspace-session-tab-checks"]').click();
+    await page.locator('[data-testid="workspace-session-tab-checks"] button').click();
     await expect(page.locator('[data-testid="workspace-session-check"]')).toContainText(
       "npm test",
     );
 
     // Usage tab: cost from the cost ledger + token bars, no fabricated values.
-    await page.locator('[data-testid="workspace-session-tab-usage"]').click();
+    await page.locator('[data-testid="workspace-session-tab-usage"] button').click();
     const cost = page.locator('[data-testid="workspace-session-cost"]');
     await expect(cost).toContainText("1.21");
     await expect(
@@ -3421,7 +3424,7 @@ test.describe("workspace session surface", () => {
     ).toHaveCount(3);
 
     // Graph tab: reuses the shared run-graph mini component.
-    await page.locator('[data-testid="workspace-session-tab-graph"]').click();
+    await page.locator('[data-testid="workspace-session-tab-graph"] button').click();
     await expect(page.locator("ngx-decaf-run-graph-mini")).toBeVisible();
 
     // Navigation contract.
@@ -3460,10 +3463,10 @@ test.describe("workspace session surface", () => {
       tab: string,
       expected: string,
     ): Promise<void> => {
-      await page.locator(`[data-testid="workspace-session-tab-${tab}"]`).click();
+      await page.locator(`[data-testid="workspace-session-tab-${tab}"] button`).click();
       await expect(
         page.locator(
-          `[data-testid="workspace-session-tab-${tab}"]`,
+          `[data-testid="workspace-session-tab-${tab}"] button`,
         ),
       ).toHaveAttribute("aria-selected", "true");
       await expect(
@@ -3499,7 +3502,7 @@ test.describe("workspace session surface", () => {
       await installSet2Api(page);
       await installSessionRoutes(page, ENCODED_SESSION_EVENTS);
       await openSession(page);
-      await page.locator('[data-testid="workspace-session-tab-files"]').click();
+      await page.locator('[data-testid="workspace-session-tab-files"] button').click();
       await expect(
         page.locator('[data-testid="workspace-session-changed"]'),
       ).toContainText("src/app.ts", { timeout: 3000 });

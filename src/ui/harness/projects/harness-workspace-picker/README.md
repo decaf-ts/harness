@@ -21,7 +21,7 @@ media service's dark palette.
 ```html
 <ngx-decaf-harness-workspace-picker
   [workspaces]="workspaces()"        <!-- WorkspaceView[]; default [] -->
-  controlId="settings-workspace"      <!-- id of the select and the search id prefix; default 'workspace-picker' -->
+  [controlId]="workspaceControlId()"  <!-- uid-derived id of the select combobox and the search/invalid prefix; default 'workspace-picker' -->
   testIdPrefix="settings-workspace-picker" <!-- data-testid prefix; default 'workspace-picker' -->
   formControlName="workspaceId"       <!-- ControlValueAccessor binding -->
   [className]="extra"                 <!-- appended to the root slot -->
@@ -78,7 +78,7 @@ Rendered through `DcfTranslatePipe`; no key is added or renamed by consumers:
 | `harness.projects.workspace.none` | Empty "no workspace" option. |
 | `harness.projects.workspace.unknown` | Invalid stored id hint (`{id}` interpolation). |
 | `harness.projects.workspace.noneRegistered` | Empty registry hint. |
-| `harness.projects.field.workspace` | Accessible name (`aria-label`) of the select combobox. |
+| `harness.projects.field.workspace` | Accessible name (`aria-label`, via `[placeholder]`) of the select combobox. The combobox is a `div role="combobox"`, so an external `<label for>` does not name it; consumers pass a uid-derived `controlId` and rely on this placeholder name. |
 
 ## data-testid contract (do not regress)
 

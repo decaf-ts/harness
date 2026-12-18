@@ -111,7 +111,7 @@ shared `harness.common.*` (retry, save, cancel, confirm). The library ships thes
 | `credential-row-<key>` | One row. |
 | `credential-effective-<key>` | Source badge with `data-source` (`project`, `workspace`, `organization`, `unresolved`). |
 | `credential-runtime-<key>` | Effective `secretRef` (or the unresolved label). |
-| `credential-remove-confirm-<key>` | Inline confirmation (`role="alert"`, `aria-live="polite"`). |
+| `credential-remove-confirm-<key>` | Inline confirmation (`role="alert"`, `aria-live="assertive"`). |
 | `credential-remove-confirm-button-<key>`, `credential-remove-cancel-<key>` | Confirmation actions. |
 | `credential-remove-<key>` | Direct-binding remove action. |
 | `credential-override-<key>` | Override action of an inherited row. |

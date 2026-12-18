@@ -117,14 +117,14 @@ noCredential, overrideHere, removeConfirm, removeOverride, source.*, validation.
 | `integrations-bindings-section` | Root `<section>` with `data-scope-kind` and `aria-busy`. |
 | `integration-binding-add` | Add action (disabled without a scope id). |
 | `integration-binding-form` | Add/override `<form>` (stable hook for submit gestures). |
-| `integration-binding-provider`, `integration-binding-credential`, `integration-binding-description`, `integration-binding-enabled` | `ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-input` and `ngx-decaf-checkbox` hosts; the provider input's inner `<input>` receives `list` through `harnessInnerAria` so it owns the `<datalist>`. Control ids derive from `uid` (`<uid>-provider`, `<uid>-credential`, `<uid>-description`, `<uid>-enabled`). |
+| `integration-binding-provider`, `integration-binding-credential`, `integration-binding-description`, `integration-binding-enabled` | `ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-input` and `ngx-decaf-checkbox` hosts; the provider input's inner `<input>` receives `list` through `harnessInnerAria` so it owns the `<datalist>`. Control ids derive from `uid` (`<uid>-provider`, `<uid>-credential`, `<uid>-description`, `<uid>-enabled`); the credential select binds the library `[label]` input so the combobox is named by the library's internal label. |
 | `integration-binding-error` | Inline validation error (`role="alert"`). |
 | `integration-binding-save`, `integration-binding-cancel` | Form actions. |
 | `integrations-bindings-empty` | Empty state (`role="status"`). |
 | `integration-binding-row-<provider>` | One row. |
 | `integration-binding-effective-<provider>` | Source badge with `data-source` (`project`, `workspace`, `organization`, `unresolved`). |
 | `integration-binding-credential-<provider>` | Credential label (or the no-credential label). |
-| `integration-binding-remove-confirm-<provider>` | Inline confirmation (`role="alert"`, `aria-live="polite"`). |
+| `integration-binding-remove-confirm-<provider>` | Inline confirmation (`role="alert"`, `aria-live="assertive"`). |
 | `integration-binding-remove-confirm-button-<provider>`, `integration-binding-remove-cancel-<provider>` | Confirmation actions. |
 | `integration-binding-remove-<provider>` | Direct-binding remove action. |
 | `integration-binding-override-<provider>` | Override action of an inherited row. |

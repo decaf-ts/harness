@@ -88,13 +88,10 @@
           ></ngx-decaf-input>
         </div>
         <div [class]="theme.field">
-          <ngx-decaf-label
-            [for]="projectSelectId()"
-            [label]="'harness.workspaces.field.project' | translate"
-          ></ngx-decaf-label>
           <ngx-decaf-select
             [for]="projectSelectId()"
             [name]="projectSelectId()"
+            [label]="'harness.workspaces.field.project'"
             [className]="theme.fieldControl"
             data-testid="new-workspace-project"
             [options]="projectOptions()"

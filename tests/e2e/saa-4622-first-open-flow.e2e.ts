@@ -900,19 +900,23 @@ test.describe("SAA-4622 clean first-open flow", () => {
     await newProjectButton.click();
     const projectForm = page.locator('[data-testid="project-form"]');
     await expect(projectForm).toBeVisible();
-    await page.locator('[data-testid="project-form-name"]').fill(PROJECT_NAME);
-    await page.locator('[data-testid="project-form-key"]').fill(PROJECT_KEY);
+    await page.locator('[data-testid="project-form-name"] input').fill(PROJECT_NAME);
+    await page.locator('[data-testid="project-form-key"] input').fill(PROJECT_KEY);
     await page
-      .locator('[data-testid="project-form-description"]')
+      .locator('[data-testid="project-form-description"] textarea')
       .fill(PROJECT_DESCRIPTION);
     await page
-      .locator('[data-testid="project-form-branch"]')
+      .locator('[data-testid="project-form-branch"] input')
       .fill(PROJECT_BRANCH);
-    await page
-      .locator('[data-testid="project-form-visibility"]')
-      .selectOption("private");
+    const visibilitySelect = page.locator(
+      '[data-testid="project-form-visibility"]',
+    );
+    await visibilitySelect.locator('[role="combobox"]').click();
+    await visibilitySelect
+      .locator('[role="option"]', { hasText: /private/i })
+      .click();
     await shot(page, "06-project-form.png");
-    await page.locator('[data-testid="project-form-save"]').click();
+    await page.locator('[data-testid="project-form-save"] button').click();
     await expect(projectForm).toHaveCount(0, { timeout: 30_000 });
     await expect(
       page.locator('[data-testid^="project-card-"]').filter({ hasText: PROJECT_NAME })
@@ -944,16 +948,17 @@ test.describe("SAA-4622 clean first-open flow", () => {
     await page.locator('[data-testid="new-workspace-open"]').click();
     const workspaceForm = page.locator('[data-testid="new-workspace-form"]');
     await expect(workspaceForm).toBeVisible();
-    await page.locator('[data-testid="new-workspace-path"]').fill(workspacePath);
-    await page.locator('[data-testid="new-workspace-title"]').fill(WORKSPACE_TITLE);
+    await page.locator('[data-testid="new-workspace-path"] input').fill(workspacePath);
+    await page.locator('[data-testid="new-workspace-title"] input').fill(WORKSPACE_TITLE);
     const projectSelect = page.locator('[data-testid="new-workspace-project"]');
-    await expect(projectSelect.locator(`option[value="${projectId}"]`)).toHaveCount(
-      1,
-      { timeout: 15_000 }
-    );
-    await projectSelect.selectOption(projectId);
+    await projectSelect.locator('[role="combobox"]').click();
+    const projectOption = projectSelect.locator('[role="option"]', {
+      hasText: `${PROJECT_NAME} (${PROJECT_KEY})`,
+    });
+    await expect(projectOption).toHaveCount(1, { timeout: 15_000 });
+    await projectOption.click();
     await shot(page, "08-workspace-form.png");
-    await page.locator('[data-testid="new-workspace-submit"]').click();
+    await page.locator('[data-testid="new-workspace-submit"] button').click();
     await expect(
       page.locator('[data-testid="new-workspace-success"]')
     ).toBeVisible({ timeout: 30_000 });

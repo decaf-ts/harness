@@ -86,7 +86,11 @@ export class HarnessWorkspacePickerComponent implements IDecafComponent, Control
 
   /** Available registered workspaces to pick from. */
   readonly workspaces = input<WorkspaceView[]>([]);
-  /** Id applied to the inner select combobox so a parent `<label for>` works. */
+  /**
+   * Id applied to the inner select combobox and the base of the `<controlId>-search` and
+   * `<controlId>-invalid` ids. The combobox is a `div role="combobox"` named by the select
+   * `[placeholder]` (the workspace label), not by an external `<label for>`.
+   */
   readonly controlId = input<string>('workspace-picker');
   /** Prefix for stable `data-testid` hooks. */
   readonly testIdPrefix = input<string>('workspace-picker');

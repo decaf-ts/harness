@@ -1026,10 +1026,20 @@ test.describe("settings section mount", () => {
 
     // Open the edit panel and choose the W2 target.
     await section.getByTestId("settings-edit").click();
-    const select = section.locator("#settings-workspace");
-    const search = section.getByTestId("settings-workspace-picker-search");
-    await expect(select).toBeEnabled();
-    await select.selectOption("ws-2");
+    const select = section.locator(
+      '[data-testid="settings-workspace-picker-select"] [role="combobox"]',
+    );
+    const search = section
+      .getByTestId("settings-workspace-picker-search")
+      .locator("input");
+    await expect(select).toHaveAttribute("tabindex", "0");
+    await select.click();
+    const scratchOption = section.locator(
+      '[data-testid="settings-workspace-picker-select"] [role="option"]',
+      { hasText: "Scratch workspace" },
+    );
+    await expect(scratchOption).toHaveCount(1);
+    await scratchOption.click();
     await section.getByTestId("settings-save").click();
 
     // The confirm dialog names the chosen target and freezes the picker.
@@ -1037,15 +1047,20 @@ test.describe("settings section mount", () => {
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("ws-1");
     await expect(confirm).toContainText("ws-2");
-    await expect(select).toBeDisabled();
+    await expect(select).toHaveAttribute("aria-disabled", "true");
+    await expect(select).toHaveAttribute("tabindex", "-1");
     await expect(search).toBeDisabled();
     expect(workspaceCalls).toHaveLength(0);
 
     // Attempting to change the frozen picker must not move it off W2.
-    await select
-      .selectOption("ws-3", { timeout: 1_500 })
-      .catch(() => undefined);
-    await expect(select).toHaveValue("ws-2");
+    await select.click({ timeout: 1_500 }).catch(() => undefined);
+    await expect(
+      section.locator(
+        '[data-testid="settings-workspace-picker-select"] [role="option"]',
+        { hasText: "Other workspace" },
+      ),
+    ).toHaveCount(0);
+    await expect(select).toContainText("Scratch workspace");
     await expect(confirm).toContainText("ws-2");
     expect(workspaceCalls).toHaveLength(0);
 
@@ -1060,8 +1075,8 @@ test.describe("settings section mount", () => {
       .first();
     await expect(workspaceFact.locator("dd")).toHaveText("ws-2");
     await section.getByTestId("settings-edit").click();
-    await expect(select).toBeEnabled();
-    await expect(select).toHaveValue("ws-2");
+    await expect(select).toHaveAttribute("tabindex", "0");
+    await expect(select).toContainText("Scratch workspace");
 
     // The reachable settings fact label meets WCAG AA on its real background.
     const contrast = await section

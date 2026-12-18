@@ -72,8 +72,10 @@ import { harnessProjectsPageTheme } from './theme';
  * {@link NgxMediaService}, and the project identity colours are the five palette
  * tones selected by {@link HarnessProjectsPage.projectMarkTone}.
  *
- * Data-testids (`harness-projects-page`, `projects-*`, `project-*` and the
- * `dcf-` ids) are the verification contract.
+ * Data-testids (`harness-projects-page`, `projects-*`, `project-*`) and the
+ * uid-derived control ids (`<uid>-dialog-title`, `<uid>-search`, `<uid>-name`,
+ * `<uid>-key`, `<uid>-description`, `<uid>-branch`, `<uid>-visibility`,
+ * `<uid>-workspace`, `<uid>-card-name-<id>`) are the verification contract.
  * @class HarnessProjectsPage
  * @category Harness UI
  */

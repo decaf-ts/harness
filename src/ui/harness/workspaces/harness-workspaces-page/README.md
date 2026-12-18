@@ -74,7 +74,7 @@ from an active session sets `archiveForceAvailable`; the error block then offers
 shows a plain error without the retry. Restore merges the response's archived ids or removes the
 id locally.
 
-## data-testid and `dcf-` id contract
+## data-testid and uid-derived id contract
 
 Static testids: `workspaces-page` (root), `workspaces-header`, `new-workspace-open`,
 `new-workspace-success`, `new-workspace-form` (dialog), `new-workspace-error`, `new-workspace-path`,
@@ -99,9 +99,11 @@ Dynamic testids: `new-workspace-browser-entry-<name>`, `workspace-project-<id>`,
 Every authored id derives from the component `uid`: `<uid>-new-workspace-title` (dialog heading,
 the `aria-labelledby` target), `<uid>-new-workspace-path`, `<uid>-new-workspace-title-input`,
 `<uid>-new-workspace-project`, `<uid>-new-workspace-folder-name` and
-`<uid>-session-check-<sessionId>`, each matched by its label `for`. The theme keeps only the
-non-BEM `dcf-harness-workspaces` root hook. Inputs, select, checkbox and buttons render through
-`ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-checkbox`, `ngx-decaf-label` and
+`<uid>-session-check-<sessionId>`, each matched by its label `for`. The project `ngx-decaf-select`
+binds the library `[label]` input, so the library renders its internal label and
+`aria-labelledby` for the combobox (no external `<label for>` targets the combobox div). The theme
+keeps only the non-BEM `dcf-harness-workspaces` root hook. Inputs, select, checkbox and buttons
+render through `ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-checkbox`, `ngx-decaf-label` and
 `ngx-decaf-button`; the active workspace item's inner button carries `aria-current="true"` and
 the session checkbox's inner input carries `aria-label`, both through `harnessInnerAria`.
 

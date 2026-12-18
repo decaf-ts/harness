@@ -97,7 +97,10 @@ place.
 Every control id derives from the component `uid` and is unique per instance:
 `<uid>-project`, `<uid>-edit-panel`, `<uid>-description`, `<uid>-branch`,
 `<uid>-visibility`, `<uid>-workspace`; every `for`/`aria-controls` reference matches the
-rendered inner control.
+rendered inner control. The project and visibility selects bind the library `[label]` input, so
+the library renders the internal label (`<uid>-project-label` / `<uid>-visibility-label`) and
+`aria-labelledby` on the `div role="combobox"`; there is no external `<label for>` targeting the
+combobox.
 
 ## Hosted child components
 

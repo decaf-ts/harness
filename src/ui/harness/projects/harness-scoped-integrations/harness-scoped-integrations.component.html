@@ -64,13 +64,10 @@
         </datalist>
       </div>
       <div [class]="theme.field">
-        <ngx-decaf-label
-          [for]="credentialSelectId()"
-          [label]="'harness.intBindings.field.credential' | translate"
-        ></ngx-decaf-label>
         <ngx-decaf-select
           [for]="credentialSelectId()"
           [name]="credentialSelectId()"
+          [label]="'harness.intBindings.field.credential'"
           [className]="theme.input"
           data-testid="integration-binding-credential"
           [options]="credentialSelectOptions()"
@@ -192,7 +189,6 @@
                 <div
                   [class]="theme.confirm"
                   role="alert" aria-live="assertive"
-                  aria-live="polite"
                   [attr.data-testid]="'integration-binding-remove-confirm-' + row.provider"
                 >
                   <p [class]="theme.confirmText">
