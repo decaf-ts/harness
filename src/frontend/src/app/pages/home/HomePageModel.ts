@@ -8,8 +8,9 @@ import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { HarnessWorkspacesList } from "@harness/ui";
 import { BasePageModel } from "../../shared/BasePageModel";
 import { slot, slotComponent } from "../../slots/slot.decorator";
+import { DcfSectionComponent } from "@decaf-ts/for-angular";
 
-@uilayout("ngx-decaf-section", true, 1)
+@uilayout("ngx-decaf-section", true, 1, {body: 'blank'})
 @model()
 export class HomePageModel extends BasePageModel {
   static ngxProviders = [HarnessWorkspacesList];

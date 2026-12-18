@@ -56,7 +56,7 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
-    menu: { label: "menu.settings", icon: "ti-settings" },
+   
   })
   settings!: IDcfUiRouteConfig;
 

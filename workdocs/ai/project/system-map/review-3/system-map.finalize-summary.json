@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/candidate.json",
+    "sha256": "772c364f270776f2cb97d84693ee1d9d23798fe83009a48b866740c665211aa5",
+    "bytes": 11345
+  },
+  "artifact": {
+    "path": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/system-map.html",
+    "sha256": "ca2a82238ed12aea7dec6315847653373eeadf7adf0fdaa8dcbe216d3edb3ca6",
+    "bytes": 979004
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/review-3/system-map.finalize.json",
+    "summaryReceipt": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/review-3/system-map.finalize-summary.json",
+    "browserCheckReceipt": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/review-3/system-map.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "4783081a8daf3863bddad0143b456fc7c0ed0e93",
+    "count": 34
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/home/demerson/.nvm/versions/node/v24.18.1/bin/node",
+        "/home/demerson/development/saaskit/utils/ai/skills/archify/bin/archify.mjs",
+        "start",
+        "/home/demerson/development/pdm/harness",
+        "--ir",
+        "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-17T22:18:03.823Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 13852,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 3,
+      "routesOverSuggestedBends": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "loop-llm",
+            "from": "agent-loop",
+            "to": "llm",
+            "label": "resolveLlm + streamWithFallback",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "right": {
+            "id": "log-sse",
+            "from": "session-log",
+            "to": "sse",
+            "label": "bus: SESSION_EVENT_CHANNEL",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "point": [
+            382,
+            842
+          ]
+        },
+        {
+          "left": {
+            "id": "llm-ext",
+            "from": "llm",
+            "to": "llm-api",
+            "label": "HTTPS stream, OpenAI-style frames",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "sdk-log",
+            "from": "sdk",
+            "to": "session-log",
+            "label": "ensureSession + notifications",
+            "collectionIndex": 17,
+            "artifactIndex": 18
+          },
+          "point": [
+            758.5,
+            1098
+          ]
+        },
+        {
+          "left": {
+            "id": "log-sse",
+            "from": "session-log",
+            "to": "sse",
+            "label": "bus: SESSION_EVENT_CHANNEL",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "right": {
+            "id": "sdk-loop",
+            "from": "sdk",
+            "to": "agent-loop",
+            "label": "session/prompt → runTurn",
+            "collectionIndex": 16,
+            "artifactIndex": 17
+          },
+          "point": [
+            382,
+            824
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "ui-rest",
+            "from": "ui",
+            "to": "controllers",
+            "label": "REST (bearer token)",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "bends": 4,
+          "stretch": 1
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "agent-loop → llm crosses session-log → sse: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "llm → llm-api crosses sdk → session-log: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "session-log → sse crosses sdk → agent-loop: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "ui → controllers needs 4 bends: move node ui or controllers so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

@@ -1,0 +1,609 @@
+
+=== DIRECTORY TREE (max depth 3, source files only) ===
+.agents
+.agents/skills
+.agents/skills/decaf-angular-component
+.agents/skills/decaf-angular-component/SKILL.md
+.agents/skills/decaf-angular-component/references
+.agents/skills/decaf-angular-consumer
+.agents/skills/decaf-angular-consumer/SKILL.md
+.agents/skills/decaf-angular-consumer/references
+.agents/skills/decaf-angular-consumer-migration
+.agents/skills/decaf-angular-consumer-migration/SKILL.md
+.agents/skills/decaf-angular-consumer-migration/references
+.agents/skills/decaf-angular-pages
+.agents/skills/decaf-angular-pages/SKILL.md
+.agents/skills/decaf-angular-pages/references
+.agents/skills/decaf-angular-pages/template.md
+.agents/skills/decaf-angular-renderer
+.agents/skills/decaf-angular-renderer/SKILL.md
+.agents/skills/decaf-angular-renderer/references
+.agents/skills/decaf-angular-route-access
+.agents/skills/decaf-angular-route-access/SKILL.md
+.agents/skills/decaf-angular-route-access/references
+.agents/skills/decaf-angular-storybook
+.agents/skills/decaf-angular-storybook/SKILL.md
+.agents/skills/decaf-angular-storybook/references
+.agents/skills/decaf-angular-styling
+.agents/skills/decaf-angular-styling/SKILL.md
+.agents/skills/decaf-angular-styling/references
+.agents/skills/decaf-angular-testing
+.agents/skills/decaf-angular-testing/SKILL.md
+.agents/skills/harness-plugin
+.agents/skills/harness-plugin/SKILL.md
+.aiignore
+.antigravity
+.antigravity/extensions.json
+.antigravity/launch.json
+.antigravity/settings.json
+.claude
+.claude/launch.json
+.claude/skills
+.claude/skills/decaf-angular-component
+.claude/skills/decaf-angular-component/SKILL.md
+.claude/skills/decaf-angular-component/references
+.claude/skills/decaf-angular-consumer
+.claude/skills/decaf-angular-consumer/SKILL.md
+.claude/skills/decaf-angular-consumer/references
+.claude/skills/decaf-angular-consumer-migration
+.claude/skills/decaf-angular-consumer-migration/SKILL.md
+.claude/skills/decaf-angular-consumer-migration/references
+.claude/skills/decaf-angular-pages
+.claude/skills/decaf-angular-pages/SKILL.md
+.claude/skills/decaf-angular-pages/references
+.claude/skills/decaf-angular-pages/template.md
+.claude/skills/decaf-angular-renderer
+.claude/skills/decaf-angular-renderer/SKILL.md
+.claude/skills/decaf-angular-renderer/references
+.claude/skills/decaf-angular-route-access
+.claude/skills/decaf-angular-route-access/SKILL.md
+.claude/skills/decaf-angular-route-access/references
+.claude/skills/decaf-angular-storybook
+.claude/skills/decaf-angular-storybook/SKILL.md
+.claude/skills/decaf-angular-storybook/references
+.claude/skills/decaf-angular-styling
+.claude/skills/decaf-angular-styling/SKILL.md
+.claude/skills/decaf-angular-styling/references
+.claude/skills/decaf-angular-testing
+.claude/skills/decaf-angular-testing/SKILL.md
+.claude/skills/harness-plugin
+.claude/skills/harness-plugin/SKILL.md
+.claude/worktrees
+.claude/worktrees/browser-ui
+.claude/worktrees/browser-ui/.agents
+.claude/worktrees/browser-ui/.aiignore
+.claude/worktrees/browser-ui/.claude
+.claude/worktrees/browser-ui/.dockerignore
+.claude/worktrees/browser-ui/.env.template
+.claude/worktrees/browser-ui/.github
+.claude/worktrees/browser-ui/.gitignore
+.claude/worktrees/browser-ui/.graphifyignore
+.claude/worktrees/browser-ui/.idea
+.claude/worktrees/browser-ui/.npmignore
+.claude/worktrees/browser-ui/.npmrc
+.claude/worktrees/browser-ui/.playwright-mcp
+.claude/worktrees/browser-ui/.prettierrc
+.claude/worktrees/browser-ui/.snyk
+.claude/worktrees/browser-ui/.vscode
+.claude/worktrees/browser-ui/AGENTS.md
+.claude/worktrees/browser-ui/Dockerfile
+.claude/worktrees/browser-ui/LICENSE.md
+.claude/worktrees/browser-ui/PARITY.md
+.claude/worktrees/browser-ui/README.md
+.claude/worktrees/browser-ui/RUST_RUNTIME.md
+.claude/worktrees/browser-ui/UPSTREAM_REFS.md
+.claude/worktrees/browser-ui/bench
+.claude/worktrees/browser-ui/eslint.config.js
+.claude/worktrees/browser-ui/harness-plugin-sdk
+.claude/worktrees/browser-ui/jest.config.cjs
+.claude/worktrees/browser-ui/jest.decaf-resolver.cjs
+.claude/worktrees/browser-ui/jsr.json
+.claude/worktrees/browser-ui/package-lock.json
+.claude/worktrees/browser-ui/package.json
+.claude/worktrees/browser-ui/plugins
+.claude/worktrees/browser-ui/renovate.json
+.claude/worktrees/browser-ui/review-cors-origin-parity.md
+.claude/worktrees/browser-ui/runtime-rs
+.claude/worktrees/browser-ui/settings-imenu-1440.png
+.claude/worktrees/browser-ui/src
+.claude/worktrees/browser-ui/tests
+.claude/worktrees/browser-ui/tsconfig.json
+.claude/worktrees/browser-ui/workdocs
+.codegraph
+.codegraph/.gitignore
+.codegraph/codegraph.db
+.codegraph/codegraph.db-shm
+.codegraph/codegraph.db-wal
+.codegraph/daemon.log
+.codegraph/daemon.pid
+.codegraph/writer.pid
+.dockerignore
+.env.demo
+.env.local
+.env.local.bak.20261216-114535
+.env.local.bak.pre-model-fix
+.env.template
+.github
+.github/CODEOWNERS
+.github/FUNDING.yml
+.github/ISSUE_TEMPLATE
+.github/ISSUE_TEMPLATE/bug_report.md
+.github/ISSUE_TEMPLATE/feature_request.md
+.github/workflows
+.github/workflows/auto-merge-renovate.yml
+.github/workflows/bug-in-progress-workflow.yml
+.github/workflows/bug-pull-request-workflow.yml
+.github/workflows/codeql-analysis.yml
+.github/workflows/docker-publish.yml
+.github/workflows/jest-coverage.yaml
+.github/workflows/parity-gates.yml
+.github/workflows/publish-on-release.yaml
+.github/workflows/release-on-merge-pr.yml
+.github/workflows/release-on-tag.yaml
+.github/workflows/renovate.yml
+.github/workflows/snyk-analysis.yaml
+.github/workflows/trivy-scan.yml
+.gitignore
+.graphifyignore
+.harness
+.harness/attachments
+.harness/data
+.harness/data/fs
+.harness/data/fs/harness_files_settings
+.harness/data/fs/harness_session_events
+.harness/data/fs/harness_sessions
+.harness/data/fs/harness_settings
+.harness/data/fs/harness_skills
+.harness/data/fs/harness_terminal_interactions
+.harness/data/fs/harness_workflow_preferences
+.harness/data/fs/harness_workspace_registry
+.harness/data/fs/harness_workspaces
+.harness/data/fs/locks
+.harness/spill
+.harness/spill/session-e9118b9814ae
+.harness/spill/session-e9118b9814ae/b4b90425dccc-harness_inspect.txt
+.harness-creator-routes-fixture-64Rova
+.harness-creator-routes-fixture-7weNks
+.harness-creator-routes-fixture-Sp3eQC
+.idea
+.idea/.gitignore
+.idea/codeStyles
+.idea/codeStyles/Project.xml
+.idea/codeStyles/codeStyleConfig.xml
+.idea/inspectionProfiles
+.idea/inspectionProfiles/Project_Default.xml
+.idea/jsLibraryMappings.xml
+.idea/jsLinters
+.idea/jsLinters/eslint.xml
+.idea/prettier.xml
+.idea/runConfigurations
+.idea/runConfigurations/All Tests.run.xml
+.idea/runConfigurations/All_Tests.xml
+.idea/runConfigurations/Bundling_Tests.run.xml
+.idea/runConfigurations/Integration_Tests.run.xml
+.idea/runConfigurations/Unit Tests.run.xml
+.idea/runConfigurations/build.run.xml
+.idea/runConfigurations/build_prod.run.xml
+.idea/runConfigurations/coverage.run.xml
+.idea/runConfigurations/docs.run.xml
+.idea/runConfigurations/drawings.run.xml
+.idea/runConfigurations/flash-forward.run.xml
+.idea/runConfigurations/lint-fix.run.xml
+.idea/runConfigurations/release.run.xml
+.idea/runConfigurations/sync_codex.xml
+.idea/runConfigurations/test_circular.run.xml
+.idea/runConfigurations/uml.run.xml
+.idea/runConfigurations/update-scripts.run.xml
+.idea/webResources.xml
+.npmignore
+.npmrc
+.npmtoken
+.playwright-cli
+.playwright-cli/console-2026-12-17T18-30-58-491Z.log
+
+=== STACK DETECTION (manifest files) ===
+
+--- package-lock.json ---
+{
+  "name": "@decaf-ts/harness",
+  "version": "0.5.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "@decaf-ts/harness",
+      "version": "0.5.0",
+      "license": "AGPL-3.0",
+      "workspaces": [
+        "harness-plugin-sdk",
+        "plugins/*"
+      ],
+      "dependencies": {
+        "@angular/animations": "^21.2.17",
+        "@angular/cdk": "^21.2.14",
+        "@angular/common": "^21.2.17",
+        "@angular/compiler": "^21.2.17",
+        "@angular/core": "^21.2.17",
+        "@angular/forms": "^21.2.17",
+        "@angular/platform-browser": "^21.2.17",
+        "@angular/platform-browser-dynamic": "^21.2.17",
+        "@angular/router": "^21.2.17",
+        "@decaf-ts/as-graph": "^0.13.0",
+        "@decaf-ts/core": "^1.1.0",
+        "@decaf-ts/db-decorators": "^1.0.0",
+        "@decaf-ts/decoration": "^1.0.0",
+        "@decaf-ts/decorator-validation": "^1.26.1",
+        "@decaf-ts/for-angular": "^1.6.0",
+        "@decaf-ts/for-nest": "^1.2.0",
+        "@decaf-ts/harness-audit": "^0.2.0",
+        "@decaf-ts/harness-board": "^0.3.0",
+        "@decaf-ts/harness-board-github": "^0.3.0",
+        "@decaf-ts/harness-board-jira": "^0.3.0",
+        "@decaf-ts/harness-cost": "^0.3.0",
+        "@decaf-ts/harness-creator": "^0.4.0",
+        "@decaf-ts/harness-dummy": "^0.3.0",
+        "@decaf-ts/harness-extensions-marketplace": "^0.3.0",
+        "@decaf-ts/harness-files": "^0.2.0",
+        "@decaf-ts/harness-genui": "^0.3.0",
+        "@decaf-ts/harness-inbox": "^0.3.0",
+        "@decaf-ts/harness-memory": "^0.3.0",
+        "@decaf-ts/harness-modlens": "^0.2.0",
+        "@decaf-ts/harness-office": "^0.2.0",
+        "@decaf-ts/harness-plugin-sdk": "^0.5.0",
+        "@decaf-ts/harness-projects": "^0.3.0",
+        "@decaf-ts/harness-providers": "^0.4.0",
+        "@decaf-ts/harness-runners": "^0.3.0",
+        "@decaf-ts/harness-studio-agents": "^0.3.0",
+        "@decaf-ts/harness-studio-workflows": "^0.3.0",
+        "@decaf-ts/harness-terminal": "^0.2.0",
+        "@decaf-ts/harness-workflow": "^0.4.0",
+        "@decaf-ts/harness-workspaces": "^0.3.0",
+        "@decaf-ts/injectable-decorators": "^1.23.0",
+        "@decaf-ts/integrations": "^1.8.0",
+        "@decaf-ts/logging": "^1.0.0",
+        "@decaf-ts/ui-decorators": "^1.8.0",
+        "@ionic/angular": "^9.1.1",
+        "@nestjs/common": "^12.5.1",
+        "@nestjs/core": "^12.5.1",
+        "@nestjs/platform-express": "^12.5.1",
+        "@nestjs/swagger": "^12.1.2",
+        "@ngx-translate/core": "^17.0.0",
+        "@ngx-translate/http-loader": "^17.0.0",
+        "interactjs": "^1.10.29",
+        "ionicons": "^8.1.1",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.2",
+        "zone.js": "^0.15.1"
+      },
+      "bin": {
+        "harness": "bin/harness.cjs",
+        "mmpm": "bin/mmpm.cjs"
+      },
+      "devDependencies": {
+        "@ai-sdk/angular": "3.0.172",
+        "@angular-builders/custom-esbuild": "^21.1.0",
+        "@angular/build": "^21.2.26",
+        "@angular/cli": "^21.2.26",
+
+[TRUNCATED] Showing first 80 of 23773 lines.
+--- package.json ---
+{
+  "name": "@decaf-ts/harness",
+  "version": "0.5.0",
+  "description": "Client-server AI harness built on decaf-ts",
+  "type": "module",
+  "workspaces": [
+    "harness-plugin-sdk",
+    "plugins/*"
+  ],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/types/index.d.mts",
+        "default": "./lib/esm/index.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/cjs/index.cjs"
+      },
+      "default": "./lib/esm/index.js"
+    },
+    "./cli": {
+      "import": {
+        "types": "./lib/types/cli/index.d.mts",
+        "default": "./lib/esm/cli/index.js"
+      },
+      "require": {
+        "types": "./lib/types/cli/index.d.cts",
+        "default": "./lib/cjs/cli/index.cjs"
+      },
+      "default": "./lib/esm/cli/index.js"
+    },
+    "./sdk": {
+      "import": {
+        "types": "./lib/types/sdk/index.d.mts",
+        "default": "./lib/esm/sdk/index.js"
+      },
+      "require": {
+        "types": "./lib/types/sdk/index.d.cts",
+        "default": "./lib/cjs/sdk/index.cjs"
+      },
+      "default": "./lib/esm/sdk/index.js"
+    },
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    }
+  },
+  "bin": {
+    "harness": "./bin/harness.cjs",
+    "mmpm": "./bin/mmpm.cjs"
+  },
+  "main": "./lib/cjs/index.cjs",
+  "module": "./lib/esm/index.js",
+  "types": "./lib/types/index.d.mts",
+  "sideEffects": false,
+  "scripts": {
+    "do-install": "NPM_TOKEN=$(cat .npmtoken) npm install",
+    "update-dependencies": "PREFIX=\"decaf-ts\"; npm ls | grep \"$PREFIX\" | awk -F/ '{print $NF}' | sed 's/@.*//' | xargs -I package npm update @\"$PREFIX\"/package",
+    "update-scripts": "npx update-scripts",
+    "release": "tag-release",
+    "release:workspaces": "node ./bin/release-workspaces.cjs",
+    "release:all": "npm run release && npm run release:workspaces",
+    "on-first-run": "npx update-scripts --boot",
+    "set-git-auth": "decaf utils credentials git-helper",
+    "flash-forward": "npx npm-check-updates -u && npm run do-install",
+    "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
+    "check:deps": "node ./bin/check-decaf-packages.cjs",
+    "check:deps:strict": "CHECK_DEPS_STRICT=1 node ./bin/check-decaf-packages.cjs",
+    "onboard": "node bin/init-env.mjs",
+    "patch-env": "node bin/patch-env.mjs",
+    "prestart": "npm run check:deps",
+    "init": "npm install && npm run build:plugins && npm run build && npm run onboard",
+
+[TRUNCATED] Showing first 80 of 297 lines.
+
+=== ENTRY POINTS ===
+Found: src/index.ts
+
+=== LINTING AND FORMATTING CONFIG ===
+Found: eslint.config.js
+Found: .prettierrc
+Found: tsconfig.json
+
+=== ENVIRONMENT VARIABLE TEMPLATES ===
+--- .env.template ---
+# Harness environment template.
+#
+# `npm run onboard` copies this file to the gitignored `.env.local` at the
+# repository root, keeping every comment as documentation. Only the
+# `# --- Required` block prompts; every other key keeps the default written
+# here. Keys whose own comment carries the openssl hex-generation command are
+# generated silently instead of prompted.
+#
+# `bin/patch-env.mjs` reads this file plus the selected env file (`.env.local`
+# by default, `.env.<name>` via `npm start -- --env <name>`) and generates
+# `src/frontend/src/environments/environment.ts` (`npm run patch-env`, run by
+# `npm start` via `bin/ng-serve.mjs`, `prebuild` and `prebuild:prod`).
+
+# --- Core -------------------------------------------------------------------
+# Human-readable application name shown by the shell and in logs (free text).
+APP_NAME=Decaf Harness
+
+# HTTP bind host for the harness server (an interface address, e.g. 127.0.0.1).
+HARNESS__HOST=127.0.0.1
+
+# HTTP port for the harness server (an integer from 1 to 65535).
+HARNESS__PORT=3080
+
+# Harness home directory for plugins, skills and the patch overlay (a path, `~` is expanded).
+HARNESS__HOME=~/.decaf-harness
+
+# Built-in profile to boot (one of: base, web).
+HARNESS__PROFILE=web
+
+# Tool guard mode (one of: ask, auto, never).
+HARNESS__GUARD=ask
+
+# Comma-separated browser origins allowed to call the API (scheme://host:port entries).
+HARNESS__CORS__ORIGINS=http://127.0.0.1:4210,http://localhost:4210
+
+# --- Auth and secrets -------------------------------------------------------
+# Bearer token required by REST and live event streams (a token; empty leaves them trusted on a loopback bind).
+HARNESS__AUTH__TOKEN=
+
+# --- Persistence and logging ------------------------------------------------
+# Persistence adapter (one of: fs, ram, couchdb).
+PERSISTENCE__ADAPTER=fs
+
+# Root directory for persisted session data (a relative or absolute path).
+PERSISTENCE__ROOT=./.harness/data
+
+# Watch the persistence root for external changes (true or false).
+PERSISTENCE__WATCH=false
+
+# Server log level (one of: error, warn, info, debug, trace).
+LOGGING__LEVEL=info
+
+# --- Plugins ----------------------------------------------------------------
+# Plugin loading mode (one of: auto, source, npm).
+PLUGINS__MODE=auto
+
+# First enabled plugin package name (a package name, empty disables the slot).
+PLUGINS__ENABLED__0=
+
+# First extra plugin search root (a directory path, empty uses the defaults).
+PLUGINS__ROOTS__0=
+
+# First disabled plugin package name (a package name, empty disables the slot).
+PLUGINS__DISABLED__0=
+
+# --- LLM defaults -----------------------------------------------------------
+# LLM provider to use (one of: deepseek, custom, mock; defaults to deepseek when empty).
+HARNESS__LLM__PROVIDER=custom
+
+# Provider base URL (an http or https URL; required for custom, defaults to the provider default otherwise when empty).
+HARNESS__LLM__BASE_URL=
+
+# Model identifier sent to the provider (a model name; defaults to deepseek-flash for deepseek and custom when empty).
+HARNESS__LLM__MODEL=
+
+# Provider request timeout in milliseconds (a positive integer).
+HARNESS__LLM__TIMEOUT_MS=3000000
+
+# --- Required ---------------------------------------------------------------
+# Provider API key supplied by the owner (the provider secret, never generated).
+
+[TRUNCATED] Showing first 80 of 122 lines.
+
+=== TODO / FIXME / HACK (production code only, test dirs excluded) ===
+plugins/creator/tools/.vendor/with-ai/lib/cjs/mcp/jira/adf/pipeline/convertBlock.cjs:56: state: li.checked ? "DONE" : "TODO",
+plugins/creator/tools/.vendor/with-ai/lib/cjs/mcp/jira/schemas/adf.cjs:164: state: zod_1.z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+plugins/creator/tools/.vendor/with-ai/lib/esm/mcp/jira/adf/pipeline/convertBlock.js:52: state: li.checked ? "DONE" : "TODO",
+plugins/creator/tools/.vendor/with-ai/lib/esm/mcp/jira/schemas/adf.js:161: state: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+angular-lib/fesm2022/decaf-ts-for-angular-charts.mjs:2111: // TODO(AD-017): Check this cap with a screen reader in the browser during the second round before finalizing it.
+angular-lib/fesm2022/decaf-ts-for-angular.mjs:16337: // TODO: Legacy CD bridge: for-angular-derived components rely on explicit change detection after
+angular-lib/fesm2022/decaf-ts-for-angular-gantt.mjs:2633: ], encapsulation: ViewEncapsulation.None, changeDetection: ChangeDetectionStrategy.OnPush, template: "<div\n  [ngClass]=\"elementClass()\"\n  [class.dcf-gantt-readonly]=\"readOnly()\"\n  [class.dcf-gantt-disabled]=\"disabled()\"\n  [class.dcf-gantt-busy]=\"loading() || refreshing()\"\n  [class.dcf-gantt-today-marker-off]=\"!showTodayMarker()\"\n  [class.dcf-gantt-view-hour]=\"viewType() === 'hour'\"\n  role=\"region\"\n  tabindex=\"-1\"\n  [attr.aria-label]=\"labelText(label(), 'label')\"\n  [attr.aria-busy]=\"loading() || refreshing()\"\n  [attr.aria-describedby]=\"helpId()\"\n  [attr.data-gantt-instance]=\"resolvedInstanceId()\"\n  (keydown)=\"handleKeydown($event)\"\n>\n  @if (showToolbar() && !loading() && !error()) {\n    <div\n      class=\"dcf-gantt-toolbar\"\n      [ngClass]=\"theme.toolbar\"\n      role=\"toolbar\"\n      tabindex=\"-1\"\n      [attr.aria-label]=\"labelText(toolbarLabel(), 'toolbar')\"\n      aria-orientation=\"horizontal\"\n      (keydown)=\"handleToolbarKeydown($event)\"\n    >\n      <span\n        class=\"dcf-gantt-title\"\n        [ngClass]=\"theme.title\"\n      >\n        {{ labelText(label(), 'label') }}\n      </span>\n      <div\n        class=\"dcf-gantt-views\"\n        [ngClass]=\"theme.views\"\n      >\n        @for (scale of viewScales; track scale) {\n          <ngx-decaf-button\n            [className]=\"viewClass(scale)\"\n            [unstyled]=\"true\"\n            [ariaPressed]=\"viewType() === scale\"\n            [tabIndex]=\"toolbarTabIndex(scale)\"\n            [attr.data-gantt-view]=\"scale\"\n            [disabled]=\"isBusy()\"\n            (focusin)=\"handleToolbarFocus(scale)\"\n            (clickEvent)=\"setViewType(scale)\"\n          >\n            {{ viewLabel(scale) }}\n          </ngx-decaf-button>\n        }\n      </div>\n      @if (isEditable()) {\n        <ngx-decaf-button\n          [className]=\"theme.toolbarEdit\"\n          [disabled]=\"!selectedTask() || !selectedTask()?.editable\"\n          [aria-label]=\"editTaskLabel()\"\n          (clickEvent)=\"handleEditSelectedTask()\"\n        >\n          {{ editTaskLabel() }}\n        </ngx-decaf-button>\n      }\n    </div>\n  }\n\n  @if (loading()) {\n    <div\n      class=\"dcf-gantt-state dcf-gantt-state-loading\"\n      [ngClass]=\"[theme.state, theme.loading]\"\n      aria-busy=\"true\"\n    >\n      <ngx-decaf-spinner\n        [label]=\"labelText(loadingLabel(), 'loading')\"\n        [className]=\"theme.spinner\"\n      />\n    </div>\n  } @else if (error()) {\n    <div\n      class=\"dcf-gantt-state dcf-gantt-state-error\"\n      [ngClass]=\"[theme.state, theme.error]\"\n      role=\"alert\"\n    >\n      <p>{{ error() }}</p>\n      <ngx-decaf-button\n        [className]=\"'dcf-gantt-retry ' + theme.retry\"\n        (clickEvent)=\"retry()\"\n      >\n        {{ labelText(retryLabel(), 'retry') }}\n      </ngx-decaf-button>\n    </div>\n  } @else if (!hasTasks()) {\n    <div\n      class=\"dcf-gantt-state dcf-gantt-state-empty\"\n      [ngClass]=\"[theme.state, theme.empty]\"\n    >\n      @if (emptyTemplate(); as empty) {\n        <ng-container [ngTemplateOutlet]=\"empty.templateRef\" />\n      } @else {\n        <ngx-decaf-empty-state\n          [title]=\"labelText(emptyLabel(), 'empty')\"\n          [translatable]=\"false\"\n          [showIcon]=\"false\"\n        />\n      }\n    </div>\n  } @else {\n    <div\n      class=\"dcf-gantt-canvas\"\n      [ngClass]=\"theme.canvas\"\n    >\n      @if (isBrowser) {\n        <ngx-gantt\n          [items]=\"$any(mappedItems())\"\n          [groups]=\"groupRows()\"\n          [viewType]=\"vendorViewType()\"\n          [start]=\"timelineStartMs()\"\n          [end]=\"timelineEndMs()\"\n          [draggable]=\"draggable() && isEditable()\"\n          [selectable]=\"selectable()\"\n          [showToolbar]=\"false\"\n          [showTodayLine]=\"showTodayLine()\"\n          (viewTypeChange)=\"handleVendorViewTypeChange($event)\"\n          (selectedChange)=\"handleSelectionChange($any($event))\"\n          (barClick)=\"handleBarClick($any($event))\"\n          (dragStarted)=\"handleDragStarted($any($event))\"\n          (dragEnded)=\"handleDragEnded($any($event))\"\n        >\n          <ngx-gantt-table\n            [width]=\"sideWidth()\"\n            [draggable]=\"false\"\n          >\n            <ngx-gantt-column\n              [name]=\"labelText(taskColumnLabel(), 'task_column')\"\n              [width]=\"taskColumnWidth()\"\n            >\n              <ng-template\n                #cell\n                let-item=\"item\"\n              >\n                <span class=\"flex min-w-0 items-center gap-2\">\n                  <span\n                    class=\"dcf-gantt-table-dot\"\n                    [ngClass]=\"ganttTheme.tableDot\"\n                    [style.background-color]=\"rowColor(item)\"\n                    aria-hidden=\"true\"\n                  ></span>\n                  <span\n                    class=\"dcf-gantt-table-title\"\n                    [ngClass]=\"theme.tableTitle\"\n                    [attr.title]=\"taskTooltip(item)\"\n                  >\n                    {{ taskTitle(item) }}\n                  </span>\n                  <span\n                    class=\"dcf-gantt-table-range\"\n                    [ngClass]=\"ganttTheme.tableRange\"\n                  >\n                    {{ rowRange(item) }}\n                  </span>\n                </span>\n              </ng-template>\n            </ngx-gantt-column>\n            <ngx-gantt-column\n              [name]=\"labelText(progressColumnLabel(), 'progress_column')\"\n              width=\"96\"\n            >\n              <ng-template\n                #cell\n                let-item=\"item\"\n              >\n                <span\n                  class=\"dcf-gantt-table-progress\"\n                  [ngClass]=\"theme.tableProgress\"\n                >\n                  {{ progressLabel(item) }}\n                </span>\n              </ng-template>\n            </ngx-gantt-column>\n          </ngx-gantt-table>\n\n          <ng-template\n            #bar\n            let-item=\"item\"\n            let-refs=\"refs\"\n          >\n            @let context = barContext(item);\n            <span\n              class=\"dcf-gantt-bar-marker\"\n              [ngClass]=\"\n                context.milestone ? theme.barMilestone : theme.bar\n              \"\n              [attr.data-gantt-task-id]=\"context.taskId\"\n            >\n              @if (context.milestone) {\n                <span\n                  aria-hidden=\"true\"\n                  [ngClass]=\"theme.barMilestoneDiamond\"\n                ></span>\n              }\n              @if (barTemplate(); as bar) {\n                <ng-container\n                  [ngTemplateOutlet]=\"bar.templateRef\"\n                  [ngTemplateOutletContext]=\"context\"\n                />\n              } @else if (context.milestone) {\n                <span\n                  class=\"dcf-gantt-bar-milestone-date\"\n                  [ngClass]=\"ganttTheme.barMilestoneDate\"\n                >\n                  {{ milestoneLabel(context) }}\n                </span>\n              } @else {\n                <span\n                  class=\"dcf-gantt-bar-label\"\n                  [ngClass]=\"theme.barLabel\"\n                >\n                  {{ context.title }}\n                </span>\n                @if (barTag(context); as tag) {\n                  <span\n                    class=\"dcf-gantt-bar-duration\"\n                    [ngClass]=\"ganttTheme.barDuration\"\n                    [attr.data-side]=\"barTagSide(refs)\"\n                  >\n                    {{ tag }}\n                  </span>\n                }\n              }\n            </span>\n          </ng-template>\n\n          <!-- Group rows: the side table renders #group inside the vendor's own expand/collapse\n               toggle, the timeline renders #groupHeader. The content adds no click handler and the\n               count badge is plain text, so the vendor toggle stays the only interactive target. -->\n          <ng-template\n            #group\n            let-group=\"group\"\n          >\n            @let row = groupContext(group);\n            <span [ngClass]=\"ganttTheme.groupRow\">\n              <span [ngClass]=\"ganttTheme.groupTitle\">{{ row.title }}</span>\n              <span [ngClass]=\"ganttTheme.groupCount\">{{ row.count }}</span>\n            </span>\n          </ng-template>\n          <ng-template\n            #groupHeader\n            let-group=\"group\"\n          >\n            @let header = groupContext(group);\n            <span [ngClass]=\"ganttTheme.groupRow\">\n              <span\n                data-gantt-group-caret\n                [attr.data-expanded]=\"header.expanded\"\n                aria-hidden=\"true\"\n              ></span>\n              <span [ngClass]=\"ganttTheme.groupTitle\">{{ header.title }}</span>\n              <span [ngClass]=\"ganttTheme.groupCount\">{{ header.count }}</span>\n            </span>\n          </ng-template>\n        </ngx-gantt>\n      } @else {\n        <div\n          class=\"dcf-gantt-ssr-placeholder\"\n          [ngClass]=\"theme.ssrPlaceholder\"\n          aria-hidden=\"true\"\n        ></div>\n      }\n    </div>\n  }\n\n  @if (issues().length > 0) {\n    <ul\n      class=\"dcf-gantt-issues\"\n      [ngClass]=\"theme.issues\"\n      [attr.aria-label]=\"text('issues')\"\n    >\n      @for (issue of issues(); track issue.taskId + issue.code + issue.detail) {\n        <li\n          class=\"dcf-gantt-issue\"\n          [ngClass]=\"theme.issue\"\n        >\n          {{ issue.detail }}\n        </li>\n      }\n    </ul>\n  }\n\n  <!-- The task detail lives in an offcanvas anchored to the right viewport edge (owner decision\n       2026-12-12: slide mode, non-modal). The offcanvas stays ALWAYS mounted and the @if only\n       gates its content, or the slide cannot animate. Ownership: the gantt keeps Escape\n       (escClose=false); the close control is the offcanvas `icon` variant carrying the gantt\n       close label and the dcf-gantt-detail-close hook through closeButtonProps (the old\n       projected button is gone). The offcanvas owns focus capture/restore and the open focus. -->\n  <ngx-decaf-offcanvas\n    [isOpen]=\"editing() !== null\"\n    (closeEvent)=\"closeDetail()\"\n    mode=\"slide\"\n    side=\"right\"\n    [overlay]=\"false\"\n    [bgClose]=\"false\"\n    [escClose]=\"false\"\n    [closeButtonProps]=\"{ ariaLabel: text('close'), className: 'dcf-gantt-detail-close' }\"\n    [width]=\"'22rem'\"\n    [title]=\"editing()?.title ?? ''\"\n  >\n    @if (editing(); as editingTask) {\n      <div\n        class=\"dcf-gantt-detail\"\n        [ngClass]=\"theme.detail\"\n      >\n        <div\n          class=\"dcf-gantt-detail-fields\"\n          [ngClass]=\"theme.detailFields\"\n        >\n        <div\n          role=\"group\"\n          [attr.aria-label]=\"\n            detailReadOnly(editingTask) ? text('detail_start') : null\n          \"\n        >\n          @if (detailReadOnly(editingTask)) {\n            <span>{{ text('detail_start') }}</span>\n          }\n          <!-- TODO(AD-022): browser-check the editable date input after the lib date-picker fix for input editability and app-locale formatting. -->\n          @for (\n            version of [\n              editingTask.taskId + ':' + detailDateValue(editingTask.start),\n            ];\n            track version\n          ) {\n            <ngx-decaf-date-picker\n              [name]=\"'gantt-start-' + resolvedInstanceId()\"\n              [label]=\"\n                detailReadOnly(editingTask)\n                  ? ''\n                  : 'component.gantt.detail_start'\n              \"\n              [defaultDate]=\"detailDateValue(editingTask.start)\"\n              [value]=\"detailDateValue(editingTask.start)\"\n              [readonly]=\"detailReadOnly(editingTask)\"\n              [error]=\"detailDateError()?.field === 'start'\"\n              [ariaDescribedBy]=\"\n                detailDateError()?.field === 'start'\n                  ? 'gantt-start-' + resolvedInstanceId() + '-error'\n                  : undefined\n              \"\n              (dateChangeEvent)=\"\n                handleDetailDateChange('start', $event.dateStr)\n              \"\n            />\n          }\n        </div>\n        @if (!editingTask.milestone) {\n          <div\n            role=\"group\"\n            [attr.aria-label]=\"\n              detailReadOnly(editingTask) ? text('detail_end') : null\n            \"\n          >\n            @if (detailReadOnly(editingTask)) {\n              <span>{{ text('detail_end') }}</span>\n            }\n            @for (\n              version of [\n                editingTask.taskId + ':' + detailDateValue(editingTask.end),\n              ];\n              track version\n            ) {\n              <ngx-decaf-date-picker\n                [name]=\"'gantt-end-' + resolvedInstanceId()\"\n                [label]=\"\n                  detailReadOnly(editingTask)\n                    ? ''\n                    : 'component.gantt.detail_end'\n                \"\n                [defaultDate]=\"detailDateValue(editingTask.end)\"\n                [value]=\"detailDateValue(editingTask.end)\"\n                [readonly]=\"detailReadOnly(editingTask)\"\n                [error]=\"detailDateError()?.field === 'end'\"\n                [ariaDescribedBy]=\"\n                  detailDateError()?.field === 'end'\n                    ? 'gantt-end-' + resolvedInstanceId() + '-error'\n                    : undefined\n                \"\n                (dateChangeEvent)=\"\n                  handleDetailDateChange('end', $event.dateStr)\n                \"\n              />\n            }\n          </div>\n        }\n        @if (detailDateError(); as dateError) {\n          <p\n            class=\"dcf-gantt-field-error\"\n            [ngClass]=\"theme.fieldError\"\n            [id]=\"\n              'gantt-' + dateError.field + '-' + resolvedInstanceId() + '-error'\n            \"\n            role=\"alert\"\n          >\n            {{\n              text('detail_rejected', {\n                reason: rejectionText(dateError.reason),\n              })\n            }}\n          </p>\n        }\n        <div\n          role=\"group\"\n          [attr.aria-label]=\"\n            detailReadOnly(editingTask) ? text('detail_progress') : null\n          \"\n        >\n          @if (detailReadOnly(editingTask)) {\n            <span>{{ text('detail_progress') }}</span>\n          }\n          <ngx-decaf-input\n            [name]=\"'gantt-progress-' + resolvedInstanceId()\"\n            [type]=\"'number'\"\n            [label]=\"\n              detailReadOnly(editingTask)\n                ? ''\n                : 'component.gantt.detail_progress'\n            \"\n            [min]=\"'0'\"\n            [max]=\"'100'\"\n            [step]=\"1\"\n            [value]=\"detailProgressValue(editingTask.progress)\"\n            [readonly]=\"detailReadOnly(editingTask)\"\n            [error]=\"detailProgressError() !== null\"\n            [ariaDescribedBy]=\"\n              detailProgressError() !== null\n                ? 'gantt-progress-' + resolvedInstanceId() + '-error'\n                : undefined\n            \"\n            (changeEvent)=\"handleDetailProgressChange($event.value)\"\n          />\n        </div>\n        @if (detailProgressError(); as progressError) {\n          <p\n            class=\"dcf-gantt-field-error\"\n            [ngClass]=\"theme.fieldError\"\n            [id]=\"'gantt-progress-' + resolvedInstanceId() + '-error'\"\n            role=\"alert\"\n          >\n            {{\n              text('detail_rejected', { reason: rejectionText(progressError) })\n            }}\n          </p>\n        }\n      </div>\n      @if (detailTemplate(); as detail) {\n        <ng-container\n          [ngTemplateOutlet]=\"detail.templateRef\"\n          [ngTemplateOutletContext]=\"detailContext(editingTask)\"\n        />\n      }\n      </div>\n    }\n  </ngx-decaf-offcanvas>\n\n  <p\n    class=\"dcf-gantt-help\"\n    [ngClass]=\"theme.help\"\n    [id]=\"helpId()\"\n  >\n    {{ labelText(keyboardHelp(), 'keyboard_help') }}\n  </p>\n  @if (!loading()) {\n    <div\n      class=\"dcf-gantt-sr-only\"\n      [ngClass]=\"theme.srOnly\"\n      role=\"status\"\n      aria-live=\"polite\"\n      aria-atomic=\"true\"\n    >\n      {{ announcement() }}\n    </div>\n  }\n</div>\n", styles: [".gantt{width:100%;height:100%;background-color:var(--gantt-color-background, #ffffff);position:relative;overflow:hidden;display:flex;color:var(--gantt-color-text-main, #333333);opacity:0}.gantt svg{overflow:visible!important}.gantt .gantt-side{border-right:1px solid var(--gantt-color-gray-400, #eeeeee);position:relative;z-index:3;box-shadow:12px 0 16px -10px #00000026}.gantt .gantt-side .gantt-side-header{box-sizing:border-box}.gantt .gantt-side .gantt-side-container{height:100%;background-color:var(--gantt-color-background, #ffffff);overflow-y:auto;display:flex;flex-direction:column}.gantt .gantt-side .gantt-side-container .gantt-table{height:100%;flex:1;display:flex}.gantt .gantt-side .gantt-side-container::-webkit-scrollbar{display:none}.gantt .gantt-container{flex:1;position:relative;display:flex;overflow:hidden;background-color:var(--gantt-color-gray-100, #fafafa)}.gantt .gantt-scrollbar{position:absolute;left:0;bottom:0;right:0;z-index:3;display:flex}.gantt .gantt-scrollbar.gantt-scrollbar-bg{background-color:var(--gantt-color-gray-100, #fafafa)}.gantt .gantt-scrollbar.gantt-scrollbar-bg .gantt-table-scrollbar.with-scrollbar{border-right:1px solid var(--gantt-color-gray-400, #eeeeee);z-index:3;box-shadow:10px 0 10px -3px #00000026}.gantt .gantt-scrollbar .gantt-table-scrollbar.with-scrollbar{overflow-x:scroll}.gantt .gantt-scrollbar .gantt-main-scrollbar{flex:1;overflow-x:auto;overflow-y:hidden}.gantt .gantt-main-container{width:100%;height:calc(100% - var(--gantt-header-height, 44px));flex:1;position:absolute;bottom:0;left:0;right:0;overflow:auto}.gantt .gantt-main-container .gantt-main-groups,.gantt .gantt-main-container .gantt-main-items{overflow:hidden;min-height:100%}.gantt .gantt-main-container .gantt-group{background:rgba(var(--gantt-color-gray-300, #f3f3f3),.5);border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;height:var(--gantt-row-height, 44px)}.gantt .gantt-main-container .gantt-item{border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;position:relative;height:var(--gantt-row-height, 44px)}.gantt .gantt-main-container .gantt-item.gantt-main-item-active{background-color:rgba(var(--gantt-color-primary, #6698ff),.1)}.gantt .gantt-main-container .gantt-item .gantt-bar-placeholder{position:absolute;background-color:var(--gantt-color-primary, #6698ff);opacity:.1;border-radius:4px}.gantt .gantt-main-container .gantt-item .gantt-bar-placeholder-range{height:10px;border-radius:2px}.gantt .gantt-main-container .gantt-quick-time-focus-container{position:absolute;left:0;top:0}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus{position:sticky;left:0;width:0px;z-index:3;pointer-events:none}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item{display:flex;justify-content:space-between;align-items:center;height:var(--gantt-row-height, 44px)}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item span{width:24px;height:24px;display:flex;justify-content:center;align-items:center;margin-bottom:2px;pointer-events:all}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item span:hover .gantt-quick-time-focus-item-arrow{border:1px solid rgba(var(--gantt-color-primary, #6698ff),1)}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item-arrow{width:20px;height:20px;display:flex;justify-content:center;align-items:center;cursor:pointer;color:var(--gantt-color-text-light, #aaaaaa);background-color:var(--gantt-color-background, #ffffff);border:1px solid var(--gantt-color-gray-400, #eeeeee);border-radius:4px;box-shadow:0 4px 7px 1px #0000000d}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item-arrow:hover{color:var(--gantt-color-primary, #6698ff)}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item-arrow .gantt-icon{display:inline-block}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item-arrow .gantt-icon svg{width:14px;height:14px}.gantt .gantt-main-container .gantt-quick-time-focus-container .gantt-quick-time-focus-item-hide{visibility:hidden}.gantt .gantt-normal-viewport{display:flex}.gantt .gantt-virtual-scroll-viewport{position:absolute;left:0;right:0;bottom:0;top:var(--gantt-header-height, 44px);z-index:2;overflow:auto}.gantt .gantt-virtual-scroll-viewport.with-footer .gantt-table-body,.gantt .gantt-virtual-scroll-viewport.with-footer .gantt-main-groups,.gantt .gantt-virtual-scroll-viewport.with-footer .gantt-main-items{padding-bottom:44px}.gantt .gantt-virtual-scroll-viewport .cdk-virtual-scroll-content-wrapper{width:100%;min-width:unset;display:flex;min-height:100%}.gantt .gantt-virtual-scroll-viewport .cdk-virtual-scroll-content-wrapper .gantt-container .gantt-main-container{height:100%;top:0;overflow-y:hidden}.gantt .gantt-virtual-scroll-viewport.gantt-scroll-container .gantt-container .gantt-main-container::-webkit-scrollbar{position:static}.gantt .gantt-virtual-scroll-viewport.gantt-normal-viewport .cdk-virtual-scroll-content-wrapper{height:100%}.gantt .gantt-virtual-scroll-viewport.gantt-normal-viewport .cdk-virtual-scroll-spacer{display:none}.gantt .gantt-virtual-scroll-viewport.gantt-normal-viewport .gantt-container .gantt-main-container{overflow-y:auto}.gantt-header{display:flex;overflow:hidden;height:100%}.gantt-header .gantt-container-header{flex:1;overflow:hidden;background-color:var(--gantt-color-gray-100, #fafafa)}.gantt-footer{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:3;background-color:var(--gantt-color-background, #ffffff);border-top:1px solid var(--gantt-color-gray-400, #eeeeee);border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee);overflow:hidden}.gantt-footer .gantt-table-footer{height:44px;border-right:1px solid var(--gantt-color-gray-400, #eeeeee);box-shadow:16px 0 14px -10px #00000026;overflow-x:auto;overflow-y:hidden}.gantt-footer .gantt-table-footer::-webkit-scrollbar{display:none}.gantt-footer .gantt-container-footer{height:44px;overflow-x:auto;overflow-y:hidden;flex:1}.gantt-footer .gantt-container-footer::-webkit-scrollbar{display:none}.gantt-table-header{height:var(--gantt-header-height, 44px);line-height:var(--gantt-header-height, 44px);text-align:center;background:var(--gantt-color-background, #ffffff);box-shadow:12px 0 16px -10px #00000026;position:relative;z-index:3;border-right:1px solid var(--gantt-color-gray-400, #eeeeee)}.gantt-table-header .gantt-table-header-container{display:flex;overflow-x:auto;overflow-y:hidden;white-space:nowrap}.gantt-table-header .gantt-table-header-container::-webkit-scrollbar{display:none}.gantt-table-header .gantt-table-header-container{scrollbar-width:none;-ms-overflow-style:none}.gantt-table-header{display:flex;box-sizing:border-box;border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee)}.gantt-table-header .gantt-table-column{overflow:hidden;border-right:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;position:relative;flex-shrink:0}.gantt-table-header{cursor:pointer}.gantt-table-header-first-level-group{background:rgba(var(--gantt-color-gray-300, #f3f3f3),.5)}.gantt-table-header-with-group .gantt-table-column:first-child{padding:0 15px 0 32px}.gantt-table-header .gantt-table-column{display:flex;padding:0 15px}.gantt-table-header .gantt-table-column:nth-last-child(2){border-right:none}.gantt-table-header .gantt-table-column.gantt-table-column-placeholder{padding:0;border:1px solid var(--gantt-color-gray-400, #eeeeee);border-right:none}.gantt-table-header .gantt-table-column-content{flex:1;position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gantt-table-header .gantt-expand-icon{display:inline-block;width:20px;color:var(--gantt-color-text-light, #aaaaaa)}.gantt-table-header .gantt-drag-handle{width:1rem;padding:0 5px 0 0;display:flex;align-items:center;margin-left:-10px}.gantt-table-header:hover{background-color:var(--gantt-color-gray-100, #fafafa)}.gantt-table-header-active,.gantt-table-header-active:hover{background-color:rgba(var(--gantt-color-primary, #6698ff),.1)}.gantt-table-header .gantt-table-column{font-weight:400;z-index:1}.gantt-table-body{display:block;flex:1}.gantt-table-body .gantt-table-group{display:flex;height:var(--gantt-row-height, 44px);background:rgba(var(--gantt-color-gray-300, #f3f3f3),.5);padding:0 10px;align-items:center;border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;position:relative}.gantt-table-body .gantt-table-group .gantt-table-group-title{cursor:pointer}.gantt-table-body .gantt-table-group .gantt-table-group-title .expand-icon{color:var(--gantt-color-text-light, #aaaaaa);margin-right:6px}.gantt-table-body .gantt-table-item{height:var(--gantt-row-height, 44px);line-height:var(--gantt-row-height, 44px);display:flex;box-sizing:border-box;border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee)}.gantt-table-body .gantt-table-item .gantt-table-column{overflow:hidden;border-right:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;position:relative;flex-shrink:0}.gantt-table-body .gantt-table-item{cursor:pointer}.gantt-table-body .gantt-table-item-first-level-group{background:rgba(var(--gantt-color-gray-300, #f3f3f3),.5)}.gantt-table-body .gantt-table-item-with-group .gantt-table-column:first-child{padding:0 15px 0 32px}.gantt-table-body .gantt-table-item .gantt-table-column{display:flex;padding:0 15px}.gantt-table-body .gantt-table-item .gantt-table-column:nth-last-child(2){border-right:none}.gantt-table-body .gantt-table-item .gantt-table-column.gantt-table-column-placeholder{padding:0;border:1px solid var(--gantt-color-gray-400, #eeeeee);border-right:none}.gantt-table-body .gantt-table-item .gantt-table-column-content{flex:1;position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gantt-table-body .gantt-table-item .gantt-expand-icon{display:inline-block;width:20px;color:var(--gantt-color-text-light, #aaaaaa)}.gantt-table-body .gantt-table-item .gantt-drag-handle{width:1rem;padding:0 5px 0 0;display:flex;align-items:center;margin-left:-10px}.gantt-table-body .gantt-table-item:hover{background-color:var(--gantt-color-gray-100, #fafafa)}.gantt-table-body .gantt-table-item-active,.gantt-table-body .gantt-table-item-active:hover{background-color:rgba(var(--gantt-color-primary, #6698ff),.1)}.gantt-table-body .gantt-expand-icon{display:inline-block;width:20px;color:var(--gantt-color-text-light, #aaaaaa)}.gantt-table-empty{height:100%;position:relative}.gantt-table-empty .gantt-table-body-container{position:absolute;text-align:center;top:50%;left:50%;transform:translate(-50%,-50%);margin-top:22px}.gantt-table-empty .gantt-table-body-container .empty-icon svg{height:78px;width:78px}.gantt-table-empty .gantt-table-body-container .empty-text{color:var(--gantt-color-gray-600, #cacaca)}.table-resize-handle,.column-resize-handle{width:3px;position:absolute;top:0;right:0;bottom:0;cursor:ew-resize;height:5000px;z-index:2}.table-resize-handle:hover,.column-resize-handle:hover{background:var(--gantt-color-primary, #6698ff)}.column-resize-handle{height:unset;z-index:2}.table-resize-auxiliary-line{width:3px;background:var(--gantt-color-primary, #6698ff);position:absolute;top:0;bottom:0;z-index:100;display:none;height:5000px}.cdk-drag-preview.gantt-table-item{box-shadow:0 0 8px 2px #00000014;opacity:.9;display:flex;box-sizing:border-box;border-bottom:1px solid var(--gantt-color-gray-400, #eeeeee)}.cdk-drag-preview.gantt-table-item .gantt-table-column{overflow:hidden;border-right:1px solid var(--gantt-color-gray-400, #eeeeee);box-sizing:border-box;position:relative;flex-shrink:0}.cdk-drag-preview.gantt-table-item{cursor:pointer}.cdk-drag-preview.gantt-table-item-first-level-group{background:rgba(var(--gantt-color-gray-300, #f3f3f3),.5)}.cdk-drag-preview.gantt-table-item-with-group .gantt-table-column:first-child{padding:0 15px 0 32px}.cdk-drag-preview.gantt-table-item .gantt-table-column{display:flex;padding:0 15px}.cdk-drag-preview.gantt-table-item .gantt-table-column:nth-last-child(2){border-right:none}.cdk-drag-preview.gantt-table-item .gantt-table-column.gantt-table-column-placeholder{padding:0;border:1px solid var(--gantt-color-gray-400, #eeeeee);border-right:none}.cdk-drag-preview.gantt-table-item .gantt-table-column-content{flex:1;position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cdk-drag-preview.gantt-table-item .gantt-expand-icon{display:inline-block;width:20px;color:var(--gantt-color-text-light, #aaaaaa)}.cdk-drag-preview.gantt-table-item .gantt-drag-handle{width:1rem;padding:0 5px 0 0;display:flex;align-items:center;margin-left:-10px}.cdk-drag-preview.gantt-table-item:hover{background-color:var(--gantt-color-gray-100, #fafafa)}.cdk-drag-preview.gantt-table-item-active,.cdk-drag-preview.gantt-table-item-active:hover{background-color:rgba(var(--gantt-color-primary, #6698ff),.1)}.gantt-table-body.gantt-table-draggable .cdk-drag-placeholder{display:none!important}.gantt-table-body.gantt-table-draggable .cdk-drag-placeholder+.cdk-drop-list{display:none!important}.gantt-table-body.gantt-table-draggable .cdk-drag-disabled.gantt-table-item .gantt-drag-handle svg{display:none}.gantt-table-body.gantt-table-draggable.gantt-table-dragging .gantt-table-item:hover{background:unset}.gantt-table-body.gantt-table-draggable.gantt-table-dragging .gantt-table-item:hover .gantt-drag-handle{visibility:hidden!important}.gantt-table-body.gantt-table-draggable .drag-item-hide{display:none!important}.gantt-table-body.gantt-table-draggable .drop-position-inside .gantt-table-column{height:100%;border-top:2px dashed var(--gantt-color-primary, #6698ff)!important;border-bottom:2px dashed var(--gantt-color-primary, #6698ff)!important}.gantt-table-body.gantt-table-draggable .drop-position-inside .gantt-table-column:first-child{border-left:2px dashed var(--gantt-color-primary, #6698ff)!important}.gantt-table-body.gantt-table-draggable .drop-position-inside .gantt-table-column:last-child{border-right:2px dashed var(--gantt-color-primary, #6698ff)!important}.gantt-table-body.gantt-table-draggable .drop-position-before{background:var(--gantt-color-gray-200, #f5f5f5)!important;border-top:2px solid var(--gantt-color-primary, #6698ff)!important}.gantt-table-body.gantt-table-draggable .drop-position-after{background:var(--gantt-color-gray-200, #f5f5f5)!important;border-bottom:2px solid var(--gantt-color-primary, #6698ff)!important}.gantt-calendar{display:block;height:100%;overflow:hidden}.gantt-calendar svg{position:relative;background-color:var(--gantt-color-background, #ffffff)}.gantt-calendar line{shape-rendering:crispEdges}.gantt-calendar .primary-line{stroke:var(--gantt-color-gray-500, #dddddd)}.gantt-calendar .gantt-calendar-today-overlay{position:relative;z-index:1}.gantt-calendar .gantt-calendar-today-overlay .today-rect{width:35px;height:24px;position:absolute;background:var(--gantt-color-highlight, #ff9f73);color:var(--gantt-color-background, #ffffff);text-align:center;border-radius:4px}.gantt-calendar .gantt-calendar-today-overlay .today-line{position:absolute;width:3px;background:var(--gantt-color-highlight, #ff9f73);transform:scaleX(.5);transform-origin:100% 0;margin-left:-2px}.gantt-calendar-header{position:relative;z-index:2;height:var(--gantt-header-height, 44px)}.gantt-calendar-header .gantt-calendar-today-overlay{z-index:2}.gantt-calendar-header .header-line{stroke:var(--gantt-color-gray-400, #eeeeee)}.gantt-calendar-header .primary-text{fill:var(--gantt-color-text-muted, #888888);font-size:14px}.gantt-calendar-header .secondary-text{fill:var(--gantt-color-text-main, #333333);font-size:14px}.gantt-calendar-header .secondary-text-weekend{fill:var(--gantt-color-text-light, #aaaaaa)}.gantt-calendar-header .primary-text,.gantt-calendar-header .secondary-text{text-anchor:middle}.gantt-calendar-grid{position:absolute;width:100%}.gantt-calendar-grid svg{background-color:transparent}.gantt-calendar-grid .gantt-calendar-grid-fill{position:absolute;top:0}.gantt-calendar-grid .gantt-calendar-grid-main{z-index:2}.gantt-calendar-grid .secondary-line{stroke-dasharray:2px 5px;stroke:var(--gantt-color-gray-600, #cacaca)}.gantt-calendar-grid .secondary-backdrop{fill:rgba(var(--gantt-color-gray-300, #f3f3f3),.5)}.gantt-drag-backdrop{position:absolute;inset:0;z-index:2;display:none;overflow:hidden}.gantt-drag-mask{position:absolute;z-index:1;height:100%;display:none;background:rgba(var(--gantt-color-primary, #6698ff),.05);top:var(--gantt-header-height, 44px)}.gantt-drag-mask .date-range{width:100%;min-width:120px;top:-23px;background:var(--gantt-color-primary, #6698ff);line-height:23px;border-radius:4px;color:var(--gantt-color-text-inverse, #ffffff);position:absolute;display:flex;justify-content:space-between;padding:0 10px;box-sizing:border-box}.gantt-link-drag-container{width:100%;height:1px;overflow:visible!important;position:absolute;top:0;left:0;z-index:2000}.gantt-link-drag-container .link-dragging-line{stroke:var(--gantt-color-primary, #6698ff);stroke-width:2px}.gantt-bar{position:absolute;border-radius:4px;z-index:2;background:var(--gantt-color-background, #ffffff);height:var(--gantt-bar-height, 22px)}.gantt-bar .gantt-bar-layer{width:calc(100% + 32px);height:calc(100% + 42px);position:absolute;border-radius:4px;left:-16px;top:-21px;display:none}.gantt-bar .gantt-bar-layer .drag-handles{background:var(--gantt-color-background, #ffffff);width:100%;height:calc(100% - 32px);position:absolute;border-radius:4px;top:16px;box-shadow:0 2px 5px #00000026}.gantt-bar .gantt-bar-layer .drag-handles .handle{width:15px;height:100%;position:absolute;cursor:col-resize;display:flex;align-items:center;justify-content:center}.gantt-bar .gantt-bar-layer .drag-handles .handle:before,.gantt-bar .gantt-bar-layer .drag-handles .handle:after{content:\"\";display:inline-block;width:1px;height:12px;background:var(--gantt-color-gray-600, #cacaca)}.gantt-bar .gantt-bar-layer .drag-handles .handle:before{margin-right:2px}.gantt-bar .gantt-bar-layer .drag-handles .handle:first-child{left:0}.gantt-bar .gantt-bar-layer .drag-handles .handle:last-child{right:0}.gantt-bar .gantt-bar-layer .link-handles .handle{position:absolute;display:inline-block;cursor:pointer;width:16px;height:16px;display:flex;align-items:center;justify-content:center;z-index:1001}.gantt-bar .gantt-bar-layer .link-handles .handle:first-child{left:0;top:0}.gantt-bar .gantt-bar-layer .link-handles .handle:last-child{right:0;bottom:0}.gantt-bar .gantt-bar-layer .link-handles .handle .point{color:var(--gantt-color-primary, #6698ff);width:10px;height:10px;border-radius:50%;background:var(--gantt-color-primary, #6698ff);transition:.3 ease}.gantt-bar .gantt-bar-layer .link-handles .handle .point:hover{width:12px;height:12px}.gantt-bar .gantt-bar-border{width:calc(100% + 10px);height:calc(100% + 10px);position:absolute;border-radius:4px;left:-5px;top:-5px;display:none;background:var(--gantt-color-background, #ffffff);box-shadow:0 2px 4px #0000001a}.gantt-bar .gantt-bar-content{width:100%;height:100%;position:absolute;cursor:pointer;box-shadow:0 2px 4px #0000001a;border-radius:4px;background:var(--gantt-color-primary, #6698ff);overflow:hidden;box-sizing:border-box;display:flex;align-items:center;white-space:nowrap}.gantt-bar .gantt-bar-content .gantt-bar-content-progress{position:absolute;left:0;top:0;height:100%}.gantt-bar-active{z-index:1000}.gantt-bar-active .gantt-bar-layer{display:block;z-index:1}.gantt-bar-active .gantt-bar-content{z-index:1;box-shadow:none}.gantt-bar-active .cdk-drag{transition:none}.gantt-bar-single-drop-active .gantt-bar-border{display:block}.gantt-bar-single-drop-active .gantt-bar-content{box-shadow:none}.gantt-bar-draggable-drag{z-index:1001}.gantt-bar-drop-active{z-index:1000}.gantt-bar-drop-active .gantt-bar-layer{display:block;z-index:1}.gantt-bar-drop-active .gantt-bar-content{z-index:1;box-shadow:none}.gantt-bar-drop-active .cdk-drag{transition:none}.gantt-bar-drop-active .gantt-bar-layer .link-handles .handle{width:26px;height:100%}.gantt-bar-drop-active .gantt-bar-layer .link-handles .handle:first-child{left:-21px}.gantt-bar-drop-active .gantt-bar-layer .link-handles .handle:last-child{right:-21px}.gantt-bar-drop-active .gantt-bar-layer .link-handles .handle:hover .point{width:12px;height:12px}.gantt-range{position:absolute;z-index:2}.gantt-range .gantt-range-main{height:10px;background:var(--gantt-color-gray-500, #dddddd);border:1px solid #888;border-radius:4px 4px 0 0;box-sizing:border-box;position:relative}.gantt-range .gantt-range-main .gantt-range-main-progress{position:absolute;left:0;top:0;height:100%;background:#888}.gantt-range .gantt-range-triangle{width:0;height:0;border-top:7px solid #888;position:absolute;top:10px}.gantt-range .gantt-range-triangle.left{border-right:6px solid transparent;left:0}.gantt-range .gantt-range-triangle.right{border-left:6px solid transparent;right:0}.gantt-icon{font-size:1rem;line-height:0}.gantt-icon svg{width:1em;height:1em;fill:currentColor;vertical-align:-.125em;background-repeat:no-repeat}.gantt-links-overlay{position:absolute;top:0;left:0;width:100%;height:100%}.gantt-links-overlay svg{overflow:visible;z-index:2;position:absolute}.link-dragging-container{width:100%;height:1px;overflow:visible!important;position:absolute;left:0;z-index:2000}.link-dragging-container .link-dragging-line{stroke:var(--gantt-color-primary, #6698ff);stroke-width:2px}.gantt-baseline{position:absolute;z-index:2}.gantt-baseline .baseline-content{height:8px;border-radius:2px;background-color:var(--gantt-color-gray-600, #cacaca)}.gantt-toolbar{position:absolute;top:calc(var(--gantt-header-height, 44px) + 16px);right:20px;z-index:1000}.gantt-toolbar .toolbar-views{display:inline-flex}.gantt-toolbar .toolbar-views .toolbar-view{padding:0 15px;cursor:pointer;flex:0 1 auto;border:1px solid var(--gantt-color-gray-500, #dddddd);margin-left:-1px;position:relative;background-color:var(--gantt-color-background, #ffffff)}.gantt-toolbar .toolbar-views .toolbar-view.active{color:var(--gantt-color-primary, #6698ff);border-color:var(--gantt-color-primary, #6698ff);z-index:1}.gantt-toolbar .toolbar-views .toolbar-view:first-child{border-radius:4px 0 0 4px}.gantt-toolbar .toolbar-views .toolbar-view:last-child{border-radius:0 4px 4px 0}.gantt-loader-overlay{position:absolute;width:100%;height:calc(100% - 40px);top:40px;left:0;background:#fff9;z-index:1001}.gantt-loader-wrapper{position:absolute;padding-top:20px;top:0;left:50%;transform:translate(-50%)}.gantt-loader-loading{display:inline-block;position:relative;height:8px;border-radius:4px;transform:translate(-18px)}.gantt-loader-loading:before,.gantt-loader-loading:after{content:\"\";display:block;position:absolute;height:8px;width:8px;border-radius:4px}.gantt-loader-loading:before{animation:gantt-loader-loading-ellipsis-b 1s ease-in-out infinite;background:var(--gantt-color-primary, #6698ff);opacity:.4}.gantt-loader-loading:after{animation:gantt-loader-loading-ellipsis-a 1s ease-in-out infinite;background:var(--gantt-color-primary, #6698ff);opacity:.8}.gantt-loader-loading-spot{position:absolute;left:13px;height:8px;width:8px;background:var(--gantt-color-primary, #6698ff);border-radius:4px}@keyframes gantt-loader-loading-ellipsis-b{0%{left:0;transform:scale(1.1)}50%{left:25px;transform:scale(1)}to{left:0;transform:scale(1.1)}}@keyframes gantt-loader-loading-ellipsis-a{0%{left:25px;transform:scale(1.1)}50%{left:0;transform:scale(1)}to{left:25px;transform:scale(1.1)}}.dcf-gantt{--dcf-gantt-primary: var(--dcf-color-primary, var(--color-primary));--dcf-gantt-danger: var(--dcf-color-danger, var(--color-danger));--dcf-gantt-highlight: var(--dcf-color-primary, var(--color-primary));--dcf-gantt-background: var(--dcf-color-gray-0, var(--color-gray-50));--dcf-gantt-text-main: var(--dcf-text-color, var(--color-gray-900));--dcf-gantt-text-muted: var(--dcf-color-gray-7, var(--color-gray-700));--dcf-gantt-text-light: var(--dcf-color-gray-6, var(--color-gray-600));--dcf-gantt-text-inverse: var(--dcf-color-contrast-white, var(--color-gray-50));--dcf-gantt-gray-100: var(--dcf-color-gray-0, var(--color-gray-50));--dcf-gantt-gray-200: var(--dcf-color-gray-1, var(--color-gray-100));--dcf-gantt-gray-300: var(--dcf-color-gray-2, var(--color-gray-200));--dcf-gantt-gray-400: var(--dcf-color-gray-3, var(--color-gray-300));--dcf-gantt-gray-500: var(--dcf-color-gray-3, var(--color-gray-300));--dcf-gantt-gray-600: var(--dcf-color-gray-4, var(--color-gray-400));--gantt-color-primary: var(--dcf-gantt-primary);--gantt-color-danger: var(--dcf-gantt-danger);--gantt-color-highlight: var(--dcf-gantt-highlight);--gantt-color-background: var(--dcf-gantt-background);--gantt-color-text-main: var(--dcf-gantt-text-main);--gantt-color-text-muted: var(--dcf-gantt-text-muted);--gantt-color-text-light: var(--dcf-gantt-text-light);--gantt-color-text-inverse: var(--dcf-gantt-text-inverse);--gantt-color-gray-100: var(--dcf-gantt-gray-100);--gantt-color-gray-200: var(--dcf-gantt-gray-200);--gantt-color-gray-300: var(--dcf-gantt-gray-300);--gantt-color-gray-400: var(--dcf-gantt-gray-400);--gantt-color-gray-500: var(--dcf-gantt-gray-500);--gantt-color-gray-600: var(--dcf-gantt-gray-600);--gantt-header-height: 36px;--gantt-row-height: 32px;--gantt-bar-height: 22px}.dark .dcf-gantt,.dcf-palette-dark .dcf-gantt{--dcf-gantt-highlight: var(--dcf-color-gray-0, var(--color-gray-50));--dcf-gantt-background: var(--dcf-color-gray-9, var(--color-gray-900));--dcf-gantt-text-main: var(--dcf-text-color, var(--color-gray-50));--dcf-gantt-text-muted: var(--dcf-color-gray-1, var(--color-gray-100));--dcf-gantt-text-light: var(--dcf-color-gray-2, var(--color-gray-200));--dcf-gantt-text-inverse: var(--dcf-color-contrast-black, var(--color-gray-900));--dcf-gantt-gray-100: var(--dcf-color-gray-9, var(--color-gray-900));--dcf-gantt-gray-200: var(--dcf-color-gray-8, var(--color-gray-800));--dcf-gantt-gray-300: var(--dcf-color-gray-7, var(--color-gray-700));--dcf-gantt-gray-400: var(--dcf-color-gray-6, var(--color-gray-600));--dcf-gantt-gray-500: var(--dcf-color-gray-5, var(--color-gray-500));--dcf-gantt-gray-600: var(--dcf-color-gray-4, var(--color-gray-400))}.dcf-gantt .gantt-bar-content{background:color-mix(in srgb,var(--gantt-color-primary) 16%,var(--gantt-color-background))!important;border:1px solid color-mix(in srgb,var(--gantt-color-primary) 60%,var(--gantt-color-background));padding:0 .25rem;font-weight:var(--dcf-font-weight-medium)}.dcf-gantt [data-gantt-group-caret]{display:block;flex:0 0 auto;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid currentColor;transform:rotate(90deg);transition:transform .15s ease}.dcf-gantt [data-gantt-group-caret][data-expanded=false]{transform:none}.gantt-expand-icon{display:flex;align-content:center;color:var(--dcf-color-primary)!important}.dcf-gantt .dcf-gantt-bar-label{background:color-mix(in srgb,var(--gantt-color-background) 90%,transparent);border-radius:3px;padding:0 .25rem;position:relative;z-index:1;color:var(--gantt-color-text-main);text-shadow:none}.dcf-gantt .dcf-gantt-bar-marker{position:relative;z-index:1;color:var(--gantt-color-text-main)}:host{display:block}.dcf-gantt-canvas .gantt{height:100%}.dcf-gantt .today-rect{width:35px!important;height:3px!important;top:calc(var(--gantt-header-height, 36px) - 3px)!important;border-radius:999px!important;background:var(--gantt-color-primary)!important;color:transparent!important;font-size:0!important;line-height:0!important;overflow:hidden!important}.dcf-gantt-today-marker-off .today-rect{display:none}.dcf-gantt .today-line{width:2px!important;background:var(--gantt-color-primary)!important}.dcf-gantt .today-line:before{content:\"\";position:absolute;top:0;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:999px;background:var(--gantt-color-primary);box-shadow:0 0 0 2px var(--gantt-color-background);transform:scaleX(2)}.dcf-gantt .gantt-calendar-header text.today{fill:var(--gantt-color-text-main);font-weight:var(--dcf-font-weight-medium)}.dcf-gantt .gantt-calendar-header text.weekend{fill:var(--gantt-color-text-muted)}.dcf-gantt .gantt-main-scrollbar{scrollbar-width:thin;scrollbar-color:var(--gantt-color-gray-500) transparent}.dcf-gantt .gantt-main-scrollbar::-webkit-scrollbar{height:6px}.dcf-gantt .gantt-main-scrollbar::-webkit-scrollbar-track{background:transparent}.dcf-gantt .gantt-main-scrollbar::-webkit-scrollbar-thumb{border-radius:999px;background:var(--gantt-color-gray-500)}.dcf-gantt .gantt-bar-content{position:relative;display:flex;align-items:center;min-width:24px;overflow:visible;border-radius:6px;cursor:pointer}.dcf-gantt .dcf-gantt-bar-duration{position:absolute;left:100%;margin-left:.375rem;pointer-events:none}.dcf-gantt .dcf-gantt-bar-duration[data-side=left]{left:auto;right:100%;margin-left:0;margin-right:.375rem}.dcf-gantt .gantt-table-group,.dcf-gantt .gantt-group{background:color-mix(in srgb,var(--gantt-color-primary) 6%,var(--gantt-color-background))!important;color:var(--gantt-color-text-main);border-bottom:1px solid color-mix(in srgb,var(--gantt-color-primary) 18%,var(--gantt-color-background))}.dcf-gantt .gantt-table-group .gantt-table-group-title{display:flex;align-items:center;gap:.25rem;font-weight:var(--dcf-font-weight-medium)}.dcf-gantt .gantt-table-group .expand-icon{color:var(--gantt-color-text-muted);margin-right:.25rem}.dcf-gantt .dcf-gantt-bar-milestone-diamond{background:color-mix(in srgb,var(--dcf-color-warning) 75%,var(--dcf-color-contrast-black))!important}.dcf-gantt .gantt-bar-content:focus-visible{outline:2px solid var(--gantt-color-highlight);outline-offset:2px}.dcf-gantt .gantt-bar.dcf-gantt-bar-selected{outline:2px solid var(--gantt-color-highlight);outline-offset:2px}.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone{min-width:0;background:transparent;box-shadow:none}.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone .gantt-bar-content{width:12px;min-width:0;overflow:visible;background:transparent;border:0;box-shadow:none}.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone .gantt-bar-content-progress,.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone .gantt-bar-border{display:none}.dcf-gantt .gantt-bar.dcf-gantt-bar-readonly .gantt-bar-content{cursor:default}.dcf-gantt .gantt-bar-content-progress{background:var(--gantt-color-primary);border-radius:6px}@keyframes dcf-gantt-spin{to{transform:rotate(360deg)}}.dcf-palette-dark .dcf-gantt .gantt-bar-content-progress,.dark .dcf-gantt .gantt-bar-content-progress{background:color-mix(in srgb,var(--gantt-color-primary) 70%,var(--dcf-color-contrast-white))!important}@media(forced-colors:active){.dcf-gantt .gantt-bar.dcf-gantt-bar-selected{outline-color:Highlight}.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone,.dcf-gantt .gantt-bar.dcf-gantt-bar-milestone .gantt-bar-content{background:Canvas}}\n"] }]
+angular-lib/tools/src/schemas/storybook/index.js:108: ? `// TODO: ${s.name} - slot do theme sem input de mesmo nome no componente`
+angular-lib/tools/src/schemas/storybook/index.js:109: : `// TODO: ${s.name} - uniao ${s.typeName} nao resolvida`)
+lib/cjs/core/tools/builtin/todo.tool.cjs:7: const TODO_STATUSES = [
+lib/cjs/core/tools/builtin/todo.tool.cjs:12: const TODO_WRITE_PARAMETERS = {
+lib/cjs/core/tools/builtin/todo.tool.cjs:28: enum: [...TODO_STATUSES],
+lib/cjs/core/tools/builtin/todo.tool.cjs:35: const TODO_READ_PARAMETERS = {
+lib/cjs/core/tools/builtin/todo.tool.cjs:108: !TODO_STATUSES.includes(record.status)) {
+lib/cjs/core/tools/builtin/todo.tool.cjs:109: throw new errors_js_1.HarnessError(`todos[${index}].status must be one of ${TODO_STATUSES.join(", ")}`);
+lib/cjs/core/tools/builtin/todo.tool.cjs:142: this.parameters = TODO_WRITE_PARAMETERS;
+lib/cjs/core/tools/builtin/todo.tool.cjs:190: this.parameters = TODO_READ_PARAMETERS;
+lib/esm/core/tools/builtin/todo.tool.js:3: const TODO_STATUSES = [
+lib/esm/core/tools/builtin/todo.tool.js:8: const TODO_WRITE_PARAMETERS = {
+lib/esm/core/tools/builtin/todo.tool.js:24: enum: [...TODO_STATUSES],
+lib/esm/core/tools/builtin/todo.tool.js:31: const TODO_READ_PARAMETERS = {
+lib/esm/core/tools/builtin/todo.tool.js:103: !TODO_STATUSES.includes(record.status)) {
+lib/esm/core/tools/builtin/todo.tool.js:104: throw new HarnessError(`todos[${index}].status must be one of ${TODO_STATUSES.join(", ")}`);
+lib/esm/core/tools/builtin/todo.tool.js:137: this.parameters = TODO_WRITE_PARAMETERS;
+lib/esm/core/tools/builtin/todo.tool.js:184: this.parameters = TODO_READ_PARAMETERS;
+.claude/worktrees/browser-ui/plugins/creator/tools/.vendor/with-ai/lib/cjs/mcp/jira/adf/pipeline/convertBlock.cjs:56: state: li.checked ? "DONE" : "TODO",
+.claude/worktrees/browser-ui/plugins/creator/tools/.vendor/with-ai/lib/cjs/mcp/jira/schemas/adf.cjs:164: state: zod_1.z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+.claude/worktrees/browser-ui/plugins/creator/tools/.vendor/with-ai/lib/esm/mcp/jira/adf/pipeline/convertBlock.js:52: state: li.checked ? "DONE" : "TODO",
+.claude/worktrees/browser-ui/plugins/creator/tools/.vendor/with-ai/lib/esm/mcp/jira/schemas/adf.js:161: state: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@ionic_angular.js:1841: // TODO(FW-2827): type
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@ionic_angular.js:1942: // TODO(FW-2827): type
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@decaf-ts_as-graph_shared.js:9074: //TODO: review this
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@decaf-ts_as-graph_shared.js:15301: // TODO pass context along. it should go everywhere
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@decaf-ts_as-graph_shared.js:21326: // TODO just generate valid uuids/serials
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-select_3.entry-VRPGPQOZ.js:797: // TODO(FW-6451): Remove `ion-focusable` class in favor of `has-focus`.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-select_3.entry-VRPGPQOZ.js:1067: // TODO FW-4784
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-select_3.entry-VRPGPQOZ.js:1070: // TODO FW-4784
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-select_3.entry-VRPGPQOZ.js:1096: // TODO FW-4784
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-select_3.entry-VRPGPQOZ.js:1099: // TODO FW-4784
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/twitter-text_dist_parseTweet__js.js:370: // TODO: Not spec compliant, should be false.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/twitter-text_dist_parseTweet__js.js:384: // TODO: Not spec compliant, should be false.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/twitter-text_dist_parseTweet__js.js:399: // TODO: Not spec compliant, should be false.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/ion-fab_3.entry-KMPKWCEV.js:176: // TODO(FW-7663): share the hidden button and form lookup with ion-button
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/@cortex-js_compute-engine.js:86240: if (u === "glsl" || u === "wgsl") throw new Error(`Could not compile \`${u.toUpperCase()}\`: Comprehension is not supported (no dynamic arrays). TODO(E3-GLSL): unroll or use a fixed-size array.`);
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:8422: // TODO: modDataCount should not updated if `appendData`, otherwise cause whole repaint.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:14986: // FIXME in node-canvas fontWeight is before fontStyle
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:17794: // FIXME:TS as TimelineModel or quivlant interface
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:18409: // TODO: Type getCalculationInfo return more specific type?
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:21736: // TODO series count changed.
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:22171: // FIXME:TS never used, so comment it
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:24938: // TODO
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:24988: // FIXME:TS
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:25096: // TODO If use a separate flag optionChanged in payload?
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:26085: // TODO Use ComponentModel and SeriesModel instead of Constructor
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:34686: // TODO other properties like x, y ?
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:36806: // TODO
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:36818: // FIXME:TS never used, so comment it
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:41070: // TODO
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:41243: // TODO
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/echarts.js:43276: // TODO other properties like x, y ?
+
+=== GIT RECENT COMMITS (last 20) ===
+4cfe0c5 refactor(frontend): wrap workspace sidebar around sessions list
+dc7f339 feat(harness-ui): add harness workspace sessions list component
+4783081 feat(harness-ui): add sessions list model helpers
+5700198 docs(analysis): sessions list parity with the engine page
+3a5c945 docs(spec): browser plugin implementation spec and dsh analysis
+605e0f3 feat(frontend): keep the menu expanded and fixed while a page left part is shown
+7e8fa0e docs: night session report and handoff with the pending specs
+8c00bdf feat(frontend): bind Workspace page parts to the shell slots
+fd4aa0a feat(ui): enter and leave animations for the file picker, workspaces list and main
+5854a0e feat(shared): Tabler icon per plugin, used by the settings menu
+829a38b feat(frontend): settings page, workspace chat, home list and shell styles
+5ed3f60 feat(ui): move harness, gen-ui and slots sources into src/ui
+40571cd refactor(plugins): PascalCase models, table constants, switch fields, always-served settings
+46d50b7 update
+c252eed DECAF-895 update
+b724b6a chore(artifacts): archive BUG-17-12-2026-02 after review
+c0437d7 chore(artifacts): archive BUG-17-12-2026-03 after review
+6a92388 fix(test): seed both client env dirs in bin test fixtures
+91335c8 fix(tests): skip dependency and build dirs in structure walker
+73fe02d chore(artifacts): archive BUG-17-12-2026-01 after review
+
+=== HIGH-CHURN FILES (last 90 days, top 20) ===
+  53 package.json
+  39 PARITY.md
+  38 README.md
+  34 package-lock.json
+  27 workdocs/5-HowToUse.md
+  22 AGENTS.md
+  18 src/server/bootstrap.ts
+  16 .gitignore
+  16 workdocs/4-Description.md
+  15 src/server/module.ts
+  14 src/plugins/PluginLoaderService.ts
+  14 src/plugins/types.ts
+  14 src/client/assets/i18n/en.json
+  14 src/client/assets/i18n/pt.json
+  13 workdocs/jsdocs.json
+  13 jest.config.cjs
+  13 src/client/app/services/harness-api.client.ts
+  13 plugins/files/package.json
+  13 plugins/memory/package.json
+  13 plugins/workflow/package.json
+
+=== MONOREPO SIGNALS ===
+package.json has 'workspaces' field (npm/yarn workspaces monorepo)
+
+=== CODE METRICS ===
+Total files scanned: 67107
+Total lines of code: 2011477
+
+Files by language:
+  Other: 61411
+  TypeScript: 4062
+  JavaScript: 1616
+  Rust: 18
+
+Top 10 largest files:
+.codegraph/codegraph.db: 260096.0KB
+.claude/worktrees/browser-ui/src/frontend/.angular/cache/21.2.33/harness-client/angular-compiler.db: 52496.0KB
+graphify-out/graph.json: 26080.3KB
+graphify-out/2026-12-17/graph.json: 25958.0KB
+graphify-out/2026-12-16/graph.json: 25937.3KB
+src/frontend/.angular/cache/21.2.33/harness-client/angular-compiler.db: 23108.0KB
+graphify-out/2026-12-15/graph.json: 20276.4KB
+graphify-out/2026-12-09/graph.json: 20066.8KB
+graphify-out/2026-12-08/graph.json: 18635.2KB
+plugins/creator/tools/decaf-ts-with-ai-2.11.0.tgz: 9989.2KB
+
+=== CI/CD PIPELINES ===
+CI/CD: GitHub Actions
+
+=== CONTAINERS & ORCHESTRATION ===
+Container: Docker found
+
+=== SECURITY & COMPLIANCE ===
+Security: snyk
+
+=== PERFORMANCE & TESTING ===
+Performance: bench found
+
+=== SCAN COMPLETE ===

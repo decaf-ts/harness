@@ -68,7 +68,8 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
 }
 
 // Checkbox rendered as a switch: label text on the left, switch on the right.
-ngx-decaf-checkbox label:has(> div > input[type="checkbox"]:not([role="switch"])) {
+ngx-decaf-checkbox
+  label:has(> div > input[type="checkbox"]:not([role="switch"])) {
   display: flex;
   width: 100%;
   flex-direction: row-reverse;
@@ -109,7 +110,9 @@ ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
 }
 
 // The box checkmark is not needed once the control is a switch.
-ngx-decaf-checkbox div:has(> input[type="checkbox"]:not([role="switch"])) > svg {
+ngx-decaf-checkbox
+  div:has(> input[type="checkbox"]:not([role="switch"]))
+  > svg {
   display: none;
 }
 

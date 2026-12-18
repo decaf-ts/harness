@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "254fce3c-2d3d-4d65-bc54-82f2bfe9e8ec",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/candidate.json",
+  "output": "/home/demerson/development/pdm/harness/workdocs/ai/project/system-map/system-map.html",
+  "specification": {
+    "sha256": "772c364f270776f2cb97d84693ee1d9d23798fe83009a48b866740c665211aa5",
+    "bytes": 11345
+  },
+  "artifact": {
+    "sha256": "ca2a82238ed12aea7dec6315847653373eeadf7adf0fdaa8dcbe216d3edb3ca6",
+    "bytes": 979004
+  }
+}

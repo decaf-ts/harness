@@ -16,6 +16,7 @@ import { WorkspaceInspectorComponent } from '../../components/workspace-inspecto
 import { WorkspaceSidebarComponent } from '../../components/workspace-sidebar/workspace-sidebar.component';
 import { WorkspaceTopbarComponent } from '../../components/workspace-topbar/workspace-topbar.component';
 import { BasePageModel } from '../../shared/BasePageModel';
+import { DcfChatComposerComponent } from '@harness/agent';
 
 @uilayout('ngx-decaf-section', true, 1)
 @model()
@@ -51,6 +52,6 @@ export class WorkspacePageModel extends BasePageModel {
   override right!: string;
 
   @slot()
-  @slotComponent(WorkspaceComposerComponent)
+  @slotComponent(DcfChatComposerComponent)
   override bottom!: string;
 }

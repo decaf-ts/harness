@@ -1,17 +1,45 @@
-<ngx-decaf-container size="large" [className]="theme.root" data-testid="main">
-  <ngx-decaf-card>
-  @if (renderModel(); as m) {
-      @if (resolvedTitle(); as title) {
-        <ngx-decaf-card-title className="mb-6" [content]="title" [translatable]="true" data-testid="main-title" [animate.enter]="theme.contentEnter" [animate.leave]="theme.contentLeave" />
+<div class="dcf-page-{{ page() }}">
+  <ngx-decaf-container size="large" [className]="theme.root" data-testid="main">
+    <ngx-decaf-card>
+      @if (renderModel(); as m) {
+        @if (resolvedTitle(); as title) {
+          <ngx-decaf-card-title
+            className="mb-6"
+            [content]="title"
+            [translatable]="true"
+            data-testid="main-title"
+            [animate.enter]="theme.contentEnter"
+            [animate.leave]="theme.contentLeave"
+          />
+        }
+        <div
+          [class]="theme.body"
+          data-testid="main-panel"
+          [animate.enter]="theme.contentEnter"
+          [animate.leave]="theme.contentLeave"
+        >
+          <ngx-decaf-renderer
+            [model]="m"
+            [globals]="renderGlobals"
+            [handlers]="renderHandlers"
+            (listenEvent)="handleRendererEvent($event)"
+          />
+        </div>
+      } @else {
+        <div
+          [class]="theme.state"
+          data-testid="main-loading"
+          [animate.enter]="theme.stateEnter"
+          [animate.leave]="theme.stateLeave"
+        >
+          <ngx-decaf-spinner
+            name="crescent"
+            color="primary"
+            [label]="'main.loading' | translate"
+          />
+          <p [class]="theme.stateText">{{ "main.loading" | translate }}</p>
+        </div>
       }
-      <div [class]="theme.body" data-testid="main-panel" [animate.enter]="theme.contentEnter" [animate.leave]="theme.contentLeave">
-        <ngx-decaf-renderer [model]="m" [globals]="renderGlobals" [handlers]="renderHandlers" (listenEvent)="handleRendererEvent($event)" />
-      </div>
-  } @else {
-    <div [class]="theme.state" data-testid="main-loading" [animate.enter]="theme.stateEnter" [animate.leave]="theme.stateLeave">
-      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
-      <p [class]="theme.stateText">{{ 'main.loading' | translate }}</p>
-    </div>
-  }
-  </ngx-decaf-card>
-</ngx-decaf-container>
+    </ngx-decaf-card>
+  </ngx-decaf-container>
+</div>
