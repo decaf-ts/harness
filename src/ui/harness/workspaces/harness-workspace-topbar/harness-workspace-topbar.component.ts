@@ -33,7 +33,7 @@ interface IWorkspaceTabItem {
   selector: 'ngx-decaf-harness-workspace-topbar',
   standalone: true,
   imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTabComponent],
-  templateUrl: './workspace-topbar.component.html',
+  templateUrl: './harness-workspace-topbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceTopbarComponent {

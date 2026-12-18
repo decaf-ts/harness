@@ -50,7 +50,7 @@ function errorMessageOf(error: unknown): string {
     DcfProgressComponent,
     DcfSpinnerComponent,
   ],
-  templateUrl: './workspace-inspector.component.html',
+  templateUrl: './harness-workspace-inspector.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceInspectorComponent {

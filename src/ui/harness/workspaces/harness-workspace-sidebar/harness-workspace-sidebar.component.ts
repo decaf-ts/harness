@@ -23,7 +23,7 @@ import type { IHarnessWorkspaceSidebarTheme } from './theme';
   selector: 'ngx-decaf-harness-workspace-sidebar',
   standalone: true,
   imports: [HarnessWorkspaceSessionsList],
-  templateUrl: './workspace-sidebar.component.html',
+  templateUrl: './harness-workspace-sidebar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceSidebarComponent implements OnInit {

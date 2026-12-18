@@ -58,7 +58,7 @@ import type { IHarnessWorkspaceChatTheme } from './theme';
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
   ],
-  templateUrl: './workspace-chat.component.html',
+  templateUrl: './harness-workspace-chat.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceChatComponent implements OnInit {
