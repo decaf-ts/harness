@@ -54,6 +54,8 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   readonly effort = input<string | null>(null);
   /** Disables the trigger and panel. */
   readonly disabled = input(false);
+  /** Icon-only triggers: one for the model and, when the model has reasoning efforts, one for the effort. */
+  readonly compact = input(false);
   /** Optional accessible name override for the trigger. */
   readonly ariaLabel = input('');
   /** Caller-provided classes appended to the root theme slot. */
@@ -131,14 +133,22 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     }
   }
 
-  /** Opens the root menu and focuses its first row. */
-  openPanel(): void {
+  /** Toggles the menu straight on one pane (compact triggers). */
+  togglePane(pane: 'model' | 'effort'): void {
+    if (this.disabled()) return;
+    if (this.isOpen()) this.closePanel();
+    else this.openPanel(pane);
+  }
+
+  /** Opens the menu on the root pane, or straight on a nested pane, and focuses it. */
+  openPanel(pane: 'root' | 'model' | 'effort' = 'root'): void {
     if (this.disabled() || this.isOpen()) return;
     this.pane.set('root');
     this.search.set('');
     this.isOpen.set(true);
     this.openChange.emit(true);
-    setTimeout(() => this.focusFirstRow(), 0);
+    if (pane === 'root') setTimeout(() => this.focusFirstRow(), 0);
+    else this.showPane(pane);
   }
 
   /** Closes the menu and returns focus to the trigger when requested. */

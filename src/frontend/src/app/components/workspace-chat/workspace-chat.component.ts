@@ -22,13 +22,15 @@ import {
 import { Dynamic } from '@decaf-ts/for-angular';
 import {
   AgentChatService,
+  DcfChatAttachmentInputComponent,
+  DcfChatAttachmentPreviewComponent,
   DcfChatComposerComponent,
   DcfChatConversationComponent,
   DcfChatMessageComponent,
   DcfChatModelSelectorComponent,
   DcfChatThinkingMessageComponent,
 } from '@harness/agent';
-import type { AgentChatModel } from '@harness/agent';
+import type { AgentChatModel, AgentChatStagedAttachment } from '@harness/agent';
 import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
 import { HarnessAtFilePickerComponent } from '@harness/ui';
 import type { HarnessAtFileCandidate } from '@harness/ui';
@@ -48,6 +50,8 @@ import type { IWorkspaceChatTheme } from './theme';
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
+    DcfChatAttachmentInputComponent,
+    DcfChatAttachmentPreviewComponent,
     DcfChatModelSelectorComponent,
     HarnessAtFilePickerComponent,
     WorkspaceApprovalSelectorComponent,
@@ -80,6 +84,9 @@ export class WorkspaceChatComponent implements OnInit {
   );
   /** Composer draft text. */
   protected readonly draft = signal('');
+  /** Files staged with the left attach button, sent with the next message. */
+  protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
+  private attachmentSequence = 0;
   /** Models offered by the provider catalogue. */
   protected readonly models = this.page.models;
   /** Selected model. */
@@ -128,9 +135,28 @@ export class WorkspaceChatComponent implements OnInit {
     this.draft.set(value);
   }
 
-  /** Sends the trimmed prompt with the curated model selection. */
+  /** Sends the trimmed prompt with the curated model selection and the staged attachments. */
   async handleSend(message: string): Promise<void> {
-    await this.page.sendMessage(message);
+    const staged = this.attachments();
+    this.attachments.set([]);
+    await this.page.sendMessage(message, staged);
+  }
+
+  /** Stages the files picked with the attach button. */
+  protected handleFilesSelected(files: File[]): void {
+    const staged = files.map<AgentChatStagedAttachment>((file) => ({
+      id: `attachment:${++this.attachmentSequence}`,
+      name: file.name,
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+      file,
+    }));
+    this.attachments.update((current) => [...current, ...staged]);
+  }
+
+  /** Drops one staged attachment. */
+  protected handleRemoveAttachment(id: string): void {
+    this.attachments.update((current) => current.filter((attachment) => attachment.id !== id));
   }
 
   /** Selects the model and resets the effort to the model default. */

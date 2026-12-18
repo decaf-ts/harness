@@ -41,6 +41,9 @@
         (dismiss)="handleAtDismiss()"
       />
     }
+    @if (attachments().length > 0) {
+      <ngx-decaf-chat-attachment-preview [attachments]="attachments()" (remove)="handleRemoveAttachment($event)" />
+    }
     <ngx-decaf-chat-composer
       #composer
       [value]="draft()"
@@ -54,8 +57,10 @@
       (atPick)="handleAtPick()"
       (atDismiss)="handleAtDismiss()"
     >
-      <div chatComposerEnd [class]="theme.selectors">
+      <div chatComposerStart [class]="theme.selectors">
+        <ngx-decaf-chat-attachment-input [disabled]="running()" (filesSelected)="handleFilesSelected($event)" />
         <ngx-decaf-chat-model-selector
+          [compact]="true"
           [models]="models()"
           [model]="selectedModel()"
           [effort]="selectedEffort()"

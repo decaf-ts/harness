@@ -12,7 +12,13 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
-import type { AgentChatModel, AgentChatModelReasoning, AgentChatModelSelection, DcfAgentChatComponent } from '@harness/agent';
+import type {
+  AgentChatModel,
+  AgentChatModelReasoning,
+  AgentChatModelSelection,
+  AgentChatStagedAttachment,
+  DcfAgentChatComponent,
+} from '@harness/agent';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
@@ -254,8 +260,8 @@ export class WorkspacePageService {
   }
 
   /** Sends the chat message together with the curated model selection. */
-  async sendMessage(message: string): Promise<void> {
-    await this.chat.send(message, [], [], this.modelSelection());
+  async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
+    await this.chat.send(message, attachments, [], this.modelSelection());
   }
 
   private async initialize(): Promise<void> {

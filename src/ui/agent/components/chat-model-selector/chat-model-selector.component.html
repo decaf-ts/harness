@@ -2,6 +2,38 @@
   [class]="elementClass()"
   [attr.data-uid]="uid()"
 >
+  @if (compact()) {
+    <div [class]="theme.compactGroup">
+      <button
+        type="button"
+        [class]="theme.compactTrigger"
+        [disabled]="disabled()"
+        [attr.aria-expanded]="isOpen() && pane() === 'model'"
+        [attr.aria-label]="('component.agent.model_selector.model' | translate) + ': ' + (selected()?.name ?? '')"
+        [attr.title]="selected()?.name ?? ('component.agent.model_selector.trigger' | translate)"
+        aria-haspopup="menu"
+        data-action="trigger"
+        (click)="togglePane('model')"
+      >
+        <ngx-decaf-chat-icon name="bolt" [size]="18" aria-hidden="true" />
+      </button>
+      @if (efforts().length) {
+        <button
+          type="button"
+          [class]="theme.compactTrigger"
+          [disabled]="disabled()"
+          [attr.aria-expanded]="isOpen() && pane() === 'effort'"
+          [attr.aria-label]="('component.agent.model_selector.effort' | translate) + ': ' + ((currentEffort()?.name) ?? ('component.agent.model_selector.provider_default' | translate))"
+          [attr.title]="currentEffort()?.name ?? ('component.agent.model_selector.provider_default' | translate)"
+          aria-haspopup="menu"
+          data-action="effort-trigger"
+          (click)="togglePane('effort')"
+        >
+          <ngx-decaf-chat-icon name="sparkles" [size]="18" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  } @else {
   <button
     type="button"
     [class]="theme.trigger"
@@ -38,6 +70,7 @@
       aria-hidden="true"
     />
   </button>
+  }
 
   @if (isOpen()) {
     <div
