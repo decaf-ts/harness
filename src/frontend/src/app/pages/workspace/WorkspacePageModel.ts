@@ -1,15 +1,18 @@
 /**
  * @module app/pages/workspace/WorkspacePageModel
  * @description Route model of the Workspace page.
- * @summary Rendered by the default lazy page through the route's `model` loader. The page renderer draws
- * only `main` (a `@uielement`); every shell part is declared with `@uislot(Component)`, which `PageSlotsService`
- * mounts into the matching shell region: `top` and `right` regions, and `left` as the shell menu header.
+ * @summary Rendered by the default lazy page through the route's `model` loader. Every part is declared with
+ * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
+ * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { uilayout } from "@decaf-ts/ui-decorators";
 import { uislot } from "../../slots/slot.decorator";
-import { BROWSER_PANEL_SLOT_OPTIONS, BrowserPanelComponent } from "../../plugins/browser-panel.registration";
+import {
+  BROWSER_PANEL_SLOT_OPTIONS,
+  BrowserPanelComponent,
+} from "../../plugins/browser-panel.registration";
 import { WorkspaceChatComponent } from "../../components/workspace-chat/workspace-chat.component";
 import { WorkspaceInspectorComponent } from "../../components/workspace-inspector/workspace-inspector.component";
 import { WorkspaceSidebarComponent } from "../../components/workspace-sidebar/workspace-sidebar.component";
@@ -31,8 +34,7 @@ export class WorkspacePageModel extends BasePageModel {
   @uislot(WorkspaceSidebarComponent)
   override left!: string;
 
-  @uielement("app-workspace-chat", {})
-  @uilayoutprop("full")
+  @uislot(WorkspaceChatComponent)
   override main!: string;
 
   @uislot(WorkspaceInspectorComponent)

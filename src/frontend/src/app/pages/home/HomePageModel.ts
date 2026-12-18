@@ -4,9 +4,10 @@
  * @summary Rendered by the default lazy page through the route's `model` loader; hosts the workspaces list.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { uilayout } from "@decaf-ts/ui-decorators";
 import { HarnessWorkspacesList } from "@harness/ui";
 import { BasePageModel } from "../../shared/BasePageModel";
+import { uislot } from "../../slots/slot.decorator";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 
 @uilayout("ngx-decaf-section", true, 1, {body: 'blank'})
@@ -18,7 +19,6 @@ export class HomePageModel extends BasePageModel {
     super(args);
   }
 
-  @uielement("ngx-decaf-harness-workspaces-list", {})
-  @uilayoutprop("full")
+  @uislot(HarnessWorkspacesList)
   override main!: string;
 }

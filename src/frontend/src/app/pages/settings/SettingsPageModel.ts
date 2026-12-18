@@ -8,6 +8,7 @@
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { MainComponent } from "../../components/main/main.component";
+import { uislot } from "../../slots/slot.decorator";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
 import { BasePageModel } from "../../shared/BasePageModel";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
@@ -29,11 +30,10 @@ export class SettingsPageModel extends BasePageModel {
   @uilayoutprop("full")
   override left!: string;
 
-  @uielement("app-main", {
+  @uislot(MainComponent, "main", {
     model: "settings",
     title: "settings",
     plugin: "settings",
   })
-  @uilayoutprop("full")
   override main!: string;
 }

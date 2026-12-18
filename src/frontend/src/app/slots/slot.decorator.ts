@@ -7,7 +7,12 @@
  * carry the registry entry fields a list slot needs (`id`, `order`, `label`, `registrant`). The decorator
  * only records metadata: it never touches the engine's ui metadata, so the page renderer ignores these
  * parts and `PageSlotsService` is the only reader. Stack several on one property to fill a list slot.
+ * `main` is the page body, which the engine's renderer draws: for that one position the decorator declares
+ * the engine metadata itself (`@uielement(<component selector>, props)` + `@uilayoutprop`), so every part
+ * of a page model is declared the same way.
  */
+import { reflectComponentType, type Type } from '@angular/core';
+import { uielement, uilayoutprop } from '@decaf-ts/ui-decorators';
 
 /** Registry entry fields that a list slot may need. */
 export interface UiSlotOptions {
@@ -15,6 +20,8 @@ export interface UiSlotOptions {
   order?: number;
   label?: string;
   registrant?: string;
+  /** Layout position of the page body part (`main` only); defaults to `full`. */
+  layout?: Parameters<typeof uilayoutprop>[0];
 }
 
 /** One recorded `@uislot` declaration. */
@@ -27,6 +34,18 @@ export interface UiSlotEntry extends UiSlotOptions {
   component: unknown;
   /** Inputs forwarded to the component. */
   props?: Readonly<Record<string, unknown>>;
+}
+
+/** Reads the selector of an Angular component class (the key of the `@Dynamic()` registry). */
+function selectorOf(component: unknown): string | undefined {
+  try {
+    const selector = reflectComponentType(component as Type<unknown>)?.selector;
+    if (selector) return selector;
+  } catch {
+    // JIT resources unresolved while the module loads: fall back to the class annotations.
+  }
+  const annotations = (component as Record<string, unknown>)['__annotations__'] as { selector?: string }[] | undefined;
+  return annotations?.[0]?.selector;
 }
 
 /** Declarations recorded per model constructor, in declaration order. */
@@ -48,10 +67,19 @@ export function uislot(
 ): PropertyDecorator {
   return (target, propertyKey) => {
     const property = String(propertyKey);
+    const name = slot ?? property;
+    if (name === 'main') {
+      // The page body belongs to the engine: declare what its renderer reads, record nothing for the shell.
+      const tag = selectorOf(component);
+      if (!tag) throw new Error(`@uislot: no selector found for the component of "${property}"`);
+      uielement(tag, { ...(props ?? {}) })(target, propertyKey);
+      uilayoutprop(options?.layout ?? 'full')(target, propertyKey);
+      return;
+    }
     const owner = (target as { constructor: object }).constructor;
     const entry: UiSlotEntry = {
       property,
-      slot: slot ?? property,
+      slot: name,
       component,
       ...(props ? { props } : {}),
       ...(options ?? {}),
