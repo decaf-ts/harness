@@ -21,7 +21,7 @@ function dateColumnsForModel<M extends Model>(
   for (const property of Model.getAttributes(clazz)) {
     const designTypes = (Metadata as any).getPropDesignTypes?.(clazz, property);
     if (designTypes?.designType !== Date) continue;
-    let column = property as string;
+    let column: string;
     try {
       column = Model.columnName(clazz, property as keyof M);
     } catch {
@@ -38,11 +38,15 @@ function dateColumnsForModel<M extends Model>(
  * @summary JSON serialization turns Date properties into ISO strings. This
  * restores them using the model's reflected property types so persisted rows
  * can be validated and updated after a reload.
- * @param {Constructor} clazz - the persisted model constructor.
+ * @template M The persisted model type.
+ * @param {Constructor<M>} clazz - the persisted model constructor.
  * @param {Record<string, any>} record - the raw persisted record.
- * @return {Record<string, any>} the record with date columns coerced.
+ * @returns {Record<string, any>} the record with date columns coerced; the
+ * original reference is returned when nothing changes, otherwise a shallow copy
+ * carrying the coerced values.
  * @function rehydrateModelDates
  * @category Persistence
+ * @memberOf module:harness
  */
 export function rehydrateModelDates<M extends Model>(
   clazz: Constructor<M>,
@@ -65,10 +69,12 @@ export function rehydrateModelDates<M extends Model>(
  * @description Wrap an adapter so reverted records get Date fields rehydrated
  * @summary Overrides the instance's `revert` hook once, coercing persisted date
  * columns before the adapter builds a model instance. Idempotent.
- * @param {Object} adapter - the persistence adapter instance to wrap.
- * @return {Object} the same adapter instance with date rehydration applied.
+ * @template A The persistence adapter type exposing a `revert` hook.
+ * @param {A} adapter - the persistence adapter instance to wrap.
+ * @returns {A} the same adapter instance with date rehydration applied.
  * @function rehydrateAdapterDates
  * @category Persistence
+ * @memberOf module:harness
  */
 export function rehydrateAdapterDates<
   A extends { revert: (...args: any[]) => any },

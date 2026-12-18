@@ -8,13 +8,19 @@
  * `@decaf-ts/{core,decoration,db-decorators,decorator-validation}` as a second
  * module instance, so a decorated model's `@pk()` metadata lives in one
  * `Metadata` store while the repository reads another and `Model.pk()` throws
- * `No Id property defined for model ...`. Resolve those four packages from the
- * harness root so decorators and the repository always share one instance; the
- * remaining `@decaf-ts` packages keep the symlinked resolution that the linked
- * Nest integration needs.
+ * `No Id property defined for model ...`; the same split also makes
+ * `@decaf-ts/injectable-decorators` register its decoration library twice. Resolve
+ * those packages from the harness root so decorators, repositories, and injectable
+ * registries always share one instance; the remaining `@decaf-ts` packages keep
+ * the symlinked resolution that the linked Nest integration needs.
+ *
+ * Linked workspace packages resolve their `lib` from the sibling repo, so a bare
+ * peer dependency that only the harness installs (for example
+ * `@aws-sdk/client-s3` for `@decaf-ts/integrations`) is not found from that
+ * realpath. Fall back to the harness root for unresolved bare requests.
  */
 const DEDUPE =
-  /^@decaf-ts\/(core|decoration|db-decorators|decorator-validation)(\/.*)?$/;
+  /^@decaf-ts\/(core|decoration|db-decorators|decorator-validation|injectable-decorators|ui-decorators)(\/.*)?$/;
 
 module.exports = (request, options) => {
   if (DEDUPE.test(request)) {
@@ -23,5 +29,16 @@ module.exports = (request, options) => {
       basedir: options.rootDir,
     });
   }
-  return options.defaultResolver(request, options);
+  try {
+    return options.defaultResolver(request, options);
+  } catch (error) {
+    const isBare = !request.startsWith(".") && !request.startsWith("/");
+    if (isBare) {
+      return options.defaultResolver(request, {
+        ...options,
+        basedir: options.rootDir,
+      });
+    }
+    throw error;
+  }
 };

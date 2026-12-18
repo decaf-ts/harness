@@ -51,7 +51,7 @@ interface ContributionGroup {
   /** Human-readable surface label shown to the reader. */
   readonly label: string;
   /** Contributions of this kind, sorted by id. */
-  readonly items: readonly HarnessPluginContributionView[];
+  readonly items: ReadonlyArray<HarnessPluginContributionView>;
 }
 
 /**
@@ -68,7 +68,7 @@ interface CatalogueGroup {
   /** Human-readable surface label shown to the reader. */
   readonly label: string;
   /** Catalogue entries on this surface. */
-  readonly items: readonly HarnessPluginCatalogueEntry[];
+  readonly items: ReadonlyArray<HarnessPluginCatalogueEntry>;
 }
 
 /**
