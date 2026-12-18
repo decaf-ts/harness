@@ -11,8 +11,8 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { AgentChatService } from '@decaf-ts/for-angular/agent';
-import type { AgentChatModel, AgentChatModelSelection, DcfAgentChatComponent } from '@decaf-ts/for-angular/agent';
+import { AgentChatService } from '@harness/agent';
+import type { AgentChatModel, AgentChatModelSelection, DcfAgentChatComponent } from '@harness/agent';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';

@@ -7,7 +7,7 @@ import type {
   AgentChatSendRequest,
   AgentChatTransport,
   AgentChatTransportHandlers,
-} from "@decaf-ts/for-angular/agent";
+} from "@harness/agent";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { HarnessApiClient } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";

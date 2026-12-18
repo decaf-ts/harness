@@ -1,4 +1,4 @@
-import type { DcfAgentChatComponent } from "@decaf-ts/for-angular/agent";
+import type { DcfAgentChatComponent } from "@harness/agent";
 import type { HarnessSessionEvent } from "../services/harness-api.client";
 
 type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];

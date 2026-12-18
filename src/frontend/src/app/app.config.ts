@@ -13,7 +13,7 @@ import { HARNESS_UI_API_BASE } from '@harness/ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
-import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@decaf-ts/for-angular/agent';
+import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@harness/agent';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';

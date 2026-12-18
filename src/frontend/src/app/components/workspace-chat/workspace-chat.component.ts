@@ -14,7 +14,7 @@ import {
   DcfChatConversationComponent,
   DcfChatMessageComponent,
   DcfChatThinkingMessageComponent,
-} from '@decaf-ts/for-angular/agent';
+} from '@harness/agent';
 import { DcfChatComposerComponent } from '@harness/agent';
 import { WorkspacePageService } from '../../services/workspace-page.service';
 import { workspaceChatTheme } from './theme';

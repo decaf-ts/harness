@@ -220,18 +220,18 @@ Hard rules (from the library contract):
 - **Library components first.** Use `@decaf-ts/for-angular` components before
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
-- **Harness, gen-ui and slots components live in `src/ui`, not in
-  `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`
-  and `src/ui/slots` are the only copy of those components for this repository
-  (the owner moved them out of the library). Import them through the
-  `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`),
-  `@harness/gen-ui` and `@harness/slots`, never from
-  `@decaf-ts/for-angular/harness-ui`, `.../gen-ui` or `.../slots`: those library
-  entries resolve through the `node_modules` symlink to the old `angular-lib`
-  build and are stale. Look for a ready component in `src/ui/*` first, and
-  change it there; a change made only in the library has to be rebuilt and
-  copied back by hand, which is the work this rule avoids. Other library
-  entries (for example `agent`, `terminal`) stay in `@decaf-ts/for-angular`
+- **Harness, gen-ui, slots and agent components live in `src/ui`, not in
+  `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
+  `src/ui/slots` and `src/ui/agent` are the only copy of those components for
+  this repository (the owner moved them out of the library). Import them
+  through the `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`),
+  `@harness/gen-ui`, `@harness/slots` and `@harness/agent`, never from
+  `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots` or `.../agent`:
+  those library entries resolve through the `node_modules` symlink to the old
+  `angular-lib` build and are stale. Look for a ready component in `src/ui/*`
+  first, and change it there; a change made only in the library has to be
+  rebuilt and copied back by hand, which is the work this rule avoids. Other
+  library entries (for example `terminal`) stay in `@decaf-ts/for-angular`
   until the owner moves them.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.

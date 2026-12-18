@@ -23,8 +23,8 @@ import {
   AgentChatService,
   DcfChatComposerComponent,
   DcfChatModelSelectorComponent,
-} from '@decaf-ts/for-angular/agent';
-import type { AgentChatModel } from '@decaf-ts/for-angular/agent';
+} from '@harness/agent';
+import type { AgentChatModel } from '@harness/agent';
 import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
 import { HarnessAtFilePickerComponent } from '@harness/ui';
 import type { HarnessAtFileCandidate } from '@harness/ui';
