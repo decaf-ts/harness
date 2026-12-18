@@ -23,23 +23,48 @@
       <ngx-decaf-chat-thinking-message />
     }
   </ngx-decaf-chat-conversation>
-  <ngx-decaf-chat-composer
+  <div
     [class]="theme.composer"
-    [value]="draft()"
-    [running]="running()"
-    (valueChange)="handleDraftChange($event)"
-    (send)="handleSend($event)"
-    (stop)="handleStop()"
+    data-testid="workspace-composer"
+    (paste)="handlePaste($event)"
+    (keydown)="handleKeydown($event)"
   >
-    <div chatComposerEnd [class]="theme.selectors">
-      <ngx-decaf-chat-model-selector
-        [models]="models()"
-        [model]="selectedModel()"
-        [effort]="selectedEffort()"
-        [disabled]="running()"
-        (modelChange)="handleModelChange($event)"
-        (effortChange)="handleEffortChange($event)"
+    @if (atFileEnabled() && atQuery() !== null) {
+      <ngx-decaf-harness-at-file-picker
+        [candidates]="atCandidates()"
+        [activeIndex]="atActiveIndex()"
+        [loading]="atLoading()"
+        [error]="atError()"
+        [truncated]="atTruncated()"
+        (pick)="handlePick($event)"
+        (navigate)="handleNavigate($event)"
+        (dismiss)="handleAtDismiss()"
       />
-    </div>
-  </ngx-decaf-chat-composer>
+    }
+    <ngx-decaf-chat-composer
+      #composer
+      [value]="draft()"
+      [running]="running()"
+      [atFileEnabled]="atFileEnabled()"
+      (valueChange)="handleDraftChange($event)"
+      (send)="handleSend($event)"
+      (stop)="handleStop()"
+      (atQuery)="handleAtQuery($event)"
+      (atNavigate)="handleAtNavigate($event)"
+      (atPick)="handleAtPick()"
+      (atDismiss)="handleAtDismiss()"
+    >
+      <div chatComposerEnd [class]="theme.selectors">
+        <ngx-decaf-chat-model-selector
+          [models]="models()"
+          [model]="selectedModel()"
+          [effort]="selectedEffort()"
+          [disabled]="running()"
+          (modelChange)="handleModelChange($event)"
+          (effortChange)="handleEffortChange($event)"
+        />
+        <app-workspace-approval-selector />
+      </div>
+    </ngx-decaf-chat-composer>
+  </div>
 </section>

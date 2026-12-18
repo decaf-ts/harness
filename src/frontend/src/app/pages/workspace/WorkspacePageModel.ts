@@ -12,7 +12,6 @@ import { uielement, uilayout, uilayoutprop } from '@decaf-ts/ui-decorators';
 import { slot, slotComponent, slotContribution } from '../../slots/slot.decorator';
 import { browserPanelContribution } from '../../plugins/browser-panel.registration';
 import { WorkspaceChatComponent } from '../../components/workspace-chat/workspace-chat.component';
-import { WorkspaceComposerComponent } from '../../components/workspace-composer/workspace-composer.component';
 import { WorkspaceInspectorComponent } from '../../components/workspace-inspector/workspace-inspector.component';
 import { WorkspaceSidebarComponent } from '../../components/workspace-sidebar/workspace-sidebar.component';
 import { WorkspaceTopbarComponent } from '../../components/workspace-topbar/workspace-topbar.component';
@@ -26,7 +25,6 @@ export class WorkspacePageModel extends BasePageModel {
     WorkspaceSidebarComponent,
     WorkspaceChatComponent,
     WorkspaceInspectorComponent,
-    WorkspaceComposerComponent,
   ];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {

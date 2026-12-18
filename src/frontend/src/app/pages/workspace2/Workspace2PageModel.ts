@@ -3,7 +3,7 @@
  * @description Route model of the Workspace page.
  * @summary Rendered by the default lazy page through the route's `model` loader. Each shell
  * position declares its part through `@slot()` / `@slotComponent()`; `PageSlotsService` mounts
- * the `top`, `bottom` and `right` parts into the root shell regions and publishes the `left`
+ * the `top` and `right` parts into the root shell regions and publishes the `left`
  * part into the shell menu. Only `main` stays in the page content rendered by the default page.
  * The parts share state through `WorkspacePageService` and the library `AgentChatService`.
  */
@@ -11,7 +11,6 @@ import { model, type ModelArg } from '@decaf-ts/decorator-validation';
 import { uielement, uilayout, uilayoutprop } from '@decaf-ts/ui-decorators';
 import { slot, slotComponent } from '../../slots/slot.decorator';
 import { WorkspaceChatComponent } from '../../components/workspace-chat/workspace-chat.component';
-import { WorkspaceComposerComponent } from '../../components/workspace-composer/workspace-composer.component';
 import { WorkspaceInspectorComponent } from '../../components/workspace-inspector/workspace-inspector.component';
 import { WorkspaceSidebarComponent } from '../../components/workspace-sidebar/workspace-sidebar.component';
 import { WorkspaceTopbarComponent } from '../../components/workspace-topbar/workspace-topbar.component';
@@ -25,7 +24,6 @@ export class Workspace2PageModel extends BasePageModel {
     WorkspaceSidebarComponent,
     WorkspaceChatComponent,
     WorkspaceInspectorComponent,
-    WorkspaceComposerComponent,
   ];
 
   constructor(args: ModelArg<Workspace2PageModel> = {}) {
@@ -49,8 +47,4 @@ export class Workspace2PageModel extends BasePageModel {
   @slot()
   @slotComponent(WorkspaceInspectorComponent)
   override right!: string;
-
-  @slot()
-  @slotComponent(WorkspaceComposerComponent)
-  override bottom!: string;
 }
