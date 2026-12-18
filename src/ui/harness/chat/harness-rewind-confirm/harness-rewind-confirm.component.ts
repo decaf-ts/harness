@@ -29,7 +29,7 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AgentTranslateFallbackPipe } from '@decaf-ts/for-angular/agent';
+import { AgentTranslateFallbackPipe } from '../../../agent';
 import type { IHarnessRewindConfirmTheme } from './theme';
 import { harnessRewindConfirmTheme } from './theme';
 

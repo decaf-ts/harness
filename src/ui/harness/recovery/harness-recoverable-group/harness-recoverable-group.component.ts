@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AgentTranslateFallbackPipe } from '@decaf-ts/for-angular/agent';
+import { AgentTranslateFallbackPipe } from '../../../agent';
 import type { IHarnessRecoverableGroupTheme } from './theme';
 import { harnessRecoverableGroupTheme } from './theme';
 import type { SessionAutoResumeItem } from '../harness-recovery.types';
