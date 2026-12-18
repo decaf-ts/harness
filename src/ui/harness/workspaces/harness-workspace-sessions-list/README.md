@@ -41,7 +41,7 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 | `searchResultLimit` | input, default `50` | Cap of local search results; overflow renders the `search.hasMore` status line. |
 | `sessionSelected` | output | Row or search result click: `{ sessionId, workspaceId? }`. |
 | `newSession` | output | Header new-session button: `{ workspaceId? }`. |
-| `workspaceSelected` | output | Multi-mode group header click or the 4th icon button: `{ workspaceId? }`. |
+| `workspaceSelected` | output | Multi-mode group header click or the first group's 4th switch icon (only when that group has a workspace id): `{ workspaceId? }`. |
 | `orchestrationClick` | output | Pill click with the owning workspace id. |
 | `refreshDone` | output | Emitted after a manual refresh/retry completes (success or failure). |
 
@@ -76,7 +76,7 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
 - Do not fake pin/unpin state; `pinnedSessionIds` is an input to the model only.
 - The Orchestration pill must stay hidden by default: render it only under
   `showOrchestration() && workspaceId`.
-- The 4th header icon only emits `workspaceSelected`; it never navigates (no router usage).
+- The 4th header icon renders only in all-workspaces mode on the first workspace group and emits `workspaceSelected` with that group's id; it never navigates (no router usage). Scoped mode has no 4th button (the host owns workspace switching).
 - `ngx-decaf-searchbar` was skipped in favor of a native 28 px input styled in `theme.ts`
   so the print geometry (28 px box, 0.5 px border) is exact; see the parity analysis.
 

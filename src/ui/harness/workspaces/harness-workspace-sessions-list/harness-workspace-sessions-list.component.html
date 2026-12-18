@@ -43,7 +43,7 @@
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
-            [className]="theme.iconButtonCompact"
+            [className]="theme.searchButton"
             [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
             [ariaExpanded]="searchExpanded()"
             [disabled]="searchDisabled()"
@@ -71,16 +71,6 @@
             (clickEvent)="handleNewSession(group.workspaceId)"
           >
             <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
-          </ngx-decaf-button>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.iconButton"
-            [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
-            data-testid="sessions-list-switch"
-            (clickEvent)="handleWorkspaceSwitch()"
-          >
-            <ngx-decaf-icon name="switch-horizontal" [size]="16" aria-hidden="true" />
           </ngx-decaf-button>
         </div>
       </div>
@@ -114,7 +104,7 @@
               </p>
             } @else {
               <div
-                role="tree"
+                role="list"
                 [attr.aria-label]="'harness.sessionsList.section.pinned' | translate"
                 data-testid="sessions-list-pinned-list"
               >
@@ -147,7 +137,7 @@
             } @else {
               @let state = collapseState(group);
               <div
-                role="tree"
+                role="list"
                 [attr.aria-label]="'harness.sessionsList.section.sessions' | translate"
                 data-testid="sessions-list-sessions"
               >
@@ -222,7 +212,7 @@
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"
-                      [className]="theme.iconButtonCompact"
+                      [className]="theme.searchButton"
                       [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
                       [ariaExpanded]="searchExpanded()"
                       [disabled]="searchDisabled()"
@@ -254,14 +244,14 @@
                       <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
                     </ngx-decaf-button>
                   }
-                  @if (first) {
+                  @if (first && group.workspaceId) {
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"
                       [className]="theme.iconButton"
                       [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
                       data-testid="sessions-list-switch"
-                      (clickEvent)="handleWorkspaceSwitch()"
+                      (clickEvent)="handleWorkspaceSwitch(group.workspaceId)"
                     >
                       <ngx-decaf-icon name="switch-horizontal" [size]="16" aria-hidden="true" />
                     </ngx-decaf-button>
@@ -287,7 +277,7 @@
                 } @else {
                   @let groupState = collapseState(group);
                   <div
-                    role="tree"
+                    role="list"
                     [attr.aria-label]="group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title"
                     [attr.data-testid]="'sessions-list-group-rows-' + groupKey(group)"
                   >
@@ -359,16 +349,16 @@
       </p>
     } @else {
       <div
-        role="tree"
+        role="list"
         [attr.aria-label]="'harness.sessionsList.search.results.aria' | translate"
         data-testid="sessions-list-search-results"
       >
         @for (row of results.results; track row.sessionId) {
           <button
             type="button"
-            role="treeitem"
+            role="listitem"
             [ngClass]="row.sessionId === activeSessionId() ? theme.searchResultSelected : theme.searchResultRow"
-            [attr.aria-selected]="row.sessionId === activeSessionId() ? 'true' : 'false'"
+            [attr.aria-current]="row.sessionId === activeSessionId() ? 'true' : null"
             [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
             (click)="handleSelectSession(row)"
           >
@@ -406,9 +396,9 @@
 <ng-template #sessionRow let-row>
   <button
     type="button"
-    role="treeitem"
+    role="listitem"
     [ngClass]="row.sessionId === activeSessionId() ? theme.sessionRowSelected : theme.sessionRow"
-    [attr.aria-selected]="row.sessionId === activeSessionId() ? 'true' : 'false'"
+    [attr.aria-current]="row.sessionId === activeSessionId() ? 'true' : null"
     [attr.data-testid]="'sessions-list-session-' + row.sessionId"
     (click)="handleSelectSession(row)"
   >

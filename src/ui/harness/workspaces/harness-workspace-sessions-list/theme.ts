@@ -21,7 +21,8 @@
  * @property {string} headerActions - Trailing icon button group.
  * @property {string} orchestrationButton - Orchestration pill (28 px, 12/18 px, 0.5 px outline).
  * @property {string} iconButton - 28 px circle icon button.
- * @property {string} iconButtonCompact - Compact icon button (24 px hit area).
+ * @property {string} iconButtonCompact - Compact icon button (24 px hit area, 16 px icon).
+ * @property {string} searchButton - Search toggle button (20 px box, 14 px icon).
  * @property {string} sectionHeader - Section header wrapper (8 px top margin).
  * @property {string} sectionHeaderButton - Full-width section toggle button (28 px).
  * @property {string} sectionChevron - 14 px section chevron slot.
@@ -70,6 +71,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly orchestrationButton: string;
   readonly iconButton: string;
   readonly iconButtonCompact: string;
+  readonly searchButton: string;
   readonly sectionHeader: string;
   readonly sectionHeaderButton: string;
   readonly sectionChevron: string;
@@ -128,6 +130,8 @@ export const harnessWorkspaceSessionsListTheme = {
     'inline-flex size-7 items-center justify-center rounded-full text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   iconButtonCompact:
     'inline-flex size-6 items-center justify-center rounded text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+  searchButton:
+    'inline-flex size-5 items-center justify-center rounded text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   sectionHeader: 'mt-2',
   sectionHeaderButton:
     'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[18px] font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
@@ -160,7 +164,7 @@ export const harnessWorkspaceSessionsListTheme = {
     'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[18px] text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   searchBox: 'mx-1 mt-0.5 mb-1.5 flex items-center gap-1',
   searchInput:
-    'h-7 min-w-0 flex-1 rounded-md border border-gray-300/70 bg-white px-2 text-[13px] leading-5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-white/20 dark:bg-gray-700 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-400/20',
+    'h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-gray-300/70 bg-white px-2 text-[13px] leading-5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-white/20 dark:bg-gray-700 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-400/20',
   searchClear:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   searchResultRow:

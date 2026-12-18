@@ -14,6 +14,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -92,6 +94,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private readonly api = inject(HarnessUiApi);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
@@ -337,13 +340,13 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   /**
-   * @description Emit the workspace-selected output from the 4th header button.
+   * @description Emit the workspace-selected output from the 4th header button when it has a target.
+   * @param {string|null|undefined} workspaceId - target workspace id, or absent.
    * @return {void}
    * @method
    */
-  handleWorkspaceSwitch(): void {
-    const workspaceId = this.workspaceId();
-    this.workspaceSelected.emit(workspaceId ? { workspaceId } : {});
+  handleWorkspaceSwitch(workspaceId: string | null | undefined): void {
+    if (workspaceId) this.workspaceSelected.emit({ workspaceId });
   }
 
   /**
@@ -466,11 +469,14 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   private focusSearchInput(): void {
-    Promise.resolve().then(() => {
-      const input = this.host.nativeElement.querySelector<HTMLInputElement>(
-        '[data-testid="sessions-list-search-input"]'
-      );
-      input?.focus();
-    });
+    afterNextRender(
+      () => {
+        const input = this.host.nativeElement.querySelector<HTMLInputElement>(
+          '[data-testid="sessions-list-search-input"]'
+        );
+        input?.focus();
+      },
+      { injector: this.injector }
+    );
   }
 }

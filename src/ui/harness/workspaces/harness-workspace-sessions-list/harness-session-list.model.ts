@@ -417,7 +417,9 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
   for (const workspace of workspaces) {
     if (claimed.has(workspace.workspaceId)) continue;
     const members = new Set<string>();
-    for (const id of workspace.sessionIds ?? []) members.add(id);
+    for (const id of workspace.sessionIds ?? []) {
+      if (!claimed.has(id)) members.add(id);
+    }
     for (const session of sessions) {
       if (session.workspaceId === workspace.workspaceId && !claimed.has(session.sessionId)) {
         members.add(session.sessionId);

@@ -253,6 +253,22 @@ describe('harness-session-list.model', () => {
       expect(group.rows[0].running).toBe(true);
     });
 
+    it('renders a session listed in two workspaces only once in the first group', () => {
+      const sharedWorkspaces = [
+        workspace('ws-one', { title: 'One', sessionIds: ['shared', 'only-one'] }),
+        workspace('ws-two', { title: 'Two', sessionIds: ['shared', 'only-two'] }),
+      ];
+      const sharedSessions = [
+        session('shared', { updatedAt: NOW }),
+        session('only-one', { updatedAt: NOW - 1000 }),
+        session('only-two', { updatedAt: NOW - 2000 }),
+      ];
+      const groups = deriveGroups({ workspaces: sharedWorkspaces, sessions: sharedSessions });
+      expect(groups).toHaveLength(2);
+      expect(groups[0].rows.map((row) => row.sessionId)).toEqual(['shared', 'only-one']);
+      expect(groups[1].rows.map((row) => row.sessionId)).toEqual(['only-two']);
+    });
+
     it('keeps an empty scoped group for an unknown workspace id', () => {
       const [group] = deriveGroups({ workspaces, sessions, workspaceId: 'missing' });
       expect(group.workspaceId).toBe('missing');
