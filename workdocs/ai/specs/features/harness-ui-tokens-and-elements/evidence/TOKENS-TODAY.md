@@ -8,13 +8,13 @@ the app resolves is `node_modules/@decaf-ts/for-angular` -> `angular-lib` (v1.7.
 
 `src/frontend/angular.json:23-29`:
 
-| # | Entry | What it contributes |
-| --- | --- | --- |
-| 1 | `src/tailwind.css` | Tailwind 4 compile entry. Line 1: `@import "@decaf-ts/for-angular/assets/tailwind.consumer.css"`; lines 2-4: `@source` our app, `src/ui/harness/**` and the browser plugin UI. |
-| 2 | `node_modules/@decaf-ts/for-angular/assets/main.no-core.scss` | Library globals. Line 22 `@use "./theme/variables.scss"` emits the library CSS custom properties (`:root` at `src/assets/theme/variables.scss:115`, dark `.dcf-palette-dark, .dark, body.dark` at `:317`). Also `html, body, * { font-family: var(--dcf-default-dynamic-font) }` (`main.no-core.scss:50-55`) and scrollbar rules. |
-| 3 | `src/global.scss` | App-wide rules. Line 8-14 `body { background: var(--dcf-content-background); ... }`; lines 66-78 dark scrollbar rules keyed on `.dcf-palette-dark`; keyframes `dcfh-fade-*` around lines 191-211. |
-| 4 | `node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss` | Ionic overrides. |
-| 5 | `src/theme/variables.scss` | 7 lines: `@use "brand-font"` and `:root { --dcf-default-dynamic-font: "Montserrat", ... }`. Last in cascade, so it wins over the library's `Inter` font. |
+| #   | Entry                                                                  | What it contributes                                                                                                                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `src/tailwind.css`                                                     | Tailwind 4 compile entry. Line 1: `@import "@decaf-ts/for-angular/assets/tailwind.consumer.css"`; lines 2-4: `@source` our app, `src/ui/harness/**` and the browser plugin UI.                                                                                                                                                    |
+| 2   | `node_modules/@decaf-ts/for-angular/assets/main.no-core.scss`          | Library globals. Line 22 `@use "./theme/variables.scss"` emits the library CSS custom properties (`:root` at `src/assets/theme/variables.scss:115`, dark `.dcf-palette-dark, .dark, body.dark` at `:317`). Also `html, body, * { font-family: var(--dcf-default-dynamic-font) }` (`main.no-core.scss:50-55`) and scrollbar rules. |
+| 3   | `src/global.scss`                                                      | App-wide rules. Line 8-14 `body { background: var(--dcf-content-background); ... }`; lines 66-78 dark scrollbar rules keyed on `.dcf-palette-dark`; keyframes `dcfh-fade-*` around lines 191-211.                                                                                                                                 |
+| 4   | `node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss` | Ionic overrides.                                                                                                                                                                                                                                                                                                                  |
+| 5   | `src/theme/variables.scss`                                             | 7 lines: `@use "brand-font"` and `:root { --dcf-default-dynamic-font: "Montserrat", ... }`. Last in cascade, so it wins over the library's `Inter` font.                                                                                                                                                                          |
 
 The compiled development output (`dist/client2/browser/styles.css`) confirms the order: Tailwind's
 `:root, :host` theme block first (~byte 5.6k), then for-angular `variables.scss` declarations
@@ -32,7 +32,7 @@ The compiled development output (`dist/client2/browser/styles.css`) confirms the
     `--color-secondary*`, `--color-tertiary*`, `--color-success*`, `--color-warning*`,
     `--color-danger*`, `--color-info*`, `--color-light*`, `--color-medium*`, `--color-dark*`, and
     text sizes `--text-theme-xs: 12px`, `--text-theme-sm: 14px`. Tailwind emits these as `:root,
-    :host` custom properties; utilities reference them through `var(...)`.
+:host` custom properties; utilities reference them through `var(...)`.
   - `@theme inline` (line 79): the step scales `--color-primary-25..950`,
     `--color-secondary-light-25..950`, `--color-success-25..950`, `--color-error-25..950`,
     `--color-warning-25..950` as `color-mix(in oklch, var(--dcf-color-<base>, <fallback>) N%, white|black)`,
@@ -47,14 +47,14 @@ The compiled development output (`dist/client2/browser/styles.css`) confirms the
 
 ### What the compiled CSS actually does with each theme kind (verified in `dist/client2/browser/styles.css`)
 
-| Theme kind | Example output | Runtime override on `:root` / `.dcf-palette-dark` works? |
-| --- | --- | --- |
-| `@theme inline` scale | `.bg-primary-500 { background-color: var(--dcf-color-primary, #5b2ecc); }`, `--color-primary-500: var(--dcf-color-primary, #5b2ecc)` (plus `color-mix` inside `@supports`) | **Yes** by overriding `--dcf-color-primary` (and `--dcf-color-danger/success/warning/secondary`) — the inlined expression reads the runtime var. |
-| `@theme` literal colour | `:root, :host { --color-primary: #5b2ecc }`; utilities use `var(--color-primary)` (e.g. Tailwind default palette `.bg-gray-50 { background-color: var(--color-gray-50); }`) | **Yes** by overriding `--color-primary` / `--color-gray-50` later in the cascade (same specificity `:root`, later rule wins). |
-| `@theme` text token | `--text-theme-sm: 14px; .text-theme-sm { font-size: var(--text-theme-sm); line-height: var(--tw-leading, var(--text-theme-sm--line-height)); }` | **Yes** by overriding `--text-theme-sm`. |
-| `@theme inline` literal without a `var()` | `.animate-slide-top { animation: slide-top 0.25s ease-out both; }` (no custom property read) | **No** — the value is baked into the utility; changing `--animate-slide-top` afterwards has no effect on the utility. |
-| Sass `:root` custom properties (`variables.scss`) | `--dcf-color-primary`, `--dcf-text-color`, `--dcf-border-color`, `--dcf-card-background`, ... | **Yes** — they are ordinary runtime custom properties; a later `:root` / `.dcf-palette-dark` rule wins. |
-| Sass literal used directly in a component SCSS (no `var()`) | n/a — library component theme maps use Tailwind classes, not Sass variables | **No** (must be edited at source; out of scope here). |
+| Theme kind                                                  | Example output                                                                                                                                                              | Runtime override on `:root` / `.dcf-palette-dark` works?                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@theme inline` scale                                       | `.bg-primary-500 { background-color: var(--dcf-color-primary, #5b2ecc); }`, `--color-primary-500: var(--dcf-color-primary, #5b2ecc)` (plus `color-mix` inside `@supports`)  | **Yes** by overriding `--dcf-color-primary` (and `--dcf-color-danger/success/warning/secondary`) — the inlined expression reads the runtime var. |
+| `@theme` literal colour                                     | `:root, :host { --color-primary: #5b2ecc }`; utilities use `var(--color-primary)` (e.g. Tailwind default palette `.bg-gray-50 { background-color: var(--color-gray-50); }`) | **Yes** by overriding `--color-primary` / `--color-gray-50` later in the cascade (same specificity `:root`, later rule wins).                    |
+| `@theme` text token                                         | `--text-theme-sm: 14px; .text-theme-sm { font-size: var(--text-theme-sm); line-height: var(--tw-leading, var(--text-theme-sm--line-height)); }`                             | **Yes** by overriding `--text-theme-sm`.                                                                                                         |
+| `@theme inline` literal without a `var()`                   | `.animate-slide-top { animation: slide-top 0.25s ease-out both; }` (no custom property read)                                                                                | **No** — the value is baked into the utility; changing `--animate-slide-top` afterwards has no effect on the utility.                            |
+| Sass `:root` custom properties (`variables.scss`)           | `--dcf-color-primary`, `--dcf-text-color`, `--dcf-border-color`, `--dcf-card-background`, ...                                                                               | **Yes** — they are ordinary runtime custom properties; a later `:root` / `.dcf-palette-dark` rule wins.                                          |
+| Sass literal used directly in a component SCSS (no `var()`) | n/a — library component theme maps use Tailwind classes, not Sass variables                                                                                                 | **No** (must be edited at source; out of scope here).                                                                                            |
 
 Conclusion for the override design: plain CSS custom-property overrides loaded **after**
 `src/tailwind.css` and the for-angular CSS win for BOTH the harness UI (its `var(--dcf-alias-*)`
@@ -73,6 +73,7 @@ import point for tokens.
 **Exact before/after of `src/frontend/angular.json` `styles` (lines 23-29):**
 
 Before:
+
 ```json
 "src/tailwind.css",
 "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",
@@ -80,13 +81,16 @@ Before:
 "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss",
 "src/theme/variables.scss"
 ```
+
 After:
+
 ```json
 "src/tailwind.css",
 "../ui/harness/styles/variables.css",
 "src/global.scss",
 "src/theme/variables.scss"
 ```
+
 Why: the two direct for-angular entries (`main.no-core.scss` = `@use "./theme/variables.scss"`
 tokens + base globals, and `theme/overrides/ionic.scss` = Ionic token overrides + layout) are
 replaced in place by the harness entry at index 1; the harness file imports those two first,
@@ -95,6 +99,7 @@ then `tokens.css`, then its mapped overrides (for-angular layer first inside the
 `tailwind.consumer.css` `@theme` contract plus the app/harness/plugin `@source` lines) stays
 first; the app files `src/global.scss` and `src/theme/variables.scss` stay after the harness
 entry, as today (for-angular before app files). Two order details to know:
+
 - `ionic.scss` previously loaded after `src/global.scss`; after the collapse it loads before it
   (inside the harness entry). No shared property conflicts: `global.scss` overrides
   `main.no-core.scss`'s scrollbar rules with the same `*` selectors and sets `body` background
@@ -111,6 +116,7 @@ entry, as today (for-angular before app files). Two order details to know:
 PostCSS (`.postcssrc.json` -> `@tailwindcss/postcss`) and Sass for `.scss` targets
 (`stylesheets/css-language.js`, `sass-language.js`). Empirically, with the app's real
 `.postcssrc.json` and twice the same `createStylesheetBundleOptions` path:
+
 - plain `@import "@decaf-ts/for-angular/assets/main.no-core.scss";` in `variables.css` **fails**:
   `@tailwindcss/postcss` tries to parse the SCSS as CSS
   (`CssSyntaxError ... main.no-core.scss:24:1: Invalid declaration: // @use ...`);
@@ -123,8 +129,7 @@ PostCSS (`.postcssrc.json` -> `@tailwindcss/postcss`) and Sass for `.scss` targe
   (32,346 chars, contains `.ion-page`; its `@use "../variables" as vars;` resolves);
 - `@import "./tokens.css";` **works**: `@tailwindcss/postcss` inlines the sibling plain CSS at
   that position;
-- combined order in the output is preserved: main.no-core (`--dcf-color-primary:` first at byte
-  429) -> ionic (`.ion-page` at byte 47,089) -> `tokens.css` -> overrides after. The probe temp
+- combined order in the output is preserved: main.no-core (`--dcf-color-primary:` first at byte 429) -> ionic (`.ion-page` at byte 47,089) -> `tokens.css` -> overrides after. The probe temp
   files were removed; no source was edited.
 
 So `variables.css` starts with these three imports (plain `@import "./tokens.css";` and `url()`
@@ -151,17 +156,17 @@ layer; the two for-angular entries disappear from `angular.json`.
   `src/frontend/angular.json` in place of the two for-angular entries, importing the for-angular
   sheets then `tokens.css`; see §2.1).
 - `src/ui/harness/styles/tokens.css` (committed in `f8b6c20`, renamed from `harness-tokens.css`):
-  491 user-suggestion design tokens, declared with the `--dcfh-` prefix on `:root` (light) and
+  491 user-suggestion design tokens, declared with the `--dcf-` prefix on `:root` (light) and
   81 overrides on `.dcf-palette-dark` (dark). `TOKENS.md` records provenance. Not imported
   anywhere yet.
 - `src/ui/harness/styles/INVENTORY.md`, `README.md`, `TOKENS.md`: the provenance/inventory docs;
   `ANALYSIS-18-12-2026-css-variables-after-dcfh-rename.md` (untracked, owner's) documents the
-  post-rename inconsistencies: 109 undeclared `--dcfh-*` host references (58 `--dcfh-alias-*`,
-  35 `--dcfh-g-*`, 11 `--dcfh-static-*`, ...), 12 dangling `--dcf-alias-*`, 29 `dcfh-*` class
+  post-rename inconsistencies: 109 undeclared `--dcf-*` host references (58 `--dcf-alias-*`,
+  35 `--dcf-g-*`, 11 `--dcf-static-*`, ...), 12 dangling `--dcf-alias-*`, 29 `dcfh-*` class
   names, legacy `dsw-` selectors.
 - `src/ui/harness/theme/_tokens.scss` (owner's uncommitted edits): the same alias chain as
   variables.css lines 447-728, imported by harness SCSS; still references undeclared
-  `--dcfh-alias-*` host tokens.
+  `--dcf-alias-*` host tokens.
 - `src/ui/harness/ng-package.json`: only `lib.entryFile` (no `assets`, no build step); `src/ui`
   is consumed in place by the Angular app through the `tsconfig` aliases `@harness/ui`,
   `@harness/slots`, `@harness/gen-ui`, `@harness/agent` (`src/frontend/tsconfig.json` paths), not
@@ -169,8 +174,8 @@ layer; the two for-angular entries disappear from `angular.json`.
 
 ## 4. The owner's two token files and the pending rename
 
-- `tokens.css` (user-suggestion catalogue) is still `--dcfh-*` in the working tree at the time
-  of this writing; the owner stated it is being renamed `--dcfh-` -> `--dcf-`, after which its
+- `tokens.css` (user-suggestion catalogue) is still `--dcf-*` in the working tree at the time
+  of this writing; the owner stated it is being renamed `--dcf-` -> `--dcf-`, after which its
   names share the for-angular `--dcf-*` namespace. Overlap after that rename, computed from
   tokens.css vs variables.css and the library source:
   - names declared in `variables.css`: `--dcf-color-danger`, `--dcf-color-success`,
@@ -178,8 +183,8 @@ layer; the two for-angular entries disappear from `angular.json`.
   - library `variables.scss` names (`--dcf-color-text-primary`, `--dcf-font-family-base`,
     `--dcf-font-weight-medium`) stay for-angular names; they resolve through the mapped
     for-angular variables/aliases.
-- `variables.css` references 16 distinct `--dcfh-alias-*` / `--dcfh-specific-sidebar-fill` host
-  tokens that no local stylesheet declares (the analysis's 109 undeclared `--dcfh-*` includes the
+- `variables.css` references 16 distinct `--dcf-alias-*` / `--dcf-specific-sidebar-fill` host
+  tokens that no local stylesheet declares (the analysis's 109 undeclared `--dcf-*` includes the
   component SCSS references).
 - **Owner naming decision (final)**: "var(--dcf-harness - nome que tenha logica, baseado nos
   nomes do for angular)". `tokens.css` holds the user-suggestion values under
@@ -189,7 +194,7 @@ layer; the two for-angular entries disappear from `angular.json`.
   `--dcf-harness-color-primary`; Rule N2: US-only tokens keep their role name under
   `--dcf-harness-`); `variables.css` overrides every mapped for-angular variable by its
   for-angular name with `var(--dcf-harness-<slug>)`. Slice S1 renames all 491 current
-  `--dcfh-<role-name>` names to the 556 `--dcf-harness-*` names of TOKEN-MAP Tables A+B (125 mapped + 431
+  `--dcf-<role-name>` names to the 556 `--dcf-harness-*` names of TOKEN-MAP Tables A+B (125 mapped + 431
   new) with resolved light/dark values; Table C (204 for-angular names) stays unchanged. The
   references-vs-literals open question is closed (references by the harness names).
 

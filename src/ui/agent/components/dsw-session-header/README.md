@@ -61,8 +61,8 @@ Projection markers: `dswSessionHeaderLeading`, `dswSessionHeaderActions`.
 
 - Status text is never a literal: `statusLabelKey` plus `statusLabelFallback` are the only source,
   so adding a status member requires a fallback branch and a translated key.
-- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`,
-  `--dcfh-focus-ring-*`, `--dcfh-radius-*`). No `--dcfh-*` definition ships in this repository: the
+- The stylesheet reads host-supplied `--dcf-*` design tokens (`--dcf-alias-*`,
+  `--dcf-focus-ring-*`, `--dcf-radius-*`). No `--dcf-*` definition ships in this repository: the
   host application must provide them or the header renders without its skin.
 - Projection regions render always, but their content only appears when the marker attributes are
   present on projected elements.

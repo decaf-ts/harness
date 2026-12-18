@@ -28,9 +28,9 @@
   padding: 0.4rem 0.5rem;
   border-radius: var(--dcf-radius-sm);
   background: var(
-    --dcfh-g-surface-alt,
+    --dcf-g-surface-alt,
     var(--decaf-surface-alt, var(--dcf-color-gray-1))
   );
-  color: var(--dcfh-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
+  color: var(--dcf-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
   font-size: 0.8rem;
 }

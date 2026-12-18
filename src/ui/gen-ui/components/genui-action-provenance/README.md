@@ -80,7 +80,7 @@ The hooks are the published selector contract: the component spec, the block spe
   stories select on `genui-provenance*`.
 - **The status colour is the badge's.** `badgeColor()` feeds `ngx-decaf-badge`; do not repaint the
   status through a stylesheet rule or add a status colour token to `_genui-palette.scss`, and do not
-  introduce an off-palette hex. The rest of the surface resolves `--dcfh-g-*` → `--dcfh-alias-*` →
+  introduce an off-palette hex. The rest of the surface resolves `--dcf-g-*` → `--dcf-alias-*` →
   `--decaf-*` tokens.
 - **Do not add a class to the details `<summary>`.** The element is deliberately unclassed; the
   parent `<details>` hook is the stable selector.

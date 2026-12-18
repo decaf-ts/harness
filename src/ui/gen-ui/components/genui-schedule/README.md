@@ -92,7 +92,7 @@ carry `data-genui-schedule-track`; event controls carry `data-tone` and the
   are a 3% surface step, and the two hairline strengths are `--genui-schedule-grid-line`
   (guides, 6%) and `--genui-schedule-row-line` (separators, 9%).
 - An event's tone shows up **once**, as its 2px leading `border-inline-start`; the fill
-  stays an 8% tint of the same tone over the surface (`--dcfh-g-tint` overrides the lot).
+  stays an 8% tint of the same tone over the surface (`--dcf-g-tint` overrides the lot).
   A model `color` replaces that tone. No third colour signal (no outline + bar + fill).
 - The week body is `--minutes * 4rem/hour` (`--minutes` is bound from `axis().span`), so
   a 4-hour timetable is 16rem tall instead of being stretched over a fixed 24-hour scale.
@@ -107,7 +107,7 @@ carry `data-genui-schedule-track`; event controls carry `data-tone` and the
   spec, the palette spec and consumers select on `genui-schedule*` /
   `data-genui-schedule*` verbatim.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slot values are hook class
-  names; the `.scss` resolves colors through `--dcfh-g-*` → `--dcfh-alias-*` →
+  names; the `.scss` resolves colors through `--dcf-g-*` → `--dcf-alias-*` →
   `--decaf-*` → `--dcf-color-*` and compiles `_genui-palette.scss`. A literal hex is a
   palette violation.
 - **The clock axis must be a clock axis.** Schedule events use `HH:mm` values; a date

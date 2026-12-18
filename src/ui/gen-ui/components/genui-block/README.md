@@ -79,7 +79,7 @@ story `play` functions query them verbatim.
 - **Never rename the published class hooks.** They are the `theme.ts` slot values and the spec,
   wiring and stories select on `genui-block*`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` and compiles `_genui-palette.scss`; a literal hex
+  `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` and compiles `_genui-palette.scss`; a literal hex
   outside pure white/black is a palette violation.
 - **The block surface radius is `--dcf-radius-md` (12px).** The old `--decaf-radius-lg`/14px was a
   token defined nowhere; the 2px difference is not visible.

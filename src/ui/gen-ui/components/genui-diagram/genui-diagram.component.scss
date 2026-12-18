@@ -3,7 +3,7 @@
 @include genui-palette.dark-palette;
 
 /* Diagram canvas. Surfaces, borders, text and connector accents resolve through
-   the entry token chain (`--dcfh-g-*` / `--dcfh-alias-*` / `--decaf-*`) and end in
+   the entry token chain (`--dcf-g-*` / `--dcf-alias-*` / `--decaf-*`) and end in
    a `--dcf-color-*` palette token, so no literal colour is carried here. */
 .genui-diagram {
   margin: 0;
@@ -14,7 +14,7 @@
   margin: 0 0 0.5rem;
   font-weight: 600;
   color: var(
-    --dcfh-alias-label-primary,
+    --dcf-alias-label-primary,
     var(--decaf-text-color, var(--dcf-color-gray-9))
   );
 }
@@ -22,7 +22,7 @@
 .genui-empty {
   margin: 0;
   color: var(
-    --dcfh-alias-label-secondary,
+    --dcf-alias-label-secondary,
     var(--decaf-muted-color, var(--dcf-color-gray-5))
   );
 }
@@ -31,7 +31,7 @@
   width: 100%;
   height: auto;
   background: var(
-    --dcfh-g-surface-alt,
+    --dcf-g-surface-alt,
     var(--decaf-surface-alt, var(--dcf-color-gray-0))
   );
   border-radius: 8px;
@@ -39,7 +39,7 @@
 .genui-diagram__zone rect {
   fill: none;
   stroke: var(
-    --dcfh-g-border,
+    --dcf-g-border,
     var(--decaf-border-color, var(--dcf-color-gray-3))
   );
   stroke-dasharray: 4 3;
@@ -47,13 +47,13 @@
 .genui-diagram__zone text {
   font-size: 9px;
   fill: var(
-    --dcfh-alias-label-secondary,
+    --dcf-alias-label-secondary,
     var(--decaf-muted-color, var(--dcf-color-gray-5))
   );
 }
 .genui-diagram__edge {
   stroke: var(
-    --dcfh-alias-label-secondary,
+    --dcf-alias-label-secondary,
     var(--decaf-muted-color, var(--dcf-color-gray-5))
   );
   stroke-width: 1.2;
@@ -62,7 +62,7 @@
   stroke-dasharray: 4 3;
 }
 .genui-diagram__edge[data-kind="accent"] {
-  stroke: var(--dcfh-alias-state-warn-primary, var(--dcf-color-warning-shade));
+  stroke: var(--dcf-alias-state-warn-primary, var(--dcf-color-warning-shade));
 }
 .genui-diagram__edge[data-kind="link"] {
   stroke: var(--dcf-color-tertiary-shade);
@@ -76,7 +76,7 @@
    readable. The label sits on the canvas, not on a node fill. */
 :host-context(.dcf-palette-dark) .genui-diagram__edge-label {
   fill: var(
-    --dcfh-alias-label-secondary,
+    --dcf-alias-label-secondary,
     var(--decaf-muted-color, var(--dcf-color-gray-3))
   );
 }

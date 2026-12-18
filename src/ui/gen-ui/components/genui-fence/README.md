@@ -74,7 +74,7 @@ surfaces.
 - **The root hook is additive.** The three `genui-fence__*` hooks exist byte for byte; `genui-fence`
   arrived with the contract wrapper and is bound through `elementClass()`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slots are class names; the `.scss`
-  resolves colors, radii and the mono family through `--dcfh-g-*` → `--decaf-*` and compiles
+  resolves colors, radii and the mono family through `--dcf-g-*` → `--decaf-*` and compiles
   `_genui-palette.scss`. A literal hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` reacts to it.

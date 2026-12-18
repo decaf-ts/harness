@@ -12,7 +12,7 @@
   margin: 0 0 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--dcfh-g-text, var(--decaf-text-color, inherit));
+  color: var(--dcf-g-text, var(--decaf-text-color, inherit));
 }
 
 /* The canvas is alpha-rendered, so the stage keeps a surface step of its own: in dark mode
@@ -22,7 +22,7 @@
   height: 280px;
   overflow: hidden;
   border-radius: var(--dcf-radius-md);
-  background: var(--dcfh-g-surface-alt, var(--decaf-surface-alt, transparent));
+  background: var(--dcf-g-surface-alt, var(--decaf-surface-alt, transparent));
 }
 
 .genui-scene canvas {
@@ -37,7 +37,7 @@
   margin: 0;
   padding: 0.4rem 0.5rem;
   border-radius: var(--dcf-radius-sm);
-  background: var(--dcfh-g-surface-alt, var(--decaf-surface-alt, transparent));
-  color: var(--dcfh-g-muted, var(--decaf-muted-color, inherit));
+  background: var(--dcf-g-surface-alt, var(--decaf-surface-alt, transparent));
+  color: var(--dcf-g-muted, var(--decaf-muted-color, inherit));
   font-size: 0.8rem;
 }

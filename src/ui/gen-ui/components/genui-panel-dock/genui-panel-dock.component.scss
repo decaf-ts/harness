@@ -9,10 +9,9 @@
 .genui-panel {
   display: flex;
   flex-direction: column;
-  border: 1px solid
-    var(--dcfh-g-border, var(--decaf-border-color, currentColor));
+  border: 1px solid var(--dcf-g-border, var(--decaf-border-color, currentColor));
   border-radius: 14px;
-  background: var(--dcfh-g-surface, var(--decaf-surface-color, #fff));
+  background: var(--dcf-g-surface, var(--decaf-surface-color, #fff));
   max-height: 100%;
   min-height: 0;
 }
@@ -23,7 +22,7 @@
   gap: 0.4rem;
   padding: 0.55rem 0.7rem;
   border-bottom: 1px solid
-    var(--dcfh-g-border, var(--decaf-border-color, currentColor));
+    var(--dcf-g-border, var(--decaf-border-color, currentColor));
 }
 
 .genui-panel__title {
@@ -41,5 +40,5 @@
 .genui-panel__empty {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--dcfh-g-muted, var(--decaf-muted-color, inherit));
+  color: var(--dcf-g-muted, var(--decaf-muted-color, inherit));
 }

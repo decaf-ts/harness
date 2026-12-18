@@ -107,7 +107,7 @@ query verbatim.
 - **The root keeps `data-genui-type`.** Observability and specs depend on it; it is not styling.
 - **Per-type hooks are vocabulary, not theme slots.** Do not move them into `theme.ts`.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dcfh-g-*` → `--decaf-*` / `--dcf-color-*`, tints through `color-mix`, and compiles
+  `--dcf-g-*` → `--decaf-*` / `--dcf-color-*`, tints through `color-mix`, and compiles
   `_genui-palette.scss`. A literal hex is a palette violation.
 - **Engine nodes stay lazy.** `diagram`/`mermaid`/`echart`/`scene3d`/`map`/`plot` delegate through
   their own components and lazy asset loaders; the node never loads an engine itself.

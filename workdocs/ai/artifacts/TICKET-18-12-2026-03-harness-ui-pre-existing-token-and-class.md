@@ -26,15 +26,15 @@ native elements; the items below are pre-existing problems the spec neither crea
    (`src/ui/harness/runners/harness-runners.page.ts`, `providers/harness-providers.page.ts`,
    `evals/harness-evals.page.ts`, `usage/harness-cost-attribution.page.ts`,
    `studio/harness-agentic-run.page.ts`). They resolve to their inline fallbacks only.
-2. **Undeclared component-scoped host variables**: the 109 `--dcfh-*` names not declared in our
-   CSS (58 `--dcfh-alias-*`, 35 `--dcfh-g-*`, 11 `--dcfh-static-*`, 2 `--dcfh-elevation-*`,
-   2 `--dcfh-focus-ring-*`, `--dcfh-specific-sidebar-fill`) referenced by `src/ui/agent/**`,
+2. **Undeclared component-scoped host variables**: the 109 `--dcf-*` names not declared in our
+   CSS (58 `--dcf-alias-*`, 35 `--dcf-g-*`, 11 `--dcf-static-*`, 2 `--dcf-elevation-*`,
+   2 `--dcf-focus-ring-*`, `--dcf-specific-sidebar-fill`) referenced by `src/ui/agent/**`,
    `src/ui/gen-ui/**` SCSS and `src/ui/harness/theme/_tokens.scss`; plus
    `--dcf-harness-shell-topbar-height` (`harness-shell/theme.ts`), the dead local `--anchor`
-   (`genui-gantt.component.scss`) and the unused `--dcfh-elevation-stroke-color`
+   (`genui-gantt.component.scss`) and the unused `--dcf-elevation-stroke-color`
    (`dsw-composer-shell.component.scss`).
 3. **`src/ui/harness/theme/_tokens.scss` drifts from `variables.css`**: the mirror still points at
-   the host `--dcfh-alias-*` chain; the spec maps `variables.css` only, so harness SCSS importing
+   the host `--dcf-alias-*` chain; the spec maps `variables.css` only, so harness SCSS importing
    `_tokens.scss` keeps system-colour fallbacks until both are reconciled.
 4. **Class and legacy-name prefix rules** (`AGENTS.md`: classes/selectors use `dcf-`, never
    `dsw-`): 29 `dcfh-*` class names in `harness-workspaces-list/theme.ts` and

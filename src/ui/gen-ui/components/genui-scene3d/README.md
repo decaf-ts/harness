@@ -79,7 +79,7 @@ functions query them verbatim.
   `--dcf-radius-md` with `overflow: hidden` and a surface-alt fill (the canvas is
   alpha-rendered, so the stage carries its own surface step in dark mode), and gives
   `.genui-empty` the muted/surface tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves
-  through the `--dcfh-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss`
+  through the `--dcf-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss`
   mixin), so a literal hex is a palette violation, and the Three numeric colors above are
   engine data.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles

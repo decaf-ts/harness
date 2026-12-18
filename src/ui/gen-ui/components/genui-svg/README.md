@@ -72,7 +72,7 @@ functions query them verbatim.
   margin, sets the unclassed `figcaption` at 0.85rem/600 from the text token, centers the
   frame, sizes the injected SVG (`::ng-deep svg`) and gives `.genui-empty` the muted/surface
   tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves through the
-  `--dcfh-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss` mixin), so a
+  `--dcf-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss` mixin), so a
   literal hex is a palette violation.
 - **`[style.max-height.px]` is behavior, not styling.** It applies the caller height; do not
   move it into a class.

@@ -80,7 +80,7 @@ The hooks are the published selector contract: the gen-ui wiring spec
   belongs to the alert theme. Do not restyle them from this stylesheet: the hook class lands on the
   alert's inner surface, which the component's scoped CSS cannot reach.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slot values are the hook class names;
-  the `.scss` resolves colors through `--dcfh-g-*` → `--decaf-*` / `--dcf-color-*` and compiles
+  the `.scss` resolves colors through `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` and compiles
   `_genui-palette.scss`, which is what gives the published package its dark vocabulary. A literal
   hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles

@@ -71,7 +71,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 
 The hooks are the published selector contract: the component spec, the entry wiring spec and the
 story `play` functions query them verbatim. Colors are not in `theme.ts`; the stylesheet resolves
-them through `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`. The badge and the close
+them through `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`. The badge and the close
 button are library components (`ngx-decaf-badge`, `ngx-decaf-button`) and take their look from the
 library theme.
 

@@ -5,8 +5,8 @@
 :host {
   display: block;
   color: var(
-    --dcfh-g-text,
-    var(--dcfh-alias-text, var(--decaf-text-color, inherit))
+    --dcf-g-text,
+    var(--dcf-alias-text, var(--decaf-text-color, inherit))
   );
   font: inherit;
 }
@@ -17,14 +17,14 @@
   gap: 0.75rem;
   border: 1px solid
     var(
-      --dcfh-g-border,
-      var(--dcfh-alias-border, var(--decaf-border-color, currentColor))
+      --dcf-g-border,
+      var(--dcf-alias-border, var(--decaf-border-color, currentColor))
     );
   border-radius: var(--dcf-radius-md, 0.75rem);
   padding: 0.85rem;
   background: var(
-    --dcfh-g-surface,
-    var(--dcfh-alias-surface, var(--decaf-surface-color, #fff))
+    --dcf-g-surface,
+    var(--dcf-alias-surface, var(--decaf-surface-color, #fff))
   );
 }
 
@@ -38,9 +38,9 @@
     color-mix(
       in srgb,
       var(
-          --dcfh-g-accent,
+          --dcf-g-accent,
           var(
-            --dcfh-alias-accent,
+            --dcf-alias-accent,
             var(--decaf-accent-color, var(--dcf-color-secondary))
           )
         )
@@ -64,7 +64,7 @@
   margin: 0;
   font-size: 0.85rem;
   color: var(
-    --dcfh-g-muted,
-    var(--dcfh-alias-muted, var(--decaf-muted-color, inherit))
+    --dcf-g-muted,
+    var(--dcf-alias-muted, var(--decaf-muted-color, inherit))
   );
 }

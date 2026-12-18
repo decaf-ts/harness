@@ -16,12 +16,12 @@
   font-size: 0.8rem;
   border-radius: var(--dcf-radius-sm);
   background: var(
-    --dcfh-g-surface-alt,
-    var(--dcfh-alias-surface-alt, var(--decaf-surface-alt, transparent))
+    --dcf-g-surface-alt,
+    var(--dcf-alias-surface-alt, var(--decaf-surface-alt, transparent))
   );
   color: var(
-    --dcfh-g-muted,
-    var(--dcfh-alias-muted, var(--decaf-muted-color, inherit))
+    --dcf-g-muted,
+    var(--dcf-alias-muted, var(--decaf-muted-color, inherit))
   );
 }
 
@@ -35,8 +35,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(
-    --dcfh-g-muted,
-    var(--dcfh-alias-muted, var(--decaf-muted-color, inherit))
+    --dcf-g-muted,
+    var(--dcf-alias-muted, var(--decaf-muted-color, inherit))
   );
 }
 
@@ -51,8 +51,8 @@
   padding: 0.5rem;
   font-size: 0.75rem;
   background: var(
-    --dcfh-g-surface,
-    var(--dcfh-alias-surface, var(--decaf-surface-color, transparent))
+    --dcf-g-surface,
+    var(--dcf-alias-surface, var(--decaf-surface-color, transparent))
   );
   border-radius: var(--dcf-radius-sm);
 }

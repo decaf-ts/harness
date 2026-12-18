@@ -60,7 +60,7 @@ other node, and route author avatars and attached images through the shared
   event carries `label`, optional `hint`, a `tone`
   (`accent`/`success`/`warning`/`danger`/`muted`) or a literal `color` (the
   literal colour wins; it must match the gen-ui colour allowlist — `#hex`,
-  `rgb()`/`rgba()`, `hsl()`/`hsla()`, or `var(--dcfh-…)` — and an invalid
+  `rgb()`/`rgba()`, `hsl()`/`hsla()`, or `var(--dcf-…)` — and an invalid
   value falls back to the default `tone`), and an optional `action` that
   fires the GenUI action; an event without one toggles a detail popover
   instead.
@@ -128,7 +128,7 @@ and needs no extra install by the host;`@types/twitter-text` is dev-only.
 
 ## Theming and dark palette
 
-Every gen-ui stylesheet resolves colors through optional host tokens (`--dcfh-g-*`, `--dcfh-alias-*`)
+Every gen-ui stylesheet resolves colors through optional host tokens (`--dcf-g-*`, `--dcf-alias-*`)
 that fall back to the `--decaf-*` vocabulary, whose literal fallbacks are the light palette. The dark
 values of `--decaf-*` (surface, surface-alt, border, text, muted, muted-strong, accent, on-accent,
 hover, tint, device-switch-active, device-switch-active-ink) are defined once in
@@ -225,7 +225,7 @@ folder `theme.ts` and its own story set under `src/stories/gen-ui/`. It loads th
 `echarts` engine lazily and delegates the option work to `@decaf-ts/for-angular/charts`:
 `buildEChartPresetOption` expands the preset or sanitizes a raw `option`, and
 `resolveEChartThemeColors` resolves its chart text and border colors through the palette
-token chain (`--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`). The `map` kind is rendered by `GenuiMapComponent`
+token chain (`--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`). The `map` kind is rendered by `GenuiMapComponent`
 (`components/genui-map/`), also exported with `@Dynamic()`, the `IDecafComponent`
 surface and its folder `theme.ts`; it stays offline-only, projecting coordinates into
 a fixed SVG view box.

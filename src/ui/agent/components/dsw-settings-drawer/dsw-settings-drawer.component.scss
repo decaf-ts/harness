@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: var(--dcfh-alias-bg-mask-1);
+  background: var(--dcf-alias-bg-mask-1);
 }
 
 .dcf-dsw-settings-drawer {
@@ -21,9 +21,9 @@
   width: min(420px, 100vw);
   max-height: 100vh;
   border: 0;
-  background: var(--dcfh-alias-bg-layer-1);
-  color: var(--dcfh-alias-label-primary);
-  box-shadow: var(--dcfh-elevation-panel);
+  background: var(--dcf-alias-bg-layer-1);
+  color: var(--dcf-alias-label-primary);
+  box-shadow: var(--dcf-elevation-panel);
   animation: dsw-settings-drawer-in var(--ds-transition-duration-slow)
     var(--ds-ease-in-out);
 }
@@ -34,7 +34,7 @@
   z-index: auto;
   width: 100%;
   max-height: none;
-  border-radius: var(--dcfh-radius-lg);
+  border-radius: var(--dcf-radius-lg);
   animation: none;
 }
 
@@ -52,7 +52,7 @@
   gap: 12px;
   flex: none;
   padding: 16px 20px;
-  border-bottom: 0.5px solid var(--dcfh-alias-border-l3);
+  border-bottom: 0.5px solid var(--dcf-alias-border-l3);
 }
 
 .dcf-dsw-settings-drawer__title {
@@ -60,7 +60,7 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
-  color: var(--dcfh-alias-label-primary);
+  color: var(--dcf-alias-label-primary);
 }
 
 .dcf-dsw-settings-drawer__close {
@@ -72,17 +72,17 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--dcfh-radius-sm);
+  border-radius: var(--dcf-radius-sm);
   background: transparent;
-  color: var(--dcfh-alias-label-secondary);
+  color: var(--dcf-alias-label-secondary);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
 }
 
 .dcf-dsw-settings-drawer__close:focus-visible {
-  outline: var(--dcfh-focus-ring-width) solid
-    var(--dcfh-focus-ring-color, var(--dcfh-alias-state-business-primary));
+  outline: var(--dcf-focus-ring-width) solid
+    var(--dcf-focus-ring-color, var(--dcf-alias-state-business-primary));
   outline-offset: -2px;
 }
 
@@ -99,9 +99,9 @@
 .dcf-dsw-settings-drawer__card {
   box-sizing: border-box;
   padding: 16px;
-  border: 0.5px solid var(--dcfh-alias-settings-card-stroke);
-  border-radius: var(--dcfh-radius-lg);
-  background: var(--dcfh-alias-settings-card-fill);
+  border: 0.5px solid var(--dcf-alias-settings-card-stroke);
+  border-radius: var(--dcf-radius-lg);
+  background: var(--dcf-alias-settings-card-fill);
 }
 
 .dcf-dsw-settings-drawer__empty {
@@ -109,13 +109,13 @@
   padding: 24px 8px;
   text-align: center;
   font-size: 14px;
-  color: var(--dcfh-alias-label-tertiary);
+  color: var(--dcf-alias-label-tertiary);
 }
 
 @media (hover: hover) {
   .dcf-dsw-settings-drawer__close:hover {
-    background: var(--dcfh-alias-interactive-bg-hover);
-    color: var(--dcfh-alias-label-primary);
+    background: var(--dcf-alias-interactive-bg-hover);
+    color: var(--dcf-alias-label-primary);
   }
 }
 

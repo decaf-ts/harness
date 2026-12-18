@@ -1,15 +1,15 @@
 /*
  * gen-ui dark palette.
  *
- * The gen-ui stylesheets resolve every color through `--dcfh-g-*` / `--dcfh-alias-*`
+ * The gen-ui stylesheets resolve every color through `--dcf-g-*` / `--dcf-alias-*`
  * (host design-system tokens, optional) and end each chain in the `--decaf-*`
  * vocabulary, whose literal fallbacks are the light palette. This mixin defines that
  * `--decaf-*` vocabulary for the dark palette (`.dcf-palette-dark`, toggled by
  * NgxMediaService on <html>), mapped to the library grayscale tokens.
  *
  * It is compiled into each gen-ui component stylesheet, so a consumer of the published
- * package gets dark renderers with no extra `styles` entry. Host tokens (`--dcfh-g-*`,
- * `--dcfh-alias-*`) set on an ancestor still win, because they come first in each chain.
+ * package gets dark renderers with no extra `styles` entry. Host tokens (`--dcf-g-*`,
+ * `--dcf-alias-*`) set on an ancestor still win, because they come first in each chain.
  */
 @mixin dark-palette {
   :host-context(.dcf-palette-dark) {

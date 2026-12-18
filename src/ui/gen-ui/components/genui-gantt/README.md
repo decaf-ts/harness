@@ -109,7 +109,7 @@ Every visible string resolves through the existing `block.gantt.*` keys
   `data-genui-gantt` / `data-genui-schedule-*` verbatim, including the
   `data-genui-schedule-track`/`-event` hooks the gantt reuses.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves
-  colors through `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*`
+  colors through `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`
   and compiles `_genui-palette.scss`; a literal hex is a palette violation.
 - **Date-axis ends are inclusive.** `endPct` adds one day for the date scale, so
   a task ending on the same day as it starts still has one column of width.

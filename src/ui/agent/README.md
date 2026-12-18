@@ -198,4 +198,4 @@ vendored.
   `atNavigate`, `atPick`, `atDismiss`, and the methods `acceptAtFileReference`, `setDraft`,
   `removeAtFileToken`, `insertAtCursor`, `clearAtQuery`.
 - `ngx-decaf-dsw-sidebar`, `-session-header`, `-settings-drawer` and `-composer-shell` are layout shells
-  for the DSW harness; their stylesheets read `--dcfh-alias-*` tokens supplied by the host application.
+  for the DSW harness; their stylesheets read `--dcf-alias-*` tokens supplied by the host application.

@@ -74,13 +74,13 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 `resolveEChartThemeColors` resolves three channels by reading the host computed style
 through token chains that end in the `--dcf-color-*` vocabulary:
 
-| Channel   | Chain                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| primary   | `--dcfh-g-font` → `--dcfh-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9`                                |
-| secondary | `--dcfh-g-font-meta` → `--dcfh-g-font-data` → `--dcfh-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
-| border    | `--dcfh-g-border-strong` → `--dcfh-g-border` → `--decaf-border-color` → `--dcf-color-gray-3`                                |
+| Channel   | Chain                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| primary   | `--dcf-g-font` → `--dcf-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9`                               |
+| secondary | `--dcf-g-font-meta` → `--dcf-g-font-data` → `--dcf-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
+| border    | `--dcf-g-border-strong` → `--dcf-g-border` → `--decaf-border-color` → `--dcf-color-gray-3`                               |
 
-Host tokens come first, so a consumer's `--dcfh-g-*` / `--dcfh-alias-*` overrides still
+Host tokens come first, so a consumer's `--dcf-g-*` / `--dcf-alias-*` overrides still
 win. When no chain member resolves (or there is no view), the palette token expression
 is returned; no literal hex exists in the component.
 

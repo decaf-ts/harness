@@ -67,9 +67,9 @@ The body region projects arbitrary content after the rendered cards.
 - A model class is instantiated with `{}` for the renderer; when the constructor throws, the drawer
   falls back to the class name string. Do not change that fallback: a model that requires
   constructor arguments would otherwise fail to render.
-- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`,
-  `--dcfh-elevation-*`, `--dcfh-radius-*`, `--dcfh-focus-ring-*`) and the `--ds-*` motion tokens. No
-  `--dcfh-*` definition ships in this repository: the host application must provide them or the
+- The stylesheet reads host-supplied `--dcf-*` design tokens (`--dcf-alias-*`,
+  `--dcf-elevation-*`, `--dcf-radius-*`, `--dcf-focus-ring-*`) and the `--ds-*` motion tokens. No
+  `--dcf-*` definition ships in this repository: the host application must provide them or the
   drawer renders without its skin.
 - The drawer is not a focus trap: only the initial focus move is provided.
 

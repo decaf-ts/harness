@@ -76,8 +76,8 @@ Projection markers: `dswComposerAccessory`, `dswComposerDock`, `dswComposerTools
 
 ## Gotchas
 
-- The stylesheet reads host-supplied `--dcfh-*` design tokens (`--dcfh-alias-*`, `--dcfh-elevation-*`,
-  `--dcfh-radius-*`, `--dcfh-focus-ring-*`) and transition tokens (`--ds-*`). No `--dcfh-*`
+- The stylesheet reads host-supplied `--dcf-*` design tokens (`--dcf-alias-*`, `--dcf-elevation-*`,
+  `--dcf-radius-*`, `--dcf-focus-ring-*`) and transition tokens (`--ds-*`). No `--dcf-*`
   definition ships in this repository: the host application must provide them, or the card renders
   without its skin.
 - The card remaps the inner `ngx-decaf-chat-composer` through local `--gx-*` aliases (`--gx-surface`,
@@ -85,7 +85,7 @@ Projection markers: `dswComposerAccessory`, `dswComposerDock`, `dswComposerTools
   do not remove them without re-checking the inner composer skin.
 - The marker slots are read through `DswComposerSlotDirective`; a consumer that projects
   `dswComposer*` elements without importing the directive gets no slot region.
-- Do not move this card's presentation into `theme.ts` utility strings: the `--dcfh-*` tokens are the
+- Do not move this card's presentation into `theme.ts` utility strings: the `--dcf-*` tokens are the
   host theming API of the DSW entry, and `dsw-sidebar` ships in the same shape.
 
 ## Testing

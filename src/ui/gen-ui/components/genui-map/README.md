@@ -131,7 +131,7 @@ palette spec query them verbatim.
   `genui-map*` / `genui-empty`; renaming breaks the wiring, the palette spec and the
   stories.
 - **Colors live in the stylesheet, not in `theme.ts`.** The slot values are hook class
-  names; the `.scss` resolves colors through `--dcfh-g-*` → `--dcfh-alias-*` →
+  names; the `.scss` resolves colors through `--dcf-g-*` → `--dcf-alias-*` →
   `--decaf-*` → `--dcf-color-*` and compiles `_genui-palette.scss`. A literal hex is a
   palette violation.
 - **No `maplibre-gl` import.** The engine is a script global loaded by

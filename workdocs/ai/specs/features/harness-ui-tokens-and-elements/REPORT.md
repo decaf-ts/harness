@@ -11,7 +11,7 @@ feature
 spec — a feature touching more than 10 files (the token layer, 69 `src/ui/**` template files,
 the conditional `src/ui/primitives` move, docs and tests): spec-lean schema, `plan.md` +
 `checks.md`, both validators exit 0. The base working tree carries 77 owner-modified/untracked
-files (the `--dsw-` -> `--dcfh-` rename in `src/ui/**`, `variables.css` renamed from
+files (the `--dsw-` -> `--dcf-` rename in `src/ui/**`, `variables.css` renamed from
 `harness-variables.css`, styles docs, the analysis note); they were read as-is and never staged,
 reverted or committed by this planner run.
 
@@ -32,7 +32,7 @@ Chosen shape: **the owner's single-entry layering plus the owner's harness token
    `--dcf-card-background` -> `--dcf-harness-card-background`, `--color-gray-900` (if mapped) ->
    `--dcf-harness-color-gray-900`; user-suggestion tokens with no for-angular role become new
    `--dcf-harness-*` tokens named by the same rule. The rename of `tokens.css` content from
-   `--dcfh-<role-name>` to `--dcf-harness-<slug>` is part of slice S1 through the deterministic
+   `--dcf-<role-name>` to `--dcf-harness-<slug>` is part of slice S1 through the deterministic
    `evidence/TOKEN-MAP.md` Tables A (125 mapped for-angular-derived harness names) and B (431 new
    harness tokens); 204 for-angular names (Table C) stay unchanged. The owner edits the look by
    editing `--dcf-harness-*` values.
@@ -62,7 +62,7 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
   `variables.css` explicitly overrides each mapped for-angular variable and no for-angular
   declaration is clobbered by a shared namespace.
 - **Blast radius**: `variables.css` (imports header + 125 mapped override names), `tokens.css`
-  (rename 491 `--dcfh-*` to 556 `--dcf-harness-*` names from Tables A/B in S1), one
+  (rename 491 `--dcf-*` to 556 `--dcf-harness-*` names from Tables A/B in S1), one
   `angular.json` `styles` edit (two for-angular entries -> one harness entry), one README update,
   the Jest test file; no app CSS (`global.scss`, `tailwind.css`, `theme/variables.scss`) touched,
   no Tailwind `@theme` edit, no for-angular edit.
@@ -104,7 +104,7 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 
 `DECISION FLAGGED FOR REVIEW: naming rule for the harness tokens — Rule N1 (for a mapped for-angular variable --X, harness name --dcf-harness-<slug> with leading -- and a leading dcf- stripped, one harness token per mapped variable) + Rule N2 (user-suggestion tokens with no for-angular role keep their role name under --dcf-harness-) vs collapsing several for-angular names that share a US value onto one harness token — the one-per-variable rule matches the owner's examples (--dcf-content-background -> --dcf-harness-content-background, --dcf-card-background -> --dcf-harness-card-background) and keeps every consumer-facing name directly editable; the cost is duplicated values across harness tokens that share a US source (accepted; values resolved literally in tokens.css).`
 
-`DECISION FLAGGED FOR REVIEW: the tokens.css content rename from --dcfh-<role-name> to --dcf-harness-<slug> is part of slice S1 (Tables A/B: 125 mapped derived names + 431 new harness tokens; 204 for-angular names unchanged) vs renaming in a later slice — the owner decision fixes the names and the single S1 slice keeps tokens.css, variables.css and their checks green together; precondition: the owner's uncommitted prefix rename/commit of tokens.css and variables.css lands first.`
+`DECISION FLAGGED FOR REVIEW: the tokens.css content rename from --dcf-<role-name> to --dcf-harness-<slug> is part of slice S1 (Tables A/B: 125 mapped derived names + 431 new harness tokens; 204 for-angular names unchanged) vs renaming in a later slice — the owner decision fixes the names and the single S1 slice keeps tokens.css, variables.css and their checks green together; precondition: the owner's uncommitted prefix rename/commit of tokens.css and variables.css lands first.`
 
 `DECISION FLAGGED FOR REVIEW: --dcf-alias-text-tertiary -> var(--dcf-harness-alias-text-tertiary) (US muted-foreground, 6.26:1 light / 7.14:1 dark) vs US --dcf-color-text-passive (3.49:1 / 2.71:1, below AA) — AA-safe text roles win; --dcf-alias-text-disabled keeps the text-passive value for inactive controls only.`
 
@@ -118,7 +118,7 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 
 ## Throughput
 
-- Blocking first steps: owner commits the `--dcfh-` -> `--dcf-` rename of `tokens.css` and the
+- Blocking first steps: owner commits the `--dcf-` -> `--dcf-` rename of `tokens.css` and the
   renamed `variables.css`; then slice S1 (token layer: `variables.css` importing the for-angular
   sheets then `tokens.css` then the `var(--dcf-harness-*)` overrides, `tokens.css` renamed per
   TOKEN-MAP Tables A/B, `angular.json` single entry, README, the Jest checks) must land before
@@ -141,20 +141,20 @@ Judged against the rubric (right boundary, blast radius, testability, smallest d
 
 Measured at base `f8b6c20` + owner's working tree (`evidence/baseline-ng-build.log`):
 
-| Gate | Command | Result at base |
-| --- | --- | --- |
-| typecheck (library/server) | `npx tsc -p tsconfig.json --noEmit` | exit 0 |
-| Angular build | `(cd src/frontend && ../../node_modules/.bin/ng build --configuration development)` | exit 0, 0 errors, warnings only (NG8107 in `harness-prompt-eval.page.ts:143-144`), 8.449 s |
-| typecheck (Angular app) | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | **red at base**: 249 errors, all TS6059 `rootDir` (files under `../ui/**` and `../shared/**` outside `src/frontend`); pre-existing, not a feature gate |
-| lint scoped | `npx eslint src/ui/harness` | **red at base**: 16 errors / 15 files (`@angular-eslint/component-class-suffix` 10, unused vars 5, no-output-native 1) |
-| lint scoped | `npx eslint src/ui/agent` / `src/ui/gen-ui` / `src/ui/slots` | 17 errors / 2 errors + 1 warning / 0 |
-| lint app | `npx eslint src/frontend/src` | **red at base**: config fails to load (angular-eslint not installed) |
-| lint new tests | `npx eslint tests/unit/frontend/harness-ui --no-error-on-unmatched-pattern` | exit 0 at base (no files yet) |
-| scoped tests | `NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="tests/unit/frontend/primitives" --runInBand` | 8 tests pass (`field-projection.test.ts`) |
-| full suite | `npm run test:unit` | not run (long suite; not required for the scoped baseline) |
+| Gate                       | Command                                                                                                             | Result at base                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| typecheck (library/server) | `npx tsc -p tsconfig.json --noEmit`                                                                                 | exit 0                                                                                                                                                 |
+| Angular build              | `(cd src/frontend && ../../node_modules/.bin/ng build --configuration development)`                                 | exit 0, 0 errors, warnings only (NG8107 in `harness-prompt-eval.page.ts:143-144`), 8.449 s                                                             |
+| typecheck (Angular app)    | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`                                                          | **red at base**: 249 errors, all TS6059 `rootDir` (files under `../ui/**` and `../shared/**` outside `src/frontend`); pre-existing, not a feature gate |
+| lint scoped                | `npx eslint src/ui/harness`                                                                                         | **red at base**: 16 errors / 15 files (`@angular-eslint/component-class-suffix` 10, unused vars 5, no-output-native 1)                                 |
+| lint scoped                | `npx eslint src/ui/agent` / `src/ui/gen-ui` / `src/ui/slots`                                                        | 17 errors / 2 errors + 1 warning / 0                                                                                                                   |
+| lint app                   | `npx eslint src/frontend/src`                                                                                       | **red at base**: config fails to load (angular-eslint not installed)                                                                                   |
+| lint new tests             | `npx eslint tests/unit/frontend/harness-ui --no-error-on-unmatched-pattern`                                         | exit 0 at base (no files yet)                                                                                                                          |
+| scoped tests               | `NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="tests/unit/frontend/primitives" --runInBand` | 8 tests pass (`field-projection.test.ts`)                                                                                                              |
+| full suite                 | `npm run test:unit`                                                                                                 | not run (long suite; not required for the scoped baseline)                                                                                             |
 
 Base problem: repurposed as `TICKET-18-12-2026-03-harness-ui-pre-existing-token-and-class.md`
-(pre-existing undeclared `--dcfh-*` refs outside `variables.css`, 12 dangling `--dcf-alias-*`,
+(pre-existing undeclared `--dcf-*` refs outside `variables.css`, 12 dangling `--dcf-alias-*`,
 class-prefix debt, doc drift).
 
 ## Files

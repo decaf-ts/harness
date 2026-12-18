@@ -51,7 +51,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
 - Series colors paint through style bindings (`[style.stroke]`, `[style.fill]`, and the swatch
   `[style.background]`) so CSS `var()` token expressions resolve.
 - An explicit `entry.color` always wins. Otherwise the six-entry default palette cycles by
-  series index (index 6 wraps to index 0), each entry a `--dcfh-g-chart-N` → `--dcfh-alias-chart-N`
+  series index (index 6 wraps to index 0), each entry a `--dcf-g-chart-N` → `--dcf-alias-chart-N`
   → palette-token chain with these fallbacks: `--dcf-color-secondary` (index 0, also falling
   through `--decaf-accent-color` in dark), `--dcf-color-success-shade` (index 1), 85%
   `--dcf-color-warning-shade` mixed with `--dcf-color-contrast-black` (index 2),
@@ -62,7 +62,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
   pass in dark with the semantic primary, so the stylesheet lifts it under
   `:host-context(.dcf-palette-dark)` through
   `--genui-plot-chart-4: color-mix(in srgb, var(--dcf-color-primary) 55%, var(--dcf-color-contrast-white));`.
-  A host `--dcfh-g-chart-N`/`--dcfh-alias-chart-N` override still wins first.
+  A host `--dcf-g-chart-N`/`--dcf-alias-chart-N` override still wins first.
 
 ## Accessibility
 

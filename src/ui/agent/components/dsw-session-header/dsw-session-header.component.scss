@@ -9,8 +9,8 @@
   box-sizing: border-box;
   min-height: 76px;
   padding: 10px 28px 0 20px;
-  border-bottom: 0.5px solid var(--dcfh-alias-border-l3);
-  color: var(--dcfh-alias-label-primary);
+  border-bottom: 0.5px solid var(--dcf-alias-border-l3);
+  color: var(--dcf-alias-label-primary);
 }
 
 .dcf-dsw-session-header__leading {
@@ -45,7 +45,7 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 22px;
-  color: var(--dcfh-alias-label-primary);
+  color: var(--dcf-alias-label-primary);
 }
 
 .dcf-dsw-session-header__subtitle {
@@ -55,7 +55,7 @@
   white-space: nowrap;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dcfh-alias-label-tertiary);
+  color: var(--dcf-alias-label-tertiary);
 }
 
 .dcf-dsw-session-header__status {
@@ -66,8 +66,8 @@
   padding: 2px 8px;
   border-radius: 999px;
   corner-shape: round;
-  background: var(--dcfh-alias-interactive-bg-hover);
-  color: var(--dcfh-alias-label-secondary);
+  background: var(--dcf-alias-interactive-bg-hover);
+  color: var(--dcf-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
@@ -78,19 +78,19 @@
   height: 8px;
   border-radius: 50%;
   corner-shape: round;
-  background: var(--dcfh-alias-state-idle-primary);
+  background: var(--dcf-alias-state-idle-primary);
 }
 
 .dcf-dsw-session-header__status--running .dcf-dsw-session-header__status-dot {
-  background: var(--dcfh-alias-state-business-primary);
+  background: var(--dcf-alias-state-business-primary);
 }
 
 .dcf-dsw-session-header__status--done .dcf-dsw-session-header__status-dot {
-  background: var(--dcfh-alias-state-success-primary);
+  background: var(--dcf-alias-state-success-primary);
 }
 
 .dcf-dsw-session-header__status--error .dcf-dsw-session-header__status-dot {
-  background: var(--dcfh-alias-state-error-primary);
+  background: var(--dcf-alias-state-error-primary);
 }
 
 .dcf-dsw-session-header__actions {
@@ -109,22 +109,22 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--dcfh-radius-sm);
+  border-radius: var(--dcf-radius-sm);
   background: transparent;
-  color: var(--dcfh-alias-label-secondary);
+  color: var(--dcf-alias-label-secondary);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
 }
 
 .dcf-dsw-session-header__menu:focus-visible {
-  outline: var(--dcfh-focus-ring-width) solid
-    var(--dcfh-focus-ring-color, var(--dcfh-alias-state-business-primary));
+  outline: var(--dcf-focus-ring-width) solid
+    var(--dcf-focus-ring-color, var(--dcf-alias-state-business-primary));
   outline-offset: -2px;
 }
 
 @media (hover: hover) {
   .dcf-dsw-session-header__menu:hover {
-    background: var(--dcfh-alias-interactive-bg-hover);
+    background: var(--dcf-alias-interactive-bg-hover);
   }
 }

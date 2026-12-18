@@ -46,7 +46,7 @@ it only slices the payload, styles categories and renders the result.
 
 Seven categories: `focal` (accent), `backend` (tint + accent), `store` (success), `external`
 (warning), `input` (primary), `optional` (neutral) and `security` (danger). Every `styleFor`
-entry is a palette token expression (`--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` →
+entry is a palette token expression (`--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` →
 `--dcf-color-*`); a type outside the map resolves exactly like `backend`. The focal label ink
 is the contrast-white token so it stays readable on the accent fill.
 

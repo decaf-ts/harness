@@ -11,8 +11,8 @@ frontend actually use. It is not wired anywhere yet; a later step imports it.
    `src/ui/gen-ui/**` and `src/frontend/src/**` (`.ts`, `.html`, `.scss`, `.css`,
    production files only) for `var(--x)` references and `--x:` declarations /
    Tailwind arbitrary property syntax.
-2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dcfh-*`, `--dcfh-g-*`,
-   `--dcfh-*`, `--ds-*` and `--ds-plugin-*` name against the library source
+2. Resolved every `--dcf-*`, `--decaf-*`, `--dsh-*`, `--dcf-*`, `--dcf-g-*`,
+   `--dcf-*`, `--ds-*` and `--ds-plugin-*` name against the library source
    first (`/home/demerson/development/pdm/decaf/for-angular/src`), then the
    built `node_modules/@decaf-ts/for-angular` copy. Component-local variables
    (e.g. `--dcf-harness-shell-*`, `--gantt-*`, `--genui-*`, `--social-*`) are
@@ -28,7 +28,7 @@ frontend actually use. It is not wired anywhere yet; a later step imports it.
 
 ## Sources in for-angular
 
-| Group in `variables.css`                                     | Source file in for-angular                                                                     |
+| Group in `variables.css`                                             | Source file in for-angular                                                                     |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Palette base (`--dcf-color-*`, contrast)                             | `src/assets/theme/variables.scss`                                                              |
 | Semantic surface/text/background tokens                              | `src/assets/theme/variables.scss`                                                              |

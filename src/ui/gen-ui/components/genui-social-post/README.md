@@ -78,7 +78,7 @@ and follows the media service's dark palette; its stylesheet compiles the entry'
   rejected. An unsafe avatar falls back to the initials avatar; an unsafe image is dropped.
 - At most `GENUI_LIMITS.maxSocialImages` (4) images are rendered per post.
 - Initials avatars take their fill from the `AVATAR_COLORS` token list
-  (`var(--dcfh-static-<name>, var(--dcf-color-<token>))`): no literal hex, and every fallback keeps
+  (`var(--dcf-static-<name>, var(--dcf-color-<token>))`): no literal hex, and every fallback keeps
   the white initials at 4.5:1 or better (proved in the spec against
   `src/assets/theme/variables.scss`).
 
@@ -114,7 +114,7 @@ Data hooks: `data-genui-x-post`, `data-genui-linkedin-post`, `data-thread`, `dat
 - **Never rename the published class hooks or the data attributes.** The component spec, the
   story `play` functions and consumers select on `genui-social*` / `data-genui-*` verbatim.
 - **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dcfh-g-*` → `--dcfh-alias-*` → `--decaf-*` → `--dcf-color-*` and compiles
+  `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` and compiles
   `_genui-palette.scss`; a literal hex is a palette violation. The avatar fills are the one
   token expression carried in code (`AVATAR_COLORS`), also hex-free.
 - **The template keeps the literal hook class next to the theme binding.** The mechanical
