@@ -11,6 +11,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
+import type { ActivatedRouteSnapshot } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
 import type {
   AgentChatModel,
@@ -21,7 +22,7 @@ import type {
 } from '@harness/agent';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
-import { TranslateService } from '@ngx-translate/core';
+import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { sessionTranscript } from '../transport/harness-session-transcript';
 import { HarnessApiClient } from './harness-api.client';
 import type { HarnessSession } from './harness-api.client';
@@ -118,7 +119,7 @@ export class WorkspacePageService {
   private readonly api = inject(HarnessApiClient);
   private readonly chat = inject(AgentChatService);
   private readonly router = inject(Router);
-  private readonly translate = inject(TranslateService);
+  private readonly translate = inject(NgxTranslateService);
 
   /** Registered workspaces. */
   readonly workspaces = signal<WorkspaceSummary[]>([]);
@@ -129,7 +130,7 @@ export class WorkspacePageService {
   /** Last list load failure, if any. */
   readonly loadError = signal<string | null>(null);
 
-  /** Active workspace id (query param `workspaceId`). */
+  /** Active workspace id (route parameter `workspaceId`). */
   readonly activeWorkspaceId = signal<string | null>(null);
   /** Active session id (query param `sessionId`). */
   readonly activeSessionId = signal<string | null>(null);
@@ -175,6 +176,8 @@ export class WorkspacePageService {
   private initPromise: Promise<void> | null = null;
   private transcriptSeq = 0;
   private wasRunning = false;
+  private workspacesLoaded = false;
+  private redirectingUnknown = false;
 
   constructor() {
     this.router.events
@@ -225,6 +228,41 @@ export class WorkspacePageService {
 
   /** Opens a session into the chat, adds its tab and mirrors it in the route. */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
+    await this.openSessionInternal(sessionId, title, workspaceId, true);
+  }
+
+  /** Switches the active workspace and navigates to `/workspace/<id>`. */
+  async selectWorkspace(workspaceId: string): Promise<void> {
+    if (!workspaceId || workspaceId === this.activeWorkspaceId()) return;
+    this.activeWorkspaceId.set(workspaceId);
+    this.activeSessionId.set(null);
+    this.chat.reset();
+    await this.navigateToRoute(workspaceId, null);
+  }
+
+  /** Starts a fresh session, opens its tab and clears the route `sessionId`. */
+  async newSession(): Promise<void> {
+    const workspaceId = this.activeWorkspaceId();
+    if (!workspaceId) return;
+    const sessionId = freshSessionId();
+    this.activeSessionId.set(sessionId);
+    this.addTab({ sessionId, title: '' });
+    this.chat.reset();
+    this.chat.configure({ sessionId });
+    await this.navigateToRoute(workspaceId, null);
+  }
+
+  /** Sends the chat message together with the curated model selection. */
+  async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
+    await this.chat.send(message, attachments, [], this.modelSelection());
+  }
+
+  private async openSessionInternal(
+    sessionId: string,
+    title: string | undefined,
+    workspaceId: string | null | undefined,
+    navigate: boolean
+  ): Promise<void> {
     const known = this.sessions().find((session) => session.sessionId === sessionId);
     const resolvedTitle = title ?? known?.title ?? '';
     const resolvedWorkspace = workspaceId ?? known?.workspaceId ?? this.activeWorkspaceId();
@@ -237,31 +275,7 @@ export class WorkspacePageService {
       this.chat.configure({ sessionId });
       await this.loadTranscript(sessionId);
     }
-    await this.navigateToQuery(this.activeWorkspaceId(), sessionId);
-  }
-
-  /** Switches the active workspace and mirrors `workspaceId` in the route. */
-  async selectWorkspace(workspaceId: string): Promise<void> {
-    if (!workspaceId || workspaceId === this.activeWorkspaceId()) return;
-    this.activeWorkspaceId.set(workspaceId);
-    this.activeSessionId.set(null);
-    this.chat.reset();
-    await this.navigateToQuery(workspaceId, null);
-  }
-
-  /** Starts a fresh session, opens its tab and clears the route `sessionId`. */
-  async newSession(): Promise<void> {
-    const sessionId = freshSessionId();
-    this.activeSessionId.set(sessionId);
-    this.addTab({ sessionId, title: '' });
-    this.chat.reset();
-    this.chat.configure({ sessionId });
-    await this.navigateToQuery(this.activeWorkspaceId(), null);
-  }
-
-  /** Sends the chat message together with the curated model selection. */
-  async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
-    await this.chat.send(message, attachments, [], this.modelSelection());
+    if (navigate) await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
   }
 
   private async initialize(): Promise<void> {
@@ -274,15 +288,17 @@ export class WorkspacePageService {
 
   private isWorkspaceUrl(url: string): boolean {
     const path = url.split(/[?#]/)[0];
-    return path === '/workspace' || path === '/workspace/';
+    return /^\/workspace\/[^/]+\/?$/.test(path);
   }
 
   private async loadWorkspaces(): Promise<void> {
+    this.workspacesLoaded = false;
     try {
       const workspaces = await this.api.listWorkspaces();
       this.workspaces.set(
         workspaces.filter((workspace) => typeof workspace?.workspaceId === 'string' && workspace.workspaceId.length > 0)
       );
+      this.workspacesLoaded = true;
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
     }
@@ -334,10 +350,44 @@ export class WorkspacePageService {
   }
 
   private async applyRouteSelection(): Promise<void> {
-    const { workspaceId, sessionId } = this.queryParams();
-    if (workspaceId) this.activeWorkspaceId.set(workspaceId);
-    if (sessionId && sessionId !== this.activeSessionId()) {
-      await this.openSession(sessionId, undefined, workspaceId);
+    if (!this.isWorkspaceUrl(this.router.url)) return;
+    const { workspaceId, sessionId } = this.routeSelection();
+    if (!workspaceId) {
+      await this.router.navigateByUrl('/home');
+      return;
+    }
+    if (this.workspacesLoaded && !this.workspaces().some((workspace) => workspace.workspaceId === workspaceId)) {
+      await this.redirectUnknownWorkspace(workspaceId);
+      return;
+    }
+    if (this.activeWorkspaceId() !== workspaceId) {
+      this.activeWorkspaceId.set(workspaceId);
+      this.activeSessionId.set(null);
+      this.chat.reset();
+    }
+    if (sessionId) {
+      if (sessionId !== this.activeSessionId()) {
+        await this.openSessionInternal(sessionId, undefined, workspaceId, false);
+      }
+    } else if (this.activeSessionId()) {
+      this.activeSessionId.set(null);
+      this.chat.reset();
+    }
+  }
+
+  private async redirectUnknownWorkspace(workspaceId: string): Promise<void> {
+    if (this.redirectingUnknown) return;
+    this.redirectingUnknown = true;
+    try {
+      void getNgxToast().error(
+        this.translate.instant('harness.workspace.route.unknownWorkspace', { id: workspaceId })
+      );
+      this.activeWorkspaceId.set(null);
+      this.activeSessionId.set(null);
+      this.chat.reset();
+      await this.router.navigateByUrl('/home');
+    } finally {
+      this.redirectingUnknown = false;
     }
   }
 
@@ -345,23 +395,34 @@ export class WorkspacePageService {
     void this.applyRouteSelection();
   }
 
-  private queryParams(): { workspaceId: string | null; sessionId: string | null } {
+  /** Current route workspace parameter and `sessionId` query parameter. */
+  private routeSelection(): { workspaceId: string | null; sessionId: string | null } {
     const tree = this.router.parseUrl(this.router.url);
     const params = tree.queryParams ?? {};
-    const read = (key: string): string | null => {
-      const value = params[key];
-      return typeof value === 'string' && value.length > 0 ? value : null;
-    };
-    return { workspaceId: read('workspaceId'), sessionId: read('sessionId') };
+    const value = params['sessionId'];
+    const sessionId = typeof value === 'string' && value.length > 0 ? value : null;
+    return { workspaceId: this.routeWorkspaceId(), sessionId };
   }
 
-  private async navigateToQuery(workspaceId: string | null, sessionId: string | null): Promise<void> {
-    const current = this.queryParams();
+  /** Reads `workspaceId` from the activated route tree. */
+  private routeWorkspaceId(): string | null {
+    let workspaceId: string | null = null;
+    const walk = (route: ActivatedRouteSnapshot): void => {
+      const value = route.paramMap.get('workspaceId');
+      if (value) workspaceId = value;
+      for (const child of route.children) walk(child);
+    };
+    walk(this.router.routerState.snapshot.root);
+    return workspaceId;
+  }
+
+  private async navigateToRoute(workspaceId: string | null, sessionId: string | null): Promise<void> {
+    if (!workspaceId) return;
+    const current = this.routeSelection();
     if (current.workspaceId === workspaceId && current.sessionId === sessionId) return;
     const queryParams: Record<string, string> = {};
-    if (workspaceId) queryParams['workspaceId'] = workspaceId;
     if (sessionId) queryParams['sessionId'] = sessionId;
-    await this.router.navigate(['/workspace'], { queryParams, replaceUrl: true });
+    await this.router.navigate(['/workspace', workspaceId], { queryParams });
   }
 
   private sdkChat(): SdkChat | null {
