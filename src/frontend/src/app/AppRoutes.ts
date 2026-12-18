@@ -35,11 +35,11 @@ export class AppRoutes {
   })
   home!: IDcfUiRouteConfig;
 
-  @uicanactivate(workspaceEntryGuard)
   @uipage<DcfPageComponent>({
     path: "workspace",
     pathMatch: "full",
   })
+  @uicanactivate(workspaceEntryGuard)
   workspaceEntry!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
@@ -63,7 +63,6 @@ export class AppRoutes {
     isCrud: false,
     title: "menu.settings",
     page: { fullscreen: true, card: "blank" },
-   
   })
   settings!: IDcfUiRouteConfig;
 
