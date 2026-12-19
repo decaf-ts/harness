@@ -22,6 +22,6 @@ export const chatReasoningTheme = {
   text: 'whitespace-pre-wrap text-sm',
   layout: {
     inline: 'inline-block align-middle',
-    standalone: 'block',
+    standalone: '',
   },
 } as const satisfies IChatReasoningTheme;

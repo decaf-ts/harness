@@ -325,12 +325,21 @@ describe('DcfChatStructuredObjectComponent', () => {
       'historyTime',
     ] as const)
       expectSlotRendered(committedHost, chatStructuredObjectTheme[slot], slot);
-    expectSlotRendered(committedHost, chatStructuredObjectTheme.state.committed, 'state.committed');
+    expect(chatStructuredObjectTheme.state.committed).toBe('');
+    expect(
+      committedHost.querySelector('[data-slot="state-label"]')?.getAttribute('data-state')
+    ).toBe('committed');
     expectSlotRendered(committedHost, chatStructuredObjectTheme.state.container, 'state.container');
 
     const ghost = mount({ value: { total: 1 }, streaming: true });
     const ghostHost = element(ghost);
-    expectSlotRendered(ghostHost, chatStructuredObjectTheme.state.ghost, 'state.ghost');
+    expect(chatStructuredObjectTheme.state.ghost).toBe('');
+    expect(
+      ghostHost.querySelector('.dcf-chat-structured-object')?.getAttribute('aria-busy')
+    ).toBe('true');
+    expect(
+      ghostHost.querySelector('[data-slot="state-label"]')?.getAttribute('data-state')
+    ).toBe('ghost');
     expectSlotRendered(ghostHost, chatStructuredObjectTheme.state.stateLabelGhost, 'state.stateLabelGhost');
     expectSlotRendered(ghostHost, chatStructuredObjectTheme.state.rowsGhost, 'state.rowsGhost');
     expectSlotRendered(ghostHost, chatStructuredObjectTheme.waiting, 'waiting');

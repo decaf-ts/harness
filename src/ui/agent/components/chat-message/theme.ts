@@ -48,8 +48,9 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../types';
  * @property {string} metaUser - Extra meta row classes for the user role.
  * @property {string} listsUser - Extra list classes for the user role.
  * @property {Readonly<Record<AgentChatRole | 'pending' | 'active', string>>} state - Article
- * state classes: the four roles plus the pending and active (streaming) states; a new member of
- * {@link AgentChatRole} must be added here.
+ * state classes: only `user` carries a layout utility (`flex-row-reverse`); the other role and
+ * busy states carry no extra utility and are exposed through the `data-role`, `data-pending`
+ * and `data-streaming` attributes; a new member of {@link AgentChatRole} must be added here.
  * @property {Readonly<Record<'user' | 'system' | 'error' | 'pending', string>>} bodyState - Body
  * bubble classes per role/busy state. `user`, `system` and `error` are complete replacements for
  * `body` (layout plus surface) selected by the role; `pending` is the only additive entry and
@@ -141,11 +142,11 @@ export const chatMessageTheme = {
   listsUser: 'justify-end',
   state: {
     user: 'flex-row-reverse',
-    assistant: 'flex-row',
-    system: 'flex-row',
-    error: 'flex-row',
-    pending: 'flex-row',
-    active: 'flex-row',
+    assistant: '',
+    system: '',
+    error: '',
+    pending: '',
+    active: '',
   },
   bodyState: {
     user: `${bodyLayout} border-primary-300 bg-primary-50 dark:border-primary-700 dark:bg-primary-950`,

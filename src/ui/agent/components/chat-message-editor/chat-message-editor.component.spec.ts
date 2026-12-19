@@ -399,7 +399,9 @@ describe('DcfChatMessageEditorComponent', () => {
     const root = element(f).querySelector('form')!;
     for (const key of ['root', 'actions', 'save', 'cancel'] as const)
       expect(root.outerHTML).toContain(chatMessageEditorTheme[key].split(' ')[0]);
-    expect(textareaOf(f).classList.contains(chatMessageEditorTheme.input.split(' ')[0])).toBe(true);
+    const inputHost = element(f).querySelector('ngx-decaf-text-area[data-slot="input"]');
+    expect(inputHost).not.toBeNull();
+    expect(chatMessageEditorTheme.input).toBe('');
     expect(element(f).outerHTML).toContain(chatMessageEditorTheme.error.split(' ')[0]);
   });
 

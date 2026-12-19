@@ -129,14 +129,16 @@ describe('DcfChatReasoningComponent', () => {
 
   it('distinguishes inline from standalone layouts', () => {
     const standalone = mount();
-    const standaloneRoot = element(standalone).querySelector('.dcf-chat-reasoning')?.classList;
-    expect(standaloneRoot).toContain(chatReasoningTheme.layout.standalone.split(' ')[0]);
-    expect(standaloneRoot).not.toContain('inline-block');
+    const standaloneRoot = element(standalone).querySelector('.dcf-chat-reasoning') as HTMLElement;
+    expect(standaloneRoot.getAttribute('data-layout')).toBe('standalone');
+    expect(chatReasoningTheme.layout.standalone).toBe('');
+    expect(standaloneRoot.classList).not.toContain('inline-block');
 
     const inline = mount({ inline: true, open: true });
-    const inlineRoot = element(inline).querySelector('.dcf-chat-reasoning')?.classList;
-    expect(inlineRoot).toContain(chatReasoningTheme.layout.inline.split(' ')[0]);
-    expect(inlineRoot).toContain('inline-block');
+    const inlineRoot = element(inline).querySelector('.dcf-chat-reasoning') as HTMLElement;
+    expect(inlineRoot.getAttribute('data-layout')).toBe('inline');
+    expect(inlineRoot.classList).toContain(chatReasoningTheme.layout.inline.split(' ')[0]);
+    expect(inlineRoot.classList).toContain('inline-block');
   });
 
   it('renders projected content inside the expanded region', () => {
@@ -202,9 +204,8 @@ describe('DcfChatReasoningComponent', () => {
     for (const key of ['trigger', 'title', 'meta', 'streaming', 'content', 'text'] as const)
       expect(root.outerHTML).toContain(chatReasoningTheme[key].split(' ')[0]);
     expect(root.classList).toContain(chatReasoningTheme.layout.inline.split(' ')[0]);
-    expect(element(mount()).querySelector('section')?.classList).toContain(
-      chatReasoningTheme.layout.standalone.split(' ')[0]
-    );
+    expect(root.getAttribute('data-layout')).toBe('inline');
+    expect(element(mount()).querySelector('section')?.getAttribute('data-layout')).toBe('standalone');
     expect(root.getAttribute('data-open')).toBe('true');
     expect(element(mount()).querySelector('section')?.getAttribute('data-open')).toBeNull();
   });

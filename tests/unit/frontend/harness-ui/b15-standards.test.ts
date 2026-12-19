@@ -214,6 +214,24 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(reference).toContain("border-dashed border-gray-500 dark:border-gray-400");
   });
 
+  it("keeps dark primary accents on the AA-safe primary-300 step across every B15 theme", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
+      expect({ file, failing: /dark:(?:text|border|bg)-primary-400/.test(read(file)) }).toEqual({
+        file,
+        failing: false,
+      });
+    }
+    const structured = read(
+      "src/ui/agent/components/chat-structured-object/theme.ts"
+    );
+    expect(structured).toContain(
+      "emptyIcon: 'shrink-0 text-primary-600 dark:text-primary-300'"
+    );
+    expect(structured).toContain(
+      "dark:border-primary-300 dark:text-primary-300"
+    );
+  });
+
   it("keeps tests and component specs free of the removed B15 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b15-standards.test.ts";
     const files = [

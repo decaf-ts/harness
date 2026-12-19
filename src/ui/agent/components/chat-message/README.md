@@ -59,9 +59,10 @@ cyclic tool payload falls back to its string representation instead of throwing.
 
 ## Behavior contracts
 
-- `theme.state` carries the article state utilities: `user` (`flex-row-reverse`), `assistant`,
-  `system`, `error`, `pending` and `active` (streaming), keyed by the same role/busy states;
-  `data-role` repeats the role for styling and tests.
+- `theme.state` carries the article state utilities: `user` (`flex-row-reverse`) and empty
+  strings for `assistant`, `system`, `error`, `pending` and `active` (streaming), keyed by the
+  same role/busy states; the article exposes `data-role`, `data-pending="true"` while pending and
+  `data-streaming="true"` while streaming for styling and tests.
 - `theme.bodyState` carries the body bubble treatment: `user` (primary wash and border), `system`
   (dashed neutral surface), `error` (error surface and text) and `pending` (`border-dashed`). The
   role entries are complete replacements for `theme.body` selected by the role; `pending` is the
@@ -86,8 +87,8 @@ cyclic tool payload falls back to its string representation instead of throwing.
 
 - Do not regress the `data-slot="text"`, `data-slot="action-chip"` and
   `data-slot="attachment"` hooks: the agent chat consumer and its spec select them. State is
-  exposed through `data-role`, `aria-busy`, `data-streaming` and `data-status`, never through
-  BEM/state classes.
+  exposed through `data-role`, `data-pending`, `data-streaming`, `aria-busy` and `data-status`,
+  never through BEM/state classes.
 - Never combine two surface slots on one element: Tailwind resolves conflicting utilities
   (`bg-white` vs `bg-primary-50`) by compiled order, not markup order. The role entries of
   `bodyState` therefore replace `theme.body` instead of adding to it; only `pending`

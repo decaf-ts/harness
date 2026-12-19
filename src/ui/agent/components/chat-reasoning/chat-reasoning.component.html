@@ -1,4 +1,4 @@
-<section [ngClass]="elementClass()" [attr.data-open]="isOpen() ? 'true' : null">
+<section [ngClass]="elementClass()" [attr.data-open]="isOpen() ? 'true' : null" [attr.data-layout]="inline() ? 'inline' : 'standalone'">
   <ngx-decaf-button type="button" data-action="toggle" [unstyled]="true" [className]="theme.trigger"
     [ariaLabel]="title() || ('component.agent.chat_reasoning.title' | translate)"
     [ariaExpanded]="isOpen()" [ariaControls]="contentId()" (clickEvent)="handleToggle()">

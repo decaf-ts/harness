@@ -40,10 +40,12 @@
  * @property {string} historySummary - History summary classes (single-line ellipsis).
  * @property {string} historyTime - History timestamp classes.
  * @property {object} state - State-dependent class map.
- * @property {string} state.ghost - Root layout class while the value streams.
+ * @property {string} state.ghost - No extra root utility while the value streams; the ghost state
+ * is exposed through the root `aria-busy` and the rows `data-state="ghost"` attributes.
  * @property {string} state.stateLabelGhost - State badge classes while the value streams.
  * @property {string} state.rowsGhost - Ghost text colour inherited by the row values.
- * @property {string} state.committed - Badge layout class once the value is committed.
+ * @property {string} state.committed - No extra badge utility once the value is committed; the
+ * badge is already `inline-flex` and the state is exposed through `data-state="committed"`.
  * @property {string} state.container - Muted colour inherited by object/array rows and their
  * values.
  * @interface IChatStructuredObjectTheme
@@ -99,7 +101,7 @@ export const chatStructuredObjectTheme = {
   stateLabel:
     'ml-auto inline-flex items-center gap-1 rounded-full border border-gray-300 px-2 py-1 text-[0.68rem] uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400',
   empty: 'flex items-start gap-2 p-3 text-gray-500 dark:text-gray-400',
-  emptyIcon: 'shrink-0 text-primary-600 dark:text-primary-400',
+  emptyIcon: 'shrink-0 text-primary-600 dark:text-primary-300',
   emptyTitle: 'm-0 text-sm font-semibold text-gray-900 dark:text-gray-100',
   emptyMessage: 'm-0 text-xs leading-5',
   emptyLine: 'm-0 p-3 text-xs text-gray-500 dark:text-gray-400',
@@ -121,11 +123,11 @@ export const chatStructuredObjectTheme = {
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-gray-500 dark:text-gray-400',
   historyTime: 'flex-none text-[0.66rem] text-gray-500 dark:text-gray-400',
   state: {
-    ghost: 'block',
+    ghost: '',
     stateLabelGhost:
-      'border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-300',
+      'border-primary-600 text-primary-700 dark:border-primary-300 dark:text-primary-300',
     rowsGhost: 'text-gray-600 dark:text-gray-300',
-    committed: 'block',
+    committed: '',
     container: 'text-gray-500 dark:text-gray-400',
   },
 } as const satisfies IChatStructuredObjectTheme;

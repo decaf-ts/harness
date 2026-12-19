@@ -6,6 +6,8 @@
     pending() ? theme.state.pending : ''
   ]"
   [attr.data-role]="role()"
+  [attr.data-pending]="pending() ? 'true' : null"
+  [attr.data-streaming]="streaming() ? 'true' : null"
   [attr.aria-busy]="pending() || streaming() ? 'true' : null"
 >
   @if (avatar() === "default") {

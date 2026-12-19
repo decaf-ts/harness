@@ -176,7 +176,8 @@ describe('DcfChatMessageComponent', () => {
       fixture.detectChanges();
 
       const article = articleOf(fixture);
-      expect(article.classList.contains(chatMessageTheme.state[role].split(' ')[0])).toBe(true);
+      expect(article.classList.contains(chatMessageTheme.state.user)).toBe(role === 'user');
+      expect(article.classList.contains('flex-row')).toBe(false);
       expect(article.getAttribute('data-role')).toBe(role);
       expect(article.querySelector('[data-slot="role"]')?.textContent?.trim()).toBe(role);
     }
@@ -267,8 +268,8 @@ describe('DcfChatMessageComponent', () => {
 
     const code = html.querySelector('ngx-decaf-chat-code-block');
     expect(code).not.toBeNull();
-    expect(code?.querySelector('.dcf-chat-code-block__title')?.textContent?.trim()).toBe('query.ts');
-    expect(code?.querySelector('.dcf-chat-code-block__token--keyword')?.textContent).toBe('const');
+    expect(code?.querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('query.ts');
+    expect(code?.querySelector('[data-token="keyword"]')?.textContent).toBe('const');
   });
 
   it('suppresses the content fallback when parts are present', () => {
@@ -315,7 +316,8 @@ describe('DcfChatMessageComponent', () => {
     const fixture = mount({ content: '', streaming: true });
     const article = articleOf(fixture);
 
-    expect(article.classList.contains(chatMessageTheme.state.active.split(' ')[0])).toBe(true);
+    expect(article.getAttribute('data-streaming')).toBe('true');
+    expect(article.getAttribute('data-pending')).toBeNull();
     expect(article.getAttribute('aria-busy')).toBe('true');
     expect(element(fixture).querySelector('[data-slot="caret"]')).not.toBeNull();
     expect(element(fixture).querySelector('[data-slot="streaming"]')?.textContent?.trim()).toBe('Streaming…');
@@ -325,12 +327,14 @@ describe('DcfChatMessageComponent', () => {
     const fixture = mount({ pending: true, streaming: false });
     const article = articleOf(fixture);
 
-    expect(article.classList.contains(chatMessageTheme.state.pending.split(' ')[0])).toBe(true);
+    expect(article.getAttribute('data-pending')).toBe('true');
+    expect(article.getAttribute('data-streaming')).toBeNull();
     expect(article.getAttribute('aria-busy')).toBe('true');
     expect(element(fixture).querySelector('[data-slot="caret"]')).toBeNull();
 
     fixture.componentRef.setInput('pending', false);
     fixture.detectChanges();
+    expect(article.getAttribute('data-pending')).toBeNull();
     expect(article.getAttribute('aria-busy')).toBeNull();
   });
 
@@ -432,24 +436,27 @@ describe('DcfChatMessageComponent', () => {
     expectSlotRendered(user, chatMessageTheme.bodyState.user, 'bodyState.user');
     expectSlotRendered(user, chatMessageTheme.metaUser, 'metaUser');
     expectSlotRendered(user, chatMessageTheme.listsUser, 'listsUser');
+    expect(user.querySelector('.dcf-chat-message')?.classList.contains(chatMessageTheme.state.user)).toBe(true);
+    expect(chatMessageTheme.state.assistant).toBe('');
 
-    expectSlotRendered(element(mount()), chatMessageTheme.state.assistant, 'state.assistant');
+    const assistant = element(mount());
+    expect(assistant.querySelector('.dcf-chat-message')?.getAttribute('data-role')).toBe('assistant');
 
     const system = element(mount({ role: 'system' }));
-    expectSlotRendered(system, chatMessageTheme.state.system, 'state.system');
+    expect(system.querySelector('.dcf-chat-message')?.getAttribute('data-role')).toBe('system');
     expectSlotRendered(system, chatMessageTheme.bodyState.system, 'bodyState.system');
 
     const error = element(mount({ role: 'error' }));
-    expectSlotRendered(error, chatMessageTheme.state.error, 'state.error');
+    expect(error.querySelector('.dcf-chat-message')?.getAttribute('data-role')).toBe('error');
     expectSlotRendered(error, chatMessageTheme.bodyState.error, 'bodyState.error');
 
     const pending = element(mount({ pending: true }));
-    expectSlotRendered(pending, chatMessageTheme.state.pending, 'state.pending');
+    expect(pending.querySelector('.dcf-chat-message')?.getAttribute('data-pending')).toBe('true');
     expectSlotRendered(pending, chatMessageTheme.bodyState.pending, 'bodyState.pending');
     expectSlotRendered(pending, chatMessageTheme.rolePending, 'rolePending');
 
     const active = element(mount({ streaming: true }));
-    expectSlotRendered(active, chatMessageTheme.state.active, 'state.active');
+    expect(active.querySelector('.dcf-chat-message')?.getAttribute('data-streaming')).toBe('true');
   });
 
   it('renders every toolState key through the DOM', () => {
@@ -483,7 +490,7 @@ describe('DcfChatMessageComponent', () => {
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     const host = element(mount({ parts: PARTS }));
-    const button = host.querySelector('.dcf-chat-code-block__copy') as HTMLButtonElement;
+    const button = host.querySelector('[data-slot="copy"]') as HTMLButtonElement;
     expect(button.className).toContain('min-h-11');
     expect(button.className).toContain('min-w-[24px]');
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');

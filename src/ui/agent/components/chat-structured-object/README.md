@@ -55,9 +55,12 @@ Exports beside the component: `flattenAgentChatStructuredObject` and
 - Presentation lives only in `theme.ts` (palette utilities with `dark:` pairs); the stylesheet
   carries the `:host` box rule only. The root keeps the non-BEM `dcf-chat-structured-object` hook
   and structure is exposed through `data-slot` attributes (`root`, `header`, `title`,
-  `state-label`, `empty*`, `raw`, `rows`, `row`, `key`, `value`, `waiting`, `history*`); the rows
-  list sets `data-state="ghost"` while streaming, and the row depth indent is the one runtime
-  geometry value bound with `ngStyle` (no `[style.*]` binding).
+  `state-label`, `empty*`, `raw`, `rows`, `row`, `key`, `value`, `waiting`, `history*`); the
+  state badge sets `data-state="ghost"` or `data-state="committed"`, the rows list sets
+  `data-state="ghost"` while streaming, and the row depth indent is the one runtime
+  geometry value bound with `ngStyle` (no `[style.*]` binding). `theme.state.ghost` and
+  `theme.state.committed` are empty: the ghost root state is exposed through `aria-busy` and the
+  badge is already `inline-flex`.
 
 ## Gotchas
 

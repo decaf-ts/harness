@@ -23,10 +23,12 @@ Projected content may use `[chatReasoningContent]` and appears inside the expand
   and a unique controls id. Decorative glyphs use `ngx-decaf-icon`.
 - The expanded content is a labelled region. Streaming text and default title use catalog keys.
 - Tailwind slots live in `theme.ts`; `NgxMediaService` applies the active palette. The root
-  carries the non-BEM `dcf-chat-reasoning` hook and `data-open="true"` while expanded; the
-  trigger host exposes `data-action="toggle"` and the template exposes `data-slot="title"`,
-  `data-slot="meta"`, `data-slot="streaming"`, `data-slot="content"` and `data-slot="text"`.
-  Layout comes from `theme.layout` (`inline-block`/`block`), not modifier classes.
+  carries the non-BEM `dcf-chat-reasoning` hook, `data-open="true"` while expanded and
+  `data-layout="inline"` / `data-layout="standalone"`; the trigger host exposes
+  `data-action="toggle"` and the template exposes `data-slot="title"`, `data-slot="meta"`,
+  `data-slot="streaming"`, `data-slot="content"` and `data-slot="text"`. Layout comes from
+  `theme.layout` (`inline-block align-middle` for inline; standalone relies on the root `block`
+  and carries no extra utility), not modifier classes.
 
 ## Do not regress
 
