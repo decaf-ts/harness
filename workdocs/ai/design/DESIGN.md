@@ -294,6 +294,7 @@ Elevation is token-driven and restrained:
 - `--dcf-harness-shadow-theme-sm` / `--dcf-harness-alias-elevation-raised`: `0 1px 0` (`3%`) plus `0 12px 30px` (`10%`) in light; dark uses `40%` and `50%` of the dark base.
 - `--dcf-harness-shadow-xl` / `--dcf-harness-shadow-2xl` / `--dcf-harness-alias-elevation-overlay`: `0 1px 0` plus `0 20px 50px` (`14%` light, `55%` dark).
 - `--dcf-harness-shadow-lg`: `0 16px 48px` (`16%`) light; dark `0 8px 40px` (`55%`).
+- `--dcf-harness-shadow-chat-composer`: chat composer card (light): `0 0 0 1px` foreground 8%, `0 1px 2px` foreground 4%, `0 8px 24px -10px` foreground 10%; dark `none`.
 - Popovers, command palette, dialogs and import modal use `0 4px 12px -4px` at `5%` light / `14%` black dark.
 - Overlays use a scrim colour-mix plus optional `--dcf-harness-blur-overlay-glass: 28px` and `--dcf-harness-blur-overlay: 1px`.
 
