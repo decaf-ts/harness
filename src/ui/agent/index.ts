@@ -59,6 +59,10 @@ export * from './components/chat-attachment-input/chat-attachment-input.componen
 export * from './components/chat-attachment-input/theme';
 export * from './components/chat-attachment-preview/chat-attachment-preview.component';
 export * from './components/chat-attachment-preview/theme';
+export * from './components/chat-context-meter/chat-context-meter.component';
+export * from './components/chat-context-meter/theme';
+export * from './components/chat-mic-button/chat-mic-button.component';
+export * from './components/chat-mic-button/theme';
 export * from './components/chat-attachment-part/chat-attachment-part.component';
 export * from './components/chat-attachment-part/theme';
 export * from './components/chat-suggested-actions/chat-suggested-actions.component';

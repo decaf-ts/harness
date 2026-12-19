@@ -1,0 +1,47 @@
+@if (window() > 0) {
+  <div [class]="resolvedTheme().root" [attr.data-uid]="uid()">
+    <div
+      [class]="resolvedTheme().box + ' ' + severityClass()"
+      role="progressbar"
+      tabindex="0"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="percent()"
+      [attr.aria-valuetext]="'harness.workspace.composer.contextTokens' | translate: textParams()"
+      [attr.aria-label]="'harness.workspace.composer.contextWindow' | translate"
+      data-testid="chat-context-meter"
+    >
+      <svg [class]="resolvedTheme().ring" viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-opacity="0.22"
+        />
+        <circle
+          [class]="resolvedTheme().arc"
+          cx="12"
+          cy="12"
+          r="9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          pathLength="100"
+          [attr.stroke-dasharray]="dash() + ' 100'"
+        />
+      </svg>
+    </div>
+    <div [class]="resolvedTheme().tooltip" role="tooltip">
+      <p [class]="resolvedTheme().tooltipTitle">
+        {{ 'harness.workspace.composer.contextWindow' | translate }}
+      </p>
+      <p [class]="resolvedTheme().tooltipValue">
+        {{ 'harness.workspace.composer.contextTokens' | translate: textParams() }}
+      </p>
+    </div>
+  </div>
+}

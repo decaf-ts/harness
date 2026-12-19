@@ -1,4 +1,4 @@
-import type { IChatComposerTheme } from '@harness/agent';
+import type { IChatAttachmentInputTheme, IChatComposerTheme } from '@harness/agent';
 
 /**
  * @module harness-ui/workspaces/harness-workspace-chat/theme
@@ -54,4 +54,13 @@ export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
   },
   sendGlyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/arrow-up.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
+};
+
+/** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */
+export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputTheme> = {
+  root: 'dcf-chat-attachment-input relative inline-flex items-center',
+  trigger:
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
+  glyph:
+    'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/plus.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
 };

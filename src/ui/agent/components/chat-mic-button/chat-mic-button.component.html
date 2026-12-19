@@ -1,0 +1,16 @@
+<span [class]="resolvedTheme().root" [attr.data-uid]="uid()">
+  <button
+    type="button"
+    [class]="buttonClass()"
+    [attr.aria-label]="'harness.workspace.composer.micDisabled' | translate"
+    [attr.aria-disabled]="disabled() ? 'true' : null"
+    [attr.aria-pressed]="recording() ? 'true' : 'false'"
+    data-testid="chat-mic-button"
+    (click)="handleClick($event)"
+  >
+    <span [class]="resolvedTheme().glyph" aria-hidden="true"></span>
+  </button>
+  <span [class]="resolvedTheme().tooltip" role="tooltip">
+    {{ 'harness.workspace.composer.micDisabled' | translate }}
+  </span>
+</span>

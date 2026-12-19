@@ -12,7 +12,7 @@
     [aria-label]="
       ariaLabel() || ('component.agent.attachment_input.add' | translate)
     "
-    [attr.title]="'component.agent.attachment_input.add' | translate"
+    [attr.title]="tooltip() | translate"
     (clickEvent)="openPicker($event)"
   >
     @if (resolvedTheme().glyph) {

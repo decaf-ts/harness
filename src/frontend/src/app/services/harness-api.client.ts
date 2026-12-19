@@ -1199,6 +1199,18 @@ export class HarnessApiClient {
     );
   }
 
+  /** Replace a session's stored settings object through `POST /sessions/:id/settings`. */
+  async setSessionSettings(
+    sessionId: string,
+    settings: Record<string, unknown>,
+  ): Promise<void> {
+    await this.request<unknown>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/settings`,
+      { settings },
+    );
+  }
+
   /** Read one restart-safe page of durable session history. */
   async historyPage(
     sessionId: string,

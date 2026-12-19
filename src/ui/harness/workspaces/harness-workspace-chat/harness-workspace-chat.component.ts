@@ -27,11 +27,13 @@ import {
   DcfChatAttachmentInputComponent,
   DcfChatAttachmentPreviewComponent,
   DcfChatComposerComponent,
+  DcfChatContextMeterComponent,
   DcfChatConversationComponent,
   DcfChatMessageComponent,
   DcfChatModelSelectorComponent,
   DcfChatThinkingMessageComponent,
 } from "@harness/agent";
+import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import type { AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
 import {
   MAX_CANDIDATES,
@@ -46,7 +48,11 @@ import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WorkspaceService } from "../workspace.service";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
-import { harnessWorkspaceChatTheme, harnessWorkspaceComposerTheme } from "./theme";
+import {
+  harnessWorkspaceAttachmentInputTheme,
+  harnessWorkspaceChatTheme,
+  harnessWorkspaceComposerTheme,
+} from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
 @Dynamic()
@@ -60,7 +66,9 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatComposerComponent,
     DcfChatAttachmentInputComponent,
     DcfChatAttachmentPreviewComponent,
+    DcfChatContextMeterComponent,
     DcfChatModelSelectorComponent,
+    DcfTranslatePipe,
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
   ],
@@ -72,6 +80,12 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
   /** Composer theme override carrying the harness card look. */
   protected readonly composerTheme = harnessWorkspaceComposerTheme;
+  /** Attachment-input theme override for the 28 px ghost-circle attach button. */
+  protected readonly attachmentInputTheme = harnessWorkspaceAttachmentInputTheme;
+  /** Context reading of the open session, or `null` when no session is open. */
+  protected readonly contextReading = computed(() =>
+    this.page.activeSessionId() ? this.page.contextReading() : null
+  );
 
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);

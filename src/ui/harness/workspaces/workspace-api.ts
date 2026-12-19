@@ -126,6 +126,8 @@ export interface HarnessWorkspaceApi {
   aiProviders(): Promise<LlmProviderDescriptor[]>;
   /** Read a session's durable event history. */
   history(sessionId: string): Promise<HarnessSessionEvent[]>;
+  /** Replace the session's stored settings object through `POST /sessions/:id/settings`. */
+  setSessionSettings(sessionId: string, settings: Record<string, unknown>): Promise<void>;
   /** Whether a plugin id is enabled. */
   isPluginEnabled(id: string): Promise<boolean>;
   /** Read the resolved files plugin settings. */

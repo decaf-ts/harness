@@ -70,7 +70,18 @@
         />
       }
       <div chatComposerStart [class]="theme.selectors">
-        <ngx-decaf-chat-attachment-input [disabled]="running()" (filesSelected)="handleFilesSelected($event)" />
+        <ngx-decaf-chat-attachment-input
+          [theme]="attachmentInputTheme"
+          [iconSize]="14"
+          [showHint]="false"
+          [disabled]="running()"
+          [ariaLabel]="'harness.workspace.composer.attach' | translate"
+          [tooltip]="'harness.workspace.composer.attach'"
+          (filesSelected)="handleFilesSelected($event)"
+        />
+        @if (contextReading(); as reading) {
+          <ngx-decaf-chat-context-meter [used]="reading.used" [window]="reading.window" />
+        }
         <ngx-decaf-chat-model-selector
           [compact]="true"
           [models]="models()"
@@ -80,6 +91,8 @@
           (modelChange)="handleModelChange($event)"
           (effortChange)="handleEffortChange($event)"
         />
+      </div>
+      <div chatComposerEnd [class]="theme.endSelectors">
         <ngx-decaf-harness-workspace-approval-selector />
       </div>
     </ngx-decaf-chat-composer>

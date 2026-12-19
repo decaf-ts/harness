@@ -15,11 +15,13 @@ import type { ActivatedRouteSnapshot } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
 import type {
   AgentChatModel,
+  AgentChatModelFavorite,
   AgentChatModelReasoning,
   AgentChatModelSelection,
   AgentChatStagedAttachment,
   DcfAgentChatComponent,
 } from '@harness/agent';
+import { projectSessionEvents } from '@decaf-ts/harness/shared';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
@@ -36,10 +38,55 @@ export interface WorkspaceTab {
 }
 
 /** Approval mode choices offered by the composer selector. */
-export type WorkspaceApprovalMode = 'ask' | 'edits' | 'full';
+export type WorkspaceApprovalMode = 'agent' | 'edits' | 'auto' | 'full';
 
 /** Approval modes in display order. */
-export const WORKSPACE_APPROVAL_MODES: readonly WorkspaceApprovalMode[] = ['ask', 'edits', 'full'];
+export const WORKSPACE_APPROVAL_MODES: readonly WorkspaceApprovalMode[] = ['agent', 'edits', 'auto', 'full'];
+
+/** Per-session auto-compact thresholds offered by the model panel. */
+export type WorkspaceAutoCompact = 'auto' | '200k' | '1m';
+
+/** `localStorage` key holding the persisted model favourites. */
+export const MODEL_FAVORITES_STORAGE_KEY = 'dcf-harness.chat.model-favorites';
+
+/** Normalizes a stored auto-compact value, defaulting to `auto`. */
+function normalizeAutoCompact(value: unknown): WorkspaceAutoCompact {
+  return value === '200k' || value === '1m' ? value : 'auto';
+}
+
+/** Reads the stored model favourites; invalid payloads start empty. */
+function loadFavorites(): AgentChatModelFavorite[] {
+  const store = (globalThis as { localStorage?: Storage }).localStorage;
+  if (!store) return [];
+  try {
+    const raw = store.getItem(MODEL_FAVORITES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (entry): entry is AgentChatModelFavorite =>
+          !!entry &&
+          typeof entry === 'object' &&
+          typeof (entry as AgentChatModelFavorite).provider === 'string' &&
+          typeof (entry as AgentChatModelFavorite).model === 'string'
+      )
+      .map((entry) => ({ provider: entry.provider, model: entry.model }));
+  } catch {
+    return [];
+  }
+}
+
+/** Persists the model favourites, ignoring storage failures. */
+function saveFavorites(favorites: AgentChatModelFavorite[]): void {
+  const store = (globalThis as { localStorage?: Storage }).localStorage;
+  if (!store) return;
+  try {
+    store.setItem(MODEL_FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+  } catch {
+    // Storage may be unavailable (private mode, quota); favourites remain in memory.
+  }
+}
 
 /** Internal shape of the @ai-sdk chat owned by {@link AgentChatService}. */
 type SdkChat = DcfAgentChatComponent['service']['chat'];
@@ -82,6 +129,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
   const models: AgentChatModel[] = [];
   for (const provider of providers) {
     const group = provider.label ?? provider.id;
+    const fastModels = provider.fastModels ?? [];
     for (const model of provider.models ?? []) {
       const key = `${group}:${model}`;
       if (!model || seen.has(key)) continue;
@@ -91,6 +139,10 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
         id: model,
         name: model,
         provider: group,
+        providerId: provider.id,
+        ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
+        supportsFast: fastModels.includes(model),
+        ...(provider.defaultModel === model ? { isDefault: true } : {}),
         ...(provider.description ? { description: provider.description } : {}),
         ...(reasoning ? { reasoning } : {}),
       });
@@ -177,6 +229,14 @@ export class WorkspaceService {
   readonly selectedEffort = signal<string | null>(null);
   /** Selected approval mode. */
   readonly approvalMode = signal<WorkspaceApprovalMode>('edits');
+  /** Whether Fast mode is on; valid only while the selected model supports it. */
+  readonly fastMode = signal(false);
+  /** Per-session auto-compact setting mirrored to the session's stored settings. */
+  readonly autoCompact = signal<WorkspaceAutoCompact>('auto');
+  /** Model favourites persisted in `localStorage`. */
+  readonly favorites = signal<AgentChatModelFavorite[]>(loadFavorites());
+  /** Context-window reading folded from the active session's event history. */
+  readonly contextReading = signal<{ used: number; window: number } | null>(null);
 
   // FUTURE SPLIT -> inspector/right panel selectors: derived active workspace/session rows
   /** Active workspace descriptor, or `null`. */
@@ -203,6 +263,7 @@ export class WorkspaceService {
       ...(model.provider ? { provider: model.provider } : {}),
       model: model.id,
       ...(effort ? { reasoningEffort: effort } : {}),
+      ...(this.fastMode() && model.supportsFast === true ? { fastMode: true } : {}),
     };
   });
 
@@ -228,9 +289,14 @@ export class WorkspaceService {
       untracked(() => {
         if (this.wasRunning && !running) {
           void this.loadSessions().then(() => this.syncTabTitles());
+          void this.refreshContextReading();
         }
         this.wasRunning = running;
       });
+    });
+    effect(() => {
+      const settings = this.activeSession()?.settings;
+      untracked(() => this.autoCompact.set(normalizeAutoCompact(settings?.['autoCompact'])));
     });
   }
 
@@ -251,6 +317,51 @@ export class WorkspaceService {
   selectModel(model: AgentChatModel): void {
     this.selectedModel.set(model);
     this.selectedEffort.set(model.reasoning?.defaultEffort ?? null);
+    this.fastMode.set(model.supportsFast === true && this.fastMode());
+  }
+
+  /** Sets Fast mode; ignored unless the selected model supports it. */
+  selectFastMode(enabled: boolean): void {
+    this.fastMode.set(enabled && this.selectedModel()?.supportsFast === true);
+  }
+
+  /**
+   * Persists the session's auto-compact setting, merging it over the stored settings object
+   * (the route replaces the whole object). Reverts and surfaces the chat error on failure.
+   */
+  async selectAutoCompact(value: WorkspaceAutoCompact): Promise<void> {
+    const sessionId = this.activeSessionId();
+    if (!sessionId) return;
+    const previous = this.autoCompact();
+    if (previous === value) return;
+    this.autoCompact.set(value);
+    const current = { ...(this.activeSession()?.settings ?? {}) };
+    const next = { ...current, autoCompact: value };
+    try {
+      await this.api.setSessionSettings(sessionId, next);
+      this.sessions.update((list) =>
+        list.map((session) =>
+          session.sessionId === sessionId ? { ...session, settings: next } : session
+        )
+      );
+    } catch {
+      if (this.activeSessionId() === sessionId) this.autoCompact.set(previous);
+      this.chat.error.set(this.translate.instant('harness.workspace.composer.autoCompactFailed'));
+    }
+  }
+
+  /** Adds or removes a model favourite and persists the list to `localStorage`. */
+  toggleFavorite(entry: AgentChatModelFavorite): void {
+    this.favorites.update((current) => {
+      const exists = current.some(
+        (item) => item.provider === entry.provider && item.model === entry.model
+      );
+      const next = exists
+        ? current.filter((item) => !(item.provider === entry.provider && item.model === entry.model))
+        : [...current, entry];
+      saveFavorites(next);
+      return next;
+    });
   }
 
   /** Sets the selected reasoning effort, or `null` for the provider default. */
@@ -275,6 +386,7 @@ export class WorkspaceService {
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
+    this.contextReading.set(null);
     await this.navigateToRoute(workspaceId, null);
   }
 
@@ -286,6 +398,7 @@ export class WorkspaceService {
     this.activeSessionId.set(sessionId);
     this.addTab({ sessionId, title: '' });
     this.chat.reset();
+    this.contextReading.set(null);
     this.chat.configure({ sessionId });
     await this.navigateToRoute(workspaceId, null);
   }
@@ -405,6 +518,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(workspaceId);
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.contextReading.set(null);
     }
     if (sessionId) {
       if (sessionId !== this.activeSessionId()) {
@@ -413,6 +527,7 @@ export class WorkspaceService {
     } else if (this.activeSessionId()) {
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.contextReading.set(null);
     }
   }
 
@@ -472,11 +587,42 @@ export class WorkspaceService {
     return service.chat ?? null;
   }
 
+  private async refreshContextReading(): Promise<void> {
+    const sessionId = this.activeSessionId();
+    if (!sessionId) {
+      this.contextReading.set(null);
+      return;
+    }
+    try {
+      const events = await this.api.history(sessionId);
+      if (this.activeSessionId() !== sessionId) return;
+      this.applyContextReading(sessionId, Array.isArray(events) ? events : []);
+    } catch {
+      // Keep the last known reading when the refresh fails.
+    }
+  }
+
+  private applyContextReading(sessionId: string, events: unknown[]): void {
+    try {
+      const { pressure } = projectSessionEvents(events as never, { sessionId });
+      const contextWindow = typeof pressure.contextWindow === 'number' ? pressure.contextWindow : 0;
+      if (contextWindow <= 0) {
+        this.contextReading.set(null);
+        return;
+      }
+      const used = typeof pressure.pressureTokens === 'number' ? pressure.pressureTokens : 0;
+      this.contextReading.set({ used, window: contextWindow });
+    } catch {
+      this.contextReading.set(null);
+    }
+  }
+
   private async loadTranscript(sessionId: string): Promise<void> {
     const seq = ++this.transcriptSeq;
     try {
       const events = await this.api.history(sessionId);
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
+      this.applyContextReading(sessionId, Array.isArray(events) ? events : []);
       const { messages } = sessionTranscript(Array.isArray(events) ? events : []);
       const sdk = this.sdkChat();
       if (sdk && !this.chat.running()) sdk.messages = messages;

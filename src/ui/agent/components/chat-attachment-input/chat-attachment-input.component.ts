@@ -57,6 +57,8 @@ export class DcfChatAttachmentInputComponent implements IDecafComponent {
   readonly enableDarkMode = input<boolean>(true);
   readonly className = input<string>('');
   readonly ariaLabel = input<string | undefined>(undefined);
+  /** Translation key of the trigger tooltip/title. */
+  readonly tooltip = input<string>('component.agent.attachment_input.add');
   readonly accept = input<string[]>([...DEFAULT_ACCEPT]);
   readonly multiple = input<boolean>(true);
   readonly disabled = input<boolean>(false);
