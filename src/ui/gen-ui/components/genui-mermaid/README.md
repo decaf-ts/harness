@@ -8,8 +8,8 @@ touching the component internals.
 The `mermaid` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
 A `mermaid` node carries a Mermaid source string (`code`); the component validates the diagram
 kind, loads the Mermaid engine lazily, renders the source at `securityLevel: "strict"` and
-publishes the engine's SVG as trusted HTML, or a localized message. The component takes its class
-hooks from `genuiMermaidTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()`
+publishes the engine's SVG as trusted HTML, or a localized message. The component takes its
+Tailwind class slots from `genuiMermaidTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()`
 and follows the media service's dark palette; its stylesheet keeps only the host geometry, the
 injected-SVG sizing exception and the `_genui-palette.scss` dark mixin. No template or style is inline.
 
