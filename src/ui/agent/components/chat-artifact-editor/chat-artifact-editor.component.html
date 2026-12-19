@@ -21,6 +21,7 @@
       <figure [class]="theme.imageFrame">
         <ngx-decaf-image
           data-slot="image"
+          [theme]="{ imageFluid: '', imageBase: '' }"
           [className]="theme.image"
           [src]="url"
           [alt]="imageAlt() || ('component.agent.artifact_editor.image_alt' | translate)"

@@ -39,7 +39,12 @@
   <div [class]="theme.body">
     @if (hasMedia()) {
       @if (imageUrl(); as url) {
-        <ngx-decaf-image [className]="theme.image" [src]="url" [alt]="resolvedImageAlt() | translate" />
+        <ngx-decaf-image
+          [theme]="{ imageFluid: '', imageBase: '' }"
+          [className]="theme.image"
+          [src]="url"
+          [alt]="resolvedImageAlt() | translate"
+        />
       } @else {
         <ngx-decaf-empty-state [title]="'component.agent.artifact.image_unavailable'" icon="photo" [className]="theme.empty" />
       }

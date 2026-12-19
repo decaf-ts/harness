@@ -175,6 +175,23 @@ describe("batch B8 standards and native elements", () => {
     }
   });
 
+  it("clears the library image default width and radius on every B8 ngx-decaf-image", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith(".html"))) {
+      for (const tag of read(file).match(/<ngx-decaf-image\b[^>]*>/g) ?? []) {
+        expect({ file, tag, clearsFluid: /imageFluid\s*:\s*['"]{2}/.test(tag) }).toEqual({
+          file,
+          tag,
+          clearsFluid: true,
+        });
+        expect({ file, tag, clearsBase: /imageBase\s*:\s*['"]{2}/.test(tag) }).toEqual({
+          file,
+          tag,
+          clearsBase: true,
+        });
+      }
+    }
+  });
+
   it("keeps tests and component specs free of the removed B8 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b8-standards.test.ts";
     const files = [

@@ -244,6 +244,9 @@ describe('DcfChatArtifactComponent', () => {
     expect(image).not.toBeNull();
     expect(image.getAttribute('alt')).toBe('Generated chart');
     expect(image.getAttribute('src')).toContain('data:image/png');
+    expect(chatArtifactTheme.image.split(/\s+/).every((token) => image.classList.contains(token))).toBe(true);
+    expect(image.classList.contains('w-full')).toBe(false);
+    expect(image.classList.contains('rounded-xl')).toBe(false);
   });
   it.each([
     ['https', 'https://example.test/chart.png'],

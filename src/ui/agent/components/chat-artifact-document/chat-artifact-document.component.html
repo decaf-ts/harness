@@ -45,7 +45,13 @@
           </header>
           @if (document.kind === 'image' && (document.url || document.content)) {
             @if (imageUrl(); as url) {
-              <ngx-decaf-image data-slot="image" [className]="theme.image" [src]="url" [alt]="document.title" />
+              <ngx-decaf-image
+                data-slot="image"
+                [theme]="{ imageFluid: '', imageBase: '' }"
+                [className]="theme.image"
+                [src]="url"
+                [alt]="document.title"
+              />
             } @else {
               <ngx-decaf-empty-state [title]="'component.agent.artifact_document.empty'" icon="file" [className]="theme.empty" />
             }

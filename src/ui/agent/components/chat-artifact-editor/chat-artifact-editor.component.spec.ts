@@ -206,6 +206,9 @@ describe('DcfChatArtifactEditorComponent', () => {
     expect(image).not.toBeNull();
     expect(image.getAttribute('alt')).toBe('Generated chart');
     expect(image.getAttribute('src')).toContain('data:image/png');
+    expect(chatArtifactEditorTheme.image.split(/\s+/).every((token) => image.classList.contains(token))).toBe(true);
+    expect(image.classList.contains('w-full')).toBe(false);
+    expect(image.classList.contains('rounded-xl')).toBe(false);
     expect(fixture.debugElement.query(By.directive(DcfCodeEditorComponent))).toBeNull();
   });
   it('accepts an image data URL from the content input', async () => {
