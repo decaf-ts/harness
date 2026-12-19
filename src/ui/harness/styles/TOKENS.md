@@ -520,6 +520,7 @@ Tokens added by the harness that have no user-suggestion counterpart (not counte
 | harness token                       | light     | dark      | role                                                                                                                                                                                 |
 | ----------------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--dcf-harness-color-text-danger`   | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action (the Bypass permissions mode). `--dcf-harness-color-danger` dark `#fb4934` is below 4.5:1 on the elevated panel, so text uses this role. |
+| `--dcf-harness-shadow-chat-composer` | `0 0 0 1px color-mix(in oklch, var(--dcf-harness-fg) 8%, transparent), 0 1px 2px color-mix(in oklch, var(--dcf-harness-fg) 4%, transparent), 0 8px 24px -10px color-mix(in oklch, var(--dcf-harness-fg) 10%, transparent)` | `none` | Chat composer card elevation. |
 
 ## Other palettes
 

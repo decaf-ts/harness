@@ -4,7 +4,8 @@
  * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state. The backend
  * has no approval-mode field yet, so the choice stays in page state and is reported as a gap.
  * Four modes in display order (`agent`, `edits`, `auto`, `full`) with icon, title, description
- * and a check on the active row; Bypass permissions (`full`) renders in the warning red.
+ * and a check on the active row; Bypass permissions (`full`) renders in the danger text color
+ * (`--dcf-harness-color-text-danger`).
  * @class HarnessWorkspaceApprovalSelectorComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  */
