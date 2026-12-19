@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfInputFieldComponent,
   DcfTranslatePipe,
@@ -28,6 +29,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatModel, AgentChatModelEffort } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatModelSelectorTheme } from './theme';
 import type { IChatModelSelectorTheme } from './theme';
@@ -37,7 +39,15 @@ import type { IChatModelSelectorTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-model-selector',
   standalone: true,
-  imports: [CommonModule, DcfEmptyStateComponent, DcfInputFieldComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfEmptyStateComponent,
+    DcfInputFieldComponent,
+    DcfTranslatePipe,
+    DcfChatIconComponent,
+    HarnessInnerAriaDirective,
+  ],
   templateUrl: './chat-model-selector.component.html',
   styleUrl: './chat-model-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,7 +86,7 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   /** Emits every open/closed transition. */
   readonly openChange = output<boolean>();
 
-  protected readonly theme: IChatModelSelectorTheme = chatModelSelectorTheme;
+  readonly theme: IChatModelSelectorTheme = chatModelSelectorTheme;
   readonly elementClass = computed(() => `${chatModelSelectorTheme.root} ${this.className()}`.trim());
   readonly isOpen = signal(false);
   readonly pane = signal<'root' | 'model' | 'effort'>('root');
@@ -258,6 +268,10 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   }
 
   private triggerElement(): HTMLButtonElement | null {
-    return this.elementRef.nativeElement.querySelector<HTMLButtonElement>('[data-action="trigger"]');
+    const root = this.elementRef.nativeElement;
+    return (
+      root.querySelector<HTMLButtonElement>('[data-action="trigger"] button') ??
+      root.querySelector<HTMLButtonElement>('[data-action="trigger"]')
+    );
   }
 }

@@ -82,10 +82,10 @@ test.describe("SAA-3803 settings UI live", () => {
 
     const selection = page.locator('[data-testid="model-selection"]');
     await expect(selection).toBeVisible();
-    const trigger = selection.locator(".chat-model-selector__trigger");
+    const trigger = selection.locator("ngx-decaf-chat-model-selector ngx-decaf-button[data-action='trigger'] button");
     await trigger.click();
     await page.waitForTimeout(1_500);
-    const options = page.locator(".chat-model-selector__option[data-model-id]");
+    const options = page.locator("button[data-model-id]");
     const count = await options.count();
     if (count > 0) {
       const modelId = await options.first().getAttribute("data-model-id");

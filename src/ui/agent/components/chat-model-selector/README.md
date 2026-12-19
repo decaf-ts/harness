@@ -32,7 +32,7 @@ import { DcfChatModelSelectorComponent } from '@decaf-ts/for-angular/agent';
 
 Models may include `reasoning: { efforts: [{ id, name }], defaultEffort? }`. When no default effort exists, the effort pane offers Provider default first. Search matches model name, id, and description, and hides groups without matches.
 
-The panel opens upward. Rows use `role="menuitem"`; model groups use `role="group"`. Arrow keys move focus, Escape returns to the prior pane and then closes with focus on the trigger, and Tab or an outside click closes the menu. The model search field receives focus when its pane opens. Home, End, and Space remain available for search editing.
+The trigger, back controls and every row are library `ngx-decaf-button` components; the row roles (`menuitem`), selected `aria-current` and `data-model-id` are applied to the inner native button through `HarnessInnerAriaDirective`. The panel opens upward. Rows use `role="menuitem"`; model groups use `role="group"`. Arrow keys move focus, Escape returns to the prior pane and then closes with focus on the trigger, and Tab or an outside click closes the menu. The model search field receives focus when its pane opens. Home, End, and Space remain available for search editing.
 
 ## Translation keys
 
@@ -40,4 +40,4 @@ The English and Portuguese catalogs define `component.agent.model_selector.label
 
 ## Theme
 
-`chatModelSelectorTheme` in `theme.ts` owns all visual classes. The SCSS file contains only host positioning rules.
+`chatModelSelectorTheme` in `theme.ts` owns all visual classes. Row internals use `data-slot` hooks (`group-title`, `row-check`, `option-label`, `pane-title`, `back-icon`) instead of CSS class selectors. The SCSS file contains only host positioning rules.

@@ -531,7 +531,7 @@ describe('DcfAgentChatComponent', () => {
     headerAction(element(), 'Knowledge base').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
 
-    const checkboxes = element().querySelectorAll('.chat-knowledge-base__entry input[type=checkbox]');
+    const checkboxes = element().querySelectorAll('[data-testid="chat-knowledge-base-entry"] input[type=checkbox]');
     expect(checkboxes).toHaveLength(2);
     (checkboxes[0] as HTMLInputElement).click();
     (checkboxes[1] as HTMLInputElement).click();
@@ -1028,7 +1028,7 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(header().knowledgeOpen()).toBe(true);
-    const checkbox = element().querySelector('.chat-knowledge-base__entry input[type=checkbox]') as HTMLInputElement;
+    const checkbox = element().querySelector('[data-testid="chat-knowledge-base-entry"] input[type=checkbox]') as HTMLInputElement;
     expect(checkbox).not.toBeNull();
     checkbox.click();
     await fixture.detectChanges();

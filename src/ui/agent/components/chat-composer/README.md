@@ -21,7 +21,7 @@ import { DcfChatComposerComponent } from "@decaf-ts/for-angular/agent";
 />
 ```
 
-The input is rendered by the library `DcfTextAreaComponent`; send and stop actions use `DcfButtonComponent`. The textarea is labelled by a translated label, and both actions carry translated accessible names mirrored as `title` tooltips.
+The input is rendered by the library `DcfTextAreaComponent`; the label is a linked `DcfLabelComponent` (`ngx-decaf-label`), and send and stop actions use `DcfButtonComponent`. The textarea is labelled by a translated label, and both actions carry translated accessible names mirrored as `title` tooltips. The composer root exposes `data-testid="chat-composer"` and `data-running`, the text area host `data-testid="chat-composer-input"`, and the status hint `data-testid="chat-composer-hint"`.
 
 The composer owns the rounded card and bottom action row. Project an attachment control into `[chatComposerStart]` and model or visibility controls into `[chatComposerEnd]`. Unmatched projected content remains after the row for compatibility. Send and stop render as icon-only buttons with translated screen-reader names.
 

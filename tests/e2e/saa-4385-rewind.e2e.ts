@@ -169,7 +169,7 @@ async function openChat(
   });
   expect(response, "navigation response").not.toBeNull();
   expect(response?.ok(), `document ${response?.status()}`).toBe(true);
-  await page.waitForSelector(".chat-composer__input:visible", {
+  await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", {
     timeout: 30_000,
   });
 }
@@ -351,7 +351,7 @@ test.describe("SAA-4385 rewind message-action", () => {
       new RegExp(`/chat/${childSessionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
     );
     await expect(
-      page.locator(".chat-composer__input:visible"),
+      page.locator("[data-testid='chat-composer-input'] textarea:visible"),
     ).toBeVisible();
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, "idle-c-child-session.png"),
@@ -402,11 +402,11 @@ test.describe("SAA-4385 rewind message-action", () => {
       await new Promise((resolve) => setTimeout(resolve, 120_000));
     });
 
-    const input = page.locator(".chat-composer__input:visible").first();
+    const input = page.locator("[data-testid='chat-composer-input'] textarea:visible").first();
     await input.fill("Third message while running.");
     await input.press("Enter");
     await expect(
-      page.locator(".chat-composer__action--stop:visible"),
+      page.locator("[data-action='stop'] button:visible"),
     ).toBeVisible({ timeout: 15_000 });
 
     await openRetractMenu(page, 1);
@@ -476,7 +476,7 @@ test.describe("SAA-4385 rewind message-action", () => {
     await expect(row).toBeVisible({ timeout: 30_000 });
     // Give the plugin probe time to resolve, then assert no ghost action.
     await page.waitForTimeout(1_500);
-    await expect(row.locator(".chat-message-actions__overflow")).toHaveCount(0);
+    await expect(row.locator("[data-testid='chat-message-actions-overflow']")).toHaveCount(0);
     await expect(row.locator("button[data-action='more']")).toHaveCount(0);
     await expect(
       page.locator("[data-action='message-action-rewind']"),

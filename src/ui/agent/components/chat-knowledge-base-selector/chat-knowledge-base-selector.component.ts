@@ -38,6 +38,7 @@ import type {
   AgentChatKnowledgeSource,
   AgentChatKnowledgeUpload,
 } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatKnowledgeBaseSelectorTheme } from './theme';
 import type { IChatKnowledgeBaseSelectorTheme } from './theme';
@@ -59,6 +60,7 @@ let uploadSequence = 0;
     DcfFileInputComponent,
     DcfTranslatePipe,
     DcfChatIconComponent,
+    HarnessInnerAriaDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -68,7 +70,7 @@ export class DcfChatKnowledgeBaseSelectorComponent implements IDecafComponent, O
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  protected readonly theme: IChatKnowledgeBaseSelectorTheme = chatKnowledgeBaseSelectorTheme;
+  readonly theme: IChatKnowledgeBaseSelectorTheme = chatKnowledgeBaseSelectorTheme;
   readonly elementClass = computed(() => `${chatKnowledgeBaseSelectorTheme.root} ${this.className()}`.trim());
   /** Whether the selector panel is open. */
   readonly open = input<boolean>(true);
@@ -197,6 +199,11 @@ export class DcfChatKnowledgeBaseSelectorComponent implements IDecafComponent, O
   /** Closes the panel on Escape. */
   onEscape(): void {
     this.requestClose();
+  }
+
+  /** Stable id for an entry checkbox, derived from the component uid. */
+  entryCheckboxId(entryId: string): string {
+    return `${this.uid()}-entry-${entryId}`;
   }
 
   /** Whether the given entry is selected. */

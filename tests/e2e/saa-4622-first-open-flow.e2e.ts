@@ -429,7 +429,7 @@ async function openWorkspaceFile(
  * @returns {Promise<void>} resolves after the send button is clicked.
  */
 async function sendComposerMessage(page: Page, message: string): Promise<void> {
-  const input = page.locator(".at-file-composer .chat-composer__input").first();
+  const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first();
   await expect(input).toBeVisible({ timeout: 30_000 });
   await input.fill(message);
   await page.locator('[data-action="send"]:visible').first().click();
@@ -860,7 +860,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       "data-model",
       MODEL
     );
-    const input = page.locator(".at-file-composer .chat-composer__input").first();
+    const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first();
     await expect(input).toBeVisible({ timeout: 30_000 });
     await shot(page, "04-reopened-new-session-chat.png");
 
@@ -1253,7 +1253,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       })
       .toBe(`workspace:${workspaceId}`);
     await expect(
-      page.locator(".at-file-composer .chat-composer__input")
+      page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea")
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       page.locator('[data-testid="chat-composer-provider"]')
@@ -1288,7 +1288,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       .toBe("closed");
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(
-      page.locator(".at-file-composer .chat-composer__input").first()
+      page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first()
     ).toBeVisible({ timeout: 30_000 });
     await expect(sidebar).toHaveCount(0);
     await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
@@ -1378,7 +1378,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
     );
     expect(indexedPaths).not.toContain("package.json");
 
-    const input = page.locator(".at-file-composer .chat-composer__input").first();
+    const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first();
     await expect(input).toBeVisible();
     await input.click();
     await input.type("@");
@@ -1645,7 +1645,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
     const sidebar = page.locator("#harness-chat-sidebar");
     const sidebarToggle = page.locator(".harness-chat-page__sidebar-toggle");
     await expect(
-      page.locator(".at-file-composer .chat-composer__input").first()
+      page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first()
     ).toBeVisible({ timeout: 30_000 });
     await expect(sidebar).toHaveCount(0);
     await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
@@ -1666,7 +1666,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       .toBe("open");
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(
-      page.locator(".at-file-composer .chat-composer__input").first()
+      page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first()
     ).toBeVisible({ timeout: 30_000 });
     await expect(sidebar).toBeVisible();
     await expect(sidebarToggle).toHaveAttribute("aria-expanded", "true");

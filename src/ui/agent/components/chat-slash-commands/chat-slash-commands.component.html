@@ -17,42 +17,42 @@
     >
       @if (filtered().length > 0) {
         @for (command of filtered(); track command.name; let index = $index) {
-          <button
+          <ngx-decaf-button
             type="button"
-            [class]="
+            [unstyled]="true"
+            [className]="
               activeIndex() === index ? theme.optionActive : theme.option
             "
-            tabindex="-1"
-            role="option"
-            [attr.id]="optionId(index)"
-            [attr.aria-selected]="activeIndex() === index"
-            [attr.data-command-index]="index"
-            [attr.data-command]="command.name"
+            [tabIndex]="-1"
             [attr.data-testid]="'chat-slash-command-' + command.name"
+            [harnessInnerAria]="{
+              id: optionId(index),
+              role: 'option',
+              'aria-selected': activeIndex() === index ? 'true' : 'false',
+              'data-command-index': '' + index,
+              'data-command': command.name
+            }"
             (mousemove)="setActive(index)"
-            (click)="selectCommand(command)"
+            (clickEvent)="selectCommand(command)"
           >
-            <span [class]="theme.name">/{{ command.name }}</span>
+            <span [class]="theme.name" data-slot="name">/{{ command.name }}</span>
             @if (command.description) {
-              <span [class]="theme.description">{{ command.description }}</span>
+              <span [class]="theme.description" data-slot="description">{{ command.description }}</span>
             }
             @if (command.pluginId) {
               <span
                 [class]="theme.plugin"
+                data-slot="plugin"
                 [attr.data-plugin]="command.pluginId"
                 [attr.title]="command.pluginId"
               >
                 {{ command.pluginId }}
               </span>
             }
-          </button>
+          </ngx-decaf-button>
         }
       } @else {
-        <div
-          role="status"
-          [class]="theme.empty"
-          data-testid="chat-slash-empty"
-        >
+        <div role="status" aria-live="polite" [class]="theme.empty" data-testid="chat-slash-empty">
           <ngx-decaf-empty-state
             [title]="emptyLabelKey"
             [showIcon]="false"

@@ -27,21 +27,17 @@ import { DcfChatSlashCommandsComponent } from '@decaf-ts/for-angular/agent';
 ## Keyboard and accessibility
 
 The list keeps DOM focus and exposes the active option with `aria-activedescendant`. Arrow keys wrap,
-Home/End jump to boundaries, Enter selects, and Escape requests closure. Native buttons carry the
-upstream `role="option"`, `aria-selected`, id and `tabindex`; the empty-results message uses the
-library empty-state component. The command list does not render when `open` is false.
+Home/End jump to boundaries, Enter selects, and Escape requests closure. Each option is an unstyled
+library `ngx-decaf-button`; its inner native button carries the upstream `role="option"`,
+`aria-selected`, option id, `data-command-index`, `data-command` and `tabindex` through
+`HarnessInnerAriaDirective`, and the command identity lives on the option text. The empty-results
+message uses the library empty-state component. The command list does not render when `open` is
+false.
 
-A command carrying `pluginId` renders that id as an owner badge (`data-plugin` on the badge, the id
-also in `title`). Every option carries `data-testid="chat-slash-command-<name>"` and the list
-`data-testid="chat-slash-commands"`; the empty state carries `data-testid="chat-slash-empty"`.
-
-## Native-element exception
-
-Native option buttons preserve the upstream role and selected state on the actual button. The button
-component has no role input in
-`button.component.ts`,
-and the inner button template does not forward a role in
-`button.component.html`.
+A command carrying `pluginId` renders that id as an owner badge (`data-slot="plugin"`, `data-plugin`
+on the badge, the id also in `title`). Name and description spans carry `data-slot="name"` and
+`data-slot="description"`. Every option host carries `data-testid="chat-slash-command-<name>"` and
+the list `data-testid="chat-slash-commands"`; the empty state carries `data-testid="chat-slash-empty"`.
 The option theme slots keep focus outlines, target size, palette colors and forced-colors behavior.
 
 ## Translation keys

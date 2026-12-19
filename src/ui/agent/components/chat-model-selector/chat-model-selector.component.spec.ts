@@ -51,7 +51,7 @@ function element(fixture: ComponentFixture<DcfChatModelSelectorComponent>): HTML
 }
 
 function triggerOf(fixture: ComponentFixture<DcfChatModelSelectorComponent>): HTMLButtonElement {
-  return element(fixture).querySelector<HTMLButtonElement>('.chat-model-selector__trigger')!;
+  return element(fixture).querySelector<HTMLButtonElement>('ngx-decaf-button[data-action="trigger"] button')!;
 }
 
 function menuOf(fixture: ComponentFixture<DcfChatModelSelectorComponent>): HTMLElement {
@@ -207,25 +207,25 @@ describe('DcfChatModelSelectorComponent', () => {
         'Other',
       ]);
       expect(groups[0].querySelector('[role="menuitem"]')).not.toBeNull();
-      expect(groups[0].querySelector('.chat-model-selector__group-title')?.tagName).toBe('DIV');
+      expect(groups[0].querySelector('[data-slot="group-title"]')?.tagName).toBe('DIV');
       expect(modelRowsOf(fixture).map((row) => row.dataset['modelId'])).toEqual(MODELS.map((item) => item.id));
       expect(modelRowsOf(fixture)[1].getAttribute('aria-current')).toBe('true');
       const checks = modelRowsOf(fixture).map((row) =>
-        row.querySelector<HTMLElement>('.chat-model-selector__row-check')
+        row.querySelector<HTMLElement>('[data-slot="row-check"]')
       );
       const labels = modelRowsOf(fixture).map((row) =>
-        row.querySelector<HTMLElement>('.chat-model-selector__option-label')
+        row.querySelector<HTMLElement>('[data-slot="option-label"]')
       );
       expect(checks.every(Boolean)).toBe(true);
       expect(checks[1]?.querySelector('ngx-decaf-chat-icon[name="check"]')).not.toBeNull();
       expect(checks[0]?.children).toHaveLength(0);
       expect(labels.every((label) => label?.classList.contains('text-left'))).toBe(true);
       expect(labels.every((label) => !label?.classList.contains('text-right'))).toBe(true);
-      expect(groups[0].querySelector('.chat-model-selector__group-title')?.classList.contains('pl-9')).toBe(true);
-      expect(menuOf(fixture).querySelector('.chat-model-selector__pane-title')?.classList.contains('text-left')).toBe(
+      expect(groups[0].querySelector('[data-slot="group-title"]')?.classList.contains('pl-9')).toBe(true);
+      expect(menuOf(fixture).querySelector('[data-slot="pane-title"]')?.classList.contains('text-left')).toBe(
         true
       );
-      expect(menuOf(fixture).querySelector('.chat-model-selector__back-icon')?.classList.contains('w-5')).toBe(true);
+      expect(menuOf(fixture).querySelector('[data-slot="back-icon"]')?.classList.contains('w-5')).toBe(true);
     });
 
     it('focuses the search field on open', async () => {
@@ -276,8 +276,8 @@ describe('DcfChatModelSelectorComponent', () => {
       expect(normalize(rows[1].textContent)).toContain('Balanced');
       expect(normalize(rows[2].textContent)).toContain('Deep');
       expect(rows[2].getAttribute('aria-current')).toBe('true');
-      const checks = rows.map((row) => row.querySelector<HTMLElement>('.chat-model-selector__row-check'));
-      const labels = rows.map((row) => row.querySelector<HTMLElement>('.chat-model-selector__option-label'));
+      const checks = rows.map((row) => row.querySelector<HTMLElement>('[data-slot="row-check"]'));
+      const labels = rows.map((row) => row.querySelector<HTMLElement>('[data-slot="option-label"]'));
       expect(checks.every(Boolean)).toBe(true);
       expect(checks[0]?.children).toHaveLength(0);
       expect(checks[1]?.children).toHaveLength(0);

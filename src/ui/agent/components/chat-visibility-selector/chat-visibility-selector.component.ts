@@ -20,6 +20,7 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -27,6 +28,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatVisibility } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatVisibilitySelectorTheme } from './theme';
 import type { IChatVisibilitySelectorTheme } from './theme';
@@ -38,7 +40,7 @@ const VISIBILITIES: AgentChatVisibility[] = ['private', 'shared'];
 @Component({
   selector: 'ngx-decaf-chat-visibility-selector',
   standalone: true,
-  imports: [CommonModule, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-visibility-selector.component.html',
   styleUrl: './chat-visibility-selector.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,7 +69,7 @@ export class DcfChatVisibilitySelectorComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   readonly visibilityChange = output<AgentChatVisibility>();
-  protected readonly theme: IChatVisibilitySelectorTheme = chatVisibilitySelectorTheme;
+  readonly theme: IChatVisibilitySelectorTheme = chatVisibilitySelectorTheme;
   readonly elementClass = computed(() => `${chatVisibilitySelectorTheme.root} ${this.className()}`.trim());
   readonly isOpen = signal(false);
   readonly current = linkedSignal(() => this.visibility());

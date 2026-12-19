@@ -123,7 +123,7 @@ async function openChatSidebar(
   const response = await page.goto(`/chat/${sessionId}`, { waitUntil: "domcontentloaded" });
   expect(response, "navigation response").not.toBeNull();
   expect(response?.ok(), `document status ${response?.status()}`).toBe(true);
-  await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+  await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", { timeout: 30_000 });
 
   const toggle = page.locator(".harness-chat-page__sidebar-toggle");
   const sidebar = page.locator("#harness-chat-sidebar");
@@ -306,7 +306,7 @@ test("sidebar toggle, workspace switch, file tree/actions and responsive journey
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboard, "copied workspace-relative path").toBe("docs/guide.md");
 
-    const composer = page.locator(".chat-composer__input:visible");
+    const composer = page.locator("[data-testid='chat-composer-input'] textarea:visible");
 
     // --- drag/drop a file row onto the composer (empty draft) ---------------
     const dropped = (await page.evaluate((mime: string) => {

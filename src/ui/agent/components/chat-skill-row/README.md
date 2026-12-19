@@ -38,7 +38,7 @@ renderer the chat message uses for `skill` tool parts.
 
 Public members: `view` (computed `SkillRowView`), `expanded` (linked signal initialized from
 `open`), `running` (computed, true in the `running` state), `statusIcon` (computed icon name),
-`contentId` (stable id linking the trigger to the disclosure region) and the `setExpanded` /
+`contentId` (computed stable id derived from `uid`, linking the trigger to the disclosure region) and the `setExpanded` /
 `onTrigger` methods. The view model helpers live beside the component in `skill-row.model.ts` and
 are exported by the entry: `resolveSkillRowView`, `resolveSkillName`, `resolveSkillInstructions`,
 `resolveSkillState`, `firstLine` and the `SkillRowView`, `SkillRowInput` types.
@@ -51,9 +51,10 @@ are exported by the entry: `resolveSkillRowView`, `resolveSkillName`, `resolveSk
 - The derived state is `running` for `queued`/`running`, `ok` for `succeeded` and `error` for
   `failed`. The accent moves through `theme.state`: `border-l-primary-500` (running),
   `border-l-success-500` (ok), `border-l-error-500` (error) and `border-l-neutral-400` (stopped).
-- The trigger is a native button: Enter/Space activation and the `aria-expanded` / `aria-controls`
-  pair come from the browser. The row is expandable only when the call produced output; otherwise
-  the trigger is disabled and renders no chevron and no region.
+- The trigger is an unstyled library `ngx-decaf-button`: Enter/Space activation and the
+  `aria-expanded` / `aria-controls` pair are forwarded to its inner native button. The row is
+  expandable only when the call produced output; otherwise the trigger is disabled and renders no
+  chevron and no region.
 - The expanded region carries `role="region"`, the generated `contentId`, the translated
   instructions label and the serialized instructions body. Its top border turns into the error
   accent in the `error` state.
@@ -67,16 +68,16 @@ are exported by the entry: `resolveSkillRowView`, `resolveSkillName`, `resolveSk
 
 ## Gotchas
 
-- Do not regress the `dcf-chat-skill-row__*` hooks (`trigger`, `label`, `separator`, `name`,
-  `name--running`, `status`, `state`, `chevron`, `error`, `instructions`, `body`) or the
-  `dcf-chat-skill-row--*` state hooks: the contract spec and the chat message select them.
+- Element hooks are `data-slot` attributes (`label`, `name`, `state`, `status`, `chevron`,
+  `error`, `instructions`, `body`) plus `data-running` on the name; the trigger host carries
+  `data-action="trigger"`.
 - `skill-row.model.ts` is delivered behavior and stays byte-identical; the spec proves it, it does
   not invite edits. `resolveSkillState` never returns `stopped` today; the accent is kept for the
   declared view-state union and proven through a direct theme render.
-- Two `ngx-decaf-chat-skill-row` instances never share a `contentId` (module sequence), so the
+- Two `ngx-decaf-chat-skill-row` instances never share a `contentId` (`uid`-derived), so the
   `aria-controls` target is unique per row.
-- The trigger is disabled through the native `disabled` attribute when there is no output; never
-  replace it with a CSS-only class.
+- The trigger is disabled through the library `disabled` input (native button attribute) when there
+  is no output; never replace it with a CSS-only class.
 - `@hideOn` and form controls are not involved: the row is a pure renderer of its inputs.
 
 ## Testing

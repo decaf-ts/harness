@@ -115,7 +115,7 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
     await expect(echoOption).toContainText(
       "Echo the trailing arguments back from the dummy plugin."
     );
-    await expect(echoOption.locator(".chat-slash-commands__plugin")).toHaveText(
+    await expect(echoOption.locator("[data-slot='plugin']")).toHaveText(
       "dummy"
     );
 
@@ -559,7 +559,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
     // The focused composer textarea must show a visible focus ring.
     const ring = await composer.evaluate((element) => {
       const style = getComputedStyle(element);
-      const form = element.closest(".chat-composer");
+      const form = element.closest(".dcf-chat-composer");
       const formStyle = form ? getComputedStyle(form) : null;
       const visible = (
         outlineStyle: string,
@@ -714,13 +714,13 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       );
       await expectContrast(
         page,
-        ".chat-slash-commands__description",
+        "[data-slot='description']",
         "palette command description",
         scheme
       );
       await expectContrast(
         page,
-        ".chat-slash-commands__plugin",
+        "[data-slot='plugin']",
         "palette plugin badge",
         scheme
       );

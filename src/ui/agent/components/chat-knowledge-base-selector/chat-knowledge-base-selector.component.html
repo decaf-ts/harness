@@ -1,14 +1,14 @@
 @if (open()) {
-  <div [class]="elementClass()" [attr.data-uid]="uid()" role="presentation">
-    <div [class]="theme.backdrop" aria-hidden="true" (click)="requestClose()"></div>
+  <div [class]="elementClass()" [attr.data-uid]="uid()" data-testid="chat-knowledge-base-selector" role="presentation">
+    <div [class]="theme.backdrop" aria-hidden="true" data-testid="chat-knowledge-base-backdrop" (click)="requestClose()"></div>
     <section [class]="theme.panel" role="dialog" aria-modal="true"
       [attr.aria-label]="title() || ('component.agent.knowledge_base_selector.aria' | translate)">
       <header [class]="theme.header">
         <div [class]="theme.heading">
-          <h2 [class]="theme.title">
+          <h2 [class]="theme.title" data-testid="chat-knowledge-base-title">
             {{ title() || ('component.agent.knowledge_base_selector.title' | translate) }}
           </h2>
-          <span [class]="theme.badge"
+          <span [class]="theme.badge" data-testid="chat-knowledge-base-badge"
             [attr.aria-label]="('component.agent.knowledge_base_selector.count' | translate) + ': ' + selectedCount()">
             {{ selectedCount() }}
           </span>
@@ -31,10 +31,10 @@
         [label]="''" [className]="theme.fileInput" [disabled]="!uploadEnabled()"
         (changeEvent)="onFilesSelected($any($event).event)" />
 
-      <div [class]="theme.body" [attr.aria-busy]="isLoading() ? 'true' : 'false'">
+      <div [class]="theme.body" data-testid="chat-knowledge-base-body" [attr.aria-busy]="isLoading() ? 'true' : 'false'">
         @if (isLoading()) {
           @for (_ of skeletonRowList(); track $index) {
-            <div [class]="theme.skeletonRow" aria-hidden="true">
+            <div [class]="theme.skeletonRow" data-testid="chat-knowledge-base-skeleton-row" aria-hidden="true">
               <span [class]="theme.skeletonCheck"></span>
               <span [class]="theme.skeletonLines">
                 <span [class]="theme.skeletonLine"></span>
@@ -42,41 +42,47 @@
               </span>
             </div>
           }
-          <p [class]="theme.status">{{ 'component.agent.knowledge_base_selector.loading' | translate }}</p>
+          <p [class]="theme.status" data-testid="chat-knowledge-base-status">{{ 'component.agent.knowledge_base_selector.loading' | translate }}</p>
         } @else if (isEmpty()) {
           <div [class]="theme.empty" role="note">
             <ngx-decaf-empty-state [className]="theme.emptyState" [title]="''" [icon]="'folder-open'"
               [showIcon]="true" [translatable]="true" />
-            <p [class]="theme.emptyText">{{ 'component.agent.knowledge_base_selector.empty' | translate }}</p>
+            <p [class]="theme.emptyText" data-testid="chat-knowledge-base-empty-text">{{ 'component.agent.knowledge_base_selector.empty' | translate }}</p>
             @if (uploadEnabled()) {
               <ngx-decaf-button type="button" [className]="theme.uploadAction" [unstyled]="true"
-                data-action="upload-empty" (clickEvent)="openFilePicker()">
+                data-testid="chat-knowledge-base-upload-action" data-action="upload-empty" (clickEvent)="openFilePicker()">
                 <ngx-decaf-chat-icon name="upload" [size]="15" />{{ 'component.agent.knowledge_base_selector.upload' | translate }}
               </ngx-decaf-button>
             }
           </div>
         } @else {
           <div [class]="theme.toolbar">
-            <div [class]="theme.selectAll">
+            <div [class]="theme.selectAll" data-testid="chat-knowledge-base-select-all">
               <ngx-decaf-checkbox data-role="select-all" [checked]="allSelected()" [indeterminate]="someSelected()"
                 [label]="'component.agent.knowledge_base_selector.select_all' | translate" (checkedChange)="toggleAll()" />
             </div>
             @if (selectedCount() > 0) {
               <ngx-decaf-button type="button" [className]="theme.clear" [unstyled]="true"
-                (clickEvent)="clearSelection()">{{ 'component.agent.knowledge_base_selector.clear' | translate }}</ngx-decaf-button>
+                data-testid="chat-knowledge-base-clear" (clickEvent)="clearSelection()">{{ 'component.agent.knowledge_base_selector.clear' | translate }}</ngx-decaf-button>
             }
           </div>
           <ul [class]="theme.list" role="list">
             @for (entry of items(); track entry.id) {
-              <li [class]="theme.row">
-                <div [class]="theme.entry">
-                  <span [class]="theme.entryName">{{ entry.label }}</span>
-                  <input type="checkbox" [class]="theme.entryCheckbox"
+              <li [class]="theme.row" data-testid="chat-knowledge-base-row">
+                <div [class]="theme.entry" data-testid="chat-knowledge-base-entry">
+                  <span [class]="theme.entryName" data-testid="chat-knowledge-base-entry-name">{{ entry.label }}</span>
+                  <ngx-decaf-checkbox
+                    [for]="entryCheckboxId(entry.id)"
+                    [name]="entryCheckboxId(entry.id)"
+                    [className]="theme.entryCheckbox"
                     [checked]="isSelected(entry.id)"
-                    [attr.aria-label]="('component.agent.knowledge_base_selector.select' | translate) + ': ' + entry.label"
-                    (change)="toggle(entry.id)" />
+                    [harnessInnerAria]="{
+                      'aria-label': ('component.agent.knowledge_base_selector.select' | translate) + ': ' + entry.label
+                    }"
+                    (changeEvent)="toggle(entry.id)"
+                  />
                   @if (entrySubtitle(entry)) {
-                    <span [class]="theme.entryMeta">{{ entrySubtitle(entry) }}</span>
+                    <span [class]="theme.entryMeta" data-testid="chat-knowledge-base-entry-meta">{{ entrySubtitle(entry) }}</span>
                   }
                 </div>
                 <div [class]="theme.entryActions">
@@ -103,19 +109,20 @@
         }
 
         @if (uploads().length) {
-          <div [class]="theme.queue" role="region"
+          <div [class]="theme.queue" role="region" data-testid="chat-knowledge-base-queue"
             [attr.aria-label]="'component.agent.knowledge_base_selector.queue' | translate">
             <p [class]="theme.queueTitle">{{ 'component.agent.knowledge_base_selector.queue' | translate }}</p>
             <ul [class]="theme.queueList" role="list">
               @for (row of uploads(); track trackUpload($index, row)) {
-                <li [class]="theme.queueRow" [attr.data-status]="row.status">
+                <li [class]="theme.queueRow" data-testid="chat-knowledge-base-queue-row" [attr.data-status]="row.status">
                   @if (row.status === 'uploading' || row.status === 'queued') { <ngx-decaf-chat-icon name="loader" [size]="14" /> }
                   @else if (row.status === 'done') { <ngx-decaf-chat-icon name="check" [size]="14" /> }
                   @else { <ngx-decaf-chat-icon name="info" [size]="14" /> }
                   <span [class]="theme.queueName">{{ row.name }}</span>
-                  <span [class]="theme.queueStatus">{{ statusKey(row) | translate }}</span>
+                  <span [class]="theme.queueStatus" data-testid="chat-knowledge-base-queue-status">{{ statusKey(row) | translate }}</span>
                   @if (row.status === 'done' || row.status === 'error') {
                     <ngx-decaf-button type="button" [className]="theme.queueDismiss" [unstyled]="true"
+                      data-testid="chat-knowledge-base-queue-dismiss"
                       [aria-label]="('component.agent.knowledge_base_selector.dismiss' | translate) + ': ' + row.name"
                       (clickEvent)="dismissUpload(row.id)"><ngx-decaf-chat-icon name="x" [size]="12" /></ngx-decaf-button>
                   }
@@ -127,11 +134,11 @@
       </div>
 
       <footer [class]="theme.footer">
-        <span [class]="theme.footerCount">
+        <span [class]="theme.footerCount" data-testid="chat-knowledge-base-footer-count">
           {{ selectedCount() }}/{{ total() }} {{ 'component.agent.knowledge_base_selector.selected_suffix' | translate }}
         </span>
         <ngx-decaf-button type="button" [className]="theme.done" [unstyled]="true"
-          data-action="done" (clickEvent)="requestClose()">{{ 'component.agent.knowledge_base_selector.done' | translate }}</ngx-decaf-button>
+          data-testid="chat-knowledge-base-done" data-action="done" (clickEvent)="requestClose()">{{ 'component.agent.knowledge_base_selector.done' | translate }}</ngx-decaf-button>
       </footer>
     </section>
   </div>

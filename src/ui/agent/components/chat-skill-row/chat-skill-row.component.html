@@ -1,20 +1,24 @@
 <section
   [ngClass]="[elementClass(), theme.state[view().state]]"
   [attr.data-state]="view().state"
+  data-testid="chat-skill-row"
 >
-  <button
+  <ngx-decaf-button
     type="button"
-    [ngClass]="theme.trigger"
-    [attr.aria-expanded]="view().expandable ? expanded() : null"
-    [attr.aria-controls]="view().expandable ? contentId : null"
-    [attr.disabled]="view().expandable ? null : ''"
-    (click)="onTrigger()"
+    [unstyled]="true"
+    [className]="theme.trigger"
+    [disabled]="!view().expandable"
+    [ariaExpanded]="view().expandable ? expanded() : undefined"
+    [ariaControls]="view().expandable ? contentId() : undefined"
+    data-action="trigger"
+    (clickEvent)="onTrigger()"
   >
     <ngx-decaf-chat-icon
       name="sparkles"
       [size]="15"
+      aria-hidden="true"
     />
-    <span [ngClass]="theme.label">
+    <span [ngClass]="theme.label" data-slot="label">
       {{ 'agent.chat.skill.title' | translateFallback: 'Skill' }}
     </span>
     <span
@@ -23,18 +27,23 @@
     >
       ·
     </span>
-    <span [ngClass]="[theme.name, running() ? theme.nameRunning : '']">
+    <span
+      [ngClass]="[theme.name, running() ? theme.nameRunning : '']"
+      [attr.data-running]="running() ? 'true' : null"
+      data-slot="name"
+    >
       {{ view().title }}
     </span>
     <span
       [ngClass]="theme.status"
       [attr.aria-hidden]="view().state === 'ok' ? 'true' : null"
+      data-slot="status"
     >
       <ngx-decaf-chat-icon
         [name]="statusIcon()"
         [size]="13"
       />
-      <span class="dcf-chat-skill-row__state">
+      <span data-slot="state">
         {{
           'agent.chat.skill.state.' + view().state
             | translateFallback: view().state
@@ -46,15 +55,13 @@
         [ngClass]="theme.chevron"
         [name]="expanded() ? 'chevron-up' : 'chevron-down'"
         [size]="15"
+        data-slot="chevron"
       />
     }
-  </button>
+  </ngx-decaf-button>
 
   @if (view().errorSummary) {
-    <p
-      [ngClass]="theme.error"
-      role="alert"
-    >
+    <p [ngClass]="theme.error" role="alert" aria-live="assertive" data-slot="error">
       {{ view().errorSummary }}
     </p>
   }
@@ -62,15 +69,16 @@
   @if (expanded() && view().expandable) {
     <div
       [ngClass]="[theme.instructions, view().state === 'error' ? theme.instructionsError : '']"
-      [id]="contentId"
+      [id]="contentId()"
       role="region"
+      data-slot="instructions"
       [attr.aria-label]="
         'agent.chat.skill.instructions'
           | translateFallback: 'Skill instructions'
       "
       [attr.data-state]="view().state"
     >
-      <pre [ngClass]="theme.body">{{ view().instructions }}</pre>
+      <pre [ngClass]="theme.body" data-slot="body">{{ view().instructions }}</pre>
     </div>
   }
 </section>

@@ -31,7 +31,7 @@ function element(fixture: ComponentFixture<DcfChatSlashCommandsComponent>): HTML
 }
 
 function listboxOf(fixture: ComponentFixture<DcfChatSlashCommandsComponent>): HTMLElement {
-  return element(fixture).querySelector('.dcf-chat-slash-commands__list') as HTMLElement;
+  return element(fixture).querySelector('[data-testid="chat-slash-commands"]') as HTMLElement;
 }
 
 function optionsOf(fixture: ComponentFixture<DcfChatSlashCommandsComponent>): HTMLElement[] {
@@ -164,7 +164,7 @@ describe('DcfChatSlashCommandsComponent', () => {
 
   it('does not render while closed', () => {
     const fixture = mount({ commands: COMMANDS, open: false });
-    expect(element(fixture).querySelector('.dcf-chat-slash-commands__list')).toBeNull();
+    expect(element(fixture).querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
   });
 
   it('moves the highlight with arrow keys and wraps', () => {
@@ -347,7 +347,7 @@ describe('DcfChatSlashCommandsComponent', () => {
 
   it('renders library components for every control and state', () => {
     const fixture = mount({ commands: COMMANDS });
-    expect(element(fixture).querySelectorAll('ngx-decaf-button')).toHaveLength(0);
+    expect(element(fixture).querySelectorAll('ngx-decaf-button')).toHaveLength(3);
     expect(element(fixture).querySelectorAll('button')).toHaveLength(3);
     expect(element(fixture).querySelectorAll('button, select, input, textarea')).toHaveLength(3);
     fixture.componentRef.setInput('query', 'zzz');

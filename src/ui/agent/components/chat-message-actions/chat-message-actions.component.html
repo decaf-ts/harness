@@ -1,4 +1,4 @@
-<div [class]="elementClass()" role="toolbar" [attr.aria-label]="'component.agent.messageActions.label' | translate">
+<div [class]="elementClass()" role="toolbar" [attr.data-persistent]="persistent() ? 'true' : null" [attr.aria-label]="'component.agent.messageActions.label' | translate">
   @if (canCopyNow()) {
     <ngx-decaf-button data-action="copy" [unstyled]="true" [className]="theme.action + ' ' + (copied() ? theme.state.active : '')" [aria-label]="'component.agent.messageActions.copy' | translate" [attr.title]="'component.agent.messageActions.copy' | translate" [disabled]="running()" (clickEvent)="copyMessage()">
       <ngx-decaf-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="15" />
@@ -16,37 +16,42 @@
   }
 
   @if (visibleMessageActions().length) {
-    <div [ngClass]="theme.overflow">
-      <button
-        type="button"
-        data-action="more"
+    <div [ngClass]="theme.overflow" data-testid="chat-message-actions-overflow">
+      <ngx-decaf-button
         #moreButton
-        [class]="theme.action"
-        aria-haspopup="menu"
-        [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'component.agent.messageActions.more' | translate"
+        type="button"
+        [unstyled]="true"
+        [className]="theme.action"
+        [ariaLabel]="'component.agent.messageActions.more' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="menuOpen()"
         [attr.title]="'component.agent.messageActions.more' | translate"
-        (click)="toggleMenu()"
+        [harnessInnerAria]="{ 'data-action': 'more' }"
+        (clickEvent)="toggleMenu()"
       >
         <ngx-decaf-chat-icon name="more" [size]="15" />
-      </button>
+      </ngx-decaf-button>
 
       @if (menuOpen()) {
-        <div [ngClass]="theme.backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div [ngClass]="theme.menu" role="menu" tabindex="-1" [attr.aria-label]="'component.agent.messageActions.more' | translate" (keydown.escape)="closeMenu()">
+        <div [ngClass]="theme.backdrop" aria-hidden="true" data-testid="chat-message-actions-backdrop" (click)="closeMenu()"></div>
+        <div [ngClass]="theme.menu" role="menu" tabindex="-1" data-testid="chat-message-actions-menu" [attr.aria-label]="'component.agent.messageActions.more' | translate" (keydown.escape)="closeMenu()">
           @for (action of visibleMessageActions(); track action.id) {
-            <button
+            <ngx-decaf-button
               type="button"
-              role="menuitem"
-              [class]="theme.menuItem + ' ' + (action.data.destructive ? theme.menuItemDanger : '')"
-              [attr.data-action]="'message-action-' + action.id"
-              (click)="runMessageAction(action)"
+              [unstyled]="true"
+              [className]="theme.menuItem + ' ' + (action.data.destructive ? theme.menuItemDanger : '')"
+              [harnessInnerAria]="{
+                role: 'menuitem',
+                'data-action': 'message-action-' + action.id,
+                'data-destructive': action.data.destructive ? 'true' : null
+              }"
+              (clickEvent)="runMessageAction(action)"
             >
               @if (action.data.icon) {
                 <ngx-decaf-chat-icon [name]="action.data.icon" [size]="15" />
               }
               <span [ngClass]="theme.menuLabel">{{ actionLabelKey(action) | translateFallback: actionLabelFallback(action) }}</span>
-            </button>
+            </ngx-decaf-button>
           }
         </div>
       }

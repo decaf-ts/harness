@@ -136,7 +136,7 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   expect(response, "navigation response").not.toBeNull();
   expect(response?.ok(), `document status ${response?.status()}`).toBe(true);
 
-  await page.waitForSelector(".chat-composer__input:visible", { timeout: 30_000 });
+  await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", { timeout: 30_000 });
 
   // Exact match: the panel also renders a "Close session panel" button that a
   // loose /Session panel/i role name would also resolve to once it is open.
@@ -165,7 +165,7 @@ test("session panel trajectory journey on a real mock-LLM turn", async ({
   );
 
   // Run one real turn through the composer.
-  await page.fill(".chat-composer__input:visible", "Summarise the harness status.");
+  await page.fill("[data-testid='chat-composer-input'] textarea:visible", "Summarise the harness status.");
   await page.click('[data-action="send"]:visible');
 
   // The panel settles to done once the turn closes.

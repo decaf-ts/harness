@@ -20,24 +20,24 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import type { AgentChatSlashCommand } from '../../types';
 import type { IChatSlashCommandsTheme } from './theme';
 import { chatSlashCommandsTheme } from './theme';
-
-let slashSequence = 0;
 
 /** Slash-command popover for the composer. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-slash-commands',
   standalone: true,
-  imports: [CommonModule, DcfEmptyStateComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfTranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './chat-slash-commands.component.html',
   styleUrl: './chat-slash-commands.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,7 +72,7 @@ export class DcfChatSlashCommandsComponent implements IDecafComponent {
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly close = output<void>();
 
-  protected readonly theme: IChatSlashCommandsTheme = chatSlashCommandsTheme;
+  readonly theme: IChatSlashCommandsTheme = chatSlashCommandsTheme;
   readonly elementClass = computed(() => `${chatSlashCommandsTheme.root} ${this.className()}`.trim());
   readonly normalizedQuery = computed(() => this.query().replace(/^\//, '').trim().toLowerCase());
   readonly filtered = computed<AgentChatSlashCommand[]>(() => {
@@ -85,7 +85,6 @@ export class DcfChatSlashCommandsComponent implements IDecafComponent {
     computation: () => 0,
   });
   readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  private readonly instance = ++slashSequence;
   readonly activeDescendant = computed(() => (this.filtered().length > 0 ? this.optionId(this.activeIndex()) : null));
   readonly emptyLabelKey = 'component.agent.slash_commands.empty';
 
@@ -101,9 +100,9 @@ export class DcfChatSlashCommandsComponent implements IDecafComponent {
     });
   }
 
-  /** Stable DOM id for an option. */
+  /** Stable DOM id for an option, derived from `uid`. */
   optionId(index: number): string {
-    return `agent-chat-slash-command-${this.instance}-${index}`;
+    return `${this.uid()}-option-${index}`;
   }
 
   /** Handles keyboard navigation while the popover is open. */

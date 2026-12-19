@@ -2,15 +2,16 @@
   [class]="elementClass()"
   [attr.data-uid]="uid()"
 >
-  <button
+  <ngx-decaf-button
     type="button"
-    [class]="theme.trigger"
+    [unstyled]="true"
+    [className]="theme.trigger"
     [disabled]="disabled()"
-    [attr.aria-expanded]="isOpen()"
-    [attr.aria-label]="ariaLabel() || null"
-    aria-haspopup="listbox"
+    [ariaExpanded]="isOpen()"
+    [ariaLabel]="ariaLabel() || undefined"
+    [ariaHasPopup]="'listbox'"
     data-action="trigger"
-    (click)="toggle()"
+    (clickEvent)="toggle()"
   >
     <span [class]="theme.label">
       {{ 'component.agent.visibility_selector.label' | translate }}
@@ -23,7 +24,7 @@
       [size]="14"
       aria-hidden="true"
     />
-  </button>
+  </ngx-decaf-button>
 
   @if (isOpen()) {
     <div
@@ -34,26 +35,29 @@
       "
     >
       @for (option of options(); track option) {
-        <button
+        <ngx-decaf-button
           type="button"
-          role="option"
-          [class]="
+          [unstyled]="true"
+          [className]="
             isSelected(option)
               ? theme.optionSelected
               : theme.option
           "
           [disabled]="disabled()"
-          [attr.aria-selected]="isSelected(option)"
-          [attr.data-visibility]="option"
-          (click)="select(option)"
+          [harnessInnerAria]="{
+            role: 'option',
+            'aria-selected': isSelected(option) ? 'true' : 'false',
+            'data-visibility': option
+          }"
+          (clickEvent)="select(option)"
         >
-          <span [class]="theme.name">
+          <span [class]="theme.name" data-slot="name">
             {{ optionKey(option) | translate }}
           </span>
-          <span [class]="theme.hint">
+          <span [class]="theme.hint" data-slot="hint">
             {{ hintKey(option) | translate }}
           </span>
-        </button>
+        </ngx-decaf-button>
       }
     </div>
   }

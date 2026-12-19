@@ -12,7 +12,13 @@ import {
   model,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatSkillRowTheme } from './theme';
 import type { IChatSkillRowTheme } from './theme';
@@ -21,15 +27,14 @@ import type { AgentChatToolPartStatus } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { resolveSkillRowView } from './skill-row.model';
 
-let skillRowSequence = 0;
-
 /**
  * @description Dedicated chat row for a `skill` tool invocation
  * @summary Collapses a skill call to an accent summary ("Skill · <name>") with a
  * keyboard-operable disclosure that reveals the injected skill instructions. The
  * view model is derived only from the durable call slice, so replay renders the
- * same row. The trigger is a native button, so Enter/Space activation and
- * `aria-expanded`/`aria-controls` work without extra key handlers.
+ * same row. The trigger is an unstyled library `ngx-decaf-button`, which keeps
+ * native Enter/Space activation and forwards `aria-expanded`/`aria-controls` to
+ * its inner button.
  * @class DcfChatSkillRowComponent
  * @example
  * ```html
@@ -47,12 +52,12 @@ let skillRowSequence = 0;
   selector: 'ngx-decaf-chat-skill-row',
   templateUrl: './chat-skill-row.component.html',
   styleUrl: './chat-skill-row.component.scss',
-  imports: [CommonModule, DcfChatIconComponent, AgentTranslateFallbackPipe],
+  imports: [CommonModule, DcfButtonComponent, DcfChatIconComponent, AgentTranslateFallbackPipe],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatSkillRowComponent implements IDecafComponent {
-  protected readonly theme: IChatSkillRowTheme = chatSkillRowTheme;
+  readonly theme: IChatSkillRowTheme = chatSkillRowTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -93,8 +98,8 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly toggle = output<boolean>();
 
-  /** Stable id linking the trigger to the disclosure region. */
-  readonly contentId = `agent-chat-skill-row-${++skillRowSequence}`;
+  /** Stable id linking the trigger to the disclosure region, derived from `uid`. */
+  readonly contentId = computed(() => `${this.uid()}-instructions`);
 
   /** Replay-stable view model derived from the call slice. */
   readonly view = computed(() =>

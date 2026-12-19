@@ -44,11 +44,11 @@ function element(fixture: ComponentFixture<DcfChatSkillRowComponent>): HTMLEleme
 }
 
 function triggerOf(fixture: ComponentFixture<DcfChatSkillRowComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('.dcf-chat-skill-row__trigger') as HTMLButtonElement;
+  return element(fixture).querySelector('ngx-decaf-button[data-action="trigger"] button') as HTMLButtonElement;
 }
 
 function statusIconOf(fixture: ComponentFixture<DcfChatSkillRowComponent>): DcfChatIconComponent {
-  const status = fixture.debugElement.query(By.css('.dcf-chat-skill-row__status'));
+  const status = fixture.debugElement.query(By.css('[data-slot="status"]'));
   return status.query(By.directive(DcfChatIconComponent)).componentInstance as DcfChatIconComponent;
 }
 
@@ -146,9 +146,9 @@ describe('DcfChatSkillRowComponent', () => {
     const fixture = mount({ toolInput: { name: 'summarize-release' } });
     const host = element(fixture);
 
-    expect(host.querySelector('.dcf-chat-skill-row__label')?.textContent?.trim()).toBe('Skill');
-    expect(host.querySelector('.dcf-chat-skill-row__name')?.textContent?.trim()).toBe('summarize-release');
-    expect(host.querySelector('.dcf-chat-skill-row__state')?.textContent?.trim()).toBe('running');
+    expect(host.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Skill');
+    expect(host.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('summarize-release');
+    expect(host.querySelector('[data-slot="state"]')?.textContent?.trim()).toBe('running');
     expect(host.querySelector('section')?.getAttribute('data-state')).toBe('running');
   });
 
@@ -163,7 +163,7 @@ describe('DcfChatSkillRowComponent', () => {
     for (const entry of cases) {
       const fixture = mount({ status: entry.status });
       expect(statusIconOf(fixture).name()).toBe(entry.icon);
-      expect(element(fixture).querySelector('.dcf-chat-skill-row__state')?.textContent?.trim()).toBe(entry.state);
+      expect(element(fixture).querySelector('[data-slot="state"]')?.textContent?.trim()).toBe(entry.state);
       expect(element(fixture).querySelector('section')?.getAttribute('data-state')).toBe(entry.state);
       fixture.destroy();
     }
@@ -177,24 +177,24 @@ describe('DcfChatSkillRowComponent', () => {
     expect(trigger.hasAttribute('disabled')).toBe(true);
     expect(trigger.getAttribute('aria-expanded')).toBeNull();
     expect(trigger.getAttribute('aria-controls')).toBeNull();
-    expect(host.querySelector('.dcf-chat-skill-row__chevron')).toBeNull();
-    expect(host.querySelector('.dcf-chat-skill-row__instructions')).toBeNull();
+    expect(host.querySelector('[data-slot="chevron"]')).toBeNull();
+    expect(host.querySelector('[data-slot="instructions"]')).toBeNull();
   });
 
   it('expands the instructions region with the generated content id', () => {
     const fixture = mount({ toolOutput: 'Use the release checklist.', open: true });
     const host = element(fixture);
     const trigger = triggerOf(fixture);
-    const region = host.querySelector('.dcf-chat-skill-row__instructions') as HTMLElement;
+    const region = host.querySelector('[data-slot="instructions"]') as HTMLElement;
 
     expect(region).not.toBeNull();
-    expect(region.id).toBe(fixture.componentInstance.contentId);
+    expect(region.id).toBe(fixture.componentInstance.contentId());
     expect(region.getAttribute('role')).toBe('region');
     expect(region.getAttribute('data-state')).toBe('running');
-    expect(region.querySelector('.dcf-chat-skill-row__body')?.textContent).toContain('Use the release checklist.');
+    expect(region.querySelector('[data-slot="body"]')?.textContent).toContain('Use the release checklist.');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId);
-    expect(host.querySelector('.dcf-chat-skill-row__chevron')).not.toBeNull();
+    expect(trigger.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
+    expect(host.querySelector('[data-slot="chevron"]')).not.toBeNull();
   });
 
   it('renders the first error line with role alert in the error state', () => {
@@ -202,7 +202,7 @@ describe('DcfChatSkillRowComponent', () => {
       status: 'failed',
       error: 'Skill timed out after 30s\nsecond line',
     });
-    const error = element(fixture).querySelector('.dcf-chat-skill-row__error') as HTMLElement;
+    const error = element(fixture).querySelector('[data-slot="error"]') as HTMLElement;
 
     expect(error).not.toBeNull();
     expect(error.getAttribute('role')).toBe('alert');
@@ -219,22 +219,24 @@ describe('DcfChatSkillRowComponent', () => {
     fixture.detectChanges();
     expect(events).toEqual([true]);
     expect(fixture.componentInstance.expanded()).toBe(true);
-    expect(element(fixture).querySelector('.dcf-chat-skill-row__instructions')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="instructions"]')).not.toBeNull();
 
     trigger.click();
     fixture.detectChanges();
     expect(events).toEqual([true, false]);
-    expect(element(fixture).querySelector('.dcf-chat-skill-row__instructions')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="instructions"]')).toBeNull();
   });
 
   it('marks the running name while a call is in flight', () => {
     const fixture = mount({ status: 'running' });
-    const name = element(fixture).querySelector('.dcf-chat-skill-row__name') as HTMLElement;
-    expect(name.classList.contains('dcf-chat-skill-row__name--running')).toBe(true);
+    const name = element(fixture).querySelector('[data-slot="name"]') as HTMLElement;
+    expect(name.classList.contains('opacity-75')).toBe(true);
+    expect(name.getAttribute('data-running')).toBe('true');
 
     fixture.componentRef.setInput('status', 'succeeded');
     fixture.detectChanges();
-    expect(name.classList.contains('dcf-chat-skill-row__name--running')).toBe(false);
+    expect(name.classList.contains('opacity-75')).toBe(false);
+    expect(name.getAttribute('data-running')).toBeNull();
   });
 
   it('joins the theme root with the caller className in elementClass', () => {

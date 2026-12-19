@@ -1,17 +1,19 @@
 <form
   [class]="elementClass()"
   [attr.data-uid]="uid()"
+  [attr.data-testid]="'chat-composer'"
+  [attr.data-running]="running()"
   [attr.aria-busy]="running()"
   (submit)="onFormSubmit($event)"
 >
-  <label
-    [class]="theme.label"
-    [attr.for]="textareaId()"
-  >
-    {{ ariaLabel() || ('component.agent.composer.label' | translate) }}
-  </label>
+  <ngx-decaf-label
+    [for]="textareaId()"
+    [label]="ariaLabel() || 'component.agent.composer.label'"
+    [className]="theme.label"
+  />
   <ngx-decaf-text-area
     #textarea
+    data-testid="chat-composer-input"
     [for]="textareaId()"
     [value]="draft()"
     [rows]="minRows()"
@@ -26,14 +28,15 @@
     (inputEvent)="onInputValue($event.value)"
     (keydown)="onKeydown($event)"
   />
-  <div [class]="theme.actions">
-    <div [class]="theme.start">
+  <div [class]="theme.actions" data-testid="chat-composer-actions">
+    <div [class]="theme.start" data-role="start">
       <ng-content select="[chatComposerStart]" />
     </div>
-    <div [class]="theme.end">
+    <div [class]="theme.end" data-role="end">
       <ng-content select="[chatComposerEnd]" />
       <span
         [class]="theme.hint"
+        data-testid="chat-composer-hint"
         aria-live="polite"
       >
         {{ hintKey() | translate }}

@@ -35,7 +35,7 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatVi
 }
 
 function triggerOf(fixture: ComponentFixture<DcfChatVisibilitySelectorComponent>): HTMLButtonElement {
-  return fixture.nativeElement.querySelector('button.dcf-chat-visibility-selector__trigger') as HTMLButtonElement;
+  return fixture.nativeElement.querySelector('ngx-decaf-button[data-action="trigger"] button') as HTMLButtonElement;
 }
 
 function optionOf(
@@ -264,7 +264,7 @@ describe('DcfChatVisibilitySelectorComponent', () => {
     const fixture = mount();
     fixture.componentInstance.toggle();
     fixture.detectChanges();
-    const panel = fixture.nativeElement.querySelector('.dcf-chat-visibility-selector__panel') as HTMLElement;
+    const panel = fixture.nativeElement.querySelector('[role="listbox"]') as HTMLElement;
 
     expect(panel.classList.contains('bottom-full')).toBe(true);
     expect(panel.classList.contains('right-0')).toBe(true);
@@ -302,7 +302,7 @@ describe('DcfChatVisibilitySelectorComponent', () => {
     const fixture = mount();
     fixture.componentInstance.toggle();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('ngx-decaf-button')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('ngx-decaf-button')).toHaveLength(3);
     expect(fixture.nativeElement.querySelectorAll('button')).toHaveLength(3);
     expect(fixture.nativeElement.querySelector('ngx-decaf-chat-icon')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('button, select, input, textarea')).toHaveLength(3);

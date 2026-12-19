@@ -32,6 +32,7 @@ import type {
   AgentChatRole,
   AgentChatVote,
 } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatMessageActionsTheme } from './theme';
 import type { IChatMessageActionsTheme } from './theme';
@@ -45,12 +46,12 @@ const LAST_ORDER = Number.MAX_SAFE_INTEGER;
   selector: 'ngx-decaf-chat-message-actions',
   templateUrl: './chat-message-actions.component.html',
   styleUrl: './chat-message-actions.component.scss',
-  imports: [CommonModule, TranslatePipe, AgentTranslateFallbackPipe, DcfButtonComponent, DcfChatIconComponent],
+  imports: [CommonModule, TranslatePipe, AgentTranslateFallbackPipe, DcfButtonComponent, DcfChatIconComponent, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatMessageActionsComponent implements IDecafComponent {
-  protected readonly theme: IChatMessageActionsTheme = chatMessageActionsTheme;
+  readonly theme: IChatMessageActionsTheme = chatMessageActionsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Id of the message the actions apply to. */
@@ -109,8 +110,7 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   /** Effective delete capability. */
   readonly canDeleteNow = computed(() => this.canDelete() ?? true);
   readonly elementClass = computed(
-    () =>
-      `${chatMessageActionsTheme.root} ${this.persistent() ? chatMessageActionsTheme.state.persistent : ''} ${this.className()}`
+    () => `${chatMessageActionsTheme.root} ${this.className()}`.trim()
   );
   /** Contributed actions that apply to this message role, in display order. */
   readonly visibleMessageActions = computed<AgentChatMessageAction[]>(() =>
@@ -125,7 +125,7 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   );
 
   private readonly destroyRef = inject(DestroyRef);
-  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly moreButton = viewChild<ElementRef<HTMLElement>>('moreButton');
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -184,7 +184,8 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   closeMenu(): void {
     if (!this.menuOpen()) return;
     this.menuOpen.set(false);
-    this.moreButton()?.nativeElement.focus();
+    const host = this.moreButton()?.nativeElement;
+    (host?.querySelector<HTMLButtonElement>('button') ?? host)?.focus();
   }
 
   /** Emits the selected contributed action for this message. */

@@ -180,12 +180,12 @@ function dialogOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponen
 }
 
 function rows(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>): HTMLElement[] {
-  return Array.from(element(fixture).querySelectorAll('.chat-knowledge-base__row')) as HTMLElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-testid="chat-knowledge-base-row"]')) as HTMLElement[];
 }
 
 function rowOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>, label: string): HTMLElement {
   return rows(fixture).find((row) =>
-    (row.querySelector('.chat-knowledge-base__entry-name')?.textContent ?? '').includes(label)
+    (row.querySelector('[data-testid="chat-knowledge-base-entry-name"]')?.textContent ?? '').includes(label)
   ) as HTMLElement;
 }
 
@@ -194,16 +194,16 @@ function checkboxOf(row: HTMLElement): HTMLInputElement {
 }
 
 function selectAllOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>): HTMLInputElement {
-  return element(fixture).querySelector(".chat-knowledge-base__select-all input[type='checkbox']") as HTMLInputElement;
+  return element(fixture).querySelector('[data-testid="chat-knowledge-base-select-all"] input[type="checkbox"]') as HTMLInputElement;
 }
 
 function badgeOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>): HTMLElement {
-  return element(fixture).querySelector('.chat-knowledge-base__badge') as HTMLElement;
+  return element(fixture).querySelector('[data-testid="chat-knowledge-base-badge"]') as HTMLElement;
 }
 
 function footerCountOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>): string {
   return (
-    element(fixture).querySelector('.chat-knowledge-base__footer-count')?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+    element(fixture).querySelector('[data-testid="chat-knowledge-base-footer-count"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
   );
 }
 
@@ -219,7 +219,7 @@ function fileInputOf(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorCompo
 }
 
 function queueRows(fixture: ComponentFixture<DcfChatKnowledgeBaseSelectorComponent>): HTMLElement[] {
-  return Array.from(element(fixture).querySelectorAll('.chat-knowledge-base__queue-row')) as HTMLElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-testid="chat-knowledge-base-queue-row"]')) as HTMLElement[];
 }
 
 function watch<T>(
@@ -252,7 +252,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     it('renders nothing while closed', () => {
       const fixture = mount({ open: false, entries: ENTRIES });
 
-      expect(element(fixture).querySelector('.chat-knowledge-base')).toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-selector"]')).toBeNull();
       expect(dialogOf(fixture)).toBeNull();
     });
 
@@ -264,10 +264,10 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       expect(dialog.getAttribute('role')).toBe('dialog');
       expect(dialog.getAttribute('aria-modal')).toBe('true');
       expect(dialog.getAttribute('aria-label')).toBe('Manage knowledge base');
-      expect(element(fixture).querySelector('.chat-knowledge-base__title')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-title"]')?.textContent?.trim()).toBe(
         'Manage knowledge base'
       );
-      expect(element(fixture).querySelector('.chat-knowledge-base__backdrop')).not.toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-backdrop"]')).not.toBeNull();
       expect(badgeOf(fixture).textContent?.trim()).toBe('0');
       expect(badgeOf(fixture).getAttribute('aria-label')).toBe('Selected: 0');
       expect(footerCountOf(fixture)).toContain('0/3 selected');
@@ -276,7 +276,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     it('renders a custom title on the heading and dialog label', () => {
       const fixture = mount({ entries: ENTRIES, title: 'Attach documents' });
 
-      expect(element(fixture).querySelector('.chat-knowledge-base__title')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-title"]')?.textContent?.trim()).toBe(
         'Attach documents'
       );
       expect(dialogOf(fixture)?.getAttribute('aria-label')).toBe('Attach documents');
@@ -285,7 +285,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     it('renders one row per entry with labels, metadata, and select labels', () => {
       const fixture = mount({ entries: ENTRIES });
       const labels = rows(fixture).map((row) =>
-        row.querySelector('.chat-knowledge-base__entry-name')?.textContent?.trim()
+        row.querySelector('[data-testid="chat-knowledge-base-entry-name"]')?.textContent?.trim()
       );
 
       expect(labels).toEqual(['Employee handbook', 'Price list 2026', 'Security policies']);
@@ -293,10 +293,10 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
         'Select: Employee handbook'
       );
       expect(
-        rowOf(fixture, 'Employee handbook').querySelector('.chat-knowledge-base__entry-meta')?.textContent
+        rowOf(fixture, 'Employee handbook').querySelector('[data-testid="chat-knowledge-base-entry-meta"]')?.textContent
       ).toContain('employee-handbook.pdf · 242.5 KB · 3');
       expect(
-        rowOf(fixture, 'Price list 2026').querySelector('.chat-knowledge-base__entry-meta')?.textContent
+        rowOf(fixture, 'Price list 2026').querySelector('[data-testid="chat-knowledge-base-entry-meta"]')?.textContent
       ).toContain('price-list-2026.xlsx · 82.2 KB');
     });
 
@@ -341,9 +341,9 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
         skeletonRows: 2,
       });
 
-      expect(element(fixture).querySelectorAll('.chat-knowledge-base__skeleton-row')).toHaveLength(2);
-      expect(element(fixture).querySelector('.chat-knowledge-base__body')?.getAttribute('aria-busy')).toBe('true');
-      expect(element(fixture).querySelector('.chat-knowledge-base__status')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelectorAll('[data-testid="chat-knowledge-base-skeleton-row"]')).toHaveLength(2);
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-body"]')?.getAttribute('aria-busy')).toBe('true');
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-status"]')?.textContent?.trim()).toBe(
         'Loading documents…'
       );
       expect(rows(fixture)).toHaveLength(0);
@@ -352,10 +352,10 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     it('renders the empty state with an upload action', () => {
       const fixture = mount({ entries: [] });
 
-      expect(element(fixture).querySelector('.chat-knowledge-base__empty-text')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-empty-text"]')?.textContent?.trim()).toBe(
         'No documents yet'
       );
-      expect(element(fixture).querySelector('.chat-knowledge-base__upload-action')?.textContent).toContain(
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-upload-action"] button')?.textContent).toContain(
         'Upload file'
       );
     });
@@ -364,7 +364,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       const fixture = mount({ entries: [], uploadEnabled: false });
 
       expect(button(fixture, '[aria-label="Upload file"]')).toBeNull();
-      expect(element(fixture).querySelector('.chat-knowledge-base__upload-action')).toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-upload-action"] button')).toBeNull();
     });
 
     it('hides per-row upload affordances when uploadEnabled is false', () => {
@@ -395,14 +395,14 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       expect(checkboxOf(rowOf(fixture, 'Employee handbook')).checked).toBe(true);
       expect(badgeOf(fixture).textContent?.trim()).toBe('1');
       expect(footerCountOf(fixture)).toContain('1/3 selected');
-      expect(button(fixture, '.chat-knowledge-base__clear')).not.toBeNull();
+      expect(button(fixture, '[data-testid="chat-knowledge-base-clear"] button')).not.toBeNull();
 
       checkboxOf(rowOf(fixture, 'Employee handbook')).click();
       tick(fixture);
 
       expect(selectionChange).toEqual([['kb-1'], []]);
       expect(countChange).toEqual([1, 0]);
-      expect(button(fixture, '.chat-knowledge-base__clear')).toBeNull();
+      expect(button(fixture, '[data-testid="chat-knowledge-base-clear"] button')).toBeNull();
     });
 
     it('selects and clears every entry from the select-all control', () => {
@@ -438,7 +438,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       const selectionChange = watch<string[]>(fixture, 'selectionChange');
       const countChange = watch<number>(fixture, 'countChange');
 
-      (button(fixture, '.chat-knowledge-base__clear') as HTMLButtonElement).click();
+      (button(fixture, '[data-testid="chat-knowledge-base-clear"] button') as HTMLButtonElement).click();
       tick(fixture);
 
       expect(selectionChange).toEqual([[]]);
@@ -471,8 +471,8 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       const fixture = mount({ entries: ENTRIES });
       const openChange = watch<boolean>(fixture, 'openChange');
 
-      (button(fixture, '.chat-knowledge-base__done') as HTMLButtonElement).click();
-      (element(fixture).querySelector('.chat-knowledge-base__backdrop') as HTMLElement).click();
+      (button(fixture, '[data-testid="chat-knowledge-base-done"] button') as HTMLButtonElement).click();
+      (element(fixture).querySelector('[data-testid="chat-knowledge-base-backdrop"]') as HTMLElement).click();
 
       expect(openChange).toEqual([false, false]);
     });
@@ -524,7 +524,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
 
       expect(removed).toEqual([ENTRIES[0]]);
       expect(
-        rows(fixture).map((row) => row.querySelector('.chat-knowledge-base__entry-name')?.textContent?.trim())
+        rows(fixture).map((row) => row.querySelector('[data-testid="chat-knowledge-base-entry-name"]')?.textContent?.trim())
       ).toEqual(['Price list 2026', 'Security policies']);
       expect(entriesChange[0].map((entry) => entry.id)).toEqual(['kb-2', 'kb-3']);
       expect(selectionChange[0]).toEqual([]);
@@ -588,7 +588,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
 
       (button(fixture, '[aria-label="Upload file"]') as HTMLButtonElement).click();
-      (button(fixture, '.chat-knowledge-base__upload-action') as HTMLButtonElement).click();
+      (button(fixture, '[data-testid="chat-knowledge-base-upload-action"] button') as HTMLButtonElement).click();
 
       expect(click).toHaveBeenCalledTimes(2);
     });
@@ -638,7 +638,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       });
       expect(queueRows(fixture)[0].getAttribute('data-status')).toBe('done');
       expect(
-        rowOf(fixture, 'Employee handbook').querySelector('.chat-knowledge-base__entry-meta')?.textContent
+        rowOf(fixture, 'Employee handbook').querySelector('[data-testid="chat-knowledge-base-entry-meta"]')?.textContent
       ).toContain('updated-handbook.pdf');
     });
 
@@ -664,7 +664,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       expect(source.upload).toHaveBeenCalledWith('kb-2', file);
       expect(
         element(fixture)
-          .querySelector('.chat-knowledge-base__queue-row .chat-knowledge-base__queue-status')
+          .querySelector('[data-testid="chat-knowledge-base-queue-row"] [data-testid="chat-knowledge-base-queue-status"]')
           ?.textContent?.trim()
       ).toBe('Uploading…');
 
@@ -702,11 +702,11 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       expect(row.textContent).toContain('Upload failed');
       expect(fixture.componentInstance.uploads()[0].error).toBe('storage offline');
 
-      (button(fixture, '.chat-knowledge-base__queue-dismiss') as HTMLButtonElement).click();
+      (button(fixture, '[data-testid="chat-knowledge-base-queue"]-dismiss') as HTMLButtonElement).click();
       tick(fixture);
 
       expect(queueRows(fixture)).toHaveLength(0);
-      expect(element(fixture).querySelector('.chat-knowledge-base__queue')).toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-queue"]')).toBeNull();
     });
   });
 
@@ -716,7 +716,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       const before = JSON.stringify(SOURCES);
 
       expect(
-        rows(fixture).map((row) => row.querySelector('.chat-knowledge-base__entry-name')?.textContent?.trim())
+        rows(fixture).map((row) => row.querySelector('[data-testid="chat-knowledge-base-entry-name"]')?.textContent?.trim())
       ).toEqual(['Employee handbook', 'Price list 2026']);
       expect(fixture.componentInstance.items()).toEqual([
         { id: 'kb-1', label: 'Employee handbook', status: 'ready' },
@@ -737,7 +737,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
 
       expect(source.list).toHaveBeenCalledTimes(1);
       expect(rows(fixture)).toHaveLength(3);
-      expect(element(fixture).querySelector('.chat-knowledge-base__body')?.getAttribute('aria-busy')).toBe('false');
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-body"]')?.getAttribute('aria-busy')).toBe('false');
     });
 
     it('clears loading and renders the empty state when the source fails', () => {
@@ -746,8 +746,8 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       });
       const fixture = mount({}, [{ provide: AGENT_CHAT_KNOWLEDGE_BASE_SOURCE, useValue: source }]);
 
-      expect(element(fixture).querySelector('.chat-knowledge-base__body')?.getAttribute('aria-busy')).toBe('false');
-      expect(element(fixture).querySelector('.chat-knowledge-base__empty-text')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-body"]')?.getAttribute('aria-busy')).toBe('false');
+      expect(element(fixture).querySelector('[data-testid="chat-knowledge-base-empty-text"]')?.textContent?.trim()).toBe(
         'No documents yet'
       );
     });
@@ -894,8 +894,8 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     const fixture = mount({ entries: ENTRIES });
     expect(element(fixture).querySelector('ngx-decaf-file-input')).not.toBeNull();
     expect(element(fixture).querySelectorAll('ngx-decaf-button').length).toBeGreaterThan(2);
-    expect(element(fixture).querySelectorAll('ngx-decaf-checkbox')).toHaveLength(1);
-    expect(element(fixture).querySelectorAll(".chat-knowledge-base__row input[type='checkbox']")).toHaveLength(3);
+    expect(element(fixture).querySelectorAll('ngx-decaf-checkbox')).toHaveLength(4);
+    expect(element(fixture).querySelectorAll('[data-testid="chat-knowledge-base-row"] input[type="checkbox"]')).toHaveLength(3);
     fixture.componentRef.setInput('entries', []);
     tick(fixture);
     expect(element(fixture).querySelector('ngx-decaf-empty-state')).not.toBeNull();
@@ -926,11 +926,13 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
     style.textContent = coreCss;
     document.head.append(style);
     const fixture = mount({ entries: ENTRIES });
-    const checkbox = checkboxOf(rowOf(fixture, 'Employee handbook'));
+    const row = rowOf(fixture, 'Employee handbook');
+    const checkbox = checkboxOf(row);
+    const boxLabel = row.querySelector('ngx-decaf-checkbox label') as HTMLElement;
     expect(checkbox.type).toBe('checkbox');
     expect(checkbox.getAttribute('aria-label')).toBe('Select: Employee handbook');
-    expect(checkbox.classList.contains('h-6')).toBe(true);
-    expect(checkbox.classList.contains('w-6')).toBe(true);
+    expect(boxLabel.classList.contains('min-h-6')).toBe(true);
+    expect(boxLabel.classList.contains('min-w-6')).toBe(true);
     checkbox.focus();
     expect(checkbox.classList.contains('focus-visible:outline-2')).toBe(true);
     expect(compiledRule('focus-visible:outline-2')).toContain('outline-width:2px');

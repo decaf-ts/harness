@@ -79,12 +79,12 @@ checkbox.
 
 - The dialog renders nothing while `open` is false; `open` is not mutated by the component — Escape,
   the backdrop, the close button and the Done action emit `openChange(false)` for the host.
-- Native-element exception: the knowledge row uses a native checkbox to preserve the upstream
-  distinct "Select: <name>" accessible name. The library checkbox renders its internal input with
-  `aria-labelledby` and does not bind an `aria-label` override, so replacing the row checkbox with
-  the library control would lose that name.
-- The checkbox's Tailwind slot provides its target size, focus outline, palette color and
-  forced-colors fallback; do not add utility classes to the template — classes live in `theme.ts`.
+- The row checkbox is a library `ngx-decaf-checkbox`; its distinct "Select: <name>" accessible
+  name is applied to the inner input through `HarnessInnerAriaDirective`, and its id derives from
+  the component `uid` (`entryCheckboxId`).
+- The checkbox's Tailwind slot provides its target size; do not add utility classes to the
+  template — classes live in `theme.ts`. Element hooks are `data-testid` attributes
+  (`chat-knowledge-base-*`), not CSS class selectors.
 - Control gating: the header upload control is gated by `uploadEnabled`, the header close control
   renders whenever the dialog is open, per-row upload is gated by `uploadEnabled` and per-row
   delete by `deleteEnabled`. Icon-only controls carry a `title` tooltip mirroring their accessible

@@ -17,13 +17,13 @@ const SESSION_ID = "at-file-fixture";
 
 async function openChat(page: Page): Promise<void> {
   await page.goto(`/chat/${SESSION_ID}`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".at-file-composer .chat-composer__input", {
+  await page.waitForSelector(".at-file-composer [data-testid='chat-composer-input'] textarea", {
     timeout: 30_000,
   });
 }
 
 function composerInput(page: Page) {
-  return page.locator(".at-file-composer .chat-composer__input");
+  return page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea");
 }
 
 async function openPicker(page: Page, token = "@"): Promise<void> {
@@ -201,7 +201,7 @@ test.describe("at-file composer", () => {
     await expect(page.locator(".at-file-composer")).toHaveCount(0);
     await expect(page.locator(".at-file-composer__error")).toHaveCount(0);
     await expect(
-      page.locator("ngx-decaf-dcfh-composer-shell .chat-composer__input")
+      page.locator("ngx-decaf-dcfh-composer-shell [data-testid='chat-composer-input'] textarea")
     ).toBeVisible();
 
     expect(api.fileRequests().map((url) => url.pathname)).toContain(

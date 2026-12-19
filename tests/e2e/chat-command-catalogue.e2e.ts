@@ -68,15 +68,15 @@ async function openChat(page: Page): Promise<void> {
     timeout: 30_000,
   });
   // The page composer is either the at-file composer (files plugin enabled) or
-  // the DSW shell fallback; both render the shared `.chat-composer__input`.
+  // the DSW shell fallback; both render the shared `[data-testid='chat-composer-input'] textarea`.
   await expect(
-    page.locator(".harness-chat-page__composer .chat-composer__input"),
+    page.locator(".harness-chat-page__composer [data-testid='chat-composer-input'] textarea"),
   ).toBeVisible({ timeout: 30_000 });
 }
 
 /** Type the slash token into the page composer and wait for the palette. */
 async function openSlashPalette(page: Page, token = "/"): Promise<void> {
-  const input = page.locator(".harness-chat-page__composer .chat-composer__input");
+  const input = page.locator(".harness-chat-page__composer [data-testid='chat-composer-input'] textarea");
   await input.click();
   await input.press(token);
   await expect(page.locator('[data-testid="chat-slash-palette"]')).toBeVisible({

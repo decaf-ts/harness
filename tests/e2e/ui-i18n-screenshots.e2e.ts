@@ -117,7 +117,7 @@ const SCENARIOS: Scenario[] = [
     description: "Chat -- new conversation before the first message",
     setup: async (page) => {
       await page.goto("/chat", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".chat-composer__input:visible", {
+      await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", {
         timeout: 30_000,
       });
       await page.waitForTimeout(500);
@@ -129,7 +129,7 @@ const SCENARIOS: Scenario[] = [
       "Chat -- completed exchange with reasoning, tools, and assistant answer",
     setup: async (page) => {
       await page.goto("/chat/chat-fixture", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".chat-composer__input:visible", {
+      await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", {
         timeout: 30_000,
       });
       await sendMessage(page, "Show me the harness status.");
@@ -137,7 +137,7 @@ const SCENARIOS: Scenario[] = [
         timeout: 30_000,
       });
       await page.waitForFunction(
-        () => !document.querySelector(".chat-composer--running"),
+        () => !document.querySelector("[data-testid='chat-composer'][data-running='true']"),
         undefined,
         { timeout: 30_000 }
       );
@@ -151,7 +151,7 @@ const SCENARIOS: Scenario[] = [
       await page.goto("/chat/running-fixture", {
         waitUntil: "domcontentloaded",
       });
-      await page.waitForSelector(".chat-composer__input:visible", {
+      await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", {
         timeout: 30_000,
       });
       await sendMessage(page, "Keep working on the harness status.");
@@ -160,7 +160,7 @@ const SCENARIOS: Scenario[] = [
       // the underlying chat composer, so wait on that page-composer marker
       // instead of a wrapper-specific class.
       await page.waitForSelector(
-        ".harness-chat-page__composer .chat-composer--running",
+        ".harness-chat-page__composer [data-testid='chat-composer'][data-running='true']",
         {
           timeout: 30_000,
         }
@@ -585,7 +585,7 @@ async function clearReportOverlay(page: Page): Promise<void> {
 }
 
 async function sendMessage(page: Page, message: string): Promise<void> {
-  await page.fill(".chat-composer__input:visible", message);
+  await page.fill("[data-testid='chat-composer-input'] textarea:visible", message);
   await page.click('[data-action="send"]:visible');
 }
 

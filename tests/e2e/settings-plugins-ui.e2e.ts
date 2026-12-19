@@ -347,9 +347,9 @@ test.describe("settings round-trip", () => {
     );
 
     // Choose a different model through the model selector.
-    await page.locator(".chat-model-selector__trigger").first().click();
+    await page.locator("ngx-decaf-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
     const reasoner = page.locator(
-      '.chat-model-selector__option[data-model-id="deepseek-reasoner"]',
+      'button[data-model-id="deepseek-reasoner"]',
     );
     await expect(reasoner).toBeVisible();
     await reasoner.click();
@@ -428,12 +428,12 @@ test.describe("settings round-trip", () => {
 
     // The catalog arrives asynchronously after bootstrap; once applied the
     // selector must offer the contributed model alongside the DeepSeek fallback.
-    await page.locator(".chat-model-selector__trigger").first().click();
+    await page.locator("ngx-decaf-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
     const contributed = page.locator(
-      '.chat-model-selector__option[data-model-id="gpt-4o"]',
+      'button[data-model-id="gpt-4o"]',
     );
     await expect(contributed).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.chat-model-selector__option[data-model-id="deepseek-chat"]'))
+    await expect(page.locator('button[data-model-id="deepseek-chat"]'))
       .toBeVisible();
     await contributed.click();
 

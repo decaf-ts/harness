@@ -296,7 +296,7 @@ async function openChat(
   });
   expect(response, "navigation response").not.toBeNull();
   expect(response?.ok(), `document status ${response?.status()}`).toBe(true);
-  await page.waitForSelector(".chat-composer__input:visible", {
+  await page.waitForSelector("[data-testid='chat-composer-input'] textarea:visible", {
     timeout: 30_000,
   });
   return sessionId;

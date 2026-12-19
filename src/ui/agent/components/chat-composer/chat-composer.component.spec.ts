@@ -131,7 +131,7 @@ describe('DcfChatComposerComponent', () => {
     expect(element(fixture).querySelector('label')?.getAttribute('for')).toBe(fixture.componentInstance.textareaId());
     expect(actionButton(fixture, 'send')).not.toBeNull();
     expect(actionButton(fixture, 'stop')).toBeNull();
-    expect(element(fixture).querySelector('.chat-composer__hint')?.textContent).toContain('Enter to send');
+    expect(element(fixture).querySelector('[data-testid="chat-composer-hint"]')?.textContent).toContain('Enter to send');
   });
 
   it('uses an explicit placeholder when provided', () => {
@@ -261,10 +261,10 @@ describe('DcfChatComposerComponent', () => {
     const fixture = TestBed.createComponent(ChatComposerProjectionHostComponent);
     fixture.detectChanges();
     const composer = fixture.nativeElement.querySelector('ngx-decaf-chat-composer') as HTMLElement;
-    const row = composer.querySelector('.chat-composer__actions')!;
+    const row = composer.querySelector('[data-testid="chat-composer-actions"]')!;
 
-    expect(row.querySelector('.dcf-chat-composer__start [data-slot=start]')?.textContent).toBe('Attach');
-    expect(row.querySelector('.dcf-chat-composer__end [data-slot=end]')?.textContent).toBe('Model');
+    expect(row.querySelector('[data-role="start"] [data-slot=start]')?.textContent).toBe('Attach');
+    expect(row.querySelector('[data-role="end"] [data-slot=end]')?.textContent).toBe('Model');
     const legacy = composer.querySelector('[data-slot=legacy]')!;
     expect(row.compareDocumentPosition(legacy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -347,7 +347,7 @@ describe('DcfChatComposerComponent', () => {
   it('switches the hint to the running state while a response is in flight', () => {
     const fixture = mount({ running: true });
 
-    expect(element(fixture).querySelector('.chat-composer__hint')?.textContent).toContain('Agent is responding');
+    expect(element(fixture).querySelector('[data-testid="chat-composer-hint"]')?.textContent).toContain('Agent is responding');
   });
 
   it('does not refocus after a send when refocusOnSend is false', async () => {

@@ -191,7 +191,7 @@ describe('DcfChatMessageActionsComponent', () => {
     expect(clipboardWrite).toHaveBeenCalledWith('the answer');
     expect(copied).toEqual(['the answer']);
     expect(fixture.componentInstance.copied()).toBe(true);
-    expect(actionButton(fixture, 'copy')!.classList.contains('dcf-chat-message-actions__action--active')).toBe(true);
+    expect(actionButton(fixture, 'copy')!.classList.contains('text-primary-700')).toBe(true);
   });
 
   it('still emits the copy event when the clipboard is unavailable', async () => {
@@ -292,13 +292,12 @@ describe('DcfChatMessageActionsComponent', () => {
     expect(clipboardWrite).not.toHaveBeenCalled();
   });
 
-  it('applies the persistent class', () => {
+  it('reflects the persistent state on the root data attribute', () => {
     const fixture = mount({ persistent: true });
     expect(
-      element(fixture)
-        .querySelector('.dcf-chat-message-actions')
-        ?.classList.contains('dcf-chat-message-actions--persistent')
-    ).toBe(true);
+      element(fixture).querySelector('.dcf-chat-message-actions')?.getAttribute('data-persistent')
+    ).toBe('true');
+    expect(mount().nativeElement.querySelector('.dcf-chat-message-actions')?.getAttribute('data-persistent')).toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
@@ -388,14 +387,14 @@ describe('DcfChatMessageActionsComponent', () => {
 
     function menuItems(fixture: ComponentFixture<DcfChatMessageActionsComponent>): HTMLButtonElement[] {
       return Array.from(
-        element(fixture).querySelectorAll(".chat-message-actions__menu [role='menuitem']")
+        element(fixture).querySelectorAll("[data-testid='chat-message-actions-menu'] [role='menuitem']")
       ) as HTMLButtonElement[];
     }
 
     it('renders no overflow trigger when messageActions is empty', () => {
       const fixture = mount({ role: 'user', messageActions: [] });
 
-      expect(element(fixture).querySelector('.chat-message-actions__overflow')).toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-message-actions-overflow"]')).toBeNull();
       expect(moreButton(fixture)).toBeNull();
     });
 
@@ -438,7 +437,7 @@ describe('DcfChatMessageActionsComponent', () => {
     it('hides role-mismatched actions and shows the overflow only for matches', () => {
       const fixture = mount({ role: 'assistant', messageActions: [retract] });
 
-      expect(element(fixture).querySelector('.chat-message-actions__overflow')).toBeNull();
+      expect(element(fixture).querySelector('[data-testid="chat-message-actions-overflow"]')).toBeNull();
       expect(moreButton(fixture)).toBeNull();
     });
 
@@ -469,8 +468,8 @@ describe('DcfChatMessageActionsComponent', () => {
 
       const items = menuItems(fixture);
       const byId = (id: string) => items.find((item) => item.getAttribute('data-action') === `message-action-${id}`);
-      expect(byId('rewind')!.classList.contains('chat-message-actions__menu-item--danger')).toBe(true);
-      expect(byId('quote')!.classList.contains('chat-message-actions__menu-item--danger')).toBe(false);
+      expect(byId('rewind')!.getAttribute('data-destructive')).toBe('true');
+      expect(byId('quote')!.getAttribute('data-destructive')).toBeNull();
     });
 
     it('keeps the overflow available while running even though built-ins are disabled', () => {
@@ -530,7 +529,7 @@ describe('DcfChatMessageActionsComponent', () => {
       moreButton(fixture)!.click();
       fixture.detectChanges();
 
-      (element(fixture).querySelector('.chat-message-actions__backdrop') as HTMLElement).click();
+      (element(fixture).querySelector('[data-testid="chat-message-actions-backdrop"]') as HTMLElement).click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.menuOpen()).toBe(false);

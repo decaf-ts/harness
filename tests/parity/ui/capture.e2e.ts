@@ -1018,7 +1018,7 @@ test.describe("phase-8 parity screenshots", () => {
       plugin: "shared",
       route: "/chat/chat-fixture",
       label: "chat-shared",
-      selector: ".chat-composer__input",
+      selector: "[data-testid='chat-composer-input'] textarea",
       directory: SHARED,
     });
     assertNoErrors(errors, "chat-shared");
@@ -1032,7 +1032,7 @@ test.describe("phase-8 parity screenshots", () => {
       selector: ".harness-chat-page__conversation",
       label: "chat",
       setup: async (target) => {
-        const input = target.locator(".chat-composer__input:visible").first();
+        const input = target.locator("[data-testid='chat-composer-input'] textarea:visible").first();
         await input.fill("Summarise the harness status.");
         await target.locator('[data-action="send"]:visible').first().click();
         await target.waitForSelector(".agent-chat__message--assistant", { timeout: 30_000 });
@@ -1040,7 +1040,7 @@ test.describe("phase-8 parity screenshots", () => {
           target.locator(".agent-chat__message--assistant").first()
         ).toContainText("mock provider", { timeout: 30_000 });
         await target.waitForFunction(
-          () => !document.querySelector(".chat-composer--running"),
+          () => !document.querySelector("[data-testid='chat-composer'][data-running='true']"),
           undefined,
           { timeout: 30_000 }
         );
@@ -1224,7 +1224,7 @@ test.describe("phase-8 parity screenshots", () => {
       selector: ".harness-chat-page__composer",
       label: "composer",
       setup: async (target) => {
-        const input = target.locator(".harness-chat-page__composer .chat-composer__input");
+        const input = target.locator(".harness-chat-page__composer [data-testid='chat-composer-input'] textarea");
         await expect(input).toBeVisible({ timeout: 30_000 });
         await input.fill("parity composer text");
         await expect(input).toHaveValue("parity composer text");

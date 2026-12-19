@@ -39,18 +39,13 @@ The selector exposes `toggle()`, `close()`, `select(value)`, and `rollback()` fo
 
 ## Display and accessibility
 
-The trigger is a borderless pill that shows the translated “Conversation visibility” label and current value. It opens an upward panel. It exposes
-`aria-haspopup="listbox"` and `aria-expanded`; when open, a labelled listbox presents native button
-options with `role="option"` and `aria-selected`, plus their explanatory hints.
-
-## Native-element exception
-
-The native trigger and options preserve upstream listbox semantics. The button component API has no
-`aria-haspopup` or `role` forwarding input in
-`lib/components/button/button.component.ts`,
-and its inner button template forwards expanded/pressed state but not popup or option roles in
-`lib/components/button/button.component.html`.
-Theme slots retain palette-based focus outlines, target sizing and forced-colors behavior.
+The trigger is a borderless library `ngx-decaf-button` pill that shows the translated “Conversation
+visibility” label and current value. It opens an upward panel. The trigger forwards
+`aria-haspopup="listbox"` and `aria-expanded` to its inner button; when open, a labelled listbox
+presents library `ngx-decaf-button` options whose inner buttons receive `role="option"`,
+`aria-selected` and `data-visibility` through `HarnessInnerAriaDirective`, plus their explanatory
+hints in `data-slot` spans. Theme slots retain palette-based focus outlines, target sizing and
+forced-colors behavior.
 
 ## Translation keys
 
