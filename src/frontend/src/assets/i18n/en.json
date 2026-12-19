@@ -193,6 +193,30 @@
       },
       "route": {
         "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list."
+      },
+      "composer": {
+        "placeholder": "Type your prompt here...",
+        "attach": "Attach a file",
+        "removeAttachment": "Remove attachment",
+        "contextWindow": "Context window",
+        "contextTokens": "{used} / {window} tokens ({percent}%)",
+        "model": "Model",
+        "effort": "Effort",
+        "effortDefault": "Default",
+        "search": "Search agents and models",
+        "defaultTag": "Default",
+        "fastMode": "Fast mode",
+        "autoCompact": "Auto-compact",
+        "autoCompactAuto": "Auto",
+        "autoCompact200k": "200k",
+        "autoCompact1m": "1M",
+        "autoCompactFailed": "Could not save the Auto-compact setting. Try again.",
+        "micDisabled": "Voice input (coming soon)",
+        "send": "Send",
+        "stop": "Stop",
+        "manageProviders": "Manage providers",
+        "addFavourite": "Add to favourites",
+        "removeFavourite": "Remove from favourites"
       }
     },
     "ai": {

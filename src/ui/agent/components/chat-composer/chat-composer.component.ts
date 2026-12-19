@@ -49,6 +49,8 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly clearOnSend = input(true);
   readonly refocusOnSend = input(true);
   readonly placeholder = input<string>('component.agent.composer.promptPlaceholder');
+  /** Whether a file is staged so Send stays enabled on an empty draft. */
+  readonly hasAttachments = input(false);
   readonly minRows = input(1);
   readonly maxRows = input(6);
   readonly ariaLabel = input('');
@@ -88,7 +90,9 @@ export class DcfChatComposerComponent implements IDecafComponent {
   private atToken: { start: number; end: number } | null = null;
   readonly textareaId = computed(() => `${this.uid()}-textarea`);
   readonly inputDisabled = computed(() => this.disabled() || (this.running() && this.disabledWhileRunning()));
-  readonly canSend = computed(() => !this.disabled() && !this.running() && this.draft().trim().length > 0);
+  readonly canSend = computed(
+    () => !this.disabled() && !this.running() && (this.draft().trim().length > 0 || this.hasAttachments())
+  );
   readonly canStop = computed(() => this.running() && !this.disabled());
   readonly hintKey = computed(() =>
     this.running() ? 'component.agent.composer.running_hint' : 'component.agent.composer.hint'

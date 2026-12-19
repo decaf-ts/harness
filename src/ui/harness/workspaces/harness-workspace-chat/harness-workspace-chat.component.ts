@@ -46,7 +46,7 @@ import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WorkspaceService } from "../workspace.service";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
-import { harnessWorkspaceChatTheme } from "./theme";
+import { harnessWorkspaceChatTheme, harnessWorkspaceComposerTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
 @Dynamic()
@@ -70,6 +70,8 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
 export class HarnessWorkspaceChatComponent implements OnInit {
   /** Tailwind class slots of the component. */
   readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
+  /** Composer theme override carrying the harness card look. */
+  protected readonly composerTheme = harnessWorkspaceComposerTheme;
 
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);

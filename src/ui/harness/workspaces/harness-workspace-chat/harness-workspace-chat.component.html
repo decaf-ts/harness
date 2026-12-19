@@ -43,14 +43,15 @@
         (dismiss)="handleAtDismiss()"
       />
     }
-    @if (attachments().length > 0) {
-      <ngx-decaf-chat-attachment-preview [attachments]="attachments()" (remove)="handleRemoveAttachment($event)" />
-    }
     <ngx-decaf-chat-composer
       #composer
       [className]="theme.composerCard"
+      [theme]="composerTheme"
+      [background]="'default'"
+      [placeholder]="'harness.workspace.composer.placeholder'"
       [value]="draft()"
       [running]="running()"
+      [hasAttachments]="attachments().length > 0"
       [atFileEnabled]="atFileEnabled()"
       (valueChange)="handleDraftChange($event)"
       (send)="handleSend($event)"
@@ -60,6 +61,14 @@
       (atPick)="handleAtPick()"
       (atDismiss)="handleAtDismiss()"
     >
+      @if (attachments().length > 0) {
+        <ngx-decaf-chat-attachment-preview
+          chatComposerTop
+          [variant]="'pill'"
+          [attachments]="attachments()"
+          (remove)="handleRemoveAttachment($event)"
+        />
+      }
       <div chatComposerStart [class]="theme.selectors">
         <ngx-decaf-chat-attachment-input [disabled]="running()" (filesSelected)="handleFilesSelected($event)" />
         <ngx-decaf-chat-model-selector

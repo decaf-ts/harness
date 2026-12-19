@@ -193,6 +193,30 @@
       },
       "route": {
         "unknownWorkspace": "Workspace “{id}” não foi encontrado. Escolha um workspace da lista."
+      },
+      "composer": {
+        "placeholder": "Digite seu prompt aqui...",
+        "attach": "Anexar um arquivo",
+        "removeAttachment": "Remover anexo",
+        "contextWindow": "Janela de contexto",
+        "contextTokens": "{used} / {window} tokens ({percent}%)",
+        "model": "Modelo",
+        "effort": "Esforço",
+        "effortDefault": "Padrão",
+        "search": "Pesquisar agentes e modelos",
+        "defaultTag": "Padrão",
+        "fastMode": "Modo rápido",
+        "autoCompact": "Auto-compactação",
+        "autoCompactAuto": "Auto",
+        "autoCompact200k": "200k",
+        "autoCompact1m": "1M",
+        "autoCompactFailed": "Não foi possível salvar a Auto-compactação. Tente novamente.",
+        "micDisabled": "Entrada de voz (em breve)",
+        "send": "Enviar",
+        "stop": "Parar",
+        "manageProviders": "Gerenciar provedores",
+        "addFavourite": "Adicionar aos favoritos",
+        "removeFavourite": "Remover dos favoritos"
       }
     },
     "ai": {
