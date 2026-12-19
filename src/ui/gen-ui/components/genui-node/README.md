@@ -46,16 +46,23 @@ entry's `_genui-palette.scss` dark mixin.
 
 Helpers, grouped by concern: localization (`t`); node inspection (`asNode`, `n`, `children`,
 `listItems`, `listText`, `isNodeItem`); conditions (`visible`, `enabled`, `gated`, `withinDepth`);
-actions and fields (`fire`, `fieldValue`, `numericValue`, `onText`, `onNumber`, `onSelect`,
-`onSegmented`, `onToggle`); choices (`isGroupedMulti`, `hasGroup`, `selectedChoiceLabels`,
-`selectedChoiceCount`, `toggleChoice`, `isChosen`, `submittedChoices`, `answerValue`, `selectRadio`,
-`isLocalRadio`, `chooseLocal`, `defaultSelected`); panels (`togglePanel`, `isPanelOpen`); tabs
-(`tabItems`); library-primitive tone mapping (`calloutColor`, `badgeColor`); links and media (`safeUrl`, `href`, `onLink`); presentation (`initials`, `iconText`,
-`sparkPoints`, `sparkArea`, `chartData`, `chartMax`, `barWidth`, `donutGradient`, `linePath`,
-`tableRows`, `tableCellClass`, `cellText`, `cellBar`, `cellSpark`, `tableTotal`, `copy`,
-`tableMarkdown`, `tableCsv`, `answerOption`, `gradeQuiz`, `answeredCount`, `canSubmit`, `submit`,
-`resetPaper`, `stepState`, `stringify`, `fileTreeChildren`, `blockCellText`, `blockCellSub`,
-`blockCellTone`, `blockCellColor`, `blockRows`).
+actions, fields and control ids (`fieldId`, `fire`, `fieldValue`, `numericValue`, `onText`,
+`onNumber`, `onSelect`, `onSegmented`, `onToggle`, `onSwitch`, `onRadio`); choices
+(`isGroupedMulti`, `hasGroup`, `selectedChoiceLabels`, `selectedChoiceCount`, `toggleChoice`,
+`isChosen`, `submittedChoices`, `answerValue`, `selectRadio`, `isLocalRadio`, `chooseLocal`,
+`defaultSelected`); panels (`togglePanel`, `isPanelOpen`); tabs (`tabItems`); library-primitive
+tone mapping (`calloutColor`, `badgeColor`); links and media (`safeUrl`, `href`, `onLink`);
+control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `radioOptions`,
+`radioValue`, `radioName`, `dateKey`, `dateLabel`, `sliderValue`); class helpers (`textClass`,
+`rowClass`, `cardClass`, `progressClass`, `statValueClass`, `arrowShaftClass`, `iconClass`,
+`blockCellClass`, `tableWrapClass`, `stepDotClass`, `quizOptionClass`, `quizResultToneClass`,
+`choiceItemClass`, `buttonClass`, `nodeButtonClass`, `segmentedOptionClass`, `segmentedActive`,
+`compareClass`); presentation (`initials`, `iconText`, `sparkPoints`, `sparkArea`, `chartData`,
+`chartMax`, `barWidth`, `donutGradient`, `linePath`, `tableRows`, `tableCellClass`, `cellText`,
+`cellBar`, `cellSpark`, `tableTotal`, `copy`, `tableMarkdown`, `tableCsv`, `answerOption`,
+`gradeQuiz`, `answeredCount`, `canSubmit`, `submit`, `resetPaper`, `stepState`, `stringify`,
+`fileTreeChildren`, `blockCellText`, `blockCellSub`, `blockCellTone`, `blockCellColor`,
+`blockRows`).
 
 ## Behavior contracts (do not weaken)
 
