@@ -272,7 +272,7 @@
             }
           </div>
         }
-        @if (showFast()) {
+        @if (fastModeEnabled() && showFast()) {
           <div [class]="resolvedTheme().panelSettingRow" data-slot="fast-mode-row">
             <span [class]="resolvedTheme().panelSettingLabel">{{ 'harness.workspace.composer.fastMode' | translate }}</span>
             <button

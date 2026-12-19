@@ -53,6 +53,7 @@ the Effort row, the conditional Fast mode row and the Auto-compact segmented row
 | --- | --- | --- | --- |
 | `variant` | `'default' \| 'panel'` | `'default'` | Single-panel layout with labelled trigger. |
 | `fastMode` | `boolean` | `false` | Fast mode switch state. |
+| `fastModeEnabled` | `boolean` | `false` | Feature switch: renders the Fast mode row. Off by default (the server does not act on Fast mode yet). |
 | `autoCompact` | `'auto' \| '200k' \| '1m'` | `'auto'` | Active Auto-compact segment. |
 | `favorites` | `readonly AgentChatModelFavorite[]` | `[]` | Favourite models shown first for the active provider. |
 | `providerIcons` | `Record<string, string>` | `{}` | Optional provider mark URL override keyed by provider label. |
@@ -64,4 +65,6 @@ the Effort row, the conditional Fast mode row and the Auto-compact segmented row
 
 `providerMark(providerId, baseUrl)` is the public resolver method (provider id plus base URL
 host; `mock` none, `deepseek` mark, host table, else `cloud-code`). The Fast mode row shows iff
-the selected model (else the default, else the first model) has `supportsFast === true`.
+`fastModeEnabled` is `true` and the selected model (else the default, else the first model) has
+`supportsFast === true`. With the default (`false`) the row is absent from the DOM, leaves no gap or
+divider, and `fastModeChange` never emits (do not regress: the workspace chat ships it off).
