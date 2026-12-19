@@ -6,8 +6,9 @@
  * the same string. Colours come only from the library palette (`gray-*`, `white`, `primary-*`,
  * `secondary-light-*`, `success-*`, `warning-*` and `error-*`): muted text uses the AA-safe
  * `text-gray-500 dark:text-gray-400` pairing on neutral surfaces, `text-gray-600 dark:text-gray-400`
- * on the tinted hero panel and muted tone/icon slots (`heroSubtitle`, `textTones.muted`,
- * `iconTones.muted`) and full-contrast inherited ink
+ * on muted tone/icon slots (`textTones.muted`, `iconTones.muted`), `text-gray-600 dark:text-gray-300`
+ * on the accent-tinted hero panel (`heroSubtitle`; dark gray-300 passes on page/card/flat/nested
+ * tints) and full-contrast inherited ink
  * on tinted block cells (`blocksCellSub`); surfaces use `bg-white dark:bg-white/[0.03]` and
  * borders use `border-gray-200 dark:border-gray-700`. The keyed records paint the states the
  * renderer derives (text size/tone, card tone, block cell variant/tone, table cell type, step
@@ -481,7 +482,7 @@ export const genuiNodeTheme = {
     'text-[0.72rem] tracking-[0.08em] text-primary-700 uppercase dark:text-primary-300',
   heroValue: 'text-[2.4rem] leading-none font-bold',
   heroTitle: 'm-0 text-[1.05rem]',
-  heroSubtitle: 'm-0 text-gray-600 dark:text-gray-400',
+  heroSubtitle: 'm-0 text-gray-600 dark:text-gray-300',
   heroDelta: 'text-[0.8rem] text-success-700 dark:text-success-400',
   spark: 'h-6 w-full text-secondary-light-500 dark:text-secondary-light-400',
   sparkInline:
