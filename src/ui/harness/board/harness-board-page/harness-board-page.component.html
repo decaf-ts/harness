@@ -91,7 +91,7 @@
               [attr.data-task-source]="$any(task).source"
             >
               <div [class]="theme.cardTop">
-                <span [class]="theme.cardId">
+                <span [class]="theme.cardId" data-slot="card-id">
                   {{ $any(task).externalId || shortId($any(task).id) }}
                 </span>
                 <span
@@ -105,7 +105,7 @@
                   {{ 'harness.board.source.' + $any(task).source | translate }}
                 </span>
               </div>
-              <span [class]="theme.cardTitle">{{ $any(task).title }}</span>
+              <span [class]="theme.cardTitle" data-slot="card-title">{{ $any(task).title }}</span>
               <div [class]="theme.cardMeta">{{ cardMeta($any(task)) }}</div>
               @if (subtaskProgress($any(task)); as progress) {
                 <div [class]="theme.subs" data-testid="board-card-progress">
@@ -116,12 +116,15 @@
                 </div>
               }
               <div [class]="theme.cardFoot">
-                <span [class]="theme.avatarSm" aria-hidden="true">
+                <span [class]="theme.avatarSm" data-slot="avatar" aria-hidden="true">
                   {{ initials(routeLabel($any(task))) }}
                 </span>
-                <span [class]="theme.cardAssignee">{{ routeLabel($any(task)) }}</span>
+                <span [class]="theme.cardAssignee" data-slot="card-assignee">{{ routeLabel($any(task)) }}</span>
                 <span [class]="theme.spacer"></span>
-                <span [class]="toneClass(theme.pillTone, statusTone($any(task))) || theme.pill">
+                <span
+                  [class]="toneClass(theme.pillTone, statusTone($any(task))) || theme.pill"
+                  data-slot="status-pill"
+                >
                   {{ statusLabel($any(task)) }}
                 </span>
                 @if (costForTask($any(task)); as cost) {
@@ -191,7 +194,7 @@
               {{ 'harness.board.drawer.assignee' | translate }}
             </div>
             <div [class]="theme.assignee" data-testid="board-drawer-assignee">
-              <span [class]="theme.avatar" aria-hidden="true">
+              <span [class]="theme.avatar" data-slot="avatar" aria-hidden="true">
                 {{ routeLabel(task).slice(0, 2).toUpperCase() }}
               </span>
               <span [class]="theme.assigneeName">{{ routeLabel(task) }}</span>
@@ -217,6 +220,7 @@
                   type="button"
                   [unstyled]="true"
                   [className]="toneClass(theme.nodeTone, node.status) || theme.graphNode"
+                  data-slot="graph-node"
                   [attr.data-node-status]="node.status"
                   (clickEvent)="selectedId.set(node.id)"
                 >
@@ -255,15 +259,15 @@
               {{ 'harness.board.drawer.budget' | translate }}
             </div>
             <div [class]="theme.cost">
-              <div [class]="theme.costRow">
+              <div [class]="theme.costRow" data-slot="cost-row">
                 <span>{{ 'harness.board.drawer.tokensInOut' | translate }}</span>
                 <b [class]="theme.mono">{{ tokenSummary(task) }}</b>
               </div>
-              <div [class]="theme.costRow">
+              <div [class]="theme.costRow" data-slot="cost-row">
                 <span>{{ 'harness.board.drawer.costSoFar' | translate }}</span>
                 <b [class]="theme.costValue">{{ costForTask(task) || '—' }}</b>
               </div>
-              <div [class]="theme.costRow">
+              <div [class]="theme.costRow" data-slot="cost-row">
                 <span>{{ 'harness.board.drawer.budgetCap' | translate }}</span>
                 <b [class]="theme.costValue">{{ 'harness.board.drawer.noBudget' | translate }}</b>
               </div>

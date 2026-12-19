@@ -35,11 +35,11 @@ agents from `HarnessUiApi` and auto-selects the workflow to edit. It carries onl
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from `NgxMediaService.isDarkModeSignal()`. |
 
 Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`, `doc`, `name`,
-`selectedNodeId`, `addBlockKind`, `palette`, `addBlockOptions`, `nodeSelectOptions`,
-`edgeFromOptions`, `edgeToOptions`, `edgeBranchOptions`, `validation`, `run`, `live`, `runs`, `runInput`,
-`starting`, `cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computeds: `mix`,
-`selectedNode`, `stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`,
-`canCancel`, `elapsedMs`. Public methods: `ngOnInit`, `ngOnDestroy`, `select`, `reloadRuns`,
+`selectedNodeId`, `addBlockKind`, `palette`, `validation`, `run`, `live`, `runs`, `runInput`,
+`starting`, `cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Plain readonly array:
+`edgeBranchOptions`. Computeds: `mix`, `selectedNode`, `stage`, `meta`, `liveRun`, `blocks`,
+`logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`, `addBlockOptions`,
+`nodeSelectOptions`, `edgeFromOptions`, `edgeToOptions`. Public methods: `ngOnInit`, `ngOnDestroy`, `select`, `reloadRuns`,
 `openRun`, `formatTime`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`, `newWorkflow`,
 `addBlock`, `addSelectedBlock`, `fieldId`, `valueOf`, `setAddBlockKind`, `setEdgeBranch`,
 `selectNodeById`, `patchBlock`, `removeBlock`, `addEdge`,
@@ -87,7 +87,7 @@ The keys already exist in `src/lib/i18n/data/{en,pt}.json`; this component adds 
   `workflow-run-elapsed`, `workflow-run-total`, `workflow-run-pending`, `workflow-run-error`,
   `workflow-run-blocks`, `workflow-run-logs`, `workflow-mix`, `workflow-name-input`,
   `workflow-alert`, `workflow-status`, `workflow-validation`, `workflow-stage-scroll`,
-  `workflow-edges`, `workflow-remove-edge`, `workflow-node-selected`.
+  `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`, `workflow-node-selected`.
 - Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
@@ -95,6 +95,11 @@ The keys already exist in `src/lib/i18n/data/{en,pt}.json`; this component adds 
 
 Query node cards with `li[data-testid^="workflow-node-"]`: the selected badge carries
 `data-testid="workflow-node-selected"`, so a bare `[data-testid^="workflow-node-"]` also matches it.
+The selected workflow chip carries `data-selected="true"`; node cards expose `data-state`
+(`selected` / `held`) plus `data-block-kind` and `data-tone`; node anatomy uses `data-slot`
+values `node-kind`, `node-status`, `node-gate`, `node-io`, `port-in` and `port-out`; the legend
+swatches use `data-slot="swatch"`, the mix badge `data-slot="badge"`, the run chip id
+`data-slot="run-chip-id"` and error log lines `data-slot="log-line-error"`.
 
 ## Gotchas
 

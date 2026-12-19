@@ -206,7 +206,7 @@ test.describe("SAA-3803 projects/board/graph UI live", () => {
     await openApp(page, "/board");
     const card = page.locator(`[data-testid="board-card-${taskIds.inProgress}"]`);
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await expect(card.locator(".harness-board__card-title")).toContainText(
+    await expect(card.locator('[data-slot="card-title"]')).toContainText(
       "UI-96 in progress task",
     );
     await card.click();
@@ -265,7 +265,7 @@ test.describe("SAA-3803 projects/board/graph UI live", () => {
       });
     });
     await openApp(page, "/board");
-    await expect(page.locator(".harness-board__state--error")).toBeVisible();
+    await expect(page.locator('[data-testid="board-error"]')).toBeVisible();
     await capture(
       page,
       {
@@ -278,17 +278,17 @@ test.describe("SAA-3803 projects/board/graph UI live", () => {
       "board-error",
     );
     await page.locator('[data-testid="board-retry"]').click();
-    await expect(page.locator(".harness-board__state--error")).toBeHidden();
+    await expect(page.locator('[data-testid="board-error"]')).toBeHidden();
   });
 
   test("UI-103 legend + zoom controls", async ({ page }) => {
     await pointClientAtApi(page);
     await openApp(page, "/graph");
 
-    const legend = page.locator(".harness-graph__legend");
+    const legend = page.locator('[data-testid="graph-canvas-legend"]');
     await expect(legend).toBeVisible({ timeout: 60_000 });
-    const zoomIn = page.locator('.harness-graph__zoom-button[aria-label="harness.graph.zoom.in"]');
-    const anyZoom = page.locator(".harness-graph__zoom-button");
+    const zoomIn = page.locator('[data-testid="graph-canvas-zoom-in"] button');
+    const anyZoom = page.locator('[data-testid="graph-canvas-zoom"] button');
     await expect
       .poll(async () => (await zoomIn.count()) || (await anyZoom.count()))
       .toBeGreaterThan(0);
@@ -311,9 +311,9 @@ test.describe("SAA-3803 projects/board/graph UI live", () => {
     await pointClientAtApi(page);
     await openApp(page, `/graph?projectId=${emptyProjectId}`);
 
-    const state = page.locator(".harness-graph__state");
+    const state = page.locator('[data-testid="graph-canvas-state"]');
     await expect(state).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator(".harness-graph__svg")).toHaveCount(0);
+    await expect(page.locator('[data-testid="graph-canvas-svg"]')).toHaveCount(0);
     await capture(
       page,
       {

@@ -51,9 +51,9 @@
  * @property {string} bar - Subtask progress track.
  * @property {string} barFill - Subtask progress fill; the template sets its percentage width.
  * @property {string} cardFoot - Card footer with the assignee, status pill and cost.
- * @property {string} avatarSm - Small card avatar, repeating the avatar base at 20 px.
+ * @property {string} avatarSm - Small card avatar, repeating the avatar base at 20 px; the dark primary fill flips its initials to `dark:text-gray-950`.
  * @property {string} cardAssignee - Card assignee label with ellipsis.
- * @property {string} pill - Status pill base.
+ * @property {string} pill - Status pill base; the neutral muted text uses `text-gray-600` on `bg-gray-100` for AA in light mode.
  * @property {string} pillRun - Running pill, repeating the pill base.
  * @property {string} pillCost - Cost pill, repeating the pill base.
  * @property {string} drawer - Task drawer surface and stacking rules under 900 px.
@@ -65,11 +65,11 @@
  * @property {string} drawerSection - One labelled drawer section.
  * @property {string} fieldLabel - Uppercase field label of every drawer section.
  * @property {string} assignee - Assignee summary row surface.
- * @property {string} avatar - Drawer avatar (22 px) over the avatar base.
+ * @property {string} avatar - Drawer avatar (22 px) over the avatar base; dark mode flips the initials to `dark:text-gray-950`.
  * @property {string} assigneeName - Assignee label with ellipsis.
  * @property {string} routeChip - Route-kind chip layout only; its colour comes from `routeTone`.
  * @property {string} graphNode - Subtask graph node button, neutral state.
- * @property {string} graphIcon - Subtask graph node status glyph, neutral state.
+ * @property {string} graphIcon - Subtask graph node status glyph, neutral state; muted text uses `text-gray-600` on `bg-gray-100` for AA in light mode.
  * @property {string} graphTitle - Subtask graph node title with ellipsis.
  * @property {string} timeline - Activity timeline list with its rail.
  * @property {string} tl - One activity entry with its dot marker; the dot colour comes from
@@ -229,10 +229,10 @@ export const harnessBoardPageTheme = {
   cardFoot:
     'flex items-center gap-1.5 border-t border-gray-200 pt-2 text-[11px] text-gray-500 dark:border-gray-700 dark:text-gray-400',
   avatarSm:
-    'grid h-5 w-5 place-items-center rounded-[7px] bg-primary-600 text-[9px] font-bold text-white dark:bg-primary-500',
+    'grid h-5 w-5 place-items-center rounded-[7px] bg-primary-600 text-[9px] font-bold text-white dark:bg-primary-500 dark:text-gray-950',
   cardAssignee: 'max-w-36 truncate',
   pill:
-    'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-gray-100 px-[7px] text-[10px] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-gray-100 px-[7px] text-[10px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-400',
   pillRun:
     'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-primary-100 px-[7px] text-[10px] font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-400',
   pillCost:
@@ -253,13 +253,13 @@ export const harnessBoardPageTheme = {
   assignee:
     'flex items-center gap-2 rounded-lg border border-gray-200 px-[9px] py-[7px] text-xs text-gray-900 dark:border-gray-700 dark:text-white',
   avatar:
-    'grid h-[22px] w-[22px] place-items-center rounded-[7px] bg-primary-600 text-[9px] font-bold text-white dark:bg-primary-500',
+    'grid h-[22px] w-[22px] place-items-center rounded-[7px] bg-primary-600 text-[9px] font-bold text-white dark:bg-primary-500 dark:text-gray-950',
   assigneeName: 'truncate',
   routeChip: 'ms-auto rounded-full px-[7px] py-0.5 text-[10px] font-semibold capitalize',
   graphNode:
     'flex w-full cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-[9px] py-[7px] text-start font-[inherit] text-[11.5px] text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 [&+&]:mt-1.5 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus-visible:outline-primary-400',
   graphIcon:
-    'inline-grid h-[18px] w-[18px] place-items-center rounded-full bg-gray-100 text-[9px] text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'inline-grid h-[18px] w-[18px] place-items-center rounded-full bg-gray-100 text-[9px] text-gray-600 dark:bg-white/10 dark:text-gray-400',
   graphTitle: 'truncate',
   timeline:
     'm-0 ms-[5px] list-none border-s-2 border-gray-200 ps-3 dark:border-gray-700',

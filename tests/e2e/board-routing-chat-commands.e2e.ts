@@ -28,6 +28,13 @@ async function openApp(page: Page, path: string): Promise<void> {
   await page.waitForSelector(".harness-shell", { timeout: 30_000 });
 }
 
+async function pickOption(host: Locator, label: string): Promise<void> {
+  await host.locator('[role="combobox"]').click();
+  const option = host.locator('[role="option"]', { hasText: label });
+  await expect(option).toHaveCount(1);
+  await option.click();
+}
+
 test.describe("board routing + chat slash palette (P9-S)", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((base) => {
@@ -44,7 +51,7 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
 
     await expect(page.locator('[data-testid="board-page"]')).toBeVisible();
     const card = page
-      .locator(".harness-board__card", { hasText: TASK_TITLE })
+      .locator('[data-testid^="board-card-"]', { hasText: TASK_TITLE })
       .first();
     await expect(card).toBeVisible();
     await card.click();
@@ -56,9 +63,9 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
     const agentSelect = page.locator(
       '[data-testid="board-drawer-agent-select"]'
     );
-    const runAgent = page.locator('[data-testid="board-route-agent"]');
+    const runAgent = page.locator('[data-testid="board-route-agent"] button');
     await expect(runAgent).toBeDisabled();
-    await agentSelect.selectOption({ label: "Routing Reviewer" });
+    await pickOption(agentSelect, "Routing Reviewer");
     await expect(runAgent).toBeEnabled();
     await runAgent.click();
     await expect(
@@ -75,9 +82,9 @@ test.describe("board routing + chat slash palette (P9-S)", () => {
     const workflowSelect = page.locator(
       '[data-testid="board-drawer-workflow-select"]'
     );
-    const runWorkflow = page.locator('[data-testid="board-route-workflow"]');
+    const runWorkflow = page.locator('[data-testid="board-route-workflow"] button');
     await expect(runWorkflow).toBeDisabled();
-    await workflowSelect.selectOption({ label: "Routing Notify" });
+    await pickOption(workflowSelect, "Routing Notify");
     await expect(runWorkflow).toBeEnabled();
     await runWorkflow.click();
     await expect(
@@ -453,7 +460,7 @@ async function openBoardDrawer(page: Page): Promise<Locator> {
   await openApp(page, "/board");
   await expect(page.locator('[data-testid="board-page"]')).toBeVisible();
   const card = page
-    .locator(".harness-board__card", { hasText: TASK_TITLE })
+    .locator('[data-testid^="board-card-"]', { hasText: TASK_TITLE })
     .first();
   await expect(card).toBeVisible();
   await card.click();
@@ -472,7 +479,7 @@ async function openBoardDrawerFor(
 ): Promise<{ drawer: Locator; taskId: string }> {
   await openApp(page, "/board");
   await expect(page.locator('[data-testid="board-page"]')).toBeVisible();
-  const card = page.locator(".harness-board__card", { hasText: title }).first();
+  const card = page.locator('[data-testid^="board-card-"]', { hasText: title }).first();
   await expect(card).toBeVisible();
   const taskId = (await card.getAttribute("data-task-id")) ?? "";
   await card.click();
@@ -487,11 +494,11 @@ async function openBoardDrawerFor(
  * authoritative; this guard only proves axe did not also flag them as a
  * `color-contrast` violation.
  */
-const REPAIRED_DRAWER_CLASSES = [
-  "harness-board__route-chip",
-  "harness-board__route-status",
-  "harness-board__priority",
-  "harness-board__route-error",
+const REPAIRED_DRAWER_HOOKS = [
+  "board-drawer-route-kind",
+  "board-route-status",
+  "data-priority",
+  "board-route-error",
 ] as const;
 
 function expectNoRepairedContrastViolation(
@@ -505,7 +512,7 @@ function expectNoRepairedContrastViolation(
       violation.nodes.map((node) => node.target.join(" "))
     );
   const hits = targets.filter((target) =>
-    REPAIRED_DRAWER_CLASSES.some((className) => target.includes(className))
+    REPAIRED_DRAWER_HOOKS.some((hook) => target.includes(hook))
   );
   expect(
     hits,
@@ -671,7 +678,7 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       // The seeded high-priority task exercises the repaired priority text and
       // the avatar fill; both live inside the scoped drawer.
       await expect(drawer.locator('[data-priority="high"]')).toBeVisible();
-      await expect(drawer.locator(".harness-board__avatar")).toBeVisible();
+      await expect(drawer.locator('[data-slot="avatar"]')).toBeVisible();
       await setColorScheme(page, scheme);
       expectA11yAtLeast95(
         await runScopedAxe(page, '[data-testid="board-drawer"]'),
@@ -682,13 +689,13 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
       // surfaces, so assert the measured WCAG AA ratio directly.
       await expectContrast(
         page,
-        '.harness-board__priority[data-priority="high"]',
+        '[data-testid="board-drawer"] [data-priority="high"]',
         "drawer high-priority label",
         scheme
       );
       await expectContrast(
         page,
-        ".harness-board__avatar",
+        '[data-testid="board-drawer-assignee"] [data-slot="avatar"]',
         "drawer avatar",
         scheme
       );
@@ -751,10 +758,10 @@ test.describe("a11y 95-100 for the SAA-3709 surfaces (SAA-3721)", () => {
 //   - scoped axe >= 95 on the agent-routed, workflow-routed, and route-error
 //     drawer states;
 //   - direct WCAG AA contrast (>= 4.5:1) for the four repaired selectors:
-//     `.harness-board__route-chip` (agent, workflow, chat variants),
-//     `.harness-board__route-status`,
-//     `.harness-board__priority[data-priority="critical"]`, and
-//     `.harness-board__route-error`;
+//     `[data-testid="board-drawer-route-kind"]` (agent, workflow, chat variants),
+//     `[data-testid="board-route-status"]`,
+//     `[data-testid="board-drawer"] [data-priority="critical"]`, and
+//     `[data-testid="board-route-error"]`;
 //   - none of those four selectors appear in an axe `color-contrast` violation
 //     node (axe reports their `color-mix()` surfaces as `incomplete`, so the
 //     direct measurement is authoritative).
@@ -776,23 +783,23 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       const { drawer } = await openBoardDrawerFor(page, CRITICAL_TASK_TITLE);
       await setColorScheme(page, scheme);
       await expect(
-        drawer.locator('.harness-board__priority[data-priority="critical"]')
+        drawer.locator('[data-priority="critical"]')
       ).toBeVisible();
 
       // 1. Run with agent -> agent route chip + route status.
       const agentSelect = drawer.locator(
         '[data-testid="board-drawer-agent-select"]'
       );
-      const runAgent = drawer.locator('[data-testid="board-route-agent"]');
+      const runAgent = drawer.locator('[data-testid="board-route-agent"] button');
       await expect(runAgent).toBeDisabled();
-      await agentSelect.selectOption({ label: "Routing Reviewer" });
+      await pickOption(agentSelect, "Routing Reviewer");
       await expect(runAgent).toBeEnabled();
       await runAgent.click();
       await expect(
         page.locator('[data-testid="board-route-status"]')
       ).toContainText("Routing Reviewer");
       const agentChip = page.locator(
-        '.harness-board__route-chip[data-route="agent"]'
+        '[data-testid="board-drawer-route-kind"][data-route="agent"]'
       );
       await expect(agentChip).toBeVisible();
 
@@ -805,7 +812,7 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       );
       await expectContrast(
         page,
-        '.harness-board__route-chip[data-route="agent"]',
+        '[data-testid="board-drawer-route-kind"][data-route="agent"]',
         "route chip agent",
         scheme
       );
@@ -817,7 +824,7 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       );
       await expectContrast(
         page,
-        '.harness-board__priority[data-priority="critical"]',
+        '[data-testid="board-drawer"] [data-priority="critical"]',
         "critical priority",
         scheme
       );
@@ -826,16 +833,16 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       const workflowSelect = page.locator(
         '[data-testid="board-drawer-workflow-select"]'
       );
-      const runWorkflow = page.locator('[data-testid="board-route-workflow"]');
+      const runWorkflow = page.locator('[data-testid="board-route-workflow"] button');
       await expect(runWorkflow).toBeDisabled();
-      await workflowSelect.selectOption({ label: "Routing Notify" });
+      await pickOption(workflowSelect, "Routing Notify");
       await expect(runWorkflow).toBeEnabled();
       await runWorkflow.click();
       await expect(
         page.locator('[data-testid="board-route-status"]')
       ).toContainText("Routing Notify");
       const workflowChip = page.locator(
-        '.harness-board__route-chip[data-route="workflow"]'
+        '[data-testid="board-drawer-route-kind"][data-route="workflow"]'
       );
       await expect(workflowChip).toBeVisible();
 
@@ -851,7 +858,7 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
       );
       await expectContrast(
         page,
-        '.harness-board__route-chip[data-route="workflow"]',
+        '[data-testid="board-drawer-route-kind"][data-route="workflow"]',
         "route chip workflow",
         scheme
       );
@@ -891,10 +898,11 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
           }),
         });
       });
-      await failureDrawer
-        .locator('[data-testid="board-drawer-agent-select"]')
-        .selectOption({ label: "Routing Reviewer" });
-      await failureDrawer.locator('[data-testid="board-route-agent"]').click();
+      await pickOption(
+        failureDrawer.locator('[data-testid="board-drawer-agent-select"]'),
+        "Routing Reviewer"
+      );
+      await failureDrawer.locator('[data-testid="board-route-agent"] button').click();
       const routeError = page.locator('[data-testid="board-route-error"]');
       await expect(routeError).toBeVisible();
       await expect(routeError).toContainText("could not be processed");
@@ -932,12 +940,12 @@ test.describe("a11y routed and route-error drawer states (SAA-3731)", () => {
         scheme
       );
       const chatChip = page.locator(
-        '.harness-board__route-chip[data-route="chat"]'
+        '[data-testid="board-drawer-route-kind"][data-route="chat"]'
       );
       await expect(chatChip).toBeVisible();
       await expectContrast(
         page,
-        '.harness-board__route-chip[data-route="chat"]',
+        '[data-testid="board-drawer-route-kind"][data-route="chat"]',
         "route chip chat",
         scheme
       );

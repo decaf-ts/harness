@@ -68,7 +68,7 @@ The palette renders 24 `harness.workflow.*` keys, all already present in
 | Hook | Where | Use |
 | --- | --- | --- |
 | `block-palette` | root `section` | Section query, `aria-label` target. |
-| `block-palette-item-<kind>` | item `button` | Click a specific block kind in specs, stories and page tests. |
+| `block-palette-item-<kind>` | item `ngx-decaf-button` host (inner `<button>` owns the click) | Click a specific block kind in specs, stories and page tests. |
 
 The kept `data-block-kind` and `data-block-class` attributes mirror the entry and stay as a
 secondary hook (e.g. the order assertion over every button).

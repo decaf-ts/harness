@@ -547,7 +547,7 @@ test.describe("Phase-2 residual controls R1–R3", () => {
     ).toBeVisible();
     await expect(page.locator('[data-testid="workflow-runs"]')).toBeVisible();
 
-    await page.fill('[data-testid="workflow-run-input"]', "summarise");
+    await page.fill('[data-testid="workflow-run-input"] input', "summarise");
     await page.locator('[data-testid="workflow-run-start"]').click();
 
     const detail = page.locator('[data-testid="workflow-run-detail"]');

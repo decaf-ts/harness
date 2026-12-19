@@ -102,6 +102,11 @@ Static: `board-page`, `board-project-chip`, `board-new-task`, `board-alert`,
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<status>`.
 
+Card and drawer anatomy hooks stay as attributes: `data-slot` values `card-id`, `card-title`,
+`avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the card/drawer
+elements; `data-priority` and `data-source` remain the priority/source attributes, and the
+drawer route chip carries `data-route` with `data-testid="board-drawer-route-kind"`.
+
 `board-alert` and `board-error` are additive hooks: they replace the old BEM-class
 selectors of the story plays and the demo page spec.
 

@@ -113,13 +113,13 @@ async function openWorkflows(page: Page, path = "/studio/workflows"): Promise<vo
 }
 
 async function selectFlow(page: Page, name: string): Promise<void> {
-  await expect(page.locator(".harness-workflow__chip").first()).toBeVisible();
+  await expect(page.locator('[data-testid^="workflow-chip-"]').first()).toBeVisible();
   await page
-    .locator(".harness-workflow__chip")
+    .locator('[data-testid^="workflow-chip-"]')
     .filter({ hasText: name })
     .first()
     .click();
-  await expect(page.locator('[data-testid="workflow-run-start"]')).toBeEnabled();
+  await expect(page.locator('[data-testid="workflow-run-start"] button')).toBeEnabled();
 }
 
 async function screenshot(page: Page, name: string): Promise<void> {
@@ -178,7 +178,7 @@ async function duplicateIds(page: Page): Promise<Record<string, number>> {
 }
 
 async function startRun(page: Page, input = ""): Promise<void> {
-  if (input) await page.locator('[data-testid="workflow-run-input"]').fill(input);
+  if (input) await page.locator('[data-testid="workflow-run-input"] input').fill(input);
   await page.locator('[data-testid="workflow-run-start"]').click();
 }
 
@@ -218,7 +218,7 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     await openWorkflows(page);
     await selectFlow(page, "Canvas Flow");
 
-    const nodes = page.locator(".harness-workflow__node");
+    const nodes = page.locator('li[data-testid^="workflow-node-"]');
     await expect(nodes).toHaveCount(4);
 
     // Every node is an absolutely-positioned card with an inline left/top.
@@ -239,14 +239,14 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     expect(new Set(lefts).size).toBe(4);
 
     // In/out ports: trigger, llm and human have out; llm, human and notify have in.
-    await expect(page.locator(".harness-workflow__port--out")).toHaveCount(3);
-    await expect(page.locator(".harness-workflow__port--in")).toHaveCount(3);
+    await expect(page.locator('[data-slot="port-out"]')).toHaveCount(3);
+    await expect(page.locator('[data-slot="port-in"]')).toHaveCount(3);
 
     // One SVG with a cubic-bezier path per edge, hidden from assistive tech.
-    const svg = page.locator("svg.harness-workflow__wires");
+    const svg = page.locator('[data-testid="workflow-stage-scroll"] svg');
     await expect(svg).toHaveCount(1);
     await expect(svg).toHaveAttribute("aria-hidden", "true");
-    const wires = page.locator(".harness-workflow__wire");
+    const wires = page.locator('[data-testid="workflow-stage-scroll"] svg path');
     await expect(wires).toHaveCount(3);
     const paths = await wires.evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("d") ?? "")
@@ -256,8 +256,8 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     }
 
     // Block-type legend with one swatch per tone.
-    await expect(page.locator(".harness-workflow__legend")).toBeVisible();
-    await expect(page.locator(".harness-workflow__legend .harness-workflow__swatch")).toHaveCount(4);
+    await expect(page.locator('[data-testid="workflow-stage-legend"]')).toBeVisible();
+    await expect(page.locator('[data-testid="workflow-stage-legend"] [data-slot="swatch"]')).toHaveCount(5);
 
     await screenshot(page, "workflow-canvas-desktop");
   });
@@ -267,14 +267,14 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
   }) => {
     await openWorkflows(page, `/studio/workflows/${seeded.canvas}`);
 
-    await expect(page.locator(".harness-workflow__node")).toHaveCount(4);
+    await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(4);
     await expect(
-      page.locator(".harness-workflow__field input.harness-workflow__input").first()
+      page.locator('[data-testid="workflow-name-input"] input').first()
     ).toHaveValue("Canvas Flow");
     await expect(
-      page.locator(".harness-workflow__chip--active")
+      page.locator('[data-testid^="workflow-chip-"][data-selected="true"]')
     ).toContainText("Canvas Flow");
-    await expect(page.locator("svg.harness-workflow__wires")).toHaveCount(1);
+    await expect(page.locator('[data-testid="workflow-stage-scroll"] svg')).toHaveCount(1);
     await screenshot(page, "workflow-canvas-deeplink");
   });
 
@@ -283,9 +283,9 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
   }) => {
     await openWorkflows(page);
     await selectFlow(page, "Canvas Flow");
-    await expect(page.locator(".harness-workflow__node")).toHaveCount(4);
+    await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(4);
 
-    const scroll = page.locator(".harness-workflow__stagescroll");
+    const scroll = page.locator('[data-testid="workflow-stage-scroll"]');
     await expect(scroll).toHaveAttribute("tabindex", "0");
     await expect(scroll).toHaveAttribute("role", "region");
     const label = await scroll.getAttribute("aria-label");
@@ -316,9 +316,9 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkflows(page);
     await selectFlow(page, "Canvas Flow");
-    await expect(page.locator(".harness-workflow__node")).toHaveCount(4);
+    await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(4);
 
-    const scroll = page.locator(".harness-workflow__stagescroll");
+    const scroll = page.locator('[data-testid="workflow-stage-scroll"]');
     await expect(scroll).toHaveAttribute("tabindex", "0");
     await expect(scroll).toHaveAttribute("role", "region");
     expect(((await scroll.getAttribute("aria-label")) ?? "").trim().length).toBeGreaterThan(0);
@@ -371,10 +371,10 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
 
     await expect(runDetail(page)).toHaveAttribute("data-status", "running");
     await expect(
-      page.locator('.harness-workflow__node[data-block-kind="trigger"] .harness-workflow__node-status')
+      page.locator('li[data-testid^="workflow-node-"][data-block-kind="trigger"] [data-slot="node-status"]')
     ).toHaveAttribute("data-status", "succeeded");
     await expect(
-      page.locator('.harness-workflow__node[data-block-kind="llm"] .harness-workflow__node-status')
+      page.locator('li[data-testid^="workflow-node-"][data-block-kind="llm"] [data-slot="node-status"]')
     ).toHaveAttribute("data-status", "running");
     await screenshot(page, "workflow-canvas-live-running");
 
@@ -389,18 +389,18 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     await selectFlow(page, "Gate Flow");
     await startRun(page);
 
-    const humanNode = page.locator('.harness-workflow__node[data-block-kind="human"]');
-    await expect(humanNode).toHaveClass(/harness-workflow__node--held/);
-    const gatePill = humanNode.locator(".harness-workflow__node-gate");
+    const humanNode = page.locator('li[data-testid^="workflow-node-"][data-block-kind="human"]');
+    await expect(humanNode).toHaveAttribute("data-state", "held");
+    const gatePill = humanNode.locator('[data-slot="node-gate"]');
     await expect(gatePill).toBeVisible();
     expect((await gatePill.textContent())?.trim().length).toBeGreaterThan(0);
     await screenshot(page, "workflow-canvas-gate-held");
 
     await page.locator('[data-testid="workflow-run-resume-approve"]').click();
     await expect(runDetail(page)).toHaveAttribute("data-status", "succeeded");
-    await expect(humanNode.locator(".harness-workflow__node-gate")).toHaveCount(0);
-    await expect(humanNode).not.toHaveClass(/harness-workflow__node--held/);
-    await expect(humanNode.locator(".harness-workflow__node-status")).toHaveAttribute(
+    await expect(humanNode.locator('[data-slot="node-gate"]')).toHaveCount(0);
+    await expect(humanNode).not.toHaveAttribute("data-state", "held");
+    await expect(humanNode.locator('[data-slot="node-status"]')).toHaveAttribute(
       "data-status",
       "succeeded"
     );
@@ -413,7 +413,7 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
 
     await expect(runDetail(page)).toHaveAttribute("data-status", "failed");
     await expect(
-      page.locator('.harness-workflow__node[data-block-kind="llm"] .harness-workflow__node-status')
+      page.locator('li[data-testid^="workflow-node-"][data-block-kind="llm"] [data-slot="node-status"]')
     ).toHaveAttribute("data-status", "failed");
     await screenshot(page, "workflow-canvas-failed");
   });
@@ -435,7 +435,7 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     const run = (await response.json()) as RunView;
     const recorded = run.costByBlock?.["llm-1"];
 
-    const llmIo = page.locator('.harness-workflow__node[data-block-kind="llm"] .harness-workflow__node-io');
+    const llmIo = page.locator('li[data-testid^="workflow-node-"][data-block-kind="llm"] [data-slot="node-io"]');
     if (recorded) {
       // The run recorded a priced block, so the node paints `totalCost currency`.
       await expect(llmIo).toContainText(String(recorded.totalCost));
@@ -452,21 +452,21 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     await selectFlow(page, "Canvas Flow");
 
     await page.locator('[data-testid="workflow-validate"]').click();
-    await expect(page.locator(".harness-workflow__validation")).toHaveAttribute(
+    await expect(page.locator('[data-testid="workflow-validation"]')).toHaveAttribute(
       "data-valid",
       "true"
     );
 
     await page.locator('[data-testid="workflow-publish"]').click();
-    await expect(page.locator(".harness-workflow__status")).toContainText("Published v");
+    await expect(page.locator('[data-testid="workflow-status"]')).toContainText("Published v");
 
     await page.locator('[data-testid="workflow-new"]').click();
     await page
-      .locator(".harness-workflow__field input.harness-workflow__input")
+      .locator('[data-testid="workflow-name-input"] input')
       .first()
       .fill("Fresh flow");
     await page.locator('[data-testid="workflow-save"]').click();
-    await expect(page.locator(".harness-workflow__status")).toContainText("Saved");
+    await expect(page.locator('[data-testid="workflow-status"]')).toContainText("Saved");
   });
 });
 

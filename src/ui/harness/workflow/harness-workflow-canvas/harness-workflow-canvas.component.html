@@ -5,7 +5,7 @@
         {{ 'harness.workflow.title' | translate }}
       </h1>
       <div [class]="theme.mix" data-testid="workflow-mix" [attr.data-mix]="mix().badge">
-        <span [class]="theme.badge[mix().badge]">
+        <span [class]="theme.badge[mix().badge]" data-slot="badge">
           {{ 'harness.workflow.badge.' + mix().badge | translate }}
         </span>
         <span [class]="theme.counts">
@@ -80,6 +80,7 @@
         [unstyled]="true"
         [className]="workflow.id === selected()?.id ? theme.chipActive : theme.chip"
         [attr.data-testid]="'workflow-chip-' + workflow.id"
+        [attr.data-selected]="workflow.id === selected()?.id ? 'true' : null"
         (clickEvent)="select(workflow)"
       >
         {{ workflow.name }}
@@ -193,6 +194,7 @@
                   [class]="(entry.selected ? theme.nodeActive : entry.held ? theme.nodeHeld : theme.node) + ' ' + theme.nodeTone[entry.tone]"
                   [attr.data-testid]="'workflow-node-' + entry.node.id"
                   role="button"
+                  [attr.data-state]="entry.held ? 'held' : entry.selected ? 'selected' : null"
                   [attr.aria-pressed]="entry.selected"
                   [attr.aria-label]="
                     (entry.node.label || entry.node.kind) +
@@ -208,25 +210,26 @@
                   (keydown.space)="selectedNodeId.set(entry.node.id); $event.preventDefault()"
                 >
                   @if (entry.hasIncoming) {
-                    <span [class]="theme.portIn" aria-hidden="true"></span>
+                    <span [class]="theme.portIn" data-slot="port-in" aria-hidden="true"></span>
                   }
                   @if (entry.hasOutgoing) {
-                    <span [class]="theme.portOut" aria-hidden="true"></span>
+                    <span [class]="theme.portOut" data-slot="port-out" aria-hidden="true"></span>
                   }
                   <span [class]="theme.nodeHead">
-                    <span [class]="theme.nodeKind">{{ entry.node.kind }}</span>
+                    <span [class]="theme.nodeKind" data-slot="node-kind">{{ entry.node.kind }}</span>
                     @if (entry.selected) {
                       <span [class]="theme.nodeSelected" data-testid="workflow-node-selected">
                         {{ 'harness.workflow.stage.selected' | translate }}
                       </span>
                     }
                     @if (entry.held) {
-                      <span [class]="theme.nodeGate">
+                      <span [class]="theme.nodeGate" data-slot="node-gate">
                         {{ 'harness.workflow.stage.held' | translate }}
                       </span>
                     } @else if (entry.status) {
                       <span
                         [class]="$any(theme.nodeStatus)[entry.status] ?? theme.nodeStatus.pending"
+                        data-slot="node-status"
                         [attr.data-status]="entry.status"
                       >
                         {{ entry.status }}
@@ -234,7 +237,7 @@
                     }
                   </span>
                   <span [class]="theme.nodeLabel">{{ entry.node.label || entry.node.id }}</span>
-                  <span [class]="theme.nodeIo">
+                  <span [class]="theme.nodeIo" data-slot="node-io">
                     @if (entry.cost) {
                       <span>{{ entry.cost.totalCost }} {{ entry.cost.currency }}</span>
                     } @else if (entry.node.kind === 'agent' && entry.node.agentId) {
@@ -251,25 +254,29 @@
             </ol>
           </div>
         </div>
-        <ul [class]="theme.legend" [attr.aria-label]="'harness.workflow.stage.legend' | translate">
+        <ul
+          [class]="theme.legend"
+          data-testid="workflow-stage-legend"
+          [attr.aria-label]="'harness.workflow.stage.legend' | translate"
+        >
           <li>
-            <span [class]="theme.swatchTone.llm"></span
+            <span [class]="theme.swatchTone.llm" data-slot="swatch"></span
             >{{ 'harness.workflow.stage.tone.llm' | translate }}
           </li>
           <li>
-            <span [class]="theme.swatchTone.agent"></span
+            <span [class]="theme.swatchTone.agent" data-slot="swatch"></span
             >{{ 'harness.workflow.stage.tone.agent' | translate }}
           </li>
           <li>
-            <span [class]="theme.swatchTone.human"></span
+            <span [class]="theme.swatchTone.human" data-slot="swatch"></span
             >{{ 'harness.workflow.stage.tone.human' | translate }}
           </li>
           <li>
-            <span [class]="theme.swatchTone.deterministic"></span
+            <span [class]="theme.swatchTone.deterministic" data-slot="swatch"></span
             >{{ 'harness.workflow.stage.tone.deterministic' | translate }}
           </li>
           <li>
-            <span [class]="theme.swatchTone.branch"></span
+            <span [class]="theme.swatchTone.branch" data-slot="swatch"></span
             >{{ 'harness.workflow.stage.tone.branch' | translate }}
           </li>
         </ul>
@@ -444,7 +451,7 @@
                     [attr.data-status]="entry.status"
                     (clickEvent)="openRun(entry.id)"
                   >
-                    <span [class]="theme.runChipId">{{ entry.id }}</span>
+                    <span [class]="theme.runChipId" data-slot="run-chip-id">{{ entry.id }}</span>
                     <span [class]="theme.runChipStatus" [attr.data-status]="entry.status">
                       {{ entry.status }}
                     </span>
@@ -599,7 +606,7 @@
                         <p [class]="theme.logLine">{{ entry.text }}</p>
                       }
                       @if (entry.error) {
-                        <p [class]="theme.logLineError">
+                        <p [class]="theme.logLineError" data-slot="log-line-error">
                           {{ entry.error }}
                         </p>
                       }
@@ -628,6 +635,7 @@
                     @if (block.error) {
                       <p
                         [class]="theme.logLineError"
+                        data-slot="log-line-error"
                         [attr.data-testid]="'workflow-log-error-' + block.nodeId"
                       >
                         <span [class]="theme.hint">{{ 'harness.workflow.run.error' | translate }}:</span>

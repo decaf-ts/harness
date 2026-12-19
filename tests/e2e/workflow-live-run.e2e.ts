@@ -72,18 +72,18 @@ async function openWorkflows(page: Page): Promise<void> {
 }
 
 async function selectFlow(page: Page, name: string): Promise<void> {
-  await expect(page.locator(".harness-workflow__chip").first()).toBeVisible();
+  await expect(page.locator('[data-testid^="workflow-chip-"]').first()).toBeVisible();
   await page
-    .locator(".harness-workflow__chip")
+    .locator('[data-testid^="workflow-chip-"]')
     .filter({ hasText: name })
     .first()
     .click();
-  await expect(page.locator('[data-testid="workflow-run-start"]')).toBeEnabled();
+  await expect(page.locator('[data-testid="workflow-run-start"] button')).toBeEnabled();
 }
 
 async function startRun(page: Page, input = ""): Promise<void> {
   if (input) {
-    await page.locator('[data-testid="workflow-run-input"]').fill(input);
+    await page.locator('[data-testid="workflow-run-input"] input').fill(input);
   }
   await page.locator('[data-testid="workflow-run-start"]').click();
 }
@@ -110,7 +110,7 @@ test.describe.serial("workflow live run", () => {
     await expect(runDetail(page)).toHaveCount(0);
     await expect(page.locator('[data-testid="workflow-runs-empty"]')).toBeVisible();
     await expect(page.locator('[data-testid="workflow-run-live"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="workflow-run-start"]')).toBeEnabled();
+    await expect(page.locator('[data-testid="workflow-run-start"] button')).toBeEnabled();
   });
 
   test("running: per-block status changes and the live run chrome render", async ({
@@ -206,14 +206,14 @@ test.describe.serial("workflow live run", () => {
     await selectFlow(page, FLOWS.completed);
     await page.locator('[data-testid="workflow-runs-reload"]').click();
 
-    const runChips = page.locator(".harness-workflow__run-chip");
+    const runChips = page.locator('[data-testid="workflow-runs"] [data-testid^="workflow-run-"]');
     await expect(runChips.first()).toBeVisible();
     const succeededChip = runChips.filter({ hasText: "succeeded" }).first();
     await expect(succeededChip).toBeVisible();
     await expect(succeededChip).toContainText("USD");
 
     const runId = (await succeededChip
-      .locator(".harness-workflow__run-chip-id")
+      .locator('[data-slot="run-chip-id"]')
       .textContent())!;
     await succeededChip.click();
 

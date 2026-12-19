@@ -88,25 +88,25 @@ test.describe("SAA-3980 redesigned Phase-2 surfaces live", () => {
 
     const card = page.locator(`[data-testid="board-card-${taskId}"]`);
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await expect(card.locator(".harness-board__card-title")).toContainText(
+    await expect(card.locator('[data-slot="card-title"]')).toContainText(
       `P9-A rich card ${suffix}`,
     );
-    await expect(card.locator(".harness-board__card-id")).toHaveText(
+    await expect(card.locator('[data-slot="card-id"]')).toHaveText(
       `SAA-${suffix}`,
     );
-    await expect(card.locator(".harness-board__priority")).toHaveAttribute(
+    await expect(card.locator('[data-priority]')).toHaveAttribute(
       "data-priority",
       "high",
     );
-    await expect(card.locator(".harness-board__source")).toHaveAttribute(
+    await expect(card.locator('[data-source]')).toHaveAttribute(
       "data-source",
       "local",
     );
-    await expect(card.locator(".harness-board__avatar")).toBeVisible();
-    await expect(card.locator(".harness-board__card-assignee")).toContainText(
+    await expect(card.locator('[data-slot="avatar"]')).toBeVisible();
+    await expect(card.locator('[data-slot="card-assignee"]')).toContainText(
       "mara",
     );
-    await expect(card.locator(".harness-board__pill").first()).toBeVisible();
+    await expect(card.locator('[data-slot="status-pill"]').first()).toBeVisible();
     // Subtask progress pill appears once the task has a decomposed child.
     await expect(card.locator('[data-testid="board-card-progress"]')).toBeVisible();
 
@@ -131,7 +131,7 @@ test.describe("SAA-3980 redesigned Phase-2 surfaces live", () => {
 
     const drawer = page.locator('[data-testid="board-drawer"]');
     await expect(drawer).toBeVisible({ timeout: 60_000 });
-    await expect(drawer.locator(".harness-board__drawer-title")).toContainText(
+    await expect(drawer.getByRole("heading", { level: 2 })).toContainText(
       `P9-A rich card ${suffix}`,
     );
     await expect(page.locator('[data-testid="board-drawer-assignee"]')).toContainText(
@@ -139,15 +139,15 @@ test.describe("SAA-3980 redesigned Phase-2 surfaces live", () => {
     );
     await expect(page.locator('[data-testid="board-drawer-graph"]')).toBeVisible();
     await expect(
-      page.locator('[data-testid="board-drawer-graph"] .harness-board__graph-node').first(),
+      page.locator('[data-testid="board-drawer-graph"] [data-slot="graph-node"]').first(),
     ).toContainText("P9-A inspector child task");
     await expect(page.locator('[data-testid="board-drawer-activity"]')).toBeVisible();
     await expect(
-      page.locator('[data-testid="board-drawer-activity"] .harness-board__tl').first(),
+      page.locator('[data-testid="board-drawer-activity"] li').first(),
     ).toBeVisible();
     await expect(page.locator('[data-testid="board-drawer-cost"]')).toBeVisible();
     await expect(
-      page.locator('[data-testid="board-drawer-cost"] .harness-board__cost-row'),
+      page.locator('[data-testid="board-drawer-cost"] [data-slot="cost-row"]'),
     ).toHaveCount(3);
 
     await capture(

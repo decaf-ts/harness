@@ -2501,10 +2501,10 @@ test.describe("workflow editor screen", () => {
     await expect(page.locator('[data-testid="workflow-save"]')).toBeVisible();
     await expect(page.locator('[data-testid="workflow-publish"]')).toBeVisible();
     await page.getByRole("button", { name: /Support triage/ }).click();
-    await expect(page.locator(".harness-workflow__node")).toHaveCount(4);
+    await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(4);
     for (const kind of ["trigger", "llm", "branch", "notify"]) {
       await expect(
-        page.locator(`.harness-workflow__node[data-block-kind="${kind}"]`),
+        page.locator(`li[data-testid^="workflow-node-"][data-block-kind="${kind}"]`),
       ).toHaveCount(1);
     }
     await screenshot(page, "workflow-editor");
@@ -4593,7 +4593,7 @@ async function installWorkflow4218Api(page: Page): Promise<Set2Api> {
 async function openWorkflow4218(page: Page): Promise<void> {
   await openApp(page, "/studio/workflows");
   await page.getByRole("button", { name: /Support triage/ }).click();
-  await expect(page.locator(".harness-workflow__node")).toHaveCount(4);
+  await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(4);
 }
 
 test.describe("SAA-4218 workflow canvas residual", () => {
@@ -4612,14 +4612,14 @@ test.describe("SAA-4218 workflow canvas residual", () => {
     await expect(cap).toContainText("$40.00");
     // The human gate node renders and is counted in the meta line.
     await expect(
-      page.locator('.harness-workflow__node[data-block-kind="human"]'),
+      page.locator('li[data-testid^="workflow-node-"][data-block-kind="human"]'),
     ).toHaveCount(1);
 
-    // Select the llm node and edit through the execution & governance fieldset.
-    await page.locator('.harness-workflow__node[data-block-kind="llm"]').click();
-    const exec = page.locator("fieldset.harness-inspector__exec");
+    // Select the llm node and edit through the execution & governance group.
+    await page.locator('li[data-testid^="workflow-node-"][data-block-kind="llm"]').click();
+    const exec = page.locator('[data-testid="inspector-exec"]');
     await expect(exec).toBeVisible();
-    const execInputs = page.locator("input.harness-inspector__exec-input");
+    const execInputs = page.locator('[data-testid="inspector-exec"] [data-testid^="inspector-exec-"] input');
     await expect(execInputs).toHaveCount(6);
     await expect(execInputs.nth(0)).toHaveValue("512");
     await expect(execInputs.nth(1)).toHaveValue("json");
@@ -4657,10 +4657,10 @@ test.describe("SAA-4218 workflow canvas residual", () => {
         await installWorkflow4218Api(page);
         await openWorkflow4218(page);
         await page
-          .locator('.harness-workflow__node[data-block-kind="llm"]')
+          .locator('li[data-testid^="workflow-node-"][data-block-kind="llm"]')
           .click();
         await expect(
-          page.locator("fieldset.harness-inspector__exec"),
+          page.locator('[data-testid="inspector-exec"]'),
         ).toBeVisible();
 
         const violations = await runAxe(page);

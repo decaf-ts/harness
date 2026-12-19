@@ -1,7 +1,7 @@
 // SAA-4084: re-verification of the workflow-canvas a11y defect fixes.
 //
-// Consumes the SAA-4061 FAIL (mobile color-contrast on
-// `.harness-workflow__node-kind`) and the SAA-4062 D1-D4 defects (dark Publish
+// Consumes the SAA-4061 FAIL (mobile color-contrast on the node-kind label
+// `[data-slot="node-kind"]`) and the SAA-4062 D1-D4 defects (dark Publish
 // button, dark Mixed badge, kind accents, Remove links). Drives the built
 // Angular client against the REAL harness workflow server and, for each of
 // {light, dark} x {1440x900, 390x844}, asserts:
@@ -30,17 +30,17 @@ const AXE_SCRIPT = (() => {
 
 const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-// The classes named in the retest conditions. A color-contrast finding landing
-// on any of these is a regression.
-const SCOPED_CLASSES = [
-  ".harness-workflow__node-kind",
-  ".harness-workflow__button--primary",
-  '.harness-workflow__mix[data-mix="mixed"] .harness-workflow__badge',
-  ".harness-workflow__link",
-  ".harness-workflow__node-status",
-  ".harness-workflow__node-gate",
-  ".harness-workflow__state",
-  ".harness-workflow__log-line--error",
+// The data hooks named in the retest conditions. A color-contrast finding
+// landing on any of these is a regression.
+const SCOPED_HOOKS = [
+  'data-slot="node-kind"',
+  'data-testid="workflow-publish"',
+  'data-testid="workflow-mix"',
+  'data-testid="workflow-remove-edge"',
+  'data-slot="node-status"',
+  'data-slot="node-gate"',
+  'data-testid="workflow-run-status"',
+  'data-slot="log-line-error"',
 ];
 
 const TONES = ["control", "llm", "agent", "human", "deterministic"] as const;
@@ -128,13 +128,13 @@ async function openWorkflows(page: Page): Promise<void> {
 }
 
 async function selectFlow(page: Page, name: string): Promise<void> {
-  await expect(page.locator(".harness-workflow__chip").first()).toBeVisible();
+  await expect(page.locator('[data-testid^="workflow-chip-"]').first()).toBeVisible();
   await page
-    .locator(".harness-workflow__chip")
+    .locator('[data-testid^="workflow-chip-"]')
     .filter({ hasText: name })
     .first()
     .click();
-  await expect(page.locator('[data-testid="workflow-run-start"]')).toBeEnabled();
+  await expect(page.locator('[data-testid="workflow-run-start"] button')).toBeEnabled();
 }
 
 async function screenshot(page: Page, name: string): Promise<void> {
@@ -206,9 +206,9 @@ async function toneContrast(page: Page): Promise<ToneReading[]> {
       return (hi + 0.05) / (lo + 0.05);
     };
 
-    return Array.from(document.querySelectorAll(".harness-workflow__node-kind")).map(
+    return Array.from(document.querySelectorAll('[data-slot="node-kind"]')).map(
       (element) => {
-        const node = element.closest(".harness-workflow__node");
+        const node = element.closest('li[data-testid^="workflow-node-"]');
         const style = getComputedStyle(element);
         const foreground = toRgba(style.color);
         let current: Element | null = element;
@@ -273,7 +273,7 @@ test.afterAll(async () => {
           capturedAt: process.env.HARNESS_EVIDENCE_CAPTURED_AT ?? null,
         },
         a11yTags: A11Y_TAGS,
-        scopedSelectors: SCOPED_CLASSES,
+        scopedSelectors: SCOPED_HOOKS,
         combos: evidence,
       },
       null,
@@ -308,7 +308,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       await openWorkflows(page);
       await selectFlow(page, "Tone Flow");
-      await expect(page.locator(".harness-workflow__node")).toHaveCount(5);
+      await expect(page.locator('li[data-testid^="workflow-node-"]')).toHaveCount(5);
 
       const darkAttr = await page.evaluate(() =>
         document.body.hasAttribute("data-ds-dark-theme")
@@ -323,20 +323,24 @@ for (const scheme of ["light", "dark"] as const) {
 
       // The Mixed badge must be the mixed variant and each tone must render.
       await expect(
-        page.locator('.harness-workflow__mix[data-mix="mixed"] .harness-workflow__badge')
+        page.locator('[data-testid="workflow-mix"][data-mix="mixed"] [data-slot="badge"]')
       ).toBeVisible();
       for (const tone of TONES) {
         await expect(
-          page.locator(`.harness-workflow__node[data-tone="${tone}"]`),
+          page.locator(`li[data-testid^="workflow-node-"][data-tone="${tone}"]`),
           `tone ${tone} present`
         ).toHaveCount(1);
       }
       // Primary buttons (publish + run) and one Remove link per edge (4).
-      expect(await page.locator(".harness-workflow__button--primary").count()).toBeGreaterThanOrEqual(2);
-      expect(await page.locator(".harness-workflow__edge .harness-workflow__link").count()).toBe(4);
+      expect(
+        await page.locator('[data-testid="workflow-publish"], [data-testid="workflow-run-start"]').count()
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        await page.locator('[data-testid^="workflow-edge-"] [data-testid="workflow-remove-edge"]').count()
+      ).toBe(4);
 
       // Scroll region contract.
-      const scroll = page.locator(".harness-workflow__stagescroll");
+      const scroll = page.locator('[data-testid="workflow-stage-scroll"]');
       await expect(scroll).toHaveAttribute("tabindex", "0");
       await expect(scroll).toHaveAttribute("role", "region");
       const label = ((await scroll.getAttribute("aria-label")) ?? "").trim();
@@ -359,7 +363,7 @@ for (const scheme of ["light", "dark"] as const) {
         violation.nodes
           .map((node) => ({ id: violation.id, target: node.target }))
           .filter((node) =>
-            SCOPED_CLASSES.some((selector) => node.target.join(" ").includes(selector.split(" ").pop()!))
+            SCOPED_HOOKS.some((hook) => node.target.join(" ").includes(hook))
           )
       );
       const otherContrastTargets = contrast

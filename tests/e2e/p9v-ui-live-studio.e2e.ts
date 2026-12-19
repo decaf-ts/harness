@@ -158,12 +158,12 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     await expect(page.locator('[data-testid="studio-workflows-page"]')).toBeVisible({
       timeout: 60_000,
     });
-    const chip = page.locator(".harness-workflow__chip").filter({
+    const chip = page.locator('[data-testid^="workflow-chip-"]').filter({
       hasText: "SAA-3803 workflow",
     });
     if (await chip.count()) await chip.first().click();
-    await expect(page.locator(".harness-workflow__node").first()).toBeVisible();
-    const paletteItem = page.locator('.harness-palette__item[data-block-kind="notify"]');
+    await expect(page.locator('li[data-testid^="workflow-node-"]').first()).toBeVisible();
+    const paletteItem = page.locator('[data-testid="block-palette-item-notify"]');
     if (await paletteItem.count()) await paletteItem.first().click();
     await capture(
       page,
@@ -185,10 +185,10 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     await expect(page.locator('[data-testid="studio-workflows-page"]')).toBeVisible({
       timeout: 60_000,
     });
-    const validate = page.locator('[data-testid="workflow-validate"]');
+    const validate = page.locator('[data-testid="workflow-validate"] button');
     await expect(validate).toBeEnabled({ timeout: 60_000 });
     await validate.click();
-    await expect(page.locator(".harness-workflow__validation")).toHaveAttribute(
+    await expect(page.locator('[data-testid="workflow-validation"]')).toHaveAttribute(
       "data-valid",
       /true|false/,
       { timeout: 30_000 },

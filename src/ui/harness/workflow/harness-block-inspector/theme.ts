@@ -4,7 +4,7 @@
  * @summary Holds the class strings rendered by {@link HarnessBlockInspector}. Every slot is a
  * plain Tailwind class string; a class that changes between palettes carries its `dark:`
  * counterpart in the same string, and every colour comes from the library palette. Gated slots
- * (`empty`, the routing rows, the execution fieldset and the kind-specific fields) render only
+ * (`empty`, the routing rows, the execution group and the kind-specific fields) render only
  * for the block kinds that own them.
  */
 

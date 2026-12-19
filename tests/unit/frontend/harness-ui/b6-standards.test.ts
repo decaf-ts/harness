@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import * as ts from "typescript";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -17,6 +18,8 @@ const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
 const PREFIX_RE = /(?<![\w-])(?:ct|pe|dsw|dsl|dcfh)-[\w-]+/;
 const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldset|legend)\b/;
+const B6_STALE_SELECTOR_RE =
+  /harness-(?:board|graph)__|harness-palette__item|harness-inspector__exec|harness-workflow__(?:chip|node|port|wire|legend|swatch|field|input|stagescroll|validation|status|run-chip|mix|badge|button|link|edge|state|log)/;
 
 /**
  * Documented native leftovers: the workflow canvas keeps its per-block cost
@@ -134,6 +137,7 @@ describe("batch B6 standards and native elements", () => {
         (candidate) => /\.(component|page)\.ts$/.test(candidate) && !candidate.endsWith(".spec.ts")
       )) {
         const source = read(file);
+        expect(source).toMatch(/readonly uid = input\(/);
         expect(source).not.toMatch(/\bid="dcf-/);
         expect(source).not.toMatch(/controlId="dcf-/);
       }
@@ -163,6 +167,39 @@ describe("batch B6 standards and native elements", () => {
           named: /\[label\]|\[placeholder\]|aria-label/.test(tag),
         }).toEqual({ file, tag, named: true });
       }
+    }
+  });
+
+  it("keeps every B6 e2e spec syntactically valid", () => {
+    const specs = walk("tests/e2e").filter((file) => file.endsWith(".e2e.ts"));
+    expect(specs.length).toBeGreaterThan(0);
+    for (const file of specs) {
+      const result = ts.transpileModule(read(file), {
+        fileName: file,
+        reportDiagnostics: true,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+        },
+      });
+      const errors = (result.diagnostics ?? [])
+        .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+      expect({ file, errors }).toEqual({ file, errors: [] });
+    }
+  });
+
+  it("keeps tests free of the removed B6 class hooks", () => {
+    const self = "tests/unit/frontend/harness-ui/b6-standards.test.ts";
+    const files = [
+      ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
+      ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
+    ];
+    for (const file of files) {
+      expect({ file, stale: B6_STALE_SELECTOR_RE.exec(read(file))?.[0] ?? null }).toEqual({
+        file,
+        stale: null,
+      });
     }
   });
 });
