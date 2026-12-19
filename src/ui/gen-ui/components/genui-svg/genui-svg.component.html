@@ -1,14 +1,14 @@
 @if (html(); as content) {
   <figure
     [class]="elementClass()"
-    [style.max-height.px]="height()"
-    [style.--genui-svg-max-height]="height() !== null ? height() + 'px' : null"
+    data-slot="root"
+    [ngStyle]="figureStyle()"
   >
     @if (title()) {
-      <figcaption>{{ title() }}</figcaption>
+      <figcaption [class]="theme.title" data-slot="title">{{ title() }}</figcaption>
     }
-    <div [class]="theme.frame" [innerHTML]="content"></div>
+    <div [class]="theme.frame" data-slot="frame" [innerHTML]="content"></div>
   </figure>
 } @else {
-  <p [class]="theme.empty">{{ fallback }}</p>
+  <p [class]="theme.empty" data-slot="empty">{{ fallback }}</p>
 }

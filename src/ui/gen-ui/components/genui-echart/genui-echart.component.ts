@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgStyle } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -42,12 +42,13 @@ import { genuiEchartTheme } from './theme';
  * disposed on destroy. Failures render a localized message.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiEchartTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiEchartTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiEchartComponent
  * @example
  * ```html
@@ -74,11 +75,12 @@ import { genuiEchartTheme } from './theme';
   selector: 'ngx-decaf-genui-echart',
   templateUrl: './genui-echart.component.html',
   styleUrl: './genui-echart.component.scss',
+  imports: [NgStyle],
   standalone: true,
 })
 export class GenuiEchartComponent implements IDecafComponent, OnInit, OnDestroy {
-  /** Theme slots (published class hooks) of the chart renderer. */
-  protected readonly theme: IGenuiEchartTheme = genuiEchartTheme;
+  /** Theme slots (Tailwind class strings) of the chart renderer. */
+  readonly theme: IGenuiEchartTheme = genuiEchartTheme;
   private readonly doc = inject(DOCUMENT);
   private readonly assets = inject(GenuiAssetLoaderService);
   private readonly i18n = inject(GenuiI18nService);

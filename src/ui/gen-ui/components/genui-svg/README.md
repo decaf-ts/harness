@@ -10,9 +10,10 @@ An `svg` node carries raw SVG markup (`code`), an optional `title` and an option
 The component runs the markup through `sanitizeSvg` — an element/attribute allowlist that is
 the security boundary — and only then bypasses Angular's HTML sanitizer so SVG presentation
 elements survive. Rejected markup renders a localized `image.failed` fallback. The component
-takes its class hooks from `genuiSvgTheme` (`theme.ts`), implements `IDecafComponent`, carries
-`@Dynamic()` and follows the media service's dark palette; its stylesheet compiles the entry's
-`_genui-palette.scss` dark mixin.
+takes its Tailwind class slots from `genuiSvgTheme` (`theme.ts`), implements `IDecafComponent`,
+carries
+`@Dynamic()` and follows the media service's dark palette; its stylesheet keeps only the host geometry,
+the injected-SVG sizing exception and the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -27,7 +28,7 @@ takes its class hooks from `genuiSvgTheme` (`theme.ts`), implements `IDecafCompo
 | Member           | Default        | Contract                                                                                                                                                                        |
 | ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `code`           | `''`           | Input; raw SVG markup, sanitized before rendering.                                                                                                                              |
-| `title`          | `null`         | Input; rendered as an unclassed `figcaption` when provided.                                                                                                                     |
+| `title`          | `null`         | Input; rendered as the themed `figcaption` when provided.                                                                                                                     |
 | `height`         | `null`         | Input; caps the render: `max-height` in pixels on the figure and the same bound, as `--genui-svg-max-height`, on the injected `svg` so the drawing never paints past the frame. |
 | `fallback`       | `image.failed` | Localized fallback text resolved at construction.                                                                                                                               |
 | `html`           | Computed       | `SafeHtml                                                                                                                                                                       | null`; `null` when the cleaned markup is empty. |
@@ -54,28 +55,29 @@ takes its class hooks from `genuiSvgTheme` (`theme.ts`), implements `IDecafCompo
 
 ## Class and data hook contract (do not regress)
 
-| Hook               | Element                                                                 |
-| ------------------ | ----------------------------------------------------------------------- |
-| `genui-svg`        | Figure root, joined with `className`, carrying `[style.max-height.px]`. |
-| `genui-svg__frame` | Frame div holding the sanitized SVG through `[innerHTML]`.              |
-| `genui-empty`      | Localized fallback paragraph.                                           |
+The root keeps the non-BEM `dcf-genui-svg` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The `figcaption` has no class today and stays unclassed: there is no published title hook.
-The hooks are the published selector contract: the component spec and the story `play`
-functions query them verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-svg` + `data-slot="root"` | Figure root, joined with `className`, carrying the `[ngStyle]` height bounds. |
+| `title`           | `data-slot="title"`   | Optional title `figcaption`.                                  |
+| `frame`           | `data-slot="frame"`   | Frame div holding the sanitized SVG through `[innerHTML]`.    |
+| `empty`           | `data-slot="empty"`   | Localized fallback paragraph.                                 |
+
+The stylesheet keeps only the host geometry, the R7 `::ng-deep svg` sizing rule (the SVG is
+injected through `[innerHTML]`) and the dark palette mixin; every other visual lives as palette
+utilities in `theme.ts`.
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers, the component spec and the story
-  plays select on `genui-svg*`/`genui-empty`; renaming breaks them.
-- **The stylesheet owns layout plus the title and fallback steps.** It resets the figure
-  margin, sets the unclassed `figcaption` at 0.85rem/600 from the text token, centers the
-  frame, sizes the injected SVG (`::ng-deep svg`) and gives `.genui-empty` the muted/surface
-  tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves through the
-  `--dcf-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss` mixin), so a
-  literal hex is a palette violation.
-- **`[style.max-height.px]` is behavior, not styling.** It applies the caller height; do not
-  move it into a class.
+- **Keep the root hook and the `data-slot` attributes stable.** Consumers, the component spec and
+  the stories select on `dcf-genui-svg` and the `data-slot` values.
+- **Layout and colours live as palette utilities in `theme.ts`.** The figure margin, title and
+  fallback steps are palette utility strings with `dark:` pairs; the stylesheet keeps only host
+  geometry, the injected-SVG sizing rule under `dcf-genui-svg` and the dark palette mixin.
+- **The height bound is behavior, not styling.** `figureStyle()` applies `max-height` and the
+  `--genui-svg-max-height` custom property through `[ngStyle]`; do not move them into a class.
 - **The cap must reach the svg, not only the figure.** A `max-height` on the figure does not
   constrain the painted svg: with `height: auto` plus `max-width: 100%` the drawing follows its
   intrinsic aspect ratio at the frame width and paints past the frame box (a 220px `height`
@@ -85,8 +87,9 @@ functions query them verbatim.
   both bindings or the svg escapes the cap again; the spec asserts the figure's style binding
   path.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` in the compiled
-  stylesheet reacts to it (asserted by the spec and the gen-ui palette contract spec).
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
+  carries the dark `--decaf-*` vocabulary (asserted by the spec and the gen-ui palette contract
+  spec).
 - **Security review of the allowlist is a merge gate.** Do not relax the allowlist, the
   bypass order or the fallback without an explicit decision.
 

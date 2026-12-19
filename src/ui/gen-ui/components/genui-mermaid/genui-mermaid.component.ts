@@ -30,12 +30,13 @@ let mermaidSequence = 0;
  * every failure renders a localized message instead of raw output.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiMermaidTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiMermaidTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry, the injected-SVG sizing exception and the dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiMermaidComponent
  * @example
  * ```html
@@ -73,8 +74,8 @@ let mermaidSequence = 0;
   standalone: true,
 })
 export class GenuiMermaidComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the Mermaid renderer. */
-  protected readonly theme: IGenuiMermaidTheme = genuiMermaidTheme;
+  /** Theme slots (Tailwind class strings) of the Mermaid renderer. */
+  readonly theme: IGenuiMermaidTheme = genuiMermaidTheme;
   private readonly assets = inject(GenuiAssetLoaderService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(GenuiI18nService);

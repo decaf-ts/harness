@@ -311,6 +311,11 @@ function root(fixture: ComponentFixture<GenuiEchartComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function hasSlot(node: Element | null, slot: string): boolean {
+  const tokens = slot.split(" ").filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => node?.classList.contains(token));
+}
+
 function expectSlotRendered(
   fixture: ComponentFixture<GenuiEchartComponent>,
   slot: string,
@@ -335,14 +340,14 @@ describe("GenuiEchartComponent render contract", () => {
 
     expect(
       root(fixture)
-        .querySelector(`figcaption.${genuiEchartTheme.title}`)
+        .querySelector(`figcaption[data-slot="title"]`)
         ?.textContent?.trim()
     ).toBe("Monthly sessions");
     const host = root(fixture).querySelector(
-      `.${genuiEchartTheme.root}`
+      `[data-slot="root"]`
     ) as HTMLElement;
     expect(host).not.toBeNull();
-    expect(host.classList.contains(genuiEchartTheme.root)).toBe(true);
+    expect(hasSlot(host, genuiEchartTheme.root)).toBe(true);
     expect(host.style.height).toBe("220px");
     expect(host.getAttribute("role")).toBe("img");
     expect(host.getAttribute("aria-label")).toBe("Monthly sessions");
@@ -355,13 +360,13 @@ describe("GenuiEchartComponent render contract", () => {
 
     await vi.waitFor(() =>
       expect(
-        root(fixture).querySelector(`.${genuiEchartTheme.empty}`)
+        root(fixture).querySelector(`[data-slot="empty"]`)
       ).not.toBeNull()
     );
     expect(
-      root(fixture).querySelector(`.${genuiEchartTheme.empty}`)?.textContent
+      root(fixture).querySelector(`[data-slot="empty"]`)?.textContent
     ).toContain("Chart could not be rendered");
-    expect(root(fixture).querySelector(`.${genuiEchartTheme.root}`)).toBeNull();
+    expect(root(fixture).querySelector(`[data-slot="root"]`)).toBeNull();
     fixture.destroy();
   });
 
@@ -407,7 +412,7 @@ describe("GenuiEchartComponent render contract", () => {
     fixture.detectChanges();
     expect(
       root(fixture)
-        .querySelector(`.${genuiEchartTheme.root}`)
+        .querySelector(`[data-slot="root"]`)
         ?.classList.contains("caller-class")
     ).toBe(true);
     fixture.destroy();
@@ -484,11 +489,11 @@ describe("GenuiEchartComponent preset rendering (BUG-16-12-2026-02)", () => {
 
     await vi.waitFor(() =>
       expect(
-        root(fixture).querySelector(`.${genuiEchartTheme.empty}`)
+        root(fixture).querySelector(`[data-slot="empty"]`)
       ).not.toBeNull()
     );
     expect(
-      root(fixture).querySelector(`.${genuiEchartTheme.empty}`)?.textContent
+      root(fixture).querySelector(`[data-slot="empty"]`)?.textContent
     ).toContain("Chart could not be rendered");
     fixture.destroy();
   });

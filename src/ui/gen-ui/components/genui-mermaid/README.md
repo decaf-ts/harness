@@ -10,8 +10,8 @@ A `mermaid` node carries a Mermaid source string (`code`); the component validat
 kind, loads the Mermaid engine lazily, renders the source at `securityLevel: "strict"` and
 publishes the engine's SVG as trusted HTML, or a localized message. The component takes its class
 hooks from `genuiMermaidTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()`
-and follows the media service's dark palette; its stylesheet compiles the entry's
-`_genui-palette.scss` dark mixin. No template or style is inline.
+and follows the media service's dark palette; its stylesheet keeps only the host geometry, the
+injected-SVG sizing exception and the `_genui-palette.scss` dark mixin. No template or style is inline.
 
 ## Consumer API
 
@@ -70,29 +70,25 @@ live in `src/gen-ui/i18n/genui-i18n.ts`; no key is added or renamed here.
 
 ## Class and data hook contract (do not regress)
 
-| Hook | Element |
-| --- | --- |
-| `genui-mermaid` | Success `figure`, joined with `className`. |
-| `genui-empty` | Loading and failure paragraphs (one shared `empty` slot). |
+The root keeps the non-BEM `dcf-genui-mermaid` hook and palette utilities; the status paragraph is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the palette contract spec and the story `play`
-function query them verbatim. `theme.ts` holds class names only — never colours.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-mermaid` + `data-slot="root"` | Success `figure`, joined with `className`.    |
+| `empty`           | `data-slot="empty"`   | Loading and failure paragraphs (one shared `empty` slot).     |
 
-The stylesheet owns the presentation inside the component's own view (Angular's view
-encapsulation, so the hosting `GenuiNodeComponent` stylesheet cannot reach it): the host is
-`display: block`, the figure drops its default margin, the rendered SVG is a block box with
-`max-width: 100%` and `height: auto`, and `genui-empty` is a muted 0.8rem status line at
-`--dcf-radius-sm`. The muted step and the status surface fall back to the palette tokens
-`--dcf-color-gray-6` and `--dcf-color-gray-1` in light, where `--decaf-muted-color` /
-`--decaf-surface-alt` are not defined.
+The stylesheet keeps only the host geometry, the R7 `::ng-deep svg` sizing rule (the engine injects
+its SVG inside `[innerHTML]`) and the dark palette mixin; every other visual lives as palette
+utilities in `theme.ts`.
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers, the contract gate and the story play
-  select on `genui-mermaid` / `genui-empty`.
+- **Keep the root hook and the `data-slot` attributes stable.** Consumers, the palette contract
+  spec and specs select on `dcf-genui-mermaid` and the `data-slot` values.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the compiled `:host-context(.dcf-palette-dark)` mixin supplies
-  the dark `--decaf-*` vocabulary, which is why the stylesheet must keep
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the compiled mixin
+  supplies the dark `--decaf-*` vocabulary, which is why the stylesheet must keep
   `@use "../genui-palette"` + `@include genui-palette.dark-palette`.
 - **The render id is module-sequential** (`genui-mermaid-<n>`): never pin a literal id in a
   consumer test.

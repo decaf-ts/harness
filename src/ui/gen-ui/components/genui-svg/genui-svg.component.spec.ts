@@ -28,16 +28,21 @@ function root(fixture: ComponentFixture<GenuiSvgComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function hasSlot(node: Element | null, slot: string): boolean {
+  const tokens = slot.split(' ').filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => node?.classList.contains(token));
+}
+
 function figureOf(fixture: ComponentFixture<GenuiSvgComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`figure.${genuiSvgTheme.root}`);
+  return root(fixture).querySelector(`figure[data-slot="root"]`);
 }
 
 function frameOf(fixture: ComponentFixture<GenuiSvgComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`div.${genuiSvgTheme.frame}`);
+  return root(fixture).querySelector(`div[data-slot="frame"]`);
 }
 
 function fallback(fixture: ComponentFixture<GenuiSvgComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`p.${genuiSvgTheme.empty}`);
+  return root(fixture).querySelector(`p[data-slot="empty"]`);
 }
 
 function mount(
@@ -85,8 +90,8 @@ describe('GenuiSvgComponent', () => {
       expect(frame!.querySelector('svg')).not.toBeNull();
       expect(frame!.querySelector('rect')).not.toBeNull();
       expect(frame!.querySelector('circle')).not.toBeNull();
-      expect(figureOf(fixture)?.classList.contains(genuiSvgTheme.root)).toBe(true);
-      expect(frame!.classList.contains(genuiSvgTheme.frame)).toBe(true);
+      expect(hasSlot(figureOf(fixture), genuiSvgTheme.root)).toBe(true);
+      expect(hasSlot(frame, genuiSvgTheme.frame)).toBe(true);
     });
 
     it('applies the height as a max-height style and forwards it to the svg cap', () => {
@@ -116,11 +121,11 @@ describe('GenuiSvgComponent', () => {
       expect(svg!.querySelector('circle')).not.toBeNull();
     });
 
-    it('renders the title figcaption only when provided and keeps it unclassed', () => {
+    it('renders the title figcaption only when provided with every title utility token', () => {
       const titled = mount(VALID_SVG, 'Quarterly revenue');
       const caption = root(titled).querySelector('figcaption');
       expect(caption?.textContent?.trim()).toBe('Quarterly revenue');
-      expect(caption?.hasAttribute('class')).toBe(false);
+      expect(hasSlot(caption, genuiSvgTheme.title)).toBe(true);
 
       const untitled = mount(VALID_SVG);
       expect(root(untitled).querySelector('figcaption')).toBeNull();
@@ -176,7 +181,7 @@ describe('GenuiSvgComponent', () => {
 
     it('renders the empty slot on the fallback paragraph', () => {
       const fixture = mount('');
-      expect(fallback(fixture)?.classList.contains(genuiSvgTheme.empty)).toBe(true);
+      expect(hasSlot(fallback(fixture), genuiSvgTheme.empty)).toBe(true);
     });
   });
 

@@ -174,16 +174,21 @@ function root(fixture: ComponentFixture<GenuiScene3dComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function hasSlot(node: Element | null, slot: string): boolean {
+  const tokens = slot.split(' ').filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => node?.classList.contains(token));
+}
+
 function host(fixture: ComponentFixture<GenuiScene3dComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`div.${genuiScene3dTheme.root}`);
+  return root(fixture).querySelector(`div[data-slot="root"]`);
 }
 
 function caption(fixture: ComponentFixture<GenuiScene3dComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`.${genuiScene3dTheme.title}`);
+  return root(fixture).querySelector(`[data-slot="title"]`);
 }
 
 function failure(fixture: ComponentFixture<GenuiScene3dComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`p.${genuiScene3dTheme.empty}`);
+  return root(fixture).querySelector(`p[data-slot="empty"]`);
 }
 
 function scene(overrides: Partial<GenuiScene3D> = {}): GenuiScene3D {
@@ -238,7 +243,7 @@ describe('GenuiScene3dComponent', () => {
 
       const element = host(fixture);
       expect(element).not.toBeNull();
-      expect(element!.classList.contains(genuiScene3dTheme.root)).toBe(true);
+      expect(hasSlot(element, genuiScene3dTheme.root)).toBe(true);
       expect(element!.querySelector('canvas')).not.toBeNull();
       expect(record.rendered).toBe(1);
       expect(record.renderArgs[0]).toBe(record.scenes[0]);
@@ -405,13 +410,15 @@ describe('GenuiScene3dComponent', () => {
       const fixture = mount(scene({ title: 'Slot walk' }));
       await rendered(fixture);
 
-      expect(host(fixture)?.classList.contains(genuiScene3dTheme.root), `root ${genuiScene3dTheme.root}`).toBe(
+      expect(hasSlot(host(fixture), genuiScene3dTheme.root), `root ${genuiScene3dTheme.root}`).toBe(
         true
       );
       expect(
-        caption(fixture)?.classList.contains(genuiScene3dTheme.title),
+        hasSlot(caption(fixture), genuiScene3dTheme.title),
         `title ${genuiScene3dTheme.title}`
       ).toBe(true);
+      const canvas = host(fixture)?.querySelector('canvas');
+      expect(hasSlot(canvas, genuiScene3dTheme.canvas), `canvas ${genuiScene3dTheme.canvas}`).toBe(true);
 
       loadSpy.mockRejectedValue(new Error('boom'));
       const failedFixture = mount(scene());
@@ -420,7 +427,7 @@ describe('GenuiScene3dComponent', () => {
         expect(failedFixture.componentInstance.failed()).toBe(true);
       });
       expect(
-        failure(failedFixture)?.classList.contains(genuiScene3dTheme.empty),
+        hasSlot(failure(failedFixture), genuiScene3dTheme.empty),
         `empty ${genuiScene3dTheme.empty}`
       ).toBe(true);
     });

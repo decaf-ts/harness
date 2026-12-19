@@ -23,12 +23,13 @@ import { GenuiBlockComponent } from '../genui-block/genui-block.component';
  * upward.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiFenceTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiFenceTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiFenceComponent
  * @example
  * ```html
@@ -44,8 +45,8 @@ import { GenuiBlockComponent } from '../genui-block/genui-block.component';
   standalone: true,
 })
 export class GenuiFenceComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the fence renderer. */
-  protected readonly theme: IGenuiFenceTheme = genuiFenceTheme;
+  /** Theme slots (Tailwind class strings) of the fence renderer. */
+  readonly theme: IGenuiFenceTheme = genuiFenceTheme;
   private readonly panels = inject(GenuiPanelService);
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

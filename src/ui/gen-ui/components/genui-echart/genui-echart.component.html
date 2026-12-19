@@ -1,13 +1,14 @@
 @if (failed()) {
-  <p [class]="theme.empty">{{ failureText }}</p>
+  <p [class]="theme.empty" data-slot="empty">{{ failureText }}</p>
 } @else {
   @if (title()) {
-    <figcaption [class]="theme.title">{{ title() }}</figcaption>
+    <figcaption [class]="theme.title" data-slot="title">{{ title() }}</figcaption>
   }
   <div
     #host
     [class]="elementClass()"
-    [style.height.px]="height()"
+    data-slot="root"
+    [ngStyle]="{ height: height() !== null && height() !== undefined ? height() + 'px' : null }"
     role="img"
     [attr.aria-label]="title() ?? 'chart'"
   ></div>

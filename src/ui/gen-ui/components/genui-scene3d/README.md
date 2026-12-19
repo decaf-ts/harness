@@ -12,9 +12,9 @@ scale), an optional `background` color and an optional `ambient` light intensity
 component loads the Three.js engine lazily through `GenuiAssetLoaderService`, builds one
 scene with an ambient and a directional light plus a fixed-perspective camera, renders a
 single frame and replaces the host children with the renderer canvas. The component takes
-its class hooks from `genuiScene3dTheme` (`theme.ts`), implements `IDecafComponent`, carries
-`@Dynamic()` and follows the media service's dark palette; its stylesheet compiles the
-entry's `_genui-palette.scss` dark mixin.
+its Tailwind class slots from `genuiScene3dTheme` (`theme.ts`), implements `IDecafComponent`, carries
+`@Dynamic()` and follows the media service's dark palette; its stylesheet keeps only the host
+geometry and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -61,30 +61,28 @@ entry's `_genui-palette.scss` dark mixin.
 
 ## Class and data hook contract (do not regress)
 
-| Hook                 | Element                                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------------------------- |
-| `genui-scene`        | Canvas host div, joined with `className`, `role="img"` and the title `aria-label` fallback `'3D scene'`. |
-| `genui-scene__title` | Optional title `figcaption`.                                                                             |
-| `genui-empty`        | Localized failure paragraph.                                                                             |
+The root keeps the non-BEM `dcf-genui-scene` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the component spec and the story `play`
-functions query them verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-scene` + `data-slot="root"` | Canvas host div, joined with `className`, `role="img"` and the title `aria-label` fallback `'3D scene'`. |
+| `title`           | `data-slot="title"`   | Optional title `figcaption`.                                  |
+| `empty`           | `data-slot="empty"`   | Localized failure paragraph.                                  |
+| `canvas`          | assigned in code      | Classes on the imperatively created WebGL canvas (`block h-full w-full`). |
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers, the component spec and the story
-  plays select on `genui-scene*`/`genui-empty`; renaming breaks them.
-- **The stylesheet owns layout plus the title, stage and failure steps.** It resets the host
-  to a block, sets the caption at 0.85rem/600 from the text token, keeps the 280px stage on
-  `--dcf-radius-md` with `overflow: hidden` and a surface-alt fill (the canvas is
-  alpha-rendered, so the stage carries its own surface step in dark mode), and gives
-  `.genui-empty` the muted/surface tokens at 0.8rem on `--dcf-radius-sm`. Every color resolves
-  through the `--dcf-g-*`/`--decaf-*` chains (dark palette from the `_genui-palette.scss`
-  mixin), so a literal hex is a palette violation, and the Three numeric colors above are
-  engine data.
+- **Keep the root hook and `data-slot` attributes stable.** Consumers, the component spec and
+  the stories select on `dcf-genui-scene` and the `data-slot` values.
+- **Layout and colours live as palette utilities in `theme.ts`.** The title, stage and failure
+  steps are palette utility strings with `dark:` pairs; the stage keeps `bg-gray-50
+  dark:bg-white/[0.06]` because the WebGL canvas is alpha-rendered. The stylesheet keeps only the
+  host geometry and the dark palette mixin.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` in the compiled
-  stylesheet reacts to it (asserted by the spec and the gen-ui palette contract spec).
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
+  carries the dark `--decaf-*` vocabulary (asserted by the spec and the gen-ui palette contract
+  spec).
 - **`host` is public.** The injected `ElementRef` used by the dark toggle is a separate
   member; do not replace the `viewChild` with it.
 - **A node change re-renders into the same host.** The effect reads `node()`; the previous

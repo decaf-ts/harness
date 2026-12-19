@@ -2,27 +2,7 @@
 
 @include genui-palette.dark-palette;
 
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts. */
 :host {
   display: block;
-}
-
-.genui-fence {
-  white-space: pre-wrap;
-}
-
-.genui-fence__panel {
-  display: block;
-  margin: 0.5rem 0;
-  font-size: 0.85rem;
-  color: var(--dcf-g-muted, var(--decaf-muted-color, inherit));
-}
-
-.genui-fence__fallback {
-  margin: 0.5rem 0;
-  padding: 0.5rem;
-  border-radius: var(--dcf-radius-sm);
-  overflow: auto;
-  background: var(--dcf-g-surface-alt, var(--decaf-surface-alt, transparent));
-  font-size: 0.8rem;
-  font-family: var(--decaf-font-mono, monospace);
 }

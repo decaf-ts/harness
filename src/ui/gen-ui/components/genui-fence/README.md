@@ -8,9 +8,10 @@ touching the component internals.
 The assistant-message renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
 It splits a message's `text` through `splitGenuiFences` into plain text and GenUI segments, renders
 inline specs through `GenuiBlockComponent`, and publishes `panel: true` specs once per session to
-`GenuiPanelService` instead of rendering them inline. The component takes its class hooks from
+`GenuiPanelService` instead of rendering them inline. The component takes its Tailwind class slots from
 `genuiFenceTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps only the host geometry and compiles the entry's
+`_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -54,30 +55,28 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 
 ## Class hook contract (do not regress)
 
-| Hook                    | Element                                                |
-| ----------------------- | ------------------------------------------------------ |
-| `genui-fence`           | Root wrapper, joined with `className` (additive hook). |
-| `genui-fence__text`     | Plain text segment.                                    |
-| `genui-fence__panel`    | Panel-routed hint.                                     |
-| `genui-fence__fallback` | Unresolved-spec `<pre>`.                               |
+The root keeps the non-BEM `dcf-genui-fence` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the fence story play functions query them verbatim.
-`:host` keeps `display: block`; the root `div` carries `white-space: pre-wrap` once for every text
-segment. The panel hint is its own quiet line at the entry's small-body size, matching the block's
-panel hint; the fallback block takes the theme's `--dcf-radius-sm` step like the other gen-ui inner
-surfaces.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-fence` + `data-slot="root"` | Root wrapper with preserved whitespace, joined with `className`. |
+| -                 | `data-slot="text"`    | Plain text segment.                                           |
+| `panel`           | `data-slot="panel"`   | Panel-routed hint.                                            |
+| `fallback`        | `data-slot="fallback"` | Unresolved-spec `<pre>`.                                     |
 
 ## Gotchas
 
 - **Panel specs are published, never rendered inline.** Do not add a block for them; the panel dock
   owns that content.
-- **The root hook is additive.** The three `genui-fence__*` hooks exist byte for byte; `genui-fence`
-  arrived with the contract wrapper and is bound through `elementClass()`.
-- **Colors live in the stylesheet, not in `theme.ts`.** The slots are class names; the `.scss`
-  resolves colors, radii and the mono family through `--dcf-g-*` → `--decaf-*` and compiles
-  `_genui-palette.scss`. A literal hex is a palette violation.
+- **The root keeps the only class hook.** All other structure is exposed through `data-slot`
+  attributes; these selectors and their `data-slot` values are the contract.
+- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from palette
+  tokens with its `dark:` pair; the monospace family is the `font-mono` utility and the stylesheet
+  keeps only host geometry plus `_genui-palette.scss`. A literal hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` reacts to it.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
+  carries the dark `--decaf-*` vocabulary.
 - **A non-GenUI fence stays text.** Only a `dsh-ui` fence is parsed; everything else is prose.
 
 ## Spec

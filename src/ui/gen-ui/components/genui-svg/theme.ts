@@ -1,43 +1,47 @@
 /**
  * @module gen-ui/components/genui-svg/theme
- * @description Theme of the inline GenUI SVG renderer.
- * @summary Holds the class slots rendered by {@link GenuiSvgComponent}. The
- * slot values are the entry's published class hooks, kept byte for byte because
- * the entry README, the component spec and the story `play` functions query
- * them. Colors are not carried here: the component stylesheet compiles the
- * `_genui-palette.scss` dark mixin, and the optional `figcaption` stays
- * unclassed because it carries no hook today.
+ * @description Tailwind class slots of the inline GenUI SVG renderer.
+ * @summary Holds the class strings rendered by {@link GenuiSvgComponent}. Every slot is a plain
+ * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
+ * the same string. Colours come only from the library palette (`gray-*`, `white`): the title reads
+ * `text-gray-900 dark:text-white` and the fallback line uses the AA-safe `text-gray-600
+ * dark:text-gray-400` pairing on the `bg-gray-50 dark:bg-white/[0.06]` surface. Only the root
+ * keeps the non-BEM `dcf-genui-svg` hook; structure is exposed through `data-slot` attributes, and
+ * the injected SVG sizing stays in the stylesheet as an R7 exception.
  */
 
 /**
- * @description Class slots rendered by the inline SVG renderer.
- * @summary The three published hooks of the `svg` node: the figure root, its
- * sanitized frame and the localized fallback paragraph. They are stable
- * selectors, not Tailwind utilities.
- * @property {string} root - Figure root hook, joined with caller classes.
- * @property {string} frame - Sanitized SVG frame hook.
- * @property {string} empty - Localized fallback paragraph hook.
+ * @description Tailwind class slots rendered by the inline SVG renderer.
+ * @summary The slots of the `svg` node: the figure root, its heading, the sanitized frame and the
+ * localized fallback paragraph.
+ * @property {string} root - Figure root hook, joined with `className`.
+ * @property {string} title - Optional figcaption heading.
+ * @property {string} frame - Sanitized SVG frame.
+ * @property {string} empty - Localized fallback paragraph.
  * @interface IGenuiSvgTheme
  * @memberOf module:gen-ui/components/genui-svg/theme
  */
 export interface IGenuiSvgTheme {
   readonly root: string;
+  readonly title: string;
   readonly frame: string;
   readonly empty: string;
 }
 
 /**
  * @description Theme of the inline SVG renderer.
- * @summary `as const satisfies` keeps the class strings literal while the
- * compiler enforces that every slot of {@link IGenuiSvgTheme} is covered. The
- * values are the published `genui-svg*`/`genui-empty` hooks; the stylesheet owns
- * the look so the token-based dark palette keeps working.
+ * @summary `as const satisfies` keeps the class strings literal while the compiler enforces that
+ * every slot of {@link IGenuiSvgTheme} is covered. Only the root keeps the non-BEM
+ * `dcf-genui-svg` hook; the published `genui-svg*`/`genui-empty` hooks were converted into palette
+ * utilities and `data-slot` attributes.
  * @const genuiSvgTheme
  * @type {IGenuiSvgTheme}
  * @memberOf module:gen-ui/components/genui-svg/theme
  */
 export const genuiSvgTheme = {
-  root: 'genui-svg',
-  frame: 'genui-svg__frame',
-  empty: 'genui-empty',
+  root: "dcf-genui-svg m-0",
+  title: "m-0 mb-2 text-[0.85rem] font-semibold text-gray-900 dark:text-white",
+  frame: "flex justify-center",
+  empty:
+    "m-0 rounded-md bg-gray-50 px-2 py-[0.4rem] text-[0.8rem] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
 } as const satisfies IGenuiSvgTheme;

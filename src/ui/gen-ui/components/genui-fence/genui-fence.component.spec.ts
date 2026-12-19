@@ -67,7 +67,7 @@ describe('GenuiFenceComponent', () => {
   it('renders plain text without a block', () => {
     const fixture = mount('just some text');
 
-    expect(el(fixture).querySelector('.genui-fence__text')?.textContent?.trim()).toBe('just some text');
+    expect(el(fixture).querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('just some text');
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
   });
 
@@ -85,13 +85,13 @@ describe('GenuiFenceComponent', () => {
     const fixture = mount(value);
 
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
-    expect(el(fixture).querySelector('.genui-fence__text')?.textContent).toContain('```json');
+    expect(el(fixture).querySelector('[data-slot="text"]')?.textContent).toContain('```json');
   });
 
   it('falls back to a visible <pre> for an unresolved genui spec instead of crashing', () => {
     const fixture = mount(['```dsh-ui', 'definitely not json', '```'].join('\n'));
 
-    const fallback = el(fixture).querySelector('.genui-fence__fallback');
+    const fallback = el(fixture).querySelector('[data-slot="fallback"]');
     expect(fallback).not.toBeNull();
     expect(fallback?.tagName.toLowerCase()).toBe('pre');
     expect(fallback?.textContent).toContain('definitely not json');
@@ -108,7 +108,7 @@ describe('GenuiFenceComponent', () => {
       ].join('\n')
     );
 
-    expect(el(fixture).querySelector('.genui-fence__panel')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-slot="panel"]')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
     expect(panels.forSession(CONTEXT.sessionId)).toMatchObject({
       title: 'Session panel',
@@ -131,7 +131,7 @@ describe('GenuiFenceComponent', () => {
       ['lead-in', '```dsh-ui', '{"items":[{"type":"text","content":"segment"}]}', '```', 'tail'].join('\n')
     );
 
-    const textSegments = Array.from(el(fixture).querySelectorAll('.genui-fence__text')).map((node) =>
+    const textSegments = Array.from(el(fixture).querySelectorAll('[data-slot="text"]')).map((node) =>
       node.textContent?.trim()
     );
     expect(textSegments).toEqual(['lead-in', 'tail']);
@@ -139,32 +139,43 @@ describe('GenuiFenceComponent', () => {
   });
 
   describe('component contract', () => {
-    it('renders the root slot on the wrapper from the theme constant', () => {
+    it('renders the root slot on the wrapper with every root utility token', () => {
       const fixture = mount('just some text');
 
-      const root = el(fixture).querySelector(`.${genuiFenceTheme.root}`);
+      const root = el(fixture).querySelector(`[data-slot="root"]`);
       expect(root).not.toBeNull();
       expect(root?.tagName.toLowerCase()).toBe('div');
+      for (const token of genuiFenceTheme.root.split(' ').filter(Boolean)) {
+        expect(root?.classList.contains(token), `root: ${token}`).toBe(true);
+      }
     });
 
-    it('renders the text slot from the theme constant', () => {
+    it('renders the text segment at its data-slot hook', () => {
       const fixture = mount('just some text');
 
-      expect(el(fixture).querySelector(`.${genuiFenceTheme.text}`)?.textContent?.trim()).toBe('just some text');
+      expect(el(fixture).querySelector(`[data-slot="text"]`)?.textContent?.trim()).toBe('just some text');
     });
 
-    it('renders the panel slot from the theme constant', () => {
+    it('renders the panel slot with every panel utility token', () => {
       const fixture = mount(
         ['```dsh-ui', '{"panel":true,"items":[{"type":"text","content":"panel body"}]}', '```'].join('\n')
       );
 
-      expect(el(fixture).querySelector(`.${genuiFenceTheme.panel}`)).not.toBeNull();
+      const panel = el(fixture).querySelector(`[data-slot="panel"]`);
+      expect(panel).not.toBeNull();
+      for (const token of genuiFenceTheme.panel.split(' ').filter(Boolean)) {
+        expect(panel?.classList.contains(token), `panel: ${token}`).toBe(true);
+      }
     });
 
-    it('renders the fallback slot from the theme constant', () => {
+    it('renders the fallback slot with every fallback utility token', () => {
       const fixture = mount(['```dsh-ui', 'definitely not json', '```'].join('\n'));
 
-      expect(el(fixture).querySelector(`.${genuiFenceTheme.fallback}`)?.tagName.toLowerCase()).toBe('pre');
+      const fallback = el(fixture).querySelector(`[data-slot="fallback"]`);
+      expect(fallback?.tagName.toLowerCase()).toBe('pre');
+      for (const token of genuiFenceTheme.fallback.split(' ').filter(Boolean)) {
+        expect(fallback?.classList.contains(token), `fallback: ${token}`).toBe(true);
+      }
     });
 
     it('exposes the IDecafComponent surface, a generated uid and the caller class merge', () => {
@@ -180,9 +191,9 @@ describe('GenuiFenceComponent', () => {
 
       fixture.componentRef.setInput('className', 'caller-class');
       fixture.detectChanges();
-      const root = el(fixture).querySelector(`.${genuiFenceTheme.root}`)!;
+      const root = el(fixture).querySelector(`[data-slot="root"]`)!;
       expect(root.classList.contains('caller-class')).toBe(true);
-      expect(root.classList.contains(genuiFenceTheme.root)).toBe(true);
+      expect(root.classList.contains('dcf-genui-fence')).toBe(true);
     });
 
     it('toggles the dark palette class from the media signal', () => {

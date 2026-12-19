@@ -19,12 +19,17 @@ function root(fixture: ComponentFixture<GenuiMermaidComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function hasSlot(node: Element | null, slot: string): boolean {
+  const tokens = slot.split(' ').filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => node?.classList.contains(token));
+}
+
 function paragraph(fixture: ComponentFixture<GenuiMermaidComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`p.${genuiMermaidTheme.empty}`);
+  return root(fixture).querySelector(`p[data-slot="empty"]`);
 }
 
 function figure(fixture: ComponentFixture<GenuiMermaidComponent>): HTMLElement | null {
-  return root(fixture).querySelector(`figure.${genuiMermaidTheme.root}`);
+  return root(fixture).querySelector(`figure[data-slot="root"]`);
 }
 
 let mediaDark: WritableSignal<boolean>;
@@ -83,7 +88,7 @@ describe('GenuiMermaidComponent', () => {
 
       expect(figure(fixture)).toBeNull();
       expect(paragraph(fixture)?.textContent?.trim()).toBe(fixture.componentInstance.loadingText);
-      expect(paragraph(fixture)?.classList.contains(genuiMermaidTheme.empty)).toBe(true);
+      expect(hasSlot(paragraph(fixture), genuiMermaidTheme.empty)).toBe(true);
     });
 
     it('renders the trusted SVG inside the theme figure and resolves', async () => {
@@ -93,7 +98,7 @@ describe('GenuiMermaidComponent', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.resolved()).toBe(true);
       });
-      expect(figure(fixture)?.classList.contains(genuiMermaidTheme.root)).toBe(true);
+      expect(hasSlot(figure(fixture), genuiMermaidTheme.root)).toBe(true);
       expect(figure(fixture)?.querySelector('svg')).not.toBeNull();
       expect(figure(fixture)?.textContent).toContain('Composer');
       expect(paragraph(fixture)).toBeNull();
@@ -149,7 +154,7 @@ describe('GenuiMermaidComponent', () => {
     });
 
     it('detects the kind past YAML frontmatter', async () => {
-      const source = '---\ntitle: Flow\n---\nflowchart LR\n  A --> B';
+      const source = ['---', 'title: Flow', '---', 'flowchart LR', '  A --> B'].join('\n');
       const fixture = mount(source);
 
       await vi.waitFor(() => {
@@ -258,7 +263,7 @@ describe('GenuiMermaidComponent', () => {
     it('renders the empty slot on the loading and failure paragraphs', () => {
       loadSpy.mockImplementation(() => new Promise(() => undefined));
       const loading = mount(FLOWCHART);
-      expect(paragraph(loading)?.classList.contains(genuiMermaidTheme.empty)).toBe(true);
+      expect(hasSlot(paragraph(loading), genuiMermaidTheme.empty)).toBe(true);
     });
 
     it('renders the root slot on the success figure', async () => {
@@ -267,7 +272,7 @@ describe('GenuiMermaidComponent', () => {
         rendered.detectChanges();
         expect(rendered.componentInstance.resolved()).toBe(true);
       });
-      expect(figure(rendered)?.classList.contains(genuiMermaidTheme.root)).toBe(true);
+      expect(hasSlot(figure(rendered), genuiMermaidTheme.root)).toBe(true);
     });
   });
 

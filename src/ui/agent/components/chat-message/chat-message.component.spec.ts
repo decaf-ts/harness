@@ -527,7 +527,7 @@ describe('DcfChatMessageComponent', () => {
       expect(fenceElement).not.toBeNull();
       expect(html.querySelector('ngx-decaf-genui-block')).not.toBeNull();
       expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
-      expect(html.querySelector('.genui-fence__text')?.textContent?.trim()).toBe('Status:');
+      expect(html.querySelector('ngx-decaf-genui-fence [data-slot="text"]')?.textContent?.trim()).toBe('Status:');
       expect(html.querySelector('[data-slot="text"] > p')).toBeNull();
     });
 

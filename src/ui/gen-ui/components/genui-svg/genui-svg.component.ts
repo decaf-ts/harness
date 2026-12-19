@@ -1,3 +1,4 @@
+import { NgStyle } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, untracked } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
@@ -15,12 +16,13 @@ import { genuiSvgTheme } from './theme';
  * a localized image-unavailable fallback.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiSvgTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiSvgTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry, the injected-SVG sizing exception and the dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiSvgComponent
  * @example
  * ```html
@@ -32,11 +34,12 @@ import { genuiSvgTheme } from './theme';
   selector: 'ngx-decaf-genui-svg',
   templateUrl: './genui-svg.component.html',
   styleUrl: './genui-svg.component.scss',
+  imports: [NgStyle],
   standalone: true,
 })
 export class GenuiSvgComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the inline SVG renderer. */
-  protected readonly theme: IGenuiSvgTheme = genuiSvgTheme;
+  /** Theme slots (Tailwind class strings) of the inline SVG renderer. */
+  readonly theme: IGenuiSvgTheme = genuiSvgTheme;
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(GenuiI18nService);
   private readonly mediaService = inject(NgxMediaService);
@@ -64,6 +67,13 @@ export class GenuiSvgComponent implements IDecafComponent {
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Height bound and the SVG max-height custom property, applied through `ngStyle`. */
+  readonly figureStyle = computed(() => {
+    const height = this.height();
+    const bound = height === null ? null : `${height}px`;
+    return { "max-height": bound, "--genui-svg-max-height": bound };
+  });
 
   // The allowlist sanitizer is the security boundary; Angular's bypass is used
   // only after that pass so SVG presentation attributes survive.

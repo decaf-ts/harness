@@ -8,9 +8,9 @@ touching the component internals.
 The `echart` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
 It expands a validated `GenuiEChart` node (a named `preset` plus `data`, or a raw
 `option`) into an ECharts option and mounts the chart through the lazily loaded
-`echarts` engine. The component takes its class hooks from `genuiEchartTheme`
+`echarts` engine. The component takes its Tailwind class slots from `genuiEchartTheme`
 (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet compiles the entry's
+media service's dark palette; its stylesheet keeps only the host geometry and compiles the entry's
 `_genui-palette.scss` dark mixin.
 
 The option work itself belongs to `@decaf-ts/for-angular/charts`: `buildEChartPresetOption`
@@ -30,7 +30,7 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 | `node`                     | required                       | Input `GenuiNode` narrowed to `GenuiEChart` (`title`, `height`, `preset`, `data`, `series`, `links`, `option`).   |
 | `state`                    | `null`                         | Input `GenuiBlockState                                                                                            | null`; re-read so computed data values stay reactive. |
 | `title`                    | Computed                       | Node `title`; renders the `figcaption` and the host `aria-label` (fallback `chart`).                              |
-| `height`                   | Computed                       | Node `height` in pixels; drives `[style.height.px]` on the chart host. The stylesheet keeps a `min-height` floor. |
+| `height`                   | Computed                       | Node `height` in pixels; drives the `[ngStyle]` height on the chart host. The stylesheet keeps a `min-height` floor. |
 | `host`                     | -                              | Public `viewChild` of the chart host element (`div#host`), where the canvas mounts.                               |
 | `failed`                   | `false`                        | Public signal; `true` after a loader or option failure renders the localized paragraph.                           |
 | `failureText`              | Localized                      | `chart.failed` text.                                                                                              |
@@ -91,32 +91,33 @@ The only visible chrome string is the failure paragraph, resolved through the ex
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`) | Hook                  | Element                                           |
-| ----------------- | --------------------- | ------------------------------------------------- |
-| `root`            | `genui-echart`        | Chart host (`div#host`), joined with `className`. |
-| `title`           | `genui-echart__title` | Optional `figcaption`.                            |
-| `empty`           | `genui-empty`         | Localized failure paragraph.                      |
+The root keeps the non-BEM `dcf-genui-echart` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the story `Default` play queries the
-title and the chart host verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-echart` + `data-slot="root"` | Chart host (`div#host`), joined with `className`. |
+| `title`           | `data-slot="title"`   | Optional `figcaption`.                                        |
+| `empty`           | `data-slot="empty"`   | Localized failure paragraph.                                  |
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers and specs select on
-  `genui-echart*` / `genui-empty`; renaming breaks the wiring, the palette spec and
-  the stories.
-- **Colors live in the token chains and the stylesheet, not in `theme.ts`.** A literal
-  hex is a palette violation.
+- **Keep the root hook and the `data-slot` attributes stable.** Consumers, the wiring spec and
+  the palette spec select on `dcf-genui-echart` and the `data-slot` values.
+- **Chart colours live in the token chains; component colours are palette utilities.** The chart
+  reads series colours at runtime from the `--dcf-g-*`/`--dcf-alias-*` chains; `theme.ts` carries only
+  palette utilities with `dark:` pairs; the stylesheet keeps only host geometry and compiles
+  `_genui-palette.scss`.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect
-  toggles `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` in the
-  compiled stylesheet reacts to it.
+  toggles `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the
+  stylesheet mixin carries the dark `--decaf-*` vocabulary.
 - **The title and height are computeds over `node`.** The baseline template called
   `title()`/`height()` while the class defined neither; do not drop them, the extracted
   template throws on render without them.
 - **No `ChangeDetectionStrategy` is added** (program policy); the component relies on
   signal reads in the template.
-- **`[style.height.px]` is behavior, not styling.** It applies the node height; the
-  stylesheet only provides the minimum.
+- **The node height is behavior, not styling.** It is applied through `[ngStyle]`; the
+  theme root utility provides the minimum height.
 
 ## Spec
 

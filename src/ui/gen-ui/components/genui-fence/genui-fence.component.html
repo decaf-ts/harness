@@ -1,11 +1,11 @@
-<div [class]="elementClass()">
+<div [class]="elementClass()" data-slot="root">
   @for (segment of segments(); track $index) {
     @if (segment.kind === "text") {
       @if (segment.text.trim() !== "") {
-        <span [class]="theme.text">{{ segment.text }}</span>
+        <span data-slot="text">{{ segment.text }}</span>
       }
     } @else if (segment.spec !== null && segment.spec.panel === true) {
-      <span [class]="theme.panel">{{ panelHint }}</span>
+      <span [class]="theme.panel" data-slot="panel">{{ panelHint }}</span>
     } @else if (segment.spec !== null) {
       <ngx-decaf-genui-block
         [spec]="segment.spec"
@@ -14,7 +14,7 @@
         (openLink)="openLink.emit($event)"
       />
     } @else {
-      <pre [class]="theme.fallback"><code>{{ segment.raw }}</code></pre>
+      <pre [class]="theme.fallback" data-slot="fallback"><code>{{ segment.raw }}</code></pre>
     }
   }
 </div>

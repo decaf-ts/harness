@@ -69,14 +69,14 @@ interface ThreeApi {
  * renderer on destroy. Failures render a localized message.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiScene3dTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry. The numeric
- * Three colors (`0xffffff` lights, `0x6c8cff` material) are engine data, not CSS
- * literals.
+ * Tailwind class slots from {@link genuiScene3dTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry. The numeric Three colors (`0xffffff` lights,
+ * `0x6c8cff` material) are engine data, not CSS literals.
  * @class GenuiScene3dComponent
  * @example
  * ```html
@@ -91,8 +91,8 @@ interface ThreeApi {
   standalone: true,
 })
 export class GenuiScene3dComponent implements IDecafComponent, OnDestroy {
-  /** Theme slots (published class hooks) of the 3D scene renderer. */
-  protected readonly theme: IGenuiScene3dTheme = genuiScene3dTheme;
+  /** Theme slots (Tailwind class strings) of the 3D scene renderer. */
+  readonly theme: IGenuiScene3dTheme = genuiScene3dTheme;
   private readonly assets = inject(GenuiAssetLoaderService);
   private readonly i18n = inject(GenuiI18nService);
   private readonly mediaService = inject(NgxMediaService);
@@ -160,6 +160,7 @@ export class GenuiScene3dComponent implements IDecafComponent, OnDestroy {
       camera.lookAt(0, 0, 0);
       const renderer = new three.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(width, height);
+      renderer.domElement.className = this.theme.canvas;
       element.replaceChildren(renderer.domElement);
       this.renderer = renderer;
       scene.add(new three.AmbientLight(0xffffff, Math.min(2, Math.max(0, raw.ambient ?? 0.8))));
