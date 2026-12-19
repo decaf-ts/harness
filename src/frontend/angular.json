@@ -44,7 +44,7 @@
               },
               {
                 "glob": "*.svg",
-                "input": "../ui/harness/assets/icons",
+                "input": "ui/harness/assets/icons",
                 "output": "assets/harness/icons"
               }
             ],

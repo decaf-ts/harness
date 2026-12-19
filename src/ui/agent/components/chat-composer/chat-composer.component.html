@@ -20,7 +20,7 @@
     [rows]="minRows()"
     [autoGrow]="false"
     [label]="''"
-    [placeholder]="placeholder() | translate"
+    [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
     [disabled]="inputDisabled()"
     [className]="resolvedTheme().input"
     (inputEvent)="onInputValue($event.value)"

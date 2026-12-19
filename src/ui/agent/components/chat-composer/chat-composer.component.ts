@@ -48,7 +48,7 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly disabledWhileRunning = input(true);
   readonly clearOnSend = input(true);
   readonly refocusOnSend = input(true);
-  readonly placeholder = input<string>('component.agent.composer.promptPlaceholder');
+  readonly placeholder = input<string | null>('component.agent.composer.promptPlaceholder');
   /** Whether a file is staged so Send stays enabled on an empty draft. */
   readonly hasAttachments = input(false);
   /** Translation key of the Send accessible name. */
