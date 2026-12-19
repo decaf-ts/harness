@@ -1,6 +1,6 @@
 /**
  * @module agent/components/chat-model-selector
- * @description Two-level model and reasoning-effort selector for agent chat.
+ * @description Model and reasoning-effort selector for agent chat, with compact triggers and a single-panel variant.
  */
 import { CommonModule } from '@angular/common';
 import {
@@ -39,7 +39,7 @@ import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatModelSelectorTheme } from './theme';
 import type { IChatModelSelectorTheme } from './theme';
 
-/** Two-level model and effort menu for the chat composer. */
+/** Model and effort menu for the chat composer: the default two-level menu or the single-panel variant. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-model-selector',

@@ -36,7 +36,7 @@ import type { IChatAttachmentPreviewTheme } from './theme';
 
 const DEFAULT_TEXT_PREVIEW = 100;
 
-/** Staged-attachment strip rendered above the composer. */
+/** Staged-attachment preview strip for the chat composer (card and pill variants). */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-attachment-preview',

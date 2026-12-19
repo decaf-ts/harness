@@ -3,11 +3,13 @@
  * @description Chat of the workspace page: conversation plus composer.
  * @summary Projects the shared {@link AgentChatService} transcript into the library chat conversation and
  * message components and hosts the library chat composer below it: drafts, send and stop go through
- * {@link WorkspaceService}; the model and approval selectors sit in the composer end slot; the `@`
+ * {@link WorkspaceService}; the attachment pill, attach, context-meter and model selectors project into
+ * the composer top and start slots, and the approval selector and microphone into its end slot; the `@`
  * workspace path picker loads the Files plugin index once per session, ranks candidates with the dsh
  * rules, forwards keyboard intents and inserts plain-text `@relative` references into the draft.
  * The layout follows the dsh chat region: the root is a width query container with the transcript column
- * centered at `clamp(680px, 64cqw, 880px)` and the composer card centered at that width plus `32px`.
+ * centered at `clamp(680px, 64cqw, 880px)` and the composer card capped at `768px` and centered in the
+ * region.
  * @class HarnessWorkspaceChatComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  */
