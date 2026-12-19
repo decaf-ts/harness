@@ -121,7 +121,7 @@ describe('GenuiFenceComponent', () => {
     const emitted: string[] = [];
     fixture.componentInstance.action.subscribe((event) => emitted.push(event.name));
 
-    (el(fixture).querySelector('.genui-button') as HTMLButtonElement).click();
+    (el(fixture).querySelector('[data-testid="genui-button"] button') as HTMLButtonElement).click();
 
     expect(emitted).toEqual(['go']);
   });

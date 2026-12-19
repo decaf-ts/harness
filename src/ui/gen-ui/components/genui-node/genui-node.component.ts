@@ -1,4 +1,4 @@
-import { NgClass } from '@angular/common';
+import { NgStyle } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -15,13 +15,31 @@ import {
   AngularEngineKeys,
   DcfAlertComponent,
   DcfBadgeComponent,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfImageComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfPasswordFieldComponent,
+  DcfRadioComponent,
+  DcfRangeComponent,
+  DcfSelectComponent,
   DcfTabComponent,
+  DcfTextAreaComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IGenuiNodeTheme } from './theme';
+import type {
+  GenuiNodeBlockBg,
+  GenuiNodeButtonTone,
+  GenuiNodeCardTone,
+  GenuiNodeStepState,
+  GenuiNodeTextSize,
+  GenuiNodeTextTone,
+  IGenuiNodeTheme,
+} from './theme';
 import { genuiNodeTheme } from './theme';
 import { GenuiI18nService } from '../../i18n/genui-i18n';
 import { isNodeEnabled, isNodeVisible } from '../../conditions';
@@ -48,6 +66,43 @@ interface QuizGrade {
   results: boolean[];
 }
 
+/** Loose view of a validated node for class helpers and event handlers. */
+interface LooseNode extends Record<string, unknown> {
+  type?: string;
+  size?: string;
+  tone?: string;
+  align?: string;
+  center?: boolean;
+  mono?: boolean;
+  wrap?: boolean;
+  justify?: string;
+  flat?: boolean;
+  variant?: string;
+  dir?: string;
+  tile?: boolean;
+  label?: string;
+  id?: string;
+  group?: string;
+  action?: string;
+  options?: unknown[];
+  mode?: string;
+  rows?: number;
+  full?: boolean;
+  small?: boolean;
+  placeholder?: string;
+  inputType?: string;
+  checked?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: unknown;
+  recommended?: boolean;
+  disabled?: boolean;
+  correct?: boolean;
+  selected?: number;
+  horizontal?: boolean;
+}
+
 /**
  * @description Renders one GenUI node and its children
  * @summary The component's template switches on `node.type` across the whole
@@ -58,12 +113,15 @@ interface QuizGrade {
  * because the server guard, not the renderer, performs full validation.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiNodeTheme}, implements {@link IDecafComponent},
+ * Tailwind class slots from {@link genuiNodeTheme}, implements {@link IDecafComponent},
  * carries `@Dynamic()` so the engine registry can render it by tag, and follows
  * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Native controls render through
+ * the library button, field, select, text-area, checkbox, radio, range and
+ * image components. The stylesheet keeps only the `:host`
+ * geometry and compiles the `_genui-palette.scss` dark mixin, so the published
+ * package carries the dark `--decaf-*` vocabulary with no extra consumer
+ * `styles` entry.
  * @class GenuiNodeComponent
  * @example
  * ```html
@@ -76,10 +134,20 @@ interface QuizGrade {
   templateUrl: './genui-node.component.html',
   styleUrl: './genui-node.component.scss',
   imports: [
-    NgClass,
+    NgStyle,
     DcfAlertComponent,
     DcfBadgeComponent,
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfImageComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfPasswordFieldComponent,
+    DcfRadioComponent,
+    DcfRangeComponent,
+    DcfSelectComponent,
     DcfTabComponent,
+    DcfTextAreaComponent,
     forwardRef(() => GenuiNodeComponent),
     GenuiDiagramComponent,
     GenuiEchartComponent,
@@ -96,8 +164,8 @@ interface QuizGrade {
   standalone: true,
 })
 export class GenuiNodeComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the node renderer. */
-  protected readonly theme: IGenuiNodeTheme = genuiNodeTheme;
+  /** Tailwind class slots of the node renderer. */
+  readonly theme: IGenuiNodeTheme = genuiNodeTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -122,6 +190,401 @@ export class GenuiNodeComponent implements IDecafComponent {
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /**
+   * @description Loose record view of a node for the class helpers.
+   * @param {GenuiNode} node - The node to inspect.
+   * @return {LooseNode} The same node as a loose record.
+   */
+  private loose(node: GenuiNode): LooseNode {
+    return node as unknown as LooseNode;
+  }
+
+  /**
+   * @description Build a uid-derived control id.
+   * @param {string} key - Stable suffix naming the control.
+   * @return {string} The unique control id.
+   */
+  fieldId(key: string): string {
+    return `${this.uid()}-${key}`;
+  }
+
+  /**
+   * @description Extract the value carried by a library field event detail or a native event.
+   * @param {unknown} value - The event detail (`{ value }`), native event or bare value.
+   * @return {unknown} The extracted value.
+   */
+  private detailValue(value: unknown): unknown {
+    if (value && typeof value === 'object') {
+      if ('value' in value) return (value as { value?: unknown }).value;
+      const target = (value as { target?: unknown }).target;
+      if (target && typeof target === 'object' && 'value' in target) {
+        return (target as { value?: unknown }).value;
+      }
+    }
+    return value;
+  }
+
+  /**
+   * @description Extract a boolean checked state from a checkbox/switch event detail or native event.
+   * @param {unknown} value - The event detail (`{ value }`), native event or bare value.
+   * @return {boolean} The checked state.
+   */
+  private checkedValue(value: unknown): boolean {
+    if (value && typeof value === 'object' && 'target' in value) {
+      return Boolean((value as { target?: HTMLInputElement }).target?.checked);
+    }
+    const raw = this.detailValue(value);
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') return raw === 'true';
+    return false;
+  }
+
+  /**
+   * @description Compose the text node classes from its size, tone, alignment and mono flags.
+   * @param {GenuiNode} node - The text node.
+   * @return {string} The composed Tailwind classes.
+   */
+  textClass(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const size = String(raw.size ?? 'body') as GenuiNodeTextSize;
+    const tone = raw.tone ? (String(raw.tone) as GenuiNodeTextTone) : null;
+    const parts: string[] = [
+      this.theme.text,
+      this.theme.textSizes[size] ?? this.theme.textSizes.body,
+    ];
+    const toneClass = tone ? (this.theme.textTones[tone] ?? '') : '';
+    const sizeMuted = size === 'muted' || size === 'caption';
+    if (toneClass && tone !== 'muted') parts.push(toneClass);
+    else if (toneClass || sizeMuted) parts.push(this.theme.textMuted);
+    const align = raw.align === 'center' || raw.center ? 'center' : raw.align === 'right' ? 'right' : null;
+    if (align) parts.push(this.theme.textAlign[align]);
+    if (raw.mono) parts.push(this.theme.textMono);
+    return parts.filter(Boolean).join(' ');
+  }
+
+  /**
+   * @description Compose the row node classes from its wrap and justify settings.
+   * @param {GenuiNode} node - The row node.
+   * @return {string} The composed Tailwind classes.
+   */
+  rowClass(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const justify = String(raw.justify ?? 'start') as 'start' | 'center' | 'end' | 'between';
+    return [this.theme.row, raw.wrap ? this.theme.rowWrap : '', this.theme.rowJustify[justify] ?? '']
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  /**
+   * @description Compose the card node classes from its flat and tone settings.
+   * @param {GenuiNode} node - The card node.
+   * @return {string} The composed Tailwind classes.
+   */
+  cardClass(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const tone = raw.tone ? (String(raw.tone) as GenuiNodeCardTone) : '';
+    const flat = raw.flat === true;
+    const tones = flat ? this.theme.cardFlatTones : this.theme.cardTones;
+    return tones[tone as GenuiNodeCardTone] ?? (flat ? this.theme.cardFlat : this.theme.card);
+  }
+
+  /**
+   * @description Pick the progress container classes for the ring or bar variant.
+   * @param {GenuiNode} node - The progress node.
+   * @return {string} The container classes.
+   */
+  progressClass(node: GenuiNode): string {
+    return this.loose(node).variant === 'ring' ? this.theme.progressRing : this.theme.progress;
+  }
+
+  /**
+   * @description Pick the stat value typography for the default or hero size.
+   * @param {GenuiNode} node - The stat node.
+   * @return {string} The value classes.
+   */
+  statValueClass(node: GenuiNode): string {
+    return this.loose(node).size === 'hero' ? this.theme.statValueHero : this.theme.statValue;
+  }
+
+  /**
+   * @description Pick the arrow shaft orientation from the node direction.
+   * @param {GenuiNode} node - The arrow node.
+   * @return {string} The shaft classes.
+   */
+  arrowShaftClass(node: GenuiNode): string {
+    return this.loose(node).dir === 'right' ? this.theme.arrowShaftRight : this.theme.arrowShaftDown;
+  }
+
+  /**
+   * @description Compose the icon classes from its tile and tone settings.
+   * @param {GenuiNode} node - The icon node.
+   * @return {string} The composed Tailwind classes.
+   */
+  iconClass(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const tone = raw.tone ? (String(raw.tone) as GenuiNodeTextTone) : null;
+    return [
+      this.theme.icon,
+      raw.tile ? this.theme.iconTile : '',
+      tone ? (this.theme.iconTones[tone] ?? '') : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  /**
+   * @description Compose the background classes of one blocks-matrix cell.
+   * @param {{ variant?: string }} row - The matrix row carrying the variant.
+   * @param {unknown} cell - The cell value, optionally carrying a tone.
+   * @return {string} The composed Tailwind classes.
+   */
+  blockCellClass(row: { variant?: string; cells: unknown[]; color?: string }, cell: unknown): string {
+    const variant = String(row.variant ?? 'fill');
+    let bg: GenuiNodeBlockBg;
+    if (variant === 'outline') bg = 'outline';
+    else if (variant === 'plain') bg = 'plain';
+    else {
+      const tone =
+        cell !== null && typeof cell === 'object'
+          ? ((cell as { tone?: string }).tone ?? null)
+          : null;
+      bg = (tone ?? 'fill') as GenuiNodeBlockBg;
+      if (!(bg in this.theme.blocksCellBg)) bg = 'fill';
+    }
+    return `${this.theme.blocksCell} ${this.theme.blocksCellBg[bg]}`;
+  }
+
+  /**
+   * @description Pick the table wrapper classes for the wrap setting.
+   * @param {GenuiNode} node - The table node.
+   * @return {string} The wrapper classes.
+   */
+  tableWrapClass(node: GenuiNode): string {
+    return this.loose(node).wrap ? this.theme.tableWrapProse : this.theme.tableWrap;
+  }
+
+  /**
+   * @description Pick the step dot classes for a step state.
+   * @param {GenuiNodeStepState} state - The step state.
+   * @return {string} The dot classes.
+   */
+  stepDotClass(state: GenuiNodeStepState): string {
+    if (state === 'done') return this.theme.stepsDotDone;
+    if (state === 'current') return this.theme.stepsDotCurrent;
+    return this.theme.stepsDot;
+  }
+
+  /**
+   * @description Compose the quiz option classes from the selection and grade state.
+   * @param {GenuiQuizOption} option - The quiz option.
+   * @param {number} index - The option index.
+   * @return {string} The option button classes.
+   */
+  quizOptionClass(option: GenuiQuizOption, index: number): string {
+    const graded = this.grade();
+    if (graded !== null) {
+      if (option.correct === true) return this.theme.quizOptionCorrect;
+      if (this.quizChoice() === index) return this.theme.quizOptionWrong;
+    } else if (this.quizChoice() === index) {
+      return this.theme.quizOptionSelected;
+    }
+    return this.theme.quizOption;
+  }
+
+  /**
+   * @description Pick the quiz result colour classes from the current grade.
+   * @return {string} The result colour classes (`''` before grading).
+   */
+  quizResultToneClass(): string {
+    const graded = this.grade();
+    if (graded === null) return this.theme.quizResultTones.default;
+    return graded.correct
+      ? this.theme.quizResultTones.correct
+      : this.theme.quizResultTones.incorrect;
+  }
+
+  /**
+   * @description Compose the choice option classes from the current selection.
+   * @param {{ label: string }} item - The choice entry.
+   * @return {string} The choice button classes.
+   */
+  choiceItemClass(item: { label: string }): string {
+    return this.isChosen(item.label) ? this.theme.choicesItemSelected : this.theme.choicesItem;
+  }
+
+  /**
+   * @description Compose a button's classes from its tone, size and full-width flag.
+   * @param {GenuiNodeButtonTone|string} tone - The button tone.
+   * @param {boolean} [small] - Whether the small size applies.
+   * @param {boolean} [full] - Whether the button fills its container.
+   * @return {string} The composed Tailwind classes.
+   */
+  buttonClass(tone: GenuiNodeButtonTone | string, small = false, full = false): string {
+    const toneKey = (tone in this.theme.buttonTones ? tone : 'primary') as GenuiNodeButtonTone;
+    return [
+      this.theme.button,
+      small ? this.theme.buttonSizes.small : this.theme.buttonSizes.default,
+      this.theme.buttonTones[toneKey],
+      full ? 'w-full' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  /**
+   * @description Compose the button node classes from its tone, full and small settings.
+   * @param {GenuiNode} node - The button node.
+   * @return {string} The composed Tailwind classes.
+   */
+  nodeButtonClass(node: GenuiNode): string {
+    const raw = this.loose(node);
+    return this.buttonClass(String(raw.tone ?? 'primary'), raw.small === true, raw.full === true);
+  }
+
+  /**
+   * @description Compose the segmented control option classes from the current selection.
+   * @param {string} option - The option label.
+   * @return {string} The option button classes.
+   */
+  segmentedOptionClass(option: string): string {
+    const raw = this.loose(this.node());
+    const current = this.fieldValue(raw.id) || raw.value;
+    return current === option ? this.theme.segmentedActive : this.theme.segmentedOption;
+  }
+
+  /**
+   * @description Whether a segmented option is the current selection.
+   * @param {string} option - The option label.
+   * @return {boolean} Selection state.
+   */
+  segmentedActive(option: string): boolean {
+    const raw = this.loose(this.node());
+    const current = this.fieldValue(raw.id) || raw.value;
+    return current === option;
+  }
+
+  /**
+   * @description Build the select options for a select node, including the empty placeholder.
+   * @param {GenuiNode} node - The select node.
+   * @return {Array<{ value: string; text: string }>} The select options.
+   */
+  selectOptions(node: GenuiNode): { value: string; text: string }[] {
+    const options = Array.isArray(this.loose(node).options) ? (this.loose(node).options as unknown[]) : [];
+    return [
+      { value: '', text: '—' },
+      ...options.map((option) => ({ value: String(option), text: String(option) })),
+    ];
+  }
+
+  /**
+   * @description Current select value, falling back to the authored default option index.
+   * @param {GenuiNode} node - The select node.
+   * @return {string} The current value.
+   */
+  selectValue(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const current = this.fieldValue(raw.id);
+    if (current !== '') return current;
+    const options = Array.isArray(raw.options) ? raw.options : [];
+    if (typeof raw.selected === 'number' && options[raw.selected] !== undefined) {
+      return String(options[raw.selected]);
+    }
+    return '';
+  }
+
+  /**
+   * @description Accessible name of a select node when it carries no visible label.
+   * @param {GenuiNode} node - The select node.
+   * @return {string} The placeholder/accessible name.
+   */
+  selectPlaceholder(node: GenuiNode): string {
+    const raw = this.loose(node);
+    const label = typeof raw.label === 'string' && raw.label ? raw.label : null;
+    if (label) return label;
+    return typeof raw.id === 'string' && raw.id ? raw.id : '—';
+  }
+
+  /**
+   * @description Build the radio options for a radio node.
+   * @param {GenuiNode} node - The radio node.
+   * @return {Array<{ value: string; text: string }>} The radio options.
+   */
+  radioOptions(node: GenuiNode): { value: string; text: string }[] {
+    const options = Array.isArray(this.loose(node).options) ? (this.loose(node).options as unknown[]) : [];
+    return options.map((option) => ({ value: String(option), text: String(option) }));
+  }
+
+  /**
+   * @description Current selected value of a radio node (grouped or local).
+   * @param {GenuiNode} node - The radio node.
+   * @return {string} The selected option label, or `""`.
+   */
+  radioValue(node: GenuiNode): string {
+    const raw = this.loose(node);
+    if (typeof raw.group === 'string') return this.answerValue(raw.group, '');
+    const local = this.localRadio();
+    if (local !== null) return local;
+    const options = Array.isArray(raw.options) ? raw.options : [];
+    const index = this.defaultSelected();
+    return index >= 0 && options[index] !== undefined ? String(options[index]) : '';
+  }
+
+  /**
+   * @description Native radio group name: the authored group or the instance-unique field id.
+   * @param {GenuiNode} node - The radio node.
+   * @return {string} The radio input name.
+   */
+  radioName(node: GenuiNode): string {
+    const group = this.loose(node).group;
+    return typeof group === 'string' && group !== '' ? group : this.fieldId('radio');
+  }
+
+  /**
+   * @description Storage key of a date node (or one end of a range).
+   * @param {GenuiNode} node - The date-picker node.
+   * @param {string} [suffix] - Suffix such as `.start` / `.end`.
+   * @return {string} The field storage key.
+   */
+  dateKey(node: GenuiNode, suffix = ''): string {
+    const id = this.loose(node).id;
+    return `${typeof id === 'string' && id !== '' ? id : 'date'}${suffix}`;
+  }
+
+  /**
+   * @description Accessible label of a date node (or one end of a range).
+   * @param {GenuiNode} node - The date-picker node.
+   * @param {string} [suffix] - `'.start'` or `'.end'` for a range.
+   * @return {string} The accessible label.
+   */
+  dateLabel(node: GenuiNode, suffix = ''): string {
+    const label = this.loose(node).label;
+    const base = typeof label === 'string' && label !== '' ? label : null;
+    if (suffix === '.start') return base ? `${base} (start)` : 'start date';
+    if (suffix === '.end') return base ? `${base} (end)` : 'end date';
+    return base ?? 'date';
+  }
+
+  /**
+   * @description Numeric slider value for a slider node.
+   * @param {GenuiNode} node - The slider node.
+   * @return {number} The current numeric value.
+   */
+  sliderValue(node: GenuiNode): number {
+    const raw = this.loose(node);
+    const current = this.fieldValue(raw.id) || (raw.value ?? raw.min ?? 0);
+    const parsed = Number(current);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  /**
+   * @description Pick the comparison container classes for the mode setting.
+   * @param {GenuiNode} node - The compare node.
+   * @return {string} The container classes.
+   */
+  compareClass(node: GenuiNode): string {
+    return this.loose(node).mode === 'stack' ? this.theme.compareStack : this.theme.compareSide;
+  }
 
   /** @description Active tab index for tabs/radio nodes. */
   readonly tabIndex = signal(0);
@@ -326,39 +789,39 @@ export class GenuiNodeComponent implements IDecafComponent {
 
   /**
    * @description Handle a text/textarea input change
-   * @param {Event} event The DOM change event.
+   * @param {unknown} event The library field event detail (`{ value }`), native event or bare value.
    * @param {string|undefined} id Field id to store under.
    * @param {string} [action] Action to fire on change.
    * @returns {void}
    */
-  onText(event: Event, id: string | undefined, action?: string): void {
-    const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  onText(event: unknown, id: string | undefined, action?: string): void {
+    const value = String(this.detailValue(event) ?? '');
     if (id !== undefined) this.state().setField(id, value);
     if (action !== undefined) this.fire(action, { id, value });
   }
 
   /**
    * @description Handle a numeric input change
-   * @param {Event} event The DOM change event.
+   * @param {unknown} event The library field event detail (`{ value }`), native event or bare value.
    * @param {string|undefined} id Field id to store under.
    * @param {string} [action] Action to fire on change.
    * @returns {void}
    */
-  onNumber(event: Event, id: string | undefined, action?: string): void {
-    const value = (event.target as HTMLInputElement).value;
+  onNumber(event: unknown, id: string | undefined, action?: string): void {
+    const value = String(this.detailValue(event) ?? '');
     if (id !== undefined) this.state().setField(id, value);
     if (action !== undefined) this.fire(action, { id, value: Number(value) });
   }
 
   /**
    * @description Handle a select change
-   * @param {Event} event The DOM change event.
+   * @param {unknown} event The library select event detail (`{ value }`), native event or bare value.
    * @param {string|undefined} id Field id to store under.
    * @param {string} [action] Action to fire on change.
    * @returns {void}
    */
-  onSelect(event: Event, id: string | undefined, action?: string): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onSelect(event: unknown, id: string | undefined, action?: string): void {
+    const value = String(this.detailValue(event) ?? '');
     if (id !== undefined) this.state().setField(id, value);
     if (action !== undefined) this.fire(action, { id, value });
   }
@@ -379,19 +842,50 @@ export class GenuiNodeComponent implements IDecafComponent {
    * @description Handle a checkbox/switch toggle
    * @summary Grouped toggles update the multi-answer store; ungrouped toggles
    * fire their action directly.
-   * @param {Event} event The DOM change event.
+   * @param {unknown} event The library checkbox event detail (`{ value }`), native event or bare value.
    * @param {string} label The option label.
    * @param {string} [action] Action to fire.
    * @param {string} [group] Multi-answer group id.
    * @returns {void}
    */
-  onToggle(event: Event, label: string, action?: string, group?: string): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  onToggle(event: unknown, label: string, action?: string, group?: string): void {
+    const checked = this.checkedValue(event);
     if (group !== undefined) {
       this.state().toggleMulti(group, label, checked);
       return;
     }
     if (action !== undefined) this.fire(action, { label, checked });
+  }
+
+  /**
+   * @description Handle a switch toggle, firing its action with the checked state
+   * @param {unknown} event The library checkbox event detail (`{ value }`), native event or bare value.
+   * @param {string} [action] Action to fire.
+   * @returns {void}
+   */
+  onSwitch(event: unknown, action?: string): void {
+    this.fire(action, { checked: this.checkedValue(event) });
+  }
+
+  /**
+   * @description Handle a radio group or local radio selection
+   * @summary Grouped radios record the answer in the shared store; ungrouped radios
+   * keep a local selection, matching the previous native radio handler.
+   * @param {unknown} value The library radio event detail (`{ value }`), native event or option label.
+   * @param {GenuiNode} node The radio node.
+   * @returns {void}
+   */
+  onRadio(value: unknown, node: GenuiNode): void {
+    const raw = this.loose(node);
+    const option = String(this.detailValue(value) ?? '');
+    const options = Array.isArray(raw.options) ? (raw.options as unknown[]).map(String) : [];
+    const index = options.indexOf(option);
+    if (index < 0) return;
+    if (typeof raw.group === 'string') {
+      this.selectRadio(raw.group, option, index, raw.action);
+    } else {
+      this.chooseLocal(option, index, raw.action);
+    }
   }
 
   /**
@@ -785,19 +1279,21 @@ export class GenuiNodeComponent implements IDecafComponent {
   }
 
   /**
-   * @description Compute CSS classes for a typed table cell
+   * @description Compute the Tailwind classes for a typed table cell
    * @param {TableCellType|undefined} type Declared column type.
    * @param {unknown} cell The cell value.
-   * @returns {Record<string, boolean>} Class map.
+   * @returns {string} The composed cell classes.
    */
-  tableCellClass(type: TableCellType | undefined, cell: unknown): Record<string, boolean> {
+  tableCellClass(type: TableCellType | undefined, cell: unknown): string {
     const numeric = this.state().numericCell(cell);
-    return {
-      'genui-table__cell--num': type === 'num' || type === 'delta' || (type === undefined && numeric !== undefined),
-      'genui-table__cell--delta': type === 'delta',
-      'genui-table__cell--badge': type === 'badge',
-      'genui-table__cell--negative': type === 'delta' && numeric !== undefined && numeric < 0,
-    };
+    if (type === 'delta') {
+      return numeric !== undefined && numeric < 0
+        ? this.theme.tableCellDeltaNegative
+        : this.theme.tableCellDelta;
+    }
+    if (type === 'badge') return this.theme.tableCellBadge;
+    const isNum = type === 'num' || (type === undefined && numeric !== undefined);
+    return isNum ? this.theme.tableCellNum : this.theme.tableCellLeft;
   }
 
   /**

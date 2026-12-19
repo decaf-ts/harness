@@ -162,31 +162,31 @@ describe('GenuiBlockComponent', () => {
   it('renders the text, card, row, grid, callout, table, tabs, steps, keyvalue, timeline and quiz nodes', () => {
     const fixture = mount(RENDER_SPEC);
 
-    expect(text(fixture, '.genui-text')).toBe('Hello GenUI');
+    expect(text(fixture, '[data-testid="genui-text"]')).toBe('Hello GenUI');
 
     const callout = el(fixture).querySelector('ngx-decaf-alert');
     expect(callout?.getAttribute('data-tone')).toBe('warning');
     expect(callout?.textContent).toContain('Careful');
     expect(callout?.textContent).toContain('Check the totals.');
 
-    expect(text(fixture, '.genui-card__title')).toBe('Card title');
-    expect(text(fixture, '.genui-card__eyebrow')).toBe('Eyebrow');
-    expect(text(fixture, '.genui-card__body .genui-text')).toBe('Card body');
+    expect(text(fixture, '[data-testid="genui-card-title"]')).toBe('Card title');
+    expect(text(fixture, '[data-testid="genui-card-eyebrow"]')).toBe('Eyebrow');
+    expect(text(fixture, '[data-testid="genui-card-body"] [data-testid="genui-text"]')).toBe('Card body');
 
-    const rowTexts = Array.from(el(fixture).querySelectorAll('.genui-row .genui-text')).map((node) =>
+    const rowTexts = Array.from(el(fixture).querySelectorAll('[data-testid="genui-row"] [data-testid="genui-text"]')).map((node) =>
       node.textContent?.trim()
     );
     expect(rowTexts).toEqual(['Left', 'Right']);
 
-    const grid = el(fixture).querySelector('.genui-grid') as HTMLElement;
+    const grid = el(fixture).querySelector('[data-testid="genui-grid"]') as HTMLElement;
     expect(grid).not.toBeNull();
     expect(grid.style.gridTemplateColumns).toContain('repeat(2');
-    expect(el(fixture).querySelectorAll('.genui-grid__cell')).toHaveLength(2);
+    expect(el(fixture).querySelectorAll('[data-testid="genui-grid-cell"]')).toHaveLength(2);
 
-    expect(Array.from(el(fixture).querySelectorAll('.genui-table th')).map((node) => node.textContent?.trim())).toEqual(
+    expect(Array.from(el(fixture).querySelectorAll('[data-testid="genui-table"] th')).map((node) => node.textContent?.trim())).toEqual(
       ['Name', 'Total']
     );
-    const rows = el(fixture).querySelectorAll('.genui-table tbody tr');
+    const rows = el(fixture).querySelectorAll('[data-testid="genui-table"] tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0]?.querySelectorAll('td')[0]?.textContent?.trim()).toBe('A');
 
@@ -199,28 +199,28 @@ describe('GenuiBlockComponent', () => {
     fixture.detectChanges();
     expect(activeTabPanel()).toBe('Tab two');
 
-    const stepStates = Array.from(el(fixture).querySelectorAll('.genui-steps li')).map((node) =>
+    const stepStates = Array.from(el(fixture).querySelectorAll('[data-testid="genui-steps"] li')).map((node) =>
       node.getAttribute('data-state')
     );
     expect(stepStates).toEqual(['done', 'current', 'todo']);
-    expect(text(fixture, '.genui-steps__title')).toBe('Start');
+    expect(text(fixture, '[data-testid="genui-steps-title"]')).toBe('Start');
 
-    expect(text(fixture, '.genui-keyvalue dt')).toBe('Owner');
-    expect(text(fixture, '.genui-keyvalue dd')).toBe('Ada');
+    expect(text(fixture, '[data-testid="genui-keyvalue"] dt')).toBe('Owner');
+    expect(text(fixture, '[data-testid="genui-keyvalue"] dd')).toBe('Ada');
 
-    expect(text(fixture, '.genui-timeline__time')).toBe('09:00');
-    expect(text(fixture, '.genui-timeline__title')).toBe('Kickoff');
-    expect(text(fixture, '.genui-timeline__desc')).toBe('Start');
+    expect(text(fixture, '[data-testid="genui-timeline"] time')).toBe('09:00');
+    expect(text(fixture, '[data-testid="genui-timeline-title"]')).toBe('Kickoff');
+    expect(text(fixture, '[data-testid="genui-timeline-desc"]')).toBe('Start');
 
-    expect(text(fixture, '.genui-quiz__question')).toBe('2+2?');
-    const quizOptions = el(fixture).querySelectorAll('.genui-quiz__options button');
+    expect(text(fixture, '[data-testid="genui-quiz-question"]')).toBe('2+2?');
+    const quizOptions = el(fixture).querySelectorAll('[data-testid="genui-quiz-options"] button');
     expect(quizOptions).toHaveLength(2);
     (quizOptions[1] as HTMLButtonElement).click();
     fixture.detectChanges();
-    (el(fixture).querySelector('.genui-quiz__submit') as HTMLButtonElement).click();
+    (el(fixture).querySelector('[data-testid="genui-quiz-submit"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(text(fixture, '.genui-quiz__result')).toBe('Correct');
-    expect(text(fixture, '.genui-quiz__explanation')).toBe('Four.');
+    expect(text(fixture, '[data-testid="genui-quiz-result"]')).toBe('Correct');
+    expect(text(fixture, '[data-testid="genui-quiz-explanation"]')).toBe('Four.');
   });
 
   it('renders the visible fallback for an unknown type and never throws', () => {
@@ -229,7 +229,7 @@ describe('GenuiBlockComponent', () => {
     } as unknown as GenuiSpec;
 
     const fixture = mount(spec);
-    const fallback = el(fixture).querySelector('.genui-fallback');
+    const fallback = el(fixture).querySelector('[data-testid="genui-fallback"]');
 
     expect(fallback).not.toBeNull();
     expect(fallback?.textContent).toContain('mystery-widget');
@@ -271,18 +271,18 @@ describe('GenuiBlockComponent', () => {
       ],
     });
 
-    let node = el(fixture).querySelector('.genui-node') as HTMLElement;
-    expect(node.classList.contains('genui-node--gated')).toBe(true);
+    let node = el(fixture).querySelector('[data-testid="genui-node"]') as HTMLElement;
+    expect(node.getAttribute('data-gated')).toBe('true');
     expect(node.hasAttribute('inert')).toBe(true);
     expect(node.getAttribute('aria-disabled')).toBe('true');
-    expect(text(fixture, '.genui-node__gate')).toBe('Finish setup first');
+    expect(text(fixture, '[data-testid="genui-node-gate"]')).toBe('Finish setup first');
 
     fixture.componentInstance.state.setField('ready', 'yes');
     fixture.detectChanges();
-    node = el(fixture).querySelector('.genui-node') as HTMLElement;
-    expect(node.classList.contains('genui-node--gated')).toBe(false);
+    node = el(fixture).querySelector('[data-testid="genui-node"]') as HTMLElement;
+    expect(node.getAttribute('data-gated')).toBeNull();
     expect(node.hasAttribute('inert')).toBe(false);
-    expect(el(fixture).querySelector('.genui-node__gate')).toBeNull();
+    expect(el(fixture).querySelector('[data-testid="genui-node-gate"]')).toBeNull();
   });
 
   it('resolves table `$computed` cells through GenuiBlockState.computedValues', () => {
@@ -302,12 +302,12 @@ describe('GenuiBlockComponent', () => {
     fixture.componentInstance.state.setField('b', '3');
     fixture.detectChanges();
 
-    const cells = el(fixture).querySelectorAll('.genui-table tbody td');
+    const cells = el(fixture).querySelectorAll('[data-testid="genui-table"] tbody td');
     expect(cells[1]?.textContent?.trim()).toBe('5');
 
     fixture.componentInstance.state.setField('a', '10');
     fixture.detectChanges();
-    expect(el(fixture).querySelectorAll('.genui-table tbody td')[1]?.textContent?.trim()).toBe('13');
+    expect(el(fixture).querySelectorAll('[data-testid="genui-table"] tbody td')[1]?.textContent?.trim()).toBe('13');
   });
 
   it('honours GENUI_LIMITS.maxDepth', () => {
@@ -316,7 +316,7 @@ describe('GenuiBlockComponent', () => {
     within.destroy();
 
     const beyond = mount({ items: [nestedRows(GENUI_LIMITS.maxDepth + 1)] });
-    expect(el(beyond).querySelector('.genui-text')).toBeNull();
+    expect(el(beyond).querySelector('[data-testid="genui-text"]')).toBeNull();
     expect(el(beyond).textContent).not.toContain('deep-leaf');
   });
 
@@ -324,7 +324,7 @@ describe('GenuiBlockComponent', () => {
     const rows = Array.from({ length: GENUI_LIMITS.maxTableRows + 5 }, (_, index) => [`row-${index}`]);
     const fixture = mount({ items: [{ type: 'table', columns: ['Value'], rows }] });
 
-    expect(el(fixture).querySelectorAll('.genui-table tbody tr')).toHaveLength(GENUI_LIMITS.maxTableRows);
+    expect(el(fixture).querySelectorAll('[data-testid="genui-table"] tbody tr')).toHaveLength(GENUI_LIMITS.maxTableRows);
   });
 
   it('emits the action, posts the provenance envelope and renders the action provenance', async () => {
@@ -336,7 +336,7 @@ describe('GenuiBlockComponent', () => {
     const emitted: { name: string; payload: Record<string, unknown>; blockId: string; specId: string }[] = [];
     fixture.componentInstance.action.subscribe((event) => emitted.push(event));
 
-    (el(fixture).querySelector('.genui-button') as HTMLButtonElement).click();
+    (el(fixture).querySelector('[data-testid="genui-button"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(emitted).toEqual([
@@ -387,7 +387,7 @@ describe('GenuiBlockComponent', () => {
     password.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 
-    const submit = el(fixture).querySelector('.genui-submit button') as HTMLButtonElement;
+    const submit = el(fixture).querySelector('[data-testid="genui-submit-button"] button') as HTMLButtonElement;
     expect(submit.disabled).toBe(false);
     submit.click();
     fixture.detectChanges();

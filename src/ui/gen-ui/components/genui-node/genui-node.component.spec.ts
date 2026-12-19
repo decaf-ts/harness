@@ -213,10 +213,11 @@ describe('GenuiNodeComponent render contract', () => {
   it('renders the root slot from the theme constant around a text node', () => {
     const fixture = mountNode({ type: 'text', content: 'Hello node' } as GenuiNode);
 
-    const root = el(fixture).querySelector(`.${genuiNodeTheme.root}`);
+    const root = el(fixture).querySelector('[data-testid="genui-node"]');
     expect(root).not.toBeNull();
     expect(root?.tagName.toLowerCase()).toBe('div');
-    expect(el(fixture).querySelector('.genui-text')?.textContent?.trim()).toBe('Hello node');
+    expect(root?.classList.contains('dcf-genui-node')).toBe(true);
+    expect(el(fixture).querySelector('[data-testid="genui-text"]')?.textContent?.trim()).toBe('Hello node');
   });
 
   it('renders tabs through ngx-decaf-tab, activates the first panel and switches on click', () => {
@@ -245,9 +246,11 @@ describe('GenuiNodeComponent render contract', () => {
       items: [{ type: 'text', content: 'child leaf' }],
     } as GenuiNode);
 
-    expect(el(fixture).querySelector('.genui-card')).not.toBeNull();
-    expect(el(fixture).querySelector('.genui-card .genui-text')?.textContent?.trim()).toBe('child leaf');
-    expect(el(fixture).querySelector('.genui-card ngx-decaf-genui-node')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-testid="genui-card"]')).not.toBeNull();
+    expect(
+      el(fixture).querySelector('[data-testid="genui-card"] [data-testid="genui-text"]')?.textContent?.trim()
+    ).toBe('child leaf');
+    expect(el(fixture).querySelector('[data-testid="genui-card"] ngx-decaf-genui-node')).not.toBeNull();
   });
 
   it('renders the gate slot and aria-disabled for an unmet enableWhen', () => {
@@ -257,10 +260,11 @@ describe('GenuiNodeComponent render contract', () => {
       enableWhen: { field: 'plan', op: 'eq', value: 'pro' },
     } as GenuiNode);
 
-    const gate = el(fixture).querySelector(`.${genuiNodeTheme.gate}`);
+    const gate = el(fixture).querySelector('[data-testid="genui-node-gate"]');
     expect(gate).not.toBeNull();
     expect(gate?.textContent).toContain('Not available yet');
-    expect(el(fixture).querySelector(`.${genuiNodeTheme.root}`)?.getAttribute('aria-disabled')).toBe('true');
+    expect(el(fixture).querySelector('[data-testid="genui-node"]')?.getAttribute('aria-disabled')).toBe('true');
+    expect(el(fixture).querySelector('[data-testid="genui-node"]')?.getAttribute('data-gated')).toBe('true');
   });
 
   it('renders the given disabledReason on a gated node', () => {
@@ -271,7 +275,7 @@ describe('GenuiNodeComponent render contract', () => {
       disabledReason: 'Choose the Pro plan first',
     } as GenuiNode);
 
-    expect(el(fixture).querySelector(`.${genuiNodeTheme.gate}`)?.textContent).toContain(
+    expect(el(fixture).querySelector('[data-testid="genui-node-gate"]')?.textContent).toContain(
       'Choose the Pro plan first'
     );
   });
@@ -279,7 +283,7 @@ describe('GenuiNodeComponent render contract', () => {
   it('renders the fallback slot for an unknown node type', () => {
     const fixture = mountNode({ type: 'not-a-vocabulary-type' } as unknown as GenuiNode);
 
-    const fallback = el(fixture).querySelector(`.${genuiNodeTheme.fallback}`);
+    const fallback = el(fixture).querySelector('[data-testid="genui-fallback"]');
     expect(fallback).not.toBeNull();
     expect(fallback?.textContent).toContain('Unsupported component: not-a-vocabulary-type');
   });
@@ -297,9 +301,9 @@ describe('GenuiNodeComponent render contract', () => {
 
     fixture.componentRef.setInput('className', 'caller-class');
     fixture.detectChanges();
-    const root = el(fixture).querySelector(`.${genuiNodeTheme.root}`)!;
+    const root = el(fixture).querySelector('[data-testid="genui-node"]')!;
     expect(root.classList.contains('caller-class')).toBe(true);
-    expect(root.classList.contains(genuiNodeTheme.root)).toBe(true);
+    expect(root.classList.contains(genuiNodeTheme.root.split(' ')[0])).toBe(true);
   });
 
   it('toggles the dark palette class from the media signal', () => {

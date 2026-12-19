@@ -10,9 +10,10 @@ It switches on `node.type` across the whole whitelisted GenUI vocabulary — tex
 callout, badge, hero, charts, tables, fields, choices, quiz, submit and the engine delegations — and
 recurses into child nodes up to `GENUI_LIMITS.maxDepth`. It reads conditions and field values from
 the caller-owned `GenuiBlockState`, applies `safeHref`/`safeMediaSrc` to links and media, and fires
-model-defined actions through `state.fire`. The component takes its class hooks from
+model-defined actions through `state.fire`. The component takes its Tailwind class slots from
 `genuiNodeTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps only the `:host` geometry and compiles the
+entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -84,35 +85,44 @@ The tab titles go through the translation pipe, which returns the authored label
 key exists; the tab component owns the `role="tablist"`/`role="tab"`/`role="tabpanel"` markup and
 the keyboard navigation.
 
-The alert and badge hosts carry no styling of their own; the look comes from the library theme. The
-tab panel body keeps one local layout class, `genui-tabs__panel` (`display: flex`, column, `0.5rem`
-gap — per-type vocabulary in the stylesheet, not a theme slot), so the projected nodes stack like
-the old tab panel.
+The alert and badge hosts carry no styling of their own; the look comes from the library theme.
+Every native control the node renders is a library component too: `ngx-decaf-button` (node,
+choices, quiz, submit, copy, table export and entity-card actions), `ngx-decaf-input`/
+`ngx-decaf-password-field` (input and typed date nodes), `ngx-decaf-text-area`
+(textarea/editor), `ngx-decaf-select` (select), `ngx-decaf-checkbox` (checkbox and switcher),
+`ngx-decaf-radio` (radio), `ngx-decaf-range` (slider), `ngx-decaf-image` (image, image-group,
+compare and entity card) and `ngx-decaf-label` (accessible date-picker labels). The tab panel
+body stacks through the `theme.tabsPanel` utility slot.
 
 ## Class hook contract (do not regress)
 
-| Hook               | Element                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `genui-node`       | Root `div`, joined with `className`; carries the gated class and the a11y bindings. |
-| `genui-node__gate` | Gated-node reason line.                                                             |
-| `genui-fallback`   | Unknown-type fallback line.                                                         |
+| Hook                         | Element                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| `dcf-genui-node` class       | Root `div`, joined with `className`; carries the gated state and the a11y bindings. |
+| `data-testid="genui-node"`   | Root `div` (observability and specs).                                               |
+| `data-testid="genui-node-gate"` | Gated-node reason line.                                                          |
+| `data-testid="genui-fallback"` | Unknown-type fallback line.                                                       |
 
-The per-type hooks (`genui-text`, `genui-card`, `genui-table`, `genui-button`, `genui-tabs__panel`,
-…) are the node's rendering vocabulary, not theme slots: they stay literal in the template and
-stylesheet. The three slot values are the published selectors the node spec and the block renderer
-query verbatim.
+The per-type elements expose `data-testid` hooks (`genui-text`, `genui-card`,
+`genui-card-title`, `genui-card-eyebrow`, `genui-card-body`, `genui-row`, `genui-grid`,
+`genui-grid-cell`, `genui-table`, `genui-steps`, `genui-keyvalue`, `genui-timeline`,
+`genui-quiz`, `genui-button`, `genui-submit`, etc.) instead of CSS class hooks. The root keeps
+`data-gated` and `data-genui-type`; every visual rule lives in `theme.ts` as Tailwind utilities
+with `dark:` pairs.
 
 ## Gotchas
 
 - **The root keeps `data-genui-type`.** Observability and specs depend on it; it is not styling.
-- **Per-type hooks are vocabulary, not theme slots.** Do not move them into `theme.ts`.
-- **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dcf-g-*` → `--decaf-*` / `--dcf-color-*`, tints through `color-mix`, and compiles
-  `_genui-palette.scss`. A literal hex is a palette violation.
+- **State travels through `data-*` and ARIA.** Gated nodes carry `data-gated`, `inert` and
+  `aria-disabled`; steps carry `data-state`; quiz states use `aria-pressed` and the result tone.
+- **Colors live in `theme.ts`.** Every colour comes from the library palette with its `dark:`
+  pair in the same class string; the `.scss` keeps only `:host` geometry and the
+  `_genui-palette.scss` dark mixin. A literal hex is a palette violation.
 - **Engine nodes stay lazy.** `diagram`/`mermaid`/`echart`/`scene3d`/`map`/`plot` delegate through
   their own components and lazy asset loaders; the node never loads an engine itself.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` reacts to it.
+  `dcf-palette-dark` on the host; the dark utilities and `:host-context(.dcf-palette-dark)` react
+  to it.
 
 ## Spec
 
@@ -121,8 +131,8 @@ npm run test:fast -- --include='**/genui-node*.spec.ts' --include='**/genui-pale
 ```
 
 `genui-node.component.spec.ts` proves the grouped-choices and `stepState` helpers, the text render,
-the card recursion, the gate line and `aria-disabled`, the unknown-type fallback, the three theme
-slots through the DOM, the `IDecafComponent` surface and uid default, the caller-class merge, the
-dark palette reaction and the engine registration. `genui-palette.spec.ts` proves this component's
-compiled stylesheet defines all 12 dark `--decaf-*` tokens under `.dcf-palette-dark` and none
-outside it.
+the card recursion, the gate line and `aria-disabled`/`data-gated`, the unknown-type fallback, the
+root/gate/fallback hooks through the DOM, the `IDecafComponent` surface and uid default, the
+caller-class merge, the dark palette reaction and the engine registration.
+`genui-palette.spec.ts` proves this component's compiled stylesheet defines all 12 dark
+`--decaf-*` tokens under `.dcf-palette-dark` and none outside it.

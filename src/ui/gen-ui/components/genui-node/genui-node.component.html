@@ -1,38 +1,43 @@
 @if (visible(node())) {
   <div
     [class]="elementClass()"
-    [class.genui-node--gated]="gated(node())"
+    data-testid="genui-node"
+    [attr.data-gated]="gated(node()) ? 'true' : null"
     [attr.inert]="gated(node()) ? '' : null"
     [attr.aria-disabled]="gated(node()) ? 'true' : null"
     [attr.data-genui-type]="n().type"
   >
     @if (gated(node())) {
-      <p [class]="theme.gate">{{ n().disabledReason || t("block.gateReason") }}</p>
+      <p [class]="theme.gate" data-testid="genui-node-gate">{{ n().disabledReason || t("block.gateReason") }}</p>
     }
     @if (withinDepth()) {
       @switch (n().type) {
         @case ("text") {
           <div
-            class="genui-text"
+            [class]="textClass(node())"
+            data-testid="genui-text"
             [attr.data-size]="n().size ?? 'body'"
             [attr.data-tone]="n().tone ?? null"
-            [class.genui-text--center]="n().align === 'center' || n().center"
-            [class.genui-text--right]="n().align === 'right'"
-            [class.genui-text--mono]="n().mono"
           >{{ n().content }}</div>
         }
 
         @case ("row") {
-          <div class="genui-row" [class.genui-row--wrap]="n().wrap" [attr.data-justify]="n().justify ?? 'start'">
+          <div [class]="rowClass(node())" data-testid="genui-row" [attr.data-justify]="n().justify ?? 'start'">
             @for (child of children(node()); track $index) {
               <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
             }
-            @if (n().spacer) { <span class="genui-row__spacer"></span> }
+            @if (n().spacer) { <span [class]="theme.rowSpacer"></span> }
           </div>
         }
 
         @case ("col") {
-          <div class="genui-col" [style.gap.px]="n().gap" [style.width.%]="n().width">
+          <div
+            [class]="theme.col"
+            [ngStyle]="{
+              gap: n().gap !== undefined ? n().gap + 'px' : null,
+              width: n().width !== undefined ? n().width + '%' : null
+            }"
+          >
             @for (child of children(node()); track $index) {
               <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
             }
@@ -40,9 +45,17 @@
         }
 
         @case ("grid") {
-          <div class="genui-grid" [style.grid-template-columns]="'repeat(' + (n().cols ?? 1) + ', minmax(0, 1fr))'">
+          <div
+            [class]="theme.grid"
+            data-testid="genui-grid"
+            [ngStyle]="{ gridTemplateColumns: 'repeat(' + (n().cols ?? 1) + ', minmax(0, 1fr))' }"
+          >
             @for (child of children(node()); track $index) {
-              <div class="genui-grid__cell" [style.grid-column]="'span ' + (child.span ?? 1)">
+              <div
+                [class]="theme.gridCell"
+                data-testid="genui-grid-cell"
+                [ngStyle]="{ gridColumn: 'span ' + ($any(child).span ?? 1) }"
+              >
                 <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
               </div>
             }
@@ -50,10 +63,15 @@
         }
 
         @case ("card") {
-          <section class="genui-card" [attr.data-tone]="n().tone ?? null" [class.genui-card--flat]="n().flat" [style.border-color]="n().accent">
-            @if (n().eyebrow) { <p class="genui-card__eyebrow">{{ n().eyebrow }}</p> }
-            @if (n().title) { <h4 class="genui-card__title">{{ n().title }}</h4> }
-            <div class="genui-card__body">
+          <section
+            [class]="cardClass(node())"
+            data-testid="genui-card"
+            [attr.data-tone]="n().tone ?? null"
+            [ngStyle]="{ 'border-color': n().accent ?? null }"
+          >
+            @if (n().eyebrow) { <p [class]="theme.cardEyebrow" data-testid="genui-card-eyebrow">{{ n().eyebrow }}</p> }
+            @if (n().title) { <h4 [class]="theme.cardTitle" data-testid="genui-card-title">{{ n().title }}</h4> }
+            <div [class]="theme.cardBody" data-testid="genui-card-body">
               @for (child of children(node()); track $index) {
                 <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
               }
@@ -83,14 +101,14 @@
         }
 
         @case ("hero") {
-          <section class="genui-hero" [attr.data-tone]="n().tone ?? 'accent'">
-            @if (n().label) { <span class="genui-hero__label">{{ n().label }}</span> }
-            @if (n().value) { <span class="genui-hero__value">{{ n().value }}</span> }
-            <h3 class="genui-hero__title">{{ n().title }}</h3>
-            @if (n().subtitle) { <p class="genui-hero__subtitle">{{ n().subtitle }}</p> }
-            @if (n().delta) { <span class="genui-hero__delta">{{ n().delta }}</span> }
+          <section [class]="theme.hero" [attr.data-tone]="n().tone ?? 'accent'">
+            @if (n().label) { <span [class]="theme.heroLabel">{{ n().label }}</span> }
+            @if (n().value) { <span [class]="theme.heroValue">{{ n().value }}</span> }
+            <h3 [class]="theme.heroTitle">{{ n().title }}</h3>
+            @if (n().subtitle) { <p [class]="theme.heroSubtitle">{{ n().subtitle }}</p> }
+            @if (n().delta) { <span [class]="theme.heroDelta">{{ n().delta }}</span> }
             @if (n().spark) {
-              <svg class="genui-spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+              <svg [class]="theme.spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
                 <path [attr.d]="sparkArea(n().spark)" fill="currentColor" opacity="0.14"></path>
                 <polyline [attr.points]="sparkPoints(n().spark)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
               </svg>
@@ -99,12 +117,12 @@
         }
 
         @case ("stat") {
-          <div class="genui-stat" [class.genui-stat--hero]="n().size === 'hero'">
-            <span class="genui-stat__label">{{ n().label }}</span>
-            <span class="genui-stat__value">{{ n().value }}</span>
-            @if (n().delta) { <span class="genui-stat__delta">{{ n().delta }}</span> }
+          <div [class]="theme.stat">
+            <span [class]="theme.statLabel">{{ n().label }}</span>
+            <span [class]="statValueClass(node())">{{ n().value }}</span>
+            @if (n().delta) { <span [class]="theme.statDelta">{{ n().delta }}</span> }
             @if (n().spark) {
-              <svg class="genui-spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+              <svg [class]="theme.spark" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
                 <path [attr.d]="sparkArea(n().spark)" fill="currentColor" opacity="0.14"></path>
                 <polyline [attr.points]="sparkPoints(n().spark)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
               </svg>
@@ -113,80 +131,101 @@
         }
 
         @case ("progress") {
-          <div class="genui-progress" [class.genui-progress--ring]="n().variant === 'ring'">
+          <div [class]="progressClass(node())">
             @if (n().variant === "ring") {
-              <svg viewBox="0 0 36 36" role="img" [attr.aria-label]="n().label ?? 'progress'">
+              <svg [class]="theme.progressRingSvg" viewBox="0 0 36 36" role="img" [attr.aria-label]="n().label ?? 'progress'">
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3" opacity="0.15"></circle>
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3"
                   [attr.stroke-dasharray]="(n().value ?? 0) + ' 100'" stroke-linecap="round"></circle>
               </svg>
-              <span class="genui-progress__value">{{ n().valueLabel ?? n().value + '%' }}</span>
+              <span [class]="theme.progressValue">{{ n().valueLabel ?? n().value + '%' }}</span>
             } @else {
-              @if (n().label) { <span class="genui-progress__label">{{ n().label }}</span> }
-              <div class="genui-progress__track" role="progressbar" [attr.aria-valuenow]="n().value" aria-valuemin="0" aria-valuemax="100">
-                <span class="genui-progress__fill" [style.width.%]="n().value"></span>
+              @if (n().label) { <span [class]="theme.progressLabel">{{ n().label }}</span> }
+              <div
+                [class]="theme.progressTrack"
+                role="progressbar"
+                [attr.aria-label]="n().label ?? 'progress'"
+                [attr.aria-valuenow]="n().value"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <span [class]="theme.progressFill" [ngStyle]="{ width: (n().value ?? 0) + '%' }"></span>
                 @if (n().target !== undefined) {
-                  <span class="genui-progress__target" [style.left.%]="n().target"></span>
+                  <span [class]="theme.progressTarget" [ngStyle]="{ left: (n().target ?? 0) + '%' }"></span>
                 }
               </div>
-              <span class="genui-progress__value">{{ n().valueLabel ?? n().value + '%' }}</span>
+              <span [class]="theme.progressValue">{{ n().valueLabel ?? n().value + '%' }}</span>
             }
           </div>
         }
 
         @case ("divider") {
-          <div class="genui-divider" role="separator">
-            @if (n().label) { <span class="genui-divider__label">{{ n().label }}</span> }
+          <div [class]="theme.divider" role="separator">
+            @if (n().label) { <span>{{ n().label }}</span> }
           </div>
         }
 
         @case ("avatar") {
-          <span class="genui-avatar" [style.background]="n().color ?? null" [attr.aria-label]="n().name">{{ initials(n().name) }}</span>
+          <span
+            [class]="theme.avatar"
+            role="img"
+            [ngStyle]="{ background: n().color ?? null }"
+            [attr.aria-label]="n().name"
+          >{{ initials(n().name) }}</span>
         }
 
         @case ("spacer") {
-          <span class="genui-spacer" aria-hidden="true"></span>
+          <span [class]="theme.spacer" aria-hidden="true"></span>
         }
 
         @case ("arrow") {
-          <span class="genui-arrow" [attr.data-dir]="n().dir ?? 'down'" [style.--arrow-length]="(n().length ?? 26) + 'px'">
-            <span class="genui-arrow__shaft" aria-hidden="true"></span>
-            @if (n().label) { <span class="genui-arrow__label">{{ n().label }}</span> }
+          <span
+            [class]="theme.arrow"
+            [attr.data-dir]="n().dir ?? 'down'"
+            [ngStyle]="{ '--arrow-length': (n().length ?? 26) + 'px' }"
+          >
+            <span [class]="arrowShaftClass(node())" aria-hidden="true"></span>
+            @if (n().label) { <span [class]="theme.arrowLabel">{{ n().label }}</span> }
           </span>
         }
 
         @case ("icon") {
-          <span class="genui-icon" [attr.data-tone]="n().tone ?? 'default'" [class.genui-icon--tile]="n().tile"
-            [style.font-size.px]="n().size ?? 20" [attr.role]="n().label ? 'img' : null" [attr.aria-label]="n().label ?? null"
-            [attr.aria-hidden]="n().label ? null : 'true'">{{ iconText(n().name) }}</span>
+          <span
+            [class]="iconClass(node())"
+            [attr.data-tone]="n().tone ?? 'default'"
+            [ngStyle]="{ fontSize: (n().size ?? 20) + 'px' }"
+            [attr.role]="n().label ? 'img' : null"
+            [attr.aria-label]="n().label ?? null"
+            [attr.aria-hidden]="n().label ? null : 'true'"
+          >{{ iconText(n().name) }}</span>
         }
 
         @case ("blocks") {
-          <figure class="genui-blocks">
-            @if (n().title) { <figcaption class="genui-blocks__title">{{ n().title }}</figcaption> }
+          <figure [class]="theme.blocks">
+            @if (n().title) { <figcaption [class]="theme.blocksTitle">{{ n().title }}</figcaption> }
             @for (row of blockRows(node()); track $index) {
-              <div class="genui-blocks__row" [attr.data-variant]="row.variant ?? 'fill'">
-                @if (row.label) { <span class="genui-blocks__label">{{ row.label }}</span> }
-                <div class="genui-blocks__cells">
+              <div [class]="theme.blocksRow" [attr.data-variant]="row.variant ?? 'fill'">
+                @if (row.label) { <span [class]="theme.blocksLabel">{{ row.label }}</span> }
+                <div [class]="theme.blocksCells">
                   @for (cell of row.cells; track $index) {
                     <span
-                      class="genui-blocks__cell"
+                      [class]="blockCellClass(row, cell)"
                       [attr.data-tone]="blockCellTone(cell)"
-                      [style.background]="blockCellColor(cell) ?? row.color"
+                      [ngStyle]="{ background: blockCellColor(cell) ?? row.color }"
                     >
                       {{ blockCellText(cell) }}
-                      @if (blockCellSub(cell)) { <small>{{ blockCellSub(cell) }}</small> }
+                      @if (blockCellSub(cell)) { <small [class]="theme.blocksCellSub">{{ blockCellSub(cell) }}</small> }
                     </span>
                   }
                 </div>
               </div>
             }
-            @if (n().caption) { <figcaption class="genui-blocks__caption">{{ n().caption }}</figcaption> }
+            @if (n().caption) { <figcaption [class]="theme.blocksTitle">{{ n().caption }}</figcaption> }
           </figure>
         }
 
         @case ("list") {
-          <ul class="genui-list">
+          <ul [class]="theme.list">
             @for (item of listItems(node()); track $index) {
               @if (isNodeItem(item)) {
                 <li><ngx-decaf-genui-node [node]="asNode(item)" [state]="state()" [depth]="depth() + 1" /></li>
@@ -199,24 +238,35 @@
 
         @case ("table") {
           @if (tableRows(node()).length === 0) {
-            <p class="genui-empty">{{ t("table.empty") }}</p>
+            <p [class]="theme.empty">{{ t("table.empty") }}</p>
           } @else {
             @if (n().export) {
-              <div class="genui-table__toolbar">
-                <button type="button" (click)="copy(tableMarkdown(node()), 'md')">
+              <div [class]="theme.tableToolbar">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="buttonClass('ghost', true)"
+                  (clickEvent)="copy(tableMarkdown(node()), 'md')"
+                >
                   {{ copied() === "md" ? t("copy.copied") : t("table.exportMarkdown") }}
-                </button>
-                <button type="button" (click)="copy(tableCsv(node()), 'csv')">
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="buttonClass('ghost', true)"
+                  (clickEvent)="copy(tableCsv(node()), 'csv')"
+                >
                   {{ copied() === "csv" ? t("copy.copied") : t("table.exportCsv") }}
-                </button>
+                </ngx-decaf-button>
               </div>
             }
-            <div class="genui-table__wrap" [class.genui-table__wrap--prose]="n().wrap">
-              <table class="genui-table">
+            <div [class]="tableWrapClass(node())" data-testid="genui-table-wrap">
+              <table [class]="theme.table" data-testid="genui-table">
+                <caption [class]="theme.srOnly">{{ n().title || t("block.title") }}</caption>
                 <thead>
                   <tr>
                     @for (column of n().columns; track $index) {
-                      <th scope="col">{{ column }}</th>
+                      <th [class]="theme.tableHeaderCell" scope="col">{{ column }}</th>
                     }
                   </tr>
                 </thead>
@@ -224,16 +274,16 @@
                   @for (row of tableRows(node()); track $index) {
                     <tr>
                       @for (cell of row; track $index) {
-                        <td [ngClass]="tableCellClass(n().types ? n().types[$index] : undefined, cell)">
+                        <td [class]="tableCellClass(n().types ? n().types[$index] : undefined, cell)">
                           @switch (n().types ? n().types[$index] : undefined) {
                             @case ("bar") {
-                              <span class="genui-meter"><span [style.width.%]="cellBar(cell)"></span></span>
+                              <span [class]="theme.meter"><span [class]="theme.meterFill" [ngStyle]="{ width: cellBar(cell) + '%' }"></span></span>
                             }
                             @case ("ring") {
-                              <span class="genui-ring">{{ cellBar(cell) }}</span>
+                              <span [class]="theme.ring">{{ cellBar(cell) }}</span>
                             }
                             @case ("spark") {
-                              <svg class="genui-spark genui-spark--inline" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                              <svg [class]="theme.sparkInline" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
                                 <polyline [attr.points]="cellSpark(cell)" fill="none" stroke="currentColor" stroke-width="1.5"></polyline>
                               </svg>
                             }
@@ -253,7 +303,7 @@
                   <tfoot>
                     <tr>
                       @for (column of n().columns; track $index) {
-                        <td>{{ $index === 0 ? t("table.total") : tableTotal(node(), $index) }}</td>
+                        <td [class]="theme.tableFootCell">{{ $index === 0 ? t("table.total") : tableTotal(node(), $index) }}</td>
                       }
                     </tr>
                   </tfoot>
@@ -265,32 +315,32 @@
 
         @case ("chart") {
           @if (chartData(node()).length === 0) {
-            <p class="genui-empty">{{ t("chart.empty") }}</p>
+            <p [class]="theme.empty">{{ t("chart.empty") }}</p>
           } @else if (n().kind === "donut") {
-            <div class="genui-donut" [style.background]="donutGradient(node())" role="img" [attr.aria-label]="'chart'"></div>
-            <ul class="genui-legend">
+            <div [class]="theme.donut" [ngStyle]="{ background: donutGradient(node()) }" role="img" [attr.aria-label]="'chart'"></div>
+            <ul [class]="theme.legend">
               @for (datum of chartData(node()); track $index) {
-                <li><span class="genui-legend__swatch" [style.background]="datum.color ?? null"></span>{{ datum.label }} — {{ datum.value }}</li>
+                <li><span [class]="theme.legendSwatch" [ngStyle]="{ background: datum.color ?? null }"></span>{{ datum.label }} — {{ datum.value }}</li>
               }
             </ul>
           } @else if (n().kind === "line") {
-            <svg class="genui-chart" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" [attr.aria-label]="'chart'">
+            <svg [class]="theme.chartSvg" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" [attr.aria-label]="'chart'">
               <path [attr.d]="linePath(node())" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
             </svg>
-            <ul class="genui-legend">
+            <ul [class]="theme.legend">
               @for (datum of chartData(node()); track $index) {
                 <li>{{ datum.label }} — {{ datum.value }}</li>
               }
             </ul>
           } @else {
-            <ul class="genui-bars" [class.genui-bars--horizontal]="n().horizontal">
+            <ul [class]="theme.chartBars" [attr.data-horizontal]="n().horizontal ? 'true' : null">
               @for (datum of chartData(node()); track $index) {
                 <li>
-                  <span class="genui-bars__label">{{ datum.label }}</span>
-                  <span class="genui-bars__track">
-                    <span class="genui-bars__fill" [style.width.%]="barWidth(node(), datum.value)" [style.background]="datum.color ?? null"></span>
+                  <span>{{ datum.label }}</span>
+                  <span [class]="theme.chartBarsTrack">
+                    <span [class]="theme.chartBarsFill" [ngStyle]="{ width: barWidth(node(), datum.value) + '%', background: datum.color ?? null }"></span>
                   </span>
-                  <span class="genui-bars__value">{{ datum.value }}</span>
+                  <span [class]="theme.chartBarsValue">{{ datum.value }}</span>
                 </li>
               }
             </ul>
@@ -303,7 +353,7 @@
             [(activeIndex)]="tabIndex"
           >
             <ng-template let-index="index">
-              <div class="genui-tabs__panel">
+              <div [class]="theme.tabsPanel">
                 @for (child of n().tabs[index].items; track $index) {
                   <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
                 }
@@ -313,13 +363,13 @@
         }
 
         @case ("steps") {
-          <ol class="genui-steps">
+          <ol [class]="theme.steps" data-testid="genui-steps">
             @for (step of n().steps; track $index) {
               <li [attr.data-state]="stepState($index, n().current)">
-                <span class="genui-steps__dot" aria-hidden="true"></span>
+                <span [class]="stepDotClass(stepState($index, n().current))" aria-hidden="true"></span>
                 <div>
-                  <span class="genui-steps__title">{{ step.title }}</span>
-                  @if (step.desc) { <p class="genui-steps__desc">{{ step.desc }}</p> }
+                  <span [class]="theme.stepsTitle" data-testid="genui-steps-title">{{ step.title }}</span>
+                  @if (step.desc) { <p [class]="theme.stepsDesc">{{ step.desc }}</p> }
                 </div>
               </li>
             }
@@ -327,35 +377,35 @@
         }
 
         @case ("keyvalue") {
-          <dl class="genui-keyvalue">
+          <dl [class]="theme.keyvalue" data-testid="genui-keyvalue">
             @for (pair of n().pairs; track $index) {
-              <div class="genui-keyvalue__row">
-                <dt>{{ pair.key }}</dt>
-                <dd>{{ pair.value }}</dd>
+              <div [class]="theme.keyvalueRow">
+                <dt [class]="theme.keyvalueTerm">{{ pair.key }}</dt>
+                <dd [class]="theme.keyvalueValue">{{ pair.value }}</dd>
               </div>
             }
           </dl>
         }
 
         @case ("timeline") {
-          <ol class="genui-timeline">
+          <ol [class]="theme.timeline" data-testid="genui-timeline">
             @for (item of n().items; track $index) {
               <li>
-                @if (item.time) { <time class="genui-timeline__time">{{ item.time }}</time> }
-                <span class="genui-timeline__title">{{ item.title }}</span>
-                @if (item.desc) { <p class="genui-timeline__desc">{{ item.desc }}</p> }
+                @if (item.time) { <time [class]="theme.timelineTime">{{ item.time }}</time> }
+                <span [class]="theme.timelineTitle" data-testid="genui-timeline-title">{{ item.title }}</span>
+                @if (item.desc) { <p [class]="theme.timelineDesc" data-testid="genui-timeline-desc">{{ item.desc }}</p> }
               </li>
             }
           </ol>
         }
 
         @case ("file-tree") {
-          <ul class="genui-tree">
+          <ul [class]="theme.tree">
             @for (item of fileTreeChildren(node()); track $index) {
-              <li class="genui-tree__item" [attr.data-type]="item.type ?? 'file'">
-                <span class="genui-tree__name">{{ item.name }}</span>
+              <li [attr.data-type]="item.type ?? 'file'">
+                <span [class]="theme.treeName" [attr.data-type]="item.type ?? 'file'">{{ item.name }}</span>
                 @if (item.children && item.children.length) {
-                  <ul class="genui-tree__children">
+                  <ul [class]="theme.tree">
                     @for (child of item.children; track $index) {
                       @if (isNodeItem(child)) {
                         <li><ngx-decaf-genui-node [node]="asNode(child)" [state]="state()" [depth]="depth() + 1" /></li>
@@ -369,40 +419,46 @@
         }
 
         @case ("diff") {
-          <div class="genui-diff">
+          <div [class]="theme.diff">
             @for (diff of n().diffs; track $index) {
-              <div class="genui-diff__file">
-                <span class="genui-diff__path">{{ diff.path }}</span>
-                @if (diff.oldText !== null) { <pre class="genui-diff__old">{{ diff.oldText }}</pre> }
-                <pre class="genui-diff__new">{{ diff.newText }}</pre>
+              <div>
+                <span [class]="theme.diffPath">{{ diff.path }}</span>
+                @if (diff.oldText !== null) { <pre [class]="theme.diffOld">{{ diff.oldText }}</pre> }
+                <pre [class]="theme.diffNew">{{ diff.newText }}</pre>
               </div>
             }
           </div>
         }
 
         @case ("json") {
-          <pre class="genui-json">{{ stringify(n().value) }}</pre>
+          <pre [class]="theme.code">{{ stringify(n().value) }}</pre>
         }
 
         @case ("code") {
-          <pre class="genui-code" [attr.data-lang]="n().lang ?? null"><code>{{ n().code }}</code></pre>
+          <pre [class]="theme.code" [attr.data-lang]="n().lang ?? null"><code>{{ n().code }}</code></pre>
         }
 
         @case ("copy") {
-          <div class="genui-copy">
-            <button type="button" (click)="copy(n().text, 'copy')">
+          <div>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="buttonClass('primary', true)"
+              data-testid="genui-copy"
+              (clickEvent)="copy(n().text, 'copy')"
+            >
               {{ copied() === "copy" ? t("copy.copied") : (n().label ?? t("copy.button")) }}
-            </button>
+            </ngx-decaf-button>
             @if (n().expandable) {
-              <pre class="genui-copy__preview">{{ n().text }}</pre>
+              <pre [class]="theme.code">{{ n().text }}</pre>
             }
           </div>
         }
 
         @case ("accordion") {
-          <div class="genui-accordion">
+          <div>
             @for (item of n().items; track $index) {
-              <details class="genui-accordion__item">
+              <details>
                 <summary>{{ item.title }}</summary>
                 @for (child of item.items; track $index) {
                   <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
@@ -413,250 +469,362 @@
         }
 
         @case ("breadcrumb") {
-          <nav class="genui-breadcrumb" aria-label="breadcrumb">
+          <nav aria-label="breadcrumb">
             @for (item of n().items; track $index) {
-              <span class="genui-breadcrumb__item">{{ item }}</span>
+              <span>{{ item }}</span>
               @if ($index < n().items.length - 1) { <span aria-hidden="true">/</span> }
             }
           </nav>
         }
 
         @case ("quiz") {
-          <div class="genui-quiz" [attr.data-state]="grade() ? (grade()!.correct ? 'correct' : 'incorrect') : null">
-            <p class="genui-quiz__question">{{ n().question }}</p>
-            <ul class="genui-quiz__options">
+          <div data-testid="genui-quiz" [attr.data-state]="grade() ? (grade()!.correct ? 'correct' : 'incorrect') : null">
+            <p [class]="theme.quizQuestion" data-testid="genui-quiz-question">{{ n().question }}</p>
+            <ul [class]="theme.quizOptions" data-testid="genui-quiz-options">
               @for (option of n().options; track $index) {
                 <li>
-                  <button
+                  <ngx-decaf-button
                     type="button"
-                    [class.genui-quiz__option--selected]="quizChoice() === $index"
-                    [class.genui-quiz__option--correct]="grade() !== null && option.correct"
-                    [class.genui-quiz__option--wrong]="grade() !== null && quizChoice() === $index && !option.correct"
+                    [unstyled]="true"
+                    [className]="quizOptionClass(option, $index)"
+                    [ariaPressed]="quizChoice() === $index"
                     [disabled]="grade() !== null"
-                    (click)="answerOption(option, $index)"
-                  >{{ option.label }}</button>
+                    (clickEvent)="answerOption(option, $index)"
+                  >{{ option.label }}</ngx-decaf-button>
                 </li>
               }
             </ul>
             @if (quizChoice() !== null && grade() === null) {
-              <button type="button" class="genui-quiz__submit" (click)="gradeQuiz()">{{ t("form.submit") }}</button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('primary', true)"
+                data-testid="genui-quiz-submit"
+                (clickEvent)="gradeQuiz()"
+              >{{ t("form.submit") }}</ngx-decaf-button>
             }
             @if (grade(); as result) {
-              <p class="genui-quiz__result" role="status">{{ result.correct ? t("quiz.correct") : t("quiz.incorrect") }}</p>
-              @if (n().explanation) { <p class="genui-quiz__explanation">{{ n().explanation }}</p> }
-              <button type="button" (click)="resetPaper(node())">{{ t("quiz.reset") }}</button>
+              <p
+                [class]="theme.quizResult + ' ' + quizResultToneClass()"
+                data-testid="genui-quiz-result"
+                role="status" aria-live="polite"
+              >{{ result.correct ? t("quiz.correct") : t("quiz.incorrect") }}</p>
+              @if (n().explanation) { <p data-testid="genui-quiz-explanation">{{ n().explanation }}</p> }
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('ghost', true)"
+                (clickEvent)="resetPaper(node())"
+              >{{ t("quiz.reset") }}</ngx-decaf-button>
             }
           </div>
         }
 
         @case ("radio") {
-          <fieldset class="genui-radio">
-            @if (n().label) { <legend>{{ n().label }}</legend> }
-            @for (option of n().options; track $index) {
-              <label>
-                <input type="radio" [name]="n().group ?? 'genui-radio-' + depth()"
-                  [checked]="n().group ? answerValue(n().group, '') === option : isLocalRadio(option, $index)"
-                  (change)="n().group ? selectRadio(n().group, option, $index, n().action) : chooseLocal(option, $index, n().action)" />
-                <span>{{ option }}</span>
-              </label>
-            }
-          </fieldset>
+          <ngx-decaf-radio
+            [options]="radioOptions(node())"
+            [label]="n().label ?? ''"
+            [value]="radioValue(node())"
+            [name]="radioName(node())"
+            [for]="fieldId('radio')"
+            data-testid="genui-radio"
+            (changeEvent)="onRadio($event, node())"
+          ></ngx-decaf-radio>
         }
 
         @case ("checkbox") {
-          <label class="genui-checkbox">
-            <input type="checkbox" [checked]="n().checked" (change)="onToggle($event, n().label, n().action, n().group)" />
-            <span>{{ n().label }}</span>
-          </label>
+          <ngx-decaf-checkbox
+            [checked]="n().checked === true"
+            [label]="n().label ?? ''"
+            [for]="fieldId('checkbox')"
+            [name]="'checkbox'"
+            data-testid="genui-checkbox"
+            (changeEvent)="onToggle($event, n().label, n().action, n().group)"
+          ></ngx-decaf-checkbox>
         }
 
         @case ("switch") {
-          <label class="genui-switch">
-            <input type="checkbox" role="switch" [checked]="n().checked" (change)="fire(n().action, { checked: ($any($event.target).checked) })" />
-            <span>{{ n().label }}</span>
-          </label>
+          <ngx-decaf-checkbox
+            [switcher]="true"
+            [checked]="n().checked === true"
+            [label]="n().label ?? ''"
+            [for]="fieldId('switch')"
+            [name]="'switch'"
+            data-testid="genui-switch"
+            (changeEvent)="onSwitch($event, n().action)"
+          ></ngx-decaf-checkbox>
         }
 
         @case ("choices") {
-          <div class="genui-choices">
-            @if (n().title) { <h4 class="genui-choices__title">{{ n().title }}</h4> }
-            @if (n().prompt) { <p class="genui-choices__prompt">{{ n().prompt }}</p> }
-            <ul class="genui-choices__list">
+          <div>
+            @if (n().title) { <h4>{{ n().title }}</h4> }
+            @if (n().prompt) { <p>{{ n().prompt }}</p> }
+            <ul [class]="theme.choicesList">
               @for (item of n().items; track $index) {
                 <li>
-                  <button
+                  <ngx-decaf-button
                     type="button"
-                    [class.genui-choices__item--selected]="isChosen(item.label)"
-                    [class.genui-choices__item--recommended]="item.recommended"
+                    [unstyled]="true"
+                    [className]="choiceItemClass(item)"
+                    [ariaPressed]="isChosen(item.label)"
                     [disabled]="item.disabled"
-                    (click)="toggleChoice(item.label, item.disabled, n().max)"
+                    (clickEvent)="toggleChoice(item.label, item.disabled, n().max)"
                   >
-                    <span class="genui-choices__label">{{ item.label }}</span>
-                    @if (item.hint) { <span class="genui-choices__hint">{{ item.hint }}</span> }
-                    @if (item.reason) { <span class="genui-choices__reason">{{ item.reason }}</span> }
-                    @if (item.meta) { <span class="genui-choices__meta">{{ item.meta }}</span> }
-                  </button>
+                    <span [class]="item.recommended ? theme.choicesLabelRecommended : ''">{{ item.label }}</span>
+                    @if (item.hint) { <span [class]="theme.choicesHint">{{ item.hint }}</span> }
+                    @if (item.reason) { <span [class]="theme.choicesReason">{{ item.reason }}</span> }
+                    @if (item.meta) { <span [class]="theme.choicesMeta">{{ item.meta }}</span> }
+                  </ngx-decaf-button>
                 </li>
               }
             </ul>
             @if (n().submit && !hasGroup()) {
-              <button type="button" class="genui-choices__submit" (click)="submittedChoices()">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('primary', true)"
+                (clickEvent)="submittedChoices()"
+              >
                 {{ n().submit }} ({{ selectedChoiceCount() }} {{ t("choices.selected") }})
-              </button>
+              </ngx-decaf-button>
             }
           </div>
         }
 
         @case ("submit") {
-          <div class="genui-submit">
-            <span class="genui-submit__progress">
+          <div [class]="theme.submit" data-testid="genui-submit">
+            <span [class]="theme.submitProgress">
               {{ t("form.answered", { answered: answeredCount(node()), total: n().groups ? n().groups.length : answeredCount(node()) }) }}
             </span>
-            <button type="button" [disabled]="!canSubmit(node()) || state().locked()" (click)="submit(node())">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="buttonClass('primary')"
+              data-testid="genui-submit-button"
+              [disabled]="!canSubmit(node()) || state().locked()"
+              (clickEvent)="submit(node())"
+            >
               {{ n().label ?? t("form.submit") }}
-            </button>
+            </ngx-decaf-button>
             @if (state().locked()) {
-              <button type="button" class="genui-submit__reset" (click)="resetPaper(node())">{{ t("quiz.reset") }}</button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="buttonClass('ghost', true)"
+                (clickEvent)="resetPaper(node())"
+              >{{ t("quiz.reset") }}</ngx-decaf-button>
             }
           </div>
         }
 
         @case ("input") {
-          <label class="genui-field">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
-            <input
-              [type]="n().inputType ?? 'text'"
-              [placeholder]="n().placeholder ?? ''"
-              [value]="fieldValue(n().id) || (n().value ?? '')"
-              [attr.autocomplete]="n().inputType === 'password' ? 'new-password' : null"
-              (input)="onText($event, n().id)"
-              (change)="onText($event, n().id, n().action)"
-            />
-          </label>
+          <div [class]="theme.field">
+            @if (n().inputType === "password") {
+              <ngx-decaf-password-field
+                [for]="fieldId('input')"
+                [name]="'input'"
+                [label]="n().label ?? ''"
+                [placeholder]="n().placeholder ?? ''"
+                [value]="fieldValue(n().id) || (n().value ?? '')"
+                [autocomplete]="'new-password'"
+                data-testid="genui-input"
+                (inputEvent)="onText($event, n().id)"
+                (changeEvent)="onText($event, n().id, n().action)"
+              ></ngx-decaf-password-field>
+            } @else {
+              <ngx-decaf-input
+                [type]="n().inputType ?? 'text'"
+                [for]="fieldId('input')"
+                [name]="'input'"
+                [label]="n().label ?? ''"
+                [placeholder]="n().placeholder ?? ''"
+                [value]="fieldValue(n().id) || (n().value ?? '')"
+                data-testid="genui-input"
+                (inputEvent)="onText($event, n().id)"
+                (changeEvent)="onText($event, n().id, n().action)"
+              ></ngx-decaf-input>
+            }
+          </div>
         }
 
         @case ("textarea") {
-          <label class="genui-field">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
-            <textarea
+          <div [class]="theme.field">
+            <ngx-decaf-text-area
               [rows]="n().rows ?? 3"
+              [autoGrow]="false"
+              [for]="fieldId('textarea')"
+              [name]="'textarea'"
+              [label]="n().label ?? ''"
               [placeholder]="n().placeholder ?? ''"
               [value]="fieldValue(n().id) || (n().value ?? '')"
-              (input)="onText($event, n().id)"
-              (blur)="onText($event, n().id, n().action)"
-            ></textarea>
-          </label>
+              data-testid="genui-textarea"
+              (inputEvent)="onText($event, n().id)"
+              (blurEvent)="onText($event, n().id, n().action)"
+            ></ngx-decaf-text-area>
+          </div>
         }
 
         @case ("editor") {
-          <label class="genui-field">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
-            <textarea
-              class="genui-editor"
+          <div [class]="theme.field">
+            <ngx-decaf-text-area
               [rows]="n().rows ?? 8"
+              [autoGrow]="false"
+              [for]="fieldId('editor')"
+              [name]="'editor'"
+              [label]="n().label ?? ''"
               [placeholder]="n().placeholder ?? ''"
               [value]="fieldValue(n().id) || (n().value ?? '')"
-              (input)="onText($event, n().id)"
-            ></textarea>
-          </label>
+              data-testid="genui-editor"
+              (inputEvent)="onText($event, n().id)"
+            ></ngx-decaf-text-area>
+          </div>
         }
 
         @case ("slider") {
-          <label class="genui-field genui-field--slider">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
-            <input
-              type="range"
+          <div [class]="theme.field">
+            <ngx-decaf-range
+              [for]="fieldId('slider')"
+              [name]="'slider'"
+              [label]="n().label ?? ''"
               [min]="n().min ?? 0"
               [max]="n().max ?? 100"
               [step]="n().step ?? 1"
-              [value]="fieldValue(n().id) || (n().value ?? n().min ?? 0)"
-              (input)="onNumber($event, n().id)"
-              (change)="onNumber($event, n().id, n().action)"
-            />
-            <output class="genui-field__output">{{ fieldValue(n().id) || (n().value ?? n().min ?? 0) }}</output>
-          </label>
+              [value]="sliderValue(node())"
+              data-testid="genui-slider"
+              (inputEvent)="onNumber($event, n().id)"
+              (changeEvent)="onNumber($event, n().id, n().action)"
+            ></ngx-decaf-range>
+            <output [class]="theme.fieldOutput">{{ fieldValue(n().id) || (n().value ?? n().min ?? 0) }}</output>
+          </div>
         }
 
         @case ("select") {
-          <label class="genui-field">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
-            <select [value]="fieldValue(n().id)" (change)="onSelect($event, n().id, n().action)">
-              <option value="">—</option>
-              @for (option of n().options; track $index) {
-                <option [value]="option" [selected]="fieldValue(n().id) === option || (fieldValue(n().id) === '' && n().selected === $index)">{{ option }}</option>
-              }
-            </select>
-          </label>
+          <div [class]="theme.field">
+            <ngx-decaf-select
+              [for]="fieldId('select')"
+              [name]="'select'"
+              [label]="n().label ?? ''"
+              [placeholder]="selectPlaceholder(node())"
+              [options]="selectOptions(node())"
+              [value]="selectValue(node())"
+              data-testid="genui-select"
+              (changeEvent)="onSelect($event, n().id, n().action)"
+            ></ngx-decaf-select>
+          </div>
         }
 
         @case ("segmented-control") {
-          <div class="genui-segmented" role="group" [attr.aria-label]="n().label ?? null">
+          <div [class]="theme.segmented" role="group" [attr.aria-label]="n().label ?? null">
             @for (option of n().options; track $index) {
-              <button
+              <ngx-decaf-button
                 type="button"
-                [class.genui-segmented__option--active]="(fieldValue(n().id) || n().value) === option"
-                (click)="onSegmented(n().id, option, n().action)"
-              >{{ option }}</button>
+                [unstyled]="true"
+                [className]="segmentedOptionClass(option)"
+                [ariaPressed]="segmentedActive(option)"
+                (clickEvent)="onSegmented(n().id, option, n().action)"
+              >{{ option }}</ngx-decaf-button>
             }
           </div>
         }
 
         @case ("date-picker") {
-          <div class="genui-field">
-            @if (n().label) { <span class="genui-field__label">{{ n().label }}</span> }
+          <div [class]="theme.field">
             @if (n().mode === "range") {
-              <span class="genui-field__range">
-                <input type="date" [attr.aria-label]="n().label ?? 'start date'" [value]="fieldValue((n().id ?? 'date') + '.start')" [min]="n().min ?? ''" [max]="n().max ?? ''"
-                  (change)="onText($event, (n().id ?? 'date') + '.start')" />
-                <input type="date" [attr.aria-label]="n().label ?? 'end date'" [value]="fieldValue((n().id ?? 'date') + '.end')" [min]="n().min ?? ''" [max]="n().max ?? ''"
-                  (change)="onText($event, (n().id ?? 'date') + '.end')" />
+              @if (n().label) { <span [class]="theme.fieldLabel">{{ n().label }}</span> }
+              <span [class]="theme.fieldRange">
+                <ngx-decaf-label
+                  [for]="fieldId('date-start')"
+                  [label]="dateLabel(node(), '.start')"
+                  [className]="theme.srOnly"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="date"
+                  [for]="fieldId('date-start')"
+                  [name]="dateKey(node(), '.start')"
+                  [value]="fieldValue(dateKey(node(), '.start'))"
+                  [min]="n().min ?? ''"
+                  [max]="n().max ?? ''"
+                  data-testid="genui-date-start"
+                  (inputEvent)="onText($event, dateKey(node(), '.start'))"
+                  (changeEvent)="onText($event, dateKey(node(), '.start'))"
+                ></ngx-decaf-input>
+                <ngx-decaf-label
+                  [for]="fieldId('date-end')"
+                  [label]="dateLabel(node(), '.end')"
+                  [className]="theme.srOnly"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="date"
+                  [for]="fieldId('date-end')"
+                  [name]="dateKey(node(), '.end')"
+                  [value]="fieldValue(dateKey(node(), '.end'))"
+                  [min]="n().min ?? ''"
+                  [max]="n().max ?? ''"
+                  data-testid="genui-date-end"
+                  (inputEvent)="onText($event, dateKey(node(), '.end'))"
+                  (changeEvent)="onText($event, dateKey(node(), '.end'))"
+                ></ngx-decaf-input>
               </span>
             } @else {
-              <input type="date" [attr.aria-label]="n().label ?? 'date'" [value]="fieldValue(n().id) || (n().value ?? '')" [min]="n().min ?? ''" [max]="n().max ?? ''"
-                (change)="onText($event, n().id)" />
+              <ngx-decaf-label
+                [for]="fieldId('date')"
+                [label]="dateLabel(node(), '')"
+                [className]="n().label ? '' : theme.srOnly"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="date"
+                [for]="fieldId('date')"
+                [name]="dateKey(node(), '')"
+                [value]="fieldValue(dateKey(node(), ''))"
+                [min]="n().min ?? ''"
+                [max]="n().max ?? ''"
+                data-testid="genui-date"
+                (inputEvent)="onText($event, dateKey(node(), ''))"
+                (changeEvent)="onText($event, dateKey(node(), ''))"
+              ></ngx-decaf-input>
             }
           </div>
         }
 
         @case ("button") {
-          <button
+          <ngx-decaf-button
             type="button"
-            class="genui-button"
+            [unstyled]="true"
+            [className]="nodeButtonClass(node())"
             [attr.data-tone]="n().tone ?? 'primary'"
-            [class.genui-button--full]="n().full"
-            [class.genui-button--small]="n().small"
-            (click)="fire(n().action, { label: n().label })"
-          >{{ n().label }}</button>
+            data-testid="genui-button"
+            (clickEvent)="fire(n().action, { label: n().label })"
+          >{{ n().label }}</ngx-decaf-button>
         }
 
         @case ("link") {
           @if (href(n().href); as target) {
-            <a class="genui-link" [href]="target" target="_blank" rel="noopener noreferrer" (click)="onLink($event, n().href)">{{ n().label }}</a>
+            <a [class]="theme.link" [href]="target" target="_blank" rel="noopener noreferrer" (click)="onLink($event, n().href)">{{ n().label }}</a>
           } @else {
-            <span class="genui-link genui-link--plain">{{ n().label }}</span>
+            <span [class]="theme.linkPlain">{{ n().label }}</span>
           }
         }
 
         @case ("image") {
           @if (safeUrl(n().src); as src) {
-            <figure class="genui-image">
-              @if (n().alt) { <figcaption class="genui-image__alt">{{ n().alt }}</figcaption> }
-              <img [src]="src" [alt]="n().alt ?? ''" loading="lazy" />
-              @if (n().caption) { <figcaption class="genui-image__caption">{{ n().caption }}</figcaption> }
+            <figure [class]="theme.figure">
+              @if (n().alt) { <figcaption [class]="theme.imageAlt">{{ n().alt }}</figcaption> }
+              <ngx-decaf-image [src]="src" [alt]="n().alt ?? ''" [className]="theme.image"></ngx-decaf-image>
+              @if (n().caption) { <figcaption [class]="theme.imageCaption">{{ n().caption }}</figcaption> }
             </figure>
           } @else {
-            <p class="genui-empty">{{ t("image.failed") }}</p>
+            <p [class]="theme.empty">{{ t("image.failed") }}</p>
           }
         }
 
         @case ("image-group") {
-          <div class="genui-image-group">
+          <div [class]="theme.imageGroup">
             @if (n().title) { <h4>{{ n().title }}</h4> }
             @for (item of n().items; track $index) {
               @if (safeUrl(item.src); as src) {
-                <figure class="genui-image">
-                  <img [src]="src" [alt]="item.alt ?? ''" loading="lazy" />
-                  @if (item.caption) { <figcaption class="genui-image__caption">{{ item.caption }}</figcaption> }
+                <figure [class]="theme.figure">
+                  <ngx-decaf-image [src]="src" [alt]="item.alt ?? ''" [className]="theme.image"></ngx-decaf-image>
+                  @if (item.caption) { <figcaption [class]="theme.imageCaption">{{ item.caption }}</figcaption> }
                 </figure>
               }
             }
@@ -664,14 +832,18 @@
         }
 
         @case ("compare") {
-          <div class="genui-compare" [attr.data-mode]="n().mode ?? 'side'" [style.--compare-height]="(n().height ?? 260) + 'px'">
+          <div
+            [class]="compareClass(node())"
+            [attr.data-mode]="n().mode ?? 'side'"
+            [ngStyle]="{ '--compare-height': (n().height ?? 260) + 'px' }"
+          >
             @if (n().title) { <h4>{{ n().title }}</h4> }
             @for (panel of [n().before, n().after]; track $index) {
               @if (safeUrl(panel.src); as src) {
-                <figure class="genui-compare__panel">
-                  @if (panel.label) { <span class="genui-compare__chip">{{ panel.label }}</span> }
-                  <img [src]="src" [alt]="panel.alt ?? ''" loading="lazy" />
-                  @if (panel.caption) { <figcaption>{{ panel.caption }}</figcaption> }
+                <figure [class]="theme.figure">
+                  @if (panel.label) { <span [class]="theme.compareChip">{{ panel.label }}</span> }
+                  <ngx-decaf-image [src]="src" [alt]="panel.alt ?? ''" [className]="theme.compareImage"></ngx-decaf-image>
+                  @if (panel.caption) { <figcaption [class]="theme.imageCaption">{{ panel.caption }}</figcaption> }
                 </figure>
               }
             }
@@ -680,32 +852,32 @@
 
         @case ("audio") {
           @if (safeUrl(n().src); as src) {
-            <figure class="genui-media">
-              <figcaption>{{ n().alt ?? t("audio.label") }}</figcaption>
-              <audio [src]="src" [loop]="n().loop" [attr.aria-label]="n().alt ?? t('audio.label')" controls></audio>
+            <figure [class]="theme.figure">
+              <figcaption [class]="theme.imageCaption">{{ n().alt ?? t("audio.label") }}</figcaption>
+              <audio [class]="theme.media" [src]="src" [loop]="n().loop" [attr.aria-label]="n().alt ?? t('audio.label')" controls></audio>
             </figure>
           } @else {
-            <p class="genui-empty">{{ t("media.failed") }}</p>
+            <p [class]="theme.empty">{{ t("media.failed") }}</p>
           }
         }
 
         @case ("video") {
           @if (safeUrl(n().src); as src) {
-            <figure class="genui-media">
-              <video [src]="src" [poster]="safeUrl(n().poster) ?? ''" [loop]="n().loop" [muted]="n().muted" [attr.aria-label]="n().alt ?? t('video.label')" controls></video>
-              @if (n().alt) { <figcaption>{{ n().alt }}</figcaption> }
+            <figure [class]="theme.figure">
+              <video [class]="theme.media" [src]="src" [poster]="safeUrl(n().poster) ?? ''" [loop]="n().loop" [muted]="n().muted" [attr.aria-label]="n().alt ?? t('video.label')" controls></video>
+              @if (n().alt) { <figcaption [class]="theme.imageCaption">{{ n().alt }}</figcaption> }
             </figure>
           } @else {
-            <p class="genui-empty">{{ t("media.failed") }}</p>
+            <p [class]="theme.empty">{{ t("media.failed") }}</p>
           }
         }
 
         @case ("carousel") {
-          <div class="genui-carousel">
+          <div>
             @if (n().title) { <h4>{{ n().title }}</h4> }
-            <div class="genui-carousel__track">
+            <div [class]="theme.carouselTrack">
               @for (child of children(node()); track $index) {
-                <div class="genui-carousel__slide" [style.min-width.px]="n().itemWidth ?? 240">
+                <div [class]="theme.carouselSlide" [ngStyle]="{ 'min-width': (n().itemWidth ?? 240) + 'px' }">
                   <ngx-decaf-genui-node [node]="child" [state]="state()" [depth]="depth() + 1" />
                 </div>
               }
@@ -714,27 +886,34 @@
         }
 
         @case ("entity-card") {
-          <article class="genui-entity">
+          <article [class]="theme.entity">
             @if (safeUrl(n().image); as src) {
-              <img class="genui-entity__image" [src]="src" [alt]="n().imageAlt ?? n().name" loading="lazy" />
+              <ngx-decaf-image [src]="src" [alt]="n().imageAlt ?? n().name" [className]="theme.entityImage"></ngx-decaf-image>
             }
-            <div class="genui-entity__body">
-              <h4 class="genui-entity__name">{{ n().name }}</h4>
-              @if (n().description) { <p class="genui-entity__desc">{{ n().description }}</p> }
+            <div [class]="theme.entityBody">
+              <h4 [class]="theme.entityName">{{ n().name }}</h4>
+              @if (n().description) { <p [class]="theme.entityDesc">{{ n().description }}</p> }
               @if (n().metadata) {
-                <dl class="genui-keyvalue">
+                <dl [class]="theme.keyvalue">
                   @for (entry of n().metadata; track $index) {
-                    <div class="genui-keyvalue__row"><dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd></div>
+                    <div [class]="theme.keyvalueRow"><dt [class]="theme.keyvalueTerm">{{ entry.label }}</dt><dd [class]="theme.keyvalueValue">{{ entry.value }}</dd></div>
                   }
                 </dl>
               }
               @if (n().href) {
-                <a class="genui-link" [href]="href(n().href) ?? '#'" target="_blank" rel="noopener noreferrer">{{ n().sourceLabel ?? t("entityCard.source") }}</a>
+                <a [class]="theme.link" [href]="href(n().href) ?? '#'" target="_blank" rel="noopener noreferrer">{{ n().sourceLabel ?? t("entityCard.source") }}</a>
               }
               @if (n().actions) {
-                <div class="genui-entity__actions">
+                <div [class]="theme.entityActions">
                   @for (action of n().actions; track $index) {
-                    <button type="button" class="genui-button" [attr.data-tone]="action.tone ?? 'primary'" (click)="fire(action.action, { label: action.label })">{{ action.label }}</button>
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="buttonClass(action.tone ?? 'primary')"
+                      [attr.data-tone]="action.tone ?? 'primary'"
+                      data-testid="genui-action"
+                      (clickEvent)="fire(action.action, { label: action.label })"
+                    >{{ action.label }}</ngx-decaf-button>
                   }
                 </div>
               }
@@ -743,9 +922,9 @@
         }
 
         @case ("popover") {
-          <details class="genui-popover">
-            <summary>{{ n().label }}</summary>
-            <p>{{ n().content }}</p>
+          <details>
+            <summary [class]="theme.popoverSummary">{{ n().label }}</summary>
+            <p [class]="theme.popoverBody">{{ n().content }}</p>
           </details>
         }
 
@@ -798,7 +977,7 @@
         }
 
         @default {
-          <p [class]="theme.fallback">{{ t("block.fallback", { type: n().type }) }}</p>
+          <p [class]="theme.fallback" data-testid="genui-fallback">{{ t("block.fallback", { type: n().type }) }}</p>
         }
       }
     }
