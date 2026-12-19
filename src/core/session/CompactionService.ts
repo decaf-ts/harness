@@ -250,7 +250,7 @@ export abstract class CompactionService extends Service {
       this.evaluate
     );
     const projection = await this.project(sessionId, ...args);
-    const decision = this.decisionFor(projection);
+    const decision = await this.decisionFor(projection, ...args);
     log.debug(`Compaction decision for session "${sessionId}"`, {
       shouldCompact: decision.shouldCompact,
       projectedTokens: decision.projectedTokens,
@@ -280,7 +280,7 @@ export abstract class CompactionService extends Service {
     );
     const reason = options.reason ?? "manual";
     const projection = await this.project(sessionId, ...args);
-    const decision = this.decisionFor(projection);
+    const decision = await this.decisionFor(projection, ...args);
     const keep = this.config.keepRecentMessages;
     const entries = projection.entries;
     const compactable = Math.max(0, entries.length - keep);
@@ -514,15 +514,31 @@ export abstract class CompactionService extends Service {
     this.meterRef = undefined;
   }
 
-  private decisionFor(projection: CompactionProjection): CompactionDecision {
+  private async decisionFor(
+    projection: CompactionProjection,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CompactionDecision> {
     const model = projection.model ?? this.config.model;
     const meter = this.meterRef ?? this.injectedMeter;
     const contextWindow = meter
       ? meter.contextWindow(model)
       : resolveContextWindow(model);
-    const thresholdTokens =
+    const fallbackThreshold =
       this.config.thresholdTokens ??
       Math.max(1, Math.floor(this.config.thresholdOccupancy * contextWindow));
+    let autoCompact: unknown;
+    try {
+      const session = await this.sessionLog.getSession(projection.sessionId, ...args);
+      autoCompact = session?.settings?.["autoCompact"];
+    } catch {
+      autoCompact = undefined;
+    }
+    const thresholdTokens =
+      autoCompact === "200k" && contextWindow > 0
+        ? Math.min(200_000, contextWindow)
+        : autoCompact === "1m" && contextWindow > 0
+          ? Math.min(1_000_000, contextWindow)
+          : fallbackThreshold;
     const compactableMessageCount = Math.max(
       0,
       projection.entries.length - this.config.keepRecentMessages

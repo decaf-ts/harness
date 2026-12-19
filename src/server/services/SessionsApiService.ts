@@ -379,6 +379,21 @@ export class SessionsApiService extends Service {
         400
       );
     }
+    if (
+      settings &&
+      typeof settings === "object" &&
+      !Array.isArray(settings) &&
+      "autoCompact" in settings
+    ) {
+      const autoCompact = (settings as Record<string, unknown>)["autoCompact"];
+      if (autoCompact !== "auto" && autoCompact !== "200k" && autoCompact !== "1m") {
+        throw new HarnessError(
+          'Session settings "autoCompact" must be one of "auto", "200k", or "1m"',
+          "ValidationError",
+          400
+        );
+      }
+    }
     return this.sessions.updateSession(
       sessionId,
       { settings: (settings ?? null) as Record<string, any> | null },
