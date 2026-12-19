@@ -20,7 +20,7 @@
 | `className` | `''` | Extra classes on the themed root. |
 | `uid`, `locale`, `refreshing`, `enableDarkMode` | generated / empty / false / true | Shared Decaf component state. |
 
-The root has `role="status"` and a polite live announcement. Skeleton lines and avatar are decorative. The component has no interactive controls. Styling lives in `theme.ts`; its SCSS is limited to host layout and reduced-motion-aware animation.
+The root has `role="status"` and a polite live announcement and exposes `data-animated="true"` while pulsing. Skeleton lines and avatar are decorative and carry `data-slot` hooks. The component has no interactive controls. Styling lives in `theme.ts`; its SCSS is limited to host layout, the `dcf-thinking-pulse` keyframes and the reduced-motion-aware `[data-animated='true'] [data-slot='line']` rule.
 
 Translation key: `component.agent.thinking.label`.
 

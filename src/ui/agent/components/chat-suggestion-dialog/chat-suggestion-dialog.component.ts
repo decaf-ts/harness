@@ -27,6 +27,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatSuggestionDialogTheme } from './theme';
 import type { IChatSuggestionDialogTheme } from './theme';
 
@@ -37,7 +38,7 @@ let dialogSequence = 0;
 @Component({
   selector: 'ngx-decaf-chat-suggestion-dialog',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-suggestion-dialog.component.html',
   styleUrl: './chat-suggestion-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,7 +71,7 @@ export class DcfChatSuggestionDialogComponent implements IDecafComponent {
   /** Emits when the suggestion is ignored or dismissed. */
   readonly ignore = output<void>();
 
-  protected readonly theme: IChatSuggestionDialogTheme = chatSuggestionDialogTheme;
+  readonly theme: IChatSuggestionDialogTheme = chatSuggestionDialogTheme;
   readonly elementClass = computed(() => `${chatSuggestionDialogTheme.root} ${this.className()}`.trim());
   readonly canApply = computed(() => this.suggestion().trim().length > 0);
   readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');

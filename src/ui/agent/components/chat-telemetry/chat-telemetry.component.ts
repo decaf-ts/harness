@@ -23,6 +23,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import type { AgentChatRoundtripTelemetry } from '../../types';
 import { chatTelemetryTheme } from './theme';
 
@@ -40,6 +41,7 @@ let chatTelemetrySequence = 0;
     DcfEmptyStateComponent,
     DcfIconComponent,
     TranslatePipe,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: './chat-telemetry.component.html',
   styleUrl: './chat-telemetry.component.scss',

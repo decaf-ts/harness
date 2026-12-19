@@ -22,6 +22,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatToolCallState } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatToolTheme } from './theme';
 
 let chatToolSequence = 0;
@@ -31,7 +32,7 @@ let chatToolSequence = 0;
 @Component({
   selector: 'ngx-decaf-chat-tool',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './chat-tool.component.html',
   styleUrl: './chat-tool.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

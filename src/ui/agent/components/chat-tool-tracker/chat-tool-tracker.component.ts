@@ -48,11 +48,9 @@ export class DcfChatToolTrackerComponent implements IDecafComponent {
   /** Tracker steps rendered by the component. */
   readonly steps = computed(() => TRACKER_STEPS);
   readonly resolvedStatus = computed<AgentChatTrackerStatus>(() =>
-    this.theme.statusClass[this.status()] ? this.status() : 'ordered'
+    TRACKER_PROGRESS[this.status()] !== undefined ? this.status() : 'ordered'
   );
-  readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.theme.statusClass[this.resolvedStatus()]} ${this.className()}`.trim()
-  );
+  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
   /** Effective progress percentage clamped to 0-100. */
   readonly progressValue = computed(() => {
     const override = this.progress();

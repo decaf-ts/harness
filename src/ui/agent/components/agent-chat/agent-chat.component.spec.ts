@@ -569,22 +569,22 @@ describe('DcfAgentChatComponent', () => {
     fixture = mount(transport);
     await sendAndStream(fixture, transport);
 
-    expect(element().querySelector('.dcf-chat-telemetry__content')).toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).toBeNull();
 
     const toggle = headerAction(element(), 'Telemetry');
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
 
-    const content = element().querySelector('.dcf-chat-telemetry__content') as HTMLElement;
+    const content = element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]') as HTMLElement;
     expect(content).not.toBeNull();
-    const rows = content.querySelectorAll('.dcf-chat-telemetry__row');
+    const rows = content.querySelectorAll('[data-slot="row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain(RUN_ID);
     expect(rows[0].textContent).toContain('0/0');
 
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
-    expect(element().querySelector('.dcf-chat-telemetry__content')).toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).toBeNull();
   });
 
   it('wires the structured object panel to the composed structured-object view', async () => {
@@ -675,7 +675,7 @@ describe('DcfAgentChatComponent', () => {
     fixture.componentRef.setInput('suggestions', ['Show me the full roundtrip', 'Where is my order?']);
     await fixture.detectChanges();
 
-    const suggestions = element().querySelectorAll('.dcf-chat-suggested-actions__item');
+    const suggestions = element().querySelectorAll('ngx-decaf-chat-suggested-actions button[data-slot="item"]');
     expect(suggestions).toHaveLength(2);
     expect(suggestions[0].textContent).toContain('full roundtrip');
 
@@ -686,7 +686,7 @@ describe('DcfAgentChatComponent', () => {
 
     expect(transport.sendMessages).toHaveBeenCalledTimes(1);
     expect(lastUserText(transport.runs[0].options)).toBe('Show me the full roundtrip');
-    expect(element().querySelector('.chat-suggested-actions')).toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-suggested-actions [data-slot="root"]')).toBeNull();
   });
 
   it('opens the slash-command popover and inserts the chosen command', async () => {
@@ -1061,7 +1061,7 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(header().telemetryOpen()).toBe(true);
-    expect(element().querySelector('.dcf-chat-telemetry__content')).not.toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-telemetry [data-slot="content"]')).not.toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {

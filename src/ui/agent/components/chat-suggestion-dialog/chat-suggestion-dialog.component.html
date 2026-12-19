@@ -1,6 +1,7 @@
 @if (open()) {
   <div
     [class]="elementClass()"
+    data-slot="root"
     data-role="overlay"
     [attr.data-uid]="uid()"
     tabindex="-1"
@@ -11,19 +12,21 @@
     <div
       #dialog
       [class]="theme.panel"
+      data-slot="panel"
       role="dialog"
       aria-modal="true"
       [attr.aria-labelledby]="titleId"
       [attr.aria-describedby]="descriptionId"
       tabindex="-1"
     >
-      <header [class]="theme.header">
-        <h2 [class]="theme.title" [id]="titleId">
+      <header [class]="theme.header" data-slot="header">
+        <h2 [class]="theme.title" data-slot="title" [id]="titleId">
           {{ title() || ('component.agent.suggestion_dialog.title' | translate) }}
         </h2>
         <ngx-decaf-button
           [className]="theme.closeButton"
           [unstyled]="true"
+          [harnessInnerAria]="{ 'data-slot': 'close' }"
           [aria-label]="'component.agent.suggestion_dialog.close' | translate"
           [attr.title]="'component.agent.suggestion_dialog.close' | translate"
           data-action="close"
@@ -33,16 +36,17 @@
         </ngx-decaf-button>
       </header>
 
-      <p [class]="theme.description" [id]="descriptionId">
+      <p [class]="theme.description" data-slot="description" [id]="descriptionId">
         {{ description() || ('component.agent.suggestion_dialog.description' | translate) }}
       </p>
 
-      <blockquote [class]="theme.suggestion">{{ suggestion() }}</blockquote>
+      <blockquote [class]="theme.suggestion" data-slot="suggestion">{{ suggestion() }}</blockquote>
 
-      <footer [class]="theme.actions">
+      <footer [class]="theme.actions" data-slot="actions">
         <ngx-decaf-button
           [className]="theme.secondaryAction"
           [unstyled]="true"
+          [harnessInnerAria]="{ 'data-slot': 'ignore' }"
           data-action="ignore"
           (clickEvent)="ignoreSuggestion()"
         >
@@ -51,6 +55,7 @@
         <ngx-decaf-button
           [className]="canApply() ? theme.primaryAction : theme.primaryActionDisabled"
           [unstyled]="true"
+          [harnessInnerAria]="{ 'data-slot': 'apply' }"
           [disabled]="!canApply()"
           data-action="apply"
           (clickEvent)="applySuggestion()"

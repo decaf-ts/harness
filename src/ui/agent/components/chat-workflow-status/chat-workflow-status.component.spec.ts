@@ -85,13 +85,13 @@ describe('DcfChatWorkflowStatusComponent', () => {
   it('marks the root as a workflow and renders the count badge', () => {
     const f = mount({ steps: STEPS });
     expect(root(f).getAttribute('data-workflow')).toBe('true');
-    expect(root(f).querySelector('.dcf-chat-workflow-status__count')?.textContent?.trim()).toBe('2');
+    expect(root(f).querySelector('[data-slot="count"]')?.textContent?.trim()).toBe('2');
   });
   it('renders one workflow row per step with its name', () => {
     const result = rows(mount({ steps: STEPS }));
     expect(result).toHaveLength(2);
-    expect(result[0].querySelector('.dcf-chat-workflow-status__name')?.textContent?.trim()).toBe('Fetch open orders');
-    expect(result[1].querySelector('.dcf-chat-workflow-status__name')?.textContent?.trim()).toBe('Approve refunds');
+    expect(result[0].querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('Fetch open orders');
+    expect(result[1].querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('Approve refunds');
   });
   it('renders the status chip, tone and icon for every status', () => {
     const cases: Array<[AgentChatWorkflowStepStatus, string, string]> = [
@@ -107,7 +107,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
       f.detectChanges();
       const row = rows(f)[0];
       expect(row.getAttribute('data-status')).toBe(status);
-      expect(row.querySelector('.dcf-chat-workflow-status__chip')?.textContent?.trim()).toBe(label);
+      expect(row.querySelector('[data-slot="chip"]')?.textContent?.trim()).toBe(label);
       expect(row.className).toContain(chatWorkflowStatusTheme.status[status]);
       if (icon === 'spinner') expect(row.querySelector('ngx-decaf-spinner')).not.toBeNull();
       else
@@ -125,7 +125,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
     expect(
       normalize(
         rows(mount({ steps: [{ id: 's', name: 'Step', status: 'success' }] }))[0].querySelector(
-          '.dcf-chat-workflow-status__chip'
+          '[data-slot="chip"]'
         )?.textContent
       )
     ).toBe('Concluído');
@@ -156,7 +156,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
   });
   it('renders the empty state when there are no steps', () => {
     const f = mount({ steps: [] });
-    expect(root(f).querySelector('.dcf-chat-workflow-status__empty')?.textContent?.trim()).toBe(
+    expect(root(f).querySelector('[data-slot="empty"]')?.textContent?.trim()).toBe(
       'No workflow steps yet.'
     );
     expect(rows(f)).toHaveLength(0);
@@ -169,7 +169,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
     );
     expect(
       normalize(
-        mount({ steps: [] }).nativeElement.firstElementChild?.querySelector('.dcf-chat-workflow-status__empty')
+        mount({ steps: [] }).nativeElement.firstElementChild?.querySelector('[data-slot="empty"]')
           ?.textContent
       )
     ).toBe('Nenhum passo de fluxo.');
@@ -202,7 +202,10 @@ describe('DcfChatWorkflowStatusComponent', () => {
       ) as HTMLElement;
       expect(item.className).toContain(chatWorkflowStatusTheme.status[status]);
     }
-    expect(root(mount({ steps: [] })).outerHTML).toContain(chatWorkflowStatusTheme.empty);
+    expect(root(mount({ steps: [] })).querySelector('[data-slot="empty"]')?.className).toContain('p-3');
+    expect(chatWorkflowStatusTheme.status.success).toContain('bg-success-50 dark:bg-success-500/10');
+    expect(chatWorkflowStatusTheme.status.failed).toContain('dark:bg-danger/10');
+    expect(chatWorkflowStatusTheme.summary).toContain('dark:focus-visible:outline-primary-300');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');

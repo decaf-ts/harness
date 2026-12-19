@@ -120,7 +120,7 @@ describe('DcfChatSuggestionDialogComponent', () => {
     expect(element(fixture).querySelector(`#${descriptionId}`)?.textContent).toContain(
       'Review the AI-generated suggestion'
     );
-    expect(element(fixture).querySelector('.dcf-chat-suggestion-dialog__suggestion')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="suggestion"]')?.textContent).toContain(
       'Rename the chat to Q4 review'
     );
     expect(buttonOf(fixture, 'apply').textContent).toContain('Apply');
@@ -135,10 +135,10 @@ describe('DcfChatSuggestionDialogComponent', () => {
       title: 'Rewrite title?',
       description: 'This will update the conversation title.',
     });
-    expect(element(fixture).querySelector('.dcf-chat-suggestion-dialog__title')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent).toContain(
       'Rewrite title?'
     );
-    expect(element(fixture).querySelector('.dcf-chat-suggestion-dialog__description')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="description"]')?.textContent).toContain(
       'This will update the conversation title.'
     );
   });
@@ -302,9 +302,13 @@ describe('DcfChatSuggestionDialogComponent', () => {
     fixture.detectChanges();
     const disabled = buttonOf(fixture, 'apply');
     expect(hasEnabledClass).toBe(true);
-    expect(disabled.classList.contains('bg-gray-400')).toBe(true);
+    expect(disabled.classList.contains('bg-cyan-700')).toBe(false);
+    expect(disabled.classList.contains('bg-gray-200')).toBe(true);
     expect(enabledBackground).toContain('background-color:var(--color-cyan-700)');
-    expect(compiledRule('bg-gray-400')).toContain('background-color:var(--color-gray-400)');
+    expect(compiledRule('bg-gray-200')).toContain('background-color:var(--color-gray-200)');
+    expect(chatSuggestionDialogTheme.primaryAction).toContain('dark:bg-cyan-400 dark:text-gray-950');
+    expect(chatSuggestionDialogTheme.closeButton).toContain('text-gray-600');
+    expect(chatSuggestionDialogTheme.primaryActionDisabled).toContain('dark:bg-gray-700 dark:text-gray-300');
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

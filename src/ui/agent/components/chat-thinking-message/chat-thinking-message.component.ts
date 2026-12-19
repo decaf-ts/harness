@@ -32,7 +32,7 @@ import type { IChatThinkingMessageTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatThinkingMessageComponent implements IDecafComponent {
-  protected readonly theme: IChatThinkingMessageTheme = chatThinkingMessageTheme;
+  readonly theme: IChatThinkingMessageTheme = chatThinkingMessageTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -51,10 +51,7 @@ export class DcfChatThinkingMessageComponent implements IDecafComponent {
     Array.from({ length: Math.max(1, Math.floor(this.lines())) }, (_, index) => index)
   );
   readonly accessibleLabel = computed(() => this.label() || 'component.agent.thinking.label');
-  readonly elementClass = computed(
-    () =>
-      `${chatThinkingMessageTheme.root} ${this.animated() ? chatThinkingMessageTheme.state.animated : chatThinkingMessageTheme.state.static} ${this.className()}`
-  );
+  readonly elementClass = computed(() => `${chatThinkingMessageTheme.root} ${this.className()}`);
 
   constructor() {
     effect(() => {

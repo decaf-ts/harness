@@ -50,7 +50,7 @@ export class DcfChatToolWeatherComponent implements IDecafComponent {
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
   readonly resolvedState = computed<AgentChatWeatherState>(() =>
-    this.theme.state[this.state()] ? this.state() : 'success'
+    this.state() === 'loading' || this.state() === 'error' ? this.state() : 'success'
   );
   readonly isLoading = computed(() => this.resolvedState() === 'loading');
   readonly isError = computed(() => this.resolvedState() === 'error');
@@ -58,9 +58,7 @@ export class DcfChatToolWeatherComponent implements IDecafComponent {
     () => `component.agent.chat_tool_weather.condition.${this.night() ? 'night' : 'day'}`
   );
   readonly resolvedCondition = computed(() => this.condition() || this.conditionKey());
-  readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.theme.state[this.resolvedState()]} ${this.className()}`.trim()
-  );
+  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
   constructor() {
     effect(() => {

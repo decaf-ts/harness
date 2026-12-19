@@ -90,7 +90,7 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(
       normalize(
         mount({ location: 'New York', condition: 'Partly cloudy' }).nativeElement.firstElementChild?.querySelector(
-          '.dcf-chat-tool-weather__condition'
+          '[data-slot="condition"]'
         )?.textContent
       )
     ).toBe('Partly cloudy');
@@ -99,14 +99,14 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(
       normalize(
         mount({ location: 'Lisbon' }).nativeElement.firstElementChild?.querySelector(
-          '.dcf-chat-tool-weather__condition'
+          '[data-slot="condition"]'
         )?.textContent
       )
     ).toBe('Sunny');
     expect(
       normalize(
         mount({ location: 'Porto', night: true }).nativeElement.firstElementChild?.querySelector(
-          '.dcf-chat-tool-weather__condition'
+          '[data-slot="condition"]'
         )?.textContent
       )
     ).toBe('Clear night');
@@ -120,7 +120,7 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(
       normalize(
         mount({ location: 'Porto', night: true }).nativeElement.firstElementChild?.querySelector(
-          '.dcf-chat-tool-weather__condition'
+          '[data-slot="condition"]'
         )?.textContent
       )
     ).toBe('Noite limpa');
@@ -133,7 +133,7 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(fixture.debugElement.query(By.directive(DcfSpinnerComponent))).not.toBeNull();
     expect(root(fixture).textContent).toContain('Fetching the forecast…');
     expect(root(fixture).querySelector('dl')).toBeNull();
-    expect(root(fixture).querySelector('.dcf-chat-tool-weather__condition')).toBeNull();
+    expect(root(fixture).querySelector('[data-slot="condition"]')).toBeNull();
   });
   it('renders the error state with the provided message', () => {
     const fixture = mount({ location: 'Madrid', state: 'error', error: 'The weather provider did not respond.' });
@@ -192,19 +192,20 @@ describe('DcfChatToolWeatherComponent', () => {
         )
         .join('') +
       root(mount({ state: 'success', location: 'Lisbon', condition: 'Sunny', high: 24, low: 16 })).outerHTML;
-    for (const [slot, classes] of Object.entries(chatToolWeatherTheme))
-      if (typeof classes === 'string' && slot !== 'day' && slot !== 'night')
-        expect(html).toContain(classes.split(' ')[0]);
-    for (const [state, classes] of Object.entries(chatToolWeatherTheme.state))
-      expect(mount({ state }).nativeElement.firstElementChild?.className).toContain(classes);
-    for (const [variant, classes] of Object.entries(chatToolWeatherTheme.variant))
-      expect(mount({ night: variant === 'night' }).nativeElement.firstElementChild?.className).toContain(classes);
+    for (const classes of Object.values(chatToolWeatherTheme))
+      expect(html).toContain(classes.split(' ')[0]);
+    for (const state of ['success', 'loading', 'error'] as const)
+      expect(mount({ state }).nativeElement.firstElementChild?.getAttribute('data-state')).toBe(state);
+    expect(mount({ night: true }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('night');
+    expect(mount({ night: false }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('day');
+    expect(mount().nativeElement.firstElementChild?.className).not.toContain('__');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
     const html = mount({ state: 'error' }).nativeElement as HTMLElement;
     expect(css).toContain('.border-danger');
     expect(html.querySelector('[role="alert"]')?.className).toContain('border-danger');
+    expect(html.querySelector('[data-slot="root"]')?.getAttribute('data-state')).toBe('error');
     expect(chatToolWeatherTheme.root).toContain('border-gray-200');
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

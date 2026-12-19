@@ -1,39 +1,40 @@
-<section [ngClass]="elementClass()" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
+<section [ngClass]="elementClass()" data-slot="root" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
   <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.trigger"
+    [harnessInnerAria]="{ 'data-slot': 'trigger' }"
     [ariaLabel]="title() || ('component.agent.chat_telemetry.title' | translate)" [ariaExpanded]="expanded()"
     [ariaControls]="contentId()" (clickEvent)="handleToggle()">
     <ngx-decaf-chat-icon name="info" [size]="15" />
-    <span [ngClass]="theme.title">{{ title() || ('component.agent.chat_telemetry.title' | translate) }}</span>
-    <span [ngClass]="theme.count">{{ roundtrips().length }}</span>
+    <span [ngClass]="theme.title" data-slot="title">{{ title() || ('component.agent.chat_telemetry.title' | translate) }}</span>
+    <span [ngClass]="theme.count" data-slot="count">{{ roundtrips().length }}</span>
     <ngx-decaf-icon [name]="expanded() ? 'chevron-up' : 'chevron-down'" [size]="15" />
   </ngx-decaf-button>
   @if (expanded()) {
-    <div [ngClass]="theme.content" [id]="contentId()" role="region" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
+    <div [ngClass]="theme.content" data-slot="content" [id]="contentId()" role="region" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
       @if (hasRows()) {
-          <ul [ngClass]="theme.rows">
+          <ul [ngClass]="theme.rows" data-slot="rows">
           @for (row of roundtrips(); track row.runId) {
-            <li [ngClass]="theme.row" [attr.data-status]="row.status" [attr.data-replayed]="row.replayed ? 'true' : null">
-              <div [ngClass]="theme.summary">
-                <span [ngClass]="theme.run">{{ row.runId }}</span>
+            <li [ngClass]="theme.row" data-slot="row" [attr.data-status]="row.status" [attr.data-replayed]="row.replayed ? 'true' : null">
+              <div [ngClass]="theme.summary" data-slot="summary">
+                <span [ngClass]="theme.run" data-slot="run">{{ row.runId }}</span>
                 @if (durationOf(row); as duration) {
-                  <span [ngClass]="theme.duration">
+                  <span [ngClass]="theme.duration" data-slot="duration">
                     {{ duration.value }}
                     {{ duration.unitKey | translate }}
                   </span>
                 }
-                <span [ngClass]="[theme.status, handleStatusTone(row.status)]">
+                <span [ngClass]="[theme.status, handleStatusTone(row.status)]" data-slot="status">
                   {{ ('component.agent.chat_telemetry.status.' + row.status) | translate }}
                 </span>
                 @if (row.replayed) {
-                  <span [ngClass]="theme.replayed">
+                  <span [ngClass]="theme.replayed" data-slot="replayed">
                     {{ 'component.agent.chat_telemetry.replayed' | translate }}
                   </span>
                 }
-                <span [ngClass]="theme.nodes">
+                <span [ngClass]="theme.nodes" data-slot="nodes">
                   {{ row.completedNodeCount ?? 0 }}/{{ row.nodeCount ?? 0 }}
                 </span>
                 @if (row.totalTokens !== undefined) {
-                  <span [ngClass]="theme.tokens">
+                  <span [ngClass]="theme.tokens" data-slot="tokens">
                     {{ row.totalTokens }}
                     {{ 'component.agent.chat_telemetry.tokens_short' | translate }}
                   </span>
@@ -41,48 +42,48 @@
               </div>
 
               @if (row.error?.message) {
-                <p [ngClass]="theme.error" role="alert">{{ row.error?.message }}</p>
+                <p [ngClass]="theme.error" data-slot="error" role="alert" aria-live="assertive">{{ row.error?.message }}</p>
               }
 
               @if (hasMetadata(row)) {
-                <dl [ngClass]="theme.metadata">
+                <dl [ngClass]="theme.metadata" data-slot="metadata">
                   @if (row.functionId) {
-                    <div [ngClass]="theme.meta">
+                    <div [ngClass]="theme.meta" data-slot="meta">
                       <dt>{{ 'component.agent.chat_telemetry.function_id' | translate }}</dt>
                       <dd>{{ row.functionId }}</dd>
                     </div>
                   }
                   @if (row.traceId) {
-                    <div [ngClass]="theme.meta">
+                    <div [ngClass]="theme.meta" data-slot="meta">
                       <dt>{{ 'component.agent.chat_telemetry.trace_id' | translate }}</dt>
-                      <dd [ngClass]="theme.mono">{{ row.traceId }}</dd>
+                      <dd [ngClass]="theme.mono" data-slot="mono">{{ row.traceId }}</dd>
                     </div>
                   }
                   @if (row.promptTokens !== undefined) {
-                    <div [ngClass]="theme.meta">
+                    <div [ngClass]="theme.meta" data-slot="meta">
                       <dt>{{ 'component.agent.chat_telemetry.prompt_tokens' | translate }}</dt>
                       <dd>{{ row.promptTokens }}</dd>
                     </div>
                   }
                   @if (row.completionTokens !== undefined) {
-                    <div [ngClass]="theme.meta">
+                    <div [ngClass]="theme.meta" data-slot="meta">
                       <dt>{{ 'component.agent.chat_telemetry.completion_tokens' | translate }}</dt>
                       <dd>{{ row.completionTokens }}</dd>
                     </div>
                   }
                   @if (row.totalTokens !== undefined) {
-                    <div [ngClass]="theme.meta">
+                    <div [ngClass]="theme.meta" data-slot="meta">
                       <dt>{{ 'component.agent.chat_telemetry.total_tokens' | translate }}</dt>
                       <dd>{{ row.totalTokens }}</dd>
                     </div>
                   }
                 </dl>
                 @if (row.runtimeContext !== undefined) {
-                  <div [ngClass]="theme.context">
-                    <span [ngClass]="theme.contextTitle">
+                  <div [ngClass]="theme.context" data-slot="context">
+                    <span [ngClass]="theme.contextTitle" data-slot="context-title">
                       {{ 'component.agent.chat_telemetry.runtime_context' | translate }}
                     </span>
-                    <pre [ngClass]="theme.json" tabindex="0">{{ contextText(row.runtimeContext) }}</pre>
+                    <pre [ngClass]="theme.json" data-slot="json" tabindex="0">{{ contextText(row.runtimeContext) }}</pre>
                   </div>
                 }
               }
@@ -90,7 +91,7 @@
           }
         </ul>
       } @else {
-        <div [ngClass]="theme.empty"><ngx-decaf-empty-state [title]="'component.agent.chat_telemetry.empty' | translate" [showIcon]="false" [translatable]="false" /></div>
+        <div [ngClass]="theme.empty" data-slot="empty"><ngx-decaf-empty-state [title]="'component.agent.chat_telemetry.empty' | translate" [showIcon]="false" [translatable]="false" /></div>
       }
     </div>
   }

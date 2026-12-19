@@ -28,7 +28,7 @@ function element(fixture: ComponentFixture<DcfChatToolTrackerComponent>): HTMLEl
 }
 
 function stepElements(fixture: ComponentFixture<DcfChatToolTrackerComponent>): HTMLElement[] {
-  return Array.from(element(fixture).querySelectorAll('.dcf-chat-tool-tracker__step')) as HTMLElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-slot="step"]')) as HTMLElement[];
 }
 
 function normalize(value: string | null | undefined): string {
@@ -38,7 +38,7 @@ function normalize(value: string | null | undefined): string {
 function progressValue(fixture: ComponentFixture<DcfChatToolTrackerComponent>): string | null {
   return (
     element(fixture)
-      .querySelector('.dcf-chat-tool-tracker__progress[role="progressbar"]')
+      .querySelector('[data-slot="progress"][role="progressbar"]')
       ?.getAttribute('aria-valuenow') ?? null
   );
 }
@@ -100,7 +100,7 @@ describe('DcfChatToolTrackerComponent', () => {
     const steps = stepElements(fixture);
 
     expect(steps.map((step) => step.getAttribute('data-step'))).toEqual(['box', 'gps', 'home']);
-    expect(element(fixture).querySelectorAll('.dcf-chat-tool-tracker__connector')).toHaveLength(2);
+    expect(element(fixture).querySelectorAll('[data-slot="connector"]')).toHaveLength(2);
   });
 
   it('maps each status to its default progress percentage', () => {
@@ -174,12 +174,12 @@ describe('DcfChatToolTrackerComponent', () => {
   it('exposes data-status theming on the root', () => {
     const fixture = mount({ status: 'delivered' });
 
-    expect(element(fixture).querySelector('.dcf-chat-tool-tracker')?.getAttribute('data-status')).toBe('delivered');
+    expect(element(fixture).querySelector('[data-slot="root"]')?.getAttribute('data-status')).toBe('delivered');
   });
 
   it('renders the progressbar accessibility contract', () => {
     const fixture = mount({ status: 'shipped' });
-    const bar = element(fixture).querySelector('.dcf-chat-tool-tracker__progress[role="progressbar"]') as HTMLElement;
+    const bar = element(fixture).querySelector('[data-slot="progress"][role="progressbar"]') as HTMLElement;
 
     expect(bar.getAttribute('role')).toBe('progressbar');
     expect(bar.getAttribute('aria-valuemin')).toBe('0');
@@ -196,7 +196,7 @@ describe('DcfChatToolTrackerComponent', () => {
       true
     );
     const fixture = mount({ status: 'shipped' });
-    const bar = element(fixture).querySelector('.dcf-chat-tool-tracker__progress[role="progressbar"]') as HTMLElement;
+    const bar = element(fixture).querySelector('[data-slot="progress"][role="progressbar"]') as HTMLElement;
 
     expect(bar.getAttribute('aria-label')).toBe('Progresso do envio');
   });
@@ -204,7 +204,7 @@ describe('DcfChatToolTrackerComponent', () => {
   it('defaults the footer label to the percentage and status', () => {
     const fixture = mount({ status: 'ordered' });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__progress-label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="progress-label"]')?.textContent)).toBe(
       '34% · Order confirmed'
     );
   });
@@ -217,7 +217,7 @@ describe('DcfChatToolTrackerComponent', () => {
     );
     const fixture = mount({ status: 'shipped' });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__progress-label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="progress-label"]')?.textContent)).toBe(
       '71% · A caminho'
     );
   });
@@ -229,10 +229,10 @@ describe('DcfChatToolTrackerComponent', () => {
       label: '88% · Arriving tomorrow',
     });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__progress-label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="progress-label"]')?.textContent)).toBe(
       '88% · Arriving tomorrow'
     );
-    expect(element(fixture).querySelector('.dcf-chat-tool-tracker')?.getAttribute('aria-label')).toBe(
+    expect(element(fixture).querySelector('[data-slot="root"]')?.getAttribute('aria-label')).toBe(
       '88% · Arriving tomorrow'
     );
   });
@@ -240,7 +240,7 @@ describe('DcfChatToolTrackerComponent', () => {
   it('renders the per-status description fallback', () => {
     const fixture = mount({ status: 'shipped' });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__description')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="description"]')?.textContent)).toBe(
       'The courier picked up your parcel and it is heading your way.'
     );
   });
@@ -251,7 +251,7 @@ describe('DcfChatToolTrackerComponent', () => {
     fixture.componentRef.setInput('description', 'The parcel reached the local distribution centre.');
     fixture.detectChanges();
     expect(fixture.componentInstance.description()).toBe('The parcel reached the local distribution centre.');
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__description')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="description"]')?.textContent)).toBe(
       'The parcel reached the local distribution centre.'
     );
   });
@@ -259,7 +259,7 @@ describe('DcfChatToolTrackerComponent', () => {
   it('renders the cancelled description for a cancelled delivery', () => {
     const fixture = mount({ status: 'cancelled' });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-tool-tracker__description')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="description"]')?.textContent)).toBe(
       'This delivery was cancelled.'
     );
   });
@@ -289,10 +289,11 @@ describe('DcfChatToolTrackerComponent', () => {
   it('renders every theme slot and every union key with its fallback', () => {
     const f = mount({ status: 'shipped' });
     const root = element(f).querySelector('section')!;
-    for (const status of Object.keys(chatToolTrackerTheme.statusClass) as AgentChatTrackerStatus[]) {
+    for (const status of ['ordered', 'shipped', 'delivered', 'cancelled'] as AgentChatTrackerStatus[]) {
       f.componentRef.setInput('status', status);
       f.detectChanges();
-      expect(root.className).toContain(chatToolTrackerTheme.statusClass[status]);
+      expect(root.getAttribute('data-status')).toBe(status);
+      expect(root.className).not.toContain(`${status}`);
     }
     for (const key of [
       'header',
@@ -311,16 +312,24 @@ describe('DcfChatToolTrackerComponent', () => {
       'description',
     ] as const)
       expect(root.outerHTML).toContain(chatToolTrackerTheme[key].split(' ')[0]);
+    const stateMarkers: Record<string, string> = {
+      complete: 'border-success-500',
+      active: 'border-primary-500',
+      pending: 'border-gray-300',
+      cancelled: 'border-error-500',
+    };
     const renderedStates = new Set<string>();
     for (const status of ['ordered', 'shipped', 'delivered', 'cancelled'] as const) {
       const stateFixture = mount({ status });
-      for (const node of Array.from(element(stateFixture).querySelectorAll('.dcf-chat-tool-tracker__node'))) {
-        for (const state of ['complete', 'active', 'pending', 'cancelled'] as const) {
-          if (node.className.includes(chatToolTrackerTheme.stepState[state].split(' ')[0])) renderedStates.add(state);
+      for (const node of Array.from(element(stateFixture).querySelectorAll('[data-slot="node"]'))) {
+        for (const [state, marker] of Object.entries(stateMarkers)) {
+          if (node.className.includes(marker)) renderedStates.add(state);
         }
       }
     }
     expect([...renderedStates].sort()).toEqual(['active', 'cancelled', 'complete', 'pending']);
+    expect(chatToolTrackerTheme.stepState.complete).toContain('text-success-700');
+    expect(chatToolTrackerTheme.progress).toContain('dark:focus-visible:outline-primary-300');
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
@@ -328,7 +337,7 @@ describe('DcfChatToolTrackerComponent', () => {
     style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
     document.head.append(style);
     const f = mount({ status: 'shipped' });
-    for (const node of Array.from(element(f).querySelectorAll('.dcf-chat-tool-tracker__node'))) {
+    for (const node of Array.from(element(f).querySelectorAll('[data-slot="node"]'))) {
       expect(getComputedStyle(node).borderTopColor).not.toBe('');
       expect(
         node.className.split(' ').filter((token) => /^border-(?:success|primary|gray|error)-[0-9]+$/.test(token))
@@ -350,7 +359,7 @@ describe('DcfChatToolTrackerComponent', () => {
   it('renders library components for every control and state', () => {
     const f = mount();
     expect(f.debugElement.query(By.directive(DcfIconComponent))).not.toBeNull();
-    expect(element(f).querySelector('.dcf-chat-tool-tracker__progress[role="progressbar"]')).not.toBeNull();
+    expect(element(f).querySelector('[data-slot="progress"][role="progressbar"]')).not.toBeNull();
   });
 
   it('renders the upstream progressbar attributes and resolves its compiled focus outline', () => {

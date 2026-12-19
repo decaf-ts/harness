@@ -1,33 +1,34 @@
 <section
-  [ngClass]="[elementClass(), night() ? theme.variant.night : theme.variant.day]"
+  [ngClass]="elementClass()"
+  data-slot="root"
   [attr.data-state]="resolvedState()"
   [attr.data-variant]="night() ? 'night' : 'day'"
   [attr.aria-busy]="isLoading() ? 'true' : null"
   [attr.aria-label]="('component.agent.chat_tool_weather.title' | translate) + (location() ? ' — ' + location() : '')"
 >
-  <header [ngClass]="theme.header">
+  <header [ngClass]="theme.header" data-slot="header">
     <ngx-decaf-icon [name]="night() ? 'moon' : 'sun'" [size]="28" ariaLabel="" />
-    <div [ngClass]="theme.heading">
-      <span [ngClass]="theme.location">{{ location() }}</span>
+    <div [ngClass]="theme.heading" data-slot="heading">
+      <span [ngClass]="theme.location" data-slot="location">{{ location() }}</span>
       @if (!isLoading() && !isError()) {
-        <span [ngClass]="theme.condition">{{ resolvedCondition() | translate }}</span>
+        <span [ngClass]="theme.condition" data-slot="condition">{{ resolvedCondition() | translate }}</span>
       }
     </div>
   </header>
 
   @if (isLoading()) {
-    <div [ngClass]="theme.loading" role="status" aria-busy="true">
+    <div [ngClass]="theme.loading" data-slot="loading" role="status" aria-live="polite" aria-busy="true">
       <ngx-decaf-spinner name="dots" size="small" [label]="'component.agent.chat_tool_weather.loading' | translate" />
     </div>
   } @else if (isError()) {
-    <p [ngClass]="theme.error" role="alert">{{ error() || ('component.agent.chat_tool_weather.error' | translate) }}</p>
+    <p [ngClass]="theme.error" data-slot="error" role="alert" aria-live="assertive">{{ error() || ('component.agent.chat_tool_weather.error' | translate) }}</p>
   } @else {
-    <dl [ngClass]="theme.temperatures">
-      <div [ngClass]="theme.temperature">
+    <dl [ngClass]="theme.temperatures" data-slot="temperatures">
+      <div [ngClass]="theme.temperature" data-slot="temperature">
         <dt>{{ 'component.agent.chat_tool_weather.high' | translate }}</dt>
         <dd>{{ high() }}{{ unit() }}</dd>
       </div>
-      <div [ngClass]="theme.temperature">
+      <div [ngClass]="theme.temperature" data-slot="temperature">
         <dt>{{ 'component.agent.chat_tool_weather.low' | translate }}</dt>
         <dd>{{ low() }}{{ unit() }}</dd>
       </div>

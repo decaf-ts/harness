@@ -133,14 +133,10 @@ describe('DcfChatSuggestedActionsComponent', () => {
   });
   it('renders every theme slot and every union key with its fallback', () => {
     const host = mount({ suggestions }).nativeElement as HTMLElement;
-    for (const classes of [
-      chatSuggestedActionsTheme.root,
-      chatSuggestedActionsTheme.title,
-      chatSuggestedActionsTheme.grid,
-      chatSuggestedActionsTheme.item,
-    ])
-      expect(host.querySelector(`.${classes.split(' ')[0]}`)).toBeTruthy();
-    for (const state of Object.values(chatSuggestedActionsTheme.state)) expect(state).toBeTruthy();
+    for (const [slot, classes] of Object.entries(chatSuggestedActionsTheme))
+      expect(host.querySelector(`[data-slot="${slot === 'item' ? 'item' : slot}"]`)?.className).toContain(
+        classes.split(' ')[0]
+      );
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     expect(resolvedUtilityValue('rounded-lg', 'border-radius')).toBe('.5rem');
@@ -162,6 +158,7 @@ describe('DcfChatSuggestedActionsComponent', () => {
     expect(host.querySelector('section')?.getAttribute('aria-label')).toBe('Suggested prompts');
     expect(host.querySelector('h3')?.textContent).toContain('Try a shipment question');
     expect(host.querySelector('ngx-decaf-button button')?.getAttribute('aria-label')).toBe(suggestions[0]);
+    expect(host.querySelector('[data-slot="item"]')?.getAttribute('aria-label')).toBe(suggestions[0]);
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     const button = (mount({ suggestions }).nativeElement as HTMLElement).querySelector(

@@ -1,10 +1,10 @@
 @if (visible()) {
-  <section [class]="elementClass()" [attr.aria-label]="accessibleLabel() | translate">
-    <h3 [class]="theme.title">{{ title() || (titleText() | translate) }}</h3>
-    <ul [class]="theme.grid">
+  <section [class]="elementClass()" data-slot="root" [attr.aria-label]="accessibleLabel() | translate">
+    <h3 [class]="theme.title" data-slot="title">{{ title() || (titleText() | translate) }}</h3>
+    <ul [class]="theme.grid" data-slot="grid">
       @for (suggestion of suggestions(); track suggestion) {
         <li>
-          <ngx-decaf-button [unstyled]="true" [className]="theme.item" [label]="suggestion" [aria-label]="suggestion" [disabled]="disabled()" (clickEvent)="choose(suggestion)" />
+          <ngx-decaf-button [unstyled]="true" [className]="theme.item" [harnessInnerAria]="{ 'data-slot': 'item' }" [label]="suggestion" [aria-label]="suggestion" [disabled]="disabled()" (clickEvent)="choose(suggestion)" />
         </li>
       }
     </ul>

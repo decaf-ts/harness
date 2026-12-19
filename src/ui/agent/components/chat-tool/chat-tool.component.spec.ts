@@ -32,7 +32,7 @@ function text(fixture: ComponentFixture<DcfChatToolComponent>, selector: string)
 }
 
 function trigger(fixture: ComponentFixture<DcfChatToolComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('.dcf-chat-tool__trigger') as HTMLButtonElement;
+  return element(fixture).querySelector('[data-slot="trigger"]') as HTMLButtonElement;
 }
 
 function iconNames(fixture: ComponentFixture<DcfChatToolComponent>): string[] {
@@ -89,15 +89,15 @@ describe('DcfChatToolComponent', () => {
   it('renders the title as the heading and the tool name beneath it', () => {
     const fixture = mount({ name: 'queryOrders', title: 'Order lookup' });
 
-    expect(text(fixture, '.dcf-chat-tool__name')).toBe('Order lookup');
-    expect(text(fixture, '.dcf-chat-tool__tool-name')).toBe('queryOrders');
+    expect(text(fixture, '[data-slot="name"]')).toBe('Order lookup');
+    expect(text(fixture, '[data-slot="tool-name"]')).toBe('queryOrders');
   });
 
   it('falls back to the name when no title is provided', () => {
     const fixture = mount({ name: 'queryOrders' });
 
-    expect(text(fixture, '.dcf-chat-tool__name')).toBe('queryOrders');
-    expect(element(fixture).querySelector('.dcf-chat-tool__tool-name')).toBeNull();
+    expect(text(fixture, '[data-slot="name"]')).toBe('queryOrders');
+    expect(element(fixture).querySelector('[data-slot="tool-name"]')).toBeNull();
   });
 
   it('renders every state label and tone', () => {
@@ -114,10 +114,10 @@ describe('DcfChatToolComponent', () => {
       fixture.componentRef.setInput('state', state);
       fixture.detectChanges();
 
-      const root = element(fixture).querySelector('.dcf-chat-tool') as HTMLElement;
+      const root = element(fixture).querySelector('[data-slot="root"]') as HTMLElement;
       expect(root.getAttribute('data-state')).toBe(state);
       expect(root.getAttribute('data-tone')).toBe(tone);
-      expect(text(fixture, '.dcf-chat-tool__status')).toContain(label);
+      expect(text(fixture, '[data-slot="status"]')).toContain(label);
     }
   });
 
@@ -129,19 +129,19 @@ describe('DcfChatToolComponent', () => {
     );
     const fixture = mount({ state: 'output-available' });
 
-    expect(text(fixture, '.dcf-chat-tool__status')).toContain('Concluído');
+    expect(text(fixture, '[data-slot="status"]')).toContain('Concluído');
   });
 
-  it('applies the busy class only while the input is streaming', () => {
+  it('marks the status busy only while the input is streaming', () => {
     const fixture = mount({ state: 'input-streaming' });
-    const streamingStatus = element(fixture).querySelector('.dcf-chat-tool__status') as HTMLElement;
-    expect(streamingStatus.classList).toContain('dcf-chat-tool__status--busy');
+    const streamingStatus = element(fixture).querySelector('[data-slot="status"]') as HTMLElement;
+    expect(streamingStatus.getAttribute('data-busy')).toBe('true');
     expect(iconNames(fixture)[1]).toBe('loader');
 
     fixture.componentRef.setInput('state', 'output-available');
     fixture.detectChanges();
 
-    expect(streamingStatus.classList).not.toContain('chat-tool__status--busy');
+    expect(streamingStatus.getAttribute('data-busy')).toBeNull();
     expect(iconNames(fixture)[1]).toBe('check');
   });
 
@@ -149,18 +149,18 @@ describe('DcfChatToolComponent', () => {
     const fixture = mount({ name: 'queryOrders' });
 
     expect(trigger(fixture)).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-tool__error')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="error"]')).toBeNull();
   });
 
   it('renders the error alert even while collapsed', () => {
     const fixture = mount({ state: 'output-error', error: 'backend timeout' });
 
-    const error = element(fixture).querySelector('.dcf-chat-tool__error') as HTMLElement;
+    const error = element(fixture).querySelector('[data-slot="error"]') as HTMLElement;
     expect(error).not.toBeNull();
     expect(error.getAttribute('role')).toBe('alert');
     expect(error.textContent?.trim()).toBe('backend timeout');
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
   });
 
   it('wires aria-expanded and aria-controls to the content panel', () => {
@@ -169,14 +169,14 @@ describe('DcfChatToolComponent', () => {
 
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
-    expect(text(fixture, '.dcf-chat-tool__trigger-label')).toBe('Show details');
+    expect(text(fixture, '[data-slot="trigger"]-label')).toBe('Show details');
 
     button.click();
     fixture.detectChanges();
 
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(text(fixture, '.dcf-chat-tool__trigger-label')).toBe('Hide details');
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')?.getAttribute('id')).toBe(
+    expect(text(fixture, '[data-slot="trigger"]-label')).toBe('Hide details');
+    expect(element(fixture).querySelector('[data-slot="content"]')?.getAttribute('id')).toBe(
       fixture.componentInstance.contentId()
     );
   });
@@ -200,7 +200,7 @@ describe('DcfChatToolComponent', () => {
 
     expect(element(fixture).querySelector('[data-pane="input"]')).not.toBeNull();
     expect(element(fixture).querySelector('[data-pane="output"]')).toBeNull();
-    expect(text(fixture, '.dcf-chat-tool__pane-title')).toBe('Input');
+    expect(text(fixture, '[data-slot="pane-title"]')).toBe('Input');
   });
 
   it('emits toggle exactly once per trigger click with the new value', () => {
@@ -212,12 +212,12 @@ describe('DcfChatToolComponent', () => {
     button.click();
     fixture.detectChanges();
     expect(toggles).toEqual([true]);
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).not.toBeNull();
 
     button.click();
     fixture.detectChanges();
     expect(toggles).toEqual([true, false]);
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
   });
 
   it('keeps the open input in sync with the expanded signal', () => {
@@ -225,11 +225,11 @@ describe('DcfChatToolComponent', () => {
 
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).not.toBeNull();
 
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-tool__content')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
@@ -265,7 +265,7 @@ describe('DcfChatToolComponent', () => {
       f.componentRef.setInput('state', state);
       f.detectChanges();
       expect(root.className).toContain(chatToolTheme.state[state]);
-      expect(root.querySelector('.dcf-chat-tool__status')?.getAttribute('data-tone')).toBe(
+      expect(root.querySelector('[data-slot="status"]')?.getAttribute('data-tone')).toBe(
         state === 'output-available'
           ? 'success'
           : state === 'output-error'
@@ -314,6 +314,9 @@ describe('DcfChatToolComponent', () => {
       ...chatToolTheme.state['output-error'].matchAll(/(?:^|\s)(border-(?:gray|primary|success|error|warning)-\d+)/g),
     ].map(([item]) => item.trim());
     expect(borderColors).toHaveLength(1);
+    expect(chatToolTheme.tone['output-available']).toContain('text-success-700');
+    expect(chatToolTheme.tone['output-denied']).toContain('text-warning-800');
+    expect(chatToolTheme.trigger).toContain('dark:focus-visible:outline-primary-300');
     style.remove();
   });
 
@@ -339,7 +342,7 @@ describe('DcfChatToolComponent', () => {
     expect(trigger(f).getAttribute('aria-expanded')).toBe('false');
     f.componentRef.setInput('title', 'Caller title');
     f.detectChanges();
-    expect(text(f, '.dcf-chat-tool__name')).toBe('Caller title');
+    expect(text(f, '[data-slot="name"]')).toBe('Caller title');
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {

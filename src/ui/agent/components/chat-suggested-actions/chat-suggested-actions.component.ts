@@ -21,6 +21,7 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatSuggestedActionsTheme } from './theme';
 import type { IChatSuggestedActionsTheme } from './theme';
 
@@ -29,13 +30,13 @@ import type { IChatSuggestedActionsTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-suggested-actions',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-suggested-actions.component.html',
   styleUrl: './chat-suggested-actions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatSuggestedActionsComponent implements IDecafComponent {
-  protected readonly theme: IChatSuggestedActionsTheme = chatSuggestedActionsTheme;
+  readonly theme: IChatSuggestedActionsTheme = chatSuggestedActionsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   readonly suggestions = input<string[]>([]);

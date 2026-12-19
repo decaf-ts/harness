@@ -3,18 +3,16 @@
   min-width: 0;
 }
 
-.dcf-chat-thinking-message--animated .dcf-chat-thinking-message__line {
-  animation: dcf-thinking-pulse 1.4s ease-in-out infinite;
+/* Irreducible keyframes: utilities cannot declare @keyframes; the attribute selector on
+   data-animated targets the line slots without a class hook. */
+@media (prefers-reduced-motion: no-preference) {
+  :host [data-animated='true'] [data-slot='line'] {
+    animation: dcf-thinking-pulse 1.4s ease-in-out infinite;
+  }
 }
 
 @keyframes dcf-thinking-pulse {
   50% {
     opacity: 0.45;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dcf-chat-thinking-message--animated .dcf-chat-thinking-message__line {
-    animation: none;
   }
 }
