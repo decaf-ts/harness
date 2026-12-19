@@ -78,7 +78,7 @@ export class DcfAgentSettingsDrawerComponent implements IDecafComponent {
   readonly dismiss = output<void>();
 
   /** Template ref to the close button host; focus moves to its inner button on open. */
-  readonly closeButton = viewChild<ElementRef<HTMLElement>>('closeButton');
+  readonly closeButton = viewChild('closeButton', { read: ElementRef });
 
   readonly renderables = computed<(string | Model)[]>(() => this.models().map((model) => this.toRenderable(model)));
   readonly hasModels = computed(() => this.renderables().length > 0);

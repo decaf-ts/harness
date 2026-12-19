@@ -362,6 +362,18 @@ describe("batch B11 rename and standards", () => {
     }
   });
 
+  it("reads the settings drawer close button host as an ElementRef so the focus effect resolves the inner button", () => {
+    const drawer = read(
+      "src/ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.ts"
+    );
+    const template = read(
+      "src/ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.html"
+    );
+    expect(drawer).toContain("readonly closeButton = viewChild('closeButton', { read: ElementRef })");
+    expect(drawer).not.toMatch(/viewChild<ElementRef<HTMLElement>>\(\s*['"]closeButton['"]\s*\)/);
+    expect(template).toMatch(/<ngx-decaf-button[\s\S]*?#closeButton[\s\S]*?<\/ngx-decaf-button>/);
+  });
+
   it("keeps the agent shell selectors referenced by styles and tests on the renamed names", () => {
     const variables = read("src/ui/harness/styles/variables.css");
     expect(variables).toContain("ngx-decaf-agent-sidebar {");
