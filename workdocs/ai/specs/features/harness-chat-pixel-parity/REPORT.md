@@ -259,3 +259,37 @@ Reviewer verdict `460dd16`: CHANGES REQUESTED, findings F1-F8. Fixed in commits 
 ?? workdocs/ai/specs/features/harness-chat-pixel-parity/plan.md
 ```
 
+## Fix round 2
+
+Re-review round 1 findings F9 (service signature broke trailing contextual args) and F10 (composer label SCSS changed default consumers' gap). Code fixed in `61ce822`; docs in the closing commit.
+
+### F9 - `SessionsApiService.sendMessage` keeps contextual args trailing
+- Signature is back to `sendMessage(sessionId, input, ...args)` where `input: string | { content: string; attachments?: readonly unknown[] }`; the controller passes `{ content, attachments }` as the second argument and `this.context` stays trailing. Gen-ui callers (`GenuiActionService.ts`, `GenuiFenceFeedbackService.ts`) keep calling `sendMessage(sessionId, message, ...args)` unchanged.
+- Node probe over built `lib/esm` (`SessionsApiService.prototype` with recording fakes), both shapes:
+  `genui-shape(3 args ctx) {"logCtxPositional":[[{"requestId":"req-1","organizationId":"org-1"}]],"getSessionArgs":[["s1",{"requestId":"req-1","organizationId":"org-1"}]],"runTurnCtx":{"requestId":"req-1","organizationId":"org-1"}}`
+  `controller-shape(options, ctx) {"logCtxPositional":[[{"requestId":"req-1","organizationId":"org-1"}]],"getSessionArgs":[["s1",{"requestId":"req-1","organizationId":"org-1"}]],"runTurnCtx":{"requestId":"req-1","organizationId":"org-1"}}`
+  `runTurn` args carried the ctx as 4th argument in both.
+- Live worktree API (`127.0.0.1:3680`): text-only `POST /sessions/:id/messages` -> `201`; attachment-only `{"content":"","attachments":[...]}` -> `201`; empty content without attachments -> `400` `[ValidationError][400] A message must carry non-empty content or at least one attachment`.
+- DECISION FLAGGED FOR REVIEW: message options object (`string | { content, attachments? }`) vs a new `sendMessageWithAttachments` method or editing gen-ui callers — keeps the positional contract and every caller unchanged while attachments remain server-validated; no plugin caller needed changes.
+
+### F10 - composer label positioning is opt-in
+- Removed the global `ngx-decaf-label { position: absolute }` SCSS rule; added `labelOutOfFlow = input(false)` on `DcfChatComposerComponent` and rendered `[class.absolute]="labelOutOfFlow()"`, so default output has no extra class and keeps the pre-change flow gap. The workspace composer passes `[labelOutOfFlow]="true"`. README column added.
+- Probe (live worktree app, dark 1920): workspace composer `{"cardH":130,"labelClass":"absolute","labelPos":"absolute","labelH":0,"textareaFont":"16px"}`; toggling the same label host to static in the DOM -> `{"cardH":136,"labelPos":"static"}` (delta 6 px = workspace row gap, showing only the opt-in removes it).
+- Default composer height rendered in the live app by cloning the rendered composer with the default `chatComposerTheme` class strings (compiled CSS present): `{"h":193,"w":768,"gap":"16px","padding":"16px","labelPos":"static","children":[{"tag":"NGX-DECAF-LABEL","h":0},{"tag":"NGX-DECAF-TEXTAREA","h":87},{"tag":"DIV","h":40}]}`; base pre-change layout restored (zero-height label in flow + 16 px gaps).
+- C38 `theme-defaults-unchanged.mjs 7abdab3...` exit 0 (composer 9, preview 13, input 9, selector 23); composer template class binding emits no class when the input is false.
+
+### Live verification environment (round 2)
+- Worktree API on `127.0.0.1:3680` (isolated `HARNESS__HOME`/`PERSISTENCE__ROOT` under job tmp) and Angular dev server on `127.0.0.1:4410`; browser injected `window.HARNESS_API_BASE_URL=http://127.0.0.1:3680`. Main checkout 3480/4210/3080 untouched; worktree servers stopped after probes (ports free).
+
+### Gates after fixes (round 2)
+| Gate | Command | Result | Time |
+| --- | --- | --- | --- |
+| Server typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 | 3 s |
+| Frontend typecheck | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059` | 0 | 3 s |
+| Lint (scoped) | `npx eslint src/ui/agent src/ui/harness/workspaces src/shared --no-warn-ignored` | 18 pre-existing errors, 0 new | 2 s |
+| Plugin typecheck | `npx tsc -p plugins/providers/tsconfig.json --noEmit` | exit 0 | - |
+| C38 | `theme-defaults-unchanged.mjs 7abdab3...` | exit 0 | - |
+| C39 | raw-colour grep + DESIGN rows | pass | - |
+| C41 | icons/angular.json + ref-terms grep | pass | - |
+| C43 | no non-icon images | pass | - |
+
