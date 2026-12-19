@@ -102,9 +102,16 @@
       "approval": {
         "label": "Modo de aprovação",
         "mode": {
-          "ask": "Perguntar antes de agir",
-          "edits": "Aprovar por mim",
-          "full": "Acesso total"
+          "agent": "Usar permissões do agente",
+          "edits": "Aceitar edições",
+          "auto": "Aprovação automática",
+          "full": "Ignorar permissões"
+        },
+        "description": {
+          "agent": "Segue as permissões configuradas do próprio agente",
+          "edits": "Aplica edições de arquivo sem perguntar",
+          "auto": "Aprova ações rotineiras e pergunta sobre as arriscadas",
+          "full": "Nunca pergunta antes de agir"
         }
       },
       "inspector": {

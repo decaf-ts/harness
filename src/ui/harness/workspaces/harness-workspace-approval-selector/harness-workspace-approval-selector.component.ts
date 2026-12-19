@@ -3,6 +3,8 @@
  * @description Approval-mode selector of the workspace composer.
  * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state. The backend
  * has no approval-mode field yet, so the choice stays in page state and is reported as a gap.
+ * Four modes in display order (`agent`, `edits`, `auto`, `full`) with icon, title, description
+ * and a check on the active row; Bypass permissions (`full`) renders in the warning red.
  * @class HarnessWorkspaceApprovalSelectorComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  */
@@ -10,16 +12,17 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
+  input,
   signal,
 } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfDropdownComponent,
-  DcfDropdownItemComponent,
-  DcfIconComponent,
   Dynamic,
+  mergeTheme,
 } from "@decaf-ts/for-angular";
 import {
   WORKSPACE_APPROVAL_MODES,
@@ -40,16 +43,19 @@ import {
     TranslatePipe,
     DcfButtonComponent,
     DcfDropdownComponent,
-    DcfDropdownItemComponent,
-    DcfIconComponent,
   ],
   templateUrl: "./harness-workspace-approval-selector.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceApprovalSelectorComponent {
-  /** Tailwind class slots of the component. */
-  readonly theme: IHarnessWorkspaceApprovalSelectorTheme =
-    harnessWorkspaceApprovalSelectorTheme;
+  /** Optional theme override merged with the component default theme. */
+  readonly theme = input<Partial<IHarnessWorkspaceApprovalSelectorTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessWorkspaceApprovalSelectorTheme>(() =>
+    mergeTheme<IHarnessWorkspaceApprovalSelectorTheme>(
+      harnessWorkspaceApprovalSelectorTheme,
+      this.theme()
+    )
+  );
 
   private readonly page = inject(WorkspaceService);
 
@@ -73,5 +79,27 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   protected handleSelect(mode: WorkspaceApprovalMode): void {
     this.page.selectApprovalMode(mode);
     this.open.set(false);
+  }
+
+  /** Whether the mode is the unrestricted Bypass permissions row. */
+  protected isDanger(mode: WorkspaceApprovalMode): boolean {
+    return mode === "full";
+  }
+
+  /** Trigger glyph class: shield-alert for Bypass, shield-check otherwise. */
+  protected triggerGlyphClass(): string {
+    const theme = this.resolvedTheme();
+    return this.isDanger(this.current())
+      ? theme.triggerGlyphDanger + " [mask-image:url(/assets/harness/icons/shield-alert.svg)]"
+      : theme.triggerGlyph + " [mask-image:url(/assets/harness/icons/shield-check.svg)]";
+  }
+
+  /** Mask glyph class of a mode row icon. */
+  protected modeGlyphClass(mode: WorkspaceApprovalMode): string {
+    const theme = this.resolvedTheme();
+    if (mode === "agent") return theme.glyphHand;
+    if (mode === "edits") return theme.glyphPencilLine;
+    if (mode === "auto") return theme.glyphShieldCheck;
+    return theme.glyphShieldAlert;
   }
 }
