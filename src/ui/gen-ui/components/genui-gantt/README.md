@@ -9,10 +9,10 @@ The `gantt` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/g
 It draws a validated `GenuiGantt` node as clock (`HH:mm`), date (`YYYY-MM-DD`) or
 datetime (`YYYY-MM-DD HH:mm`) bars, with progress overlays, milestones, collapsible
 groups (each optionally carrying its own axis and now marker) and an optional root
-"now" marker. The component takes its class hooks from `genuiGanttTheme`
+"now" marker. The component takes its Tailwind class slots from `genuiGanttTheme`
 (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet compiles the entry's
-`_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps the host geometry, the cell/bar
+container-query rules and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -30,7 +30,7 @@ media service's dark palette; its stylesheet compiles the entry's
 | `hoveredTask`                                                                                                                                                                                                                                                                                                                                                                    | `null`                        | Public signal; key of the hovered task.                                           |
 | `gantt`, `rows`, `rootAxis`, `rootNow`, `sharedAxis`, `view`                                                                                                                                                                                                                                                                                                                     | Computed                      | Node shape, rows, resolved axes, now position and the full template view model.   |
 | `t(key, params?)`                                                                                                                                                                                                                                                                                                                                                                | -                             | Localizes a gen-ui chrome key.                                                    |
-| `formatAxisRange`, `startPct`, `endPct`, `lengthPct`, `timeText`, `durationText`, `fullDurationText`, `barTag`, `nearEnd`, `canFitProgressInside`, `eventColor`, `ink`, `ariaLabel`, `taskKey`, `isOpen`, `isHovered`, `activate`, `hover`, `clearHover`, `toggleGroup`, `onScroll`, `isToday`, `dayColumnStyle`, `tickStyle`, `nowStyle`, `taskStyle`, `summaryStyle`, `rowKey` | -                             | Axis, geometry, accessible-name, style-map and interaction helpers.               |
+| `formatAxisRange`, `startPct`, `endPct`, `lengthPct`, `timeText`, `durationText`, `fullDurationText`, `barTag`, `nearEnd`, `canFitProgressInside`, `eventColor`, `ink`, `ariaLabel`, `taskKey`, `isOpen`, `isHovered`, `activate`, `hover`, `clearHover`, `toggleGroup`, `onScroll`, `isToday`, `dayColumnStyle`, `tickStyle`, `nowStyle`, `boardStyle`, `eventColorStyle`, `toneOf`, `fillClass`, `partialProgress`, `longTag`, `barClass`, `barBodyClass`, `groupClass`, `taskStyle`, `summaryStyle`, `rowKey` | -                             | Axis, geometry, accessible-name, style-map and interaction helpers.               |
 | `className`                                                                                                                                                                                                                                                                                                                                                                      | `''`                          | Caller classes appended to the root slot.                                         |
 | `uid`                                                                                                                                                                                                                                                                                                                                                                            | `dcf-genui-gantt-<generated>` | `IDecafComponent` instance id.                                                    |
 | `locale`                                                                                                                                                                                                                                                                                                                                                                         | `''`                          | Shared `IDecafComponent` locale model.                                            |
@@ -55,11 +55,13 @@ media service's dark palette; its stylesheet compiles the entry's
 
 ## Milestones, progress and tooltip
 
-- A `milestone` task renders the diamond control instead of a bar; its label side
-  flips to `start` when the marker is near the right edge (`nearEnd`).
+- A `milestone` task renders the diamond `ngx-decaf-button` control instead of a bar; its
+  label side flips to `start` when the marker is near the right edge (`nearEnd`).
 - `progress` renders `data-partial-progress` plus a `barProgress` overlay below
   100 and a `✓` tag at 100. `canFitProgressInside` moves the label inside only
-  when the filled segment is wide enough.
+  when the filled segment is wide enough. Partial bars paint a tinted body with primary
+  ink and a ring in the tone colour; the container-query rules choose between the inside
+  and outside label.
 - Hover or an actionless click opens the `role="tooltip"` popover with the task
   label, group, range, full duration, progress and hint. A task with an `action`
   fires `state.fire(action, { type: 'gantt', label, start, end, group? })` and
@@ -70,31 +72,46 @@ media service's dark palette; its stylesheet compiles the entry's
 - Rows are sliced to `GENUI_LIMITS.maxScheduleRows` and group items to
   `GENUI_LIMITS.maxScheduleItemsPerGroup`; an oversized payload is clamped.
 - Model-supplied `color` values pass `safeScheduleColor`; an invalid value
-  produces no `--event-color` and the default tone paints the bar.
+  produces no `--event-color` and the default accent tone paints the bar.
+- Tone fills, inks and partial tints are full state strings in `theme.ts`
+  (`barBodyTones`, `fills`): light fills use the 700/500 tone steps with white ink and
+  dark fills use the 400/500 steps with `dark:text-gray-950`, all passed through
+  `contrast_checker.py` (>= 4.5:1 in both palettes).
 - `ink()` computes WCAG relative luminance over a literal hex fill and returns
   `var(--dcf-color-contrast-black)` above the `0.179` threshold or
-  `var(--dcf-color-contrast-white)` below it; non-hex fills keep the stylesheet's
-  `--bar-ink` default. Never reintroduce a hex ink here (palette rule).
+  `var(--dcf-color-contrast-white)` below it for the model-colour override (`--bar-ink`).
+  Never reintroduce a hex ink here (palette rule).
 
-## Class and data hook contract (do not regress)
+## Theme and data hook contract (do not regress)
 
-| Slot (`theme.ts`)                             | Hook                                                                 | Element                                                                       |
-| --------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `root`                                        | `genui-gantt`                                                        | Figure root, joined with `className`.                                         |
-| `header` / `title` / `summary` / `summaryNow` | `genui-gantt__header` / `__title` / `__summary` / `__summary-now`    | Figcaption, title, task-count summary and now chip.                           |
-| `empty`                                       | `genui-gantt__empty`                                                 | Empty-state paragraph.                                                        |
-| `shell` / `viewport` / `board`                | `genui-gantt__shell` / `__viewport` / `__board`                      | Scroll shell, region and sized board.                                         |
-| `ruler` / `tick` / `dayLabel`                 | `genui-gantt__ruler` / `__tick` / `__day-label`                      | Root and per-group rulers; the weekend modifier stays `__day-label--weekend`. |
-| `group` / `groupToggle` / `groupCount`        | `genui-gantt__group` / `__group-toggle` / `__group-count`            | Group container, collapse button and count badge.                             |
-| `taskRow` / `taskTime` / `track`              | `genui-gantt__task-row` / `__task-time` / `__track`                  | Task row, time label and track (`data-genui-schedule-track`).                 |
-| `weekend` / `guide` / `nowLine` / `nowDot`    | `genui-gantt__weekend-band` / `__guide` / `__now-line` / `__now-dot` | Bands, tick guides and now markers.                                           |
-| `bar` / `barBody` / `barProgress`             | `genui-gantt__bar` / `__bar-body` / `__bar-progress`                 | Bar control (`data-genui-schedule-event`), painted body and progress fill.    |
-| `milestone` / `diamond` / `summaryBracket`    | `genui-gantt__milestone` / `__diamond` / `__summary-bracket`         | Milestone control, diamond marker and collapsed bracket.                      |
-| `tooltip`                                     | `genui-gantt__tooltip`                                               | Detail popover.                                                               |
+`theme.ts` holds Tailwind class slots (palette utilities with `dark:` pairs); state and
+tone variants are full replacement strings (`barBodyTones`, `fills`, `barBodyCustom`,
+`chevronCollapsed`, `dayLabelWeekend`). The component stylesheet keeps the host geometry,
+the cell/bar container-query rules (with the hook comment) and the dark palette mixin.
+Stable data hooks: `data-genui-gantt` on the figure; `data-genui-schedule-track` and
+`data-genui-schedule-event` (reused from the schedule family) on tracks and task controls;
+`data-genui-gantt-task` (plus `data-child`), `data-genui-gantt-bar`,
+`data-genui-gantt-milestone`, `data-genui-gantt-group-toggle`, `data-custom-axis`, and the
+`data-slot` hooks `gantt-tick`, `gantt-day-label` (with `data-weekend`), `gantt-board`,
+`gantt-bar-body`, `gantt-bar-progress`, `gantt-swatch`, `gantt-diamond`, `gantt-weekend`,
+`gantt-guide`, `gantt-now-line`, `gantt-now-dot`, `gantt-summary-bracket`,
+`gantt-group-count`, `gantt-empty` and `summary-now`.
 
-The figure carries `data-genui-gantt`; task controls carry
-`data-genui-schedule-event` and the `--start`/`--length`/`--progress`/
-`--event-color`/`--bar-ink` custom properties.
+| Slot group (`theme.ts`)                  | Element                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `root` / `header` / `title` / `summary*` | Figure root (`dcf-genui-gantt` hook), header, title, summary and now chip.     |
+| `empty`                                  | Empty-state paragraph.                                                        |
+| `shell` / `viewport` / `board`           | Scroll shell (scrolled shadow group), region and runtime-sized board.          |
+| `axisRow` / `axisHeading` / `ruler*`     | Shared axis header, sticky heading, ruler and tick/day labels per state.       |
+| `group*` / `chevron*` / `summaryBracket` | Group container (flush rule on the first group), headings and summary bracket. |
+| `taskRow` / `taskCell*` / `swatch*`      | Task row grid, sticky cell (container hook) and tone swatch.                   |
+| `track*` / `weekend` / `guide` / `now*`  | Track, weekend band, tick guides and now markers.                              |
+| `bar*` / `fills` / `barBody*`            | Bar control (`data-genui-schedule-event`), body, progress fill and labels.     |
+| `milestone*` / `diamond`                 | Milestone control and diamond.                                                 |
+| `tooltip*`                               | Detail popover (`role="tooltip"`) and its pieces.                              |
+
+Task controls carry the `--start`/`--length`/`--progress`/`--event-color`/`--bar-ink`
+custom properties bound with `[ngStyle]`.
 
 ## i18n keys
 
@@ -104,13 +121,13 @@ Every visible string resolves through the existing `block.gantt.*` keys
 
 ## Gotchas
 
-- **Never rename the published class hooks or the data attributes.** The
-  component spec, the palette spec and consumers select on `genui-gantt*` /
-  `data-genui-gantt` / `data-genui-schedule-*` verbatim, including the
-  `data-genui-schedule-track`/`-event` hooks the gantt reuses.
-- **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves
-  colors through `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`
-  and compiles `_genui-palette.scss`; a literal hex is a palette violation.
+- **Never rename the stable slots and data hooks.** The component spec, the palette spec
+  and consumers select on the theme slots and the `data-genui-gantt*` /
+  `data-genui-schedule-*` / `data-slot` hooks above.
+- **Colours live in the palette utilities of `theme.ts`.** Every slot is a Tailwind class
+  string with its `dark:` pair; a literal hex/rgb/oklch in a slot is a palette violation.
+  The stylesheet keeps host geometry, the cell/bar container-query rules and
+  `_genui-palette.scss`.
 - **Date-axis ends are inclusive.** `endPct` adds one day for the date scale, so
   a task ending on the same day as it starts still has one column of width.
 - **No `ChangeDetectionStrategy` is added** (program policy).

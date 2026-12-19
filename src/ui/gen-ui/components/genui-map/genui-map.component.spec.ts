@@ -6,6 +6,7 @@ import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { NgxMediaService } from '@decaf-ts/for-angular';
+import { TranslateModule } from '@ngx-translate/core';
 import { GenuiAssetLoaderService } from '../../genui-asset-loader.service';
 import { GENUI_LIMITS } from '../../limits';
 import { GenuiBlockState } from '../../render-context';
@@ -107,7 +108,7 @@ function mount(
   TestBed.resetTestingModule();
   const load = setup.load ?? (async () => FAKE_LIB);
   TestBed.configureTestingModule({
-    imports: [GenuiMapComponent],
+    imports: [GenuiMapComponent, TranslateModule.forRoot()],
     providers: [mediaProvider(), { provide: GenuiAssetLoaderService, useValue: { load } }],
   });
   const fixture = TestBed.createComponent(GenuiMapComponent);
@@ -146,6 +147,22 @@ function stylesheetText(): string {
   );
 }
 
+function themeText(): string {
+  return readFileSync(
+    join(process.cwd(), 'src/gen-ui/components/genui-map/theme.ts'),
+    'utf8'
+  );
+}
+
+function hasSlot(element: Element | null, slot: string): boolean {
+  const tokens = slot.split(' ').filter(Boolean);
+  return element !== null && tokens.every((token) => element.classList.contains(token));
+}
+
+const MARKERS = '[data-testid="genui-map-marker"]';
+const NOTE = '[data-testid="genui-map-note"]';
+const EMPTY_EL = '[data-testid="genui-map-empty"]';
+
 function click(element: Element): void {
   element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 }
@@ -163,20 +180,20 @@ describe('GenuiMapComponent', () => {
   it('renders the title, the accessible canvas and list, and the offline note', () => {
     const fixture = mount();
 
-    expect(root(fixture).querySelector(`figcaption.${genuiMapTheme.title}`)?.textContent?.trim()).toBe(
+    expect(root(fixture).querySelector('figcaption')?.textContent?.trim()).toBe(
       'Lisbon field route'
     );
-    const canvas = root(fixture).querySelector(`svg.${genuiMapTheme.canvas}`);
+    const canvas = root(fixture).querySelector('svg');
     expect(canvas).not.toBeNull();
     expect(canvas?.getAttribute('viewBox')).toBe('0 0 100 60');
     expect(canvas?.getAttribute('role')).toBe('img');
     expect(canvas?.getAttribute('aria-label')).toBe('Interactive map');
-    expect(root(fixture).querySelectorAll(`.${genuiMapTheme.marker}`)).toHaveLength(3);
-    expect(root(fixture).querySelectorAll(`.${genuiMapTheme.route}`)).toHaveLength(1);
+    expect(root(fixture).querySelectorAll(MARKERS)).toHaveLength(3);
+    expect(root(fixture).querySelectorAll('polyline')).toHaveLength(1);
     expect(
-      root(fixture).querySelector(`ul.${genuiMapTheme.list}`)?.getAttribute('aria-label')
+      root(fixture).querySelector('ul')?.getAttribute('aria-label')
     ).toBe('Select a location');
-    expect(root(fixture).querySelector(`.${genuiMapTheme.note}`)?.textContent).toContain(
+    expect(root(fixture).querySelector(NOTE)?.textContent).toContain(
       'Offline coordinate map'
     );
     for (const label of ['Lisbon', 'Porto', 'Braga']) {
@@ -194,7 +211,7 @@ describe('GenuiMapComponent', () => {
       ],
     } as unknown as GenuiNode);
 
-    const circles = Array.from(root(fixture).querySelectorAll(`.${genuiMapTheme.marker} circle`));
+    const circles = Array.from(root(fixture).querySelectorAll(`${MARKERS} circle`));
     expect(circles).toHaveLength(2);
     const coordinates = circles.map((circle) => [
       Number(circle.getAttribute('cx')),
@@ -229,7 +246,7 @@ describe('GenuiMapComponent', () => {
     for (const route of component.routes()) {
       expect(route.points.split(' ')).toHaveLength(GENUI_LIMITS.maxMapRoutePoints);
     }
-    expect(root(fixture).querySelectorAll(`.${genuiMapTheme.marker}`)).toHaveLength(
+    expect(root(fixture).querySelectorAll(MARKERS)).toHaveLength(
       GENUI_LIMITS.maxMapLocations
     );
     fixture.destroy();
@@ -238,26 +255,26 @@ describe('GenuiMapComponent', () => {
   it('selects from the block state and writes the click selection back', () => {
     const blockState = state('porto');
     const fixture = mount(MAP, blockState);
-    const porto = Array.from(root(fixture).querySelectorAll(`.${genuiMapTheme.marker}`)).find((marker) =>
+    const porto = Array.from(root(fixture).querySelectorAll(MARKERS)).find((marker) =>
       marker.textContent?.includes('Porto')
     );
-    expect(porto?.classList.contains(genuiMapTheme.markerSelected)).toBe(true);
+    expect(hasSlot(porto ?? null, genuiMapTheme.markerSelected)).toBe(true);
 
-    const lisbon = Array.from(root(fixture).querySelectorAll(`.${genuiMapTheme.marker}`)).find((marker) =>
+    const lisbon = Array.from(root(fixture).querySelectorAll(MARKERS)).find((marker) =>
       marker.textContent?.includes('Lisbon')
     );
     click(lisbon as Element);
     fixture.detectChanges();
     expect(blockState.fields()['route']).toBe('lisbon');
-    expect(lisbon?.classList.contains(genuiMapTheme.markerSelected)).toBe(true);
-    expect(porto?.classList.contains(genuiMapTheme.markerSelected)).toBe(false);
+    expect(hasSlot(lisbon ?? null, genuiMapTheme.markerSelected)).toBe(true);
+    expect(hasSlot(porto ?? null, genuiMapTheme.markerSelected)).toBe(false);
 
-    const items = Array.from(root(fixture).querySelectorAll(`.${genuiMapTheme.list} button`));
+    const items = Array.from(root(fixture).querySelectorAll('ul button'));
     expect(items[2].getAttribute('aria-pressed')).toBe('false');
     click(items[2] as Element);
     fixture.detectChanges();
     expect(blockState.fields()['route']).toBe('braga');
-    expect(items[2].classList.contains(genuiMapTheme.itemSelected)).toBe(true);
+    expect(hasSlot(items[2] as Element, genuiMapTheme.itemSelected)).toBe(true);
     expect(items[2].getAttribute('aria-pressed')).toBe('true');
     expect(items[1].getAttribute('aria-pressed')).toBe('false');
     fixture.destroy();
@@ -266,11 +283,11 @@ describe('GenuiMapComponent', () => {
   it('renders the localized empty state when there are no locations', () => {
     const fixture = mount(EMPTY);
 
-    expect(root(fixture).querySelector(`.${genuiMapTheme.empty}`)?.textContent).toContain(
+    expect(root(fixture).querySelector(EMPTY_EL)?.textContent).toContain(
       'No valid locations.'
     );
-    expect(root(fixture).querySelector(`svg.${genuiMapTheme.canvas}`)).toBeNull();
-    expect(root(fixture).querySelector(`.${genuiMapTheme.note}`)).toBeNull();
+    expect(root(fixture).querySelector('svg')).toBeNull();
+    expect(root(fixture).querySelector(NOTE)).toBeNull();
     fixture.destroy();
   });
 
@@ -279,10 +296,10 @@ describe('GenuiMapComponent', () => {
     const fixture = mount(MAP, state(), { load });
 
     expect(load).not.toHaveBeenCalled();
-    expect(root(fixture).querySelector(`svg.${genuiMapTheme.canvas}`)).not.toBeNull();
-    expect(root(fixture).querySelector(`div.${genuiMapTheme.map}`)).toBeNull();
-    expect(root(fixture).querySelectorAll(`.${genuiMapTheme.pin}`)).toHaveLength(0);
-    expect(root(fixture).querySelector(`.${genuiMapTheme.note}`)?.textContent).toContain(
+    expect(root(fixture).querySelector('svg')).not.toBeNull();
+    expect(root(fixture).querySelector('div[role="group"]')).toBeNull();
+    expect(root(fixture).querySelectorAll('[data-genui-map-pin]')).toHaveLength(0);
+    expect(root(fixture).querySelector(NOTE)?.textContent).toContain(
       'Offline coordinate map'
     );
     fixture.destroy();
@@ -301,11 +318,11 @@ describe('GenuiMapComponent', () => {
     expect(load).toHaveBeenCalledWith('maplibre', ENGINE_URL);
     expect(FakeMap.last?.options.style).toBe(STYLE_URL);
     expect(FakeMap.last?.fitBounds).toHaveBeenCalled();
-    expect(root(fixture).querySelector(`div.${genuiMapTheme.map}`)).not.toBeNull();
-    expect(root(fixture).querySelector(`svg.${genuiMapTheme.canvas}`)).toBeNull();
-    expect(root(fixture).querySelector(`.${genuiMapTheme.note}`)).toBeNull();
+    expect(root(fixture).querySelector('div[role="group"]')).not.toBeNull();
+    expect(root(fixture).querySelector('svg')).toBeNull();
+    expect(root(fixture).querySelector(NOTE)).toBeNull();
 
-    const pins = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>(`.${genuiMapTheme.pin}`));
+    const pins = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('[data-genui-map-pin]'));
     expect(pins).toHaveLength(3);
     expect(pins.map((pin) => pin.title)).toEqual(['Lisbon', 'Porto', 'Braga']);
     expect(pins.map((pin) => pin.getAttribute('aria-label'))).toEqual(['Lisbon', 'Porto', 'Braga']);
@@ -313,16 +330,16 @@ describe('GenuiMapComponent', () => {
     click(pins[1]);
     fixture.detectChanges();
     expect(blockState.fields()['route']).toBe('porto');
-    expect(pins[1].classList.contains(genuiMapTheme.pinSelected)).toBe(true);
+    expect(hasSlot(pins[1], genuiMapTheme.pinSelected)).toBe(true);
     expect(pins[1].getAttribute('aria-pressed')).toBe('true');
     expect(FakeMap.last?.flyTo).toHaveBeenLastCalledWith({ center: [-8.6109, 41.1579], zoom: 8 });
 
-    const items = Array.from(root(fixture).querySelectorAll(`.${genuiMapTheme.list} button`));
+    const items = Array.from(root(fixture).querySelectorAll('ul button'));
     click(items[2]);
     fixture.detectChanges();
     expect(blockState.fields()['route']).toBe('braga');
-    expect(pins[2].classList.contains(genuiMapTheme.pinSelected)).toBe(true);
-    expect(pins[1].classList.contains(genuiMapTheme.pinSelected)).toBe(false);
+    expect(hasSlot(pins[2], genuiMapTheme.pinSelected)).toBe(true);
+    expect(hasSlot(pins[1], genuiMapTheme.pinSelected)).toBe(false);
     expect(FakeMap.last?.flyTo).toHaveBeenLastCalledWith({ center: [-8.4265, 41.5454], zoom: 8 });
 
     for (const slot of ['map', 'pin', 'pinSelected'] as const) {
@@ -351,9 +368,9 @@ describe('GenuiMapComponent', () => {
 
     expect(fixture.componentInstance.failed()).toBe(true);
     expect(fixture.componentInstance.mapReady()).toBe(false);
-    expect(root(fixture).querySelector(`div.${genuiMapTheme.map}`)).toBeNull();
-    expect(root(fixture).querySelector(`svg.${genuiMapTheme.canvas}`)).not.toBeNull();
-    expect(root(fixture).querySelector(`.${genuiMapTheme.note}`)?.textContent).toContain(
+    expect(root(fixture).querySelector('div[role="group"]')).toBeNull();
+    expect(root(fixture).querySelector('svg')).not.toBeNull();
+    expect(root(fixture).querySelector(NOTE)?.textContent).toContain(
       'Offline coordinate map'
     );
     fixture.destroy();
@@ -369,12 +386,14 @@ describe('GenuiMapComponent', () => {
       'route',
       'marker',
       'list',
+      'item',
+      'itemDesc',
       'note',
     ] as const) {
       expectSlotRendered(fixture, genuiMapTheme[slot], slot);
     }
 
-    click(root(fixture).querySelector(`.${genuiMapTheme.list} button`) as Element);
+    click(root(fixture).querySelector('ul button') as Element);
     fixture.detectChanges();
     for (const slot of ['markerSelected', 'itemSelected'] as const) {
       expectSlotRendered(fixture, genuiMapTheme[slot], slot);
@@ -386,22 +405,21 @@ describe('GenuiMapComponent', () => {
     empty.destroy();
   });
 
-  it('reads the moved stylesheet proving the palette mixin and the token chain', () => {
+  it('keeps the stylesheet palette-only and compiles the visuals from the theme map', () => {
     const scss = stylesheetText();
+    const theme = themeText();
 
     expect(scss).toMatch(/^\s*@use\s+['"]\.\.\/genui-palette['"];/);
     expect(scss).toContain('genui-palette.dark-palette');
-    for (const token of [
-      '--dcf-color-gray-1',
-      '--dcf-color-secondary',
-      '--dcf-color-warning',
-      '--dcf-color-gray-6',
-    ]) {
-      expect(scss, token).toContain(token);
+    expect(scss).not.toMatch(/\.(?:dcf-)?genui-/);
+    for (const token of ['secondary-light-500', 'warning-500', 'gray-200', 'text-gray-600']) {
+      expect(theme, token).toContain(token);
     }
-    const hexes = (scss.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((hex) => hex.toLowerCase());
+    const sources = `${scss}\n${theme}`;
+    const hexes = (sources.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((hex) => hex.toLowerCase());
     expect(hexes.filter((hex) => !['#fff', '#ffffff', '#000', '#000000'].includes(hex))).toEqual([]);
     expect(scss).not.toMatch(/(?:rgba?|hsla?)\(/);
+    expect(theme).not.toMatch(/(?:rgba?|hsla?)\(/);
   });
 
   it('exposes the IDecafComponent surface and follows the media service dark palette', () => {
@@ -423,8 +441,9 @@ describe('GenuiMapComponent', () => {
     expect(isSignal(component.elementClass)).toBe(true);
     expect(component.uid()).toMatch(/^dcf-genui-map-/);
 
-    const figure = root(fixture).querySelector(`figure.${genuiMapTheme.root}`) as HTMLElement;
+    const figure = root(fixture).querySelector('figure') as HTMLElement;
     expect(figure).not.toBeNull();
+    expect(hasSlot(figure, genuiMapTheme.root)).toBe(true);
     fixture.componentRef.setInput('className', 'caller-class');
     fixture.detectChanges();
     expect(figure.classList.contains('caller-class')).toBe(true);

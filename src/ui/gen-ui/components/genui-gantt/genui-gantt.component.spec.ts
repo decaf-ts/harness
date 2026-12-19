@@ -8,8 +8,7 @@ import {
 } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
-import { readFileSync } from "fs";
-import { join } from "path";
+import { TranslateModule } from "@ngx-translate/core";
 import { GENUI_LIMITS } from "../../limits";
 import { GenuiBlockState } from "../../render-context";
 import { repairSchedule } from "../../schedule-data";
@@ -70,13 +69,6 @@ function cssVar(element: Element | null, name: string): string {
   return (element as HTMLElement | null)?.style.getPropertyValue(name) ?? "";
 }
 
-const TRANSPARENT_FILLS = [
-  "",
-  "transparent",
-  "rgba(0, 0, 0, 0)",
-  "rgba(0,0,0,0)",
-];
-
 let mediaDark: WritableSignal<boolean>;
 
 /** Media-service stub: records the dark signal and toggles the class on the host. */
@@ -95,37 +87,34 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-function stylesheetText(): string {
-  return readFileSync(
-    join(
-      process.cwd(),
-      "src/gen-ui/components/genui-gantt/genui-gantt.component.scss"
-    ),
-    "utf8"
-  );
-}
-
-function stylesheetDefault(property: string): string {
+function hasSlot(element: Element | null, slot: string): boolean {
+  const tokens = slot.split(" ").filter(Boolean);
   return (
-    new RegExp(`--${property}:\\s*([^;]+);`)
-      .exec(stylesheetText())?.[1]
-      ?.trim() ?? ""
+    element !== null &&
+    tokens.every((token) => element.classList.contains(token))
   );
 }
 
-function resolvedFill(element: HTMLElement, defaultTone: string): string {
-  const eventColor = element.style.getPropertyValue("--event-color").trim();
-  const value = eventColor === "" ? defaultTone : eventColor;
-  let current = value.trim();
-  for (let pass = 0; pass < 8; pass += 1) {
-    const next = current.replace(
-      /var\((--[\w-]+)(?:,\s*([^()]+))?\)/g,
-      (_match, _name, fallback) => (fallback ?? "").trim()
-    );
-    if (next === current) break;
-    current = next;
-  }
-  return current.trim();
+function barHost(
+  fixture: ComponentFixture<GenuiGanttComponent>,
+  label: string
+): HTMLElement {
+  const hosts = Array.from(
+    root(fixture).querySelectorAll<HTMLElement>("[data-genui-gantt-bar]")
+  );
+  const match = hosts.find((host) =>
+    host.querySelector("button")?.getAttribute("aria-label")?.startsWith(label)
+  );
+  expect(match, `bar ${label}`).toBeDefined();
+  return match!;
+}
+
+function toggleHost(
+  fixture: ComponentFixture<GenuiGanttComponent>
+): HTMLElement {
+  return root(fixture).querySelector(
+    "[data-genui-gantt-group-toggle]"
+  ) as HTMLElement;
 }
 
 function expectSlotRendered(
@@ -193,7 +182,7 @@ const DATE_SPEC = {
 describe("GenuiGanttComponent", () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiGanttComponent],
+      imports: [GenuiGanttComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -209,40 +198,40 @@ describe("GenuiGanttComponent", () => {
   it("renders a clock axis with ticks, bars and the now marker", () => {
     const fixture = mount(CLOCK_SPEC);
     expect(root(fixture).querySelector("[data-genui-gantt]")).not.toBeNull();
-    expect(texts(fixture, ".genui-gantt__tick")).toEqual(
+    expect(texts(fixture, '[data-slot="gantt-tick"]')).toEqual(
       expect.arrayContaining(["08:00", "09:00", "10:00", "11:00", "12:00"])
     );
 
-    const bar = root(fixture).querySelector(".genui-gantt__bar") as HTMLElement;
+    const bar = root(fixture).querySelector(
+      "[data-genui-gantt-bar]"
+    ) as HTMLElement;
     expect(bar).not.toBeNull();
     expect(cssVar(bar, "--start")).toBe("12.5%");
-    expect(root(fixture).querySelector(".genui-gantt__now-dot")).not.toBeNull();
+    expect(root(fixture).querySelector('[data-slot="gantt-now-dot"]')).not.toBeNull();
     expect(
-      root(fixture).querySelector(".genui-gantt__now-line")
+      root(fixture).querySelector('[data-slot="gantt-now-line"]')
     ).not.toBeNull();
     expect(
-      root(fixture).querySelector(".genui-gantt__summary-now")?.textContent
+      root(fixture).querySelector('[data-slot="summary-now"]')?.textContent
     ).toContain("Now-ish");
     expect(
-      root(fixture).querySelector(".genui-gantt__summary-now")?.textContent
+      root(fixture).querySelector('[data-slot="summary-now"]')?.textContent
     ).toContain("10:00");
   });
 
   it("renders a date axis with one inclusive day column per day", () => {
     const fixture = mount(DATE_SPEC);
     const columns = Array.from(
-      root(fixture).querySelectorAll(".genui-gantt__day-label")
+      root(fixture).querySelectorAll('[data-slot="gantt-day-label"]')
     ) as HTMLElement[];
     expect(columns).toHaveLength(8);
     expect(columns[0]?.textContent?.trim()).toBe("11/01");
     expect(columns[7]?.textContent?.trim()).toBe("11/08");
     expect(cssVar(columns[0], "--width")).toBe("12.5%");
     // 2026-11-01 is a Sunday, so the first column is a weekend band.
+    expect(columns[0]?.getAttribute("data-weekend")).toBe("");
     expect(
-      columns[0]?.classList.contains("genui-gantt__day-label--weekend")
-    ).toBe(true);
-    expect(
-      root(fixture).querySelectorAll(".genui-gantt__weekend-band").length
+      root(fixture).querySelectorAll('[data-slot="gantt-weekend"]').length
     ).toBeGreaterThan(0);
   });
 
@@ -259,41 +248,36 @@ describe("GenuiGanttComponent", () => {
         },
       ],
     });
-    expect(root(fixture).querySelector(".genui-gantt__day-label")).toBeNull();
-    expect(texts(fixture, ".genui-gantt__tick").length).toBeGreaterThan(1);
+    expect(root(fixture).querySelector('[data-slot="gantt-day-label"]')).toBeNull();
+    expect(texts(fixture, '[data-slot="gantt-tick"]').length).toBeGreaterThan(1);
     expect(
       (
-        root(fixture).querySelector(".genui-gantt__board") as HTMLElement
+        root(fixture).querySelector('[data-slot="gantt-board"]') as HTMLElement
       ).style.getPropertyValue("--gantt-tick-step")
     ).toBe("5.5em");
-    expect(texts(fixture, ".genui-gantt__task-time")[0]).toContain("22:30");
+    expect(texts(fixture, ".dcf-genui-gantt-time")[0]).toContain("22:30");
   });
 
   it("renders a milestone diamond and progress fill/tag", () => {
     const fixture = mount(DATE_SPEC);
-    expect(root(fixture).querySelector(".genui-gantt__diamond")).not.toBeNull();
+    expect(root(fixture).querySelector('[data-slot="gantt-diamond"]')).not.toBeNull();
     const milestone = root(fixture).querySelector(
-      ".genui-gantt__milestone"
+      "[data-genui-gantt-milestone]"
     ) as HTMLElement;
-    expect(milestone.getAttribute("aria-label")).toContain("GA launch");
+    expect(
+      milestone.querySelector("button")?.getAttribute("aria-label")
+    ).toContain("GA launch");
 
-    const bars = Array.from(
-      root(fixture).querySelectorAll(".genui-gantt__bar")
-    ) as HTMLElement[];
-    const apiFreeze = bars.find((bar) =>
-      bar.getAttribute("aria-label")?.startsWith("API freeze")
-    );
-    expect(apiFreeze?.getAttribute("data-has-progress")).toBe("");
-    expect(apiFreeze?.querySelector(".genui-gantt__bar-progress")).toBeNull();
-    expect(apiFreeze?.textContent).toContain("✓");
+    const apiFreeze = barHost(fixture, "API freeze");
+    expect(apiFreeze.getAttribute("data-has-progress")).toBe("");
+    expect(apiFreeze.querySelector('[data-slot="gantt-bar-progress"]')).toBeNull();
+    expect(apiFreeze.textContent).toContain("✓");
 
-    const qaPass = bars.find((bar) =>
-      bar.getAttribute("aria-label")?.startsWith("QA pass")
-    );
-    expect(qaPass?.getAttribute("data-partial-progress")).toBe("");
-    expect(qaPass?.querySelector(".genui-gantt__bar-progress")).not.toBeNull();
-    expect(cssVar(qaPass ?? null, "--progress")).toBe("55%");
-    expect(qaPass?.textContent).toContain("55%");
+    const qaPass = barHost(fixture, "QA pass");
+    expect(qaPass.getAttribute("data-partial-progress")).toBe("");
+    expect(qaPass.querySelector('[data-slot="gantt-bar-progress"]')).not.toBeNull();
+    expect(cssVar(qaPass, "--progress")).toBe("55%");
+    expect(qaPass.textContent).toContain("55%");
   });
 
   it("collapses a group and reveals a summary bracket", () => {
@@ -310,28 +294,24 @@ describe("GenuiGanttComponent", () => {
       ],
     });
     expect(
-      root(fixture).querySelector(".genui-gantt__summary-bracket")
+      root(fixture).querySelector('[data-slot="gantt-summary-bracket"]')
     ).toBeNull();
     expect(
-      root(fixture).querySelectorAll(".genui-gantt__task-row")
+      root(fixture).querySelectorAll("[data-genui-gantt-task]")
     ).toHaveLength(1);
 
-    (
-      root(fixture).querySelector(
-        ".genui-gantt__group-toggle"
-      ) as HTMLButtonElement
-    ).click();
+    toggleHost(fixture).click();
     fixture.detectChanges();
 
     expect(
-      root(fixture).querySelector(".genui-gantt__summary-bracket")
+      root(fixture).querySelector('[data-slot="gantt-summary-bracket"]')
     ).not.toBeNull();
     expect(
-      root(fixture).querySelectorAll(".genui-gantt__task-row")
+      root(fixture).querySelectorAll("[data-genui-gantt-task]")
     ).toHaveLength(0);
     expect(
-      root(fixture)
-        .querySelector(".genui-gantt__group-toggle")
+      toggleHost(fixture)
+        .querySelector("button")
         ?.getAttribute("aria-expanded")
     ).toBe("false");
   });
@@ -357,13 +337,13 @@ describe("GenuiGanttComponent", () => {
       ],
     });
     expect(
-      root(fixture).querySelector(".genui-gantt__group-axis-row")
+      root(fixture).querySelector("[data-custom-axis]")
     ).not.toBeNull();
     expect(
-      root(fixture).querySelector(".genui-gantt__summary-bracket")
+      root(fixture).querySelector('[data-slot="gantt-summary-bracket"]')
     ).toBeNull();
     expect(
-      root(fixture).querySelectorAll(".genui-gantt__now-line").length
+      root(fixture).querySelectorAll('[data-slot="gantt-now-line"]').length
     ).toBe(2);
   });
 
@@ -398,15 +378,8 @@ describe("GenuiGanttComponent", () => {
       blockState
     );
 
-    const bars = Array.from(
-      root(fixture).querySelectorAll(".genui-gantt__bar")
-    ) as HTMLButtonElement[];
-    bars
-      .find((bar) => bar.getAttribute("aria-label")?.startsWith("QA pass"))
-      ?.click();
-    bars
-      .find((bar) => bar.getAttribute("aria-label")?.startsWith("Solo"))
-      ?.click();
+    barHost(fixture, "QA pass").click();
+    barHost(fixture, "Solo").click();
     fixture.detectChanges();
 
     expect(fired).toEqual([
@@ -446,7 +419,7 @@ describe("GenuiGanttComponent", () => {
       ],
     });
     const unsafeBar = root(invalid).querySelector(
-      ".genui-gantt__bar"
+      "[data-genui-gantt-bar]"
     ) as HTMLElement;
     expect(unsafeBar).not.toBeNull();
     expect(cssVar(unsafeBar, "--event-color")).toBe("");
@@ -465,34 +438,20 @@ describe("GenuiGanttComponent", () => {
       ],
     });
     const safeBar = root(valid).querySelector(
-      ".genui-gantt__bar"
+      "[data-genui-gantt-bar]"
     ) as HTMLElement;
     expect(cssVar(safeBar, "--event-color")).toBe("#fb923c");
     expect(cssVar(safeBar, "--bar-ink")).not.toBe("");
   });
 
-  it("falls back to the default tone for invalid-but-shaped event colours", () => {
-    const defaultTone = stylesheetDefault("tone-fill");
-    expect(defaultTone).not.toBe("");
-    const defaultFill = resolvedFill(
-      document.createElement("div"),
-      defaultTone
+  it("falls back to the default accent tone for invalid-but-shaped event colours", () => {
+    // The default accent tone and its bar body ink use palette tokens in both
+    // palettes; a model colour only reaches the body through --event-color.
+    expect(genuiGanttTheme.fills.accent).toContain("bg-secondary-light-500");
+    expect(genuiGanttTheme.barBodyTones.accent).toContain(
+      "bg-secondary-light-500"
     );
-    expect(defaultFill).toMatch(/color-mix|#|rgb|hsl/i);
-    // jsdom cannot evaluate the stylesheet's paint chain (computed styles through
-    // color-mix()/custom properties always report rgba(0, 0, 0, 0)), so the
-    // fallback wiring itself is asserted here instead: the paint rule resolves
-    // --bar-fill from the event colour with the default tone as fallback, and
-    // paints the rendered bar body with it. With --event-color empty and no
-    // data-tone attribute (asserted per colour below), the fill is the default
-    // tone proven non-transparent via defaultFill.
-    const ganttCss = stylesheetText();
-    expect(ganttCss).toMatch(
-      /--bar-fill:\s*var\(--event-color,\s*var\(--tone-fill\)\)/
-    );
-    expect(ganttCss).toMatch(
-      /\.genui-gantt__bar-body\s*\{[^}]*?background:\s*var\(--bar-fill\)/
-    );
+    expect(genuiGanttTheme.barBodyTones.accent).toContain("text-white");
     const invalid = [
       "#abcde",
       "#abcdefa",
@@ -513,19 +472,20 @@ describe("GenuiGanttComponent", () => {
         ],
       });
       const bar = root(fixture).querySelector(
-        ".genui-gantt__bar"
+        "[data-genui-gantt-bar]"
       ) as HTMLElement;
+      const button = bar.querySelector("button") as HTMLButtonElement;
       expect(bar).not.toBeNull();
       expect(cssVar(bar, "--event-color")).toBe("");
       expect(bar.getAttribute("data-tone")).toBeNull();
-      const fill = resolvedFill(bar, defaultTone);
-      expect(fill).toBe(defaultFill);
-      expect(TRANSPARENT_FILLS).not.toContain(fill);
-      // The computed-style form is not usable under jsdom (it cannot resolve
-      // color-mix()/custom properties, so backgroundColor is always
-      // rgba(0, 0, 0, 0)); the paint node is instead asserted rendered, and the
-      // fill it resolves to was proven above.
-      expect(bar.querySelector(".genui-gantt__bar-body")).not.toBeNull();
+      expect(hasSlot(button, genuiGanttTheme.bar)).toBe(true);
+      const body = button.querySelector(
+        '[data-slot="gantt-bar-body"]'
+      ) as HTMLElement;
+      expect(body).not.toBeNull();
+      expect(hasSlot(body, genuiGanttTheme.barBody)).toBe(true);
+      expect(hasSlot(body, genuiGanttTheme.barBodyTones.accent)).toBe(true);
+      expect(body.className).not.toContain("var(--event-color)");
     }
   });
 
@@ -544,7 +504,7 @@ describe("GenuiGanttComponent", () => {
       rows,
     });
     expect(
-      root(rowsFixture).querySelectorAll(".genui-gantt__task-row")
+      root(rowsFixture).querySelectorAll("[data-genui-gantt-task]")
     ).toHaveLength(GENUI_LIMITS.maxScheduleRows);
 
     const items = Array.from(
@@ -562,11 +522,11 @@ describe("GenuiGanttComponent", () => {
     });
     expect(
       root(groupFixture)
-        .querySelector(".genui-gantt__group-count")
+        .querySelector('[data-slot="gantt-group-count"]')
         ?.textContent?.trim()
     ).toBe(String(GENUI_LIMITS.maxScheduleItemsPerGroup));
     expect(
-      root(groupFixture).querySelectorAll(".genui-gantt__task-row--child")
+      root(groupFixture).querySelectorAll("[data-genui-gantt-task][data-child]")
     ).toHaveLength(GENUI_LIMITS.maxScheduleItemsPerGroup);
   });
 
@@ -577,7 +537,7 @@ describe("GenuiGanttComponent", () => {
       rows: [],
     });
     expect(
-      root(fixture).querySelector(".genui-gantt__empty")?.textContent
+      root(fixture).querySelector('[data-slot="gantt-empty"]')?.textContent
     ).toContain("No tasks scheduled");
   });
 
@@ -620,21 +580,12 @@ describe("GenuiGanttComponent", () => {
       expectSlotRendered(date, genuiGanttTheme[slot], slot);
     }
 
-    const qaPass = Array.from(
-      root(date).querySelectorAll(".genui-gantt__bar")
-    ).find((bar) =>
-      bar.getAttribute("aria-label")?.startsWith("QA pass")
-    ) as HTMLButtonElement;
-    qaPass.click();
+    barHost(date, "QA pass").click();
     date.detectChanges();
     expectSlotRendered(date, genuiGanttTheme.tooltip, "tooltip");
 
     const collapsed = mount(DATE_SPEC);
-    (
-      root(collapsed).querySelector(
-        ".genui-gantt__group-toggle"
-      ) as HTMLButtonElement
-    ).click();
+    toggleHost(collapsed).click();
     collapsed.detectChanges();
     expectSlotRendered(
       collapsed,
@@ -665,9 +616,8 @@ describe("GenuiGanttComponent", () => {
     expect(isSignal(component.elementClass)).toBe(true);
     expect(component.uid()).toMatch(/^dcf-genui-gantt-/);
 
-    const figure = root(fixture).querySelector(
-      `figure.${genuiGanttTheme.root}`
-    ) as HTMLElement;
+    const figure = root(fixture).querySelector("figure") as HTMLElement;
+    expect(hasSlot(figure, genuiGanttTheme.root)).toBe(true);
     expect(figure.classList.contains("caller-class")).toBe(false);
     fixture.componentRef.setInput("className", "caller-class");
     fixture.detectChanges();

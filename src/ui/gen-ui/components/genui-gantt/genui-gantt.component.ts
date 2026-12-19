@@ -1,6 +1,6 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfButtonComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiI18nService } from '../../i18n/genui-i18n';
 import { GENUI_LIMITS } from '../../limits';
@@ -21,7 +21,7 @@ import {
   type TimeScale,
 } from '../../schedule-data';
 import type { GenuiGantt, GenuiGanttEvent, GenuiGanttRow, GenuiNode, GenuiScheduleRange } from '../../types';
-import type { IGenuiGanttTheme } from './theme';
+import type { GanttTone, IGenuiGanttTheme } from './theme';
 import { genuiGanttTheme } from './theme';
 
 interface ResolvedAxis {
@@ -153,13 +153,16 @@ function isGroup(row: GenuiGanttRow): row is Extract<GenuiGanttRow, { group: str
  * task either fires its GenUI action or expands its detail.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiGanttTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Model-supplied bar colours get
- * their ink from the `--dcf-color-contrast-*` palette tokens. The stylesheet
- * compiles the `_genui-palette.scss` dark mixin, so the published package
- * carries the dark `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiGanttTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Every colour resolves through
+ * the library palette utilities in the theme map with their `dark:` pairs;
+ * model-supplied bar colours get their ink from the `--dcf-color-contrast-*`
+ * palette tokens. The stylesheet keeps the host geometry, the cell/bar
+ * container-query rules and compiles the `_genui-palette.scss` dark mixin, so
+ * the published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiGanttComponent
  * @example
  * ```html
@@ -171,12 +174,12 @@ function isGroup(row: GenuiGanttRow): row is Extract<GenuiGanttRow, { group: str
   selector: 'ngx-decaf-genui-gantt',
   templateUrl: './genui-gantt.component.html',
   styleUrl: './genui-gantt.component.scss',
-  imports: [NgTemplateOutlet],
+  imports: [NgStyle, NgTemplateOutlet, DcfButtonComponent],
   standalone: true,
 })
 export class GenuiGanttComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the gantt renderer. */
-  protected readonly theme: IGenuiGanttTheme = genuiGanttTheme;
+  /** Tailwind class slots of the gantt renderer. */
+  readonly theme: IGenuiGanttTheme = genuiGanttTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -468,16 +471,152 @@ export class GenuiGanttComponent implements IDecafComponent {
     return now?.day !== undefined && axis.start + columnIndex === now.day;
   }
 
-  dayColumnStyle(column: AxisDayColumn): string {
-    return `--pos:${column.pos}%;--width:${column.width}%`;
+  /**
+   * @description Build the inline CSS custom properties for a day column
+   * @param {AxisDayColumn} column Day column geometry.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  dayColumnStyle(column: AxisDayColumn): Record<string, string> {
+    return { '--pos': `${column.pos}%`, '--width': `${column.width}%` };
   }
 
-  tickStyle(tick: AxisTick): string {
-    return `--pos:${tick.pos}%`;
+  /**
+   * @description Build the inline CSS custom property for an axis tick
+   * @param {AxisTick} tick Tick position.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  tickStyle(tick: AxisTick): Record<string, string> {
+    return { '--pos': `${tick.pos}%` };
   }
 
-  nowStyle(now: NowPos): string {
-    return `--pos:${now.pos}%`;
+  /**
+   * @description Build the inline CSS custom property for the now marker
+   * @param {NowPos} now Resolved now position.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  nowStyle(now: NowPos): Record<string, string> {
+    return { '--pos': `${now.pos}%` };
+  }
+
+  /**
+   * @description Build the inline CSS custom properties for the board sizing
+   * @summary Binds the tick count, the tick step and the track padding the board
+   * minimum-width expression uses.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  boardStyle(): Record<string, string> {
+    const hasDatetime = this.view().hasDatetime;
+    return {
+      '--gantt-ticks': String(this.view().maxTicks),
+      '--gantt-tick-step': hasDatetime ? '5.5em' : '4.5em',
+      '--gantt-track-pad': hasDatetime ? '2.75rem' : '1.5rem',
+    };
+  }
+
+  /**
+   * @description Build the inline custom property carrying a validated model colour
+   * @param {GenuiGanttEvent} event Task whose colour should be exposed.
+   * @returns {Record<string, string>} `--event-color` map, or an empty map when
+   * the task carries no safe colour.
+   */
+  eventColorStyle(event: GenuiGanttEvent): Record<string, string> {
+    const color = this.eventColor(event);
+    return color === null ? {} : { '--event-color': color };
+  }
+
+  /**
+   * @description Resolve the tone key of a gantt task
+   * @summary Maps the model tone to a known tone key, defaulting unknown or
+   * absent tones to the accent tone.
+   * @param {GenuiGanttEvent} event Task whose tone should be resolved.
+   * @returns {GanttTone} The tone key used by the theme maps.
+   */
+  toneOf(event: GenuiGanttEvent): GanttTone {
+    const tone = event.tone;
+    return tone === 'success' || tone === 'warning' || tone === 'danger' || tone === 'muted'
+      ? tone
+      : 'accent';
+  }
+
+  /**
+   * @description Pick the painted fill class for a task
+   * @summary Returns the model-colour override when a validated colour is
+   * present, otherwise the tone fill classes.
+   * @param {GenuiGanttEvent} event Task whose fill is painted.
+   * @returns {string} Fill class string for swatches, progress and diamonds.
+   */
+  fillClass(event: GenuiGanttEvent): string {
+    return this.eventColor(event) !== null ? this.theme.customFill : this.theme.fills[this.toneOf(event)];
+  }
+
+  /**
+   * @description Whether a task is partially complete
+   * @param {GenuiGanttEvent} event Task to inspect.
+   * @returns {boolean} True when progress is defined and below 100.
+   */
+  partialProgress(event: GenuiGanttEvent): boolean {
+    return event.progress !== undefined && event.progress < 100;
+  }
+
+  /**
+   * @description Whether a bar's tag is too long to sit inside compact bars
+   * @summary Long-tag bars keep their label outside until the bar clears the
+   * wider container breakpoint; partial bars never count as long tags.
+   * @param {TaskView} task Positioned task to inspect.
+   * @returns {boolean} True for a complete task with a tag longer than six characters.
+   */
+  longTag(task: TaskView): boolean {
+    const event = task.event;
+    return (
+      event.progress !== undefined &&
+      event.progress < 100
+        ? false
+        : this.barTag(event, task.axis).length > 6
+    );
+  }
+
+  /**
+   * @description Build the task bar class string for the rendered bar
+   * @summary Combines the bar geometry slot with the container-query state
+   * hooks (partial progress, long tag, progress inside).
+   * @param {TaskView} task Positioned task to render.
+   * @returns {string} The complete class string for the bar control.
+   */
+  barClass(task: TaskView): string {
+    const event = task.event;
+    const partial = this.partialProgress(event);
+    const inside = this.canFitProgressInside(event, task.axis);
+    return (
+      `${this.theme.bar}` +
+      (partial ? ` ${this.theme.barPartial}` : '') +
+      (this.longTag(task) ? ` ${this.theme.barLong}` : '') +
+      (inside ? ` ${this.theme.barInside}` : '')
+    );
+  }
+
+  /**
+   * @description Build the bar body class string for a task's tone or colour
+   * @param {TaskView} task Positioned task whose bar body is painted.
+   * @returns {string} The complete class string for the bar body.
+   */
+  barBodyClass(task: TaskView): string {
+    const event = task.event;
+    const state = this.eventColor(event) !== null ? this.theme.barBodyCustom : this.theme.barBodyTones[this.toneOf(event)];
+    return `${this.theme.barBody} ${state}`;
+  }
+
+  /**
+   * @description Build the group container class string
+   * @summary Removes the top rule on the first group when the shared axis row
+   * precedes it, matching the previous adjacent-sibling rule.
+   * @param {GroupView} group Group being rendered.
+   * @param {boolean} first Whether the group is the first rendered row.
+   * @returns {string} The group class string.
+   */
+  groupClass(group: GroupView, first: boolean): string {
+    void group;
+    const flush = first && this.view().header.sharedAxis;
+    return flush ? `${this.theme.group} ${this.theme.groupFlush}` : this.theme.group;
   }
 
   /**
@@ -505,8 +644,13 @@ export class GenuiGanttComponent implements IDecafComponent {
     return style;
   }
 
-  summaryStyle(summary: SummaryBracket): string {
-    return `--start:${summary.startPct}%;--length:${summary.lengthPct}%`;
+  /**
+   * @description Build the inline CSS custom properties for the summary bracket
+   * @param {SummaryBracket} summary Collapsed-group summary geometry.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  summaryStyle(summary: SummaryBracket): Record<string, string> {
+    return { '--start': `${summary.startPct}%`, '--length': `${summary.lengthPct}%` };
   }
 
   rowKey(row: RowView): string {

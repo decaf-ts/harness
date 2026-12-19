@@ -8,6 +8,7 @@ import {
 } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
+import { TranslateModule } from "@ngx-translate/core";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { GenuiBlockState } from "../../render-context";
@@ -70,17 +71,25 @@ function root(
 function counterTexts(
   fixture: ComponentFixture<GenuiSocialPostComponent>
 ): string[] {
-  return Array.from(
-    root(fixture).querySelectorAll(".genui-social__counter-text")
-  ).map((node) => node.textContent?.trim() ?? "");
+  return Array.from(root(fixture).querySelectorAll('[role="status"] span')).map(
+    (node) => node.textContent?.trim() ?? ""
+  );
 }
 
 function counters(
   fixture: ComponentFixture<GenuiSocialPostComponent>
 ): HTMLElement[] {
   return Array.from(
-    root(fixture).querySelectorAll(".genui-social__counter")
+    root(fixture).querySelectorAll('[role="status"]')
   ) as HTMLElement[];
+}
+
+function hasSlot(element: Element | null, slot: string): boolean {
+  const tokens = slot.split(" ").filter(Boolean);
+  return (
+    element !== null &&
+    tokens.every((token) => element.classList.contains(token))
+  );
 }
 
 /** Asserts one element carries every class token of a theme slot. */
@@ -175,7 +184,7 @@ const LINKEDIN: GenuiNode = {
 describe("GenuiSocialPostComponent", () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiSocialPostComponent],
+      imports: [GenuiSocialPostComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -192,19 +201,19 @@ describe("GenuiSocialPostComponent", () => {
     it("renders one card per post with weighted counters, verified badge and quote block", () => {
       const fixture = mount(X_THREAD);
       expect(
-        root(fixture).querySelectorAll(".genui-social__x-post")
+        root(fixture).querySelectorAll("[data-genui-x-post] > div[role=group]")
       ).toHaveLength(3);
       expect(counterTexts(fixture)).toEqual(["5/280", "23/280", "13/280"]);
       expect(
-        root(fixture).querySelector(".genui-social__verified")
+        root(fixture).querySelector('svg[role="img"]')
       ).not.toBeNull();
       expect(
-        root(fixture).querySelector(".genui-social__x-meta")?.textContent
+        root(fixture).querySelector('[data-slot="x-meta"]')?.textContent
       ).toContain("@alex");
       expect(
-        root(fixture).querySelector(".genui-social__x-quote")?.textContent
+        root(fixture).querySelector('[data-slot="x-quote"]')?.textContent
       ).toContain("The original.");
-      expect(root(fixture).querySelector(".genui-social__summary")).toBeNull();
+      expect(root(fixture).querySelector('[data-slot="summary"]')).toBeNull();
     });
 
     it("clamps the model-supplied X post limit to [1, 25000]", () => {
@@ -259,7 +268,7 @@ describe("GenuiSocialPostComponent", () => {
         "X would reject this post"
       );
 
-      const summary = root(fixture).querySelector(".genui-social__summary");
+      const summary = root(fixture).querySelector('[data-slot="summary"]');
       expect(summary).not.toBeNull();
       expect(summary?.textContent).toContain("X would reject 2");
     });
@@ -280,16 +289,16 @@ describe("GenuiSocialPostComponent", () => {
         ],
       });
       const images = Array.from(
-        root(fixture).querySelectorAll(".genui-social__x-media img")
+        root(fixture).querySelectorAll('[data-slot="x-media"] img')
       ) as HTMLImageElement[];
       expect(images).toHaveLength(1);
       expect(images[0]?.getAttribute("src")).toBe("https://cdn.example/ok.png");
       expect(
-        root(fixture).querySelector("img.genui-social__avatar")
+        root(fixture).querySelector('[data-avatar="image"]')
       ).toBeNull();
       expect(
         root(fixture)
-          .querySelector("span.genui-social__avatar")
+          .querySelector('[data-avatar="initials"]')
           ?.textContent?.trim()
       ).toBe("UU");
     });
@@ -303,36 +312,36 @@ describe("GenuiSocialPostComponent", () => {
         device: "desktop",
         text: LINKEDIN_TEXT,
       });
-      const wrap = root(fixture).querySelector(".genui-social__li-wrap");
+      const wrap = root(fixture).querySelector("[data-device]");
       expect(wrap?.getAttribute("data-device")).toBe("desktop");
       expect(
         root(fixture)
-          .querySelector(".genui-social__see-more")
+          .querySelector("[data-genui-see-more] button")
           ?.textContent?.trim()
       ).toBe("…see more");
       const desktopNote = root(fixture).querySelector(
-        ".genui-social__fold-note"
+        '[data-slot="fold-note"]'
       );
       expect(desktopNote?.getAttribute("data-truncated")).toBe("true");
       expect(desktopNote?.textContent).toContain("desktop");
 
       (
         root(fixture).querySelector(
-          ".genui-social__see-more"
+          "[data-genui-see-more] button"
         ) as HTMLButtonElement
       ).click();
       fixture.detectChanges();
       expect(
         root(fixture)
-          .querySelector(".genui-social__see-more")
+          .querySelector("[data-genui-see-more] button")
           ?.textContent?.trim()
       ).toBe("show less");
       expect(
-        root(fixture).querySelector(".genui-social__li-text")?.textContent
+        root(fixture).querySelector('[data-slot="li-text"]')?.textContent
       ).toContain("before the fold");
 
       const mobileButton = Array.from(
-        root(fixture).querySelectorAll(".genui-social__device-switch button")
+        root(fixture).querySelectorAll("[data-genui-device-switch] button")
       ).find(
         (button) => button.textContent?.trim() === "Mobile"
       ) as HTMLButtonElement;
@@ -341,16 +350,16 @@ describe("GenuiSocialPostComponent", () => {
 
       expect(
         root(fixture)
-          .querySelector(".genui-social__li-wrap")
+          .querySelector("[data-device]")
           ?.getAttribute("data-device")
       ).toBe("mobile");
       expect(
         root(fixture)
-          .querySelector(".genui-social__see-more")
+          .querySelector("[data-genui-see-more] button")
           ?.textContent?.trim()
       ).toBe("…see more");
       expect(
-        root(fixture).querySelector(".genui-social__fold-note")?.textContent
+        root(fixture).querySelector('[data-slot="fold-note"]')?.textContent
       ).toContain("mobile");
     });
 
@@ -361,45 +370,33 @@ describe("GenuiSocialPostComponent", () => {
         text: "a".repeat(3100),
       });
       const over = root(fixture).querySelector(
-        '.genui-social__fold-note[data-level="over"]'
+        '[data-slot="fold-note"][data-level="over"]'
       );
       expect(over).not.toBeNull();
       expect(over?.textContent).toContain("3100 / 3000 characters");
     });
 
-    it("declares the state inks on the fold-bar scope so the over-limit note resolves them", () => {
+    it("keeps the over-limit note inside the fold-bar wrapper on the AA error ink", () => {
       const fixture = mount({
         type: "linkedin-post",
         author: { name: "Sam Sample" },
         text: "a".repeat(3100),
       });
       const over = root(fixture).querySelector(
-        '.genui-social__fold-note[data-level="over"]'
+        '[data-slot="fold-note"][data-level="over"]'
       );
       expect(over).not.toBeNull();
       expect(
-        over?.closest(`.${genuiSocialPostTheme.liWrap}`),
-        "over-limit note is outside the ink scope"
+        over?.closest("[data-device]"),
+        "over-limit note is outside the fold-bar wrapper"
       ).not.toBeNull();
-
-      const declarations = [...stylesheet().matchAll(/([^{}]+)\{([^}]*)\}/g)]
-        .filter((match) => /--social-error-ink\s*:/.test(match[2] ?? ""))
-        .map((match) => (match[1] ?? "").replace(/\s+/g, " ").trim());
-      const wrapScope = `.${genuiSocialPostTheme.liWrap}`;
-      const darkWrapScope = `:host-context(.dcf-palette-dark) ${wrapScope}`;
-      const parts = (selector: string): string[] =>
-        selector.split(",").map((part) => part.trim());
-
-      expect(
-        declarations.some((selector) => parts(selector).includes(wrapScope)),
-        "no base rule declares --social-error-ink on the fold-bar scope"
-      ).toBe(true);
-      expect(
-        declarations.some((selector) =>
-          parts(selector).includes(darkWrapScope)
-        ),
-        "no dark rule declares --social-error-ink on the fold-bar scope"
-      ).toBe(true);
+      expect(hasSlot(over, genuiSocialPostTheme.foldNote)).toBe(true);
+      expect(genuiSocialPostTheme.foldNote).toMatch(
+        /data-\[level=over\]:text-error-700/
+      );
+      expect(genuiSocialPostTheme.foldNote).toMatch(
+        /data-\[level=over\]:dark:text-error-400/
+      );
     });
 
     it("drops unsafe image and avatar sources", () => {
@@ -410,12 +407,12 @@ describe("GenuiSocialPostComponent", () => {
         images: ["vbscript:msgbox(1)", "https://cdn.example/ok.png"],
       });
       const images = Array.from(
-        root(fixture).querySelectorAll(".genui-social__li-media img")
+        root(fixture).querySelectorAll('[data-slot="li-media"] img')
       ) as HTMLImageElement[];
       expect(images).toHaveLength(1);
       expect(images[0]?.getAttribute("src")).toBe("https://cdn.example/ok.png");
       expect(
-        root(fixture).querySelector("img.genui-social__avatar")
+        root(fixture).querySelector('[data-avatar="image"]')
       ).toBeNull();
     });
   });
@@ -532,10 +529,9 @@ describe("GenuiSocialPostComponent", () => {
     expect(isSignal(component.elementClass)).toBe(true);
     expect(component.uid()).toMatch(/^dcf-genui-social-post-/);
 
-    const article = root(fixture).querySelector(
-      `article.${genuiSocialPostTheme.root}`
-    ) as HTMLElement;
-    expect(article.classList.contains(genuiSocialPostTheme.rootX)).toBe(true);
+    const article = root(fixture).querySelector("article") as HTMLElement;
+    expect(hasSlot(article, genuiSocialPostTheme.root)).toBe(true);
+    expect(hasSlot(article, genuiSocialPostTheme.rootX)).toBe(true);
     expect(article.classList.contains("caller-class")).toBe(false);
     fixture.componentRef.setInput("className", "caller-class");
     fixture.detectChanges();
@@ -555,6 +551,7 @@ describe("GenuiSocialPostComponent", () => {
     const css = stylesheet();
     expect(css.trimStart().startsWith('@use "../genui-palette";')).toBe(true);
     expect(css).toContain("@include genui-palette.dark-palette;");
+    expect(css).not.toMatch(/\.(?:dcf-)?genui-(?!palette)/);
 
     const offPalette = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)]
       .map((match) => match[0].toLowerCase())
@@ -580,7 +577,7 @@ describe("GenuiSocialPostComponent", () => {
   it("dispatches all four additive kinds without the fallback text", () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent],
+      imports: [GenuiBlockComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

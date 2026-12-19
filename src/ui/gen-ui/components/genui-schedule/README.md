@@ -8,10 +8,10 @@ touching the component internals.
 The `schedule` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/gen-ui`).
 It draws a validated `GenuiSchedule` node as a week board (one column per row, the
 default) or as a shared-clock timeline, packing overlapping events into tracks and
-choosing clock ticks that do not collide. The component takes its class hooks from
+choosing clock ticks that do not collide. The component takes its Tailwind class slots from
 `genuiScheduleTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()`
-and follows the media service's dark palette; its stylesheet compiles the entry's
-`_genui-palette.scss` dark mixin.
+and follows the media service's dark palette; its stylesheet keeps the host geometry, the
+event container-query rules and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -33,7 +33,7 @@ and follows the media service's dark palette; its stylesheet compiles the entry'
 | `isEmpty`                                                                                               | Computed                         | Whether there are no rows to draw.                                                 |
 | `t(key, params?)`                                                                                       | -                                | Localizes a gen-ui chrome key.                                                     |
 | `at`, `tickLabel`                                                                                       | -                                | Axis percentage and clock label helpers used by the template.                      |
-| `eventColor`, `eventKey`, `startPct`, `lengthPct`, `trackStart`, `trackWidth`, `showLabel`, `eventName` | -                                | Per-event geometry, validated colour and accessible name helpers.                  |
+| `eventColor`, `eventKey`, `toneOf`, `eventClass`, `eventStyle`, `tickClass`, `startPct`, `lengthPct`, `trackStart`, `trackWidth`, `showLabel`, `eventName` | -                                | Per-event geometry, validated colour, class/state selection and accessible name helpers. |
 | `isOpen`, `isHovered`, `activate`, `hover`, `clearHover`                                                | -                                | Event interaction helpers.                                                         |
 | `className`                                                                                             | `''`                             | Caller classes appended to the root slot.                                          |
 | `uid`                                                                                                   | `dcf-genui-schedule-<generated>` | `IDecafComponent` instance id.                                                     |
@@ -69,47 +69,38 @@ binds `aria-expanded`; events with an action do not bind `aria-expanded`.
 - Every visible string resolves through the existing `block.schedule.*` keys
   (`block.schedule`, `block.schedule.time`, `block.schedule.empty`). No new key.
 
-## Class and data hook contract (do not regress)
+## Theme and data hook contract (do not regress)
 
-| Slot (`theme.ts`)                   | Hook                                                      | Element                                     |
-| ----------------------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| `root`                              | `genui-schedule`                                          | Figure root, joined with `className`.       |
-| `title`                             | `genui-schedule__title`                                   | Optional figcaption.                        |
-| `empty`                             | `genui-schedule__empty`                                   | Empty-state paragraph.                      |
-| `shell` / `viewport` / `board`      | `genui-schedule__shell` / `__viewport` / `__board`        | Scroll shell, region and grid board.        |
-| `axis` / `ruler` / `tick` / `guide` | `genui-schedule__axis` / `__ruler` / `__tick` / `__guide` | Clock axis, tick labels and guides.         |
-| `row` / `heading` / `track`         | `genui-schedule__row` / `__heading` / `__track`           | Row, heading and event track.               |
-| `event`                             | `genui-schedule__event`                                   | Event control, `data-genui-schedule-event`. |
-| `tooltip`                           | `genui-schedule__tooltip`                                 | Detail popover.                             |
+`theme.ts` holds Tailwind class slots (palette utilities with `dark:` pairs); week and
+timeline views select complete view slots (`axisTimeline`, `rowTimeline`, `tickTimeline*`,
+`eventTimeline`, `tooltipTimeline`, ...) so no two competing utilities meet on one element.
+The component stylesheet keeps the host geometry, the event container-query rules and the
+dark palette mixin. Stable data hooks: `data-genui-schedule` and `data-view`
+(`week`/`timeline`) on the figure; `data-genui-schedule-track` on tracks;
+`data-genui-schedule-event` on event controls; `data-slot` hooks for `schedule-title`,
+`schedule-heading`, `schedule-tick`, `schedule-row` and `schedule-empty`.
 
-The figure carries `data-genui-schedule` and `data-view` (`week`/`timeline`); tracks
-carry `data-genui-schedule-track`; event controls carry `data-tone` and the
-`--start`/`--length`/`--track*`/`--event-color` custom properties.
+| Slot group (`theme.ts`)                    | Element                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| `root` / `title` / `empty`                 | Figure root (`dcf-genui-schedule` hook), figcaption title and empty state.  |
+| `shell` / `viewport` / `board`             | Scroll shell, region and grid board.                                        |
+| `axis*` / `ruler*` / `tick*` / `guide*`    | Clock axis, ruler, edge-pinned tick labels and position guides per view.    |
+| `row*` / `heading*` / `track*`             | Row, sticky heading cell and event track per view.                          |
+| `event*` / `tones` / `eventCustom`         | Event control (`border-s-2` tone or model colour), content, label, time/hint.|
+| `tooltip*`                                 | Detail popover (`role="tooltip"`) and its time line.                        |
 
-## Visual contract
-
-- The shell is one neutral surface with a hairline edge; the column heads and the ruler
-  are a 3% surface step, and the two hairline strengths are `--genui-schedule-grid-line`
-  (guides, 6%) and `--genui-schedule-row-line` (separators, 9%).
-- An event's tone shows up **once**, as its 2px leading `border-inline-start`; the fill
-  stays an 8% tint of the same tone over the surface (`--dcf-g-tint` overrides the lot).
-  A model `color` replaces that tone. No third colour signal (no outline + bar + fill).
-- The week body is `--minutes * 4rem/hour` (`--minutes` is bound from `axis().span`), so
-  a 4-hour timetable is 16rem tall instead of being stretched over a fixed 24-hour scale.
-- Event text degrades by container size: hint at 50px, time at 35px, meta at 6rem wide,
-  all text at 21px tall or 3.5rem wide. A block too small for its own text stays a plain
-  tonal block; the `aria-label` and the tooltip still carry the detail.
-- Weights stop at 500; clock values use `font-variant-numeric: tabular-nums`.
+Event controls carry `data-tone` and the `--start`/`--length`/`--track*`/`--event-color`
+custom properties bound with `[ngStyle]`; the event block is `ngx-decaf-button` with its
+ARIA name and expanded state forwarded to the inner native button.
 
 ## Gotchas
 
-- **Never rename the published class hooks or the data attributes.** The component
-  spec, the palette spec and consumers select on `genui-schedule*` /
-  `data-genui-schedule*` verbatim.
-- **Colors live in the stylesheet, not in `theme.ts`.** The slot values are hook class
-  names; the `.scss` resolves colors through `--dcf-g-*` → `--dcf-alias-*` →
-  `--decaf-*` → `--dcf-color-*` and compiles `_genui-palette.scss`. A literal hex is a
-  palette violation.
+- **Never rename the stable slots and data hooks.** The component spec, the palette spec
+  and consumers select on the theme slots and `data-genui-schedule*` / `data-slot` hooks.
+- **Colours live in the palette utilities of `theme.ts`.** Every slot is a Tailwind class
+  string with its `dark:` pair; a literal hex/rgb/oklch in a slot is a palette violation.
+  The stylesheet keeps host geometry, the event container-query rules and
+  `_genui-palette.scss`.
 - **The clock axis must be a clock axis.** Schedule events use `HH:mm` values; a date
   range belongs to the gantt renderer. `24:00` is accepted only as an end bound.
 - **No `ChangeDetectionStrategy` is added** (program policy); the component relies on

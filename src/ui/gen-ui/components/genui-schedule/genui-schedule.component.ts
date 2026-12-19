@@ -1,12 +1,13 @@
+import { NgStyle } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfButtonComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiI18nService } from '../../i18n/genui-i18n';
 import { GENUI_LIMITS } from '../../limits';
 import type { GenuiBlockState } from '../../render-context';
 import { safeScheduleColor, scheduleMinutes } from '../../schedule-data';
 import type { GenuiNode, GenuiSchedule, GenuiScheduleEvent, GenuiScheduleRow } from '../../types';
-import type { IGenuiScheduleTheme } from './theme';
+import type { IGenuiScheduleTheme, ScheduleTone } from './theme';
 import { genuiScheduleTheme } from './theme';
 
 interface PositionedEvent {
@@ -100,12 +101,15 @@ function clockLabel(minutes: number): string {
  * either fires its GenUI action or expands its inline detail.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiScheduleTheme}, implements
+ * Tailwind class slots from {@link genuiScheduleTheme}, implements
  * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
  * render it by tag, and follows the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Every colour resolves through
+ * the library palette utilities in the theme map with their `dark:` pairs; the
+ * stylesheet keeps the host geometry, the event container-query rules and
+ * compiles the `_genui-palette.scss` dark mixin, so the published package
+ * carries the dark `--decaf-*` vocabulary with no extra consumer `styles`
+ * entry.
  * @class GenuiScheduleComponent
  * @example
  * ```html
@@ -117,11 +121,12 @@ function clockLabel(minutes: number): string {
   selector: 'ngx-decaf-genui-schedule',
   templateUrl: './genui-schedule.component.html',
   styleUrl: './genui-schedule.component.scss',
+  imports: [NgStyle, DcfButtonComponent],
   standalone: true,
 })
 export class GenuiScheduleComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the schedule renderer. */
-  protected readonly theme: IGenuiScheduleTheme = genuiScheduleTheme;
+  /** Tailwind class slots of the schedule renderer. */
+  readonly theme: IGenuiScheduleTheme = genuiScheduleTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -218,6 +223,75 @@ export class GenuiScheduleComponent implements IDecafComponent {
    */
   eventColor(entry: PositionedEvent): string | null {
     return safeScheduleColor(entry.event.color) ?? null;
+  }
+
+  /**
+   * @description Resolve the tone key of a schedule event
+   * @summary Maps the model tone to a known tone key, defaulting unknown or
+   * absent tones to the accent tone (same fallback as the previous stylesheet).
+   * @param {GenuiScheduleEvent} event Event whose tone should be resolved.
+   * @returns {ScheduleTone} The tone key used by the theme map.
+   */
+  toneOf(event: GenuiScheduleEvent): ScheduleTone {
+    const tone = event.tone;
+    return tone === 'success' || tone === 'warning' || tone === 'danger' || tone === 'muted'
+      ? tone
+      : 'accent';
+  }
+
+  /**
+   * @description Build the event block class string for the active view and colour
+   * @summary Selects the week or timeline geometry slot and appends either the
+   * tone state classes or, when a validated model colour is present, the
+   * `--event-color` override classes.
+   * @param {PositionedEvent} entry Positioned event to render.
+   * @returns {string} The complete class string for the event control.
+   */
+  eventClass(entry: PositionedEvent): string {
+    const base = this.timeline() ? this.theme.eventTimeline : this.theme.event;
+    const state = this.eventColor(entry) !== null ? this.theme.eventCustom : this.theme.tones[this.toneOf(entry.event)];
+    return `${base} ${state}`;
+  }
+
+  /**
+   * @description Build the inline CSS custom properties for an event block
+   * @summary Returns the positioning custom properties consumed by the event
+   * geometry utilities, adding `--event-color` only when {@link eventColor}
+   * validates the model colour.
+   * @param {PositionedEvent} entry Positioned event to style.
+   * @returns {Record<string, string>} Custom-property map bound via `[ngStyle]`.
+   */
+  eventStyle(entry: PositionedEvent): Record<string, string> {
+    const style: Record<string, string> = {
+      '--start': `${this.startPct(entry)}%`,
+      '--length': `${this.lengthPct(entry)}%`,
+      '--track': String(entry.track),
+      '--track-start': `${this.trackStart(entry)}%`,
+      '--track-width': `${this.trackWidth(entry)}%`,
+    };
+    const color = this.eventColor(entry);
+    if (color !== null) style['--event-color'] = color;
+    return style;
+  }
+
+  /**
+   * @description Pick the tick label slot for the active view and tick position
+   * @summary First and last ticks pin to the edges in both views while the middle
+   * ticks follow their `--position`; the view selects the complete slot string.
+   * @param {number} index Zero-based tick index.
+   * @param {number} total Tick count.
+   * @returns {string} The clock tick class string.
+   */
+  tickClass(index: number, total: number): string {
+    const last = total - 1;
+    if (this.timeline()) {
+      if (index === 0) return this.theme.tickTimelineFirst;
+      if (index === last) return this.theme.tickTimelineLast;
+      return this.theme.tickTimeline;
+    }
+    if (index === 0) return this.theme.tickFirst;
+    if (index === last) return this.theme.tickLast;
+    return this.theme.tick;
   }
 
   eventKey(rowIndex: number, eventIndex: number): string {

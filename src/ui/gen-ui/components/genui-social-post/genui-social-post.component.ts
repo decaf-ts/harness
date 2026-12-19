@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from "@angular/common";
+import { NgStyle, NgTemplateOutlet } from "@angular/common";
 import {
   Component,
   ElementRef,
@@ -12,7 +12,9 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfIconComponent,
+  DcfImageComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
@@ -111,14 +113,14 @@ function handleOf(author: { handle?: string }): string | undefined {
  * rendering.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiSocialPostTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Its stylesheet compiles the
- * `_genui-palette.scss` dark mixin and resolves every color through the
- * `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*` token chain, so
- * the published package carries the dark `--decaf-*` vocabulary with no extra
- * consumer `styles` entry.
+ * Tailwind class slots from {@link genuiSocialPostTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Every colour resolves through
+ * the library palette utilities in the theme map with their `dark:` pairs; the
+ * stylesheet keeps the host geometry and compiles the `_genui-palette.scss`
+ * dark mixin, so the published package carries the dark `--decaf-*` vocabulary
+ * with no extra consumer `styles` entry.
  * @class GenuiSocialPostComponent
  * @example
  * ```html
@@ -130,12 +132,18 @@ function handleOf(author: { handle?: string }): string | undefined {
   selector: "ngx-decaf-genui-social-post",
   templateUrl: "./genui-social-post.component.html",
   styleUrl: "./genui-social-post.component.scss",
-  imports: [NgTemplateOutlet, DcfIconComponent],
+  imports: [
+    NgStyle,
+    NgTemplateOutlet,
+    DcfButtonComponent,
+    DcfIconComponent,
+    DcfImageComponent,
+  ],
   standalone: true,
 })
 export class GenuiSocialPostComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the social post renderer. */
-  protected readonly theme: IGenuiSocialPostTheme = genuiSocialPostTheme;
+  /** Tailwind class slots of the social post renderer. */
+  readonly theme: IGenuiSocialPostTheme = genuiSocialPostTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -362,6 +370,37 @@ export class GenuiSocialPostComponent implements IDecafComponent {
     return status.level === "over"
       ? String(status.remaining)
       : `${status.weightedLength}/${limit}`;
+  }
+
+  /**
+   * @description Pick the counter slot for a post's character status
+   * @summary Returns the neutral counter slot, or the near/error replacement slot
+   * whose text ink and weight keep the state readable in both palettes.
+   * @param {string} text Post text measured against the budget.
+   * @param {number} limit Weighted-character budget.
+   * @returns {string} The counter class string for the current status level.
+   */
+  counterClass(text: string, limit: number): string {
+    const level = xCharStatus(text, limit).level;
+    if (level === "near") return this.theme.counterNear;
+    if (level === "over" || level === "invalid") return this.theme.counterError;
+    return this.theme.counter;
+  }
+
+  /**
+   * @description Pick the counter ring fill slot for a post's character status
+   * @summary Mirrors {@link counterClass} on the ring so the stroke stays at or
+   * above the 3:1 non-text contrast floor in both palettes.
+   * @param {string} text Post text measured against the budget.
+   * @param {number} limit Weighted-character budget.
+   * @returns {string} The counter fill class string for the current status level.
+   */
+  counterFillClass(text: string, limit: number): string {
+    const level = xCharStatus(text, limit).level;
+    if (level === "near") return this.theme.counterFillNear;
+    if (level === "over" || level === "invalid")
+      return this.theme.counterFillError;
+    return this.theme.counterFill;
   }
 
   charDash(text: string, limit: number): number {

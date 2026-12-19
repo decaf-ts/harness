@@ -8,8 +8,7 @@ import {
 } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
-import { readFileSync } from "fs";
-import { join } from "path";
+import { TranslateModule } from "@ngx-translate/core";
 import { GENUI_LIMITS } from "../../limits";
 import { GenuiBlockState } from "../../render-context";
 import { repairSchedule } from "../../schedule-data";
@@ -62,13 +61,6 @@ function cssVar(element: Element | null, name: string): string {
   return (element as HTMLElement | null)?.style.getPropertyValue(name) ?? "";
 }
 
-const TRANSPARENT_FILLS = [
-  "",
-  "transparent",
-  "rgba(0, 0, 0, 0)",
-  "rgba(0,0,0,0)",
-];
-
 let mediaDark: WritableSignal<boolean>;
 
 /** Media-service stub: records the dark signal and toggles the class on the host. */
@@ -87,46 +79,24 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-function stylesheetText(): string {
-  return readFileSync(
-    join(
-      process.cwd(),
-      "src/gen-ui/components/genui-schedule/genui-schedule.component.scss"
-    ),
-    "utf8"
+function hasSlot(element: Element | null, slot: string): boolean {
+  const tokens = slot.split(" ").filter(Boolean);
+  return element !== null && tokens.every((token) => element.classList.contains(token));
+}
+
+function eventHost(
+  fixture: ComponentFixture<GenuiScheduleComponent>,
+  label: string
+): HTMLElement {
+  const hosts = Array.from(
+    root(fixture).querySelectorAll<HTMLElement>("[data-genui-schedule-event]")
   );
-}
-
-function stylesheetDefault(property: string): string {
-  return (
-    new RegExp(`--${property}:\\s*([^;]+);`)
-      .exec(stylesheetText())?.[1]
-      ?.trim() ?? ""
+  const match = hosts.find(
+    (host) => host.querySelector("button")?.getAttribute("aria-label") === label
   );
-}
-
-// Palette-only styles end each chain in a `--dcf-color-*` token instead of a
-// literal hex; keep the token name during the unwrap so the resolved tone stays
-// a concrete, non-transparent palette value.
-function resolvedFill(element: HTMLElement, defaultTone: string): string {
-  const eventColor = element.style.getPropertyValue("--event-color").trim();
-  const value = eventColor === "" ? defaultTone : eventColor;
-  let current = value.trim();
-  for (let pass = 0; pass < 8; pass += 1) {
-    const next = current.replace(
-      /var\((--[\w-]+)(?:,\s*([^()]+))?\)/g,
-      (_match, name, fallback) => {
-        if (fallback !== undefined) return fallback.trim();
-        return name.startsWith("--dcf-color-") ? name : "";
-      }
-    );
-    if (next === current) break;
-    current = next;
-  }
-  return current.trim();
-}
-
-function expectSlotRendered(
+  expect(match, `event ${label}`).toBeDefined();
+  return match!;
+}function expectSlotRendered(
   fixture: ComponentFixture<GenuiScheduleComponent>,
   slot: string,
   label: string
@@ -170,7 +140,7 @@ const WEEK_SPEC = {
 describe("GenuiScheduleComponent", () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [GenuiScheduleComponent],
+      imports: [GenuiScheduleComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -189,25 +159,22 @@ describe("GenuiScheduleComponent", () => {
     expect(figure).not.toBeNull();
     expect(figure?.getAttribute("data-view")).toBe("week");
     expect(
-      root(fixture).querySelector(".genui-schedule__title")?.textContent?.trim()
+      root(fixture).querySelector('[data-slot="schedule-title"]')?.textContent?.trim()
     ).toBe("Class timetable");
 
     const headings = Array.from(
-      root(fixture).querySelectorAll(".genui-schedule__heading")
+      root(fixture).querySelectorAll('[data-slot="schedule-heading"]')
     ).map((node) => node.textContent?.trim());
     expect(headings).toEqual(
       expect.arrayContaining(["Time", "Monday", "Tuesday"])
     );
     const ticks = Array.from(
-      root(fixture).querySelectorAll(".genui-schedule__tick")
+      root(fixture).querySelectorAll('[data-slot="schedule-tick"]')
     ).map((node) => node.textContent?.trim());
     expect(ticks).toContain("08:00");
     expect(ticks).toContain("12:00");
 
-    const lab = root(fixture).querySelector(
-      '[aria-label="Lab, Monday, 09:00–10:00"]'
-    ) as HTMLElement;
-    expect(lab).not.toBeNull();
+    const lab = eventHost(fixture, "Lab, Monday, 09:00–10:00");
     // 09:00 is 25% into the 08:00-12:00 axis; a one-hour event is 25% long.
     expect(cssVar(lab, "--start")).toBe("25%");
     expect(cssVar(lab, "--length")).toBe("25%");
@@ -215,15 +182,11 @@ describe("GenuiScheduleComponent", () => {
     expect(cssVar(lab, "--track-width")).toBe("50%");
     expect(lab.getAttribute("data-tone")).toBe("accent");
 
-    const second = root(fixture).querySelector(
-      '[aria-label="Overlap, Monday, 09:30–10:30"]'
-    ) as HTMLElement;
+    const second = eventHost(fixture, "Overlap, Monday, 09:30–10:30");
     expect(cssVar(second, "--track")).toBe("1");
     expect(cssVar(second, "--track-start")).toBe("50%");
 
-    const standalone = root(fixture).querySelector(
-      '[aria-label="Standalone, 08:00–08:30"]'
-    ) as HTMLElement;
+    const standalone = eventHost(fixture, "Standalone, 08:00–08:30");
     expect(cssVar(standalone, "--start")).toBe("0%");
     expect(cssVar(standalone, "--length")).toBe("12.5%");
   });
@@ -236,7 +199,7 @@ describe("GenuiScheduleComponent", () => {
         ?.getAttribute("data-view")
     ).toBe("timeline");
     expect(
-      root(fixture).querySelector(".genui-schedule__event")
+      root(fixture).querySelector("[data-genui-schedule-event] button")
     ).not.toBeNull();
   });
 
@@ -246,11 +209,7 @@ describe("GenuiScheduleComponent", () => {
     blockState.onAction = (name, payload) => fired.push({ name, payload });
     const fixture = mount(WEEK_SPEC, blockState);
 
-    (
-      root(fixture).querySelector(
-        '[aria-label="Lab, Monday, 09:00–10:00"]'
-      ) as HTMLButtonElement
-    ).click();
+    eventHost(fixture, "Lab, Monday, 09:00–10:00").click();
     fixture.detectChanges();
 
     expect(fired).toEqual([
@@ -266,11 +225,7 @@ describe("GenuiScheduleComponent", () => {
       },
     ]);
 
-    (
-      root(fixture).querySelector(
-        '[aria-label="Standalone, 08:00–08:30"]'
-      ) as HTMLButtonElement
-    ).click();
+    eventHost(fixture, "Standalone, 08:00–08:30").click();
     fixture.detectChanges();
     expect(fired[1]).toEqual({
       name: "open-standalone",
@@ -290,11 +245,10 @@ describe("GenuiScheduleComponent", () => {
     blockState.onAction = onAction;
     const fixture = mount(WEEK_SPEC, blockState);
 
-    const overlap = root(fixture).querySelector(
-      '[aria-label="Overlap, Monday, 09:30–10:30"]'
-    ) as HTMLButtonElement;
+    const overlapHost = eventHost(fixture, "Overlap, Monday, 09:30–10:30");
+    const overlap = overlapHost.querySelector("button") as HTMLButtonElement;
     expect(overlap.getAttribute("aria-expanded")).toBe("false");
-    overlap.click();
+    overlapHost.click();
     fixture.detectChanges();
 
     expect(onAction).not.toHaveBeenCalled();
@@ -304,7 +258,7 @@ describe("GenuiScheduleComponent", () => {
     expect(tooltip?.textContent).toContain("09:30–10:30");
     expect(overlap.getAttribute("aria-expanded")).toBe("true");
 
-    overlap.click();
+    overlapHost.click();
     fixture.detectChanges();
     expect(root(fixture).querySelector('[role="tooltip"]')).toBeNull();
   });
@@ -323,7 +277,7 @@ describe("GenuiScheduleComponent", () => {
       ],
     });
     const unsafeEvent = root(invalid).querySelector(
-      ".genui-schedule__event"
+      "[data-genui-schedule-event]"
     ) as HTMLElement;
     expect(unsafeEvent).not.toBeNull();
     expect(cssVar(unsafeEvent, "--event-color")).toBe("");
@@ -334,32 +288,22 @@ describe("GenuiScheduleComponent", () => {
       rows: [{ label: "Safe", start: "09:00", end: "10:00", color: "#fb923c" }],
     });
     const safeEvent = root(valid).querySelector(
-      ".genui-schedule__event"
+      "[data-genui-schedule-event]"
     ) as HTMLElement;
     expect(cssVar(safeEvent, "--event-color")).toBe("#fb923c");
   });
 
-  it("falls back to the default tone for invalid-but-shaped event colours", () => {
-    const defaultTone = stylesheetDefault("tone-color");
-    expect(defaultTone).not.toBe("");
-    const defaultFill = resolvedFill(
-      document.createElement("div"),
-      defaultTone
+  it("falls back to the default accent tone for invalid-but-shaped event colours", () => {
+    // The default accent tone paints the leading rule and the tint from the
+    // palette tokens in both palettes; no literal colour is involved.
+    expect(genuiScheduleTheme.tones.accent).toContain(
+      "border-s-secondary-light-500"
     );
-    expect(defaultFill).toMatch(/color-mix|#|rgb|hsl|--dcf-color-/i);
-    // jsdom cannot evaluate the stylesheet's paint chain (computed styles through
-    // color-mix()/custom properties always report rgba(0, 0, 0, 0)), so the
-    // fallback wiring itself is asserted here instead: the event rule resolves
-    // --fill-color from the event colour with the default tone as fallback and
-    // paints the event element with it. With --event-color empty and no data-tone
-    // attribute (asserted per colour below), the fill is the default tone proven
-    // non-transparent via defaultFill.
-    const scheduleCss = stylesheetText();
-    expect(scheduleCss).toMatch(
-      /--fill-color:\s*var\(--event-color,\s*var\(--tone-color\)\)/
+    expect(genuiScheduleTheme.tones.accent).toContain(
+      "bg-secondary-light-500/10"
     );
-    expect(scheduleCss).toMatch(
-      /\.genui-schedule__event\s*\{[^}]*?background:\s*color-mix/
+    expect(genuiScheduleTheme.tones.accent).toContain(
+      "dark:border-s-secondary-light-400"
     );
     const invalid = [
       "#abcde",
@@ -378,20 +322,16 @@ describe("GenuiScheduleComponent", () => {
         axis: { start: "08:00", end: "12:00" },
         rows: [{ label: "Unsafe", start: "09:00", end: "10:00", color }],
       });
-      const event = root(fixture).querySelector(
-        ".genui-schedule__event"
+      const host = root(fixture).querySelector(
+        "[data-genui-schedule-event]"
       ) as HTMLElement;
-      expect(event).not.toBeNull();
-      expect(cssVar(event, "--event-color")).toBe("");
-      expect(event.getAttribute("data-tone")).toBeNull();
-      const fill = resolvedFill(event, defaultTone);
-      expect(fill).toBe(defaultFill);
-      expect(TRANSPARENT_FILLS).not.toContain(fill);
-      // The computed-style form is not usable under jsdom (it cannot resolve
-      // color-mix()/custom properties, so backgroundColor is always
-      // rgba(0, 0, 0, 0)); the event element is instead asserted as the rendered
-      // painted node (content and aria-label present), and the fill it resolves
-      // to was proven above.
+      const event = host.querySelector("button") as HTMLButtonElement;
+      expect(host).not.toBeNull();
+      expect(cssVar(host, "--event-color")).toBe("");
+      expect(host.getAttribute("data-tone")).toBeNull();
+      expect(hasSlot(event, genuiScheduleTheme.event)).toBe(true);
+      expect(hasSlot(event, genuiScheduleTheme.tones.accent)).toBe(true);
+      expect(event.className).not.toContain("[background:");
       expect(event.textContent).toContain("09:00–10:00");
       expect(event.getAttribute("aria-label")).toContain("Unsafe");
     }
@@ -412,7 +352,7 @@ describe("GenuiScheduleComponent", () => {
       rows: events,
     });
     expect(
-      root(rowsFixture).querySelectorAll(".genui-schedule__row")
+      root(rowsFixture).querySelectorAll('[data-slot="schedule-row"]')
     ).toHaveLength(GENUI_LIMITS.maxScheduleRows);
     expect(
       root(rowsFixture).querySelectorAll("[data-genui-schedule-event]")
@@ -443,7 +383,7 @@ describe("GenuiScheduleComponent", () => {
       rows: [],
     });
     expect(
-      root(fixture).querySelector(".genui-schedule__empty")?.textContent
+      root(fixture).querySelector('[data-slot="schedule-empty"]')?.textContent
     ).toContain("No events scheduled");
     expect(
       root(fixture).querySelector("[data-genui-schedule-event]")
@@ -470,10 +410,7 @@ describe("GenuiScheduleComponent", () => {
       expectSlotRendered(fixture, genuiScheduleTheme[slot], slot);
     }
 
-    const overlap = root(fixture).querySelector(
-      '[aria-label="Overlap, Monday, 09:30–10:30"]'
-    ) as HTMLButtonElement;
-    overlap.click();
+    eventHost(fixture, "Overlap, Monday, 09:30–10:30").click();
     fixture.detectChanges();
     expectSlotRendered(fixture, genuiScheduleTheme.tooltip, "tooltip");
 
@@ -500,9 +437,8 @@ describe("GenuiScheduleComponent", () => {
     expect(isSignal(component.elementClass)).toBe(true);
     expect(component.uid()).toMatch(/^dcf-genui-schedule-/);
 
-    const figure = root(fixture).querySelector(
-      `figure.${genuiScheduleTheme.root}`
-    ) as HTMLElement;
+    const figure = root(fixture).querySelector("figure") as HTMLElement;
+    expect(hasSlot(figure, genuiScheduleTheme.root)).toBe(true);
     expect(figure.classList.contains("caller-class")).toBe(false);
     fixture.componentRef.setInput("className", "caller-class");
     fixture.detectChanges();
@@ -521,7 +457,7 @@ describe("GenuiScheduleComponent", () => {
   it("dispatches through GenuiBlockComponent without the fallback text", () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [GenuiBlockComponent],
+      imports: [GenuiBlockComponent, TranslateModule.forRoot()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
