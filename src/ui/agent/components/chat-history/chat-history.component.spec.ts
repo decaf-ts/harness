@@ -241,7 +241,9 @@ describe('DcfChatHistoryComponent', () => {
       const rendered = items(fixture);
 
       expect(rendered).toHaveLength(5);
-      expect(element(fixture).querySelectorAll('[data-active="true"]')).toHaveLength(1);
+      expect(element(fixture).querySelectorAll('ngx-decaf-chat-history-item [data-state="active"]')).toHaveLength(1);
+      expect(rendered[1].querySelector('[data-state="active"]')).not.toBeNull();
+      expect(rendered[0].querySelector('[data-state="active"]')).toBeNull();
       const activeRow = rendered[1].querySelector('.dcf-chat-history-item') as HTMLElement;
       expect(activeRow.getAttribute('aria-current')).toBe('true');
       const inactiveRow = rendered[0].querySelector('.dcf-chat-history-item') as HTMLElement;

@@ -41,7 +41,7 @@ export const chatGreetingTheme = {
   animated:
     'animate-[dcf-chat-greeting-enter_320ms_ease-out_both] motion-reduce:animate-none',
   iconContainer:
-    'inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-400 dark:bg-primary-500/10 dark:text-primary-400 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+    'inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   icon: 'block',
   title: 'm-0 text-lg font-semibold text-gray-900 dark:text-white',
   titleInfo:

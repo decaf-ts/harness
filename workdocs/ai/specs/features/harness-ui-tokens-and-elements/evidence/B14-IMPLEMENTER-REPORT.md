@@ -48,8 +48,9 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
   icons marked `aria-hidden`; `chat-history-item` `data-state` exposes active/confirming/default
   and forced-colors active outline moved to utilities.
 - **Contrast fixes (AA in both themes):**
-  - `chat-header`: badge `bg-primary-600 text-white` (dark 2.11:1) -> `dark:bg-primary-400
-    dark:text-gray-950` (16.38:1 dark, 17.95:1 light).
+  - `chat-header`: badge `bg-primary-600 text-white` (dark 2.11:1) -> `dark:bg-primary-300
+    dark:text-gray-950` (5.53:1 dark, 17.95:1 light; the first pass used `primary-400`, whose
+    resolved `#5a5a5a` failed at 2.92:1 and was corrected in review round 1).
   - `chat-history-item`: preview/meta/delete `text-gray-500` on active `primary-50`/hover
     `gray-100` were 3.86/4.39:1 -> `text-gray-600 dark:text-gray-400` (6.04/6.87:1 light,
     6.82:1+ dark); active forced-colors outline moved to utilities; confirm-delete white on
@@ -122,7 +123,9 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
   greeting/header/history fragment headings handled consistently; `chat-history-item` active
   forced-colors outline preserved.
 - Contrast (`contrast_checker.py` on resolved token values, light / dark): header badge
-  `#ffffff/#171717` 17.95 light and `#030712/#e7e8e9` 16.38 dark PASS; history-item preview/meta
+  `#ffffff/#171717` 17.95 light and `#030712/#868686` 5.53 dark PASS (review round 1 correction:
+  `#e7e8e9` was the dark harness primary, not the resolved `--color-primary-400` `#5a5a5a`);
+  history-item preview/meta
   `#4a5565/#e6e6e6` 6.04, `#4a5565/#f3f4f6` 6.87, `#4a5565/#fef2f2` 6.9 PASS; history-item
   confirm-delete `#ffffff/#7e0004` 11.16 light / `#ffffff/#ca3928` 5.08 dark PASS; code-block
   token/header pairs on `#0a0a0a`/`#171717` >=9.5 PASS; muted neutral pairs `#6a7282/#ffffff`

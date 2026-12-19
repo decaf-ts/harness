@@ -12,10 +12,10 @@ export interface IChatAttachmentInputTheme {
 }
 
 export const chatAttachmentInputTheme = {
-  root: 'dcf-chat-attachment-input inline-flex items-center gap-2',
+  root: 'dcf-chat-attachment-input relative inline-flex items-center gap-2',
   trigger:
-    'dcf-touch-target-hit inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
-  file: 'sr-only absolute h-px w-px min-h-6 min-w-6 opacity-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
+    'dcf-touch-target-hit inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 outline-none hover:bg-gray-50 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-primary-300/30 forced-colors:forced-color-adjust-auto',
+  file: 'sr-only absolute h-px w-px min-h-6 min-w-6 opacity-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-300',
   hint: 'sr-only',
   error: 'm-0 inline-flex items-center gap-1 text-xs text-red-700 dark:text-red-300',
   overlay:

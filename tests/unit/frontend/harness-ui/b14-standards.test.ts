@@ -172,6 +172,30 @@ describe("batch B14 standards", () => {
     expect(historyItemTheme).toMatch(/active:\s*'[^']*forced-colors:outline-1/);
   });
 
+  it("keeps dark accents on the AA-safe primary-300 step and the attachment root positioned", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
+      expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
+    }
+    expect(read("src/ui/agent/components/chat-header/theme.ts")).toContain(
+      "dark:bg-primary-300 dark:text-gray-950"
+    );
+    expect(read("src/ui/agent/components/chat-history-item/theme.ts")).toContain(
+      "dark:border-primary-300"
+    );
+    expect(read("src/ui/agent/components/chat-greeting/theme.ts")).toContain(
+      "dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300"
+    );
+    const attachment = read("src/ui/agent/components/chat-attachment-input/theme.ts");
+    expect(attachment).toContain(
+      "root: 'dcf-chat-attachment-input relative inline-flex items-center gap-2'"
+    );
+    expect(attachment).toContain("dark:focus-visible:outline-primary-300");
+    expect(attachment).toContain("dark:focus-visible:ring-primary-300/30");
+    expect(
+      read("src/ui/agent/components/chat-code-block/theme.ts").match(/focus-visible:outline-primary-300/g) ?? []
+    ).toHaveLength(2);
+  });
+
   it("keeps tests and component specs free of the removed B14 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b14-standards.test.ts";
     const files = [

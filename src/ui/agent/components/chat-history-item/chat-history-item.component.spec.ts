@@ -209,7 +209,7 @@ describe('DcfChatHistoryItemComponent', () => {
       expect(element(fixture).querySelector('[data-slot="visibility"]')?.textContent).toContain('Public');
     });
 
-    it('applies the active class and aria-current when active', () => {
+    it('applies the active state and aria-current when active', () => {
       const fixture = mount({ active: true });
 
       expect(articleOf(fixture).getAttribute('data-state')).toBe('active');

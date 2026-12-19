@@ -30,7 +30,7 @@ export interface IChatHistoryItemTheme {
 export const chatHistoryItemTheme = {
   root: 'dcf-chat-history-item rounded-lg border transition-colors motion-reduce:transition-none hover:bg-gray-100 focus-within:bg-gray-100 dark:hover:bg-gray-800 dark:focus-within:bg-gray-800',
   defaultState: 'border-transparent',
-  active: 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-950 forced-colors:outline-1 forced-colors:outline-[Highlight] forced-colors:outline-offset-[-1px]',
+  active: 'border-primary-500 bg-primary-50 dark:border-primary-300 dark:bg-primary-950 forced-colors:outline-1 forced-colors:outline-[Highlight] forced-colors:outline-offset-[-1px]',
   confirming: 'border-gray-400 dark:border-gray-600',
   row: 'flex items-start gap-1 p-1',
   main: 'flex min-h-11 min-w-11 flex-1 items-start justify-start gap-2 rounded-lg p-2 text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
