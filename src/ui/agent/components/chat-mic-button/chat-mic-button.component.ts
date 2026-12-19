@@ -35,7 +35,7 @@ export class DcfChatMicButtonComponent implements IDecafComponent {
     mergeTheme<IChatMicButtonTheme>(chatMicButtonTheme, this.theme())
   );
   protected readonly buttonClass = computed(() =>
-    `${this.resolvedTheme().button} ${this.disabled() ? this.resolvedTheme().disabled : ''}`.trim()
+    `${this.resolvedTheme().button} ${this.disabled() ? this.resolvedTheme().disabled : this.resolvedTheme().enabled}`.trim()
   );
 
   /** Emits `toggleEvent` only while enabled; disabled clicks are swallowed. */

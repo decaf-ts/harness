@@ -170,7 +170,7 @@ export class AgentChatService {
     modelSelection?: AgentChatModelSelection
   ): Promise<void> {
     const text = message.trim();
-    if (!text || this.running()) return;
+    if ((!text && attachments.length === 0) || this.running()) return;
     this.error.set(null);
     this.chat.clearError();
     const metadata: AgentChatUIMessageMetadata = {

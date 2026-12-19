@@ -49,6 +49,8 @@
       [theme]="composerTheme"
       [background]="'default'"
       [placeholder]="'harness.workspace.composer.placeholder'"
+      [sendLabel]="'harness.workspace.composer.send'"
+      [stopLabel]="'harness.workspace.composer.stop'"
       [value]="draft()"
       [running]="running()"
       [hasAttachments]="attachments().length > 0"
@@ -101,6 +103,7 @@
       </div>
       <div chatComposerEnd [class]="theme.endSelectors">
         <ngx-decaf-harness-workspace-approval-selector />
+        <ngx-decaf-chat-mic-button />
       </div>
     </ngx-decaf-chat-composer>
   </div>

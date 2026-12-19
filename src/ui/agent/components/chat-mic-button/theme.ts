@@ -3,6 +3,7 @@ export interface IChatMicButtonTheme {
   readonly root: string;
   readonly button: string;
   readonly disabled: string;
+  readonly enabled: string;
   readonly glyph: string;
   readonly tooltip: string;
 }
@@ -12,6 +13,7 @@ export const chatMicButtonTheme = {
   button:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20',
   disabled: 'cursor-not-allowed opacity-50',
+  enabled: 'cursor-pointer',
   glyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/microphone.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   tooltip:

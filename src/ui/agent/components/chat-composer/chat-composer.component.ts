@@ -51,6 +51,10 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly placeholder = input<string>('component.agent.composer.promptPlaceholder');
   /** Whether a file is staged so Send stays enabled on an empty draft. */
   readonly hasAttachments = input(false);
+  /** Translation key of the Send accessible name. */
+  readonly sendLabel = input<string>('component.agent.composer.send');
+  /** Translation key of the Stop accessible name. */
+  readonly stopLabel = input<string>('component.agent.composer.stop');
   readonly minRows = input(1);
   readonly maxRows = input(6);
   readonly ariaLabel = input('');

@@ -31,6 +31,7 @@ import {
   DcfChatContextMeterComponent,
   DcfChatConversationComponent,
   DcfChatMessageComponent,
+  DcfChatMicButtonComponent,
   DcfChatModelSelectorComponent,
   DcfChatThinkingMessageComponent,
 } from "@harness/agent";
@@ -68,6 +69,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatAttachmentInputComponent,
     DcfChatAttachmentPreviewComponent,
     DcfChatContextMeterComponent,
+    DcfChatMicButtonComponent,
     DcfChatModelSelectorComponent,
     DcfTranslatePipe,
     HarnessAtFilePickerComponent,

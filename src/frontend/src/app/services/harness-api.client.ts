@@ -23,7 +23,7 @@ import { HarnessError } from "@decaf-ts/harness/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
-import type { ChatMessageModelSelection } from "../transport/chat-message-body";
+import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";
 import { Environment } from "../../environments/environment";
 import type { HarnessUiEnv } from "../../environments/types";
 
@@ -1044,11 +1044,12 @@ export class HarnessApiClient {
     sessionId: string,
     content: string,
     selection?: ChatMessageModelSelection,
+    attachments?: readonly ChatMessageAttachment[],
   ): Promise<void> {
     await this.request<unknown>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/messages`,
-      chatMessageBody(content, selection),
+      chatMessageBody(content, selection, attachments),
     );
   }
 
