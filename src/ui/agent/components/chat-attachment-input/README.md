@@ -61,3 +61,13 @@ The trigger is a 40 pixel square library button with an expanded hit area, visib
 ## Testing
 
 The spec preserves the upstream behavior tests and adds the shared component, theme-slot, compiled-style, dark-mode, library-control, accessibility, and focus-target checks.
+
+## Workspace contract additions
+
+| Input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `theme` | `Partial<IChatAttachmentInputTheme>` | — | Theme override merged with `mergeTheme`; templates read `resolvedTheme()`. |
+| `iconSize` | `number` | `20` | Pixel size of the `+` sprite glyph. |
+| `showHint` | `boolean` | `true` | When `false` the paste-hint paragraph is not rendered. |
+| `tooltip` | `string` | `component.agent.attachment_input.add` | Translation key of the trigger tooltip/title. |
+| `glyph` theme slot | `string` | `''` | Non-empty replaces the sprite glyph with a CSS mask (the workspace passes its 14 px plus glyph). |

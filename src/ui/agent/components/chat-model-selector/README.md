@@ -41,3 +41,27 @@ The English and Portuguese catalogs define `component.agent.model_selector.label
 ## Theme
 
 `chatModelSelectorTheme` in `theme.ts` owns all visual classes. Row internals use `data-slot` hooks (`group-title`, `row-check`, `option-label`, `pane-title`, `back-icon`) instead of CSS class selectors. The SCSS file contains only host positioning rules.
+
+## Single-panel variant (`variant="panel"`)
+
+The default and `compact` modes render exactly as before. `variant="panel"` renders a labelled
+trigger (provider mark, model name, effort) and one 256 px panel: search, provider tray with
+the manage-providers button, the active provider's model list (favourites first, "Default" tag),
+the Effort row, the conditional Fast mode row and the Auto-compact segmented row.
+
+| Input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `variant` | `'default' \| 'panel'` | `'default'` | Single-panel layout with labelled trigger. |
+| `fastMode` | `boolean` | `false` | Fast mode switch state. |
+| `autoCompact` | `'auto' \| '200k' \| '1m'` | `'auto'` | Active Auto-compact segment. |
+| `favorites` | `readonly AgentChatModelFavorite[]` | `[]` | Favourite models shown first for the active provider. |
+| `providerIcons` | `Record<string, string>` | `{}` | Optional provider mark URL override keyed by provider label. |
+| `searchPlaceholder` | `string` | `harness.workspace.composer.search` | Search placeholder key. |
+| `fastModeChange` | `boolean` output | — | Requested Fast mode state. |
+| `autoCompactChange` | `'auto' \| '200k' \| '1m'` output | — | Requested Auto-compact setting. |
+| `favoriteToggleEvent` | `AgentChatModelFavorite` output | — | Star toggled without selecting the model. |
+| `manageProvidersEvent` | `void` output | — | Manage providers button activated (the panel closes first). |
+
+`providerMark(providerId, baseUrl)` is the public resolver method (provider id plus base URL
+host; `mock` none, `deepseek` mark, host table, else `cloud-code`). The Fast mode row shows iff
+the selected model (else the default, else the first model) has `supportsFast === true`.

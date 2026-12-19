@@ -36,3 +36,12 @@ The English and Portuguese catalogs define `component.agent.attachment_preview.l
 ## Theme
 
 `chatAttachmentPreviewTheme` in `theme.ts` owns image, text and file item states, metadata chips, thumbnails and the remove button. Stable `data-slot` hooks (`item`, `thumb`, `fallback-icon`, `excerpt`, `chip`) mark the test-asserted regions. The SCSS file contains only the host display rule.
+
+## Workspace contract additions
+
+| Input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `theme` | `Partial<IChatAttachmentPreviewTheme>` | — | Theme override merged with `mergeTheme`; templates read `resolvedTheme()`. |
+| `variant` | `'card' \| 'pill'` | `'card'` | `pill` renders the compact 26 px pill row (no size/mime chips); `card` keeps the original DOM. |
+
+Pill mode uses the `pill*` theme slots: 24x24 thumbnail (image preview or file glyph mask), 12 px muted name truncated at 120 px and a 12 px remove glyph.

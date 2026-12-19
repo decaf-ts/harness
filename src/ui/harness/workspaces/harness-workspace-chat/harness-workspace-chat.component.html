@@ -102,7 +102,7 @@
         />
       </div>
       <div chatComposerEnd [class]="theme.endSelectors">
-        <ngx-decaf-harness-workspace-approval-selector />
+        <ngx-decaf-harness-workspace-approval-selector [disabled]="running()" />
         <ngx-decaf-chat-mic-button />
       </div>
     </ngx-decaf-chat-composer>

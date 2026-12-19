@@ -44,7 +44,7 @@ export const chatAttachmentPreviewTheme = {
     'inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full text-gray-600 outline-none hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:focus-visible:outline-cyan-400',
   pillList: 'm-0 flex flex-wrap items-center gap-1.5 p-0',
   pillItem:
-    'flex h-[26px] max-w-full items-center gap-1.5 rounded-md bg-[var(--dcf-harness-interactive-hover)] py-px pl-px pr-1 text-[var(--dcf-harness-fg-muted)]',
+    'flex h-[26px] max-w-full items-center gap-1.5 rounded-[8px] bg-[var(--dcf-harness-interactive-hover)] py-px pl-px pr-1 text-[var(--dcf-harness-fg-muted)]',
   pillThumb: 'size-6 rounded-md object-cover',
   pillFallback:
     'flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg-muted)]',

@@ -63,3 +63,15 @@ Visible labels and status text use the `component.agent.composer` English and Po
 ## Testing
 
 The spec checks the signal contract, both projected slots and the default slot, send/stop click and Enter behavior, every theme slot, dark mode, accessible names, and focus targets.
+
+## Workspace contract additions
+
+| Input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `theme` | `Partial<IChatComposerTheme>` | — | Theme override merged with `mergeTheme`; templates read `resolvedTheme()`. |
+| `background` | `ChatComposerBackground` (`ElementColor \| 'none'`) | `'none'` | Card surface fill from the theme `background` record; `'none'` is transparent. |
+| `hasAttachments` | `boolean` | `false` | Keeps Send enabled on an empty draft while a file is staged. |
+| `sendLabel`, `stopLabel` | `string` | library keys | Translation keys of the Send and Stop accessible names. |
+| `placeholder` | `string` | `component.agent.composer.promptPlaceholder` | Translation key; the value always goes through the translate pipe (a non-key renders as given). |
+
+`[chatComposerTop]` projects content into the `<form>` card before the label and textarea (the workspace chat puts the attachment pill row there). The default theme's `root` slot no longer carries background utilities; the fill moved to the `background` record and the default `'none'` is transparent (do not regress: C38 pins every other default slot byte for byte). Optional `sendGlyph` / `stopGlyph` theme slots replace the sprite glyph with a CSS mask.

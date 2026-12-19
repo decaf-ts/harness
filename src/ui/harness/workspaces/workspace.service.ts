@@ -288,8 +288,10 @@ export class WorkspaceService {
       const running = this.chat.running();
       untracked(() => {
         if (this.wasRunning && !running) {
-          void this.loadSessions().then(() => this.syncTabTitles());
-          void this.refreshContextReading();
+          void this.loadSessions().then(() => {
+            this.syncTabTitles();
+            return this.refreshContextReading();
+          });
         }
         this.wasRunning = running;
       });

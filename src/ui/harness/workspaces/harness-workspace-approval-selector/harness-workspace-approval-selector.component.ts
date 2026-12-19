@@ -50,6 +50,8 @@ import {
 export class HarnessWorkspaceApprovalSelectorComponent {
   /** Optional theme override merged with the component default theme. */
   readonly theme = input<Partial<IHarnessWorkspaceApprovalSelectorTheme>>();
+  /** Disables the trigger while a response is running. */
+  readonly disabled = input(false);
   protected readonly resolvedTheme = computed<IHarnessWorkspaceApprovalSelectorTheme>(() =>
     mergeTheme<IHarnessWorkspaceApprovalSelectorTheme>(
       harnessWorkspaceApprovalSelectorTheme,
@@ -72,6 +74,7 @@ export class HarnessWorkspaceApprovalSelectorComponent {
 
   /** Toggles the menu. */
   protected handleToggle(): void {
+    if (this.disabled()) return;
     this.open.update((open) => !open);
   }
 

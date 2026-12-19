@@ -23,7 +23,7 @@ export const chatContextMeterTheme = {
   track: 'transition-colors',
   arc: 'transition-[stroke-dasharray] duration-300 motion-reduce:transition-none',
   tooltip:
-    'pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-max max-w-64 rounded-md border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1.5 text-xs text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-popover)] group-hover:block group-focus-visible:block',
+    'pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-max max-w-64 rounded-md border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1.5 text-xs text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-popover)] group-hover:block group-focus-within:block',
   tooltipTitle: 'm-0 font-medium',
   tooltipValue: 'm-0 tabular-nums',
 } as const satisfies IChatContextMeterTheme;

@@ -3,6 +3,7 @@
     type="button"
     [unstyled]="true"
     [className]="resolvedTheme().trigger"
+    [disabled]="disabled()"
     [ariaLabel]="currentKey() | translate"
     [ariaExpanded]="open()"
     [ariaHasPopup]="'menu'"
