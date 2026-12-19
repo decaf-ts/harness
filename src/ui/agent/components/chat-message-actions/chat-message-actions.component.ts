@@ -72,7 +72,7 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canEdit = input<boolean | null>(null);
   /** Capability override for deleting. */
   readonly canDelete = input<boolean | null>(null);
-  /** Whether the action bar remains visible without hover/focus. */
+  /** Marks the action bar persistent (`data-persistent="true"` on the root). */
   readonly persistent = input<boolean>(false);
   /** Contributed `message-action` actions rendered in an overflow menu. */
   readonly messageActions = input<AgentChatMessageAction[]>([]);
