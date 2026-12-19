@@ -101,7 +101,7 @@ npm run test:fast -- --include='**/genui-diagram*.spec.ts' --include='**/genui-p
 
 `genui-diagram.component.spec.ts` proves the empty state and variant attribute, the svg accessible
 name, zones, edges with their kinds and labels, every node category with label/sub/tag lines, the
-`styleFor` palette expressions and `backend` fallback, the render caps, every theme slot through
-the DOM, the `IDecafComponent` surface, the dark palette reaction and the palette-only stylesheet.
+`styleFor` palette utility classes and `backend` fallback, the render caps, every theme slot through
+the DOM, the `IDecafComponent` surface, the dark palette reaction and the minimal host-geometry stylesheet.
 `genui-palette.spec.ts` proves this component's compiled stylesheet defines all 12 dark
 `--decaf-*` tokens under `.dcf-palette-dark` and none outside it.

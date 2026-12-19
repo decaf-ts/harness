@@ -83,7 +83,7 @@ element is selected through a stable `data-slot` attribute (no BEM/state class h
   colours are palette utilities in `theme.ts` with `dark:` pairs; do not repaint the status through a
   stylesheet rule or introduce an off-palette hex.
 - **Do not add a class to the details `<summary>`.** The element is deliberately unclassed; the
-  parent `<details>` hook is the stable selector.
+  parent `<details>` element (`data-slot="details"`) is the stable selector.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
   carries the dark `--decaf-*` vocabulary.
