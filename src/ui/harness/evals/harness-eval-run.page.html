@@ -129,7 +129,7 @@
         <span [class]="theme.barFill" [ngStyle]="{ width: pctNum(run()?.passRate) + '%' }"></span>
       </span>
       <span [class]="theme.barLabel">{{ run()?.passedCases ?? 0 }} / {{ run()?.totalCases ?? 0 }}</span>
-      <span [class]="theme.pill">{{ run()?.model || '—' }}</span>
+      <span [class]="theme.pillNeutral">{{ run()?.model || '—' }}</span>
     </div>
 
     <div
@@ -179,7 +179,7 @@
               </h3>
               @for (score of result.graderScores; track score.graderId) {
                 <div [class]="theme.grade">
-                  <span [class]="theme.pill">{{ score.kind }}</span>
+                  <span [class]="theme.pillNeutral">{{ score.kind }}</span>
                   <span [class]="theme.gradeReason" data-slot="grade-reason">{{
                     score.reason || score.graderId
                   }}</span>

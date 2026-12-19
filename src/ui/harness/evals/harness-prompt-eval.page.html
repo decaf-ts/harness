@@ -229,11 +229,11 @@
                         >{{ 'harness.evals.adopt' | translate }}</span
                       >
                     } @else if (result.deltaVsBaseline === 0) {
-                      <span [class]="theme.pill" data-slot="pill" data-state="control">{{
+                      <span [class]="theme.pillNeutral" data-slot="pill" data-state="control">{{
                         'harness.evals.control' | translate
                       }}</span>
                     } @else {
-                      <span [class]="theme.pill" data-slot="pill" data-state="candidate">{{
+                      <span [class]="theme.pillNeutral" data-slot="pill" data-state="candidate">{{
                         'harness.evals.candidate' | translate
                       }}</span>
                     }

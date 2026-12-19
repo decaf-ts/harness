@@ -14,7 +14,7 @@ const EVAL_BUTTON =
   "inline-flex min-h-7 cursor-pointer items-center justify-center rounded-[7px] border border-gray-200 bg-white px-[11px] font-[inherit] text-xs text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400";
 
 const EVAL_BUTTON_PRIMARY =
-  "inline-flex min-h-7 cursor-pointer items-center justify-center rounded-[7px] border border-transparent bg-primary-500 px-[11px] font-[inherit] text-xs font-[650] text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-white dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
+  "inline-flex min-h-7 cursor-pointer items-center justify-center rounded-[7px] border border-transparent bg-primary-500 px-[11px] font-[inherit] text-xs font-[650] text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-transparent dark:bg-primary-500 dark:text-gray-950 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400";
 
 const EVAL_INPUT =
   "min-h-[34px] w-full rounded-lg border border-gray-300 bg-white px-2.5 font-[inherit] text-xs text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20";
@@ -23,13 +23,15 @@ const EVAL_CARD =
   "rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]";
 
 const EVAL_PILL =
-  "inline-flex h-[18px] items-center rounded-md bg-gray-100 px-2 text-[10.5px] font-[650] text-gray-500 dark:bg-white/[0.08] dark:text-gray-400";
+  "inline-flex h-[18px] items-center rounded-md bg-gray-100 px-2 text-[10.5px] font-[650] dark:bg-white/[0.08]";
+
+const EVAL_PILL_NEUTRAL = `${EVAL_PILL} text-gray-600 dark:text-gray-300`;
 
 const EVAL_TABLE_HEAD =
   "border-b border-gray-200 px-3 py-[9px] text-left text-[10px] font-semibold tracking-[0.06em] uppercase text-gray-500 dark:border-gray-700 dark:text-gray-400";
 
 const EVAL_TABLE_CELL =
-  "border-b border-gray-200 px-3 py-[9px] text-left dark:border-gray-700";
+  "border-b border-gray-200 px-3 py-[9px] text-left align-top dark:border-gray-700";
 
 const EVAL_TILE_LABEL =
   "m-0 text-[10px] font-bold tracking-[0.06em] uppercase text-gray-500 dark:text-gray-400";
@@ -78,7 +80,7 @@ const EVAL_TONES = {
  * @property {string} top - Detail header row.
  * @property {string} crumb - Breadcrumb text.
  * @property {string} topTitle - Detail page title.
- * @property {string} pill - Gate pill base.
+ * @property {string} pill - Gate pill base without text colour.
  * @property {string} topSpacer - Toolbar spacer.
  * @property {string} button - Neutral library button surface.
  * @property {string} buttonPrimary - Primary library button surface.
@@ -96,7 +98,8 @@ const EVAL_TONES = {
  * @property {string} cardTitle - Card title.
  * @property {string} cardPanel - Card body padding for panel tabs.
  * @property {string} table - Data table typography.
- * @property {string} tableHeadCell - Table body cell.
+ * @property {string} tableCell - Table body cell.
+ * @property {string} tableHeadCell - Table header cell.
  * @property {string} rowHeader - Definition row header cell.
  * @property {string} gridHead - Grid table header cell.
  * @property {string} runRow - Clickable run row.
@@ -178,7 +181,7 @@ export const harnessEvalsTheme = {
   itemGlyph: "text-primary-500 dark:text-primary-400",
   itemName: "flex-1 text-[12.5px] font-[650]",
   itemRate: "text-[11px] font-bold",
-  itemMeta: "flex flex-wrap gap-1.5 text-[10.5px] text-gray-500 dark:text-gray-400",
+  itemMeta: "flex flex-wrap gap-1.5 text-[10.5px] text-gray-600 dark:text-gray-300",
   empty: EVAL_EMPTY,
   emptyFail: EVAL_EMPTY_FAIL,
   main: "flex min-h-0 min-w-0 flex-1 flex-col",
@@ -206,7 +209,7 @@ export const harnessEvalsTheme = {
   cardPanel: `${EVAL_CARD} shadow-sm p-4`,
   table: "w-full border-collapse text-xs",
   tableCell: EVAL_TABLE_CELL,
-  tableHeadCell: EVAL_TABLE_CELL,
+  tableHeadCell: EVAL_TABLE_HEAD,
   rowHeader:
     "w-[200px] border-b border-gray-200 px-3 py-[9px] text-left align-top font-[650] text-gray-500 dark:border-gray-700 dark:text-gray-400",
   gridHead: EVAL_TABLE_HEAD,
@@ -230,7 +233,7 @@ const RESULT_TILE_VALUE = "mt-1 mb-0 text-[22px] font-[750]";
  * @property {string} top - Sticky results header row.
  * @property {string} crumb - Breadcrumb text.
  * @property {string} topTitle - Run title.
- * @property {string} pill - Status/gate pill base.
+ * @property {string} pill - Status/gate pill base without text colour.
  * @property {string} topSpacer - Toolbar spacer.
  * @property {string} button - Neutral library button surface.
  * @property {string} buttonPrimary - Primary library button surface.
@@ -418,7 +421,8 @@ const RUN_PRE_BASE =
  * @property {string} top - Detail header row.
  * @property {string} crumb - Breadcrumb text.
  * @property {string} topTitle - Run title.
- * @property {string} pill - Status pill base.
+ * @property {string} pill - Status pill base without text colour.
+ * @property {string} pillNeutral - Neutral pill with muted text.
  * @property {string} topSpacer - Toolbar spacer.
  * @property {string} button - Neutral library button surface.
  * @property {string} buttonPrimary - Primary library button surface.
@@ -475,6 +479,7 @@ export interface IHarnessEvalRunTheme {
   readonly crumb: string;
   readonly topTitle: string;
   readonly pill: string;
+  readonly pillNeutral: string;
   readonly topSpacer: string;
   readonly button: string;
   readonly buttonPrimary: string;
@@ -526,14 +531,15 @@ export const harnessEvalRunTheme = {
   caseIconPass: `${RUN_CASE_ICON} bg-success-50 text-success-700 dark:bg-success-500/[0.12] dark:text-success-400`,
   caseIconFail: `${RUN_CASE_ICON} bg-error-50 text-error-700 dark:bg-error-500/[0.12] dark:text-error-400`,
   caseBody: "flex min-w-0 flex-1 flex-col",
-  caseId: "font-mono text-[10.5px] text-gray-500 dark:text-gray-400",
+  caseId: "font-mono text-[10.5px] text-gray-600 dark:text-gray-300",
   caseName: "truncate",
-  caseScore: "font-mono text-[10.5px] text-gray-500 dark:text-gray-400",
+  caseScore: "font-mono text-[10.5px] text-gray-600 dark:text-gray-300",
   main: "flex min-h-0 min-w-0 flex-1 flex-col",
   top: EVAL_TOP,
   crumb: EVAL_CRUMB,
   topTitle: EVAL_TOP_TITLE,
   pill: EVAL_PILL,
+  pillNeutral: EVAL_PILL_NEUTRAL,
   topSpacer: "flex-1",
   button: EVAL_BUTTON,
   buttonPrimary: EVAL_BUTTON_PRIMARY,
@@ -585,7 +591,7 @@ const PROMPT_CHIP =
   "inline-flex h-6 cursor-pointer items-center rounded-full border border-gray-200 bg-transparent px-[9px] font-[inherit] text-[11px] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-white dark:focus-visible:outline-primary-400";
 
 const PROMPT_VARIANT =
-  "mb-2 rounded-[9px] border border-l-[3px] px-2.5 py-[9px] dark:border-gray-700 dark:bg-white/[0.03]";
+  "mb-2 rounded-[9px] border border-l-[3px] border-gray-200 px-2.5 py-[9px] dark:border-gray-700 dark:bg-white/[0.03]";
 
 /**
  * @description Tailwind class slots rendered by the prompt-evaluation page.
@@ -596,7 +602,8 @@ const PROMPT_VARIANT =
  * @property {string} top - Page header row.
  * @property {string} crumb - Breadcrumb text.
  * @property {string} topTitle - Prompt evaluation title.
- * @property {string} pill - Neutral pill base.
+ * @property {string} pill - Pill base without text colour.
+ * @property {string} pillNeutral - Neutral pill with muted text.
  * @property {string} pillBrand - Brand pill tone.
  * @property {string} topSpacer - Toolbar spacer.
  * @property {string} button - Neutral library button surface.
@@ -664,6 +671,7 @@ export interface IHarnessPromptEvalTheme {
   readonly crumb: string;
   readonly topTitle: string;
   readonly pill: string;
+  readonly pillNeutral: string;
   readonly pillBrand: string;
   readonly topSpacer: string;
   readonly button: string;
@@ -731,6 +739,7 @@ export const harnessPromptEvalTheme = {
   crumb: EVAL_CRUMB,
   topTitle: EVAL_TOP_TITLE,
   pill: EVAL_PILL,
+  pillNeutral: EVAL_PILL_NEUTRAL,
   pillBrand:
     "inline-flex h-[18px] items-center rounded-md bg-primary-50 px-2 text-[10.5px] font-[650] text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-400",
   topSpacer: "flex-1",
@@ -750,8 +759,8 @@ export const harnessPromptEvalTheme = {
     "m-0 text-[10px] font-bold tracking-[0.05em] uppercase text-gray-500 dark:text-gray-400",
   prompt:
     "m-0 rounded-[9px] border border-gray-200 bg-gray-50 px-[11px] py-2.5 font-mono text-[11px] leading-[1.6] break-words whitespace-pre-wrap dark:border-gray-700 dark:bg-white/[0.02]",
-  variant: `${PROMPT_VARIANT} border-l-primary-500 bg-white`,
-  variantAlt: `${PROMPT_VARIANT} border-l-primary-400 bg-white`,
+  variant: `${PROMPT_VARIANT} border-l-primary-500 bg-white dark:border-l-primary-500`,
+  variantAlt: `${PROMPT_VARIANT} border-l-primary-400 bg-white dark:border-l-primary-400`,
   variantRow: "flex items-center gap-[7px]",
   variantBadge:
     "inline-grid h-[18px] w-[18px] place-items-center rounded-full bg-gray-100 text-[9px] font-bold dark:bg-white/[0.08]",
@@ -760,7 +769,7 @@ export const harnessPromptEvalTheme = {
   chips: "flex flex-wrap gap-1.5",
   chip: PROMPT_CHIP,
   chipActive:
-    "inline-flex h-6 cursor-pointer items-center rounded-full border border-transparent bg-primary-500 px-[9px] font-[inherit] text-[11px] text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400",
+    "inline-flex h-6 cursor-pointer items-center rounded-full border border-transparent bg-primary-500 px-[9px] font-[inherit] text-[11px] text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-primary-500 dark:text-gray-950 dark:focus-visible:outline-primary-400",
   value: "m-0 font-mono text-xs",
   tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3",
   tile: `${EVAL_CARD} px-3.5 py-3`,
