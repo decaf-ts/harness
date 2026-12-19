@@ -103,6 +103,7 @@ DECISION FLAGGED FOR REVIEW: required but deferred vs written now — the owner 
 ## Tokens
 - planner: not available
 - implementer: not available
+- reviewer: not available (from REVIEW.md)
 
 ## Implementer completion report
 
@@ -188,4 +189,73 @@ DECISION FLAGGED FOR REVIEW: required but deferred vs written now — the owner 
 ?? workdocs/ai/specs/features/harness-chat-pixel-parity/
 ```
 No images outside `src/ui/harness/assets/icons/` are tracked; the closing move commits only the spec docs (`REPORT.md`, `checks.md`).
+
+## Fix round 1
+
+Reviewer verdict `460dd16`: CHANGES REQUESTED, findings F1-F8. Fixed in commits `8a4c8e8` (server F5) and `22149f2` (UI F1-F4, F6-F8); docs in the closing commit.
+
+### F1 - composer card height 130 px and 16 px editor text
+- Composer label host set `position: absolute` in `chat-composer.component.scss` (no extra flex gap).
+- Workspace textarea override adds `block` (removes the 7 px baseline gap) and `text-base!` (beats the library `text-sm`).
+- Model selector host `display: inline-flex`; its scoped `ngx-decaf-button { line-height: 0 }` removes the baseline-expanded button wrapper (host was 31 px, now 28 px).
+- Workspace actions use `min-h-7` instead of fixed `h-7`.
+- Probe (dark, 1920x1080, worktree app): `card {"w":768,"h":130,"padding":"12px","gap":"6px","bg":"oklch(0.25 0.002 250)","radius":"20px","border":"0px"}`, `textarea {"fontSize":"16px","h":72}`, placeholder `"Type your prompt here..."`.
+
+### F2 - pill thumbnail radius 6 px
+- `pillThumb`/`pillFallback` use `rounded-[6px]` (`theme.ts`).
+- Probe: pill `{"h":26,"radius":"8px"}`, thumb `{"w":24,"h":24,"radius":"6px","cls":"object-cover rounded-[6px] size-6"}`, inside form, before textarea.
+
+### F3 - Bypass permissions contrast >= 4.5:1
+- Token values updated: `--dcf-harness-color-status-needs-you` light `#b03626` (was `#c2412d`), dark `#ff8f76` (was `#f06445`); `--dcf-harness-bridge-status-needs-you` mirrors; `TOKENS.md` and `DESIGN.md` rows updated.
+- Probe (rendered computed colours): dark panel `(45,46,47)` vs `rgb(255,143,118)` = 6.12:1; dark active row `(59,60,61)` = 4.97:1; light panel `(255,255,255)` vs `rgb(176,54,38)` = 6.17:1; light active row `(238,238,238)` = 5.32:1. Row role `menuitemradio`, `aria-checked` true on active.
+- DECISION FLAGGED FOR REVIEW: update the shared `--dcf-harness-color-status-needs-you` token values globally vs a row-local colour override in the approval selector — AC 29 names the token and requires >= 4.5:1 in both palettes including the active row; the global token now meets contrast everywhere it is used (light/dark values only shift slightly in hue/luminance).
+
+### F4 - 390x800 toolbar inside the card
+- Actions row uses `min-h-7` with `flex-wrap` so the card grows with the wrapped row instead of overflowing.
+- Probe (390x800 dark): region `x15 w360`, card `x31 w328 h162 bottom766` (= region-32, centred), actions `y694 h60 bottom754` inside card; start/end rows each 28 px; buttons `whitespace: normal` render 28 px high single-line (truncated/nowrap), no wrapped labels.
+
+### F5 - attachment-only Send server contract
+- `SessionsController.send` accepts optional `attachments` and passes it to `SessionsApiService.sendMessage`; `sendMessage(sessionId, content, attachments?, ...args)` validates non-empty content **or** at least one object attachment (`ValidationError` 400 only when both empty).
+- Probe (worktree API 3680): staged PNG + empty draft, Send posts `{"content":"","provider":"DeepSeek","model":"deepseek-flash","attachments":[{"id":"attachment:1","name":"Screenshot from 2026-12-19.png","mime":"image/png","size":70}]}` -> HTTP `201`; after: draft `""`, pills `0`, chat error `null` (was `400 ValidationError` before).
+- DECISION FLAGGED FOR REVIEW: server accepts attachment-only messages (content may be empty when attachments are present) vs client synthesizing text/keeping a non-empty-content rule — AC 36 and the plan state machine (`Attached --> Running : Send`) require a staged-file send to work; a synthetic client text would fabricate model input, so the contract lives in the server validation. Attachments are validated as object metadata and the turn runs with the empty content the user sent.
+
+### F6 - context ring uses the session model window
+- `WorkspaceService.applyContextReading` passes the session model (`activeSession()?.model` with sessions lookup fallback) into `projectSessionEvents(events, { sessionId, model })`.
+- Probe (session `388d5628-...`, model `mock-model`, `MODEL_CONTEXT_WINDOWS["mock-model"] = 131072`): ring `aria-valuetext="0 / 131.1K tokens (0%)"`, `aria-valuenow="0"`, `aria-label="Context window"`, colour `rgb(51,138,211)` (was `0 / 1M tokens`).
+
+### F7 - provider mark 16x16
+- `ngx-decaf-icon` uses `[size]="16"` in the panel trigger and tray.
+- Probe: fixture provider `Zed` (host `example.com`, not in the table) tray `svg 16x16`, trigger `svg 16x16` (`name "zz-model"`); DeepSeek dark image `16x16`, OpenAI image `16x16`, DeepSeek light image hidden `0x0`.
+
+### F8 - model panel visual parity
+- Search: library input `[label]="''"` (no visible duplicate label), wrapper adds a leading search mask glyph, `panelSearchField` styles a 36 px borderless filled field with 32 px left padding and visible focus ring; `searchField` default slot untouched (C38).
+- Auto-compact label `shrink-0 whitespace-nowrap`; segments `shrink-0`.
+- Row name no longer `flex-1`; star button `ml-auto`, so the "Default" tag follows the model name while the star stays at the right.
+- Probe (dark 1920): panel `{"w":256,"h":260,"radius":"10px","border":"1px","bg":"oklch(0.3 0.002 250)"}`; visible labels `[]`; input `{"h":36,"padLeft":"32px","border":"0px","bg":"oklch(0.97 0.002 250 / 0.04)","focused":true,"placeholder":"Search agents and models"}`; search glyph present; Auto-compact label `{"w":94,"h":19.5,"whiteSpace":"nowrap"}`; Default row `nameRight:718`, `tagLeft:730` (gap 12), `rowRight:852`; row heights `[32,32]`.
+
+### Live verification environment
+- Worktree API on `127.0.0.1:3680` (isolated `HARNESS__HOME`/`PERSISTENCE__ROOT` under job tmp; providers plugin from worktree source with fixture provider `Zed`), Angular dev server on `127.0.0.1:4410`; probe browser injected `window.HARNESS_API_BASE_URL=http://127.0.0.1:3680`. Main checkout servers 3480/4210/3080 untouched; both worktree servers stopped after probes (ports free).
+
+### Gates after fixes
+| Gate | Command | Result | Time |
+| --- | --- | --- | --- |
+| Server typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 | 3 s |
+| Frontend typecheck | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059` | 0 | 2 s |
+| Lint (scoped) | `npx eslint src/ui/agent src/ui/harness/workspaces src/shared --no-warn-ignored` | 18 pre-existing errors, 0 new | 3 s |
+| C37 | theme-input grep loop | pass | - |
+| C38 | `theme-defaults-unchanged.mjs 7abdab3...` | exit 0 (composer 9, preview 13, input 9, selector 23) | - |
+| C39 | raw-colour grep + DESIGN token rows | pass | - |
+| C41 | icons dir + angular.json + ref-terms grep | pass | - |
+| C42 | i18n keys both catalogs | pass | - |
+| C43 | no non-icon images in commits | pass | - |
+| C44 | `background = input<ChatComposerBackground>('none')` | pass | - |
+| C56 | vendor-name grep | pass | - |
+
+### git status --short before closing commit
+```
+?? workdocs/ai/specs/STATE.md
+?? workdocs/ai/specs/features/harness-chat-pixel-parity/REVIEW.md
+?? workdocs/ai/specs/features/harness-chat-pixel-parity/evidence/
+?? workdocs/ai/specs/features/harness-chat-pixel-parity/plan.md
+```
 
