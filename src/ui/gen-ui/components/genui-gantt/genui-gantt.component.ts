@@ -623,13 +623,13 @@ export class GenuiGanttComponent implements IDecafComponent {
    * @description Build the inline CSS custom properties for a task bar
    * @summary Returns a CSS custom-property map (`--start`, `--length`, and,
    * when present, `--event-color`, `--progress`, and `--bar-ink`) for the
-   * template to bind through `[style]`, adding `--event-color` only when
+   * template to bind through `[ngStyle]`, adding `--event-color` only when
    * {@link eventColor} validates the task colour. Keeping each value as a
    * separate map entry is defense-in-depth: values are applied per property
    * and never concatenated into a single string and split on `;`.
    * @param {TaskView} task Positioned task to style.
    * @returns {Record<string, string>} Map of CSS custom-property names to
-   * values, bound via `[style]`.
+   * values, bound via `[ngStyle]`.
    */
   taskStyle(task: TaskView): Record<string, string> {
     const style: Record<string, string> = {
