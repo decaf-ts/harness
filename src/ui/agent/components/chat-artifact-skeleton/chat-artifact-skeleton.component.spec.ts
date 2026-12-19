@@ -129,30 +129,30 @@ describe('DcfChatArtifactSkeletonComponent', () => {
 
   it('renders the full-panel skeleton with a header and default four lines', () => {
     const root = element(mount());
-    const skeleton = root.querySelector('.dcf-agent-artifact-skeleton__full') as HTMLElement;
+    const skeleton = root.querySelector('[data-slot="full"]') as HTMLElement;
     expect(skeleton.getAttribute('role')).toBe('status');
     expect(skeleton.getAttribute('aria-busy')).toBe('true');
     expect(skeleton.getAttribute('aria-label')).toBe('Loading artifact panel…');
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__header')).not.toBeNull();
-    expect(root.querySelectorAll('.dcf-agent-artifact-skeleton__line')).toHaveLength(4);
+    expect(root.querySelector('[data-slot="header"]')).not.toBeNull();
+    expect(root.querySelectorAll('[data-slot="line"]')).toHaveLength(4);
   });
   it('honours the requested number of lines', () =>
-    expect(element(mount({ lines: 7 })).querySelectorAll('.dcf-agent-artifact-skeleton__line')).toHaveLength(7));
+    expect(element(mount({ lines: 7 })).querySelectorAll('[data-slot="line"]')).toHaveLength(7));
   it('clamps non-positive line counts to one', () =>
-    expect(element(mount({ lines: 0 })).querySelectorAll('.dcf-agent-artifact-skeleton__line')).toHaveLength(1));
+    expect(element(mount({ lines: 0 })).querySelectorAll('[data-slot="line"]')).toHaveLength(1));
   it('renders the inline variant with its label', () => {
     const root = element(mount({ variant: 'inline' }));
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__inline')?.getAttribute('aria-label')).toBe(
+    expect(root.querySelector('[data-slot="inline"]')?.getAttribute('aria-label')).toBe(
       'Loading artifact…'
     );
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__label')?.textContent).toContain('Loading artifact');
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__full')).toBeNull();
+    expect(root.querySelector('[data-slot="label"]')?.textContent).toContain('Loading artifact');
+    expect(root.querySelector('[data-slot="full"]')).toBeNull();
   });
   it('lets callers override the accessible label', () => {
     const root = element(mount({ variant: 'inline', label: 'Fetching document' }));
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__inline')?.getAttribute('aria-label')).toBe(
+    expect(root.querySelector('[data-slot="inline"]')?.getAttribute('aria-label')).toBe(
       'Fetching document'
     );
-    expect(root.querySelector('.dcf-agent-artifact-skeleton__label')?.textContent).toContain('Fetching document');
+    expect(root.querySelector('[data-slot="label"]')?.textContent).toContain('Fetching document');
   });
 });

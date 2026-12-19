@@ -23,7 +23,7 @@ The component has no outputs. Its wrapper exposes `role="status"`, `aria-busy="t
 
 `theme.ts` owns all Tailwind classes. The `variant` map contains the supported full and inline root states, while the remaining slots cover the header, placeholder bars, content and label. The full panel uses responsive flex sizing and both palette variants.
 
-The bar gradient is component SCSS because Tailwind utilities do not express the moving gradient surface. Motion uses the shared reduced-motion utility. The status wrapper is not interactive and has no focus target.
+The bar gradient is expressed by Tailwind utilities in `theme.ts` (`bg-linear-to-r from-transparent via-current/20 to-transparent`) with the `motion-safe:animate-pulse` and reduced-motion utilities. The component SCSS only sizes the host. The status wrapper is not interactive and has no focus target.
 
 The component follows the class-based dark palette and toggles its host through `NgxMediaService`. Set `enableDarkMode` to false when the caller owns palette application.
 

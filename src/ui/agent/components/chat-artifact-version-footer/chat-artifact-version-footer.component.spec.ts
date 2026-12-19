@@ -156,7 +156,7 @@ describe('DcfChatArtifactVersionFooterComponent', () => {
     const fixture = mount({ currentVersion: 2, totalVersions: 5 });
     expect(host(fixture).querySelector('footer')?.getAttribute('role')).toBe('navigation');
     expect(host(fixture).querySelector('footer')?.getAttribute('aria-label')).toBe('Artifact versions');
-    expect(host(fixture).querySelector('.dcf-agent-artifact-version-footer__count')?.textContent).toContain(
+    expect(host(fixture).querySelector('[data-slot="count"]')?.textContent).toContain(
       'Version 2 of 5'
     );
   });
@@ -197,10 +197,10 @@ describe('DcfChatArtifactVersionFooterComponent', () => {
   it('derives the total and label from a version list', () => {
     const fixture = mount({ currentVersion: 2, versions });
     expect(fixture.componentInstance.total()).toBe(3);
-    expect(host(fixture).querySelector('.dcf-agent-artifact-version-footer__count')?.textContent).toContain(
+    expect(host(fixture).querySelector('[data-slot="count"]')?.textContent).toContain(
       'Version 2 of 3'
     );
-    expect(host(fixture).querySelector('.dcf-agent-artifact-version-footer__label')?.textContent).toContain(
+    expect(host(fixture).querySelector('[data-slot="label"]')?.textContent).toContain(
       'Added totals'
     );
   });

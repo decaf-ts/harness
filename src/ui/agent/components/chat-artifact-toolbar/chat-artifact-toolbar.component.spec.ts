@@ -161,7 +161,9 @@ describe('DcfChatArtifactToolbarComponent', () => {
     expect(text.getAttribute('aria-pressed')).toBe('false');
     expect(code.getAttribute('aria-pressed')).toBe('false');
     expect(image.getAttribute('aria-pressed')).toBe('true');
-    expect(image.classList.contains('dcf-agent-artifact-toolbar__tool--active')).toBe(true);
+    expect(
+      chatArtifactToolbarTheme.toolState.active.split(/\s+/).every((token) => image.classList.contains(token))
+    ).toBe(true);
     expect(sheet.getAttribute('aria-pressed')).toBe('false');
   });
   it('selects a tool and emits its kind', () => {

@@ -1,12 +1,13 @@
 <section
   [class]="elementClass()"
-  [style.height.px]="height()"
+  [ngStyle]="{ height: height() + 'px' }"
   [attr.data-resizable]="resizable()"
   [attr.aria-label]="title() || (titleKey | translate)"
 >
   @if (resizable()) {
     <div
       [class]="theme.handle"
+      data-slot="handle"
       role="separator"
       aria-orientation="horizontal"
       tabindex="0"
@@ -20,13 +21,13 @@
       (pointercancel)="endResize()"
       (keydown)="onHandleKeydown($event)"
     >
-      <span [class]="theme.grip" aria-hidden="true"></span>
+      <span [class]="theme.grip" data-slot="grip" aria-hidden="true"></span>
     </div>
   }
 
-  <header [class]="theme.header">
-    <span [class]="theme.title">{{ title() || (titleKey | translate) }}</span>
-    <span [class]="theme.count">
+  <header [class]="theme.header" data-slot="header">
+    <span [class]="theme.title" data-slot="title">{{ title() || (titleKey | translate) }}</span>
+    <span [class]="theme.count" data-slot="count">
       {{ rowCount() }} {{ (rowCount() === 1 ? 'component.agent.artifact_console.line' : 'component.agent.artifact_console.lines') | translate }}
     </span>
     @if (showClear()) {
@@ -34,6 +35,7 @@
         type="button"
         [unstyled]="true"
         [className]="theme.clear"
+        [harnessInnerAria]="{ 'data-slot': 'clear' }"
         [aria-label]="'component.agent.artifact_console.clear' | translate"
         (clickEvent)="clear()"
       >
@@ -45,20 +47,21 @@
 
   <div
     [class]="theme.body"
+    data-slot="body"
     role="log"
     aria-live="polite"
     [attr.aria-label]="'component.agent.artifact_console.aria' | translate"
   >
     @for (row of rows(); track trackRow($index, row)) {
-      <div [class]="theme.row + ' ' + levelState(row)" [attr.data-level]="levelOf(row)">
-        <span [class]="theme.level">{{ levelOf(row) }}</span>
+      <div [class]="theme.row + ' ' + levelState(row)" data-slot="row" [attr.data-level]="levelOf(row)">
+        <span [class]="theme.level" data-slot="level">{{ levelOf(row) }}</span>
         @if (row.timestamp) {
-          <time [class]="theme.time" [attr.datetime]="row.timestamp">{{ row.timestamp }}</time>
+          <time [class]="theme.time" data-slot="time" [attr.datetime]="row.timestamp">{{ row.timestamp }}</time>
         }
-        <span [class]="theme.text">{{ row.text }}</span>
+        <span [class]="theme.text" data-slot="text">{{ row.text }}</span>
       </div>
     } @empty {
-      <ngx-decaf-empty-state [title]="'component.agent.artifact_console.empty'" icon="file" [className]="theme.empty" />
+      <ngx-decaf-empty-state [title]="'component.agent.artifact_console.empty'" icon="file" [className]="theme.empty" data-slot="empty" />
     }
   </div>
 </section>

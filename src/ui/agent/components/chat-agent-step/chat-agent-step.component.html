@@ -5,35 +5,35 @@
   [attr.aria-busy]="busy() ? 'true' : null"
   [attr.aria-label]="('component.agent.chat_agent_step.title' | translate) + (name() ? ' — ' + name() : '')"
 >
-  <header [ngClass]="theme.header">
-    <span [ngClass]="[theme.icon, busy() ? theme.busyIcon : '']" aria-hidden="true">
+  <header [ngClass]="theme.header" data-slot="header">
+    <span [ngClass]="[theme.icon, busy() ? theme.busyIcon : '']" data-slot="icon" aria-hidden="true">
       @if (busy()) {
         <ngx-decaf-spinner name="dots" size="small" [label]="('component.agent.chat_agent_step.status.' + resolvedStatus()) | translate" />
       } @else {
         @if (statusIcon()) { <ngx-decaf-chat-icon [name]="statusIcon()" [size]="15" /> }
       }
     </span>
-    <div [ngClass]="theme.heading">
-      <span [ngClass]="theme.name">{{ name() }}</span>
-      @if (agentId()) { <span [ngClass]="theme.id">{{ agentId() }}</span> }
+    <div [ngClass]="theme.heading" data-slot="heading">
+      <span [ngClass]="theme.name" data-slot="name">{{ name() }}</span>
+      @if (agentId()) { <span [ngClass]="theme.id" data-slot="id">{{ agentId() }}</span> }
     </div>
-    <span [ngClass]="theme.chip">{{ ('component.agent.chat_agent_step.status.' + resolvedStatus()) | translate }}</span>
+    <span [ngClass]="theme.chip" data-slot="chip">{{ ('component.agent.chat_agent_step.status.' + resolvedStatus()) | translate }}</span>
   </header>
 
-  @if (error()) { <p [ngClass]="theme.error" role="alert">{{ error() }}</p> }
+  @if (error()) { <p [ngClass]="theme.error" data-slot="error" role="alert" aria-live="assertive">{{ error() }}</p> }
 
   @if (hasInput() || hasOutput()) {
-    <div [ngClass]="theme.panes">
+    <div [ngClass]="theme.panes" data-slot="panes">
       @if (hasInput()) {
-        <details [ngClass]="theme.pane">
-          <summary [ngClass]="theme.summary">{{ 'component.agent.chat_agent_step.input' | translate }}</summary>
-          <pre [ngClass]="theme.json">{{ stringify(stepInput()) }}</pre>
+        <details [ngClass]="theme.pane" data-slot="pane">
+          <summary [ngClass]="theme.summary" data-slot="summary">{{ 'component.agent.chat_agent_step.input' | translate }}</summary>
+          <pre [ngClass]="theme.json" data-slot="json">{{ stringify(stepInput()) }}</pre>
         </details>
       }
       @if (hasOutput()) {
-        <details [ngClass]="theme.pane">
-          <summary [ngClass]="theme.summary">{{ 'component.agent.chat_agent_step.output' | translate }}</summary>
-          <pre [ngClass]="theme.json">{{ stringify(stepOutput()) }}</pre>
+        <details [ngClass]="theme.pane" data-slot="pane">
+          <summary [ngClass]="theme.summary" data-slot="summary">{{ 'component.agent.chat_agent_step.output' | translate }}</summary>
+          <pre [ngClass]="theme.json" data-slot="json">{{ stringify(stepOutput()) }}</pre>
         </details>
       }
     </div>

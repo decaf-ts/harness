@@ -24,6 +24,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatConsoleLevel, AgentChatConsoleRow } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatArtifactConsoleTheme } from './theme';
 import type { IChatArtifactConsoleTheme } from './theme';
 
@@ -36,7 +37,7 @@ const KEYBOARD_STEP = 16;
 @Component({
   selector: 'ngx-decaf-chat-artifact-console',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfChatIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './chat-artifact-console.component.html',
   styleUrl: './chat-artifact-console.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,7 +61,7 @@ export class DcfChatArtifactConsoleComponent implements IDecafComponent {
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  protected readonly theme: IChatArtifactConsoleTheme = chatArtifactConsoleTheme;
+  readonly theme: IChatArtifactConsoleTheme = chatArtifactConsoleTheme;
   readonly elementClass = computed(() => `${chatArtifactConsoleTheme.root} ${this.className()}`.trim());
   readonly lowerBound = computed(() => Math.max(48, Math.min(this.minHeight(), this.maxHeight())));
   readonly upperBound = computed(() => Math.max(this.lowerBound(), this.maxHeight()));

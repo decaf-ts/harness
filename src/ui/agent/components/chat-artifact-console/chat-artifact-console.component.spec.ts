@@ -196,21 +196,21 @@ describe('DcfChatArtifactConsoleComponent', () => {
 
   it('renders the output rows in a live log region', async () => {
     const fixture = await mount({ rows: ROWS, title: 'Build output' });
-    const body = element(fixture).querySelector('.dcf-agent-artifact-console__body') as HTMLElement;
+    const body = element(fixture).querySelector('[data-slot="body"]') as HTMLElement;
     expect(body.getAttribute('role')).toBe('log');
     expect(body.getAttribute('aria-live')).toBe('polite');
-    expect(element(fixture).querySelectorAll('.dcf-agent-artifact-console__row').length).toBe(3);
-    expect(element(fixture).querySelector('.dcf-agent-artifact-console__title')?.textContent).toContain('Build output');
-    expect(element(fixture).querySelectorAll('.dcf-agent-artifact-console__row')[2].getAttribute('data-level')).toBe(
+    expect(element(fixture).querySelectorAll('[data-slot="row"]').length).toBe(3);
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent).toContain('Build output');
+    expect(element(fixture).querySelectorAll('[data-slot="row"]')[2].getAttribute('data-level')).toBe(
       'error'
     );
   });
   it('renders the empty output state', async () => {
     const fixture = await mount();
-    expect(element(fixture).querySelector('.dcf-agent-artifact-console__empty')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="empty"]')?.textContent).toContain(
       'No output yet'
     );
-    expect(element(fixture).querySelector('.dcf-agent-artifact-console__count')?.textContent).toContain('0');
+    expect(element(fixture).querySelector('[data-slot="count"]')?.textContent).toContain('0');
   });
   it('applies the initial height with clamping', async () => {
     const fixture = await mount({ initialHeight: 260, minHeight: 100, maxHeight: 400 });
@@ -253,7 +253,7 @@ describe('DcfChatArtifactConsoleComponent', () => {
   });
   it('supports keyboard resizing on the separator handle', async () => {
     const fixture = await mount({ initialHeight: 200, minHeight: 120, maxHeight: 400 });
-    const handle = element(fixture).querySelector('.dcf-agent-artifact-console__handle') as HTMLElement;
+    const handle = element(fixture).querySelector('[data-slot="handle"]') as HTMLElement;
     const emitted: number[] = [];
     fixture.componentInstance.heightChange.subscribe((height) => emitted.push(height));
     expect(handle.getAttribute('role')).toBe('separator');
@@ -276,7 +276,7 @@ describe('DcfChatArtifactConsoleComponent', () => {
   });
   it('hides the resize handle and clear action when not requested', async () => {
     const fixture = await mount({ resizable: false, showClear: false, rows: ROWS });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-console__handle')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-agent-artifact-console__clear')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="handle"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="clear"]')).toBeNull();
   });
 });

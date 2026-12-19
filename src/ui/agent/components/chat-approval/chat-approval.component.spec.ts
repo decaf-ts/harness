@@ -80,17 +80,17 @@ describe('DcfChatApprovalComponent', () => {
   it('marks the root as a suspended tool call and renders the run id', () => {
     const h = mount({ runId: 'run-approval-7' }).nativeElement.firstElementChild as HTMLElement;
     expect(h.getAttribute('data-tool-call-suspended')).toBe('true');
-    expect(h.querySelector('.dcf-chat-approval__run-id')?.textContent?.trim()).toBe('run-approval-7');
+    expect(h.querySelector('[data-slot="run-id"]')?.textContent?.trim()).toBe('run-approval-7');
   });
   it('renders the tool name and the payload JSON', () => {
     const h = mount({ toolName: 'refundOrder', payload: PAYLOAD }).nativeElement.firstElementChild as HTMLElement;
-    expect(h.querySelector('.dcf-chat-approval__tool')?.textContent?.trim()).toBe('refundOrder');
+    expect(h.querySelector('[data-slot="tool"]')?.textContent?.trim()).toBe('refundOrder');
     expect(h.querySelector('pre')?.textContent).toContain('"orderId": "ORD-2026-0114"');
   });
   it('uses descending h3/h4 headings and an accessible scrollable payload', () => {
     const h = mount({ payload: PAYLOAD }).nativeElement.firstElementChild as HTMLElement;
-    expect(h.querySelector('.dcf-chat-approval__title')?.tagName).toBe('H3');
-    expect(h.querySelector('.dcf-chat-approval__payload-title')?.tagName).toBe('H4');
+    expect(h.querySelector('[data-slot="title"]')?.tagName).toBe('H3');
+    expect(h.querySelector('[data-slot="payload-title"]')?.tagName).toBe('H4');
     const json = h.querySelector('pre') as HTMLElement;
     expect(json.getAttribute('tabindex')).toBe('0');
     expect(json.getAttribute('aria-label')).toBe('Suspended payload');
@@ -98,7 +98,7 @@ describe('DcfChatApprovalComponent', () => {
   it('renders the empty payload state when no payload is provided', () => {
     const f = mount();
     expect(root(f).querySelector('pre')).toBeNull();
-    expect(normalize(root(f).querySelector('.dcf-chat-approval__empty-payload')?.textContent)).toBe(
+    expect(normalize(root(f).querySelector('[data-slot="empty-payload"]')?.textContent)).toBe(
       'No payload was provided.'
     );
   });
@@ -168,7 +168,7 @@ describe('DcfChatApprovalComponent', () => {
       f.componentRef.setInput('status', status);
       f.detectChanges();
       expect(root(f).getAttribute('data-status')).toBe(status);
-      expect(normalize(root(f).querySelector('.dcf-chat-approval__chip')?.textContent)).toBe(label);
+      expect(normalize(root(f).querySelector('[data-slot="chip"]')?.textContent)).toBe(label);
     }
   });
   it('renders the approve and reject button labels', () =>
@@ -260,7 +260,7 @@ describe('DcfChatApprovalComponent', () => {
     expect(root(f).getAttribute('aria-label')).toBe('Approval required');
     expect(buttons(f).map((button) => button.getAttribute('aria-label'))).toEqual(['Approve', 'Reject']);
     expect(
-      mount({ toolName: 'callerTool' }).nativeElement.firstElementChild?.querySelector('.dcf-chat-approval__tool')
+      mount({ toolName: 'callerTool' }).nativeElement.firstElementChild?.querySelector('[data-slot="tool"]')
         ?.textContent
     ).toBe('callerTool');
   });

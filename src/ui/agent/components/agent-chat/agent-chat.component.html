@@ -20,14 +20,16 @@
   @if (error()) {
     <div
       [ngClass]="theme.banner"
-      role="alert"
+      data-slot="banner"
+      role="alert" aria-live="assertive"
     >
       {{ error() }}
     </div>
   } @else if (backendAvailable() === false) {
     <div
       [ngClass]="theme.banner"
-      role="alert"
+      data-slot="banner"
+      role="alert" aria-live="assertive"
     >
       {{
         'agent.chat.error.backendUnavailable'
@@ -37,9 +39,9 @@
     </div>
   }
 
-  <div [ngClass]="theme.body">
+  <div [ngClass]="theme.body" data-slot="body">
     @if (showHistory() && historyOpen()) {
-      <aside [ngClass]="theme.history">
+      <aside [ngClass]="theme.history" data-slot="history">
         <ngx-decaf-chat-history
           variant="panel"
           [entries]="historyEntries()"
@@ -51,7 +53,7 @@
       </aside>
     }
 
-    <div [ngClass]="theme.main">
+    <div [ngClass]="theme.main" data-slot="main">
       <ngx-decaf-chat-conversation
         [messages]="messages()"
         [running]="running()"
@@ -61,6 +63,7 @@
         <div
           chatConversationEmpty
           [ngClass]="theme.empty"
+          data-slot="chat-empty"
         >
           <ngx-decaf-chat-greeting
             [title]="
@@ -83,6 +86,8 @@
               message.role === 'error' ? theme.errorMessage : '',
               message.role === 'system' ? theme.systemMessage : '',
             ]"
+            data-slot="message"
+            [attr.data-role]="message.role"
           >
             @if (editingMessageId() === message.id) {
               <ngx-decaf-chat-message-editor
@@ -94,7 +99,7 @@
                 (cancel)="cancelEdit()"
               />
             } @else {
-              <div [ngClass]="theme.messageContent">
+              <div [ngClass]="theme.messageContent" data-slot="message-content">
                 <ngx-decaf-chat-message
                   [role]="message.role"
                   [content]="message.content"
@@ -123,7 +128,7 @@
         }
 
         @if (showThinking()) {
-          <ngx-decaf-chat-thinking-message [ngClass]="theme.typing" />
+          <ngx-decaf-chat-thinking-message [ngClass]="theme.typing" data-slot="typing" />
         }
 
         <ng-content select="[agentChatTrailing]" />
@@ -131,13 +136,14 @@
 
       <ngx-decaf-chat-telemetry
         [ngClass]="theme.telemetry"
+        data-slot="telemetry"
         [roundtrips]="roundtrips()"
         [open]="telemetryOpen()"
         (toggle)="telemetryOpen.set($event)"
       />
 
       @if (structuredObject()) {
-        <section [ngClass]="theme.structured">
+        <section [ngClass]="theme.structured" data-slot="structured">
           <ngx-decaf-chat-structured-object
             [value]="structuredObject()?.value"
             [runId]="structuredObject()?.runId ?? ''"
@@ -149,7 +155,7 @@
     </div>
   </div>
 
-  <footer [ngClass]="theme.composer">
+  <footer [ngClass]="theme.composer" data-slot="composer">
     @if (showSuggestions()) {
       <ngx-decaf-chat-suggested-actions
         [suggestions]="suggestions()"
@@ -190,6 +196,7 @@
       <div
         chatComposerEnd
         [ngClass]="theme.composerSelectors"
+        data-slot="composer-selectors"
       >
         @if (models().length) {
           <ngx-decaf-chat-model-selector

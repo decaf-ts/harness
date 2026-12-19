@@ -137,8 +137,8 @@ describe('DcfChatArtifactDiffComponent', () => {
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', async () => {
     const fixture = await mount({ previous: 'before', current: 'after' });
-    const active = element(fixture).querySelector('.dcf-agent-artifact-diff__mode--active') as HTMLElement;
-    const inactive = element(fixture).querySelector('.dcf-agent-artifact-diff__mode--inactive') as HTMLElement;
+    const active = element(fixture).querySelector('[data-slot="mode-side"]') as HTMLElement;
+    const inactive = element(fixture).querySelector('[data-slot="mode-inline"]') as HTMLElement;
     expect(active.classList.contains('bg-primary-600')).toBe(true);
     expect(active.classList.contains('bg-transparent')).toBe(false);
     expect(inactive.classList.contains('bg-transparent')).toBe(true);
@@ -241,22 +241,22 @@ describe('DcfChatArtifactDiffComponent', () => {
     const root = element(fixture);
     expect(root.querySelector('section')?.getAttribute('data-mode')).toBe('side-by-side');
     expect(root.querySelector('section')?.getAttribute('aria-label')).toBe('Artifact changes');
-    expect(root.querySelectorAll('.dcf-agent-artifact-diff__side-row').length).toBe(3);
+    expect(root.querySelectorAll('[data-slot="side-row"]').length).toBe(3);
     expect(fixture.componentInstance.stats()).toEqual({ added: 2, removed: 1 });
-    expect(root.querySelector('.dcf-agent-artifact-diff__stat--added')?.textContent).toContain('2');
-    expect(root.querySelector('.dcf-agent-artifact-diff__stat--removed')?.textContent).toContain('1');
+    expect(root.querySelector('[data-slot="stat-added"]')?.textContent).toContain('2');
+    expect(root.querySelector('[data-slot="stat-removed"]')?.textContent).toContain('1');
   });
   it('renders the no-changes state when content matches', async () => {
     const fixture = await mount({ previous: 'same', current: 'same' });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-diff__empty')?.textContent).toContain('No changes');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-diff__side')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="empty"]')?.textContent).toContain('No changes');
+    expect(element(fixture).querySelector('[data-slot="side"]')).toBeNull();
   });
   it('marks changed side cells with the row kind', async () => {
     const fixture = await mount({ previous: 'before', current: 'after' });
-    const row = element(fixture).querySelector('.dcf-agent-artifact-diff__side-row') as HTMLElement;
+    const row = element(fixture).querySelector('[data-slot="side-row"]') as HTMLElement;
     expect(row.getAttribute('data-kind')).toBe('changed');
-    expect(row.querySelector('.dcf-agent-artifact-diff__side-cell--previous')?.textContent).toContain('before');
-    expect(row.querySelector('.dcf-agent-artifact-diff__side-cell--current')?.textContent).toContain('after');
+    expect(row.querySelector('[data-side="previous"]')?.textContent).toContain('before');
+    expect(row.querySelector('[data-side="current"]')?.textContent).toContain('after');
   });
   it('switches to inline mode when the mode toggle is clicked', async () => {
     const fixture = await mount({ previous: 'before', current: 'after' });
@@ -266,17 +266,17 @@ describe('DcfChatArtifactDiffComponent', () => {
     fixture.detectChanges();
     expect(modes).toEqual(['inline']);
     expect(element(fixture).querySelector('section')?.getAttribute('data-mode')).toBe('inline');
-    expect(element(fixture).querySelectorAll('.dcf-agent-artifact-diff__line').length).toBe(2);
-    expect(element(fixture).querySelector('.dcf-agent-artifact-diff__line--removed')?.textContent).toContain('before');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-diff__line--added')?.textContent).toContain('after');
+    expect(element(fixture).querySelectorAll('[data-slot="line"]').length).toBe(2);
+    expect(element(fixture).querySelector('[data-slot="line"][data-line-kind="removed"]')?.textContent).toContain('before');
+    expect(element(fixture).querySelector('[data-slot="line"][data-line-kind="added"]')?.textContent).toContain('after');
   });
   it('honours a controlled inline mode and hides the toggle when disabled', async () => {
     const fixture = await mount({ previous: 'a', current: 'b', mode: 'inline', showToggle: false });
     expect(element(fixture).querySelector('section')?.getAttribute('data-mode')).toBe('inline');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-diff__modes')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="modes"]')).toBeNull();
   });
   it('renders screen-reader labels for added and removed lines', async () => {
     const fixture = await mount({ previous: 'a', current: 'b', mode: 'inline' });
-    expect(element(fixture).querySelectorAll('.dcf-agent-artifact-diff__sr').length).toBe(2);
+    expect(element(fixture).querySelectorAll('[data-slot="sr"]').length).toBe(2);
   });
 });

@@ -71,12 +71,12 @@ describe('DcfChatAgentStepComponent', () => {
   it('marks the root as a network step and renders the name and agent id', () => {
     const fixture = mount({ name: 'Research agent', agentId: 'agent-research' });
     expect(root(fixture).getAttribute('data-network')).toBe('true');
-    expect(root(fixture).querySelector('.dcf-chat-agent-step__name')?.textContent?.trim()).toBe('Research agent');
-    expect(root(fixture).querySelector('.dcf-chat-agent-step__id')?.textContent?.trim()).toBe('agent-research');
+    expect(root(fixture).querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('Research agent');
+    expect(root(fixture).querySelector('[data-slot="id"]')?.textContent?.trim()).toBe('agent-research');
   });
   it('omits the agent id when it is not provided', () => {
     expect(
-      mount({ name: 'Research agent' }).nativeElement.firstElementChild?.querySelector('.dcf-chat-agent-step__id')
+      mount({ name: 'Research agent' }).nativeElement.firstElementChild?.querySelector('[data-slot="id"]')
     ).toBeNull();
   });
   it('renders chip, icon and busy state for every status', () => {
@@ -92,7 +92,7 @@ describe('DcfChatAgentStepComponent', () => {
       fixture.componentRef.setInput('status', status);
       fixture.detectChanges();
       expect(root(fixture).getAttribute('data-status')).toBe(status);
-      expect(root(fixture).querySelector('.dcf-chat-agent-step__chip')?.textContent?.trim()).toBe(label);
+      expect(root(fixture).querySelector('[data-slot="chip"]')?.textContent?.trim()).toBe(label);
       if (icon === 'ngx-decaf-spinner') expect(root(fixture).querySelector(icon)).not.toBeNull();
       else
         expect(
@@ -117,7 +117,7 @@ describe('DcfChatAgentStepComponent', () => {
     expect(
       normalize(
         mount({ name: 'Step', status: 'failed' }).nativeElement.firstElementChild?.querySelector(
-          '.dcf-chat-agent-step__chip'
+          '[data-slot="chip"]'
         )?.textContent
       )
     ).toBe('Falhou');
@@ -147,7 +147,7 @@ describe('DcfChatAgentStepComponent', () => {
       status: 'failed',
       error: 'The research agent could not reach the orders service.',
     });
-    expect(root(fixture).querySelector('.dcf-chat-agent-step__error')?.getAttribute('role')).toBe('alert');
+    expect(root(fixture).querySelector('[data-slot="error"]')?.getAttribute('role')).toBe('alert');
     expect(root(fixture).querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       'The research agent could not reach the orders service.'
     );

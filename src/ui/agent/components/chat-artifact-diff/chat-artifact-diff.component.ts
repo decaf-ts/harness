@@ -24,6 +24,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatDiffLine, AgentChatDiffRow } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatArtifactDiffTheme } from './theme';
 import type { IChatArtifactDiffTheme } from './theme';
 
@@ -174,7 +175,7 @@ export function hasAgentChatArtifactChanges(rows: AgentChatDiffRow[]): boolean {
   selector: 'ngx-decaf-chat-artifact-diff',
   templateUrl: './chat-artifact-diff.component.html',
   styleUrl: './chat-artifact-diff.component.scss',
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, TranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, TranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
@@ -195,7 +196,7 @@ export class DcfChatArtifactDiffComponent implements IDecafComponent {
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  protected readonly theme: IChatArtifactDiffTheme = chatArtifactDiffTheme;
+  readonly theme: IChatArtifactDiffTheme = chatArtifactDiffTheme;
   readonly elementClass = computed(() => `${chatArtifactDiffTheme.root} ${this.className()}`.trim());
 
   /** Emits the selected diff mode. */

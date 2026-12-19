@@ -294,7 +294,7 @@ async function complete(
 }
 
 function headerAction(element: HTMLElement, label: string): HTMLButtonElement {
-  const action = Array.from(element.querySelectorAll<HTMLButtonElement>('.dcf-chat-header__action')).find((button) =>
+  const action = Array.from(element.querySelectorAll<HTMLButtonElement>('[data-slot="action"]')).find((button) =>
     button.textContent?.includes(label)
   );
   expect(action).toBeDefined();
@@ -341,32 +341,32 @@ describe('DcfAgentChatComponent', () => {
   it('renders the empty transcript state before any message', () => {
     fixture = mount(transport);
 
-    expect(element().querySelector('.dcf-chat-conversation__empty')).not.toBeNull();
-    expect(element().querySelectorAll('.dcf-agent-chat__message')).toHaveLength(0);
-    expect(element().querySelector('.dcf-agent-chat__typing')).toBeNull();
+    expect(element().querySelector('[data-slot="empty"]')).not.toBeNull();
+    expect(element().querySelectorAll('[data-slot="message"]')).toHaveLength(0);
+    expect(element().querySelector('[data-slot="typing"]')).toBeNull();
   });
 
   it('renders the projected chat-greeting in the empty conversation slot until a message exists', async () => {
     fixture = mount(transport);
 
-    const empty = element().querySelector('.dcf-chat-conversation__empty') as HTMLElement;
+    const empty = element().querySelector('[data-slot="empty"]') as HTMLElement;
     expect(empty).not.toBeNull();
     const greeting = empty.querySelector('ngx-decaf-chat-greeting') as HTMLElement;
     expect(greeting).not.toBeNull();
-    expect(greeting.closest('.dcf-chat-conversation__empty')).toBe(empty);
-    expect(greeting.querySelector('.dcf-chat-greeting')).not.toBeNull();
+    expect(greeting.closest('[data-slot="empty"]')).toBe(empty);
+    expect(greeting.querySelector('ngx-decaf-chat-greeting')).not.toBeNull();
 
     await sendAndStream(fixture, transport, 'hello');
     await complete(fixture, transport);
 
-    expect(element().querySelector('.dcf-chat-conversation__empty')).toBeNull();
+    expect(element().querySelector('[data-slot="empty"]')).toBeNull();
     expect(element().querySelector('ngx-decaf-chat-greeting')).toBeNull();
   });
 
   it('renders the configured header title fallback', () => {
     fixture = mount(transport);
 
-    expect(element().querySelector('.dcf-chat-header__title')?.textContent?.trim()).toBe('Agent chat');
+    expect(element().querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Agent chat');
   });
 
   it('renders messages with role classes, actions, and attachment chips', async () => {
@@ -376,11 +376,11 @@ describe('DcfAgentChatComponent', () => {
       actions: ['queryRevenue', 'sendMail'],
     });
 
-    const messages = element().querySelectorAll('.dcf-agent-chat__message');
+    const messages = element().querySelectorAll('[data-slot="message"]');
     expect(messages).toHaveLength(2);
-    expect(messages[0].classList.contains('dcf-agent-chat__message--user')).toBe(true);
+    expect(messages[0].getAttribute('data-role')).toBe('user');
     expect(messages[0].querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('hello');
-    expect(messages[1].classList.contains('dcf-agent-chat__message--assistant')).toBe(true);
+    expect(messages[1].getAttribute('data-role')).toBe('assistant');
     expect(messages[1].querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('the agent answer');
 
     const chips = messages[1].querySelectorAll('[data-slot="action-chip"]');
@@ -408,12 +408,12 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    expect(element().querySelector('.dcf-agent-chat__typing')).not.toBeNull();
-    expect(element().querySelector('.dcf-agent-chat__empty')).toBeNull();
+    expect(element().querySelector('[data-slot="typing"]')).not.toBeNull();
+    expect(element().querySelector('[data-slot="chat-empty"]')).toBeNull();
 
     await complete(fixture, transport, 3);
 
-    expect(element().querySelector('.dcf-agent-chat__typing')).toBeNull();
+    expect(element().querySelector('[data-slot="typing"]')).toBeNull();
   });
 
   it('renders agentChatTrailing content inside the conversation after the thinking indicator', async () => {
@@ -430,7 +430,7 @@ describe('DcfAgentChatComponent', () => {
     const host = hostFixture.nativeElement as HTMLElement;
     const conversation = host.querySelector('ngx-decaf-chat-conversation') as HTMLElement;
     const probe = host.querySelector('[data-testid="trailing-probe"]') as HTMLElement;
-    const typing = conversation.querySelector('.dcf-agent-chat__typing') as HTMLElement;
+    const typing = conversation.querySelector('[data-slot="typing"]') as HTMLElement;
     expect(probe).not.toBeNull();
     expect(conversation.contains(probe)).toBe(true);
     expect(typing).not.toBeNull();
@@ -444,7 +444,7 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    const banner = element().querySelector('.dcf-agent-chat__banner--error') as HTMLElement;
+    const banner = element().querySelector('[data-slot="banner"]') as HTMLElement;
     expect(banner).not.toBeNull();
     expect(banner.getAttribute('role')).toBe('alert');
     expect(banner.textContent).toContain('backend exploded');
@@ -456,7 +456,7 @@ describe('DcfAgentChatComponent', () => {
     fixture.componentInstance.service.error.set(null);
     await fixture.detectChanges();
 
-    const banner = element().querySelector('.dcf-agent-chat__banner--error') as HTMLElement;
+    const banner = element().querySelector('[data-slot="banner"]') as HTMLElement;
     expect(banner).not.toBeNull();
     expect(banner.textContent).toContain('not reachable');
   });
@@ -602,7 +602,7 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    const panel = element().querySelector('.dcf-agent-chat__structured') as HTMLElement;
+    const panel = element().querySelector('[data-slot="structured"]') as HTMLElement;
     expect(panel).not.toBeNull();
     expect(panel.querySelector('ngx-decaf-chat-structured-object')).not.toBeNull();
     expect(element().querySelector('app-graph-io-viewer')).toBeNull();
@@ -623,7 +623,7 @@ describe('DcfAgentChatComponent', () => {
     } as unknown as GraphWorkflowDocument);
     await fixture.detectChanges();
 
-    const chips = element().querySelectorAll('.dcf-chat-header__namespace-chip');
+    const chips = element().querySelectorAll('ngx-decaf-chat-header [data-slot="namespace-chip"]');
     expect(chips).toHaveLength(2);
     expect(chips[0].textContent?.trim()).toBe('ns-alpha');
     expect(chips[1].textContent?.trim()).toBe('ns-beta');
@@ -632,12 +632,12 @@ describe('DcfAgentChatComponent', () => {
   it('renders no namespace chips when the workflow document carries no auth metadata', () => {
     fixture = mount(transport);
 
-    expect(element().querySelector('.dcf-chat-header__namespaces')).toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-header [data-slot="namespaces"]')).toBeNull();
   });
 
   it('scrolls the transcript to the bottom when messages change', async () => {
     fixture = mount(transport);
-    const transcript = element().querySelector('.dcf-chat-conversation__transcript') as HTMLElement;
+    const transcript = element().querySelector('[data-slot="transcript"]') as HTMLElement;
     let scrolledTo: number | null = null;
     Object.defineProperty(transcript, 'scrollHeight', {
       get: () => 480,
@@ -815,7 +815,7 @@ describe('DcfAgentChatComponent', () => {
     expect(composer.querySelector('[data-role="start"] ngx-decaf-chat-attachment-input')).not.toBeNull();
     expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-model-selector')).not.toBeNull();
     expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-visibility-selector')).not.toBeNull();
-    expect(composer.querySelector('.dcf-agent-chat__composer-toolbar')).toBeNull();
+    expect(composer.querySelector('[data-slot="composer-toolbar"]')).toBeNull();
   });
 
   it('changes conversation visibility through the composed selector', async () => {
@@ -859,7 +859,7 @@ describe('DcfAgentChatComponent', () => {
     await sendAndStream(fixture, transport);
     await complete(fixture, transport, 9);
 
-    const item = element().querySelector('.dcf-chat-history-item__main') as HTMLButtonElement;
+    const item = element().querySelector('ngx-decaf-chat-history-item [data-slot="main"]') as HTMLButtonElement;
     expect(item).not.toBeNull();
     expect(fixture.componentInstance.messages().length).toBeGreaterThan(0);
 
@@ -872,7 +872,7 @@ describe('DcfAgentChatComponent', () => {
     expect(fixture.componentInstance.activeHistoryId()).toBe('history-1');
     expect(selected).toEqual([entries[0]]);
 
-    (element().querySelector('.dcf-chat-history__new') as HTMLButtonElement).dispatchEvent(
+    (element().querySelector('ngx-decaf-chat-history [data-slot="new-chat"]') as HTMLButtonElement).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
     await fixture.detectChanges();
@@ -884,7 +884,7 @@ describe('DcfAgentChatComponent', () => {
     fixture.componentRef.setInput('showHistory', false);
     await fixture.detectChanges();
 
-    expect(element().querySelector('.dcf-agent-chat__history')).toBeNull();
+    expect(element().querySelector('[data-slot="history"]')).toBeNull();
   });
 
   it('edits a user message inline and re-sends the replacement text', async () => {
@@ -892,7 +892,7 @@ describe('DcfAgentChatComponent', () => {
     await sendAndStream(fixture, transport);
     await complete(fixture, transport, 9);
 
-    (element().querySelector(".dcf-agent-chat__message--user [data-action='edit']") as HTMLButtonElement).dispatchEvent(
+    (element().querySelector(`[data-slot="message"][data-role="user"] [data-action='edit']`) as HTMLButtonElement).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
     await fixture.detectChanges();
@@ -931,7 +931,7 @@ describe('DcfAgentChatComponent', () => {
     await sendAndStream(fixture, transport);
     await complete(fixture, transport, 9);
 
-    const assistant = element().querySelector('.dcf-agent-chat__message--assistant') as HTMLElement;
+    const assistant = element().querySelector('[data-slot="message"][data-role="assistant"]') as HTMLElement;
     (assistant.querySelector("[data-action='vote-up']") as HTMLButtonElement).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
@@ -975,7 +975,7 @@ describe('DcfAgentChatComponent', () => {
 
     const userBar = bars.find((bar) => bar.role() === 'user');
     expect(userBar).toBeDefined();
-    expect(element().querySelector(".dcf-agent-chat__message--user [data-action='more']")).not.toBeNull();
+    expect(element().querySelector(`[data-slot="message"][data-role="user"] [data-action='more']`)).not.toBeNull();
 
     const emitted: AgentChatMessageActionEvent[] = [];
     fixture.componentInstance.messageAction.subscribe((event) => emitted.push(event));
@@ -1014,7 +1014,7 @@ describe('DcfAgentChatComponent', () => {
     expect(header().telemetryOpen()).toBe(false);
     expect(header().selectedKnowledgeCount()).toBe(0);
     expect(
-      Array.from(element().querySelectorAll('.dcf-chat-header__namespace-chip')).map((chip) => chip.textContent?.trim())
+      Array.from(element().querySelectorAll('ngx-decaf-chat-header [data-slot="namespace-chip"]')).map((chip) => chip.textContent?.trim())
     ).toEqual(['ns-alpha', 'ns-beta']);
 
     fixture.componentRef.setInput('showHistory', false);
@@ -1024,7 +1024,7 @@ describe('DcfAgentChatComponent', () => {
     expect(header().showHistory()).toBe(false);
     expect(header().showKnowledgeBase()).toBe(false);
     expect(
-      Array.from(element().querySelectorAll<HTMLButtonElement>('.dcf-chat-header__action')).map((button) =>
+      Array.from(element().querySelectorAll<HTMLButtonElement>('[data-slot="action"]')).map((button) =>
         button.textContent?.trim()
       )
     ).toEqual(['Telemetry']);
@@ -1038,12 +1038,12 @@ describe('DcfAgentChatComponent', () => {
     const header = (): DcfChatHeaderComponent =>
       fixture.debugElement.query(By.directive(DcfChatHeaderComponent)).componentInstance as DcfChatHeaderComponent;
 
-    expect(element().querySelector('.dcf-agent-chat__history')).not.toBeNull();
+    expect(element().querySelector('[data-slot="history"]')).not.toBeNull();
     headerAction(element(), 'Chat history').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
 
     expect(header().historyOpen()).toBe(false);
-    expect(element().querySelector('.dcf-agent-chat__history')).toBeNull();
+    expect(element().querySelector('[data-slot="history"]')).toBeNull();
 
     headerAction(element(), 'Knowledge base').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
@@ -1055,7 +1055,7 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(header().selectedKnowledgeCount()).toBe(1);
-    expect(element().querySelector('.dcf-chat-header__badge')?.textContent?.trim()).toBe('1');
+    expect(element().querySelector('ngx-decaf-chat-header [data-slot="badge"]')?.textContent?.trim()).toBe('1');
 
     headerAction(element(), 'Telemetry').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
