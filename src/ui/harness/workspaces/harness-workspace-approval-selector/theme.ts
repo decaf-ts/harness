@@ -36,7 +36,7 @@ export const harnessWorkspaceApprovalSelectorTheme = {
   trigger:
     'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-[13px] leading-none text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   triggerGlyph: `size-3.5 text-[var(--dcf-harness-fg-muted)] ${GLYPH_BASE}`,
-  triggerGlyphDanger: `size-3.5 text-[var(--dcf-harness-color-status-needs-you)] ${GLYPH_BASE}`,
+  triggerGlyphDanger: `size-3.5 text-[var(--dcf-harness-color-text-danger)] ${GLYPH_BASE}`,
   triggerLabel: 'min-w-0 max-w-[24ch] truncate whitespace-nowrap',
   triggerChevron: `size-3.5 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/chevron-down.svg)]`,
   panel:
@@ -45,12 +45,12 @@ export const harnessWorkspaceApprovalSelectorTheme = {
   itemActive:
     'flex w-full cursor-pointer items-start gap-3 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-2 text-left outline-none focus-visible:bg-[var(--dcf-harness-interactive-hover)]',
   itemIcon: 'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
-  itemIconDanger: 'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-color-status-needs-you)]',
+  itemIconDanger: 'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-color-text-danger)]',
   itemBody: 'flex min-w-0 flex-1 flex-col gap-0.5',
   itemTitle: 'text-xs text-[var(--dcf-harness-fg)]',
-  itemTitleDanger: 'text-xs text-[var(--dcf-harness-color-status-needs-you)]',
+  itemTitleDanger: 'text-xs text-[var(--dcf-harness-color-text-danger)]',
   itemDescription: 'text-[11px] leading-snug text-[var(--dcf-harness-fg-muted)]',
-  itemDescriptionDanger: 'text-[11px] leading-snug text-[var(--dcf-harness-color-status-needs-you)]',
+  itemDescriptionDanger: 'text-[11px] leading-snug text-[var(--dcf-harness-color-text-danger)]',
   itemCheck: `mt-0.5 size-3.5 text-[var(--dcf-harness-fg)] ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/check.svg)]`,
   glyphHand: `size-4 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/hand.svg)]`,
   glyphPencilLine: `size-4 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/pencil-line.svg)]`,

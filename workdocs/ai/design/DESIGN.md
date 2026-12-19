@@ -239,13 +239,14 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `success` | `#16a34a` | `#4ade80` | Ready/completed states (`--dcf-harness-color-success`). |
 | `warning` | `#c2412d` | `#f06445` | Attention/needs-you states (`--dcf-harness-color-warning`). |
 | `danger` | `#9d0006` | `#fb4934` | Errors, destructive actions (`--dcf-harness-color-danger`). |
+| `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
 | `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
 | `brand` | `#338ad3` | `#338ad3` | Logo mark (`--dcf-harness-color-brand-logo`); dark bright logo text is `#66a4de`. |
 | `on-brand` | `#ffffff` | `#ffffff` | Foreground on the brand mark. |
 | `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
 | `scrim` | `color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)` | `color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)` | Modal/backdrop scrim (`--dcf-harness-alias-surface-scrim`). |
 
-Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`, needs-you `#b03626` / `#ff8f76` (`--dcf-harness-color-status-needs-you`, mirrored by `--dcf-harness-bridge-status-needs-you`; contrast >= 4.5:1 on the composer panels and active rows in both palettes). The full token catalogue is `src/ui/harness/styles/tokens.css`.
+Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`, needs-you `#c2412d` / `#f06445` (`--dcf-harness-color-status-needs-you`, mirrored by `--dcf-harness-bridge-status-needs-you`). Status hues mark session/workflow states only; a dangerous action uses `danger-text`. The full token catalogue is `src/ui/harness/styles/tokens.css`.
 
 ## Typography
 

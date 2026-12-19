@@ -86,7 +86,7 @@
   --dcf-harness-bridge-status-idle: oklch(0.48 0 0);
   --dcf-harness-bridge-status-in-review: #d97706;
   --dcf-harness-bridge-status-merged: #9333ea;
-  --dcf-harness-bridge-status-needs-you: #b03626;
+  --dcf-harness-bridge-status-needs-you: #c2412d;
   --dcf-harness-bridge-status-ready: #16a34a;
   --dcf-harness-bridge-status-terminated: oklch(0.62 0 0);
   --dcf-harness-bridge-status-terminated-foreground: oklch(0.62 0 0);
@@ -286,7 +286,7 @@
   --dcf-harness-color-status-idle: oklch(0.48 0 0);
   --dcf-harness-color-status-in-review: #d97706;
   --dcf-harness-color-status-merged: #9333ea;
-  --dcf-harness-color-status-needs-you: #b03626;
+  --dcf-harness-color-status-needs-you: #c2412d;
   --dcf-harness-color-status-ready: #16a34a;
   --dcf-harness-color-status-terminated: oklch(0.62 0 0);
   --dcf-harness-color-status-terminated-foreground: oklch(0.62 0 0);
@@ -325,6 +325,7 @@
   --dcf-harness-color-text-command-item: oklch(0.18 0 0);
   --dcf-harness-color-text-command-muted: oklch(0.48 0 0);
   --dcf-harness-color-text-command-placeholder: oklch(0.48 0 0);
+  --dcf-harness-color-text-danger: #9d0006;
   --dcf-harness-color-text-import-muted: oklch(0.48 0 0);
   --dcf-harness-color-text-import-sep: oklch(0.48 0 0);
   --dcf-harness-color-text-import-title: oklch(0.18 0 0);
@@ -835,7 +836,7 @@
   --dcf-harness-bridge-status-idle: oklch(0.72 0.002 250);
   --dcf-harness-bridge-status-in-review: #f59e0b;
   --dcf-harness-bridge-status-merged: #c084fc;
-  --dcf-harness-bridge-status-needs-you: #ff8f76;
+  --dcf-harness-bridge-status-needs-you: #f06445;
   --dcf-harness-bridge-status-ready: #4ade80;
   --dcf-harness-bridge-status-terminated: oklch(0.48 0 0);
   --dcf-harness-bridge-status-terminated-foreground: oklch(0.48 0 0);
@@ -1018,7 +1019,7 @@
   --dcf-harness-color-status-idle: oklch(0.72 0.002 250);
   --dcf-harness-color-status-in-review: #f59e0b;
   --dcf-harness-color-status-merged: #c084fc;
-  --dcf-harness-color-status-needs-you: #ff8f76;
+  --dcf-harness-color-status-needs-you: #f06445;
   --dcf-harness-color-status-ready: #4ade80;
   --dcf-harness-color-status-terminated: oklch(0.48 0 0);
   --dcf-harness-color-status-terminated-foreground: oklch(0.48 0 0);
@@ -1053,6 +1054,7 @@
   --dcf-harness-color-text-command-item: oklch(0.97 0.002 250);
   --dcf-harness-color-text-command-muted: oklch(0.72 0.002 250);
   --dcf-harness-color-text-command-placeholder: oklch(0.72 0.002 250);
+  --dcf-harness-color-text-danger: #ff8a80;
   --dcf-harness-color-text-import-muted: oklch(0.72 0.002 250);
   --dcf-harness-color-text-import-sep: oklch(0.72 0.002 250);
   --dcf-harness-color-text-import-title: oklch(0.97 0.002 250);
