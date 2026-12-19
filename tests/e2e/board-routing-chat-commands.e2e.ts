@@ -645,7 +645,7 @@ test.describe("chat slash palette real keyboard (SAA-3721)", () => {
       '[data-testid="chat-slash-command-dummy.echo"]'
     );
     await expect(echoOption).toBeVisible();
-    await expect(echoOption).toHaveAttribute("aria-selected", "true");
+    await expect(echoOption.locator("button")).toHaveAttribute("aria-selected", "true");
 
     await page.keyboard.press("Enter");
     await expect(

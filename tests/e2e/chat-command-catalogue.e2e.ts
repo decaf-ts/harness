@@ -111,7 +111,7 @@ test.describe("chat slash-command catalogue", () => {
       '[data-testid="chat-slash-command-terminal.command"]',
     );
     await expect(enabledCommand).toBeVisible();
-    await expect(enabledCommand).toHaveAttribute("data-command", "terminal.command");
+    await expect(enabledCommand.locator("button")).toHaveAttribute("data-command", "terminal.command");
     await expect(enabledCommand).toContainText("/terminal.command");
 
     // The disabled plugin contributes no command, while built-ins still render.

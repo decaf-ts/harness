@@ -43,9 +43,9 @@ The trigger is a borderless library `ngx-decaf-button` pill that shows the trans
 visibility” label and current value. It opens an upward panel. The trigger forwards
 `aria-haspopup="listbox"` and `aria-expanded` to its inner button; when open, a labelled listbox
 presents library `ngx-decaf-button` options whose inner buttons receive `role="option"`,
-`aria-selected` and `data-visibility` through `HarnessInnerAriaDirective`, plus their explanatory
-hints in `data-slot` spans. Theme slots retain palette-based focus outlines, target sizing and
-forced-colors behavior.
+`aria-selected` and `data-visibility` through `HarnessInnerAriaDirective`; the trigger value and
+option hints carry `data-slot="value"` / `data-slot="hint"` hooks. Theme slots retain palette-based
+focus outlines, target sizing and forced-colors behavior.
 
 ## Translation keys
 

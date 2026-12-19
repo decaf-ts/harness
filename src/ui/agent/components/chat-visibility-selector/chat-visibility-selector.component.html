@@ -16,7 +16,7 @@
     <span [class]="theme.label">
       {{ 'component.agent.visibility_selector.label' | translate }}
     </span>
-    <span [class]="theme.value">
+    <span [class]="theme.value" data-slot="value">
       {{ currentKey() | translate }}
     </span>
     <ngx-decaf-chat-icon

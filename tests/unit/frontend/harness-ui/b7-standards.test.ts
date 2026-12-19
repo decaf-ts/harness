@@ -195,12 +195,13 @@ describe("batch B7 standards and native elements", () => {
     }
   });
 
-  it("keeps tests free of the removed B7 class hooks", () => {
+  it("keeps tests and component specs free of the removed B7 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b7-standards.test.ts";
     const files = [
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
+      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       expect({ file, stale: B7_STALE_SELECTOR_RE.exec(read(file))?.[0] ?? null }).toEqual({

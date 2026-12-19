@@ -302,7 +302,9 @@ function headerAction(element: HTMLElement, label: string): HTMLButtonElement {
 }
 
 function typeInto(fixture: ComponentFixture<DcfAgentChatComponent>, value: string): HTMLTextAreaElement {
-  const textarea = (fixture.nativeElement as HTMLElement).querySelector('.chat-composer__input') as HTMLTextAreaElement;
+  const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+    '[data-testid="chat-composer-input"] textarea'
+  ) as HTMLTextAreaElement;
   textarea.value = value;
   textarea.dispatchEvent(new Event('input'));
   return textarea;
@@ -461,26 +463,32 @@ describe('DcfAgentChatComponent', () => {
 
   it('gates the send button on a non-empty draft and the running state', async () => {
     fixture = mount(transport);
-    const sendButton = element().querySelector('.chat-composer__action--send') as HTMLButtonElement;
+    const sendButton = element().querySelector('ngx-decaf-button[data-action="send"] button') as HTMLButtonElement;
     expect(sendButton.disabled).toBe(true);
 
     typeInto(fixture, 'typed message');
     await fixture.detectChanges();
-    expect((element().querySelector('.chat-composer__action--send') as HTMLButtonElement).disabled).toBe(false);
+    expect((element().querySelector('ngx-decaf-button[data-action="send"] button') as HTMLButtonElement).disabled).toBe(
+      false
+    );
 
     void fixture.componentInstance.service.send('typed message');
     await flush();
     await fixture.detectChanges();
-    expect(element().querySelector('.chat-composer__action--send')).toBeNull();
-    expect(element().querySelector('.chat-composer__action--stop')).not.toBeNull();
-    expect((element().querySelector('.chat-composer__input') as HTMLTextAreaElement).disabled).toBe(true);
+    expect(element().querySelector('ngx-decaf-button[data-action="send"] button')).toBeNull();
+    expect(element().querySelector('ngx-decaf-button[data-action="stop"] button')).not.toBeNull();
+    expect((element().querySelector('[data-testid="chat-composer-input"] textarea') as HTMLTextAreaElement).disabled).toBe(
+      true
+    );
 
     await complete(fixture, transport, 3);
 
-    expect(element().querySelector('.chat-composer__action--stop')).toBeNull();
-    const restored = element().querySelector('.chat-composer__action--send') as HTMLButtonElement;
+    expect(element().querySelector('ngx-decaf-button[data-action="stop"] button')).toBeNull();
+    const restored = element().querySelector('ngx-decaf-button[data-action="send"] button') as HTMLButtonElement;
     expect(restored.disabled).toBe(false);
-    expect((element().querySelector('.chat-composer__input') as HTMLTextAreaElement).disabled).toBe(false);
+    expect((element().querySelector('[data-testid="chat-composer-input"] textarea') as HTMLTextAreaElement).disabled).toBe(
+      false
+    );
   });
 
   it('sends on Enter, keeps the draft on Shift+Enter', async () => {
@@ -654,7 +662,7 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    const stopButton = element().querySelector('.chat-composer__action--stop') as HTMLButtonElement;
+    const stopButton = element().querySelector('ngx-decaf-button[data-action="stop"] button') as HTMLButtonElement;
     expect(stopButton).not.toBeNull();
     stopButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flush();
@@ -692,7 +700,7 @@ describe('DcfAgentChatComponent', () => {
     typeInto(fixture, '/');
     await fixture.detectChanges();
 
-    const popover = element().querySelector('.dcf-chat-slash-commands__list');
+    const popover = element().querySelector('[data-testid="chat-slash-commands"]');
     expect(popover).not.toBeNull();
     const commands = popover!.querySelectorAll('button[role="option"][data-command-index]');
     expect(commands).toHaveLength(2);
@@ -736,13 +744,18 @@ describe('DcfAgentChatComponent', () => {
       fixture = mount(transport, [], { models, defaultModelId: 'demo-reasoning' });
       expect(fixture.componentInstance.selectedModel()).toMatchObject({ id: 'demo-reasoning' });
       expect(fixture.componentInstance.selectedEffort()).toBe('balanced');
-      expect(element().querySelector('.chat-model-selector__trigger')?.textContent).toContain('Demo Reasoning');
+      expect(
+        element().querySelector('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')
+          ?.textContent
+      ).toContain('Demo Reasoning');
     });
 
     it('resets the effort to the model default when the model changes', async () => {
       fixture = mount(transport, [], { models, defaultModelId: 'demo-fast' });
       fixture.componentInstance.onEffortChange('high');
-      const selector = element().querySelector('.chat-model-selector__trigger') as HTMLButtonElement;
+      const selector = element().querySelector(
+        'ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button'
+      ) as HTMLButtonElement;
       selector.click();
       await fixture.detectChanges();
       element().querySelector<HTMLButtonElement>('button[role="menuitem"]')!.click();
@@ -755,7 +768,9 @@ describe('DcfAgentChatComponent', () => {
 
     it('stores the chosen effort', async () => {
       fixture = mount(transport, [], { models, defaultModelId: 'demo-reasoning' });
-      element().querySelector<HTMLButtonElement>('.chat-model-selector__trigger')!.click();
+      element()
+        .querySelector<HTMLButtonElement>('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
+        .click();
       await fixture.detectChanges();
       element().querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')[1].click();
       await fixture.detectChanges();
@@ -764,7 +779,9 @@ describe('DcfAgentChatComponent', () => {
         .click();
       await fixture.detectChanges();
       expect(fixture.componentInstance.selectedEffort()).toBe('deep');
-      element().querySelector<HTMLButtonElement>('.chat-model-selector__trigger')!.click();
+      element()
+        .querySelector<HTMLButtonElement>('ngx-decaf-chat-model-selector ngx-decaf-button[data-action="trigger"] button')!
+        .click();
       await fixture.detectChanges();
       expect(element().querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')[1].textContent).toContain('Deep');
     });
@@ -795,9 +812,9 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     const composer = element().querySelector('ngx-decaf-chat-composer')!;
-    expect(composer.querySelector('.dcf-chat-composer__start ngx-decaf-chat-attachment-input')).not.toBeNull();
-    expect(composer.querySelector('.dcf-chat-composer__end .chat-model-selector__trigger')).not.toBeNull();
-    expect(composer.querySelector('.dcf-chat-composer__end .dcf-chat-visibility-selector__trigger')).not.toBeNull();
+    expect(composer.querySelector('[data-role="start"] ngx-decaf-chat-attachment-input')).not.toBeNull();
+    expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-model-selector')).not.toBeNull();
+    expect(composer.querySelector('[data-role="end"] ngx-decaf-chat-visibility-selector')).not.toBeNull();
     expect(composer.querySelector('.dcf-agent-chat__composer-toolbar')).toBeNull();
   });
 
@@ -805,9 +822,11 @@ describe('DcfAgentChatComponent', () => {
     fixture = mount(transport);
 
     expect(element().querySelector('.dcf-chat-visibility-selector')).not.toBeNull();
-    (element().querySelector('.dcf-chat-visibility-selector__trigger') as HTMLButtonElement).dispatchEvent(
-      new MouseEvent('click', { bubbles: true })
-    );
+    (
+      element().querySelector(
+        'ngx-decaf-chat-visibility-selector ngx-decaf-button[data-action="trigger"] button'
+      ) as HTMLButtonElement
+    ).dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.detectChanges();
 
     (element().querySelector('button[role="option"][data-visibility="shared"]') as HTMLButtonElement).dispatchEvent(
@@ -816,7 +835,9 @@ describe('DcfAgentChatComponent', () => {
     await fixture.detectChanges();
 
     expect(fixture.componentInstance.currentVisibility()).toBe('shared');
-    expect(element().querySelector('.dcf-chat-visibility-selector__value')?.textContent).toContain('Shared');
+    expect(element().querySelector('ngx-decaf-chat-visibility-selector [data-slot="value"]')?.textContent).toContain(
+      'Shared'
+    );
   });
 
   it('loads the history rail and resets the transcript when an entry is selected', async () => {

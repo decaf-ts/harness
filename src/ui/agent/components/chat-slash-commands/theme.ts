@@ -23,7 +23,7 @@ export const chatSlashCommandsTheme = {
     'flex min-h-6 min-w-6 w-full flex-col items-start gap-1 rounded-md bg-gray-100 px-2 py-1 text-left text-gray-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-shade dark:bg-gray-700 dark:text-gray-100 dark:focus-visible:outline-primary-tint forced-colors:forced-color-adjust-auto',
   name: 'text-xs font-semibold',
   description:
-    'text-left text-[11px] leading-snug text-gray-600 dark:text-gray-400',
+    'text-left text-[11px] leading-snug text-gray-600 dark:text-gray-300',
   plugin:
     'mt-0.5 self-start rounded-full bg-gray-100 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   empty: 'p-2 text-center text-xs text-gray-600 dark:text-gray-400',

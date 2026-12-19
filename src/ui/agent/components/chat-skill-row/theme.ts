@@ -63,7 +63,7 @@ export const chatSkillRowTheme = {
   separator: 'opacity-50',
   name: 'max-w-80 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-neutral-900 dark:text-neutral-100',
   nameRunning: 'opacity-75',
-  status: 'ml-auto inline-flex items-center gap-1 text-[0.72rem] capitalize opacity-80',
+  status: 'ml-auto inline-flex items-center gap-1 text-[0.72rem] capitalize',
   chevron: 'shrink-0',
   error: 'm-0 px-2.5 pb-1.5 text-[0.78rem] text-error-700 dark:text-error-300',
   instructions:

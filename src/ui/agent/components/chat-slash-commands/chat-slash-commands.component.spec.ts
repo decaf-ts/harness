@@ -128,7 +128,7 @@ describe('DcfChatSlashCommandsComponent', () => {
 
     const echo = element(fixture).querySelector('[data-testid="chat-slash-command-dummy.echo"]') as HTMLElement | null;
     expect(echo).not.toBeNull();
-    expect(echo?.getAttribute('data-command')).toBe('dummy.echo');
+    expect(echo?.querySelector('button')?.getAttribute('data-command')).toBe('dummy.echo');
     const owner = echo?.querySelector('[data-plugin]');
     expect(owner?.textContent?.trim()).toBe('dummy');
     expect(owner?.getAttribute('data-plugin')).toBe('dummy');

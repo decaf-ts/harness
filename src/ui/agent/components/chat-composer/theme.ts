@@ -15,7 +15,7 @@ export const chatComposerTheme = {
   root: 'dcf-chat-composer flex w-full flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs transition-colors focus-within:border-primary-300 focus-within:ring-3 focus-within:ring-primary-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:focus-within:border-primary-400 dark:focus-within:ring-primary-400/10 motion-reduce:transition-none',
   label: 'sr-only',
   input:
-    'min-h-20 max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-sm leading-relaxed text-gray-900 shadow-none! ring-0! outline-none! placeholder:text-gray-400 focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed dark:text-gray-100 dark:placeholder:text-gray-500',
+    'min-h-20 max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-sm leading-relaxed text-gray-900 shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed dark:text-gray-100',
   actions: 'flex items-center justify-between gap-4',
   start: 'flex min-w-0 items-center gap-2',
   end: 'flex min-w-0 items-center justify-end gap-2',

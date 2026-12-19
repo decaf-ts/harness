@@ -34,7 +34,7 @@ export const chatModelSelectorTheme = {
     'inline-flex size-9 items-center justify-center rounded-lg text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white',
   label: 'sr-only',
   current: 'max-w-40 truncate whitespace-nowrap text-gray-700 dark:text-gray-100',
-  placeholder: 'max-w-40 truncate whitespace-nowrap text-gray-500 dark:text-gray-400',
+  placeholder: 'max-w-40 truncate whitespace-nowrap text-gray-600 dark:text-gray-400',
   panel:
     'absolute bottom-full left-0 z-40 mb-1 flex max-h-80 w-72 flex-col gap-2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:shadow-none',
   header: 'flex items-center border-b border-gray-200 pb-1 dark:border-gray-700',
@@ -43,7 +43,7 @@ export const chatModelSelectorTheme = {
   paneTitle: 'text-left text-xs font-semibold text-gray-700 dark:text-gray-100',
   row: 'inline-flex min-h-9 w-full items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm text-gray-800 outline-none hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
   rowCheck: 'inline-flex h-4 w-5 shrink-0 items-center justify-center',
-  rowLabel: 'text-xs font-medium text-gray-500 dark:text-gray-400',
+  rowLabel: 'text-xs font-medium text-gray-700 dark:text-gray-300',
   rowValue:
     'ml-auto truncate text-right text-xs font-semibold text-gray-800 dark:text-gray-100',
   optionLabel:

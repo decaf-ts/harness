@@ -12,7 +12,7 @@ export interface IChatMessageActionsTheme {
 }
 
 export const chatMessageActionsTheme = {
-  root: 'dcf-chat-message-actions flex items-center gap-1 text-neutral-500 dark:text-neutral-400',
+  root: 'dcf-chat-message-actions flex items-center gap-1 text-neutral-600 dark:text-neutral-400',
   action:
     'inline-flex min-h-11 min-w-[24px] items-center justify-center rounded-md border border-transparent bg-transparent p-2 text-current transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-800 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   danger: 'text-error-700 dark:text-error-300',

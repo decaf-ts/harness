@@ -702,7 +702,7 @@ describe('DcfChatKnowledgeBaseSelectorComponent', () => {
       expect(row.textContent).toContain('Upload failed');
       expect(fixture.componentInstance.uploads()[0].error).toBe('storage offline');
 
-      (button(fixture, '[data-testid="chat-knowledge-base-queue"]-dismiss') as HTMLButtonElement).click();
+      (button(fixture, '[data-testid="chat-knowledge-base-queue-dismiss"] button') as HTMLButtonElement).click();
       tick(fixture);
 
       expect(queueRows(fixture)).toHaveLength(0);
