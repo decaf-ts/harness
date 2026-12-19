@@ -43,13 +43,13 @@ export interface IChatReferenceTextTheme {
  */
 export const chatReferenceTextTheme = {
   root: 'dcf-chat-reference-text whitespace-pre-wrap break-words',
-  run: 'dcf-chat-reference-text__run whitespace-pre-wrap',
-  chip: 'dcf-chat-reference-text__chip inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100',
-  label: 'dcf-chat-reference-text__label overflow-hidden text-ellipsis whitespace-nowrap',
+  run: 'whitespace-pre-wrap',
+  chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-900 dark:bg-gray-800 dark:text-gray-100',
+  label: 'overflow-hidden text-ellipsis whitespace-nowrap',
   chips: {
-    file: 'dcf-chat-reference-text__chip--file border-success-600 dark:border-success-400',
-    folder: 'dcf-chat-reference-text__chip--folder border-dashed border-gray-300 dark:border-gray-600',
+    file: 'border-success-600 dark:border-success-400',
+    folder: 'border-dashed border-gray-500 dark:border-gray-400',
     skill:
-      'dcf-chat-reference-text__chip--skill border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-300',
+      'border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300',
   },
 } as const satisfies IChatReferenceTextTheme;

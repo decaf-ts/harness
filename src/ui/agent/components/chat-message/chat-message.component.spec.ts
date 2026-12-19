@@ -176,22 +176,22 @@ describe('DcfChatMessageComponent', () => {
       fixture.detectChanges();
 
       const article = articleOf(fixture);
-      expect(article.classList.contains(`dcf-chat-message--${role}`)).toBe(true);
+      expect(article.classList.contains(chatMessageTheme.state[role].split(' ')[0])).toBe(true);
       expect(article.getAttribute('data-role')).toBe(role);
-      expect(article.querySelector('.dcf-chat-message__role')?.textContent?.trim()).toBe(role);
+      expect(article.querySelector('[data-slot="role"]')?.textContent?.trim()).toBe(role);
     }
   });
 
   it('renders the roleLabel override', () => {
     const fixture = mount({ role: 'assistant', roleLabel: 'Assistant agent' });
-    expect(element(fixture).querySelector('.dcf-chat-message__role')?.textContent?.trim()).toBe('Assistant agent');
+    expect(element(fixture).querySelector('[data-slot="role"]')?.textContent?.trim()).toBe('Assistant agent');
   });
 
   it('renders createdAt as a time element', () => {
     const fixture = mount({
       createdAt: '2026-10-25T10:00:04.000Z',
     });
-    const time = element(fixture).querySelector('time.dcf-chat-message__time') as HTMLTimeElement;
+    const time = element(fixture).querySelector('time[data-slot="time"]') as HTMLTimeElement;
 
     expect(time).not.toBeNull();
     expect(time.getAttribute('datetime')).toBe('2026-10-25T10:00:04.000Z');
@@ -211,7 +211,7 @@ describe('DcfChatMessageComponent', () => {
       fixture.componentRef.setInput('role', role);
       fixture.detectChanges();
 
-      const avatar = fixture.debugElement.query(By.css('.dcf-chat-message__avatar'));
+      const avatar = fixture.debugElement.query(By.css('[data-slot="avatar"]'));
       expect(avatar).not.toBeNull();
       expect(avatar.nativeElement.getAttribute('aria-hidden')).toBe('true');
       const icon = avatar.query(By.directive(DcfChatIconComponent));
@@ -222,7 +222,7 @@ describe('DcfChatMessageComponent', () => {
   it('honours the avatarIcon override', () => {
     const fixture = mount({ role: 'assistant', avatarIcon: 'send' });
     const icon = fixture.debugElement
-      .query(By.css('.dcf-chat-message__avatar'))
+      .query(By.css('[data-slot="avatar"]'))
       .query(By.directive(DcfChatIconComponent));
 
     expect((icon.componentInstance as DcfChatIconComponent).name()).toBe('send');
@@ -230,31 +230,31 @@ describe('DcfChatMessageComponent', () => {
 
   it('renders the content fallback when there are no parts', () => {
     const fixture = mount({ content: 'the answer' });
-    expect(element(fixture).querySelector('.dcf-chat-message__text')?.textContent?.trim()).toBe('the answer');
+    expect(element(fixture).querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('the answer');
   });
 
   it('renders every nested part kind', () => {
     const fixture = mount({ content: '', parts: PARTS });
     const html = element(fixture);
 
-    const text = html.querySelector('.dcf-chat-message__text') as HTMLElement;
+    const text = html.querySelector('[data-slot="text"]') as HTMLElement;
     expect(text.textContent?.trim()).toBe('I checked the pipeline.');
-    expect(text.classList.contains('dcf-chat-message__text--streaming')).toBe(true);
+    expect(text.getAttribute('data-streaming')).toBe('true');
 
-    const attachment = html.querySelector('.dcf-chat-message__attachment') as HTMLElement;
+    const attachment = html.querySelector('[data-slot="attachment"]') as HTMLElement;
     expect(attachment.textContent).toContain('orders.csv');
     expect(attachment.textContent).toContain('text/csv, 2048B');
 
-    const tool = html.querySelector('.dcf-chat-message__part--tool') as HTMLElement;
+    const tool = html.querySelector('[data-slot="tool"]') as HTMLElement;
     expect(tool.getAttribute('data-status')).toBe('failed');
-    expect(tool.querySelector('.dcf-chat-message__tool-name')?.textContent?.trim()).toBe('queryOrders');
-    expect(tool.querySelector('.dcf-chat-message__tool-status')?.textContent?.trim()).toBe('failed');
-    const toolError = tool.querySelector('.dcf-chat-message__tool-error') as HTMLElement;
+    expect(tool.querySelector('[data-slot="tool-name"]')?.textContent?.trim()).toBe('queryOrders');
+    expect(tool.querySelector('[data-slot="tool-status"]')?.textContent?.trim()).toBe('failed');
+    const toolError = tool.querySelector('[data-slot="tool-error"]') as HTMLElement;
     expect(toolError.getAttribute('role')).toBe('alert');
     expect(toolError.textContent?.trim()).toBe('upstream timeout');
-    const details = tool.querySelector('.dcf-chat-message__tool-details') as HTMLDetailsElement;
+    const details = tool.querySelector('details[data-slot="tool-details"]') as HTMLDetailsElement;
     expect(details).not.toBeNull();
-    const json = Array.from(tool.querySelectorAll('.dcf-chat-message__tool-json')).map(
+    const json = Array.from(tool.querySelectorAll('[data-slot="tool-json"]')).map(
       (node) => node.textContent ?? ''
     );
     expect(json.join('\n')).toContain('"limit": 3');
@@ -262,8 +262,8 @@ describe('DcfChatMessageComponent', () => {
 
     const reasoning = html.querySelector('ngx-decaf-chat-reasoning');
     expect(reasoning).not.toBeNull();
-    expect(reasoning?.querySelector('.dcf-chat-reasoning__title')?.textContent?.trim()).toBe('Why this query');
-    expect(reasoning?.querySelector('.dcf-chat-reasoning__content')?.textContent).toContain('Filtered by status.');
+    expect(reasoning?.querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Why this query');
+    expect(reasoning?.querySelector('[data-slot="content"]')?.textContent).toContain('Filtered by status.');
 
     const code = html.querySelector('ngx-decaf-chat-code-block');
     expect(code).not.toBeNull();
@@ -276,7 +276,7 @@ describe('DcfChatMessageComponent', () => {
       content: 'outer content',
       parts: [{ id: 'p-text', kind: 'text', text: 'inner content' }],
     });
-    const text = element(fixture).querySelector('.dcf-chat-message__text');
+    const text = element(fixture).querySelector('[data-slot="text"]');
 
     expect(text?.textContent?.trim()).toBe('inner content');
     expect(element(fixture).textContent).not.toContain('outer content');
@@ -288,22 +288,22 @@ describe('DcfChatMessageComponent', () => {
       parts: [],
     });
     const chips = withAttachments.nativeElement.querySelectorAll(
-      'ul.dcf-chat-message__attachments li'
+      'ul[data-slot="attachments"] li'
     ) as NodeListOf<HTMLElement>;
     expect(chips).toHaveLength(1);
     expect(chips[0].textContent).toContain('orders.csv');
     expect(chips[0].textContent).toContain('text/csv, 2048B');
 
     const withPart = mount({ attachments: [ATTACHMENT], parts: PARTS });
-    expect(withPart.nativeElement.querySelector('ul.dcf-chat-message__attachments')).toBeNull();
+    expect(withPart.nativeElement.querySelector('ul[data-slot="attachments"]')).toBeNull();
   });
 
   it('renders action chips with an accessible label', () => {
     const fixture = mount({
       actions: ['lookup-orders', 'summarize'],
     });
-    const list = element(fixture).querySelector('ul.dcf-chat-message__actions') as HTMLElement;
-    const chips = list.querySelectorAll('.dcf-chat-message__action-chip');
+    const list = element(fixture).querySelector('ul[data-slot="actions"]') as HTMLElement;
+    const chips = list.querySelectorAll('[data-slot="action-chip"]');
 
     expect(list.getAttribute('aria-label')).toBe('Agent actions');
     expect(chips).toHaveLength(2);
@@ -315,19 +315,19 @@ describe('DcfChatMessageComponent', () => {
     const fixture = mount({ content: '', streaming: true });
     const article = articleOf(fixture);
 
-    expect(article.classList.contains('dcf-chat-message--streaming')).toBe(true);
+    expect(article.classList.contains(chatMessageTheme.state.active.split(' ')[0])).toBe(true);
     expect(article.getAttribute('aria-busy')).toBe('true');
-    expect(element(fixture).querySelector('.dcf-chat-message__caret')).not.toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-message__streaming')?.textContent?.trim()).toBe('Streaming…');
+    expect(element(fixture).querySelector('[data-slot="caret"]')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="streaming"]')?.textContent?.trim()).toBe('Streaming…');
   });
 
   it('marks pending messages busy without a streaming caret', () => {
     const fixture = mount({ pending: true, streaming: false });
     const article = articleOf(fixture);
 
-    expect(article.classList.contains('dcf-chat-message--pending')).toBe(true);
+    expect(article.classList.contains(chatMessageTheme.state.pending.split(' ')[0])).toBe(true);
     expect(article.getAttribute('aria-busy')).toBe('true');
-    expect(element(fixture).querySelector('.dcf-chat-message__caret')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="caret"]')).toBeNull();
 
     fixture.componentRef.setInput('pending', false);
     fixture.detectChanges();
@@ -341,8 +341,8 @@ describe('DcfChatMessageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.projected-content')?.textContent?.trim()).toBe('Projected body');
-    expect(fixture.nativeElement.querySelector('.dcf-chat-message__avatar .projected-avatar')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.dcf-chat-message__text')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-slot="avatar"] .projected-avatar')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-slot="text"]')).toBeNull();
     fixture.destroy();
 
     TestBed.resetTestingModule();
@@ -351,7 +351,7 @@ describe('DcfChatMessageComponent', () => {
     withoutAvatar.componentInstance.avatar = 'none';
     withoutAvatar.detectChanges();
 
-    expect(withoutAvatar.nativeElement.querySelector('.dcf-chat-message__avatar')).toBeNull();
+    expect(withoutAvatar.nativeElement.querySelector('[data-slot="avatar"]')).toBeNull();
     expect(withoutAvatar.nativeElement.querySelector('.projected-content')).not.toBeNull();
     expect(withoutAvatar.nativeElement.querySelector('ngx-decaf-chat-icon')).toBeNull();
   });
@@ -477,8 +477,8 @@ describe('DcfChatMessageComponent', () => {
   });
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const host = element(mount({ role: 'assistant', roleLabel: 'Assistant agent', streaming: true, pending: true }));
-    expect(host.querySelector('.dcf-chat-message__role')?.textContent).toContain('Assistant agent');
-    expect(host.querySelector('.dcf-chat-message__streaming')?.textContent).toContain('Streaming…');
+    expect(host.querySelector('[data-slot="role"]')?.textContent).toContain('Assistant agent');
+    expect(host.querySelector('[data-slot="streaming"]')?.textContent).toContain('Streaming…');
     expect(articleOf(mount({ streaming: true })).getAttribute('aria-busy')).toBe('true');
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
@@ -487,7 +487,8 @@ describe('DcfChatMessageComponent', () => {
     expect(button.className).toContain('min-h-11');
     expect(button.className).toContain('min-w-[24px]');
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');
-    expect(host.querySelector('summary')?.classList.contains('dcf-chat-message__tool-summary')).toBe(true);
+    expect(host.querySelector('summary')?.getAttribute('data-slot')).toBe('tool-summary');
+    expect(host.querySelector('summary')?.classList.contains('min-h-6')).toBe(true);
   });
 
   describe('GenUI agent seam', () => {
@@ -515,12 +516,12 @@ describe('DcfChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      const fenceElement = html.querySelector('.dcf-chat-message__text ngx-decaf-genui-fence');
+      const fenceElement = html.querySelector('[data-slot="text"] ngx-decaf-genui-fence');
       expect(fenceElement).not.toBeNull();
       expect(html.querySelector('ngx-decaf-genui-block')).not.toBeNull();
       expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
       expect(html.querySelector('.genui-fence__text')?.textContent?.trim()).toBe('Status:');
-      expect(html.querySelector('.dcf-chat-message__text > p')).toBeNull();
+      expect(html.querySelector('[data-slot="text"] > p')).toBeNull();
     });
 
     it('renders a tool part carrying meta.presentationMeta through ngx-decaf-genui-block', () => {
@@ -538,7 +539,7 @@ describe('DcfChatMessageComponent', () => {
       });
       const html = element(fixture);
 
-      const block = html.querySelector('.dcf-chat-message__part--tool ngx-decaf-genui-block');
+      const block = html.querySelector('[data-slot="tool"] ngx-decaf-genui-block');
       expect(block).not.toBeNull();
       const alert = block?.querySelector('ngx-decaf-alert');
       expect(alert?.textContent).toContain('Heads up');
@@ -561,7 +562,7 @@ describe('DcfChatMessageComponent', () => {
       expect(element(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
     });
 
-    it('keeps a plain text part as the existing .dcf-chat-message__text <p>', () => {
+    it('keeps a plain text part as the existing [data-slot="text"] <p>', () => {
       const fixture = mount({
         parts: [{ id: 'p-plain', kind: 'text', text: 'Just text' }],
       });
@@ -569,7 +570,7 @@ describe('DcfChatMessageComponent', () => {
 
       expect(html.querySelector('ngx-decaf-genui-fence')).toBeNull();
       expect(html.querySelector('ngx-decaf-genui-block')).toBeNull();
-      expect(html.querySelector('p.dcf-chat-message__text')?.textContent?.trim()).toBe('Just text');
+      expect(html.querySelector('p[data-slot="text"]')?.textContent?.trim()).toBe('Just text');
     });
   });
 });

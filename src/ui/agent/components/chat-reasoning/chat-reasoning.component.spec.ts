@@ -71,13 +71,13 @@ describe('DcfChatReasoningComponent', () => {
 
   it('is collapsed by default and wires aria-expanded/aria-controls', () => {
     const fixture = mount();
-    const trigger = element(fixture).querySelector('button.dcf-chat-reasoning__trigger') as HTMLButtonElement;
+    const trigger = element(fixture).querySelector('ngx-decaf-button[data-action="toggle"] button') as HTMLButtonElement;
 
     expect(trigger).not.toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__content')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__title')?.textContent?.trim()).toBe('Reasoning');
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Reasoning');
   });
 
   it('expands and collapses on trigger clicks, emitting toggle', () => {
@@ -85,12 +85,12 @@ describe('DcfChatReasoningComponent', () => {
     const toggles: boolean[] = [];
     fixture.componentInstance.toggle.subscribe((open) => toggles.push(open));
 
-    const trigger = element(fixture).querySelector('button.dcf-chat-reasoning__trigger') as HTMLButtonElement;
+    const trigger = element(fixture).querySelector('ngx-decaf-button[data-action="toggle"] button') as HTMLButtonElement;
 
     trigger.click();
     fixture.detectChanges();
 
-    const content = element(fixture).querySelector('.dcf-chat-reasoning__content') as HTMLElement;
+    const content = element(fixture).querySelector('[data-slot="content"]') as HTMLElement;
     expect(content).not.toBeNull();
     expect(content.getAttribute('id')).toBe(fixture.componentInstance.contentId());
     expect(content.getAttribute('role')).toBe('region');
@@ -102,7 +102,7 @@ describe('DcfChatReasoningComponent', () => {
     fixture.detectChanges();
 
     expect(toggles).toEqual([true, false]);
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__content')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -112,35 +112,31 @@ describe('DcfChatReasoningComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__content')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).not.toBeNull();
 
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__content')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="content"]')).toBeNull();
   });
 
   it('renders the streaming label and meta text', () => {
     const fixture = mount({ streaming: true, meta: '0.8s' });
 
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__streaming')?.textContent?.trim()).toBe('Thinking…');
-    expect(element(fixture).querySelector('.dcf-chat-reasoning__meta')?.textContent?.trim()).toBe('0.8s');
+    expect(element(fixture).querySelector('[data-slot="streaming"]')?.textContent?.trim()).toBe('Thinking…');
+    expect(element(fixture).querySelector('[data-slot="meta"]')?.textContent?.trim()).toBe('0.8s');
   });
 
   it('distinguishes inline from standalone layouts', () => {
     const standalone = mount();
-    expect(element(standalone).querySelector('.dcf-chat-reasoning')?.classList).toContain(
-      'dcf-chat-reasoning--standalone'
-    );
-    expect(element(standalone).querySelector('.dcf-chat-reasoning')?.classList).not.toContain(
-      'dcf-chat-reasoning--inline'
-    );
+    const standaloneRoot = element(standalone).querySelector('.dcf-chat-reasoning')?.classList;
+    expect(standaloneRoot).toContain(chatReasoningTheme.layout.standalone.split(' ')[0]);
+    expect(standaloneRoot).not.toContain('inline-block');
 
     const inline = mount({ inline: true, open: true });
-    expect(element(inline).querySelector('.dcf-chat-reasoning')?.classList).toContain('dcf-chat-reasoning--inline');
-    expect(element(inline).querySelector('.dcf-chat-reasoning')?.classList).not.toContain(
-      'dcf-chat-reasoning--standalone'
-    );
+    const inlineRoot = element(inline).querySelector('.dcf-chat-reasoning')?.classList;
+    expect(inlineRoot).toContain(chatReasoningTheme.layout.inline.split(' ')[0]);
+    expect(inlineRoot).toContain('inline-block');
   });
 
   it('renders projected content inside the expanded region', () => {
@@ -170,7 +166,7 @@ describe('DcfChatReasoningComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    const content = fixture.nativeElement.querySelector('.dcf-chat-reasoning__content');
+    const content = fixture.nativeElement.querySelector('[data-slot="content"]');
     expect(content).not.toBeNull();
     expect(content.querySelector('.projected-reasoning')?.textContent?.trim()).toBe('Projected reasoning');
   });
@@ -209,7 +205,8 @@ describe('DcfChatReasoningComponent', () => {
     expect(element(mount()).querySelector('section')?.classList).toContain(
       chatReasoningTheme.layout.standalone.split(' ')[0]
     );
-    expect(root.className).toContain(chatReasoningTheme.open);
+    expect(root.getAttribute('data-open')).toBe('true');
+    expect(element(mount()).querySelector('section')?.getAttribute('data-open')).toBeNull();
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
@@ -217,7 +214,7 @@ describe('DcfChatReasoningComponent', () => {
     style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
     document.head.append(style);
     const f = mount({ open: true });
-    const content = element(f).querySelector('.dcf-chat-reasoning__content')!;
+    const content = element(f).querySelector('[data-slot="content"]')!;
     expect(getComputedStyle(content).borderLeftColor).not.toBe('');
     expect(chatReasoningTheme.content.split(' ').filter((token) => token.startsWith('border-'))).toHaveLength(2);
     style.remove();

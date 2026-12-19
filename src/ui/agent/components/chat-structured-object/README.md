@@ -53,12 +53,16 @@ Exports beside the component: `flattenAgentChatStructuredObject` and
 - Every user-visible string is a `component.agent.structuredObject.*` translation key (present in
   both `en` and `pt` catalogs).
 - Presentation lives only in `theme.ts` (palette utilities with `dark:` pairs); the stylesheet
-  carries the `:host` box rule only.
+  carries the `:host` box rule only. The root keeps the non-BEM `dcf-chat-structured-object` hook
+  and structure is exposed through `data-slot` attributes (`root`, `header`, `title`,
+  `state-label`, `empty*`, `raw`, `rows`, `row`, `key`, `value`, `waiting`, `history*`); the rows
+  list sets `data-state="ghost"` while streaming, and the row depth indent is the one runtime
+  geometry value bound with `ngStyle` (no `[style.*]` binding).
 
 ## Gotchas
 
-- Do not regress the `.dcf-chat-structured-object__row` hook: `agent-chat.component.spec.ts` selects
-  it to observe streamed rows.
+- Do not regress the `data-slot="row"` hook: `agent-chat.component.spec.ts` selects it to
+  observe streamed rows.
 - Do not regress the single `rounded-lg` on the root: a second radius utility changes the computed
   root radius (spec: "keeps one state class over its base slot").
 - `rowsGhost` and `container` carry their tint in their own class strings because the value span

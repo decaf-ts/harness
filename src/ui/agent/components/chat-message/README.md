@@ -59,13 +59,14 @@ cyclic tool payload falls back to its string representation instead of throwing.
 
 ## Behavior contracts
 
-- `theme.state` carries the article state classes: `user` (also `flex-row-reverse`), `assistant`,
-  `system`, `error`, `pending` and `active` (streaming). `data-role` repeats the role for styling
-  and tests.
+- `theme.state` carries the article state utilities: `user` (`flex-row-reverse`), `assistant`,
+  `system`, `error`, `pending` and `active` (streaming), keyed by the same role/busy states;
+  `data-role` repeats the role for styling and tests.
 - `theme.bodyState` carries the body bubble treatment: `user` (primary wash and border), `system`
-  (dashed neutral surface), `error` (error surface and text) and `pending` (`opacity-70`). The
+  (dashed neutral surface), `error` (error surface and text) and `pending` (`border-dashed`). The
   role entries are complete replacements for `theme.body` selected by the role; `pending` is the
-  only additive entry. `theme.rolePending` replaces `theme.role` while pending.
+  only additive entry (dashes the bubble border without lowering text contrast).
+  `theme.rolePending` replaces `theme.role` while pending.
 - `theme.toolState` carries the tool status accent (`succeeded`, `failed`, `running`); a `queued`
   call reads as `running`.
 - The attachment and action chips use the `warning` palette scale (`border-warning-300
@@ -75,24 +76,26 @@ cyclic tool payload falls back to its string representation instead of throwing.
 - The dark palette class is synchronized from `NgxMediaService` and can be disabled per instance.
 - Presentation lives only in `theme.ts` (palette utilities with `dark:` pairs); the stylesheet
   carries the `:host` box rule only.
+- Structure is exposed through `data-slot` attributes (`avatar`, `meta`, `role`, `time`,
+  `streaming`, `content`, `text`, `attachment`, `attachment-meta`, `tool`, `tool-header`,
+  `tool-name`, `tool-status`, `tool-error`, `tool-details`, `tool-summary`, `tool-json`, `caret`,
+  `attachments`, `actions`, `action-chip`); a streaming text part sets `data-streaming="true"`.
+  The root carries the non-BEM `dcf-chat-message` hook.
 
 ## Gotchas
 
-- Do not regress `.dcf-chat-message__text`, `.dcf-chat-message__action-chip` and
-  `.dcf-chat-message__attachment`: the agent chat consumer and its spec select them. The
-  `dcf-chat-message--*`, `dcf-chat-message__*` and `dcf-chat-message__part--tool` hooks are kept
-  for the same reason. When the theme slot string carries conditional classes, keep the hook in
-  the same string (the state map, the tool cards).
+- Do not regress the `data-slot="text"`, `data-slot="action-chip"` and
+  `data-slot="attachment"` hooks: the agent chat consumer and its spec select them. State is
+  exposed through `data-role`, `aria-busy`, `data-streaming` and `data-status`, never through
+  BEM/state classes.
 - Never combine two surface slots on one element: Tailwind resolves conflicting utilities
   (`bg-white` vs `bg-primary-50`) by compiled order, not markup order. The role entries of
   `bodyState` therefore replace `theme.body` instead of adding to it; only `pending`
-  (`opacity-70`) is additive. Same rule for `rolePending`, which replaces `theme.role`.
+  (`border-dashed`) is additive. Same rule for `rolePending`, which replaces `theme.role`.
 - Tool content is serialized with `stringify`, never rendered as HTML; a `render_ui` tool result
   with a repaired spec goes through `ngx-decaf-genui-block`, not through an inline stand-in.
 - The GenUI fence seam is chosen per text part (`hasGenui`); a plain text part must keep rendering
-  the `p.dcf-chat-message__text` element the spec selects.
-- `themes.state.assistant` and the other hook-only entries carry no utility: they exist only as the
-  stable selector contract; style through the mapped slot, never by adding rules to the hook.
+  the `p[data-slot="text"]` element the spec selects.
 - A skill tool part is delegated to `ngx-decaf-chat-skill-row` and never renders the generic tool
   card.
 

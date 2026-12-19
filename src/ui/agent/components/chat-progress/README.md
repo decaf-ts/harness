@@ -40,10 +40,15 @@ progress bar expose translated accessible names and the progress range.
 
 ## Theme and accessibility
 
-`chatProgressTheme` in `theme.ts` owns the Tailwind slots. The component joins the caller's
+`chatProgressTheme` in `theme.ts` owns the Tailwind slots; the root carries the non-BEM
+`dcf-chat-progress` hook and structure is exposed through `data-slot` attributes (`row`, `icon`,
+`label`, `percent`, `track`, `fill`, `message`, `empty`). The component joins the caller's
 `className` to its root slot and follows dark palette changes through `NgxMediaService`. The
-compiled slots preserve light and dark contrast, forced-colors boundaries and reduced motion.
-The component has no interactive controls, so it adds no tab stops or focus targets.
+progress fill width is the one runtime geometry value and is bound with `ngStyle` (no
+`[style.*]` binding); the track border, primary fill, success fill and completion icon carry
+`dark:` pairs so the bar and its boundaries stay visible in both palettes. The compiled slots
+preserve light and dark contrast, forced-colors boundaries and reduced motion. The component has
+no interactive controls, so it adds no tab stops or focus targets.
 
 ## Do not regress
 

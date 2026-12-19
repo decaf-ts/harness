@@ -19,6 +19,7 @@ import {
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
+  generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatReasoningTheme } from './theme';
@@ -36,6 +37,7 @@ let reasoningSequence = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatReasoningComponent implements IDecafComponent {
+  /** Theme class slots consumed by the template. */
   readonly theme = chatReasoningTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -56,7 +58,7 @@ export class DcfChatReasoningComponent implements IDecafComponent {
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly toggle = output<boolean>();
   readonly className = input('');
-  readonly uid = input('');
+  readonly uid = input(`dcf-chat-reasoning-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
@@ -67,7 +69,7 @@ export class DcfChatReasoningComponent implements IDecafComponent {
   /** Stable id linking the trigger to the collapsible content. */
   readonly contentId = computed(() => `${this.uid() || `dcf-chat-reasoning-${this.instanceId}`}--details`);
   readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.inline() ? this.theme.layout.inline : this.theme.layout.standalone} ${this.isOpen() ? this.theme.open : ''} ${this.className()}`.trim()
+    `${this.theme.root} ${this.inline() ? this.theme.layout.inline : this.theme.layout.standalone} ${this.className()}`.trim()
   );
 
   constructor() {

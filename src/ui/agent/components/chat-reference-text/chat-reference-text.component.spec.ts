@@ -29,7 +29,7 @@ function element(fixture: ComponentFixture<DcfChatReferenceTextComponent>): HTML
 }
 
 function chips(fixture: ComponentFixture<DcfChatReferenceTextComponent>): HTMLElement[] {
-  return Array.from(element(fixture).querySelectorAll('.dcf-chat-reference-text__chip')) as HTMLElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-slot="chip"]')) as HTMLElement[];
 }
 
 /**
@@ -128,7 +128,7 @@ describe('DcfChatReferenceTextComponent', () => {
       '@src/agent/',
       '/summarize',
     ]);
-    expect(rendered.map((chip) => chip.querySelector('.dcf-chat-reference-text__label')?.textContent?.trim())).toEqual(
+    expect(rendered.map((chip) => chip.querySelector('[data-slot="label"]')?.textContent?.trim())).toEqual(
       ['README.md', 'agent', '/summarize']
     );
   });
@@ -157,7 +157,7 @@ describe('DcfChatReferenceTextComponent', () => {
     const fixture = mount({ text: 'No references are mentioned here.' });
 
     expect(chips(fixture)).toHaveLength(0);
-    const run = element(fixture).querySelector('.dcf-chat-reference-text__run') as HTMLElement;
+    const run = element(fixture).querySelector('[data-slot="run"]') as HTMLElement;
     expect(run.textContent).toBe('No references are mentioned here.');
   });
 
@@ -165,7 +165,7 @@ describe('DcfChatReferenceTextComponent', () => {
     const fixture = mount({ text: '' });
 
     expect(chips(fixture)).toHaveLength(0);
-    expect(element(fixture).querySelector('.dcf-chat-reference-text__run')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="run"]')).toBeNull();
   });
 
   it('joins the theme root classes with the caller className in elementClass', () => {

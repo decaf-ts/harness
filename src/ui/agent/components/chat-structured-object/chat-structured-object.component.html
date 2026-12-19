@@ -1,14 +1,16 @@
 <section
   [class]="elementClass()"
+  data-slot="root"
   [attr.aria-label]="title() || ('component.agent.structuredObject.title' | translate)"
   [attr.aria-busy]="ghost() ? 'true' : null"
 >
-  <header [class]="theme.header">
-    <h3 [class]="theme.title">
+  <header [class]="theme.header" data-slot="header">
+    <h3 [class]="theme.title" data-slot="title">
       {{ title() || ("component.agent.structuredObject.title" | translate) }}
     </h3>
     <span
       [class]="theme.stateLabel + ' ' + (ghost() ? theme.state.stateLabelGhost : theme.state.committed)"
+      data-slot="state-label"
       [attr.data-state]="ghost() ? 'ghost' : 'committed'"
     >
       @if (ghost()) {
@@ -27,82 +29,89 @@
 
   @if (!hasValue()) {
     @if (emptyVariant()) {
-      <div [class]="theme.empty" role="note">
-        <span [class]="theme.emptyIcon" aria-hidden="true">
+      <div [class]="theme.empty" data-slot="empty" role="note">
+        <span [class]="theme.emptyIcon" data-slot="empty-icon" aria-hidden="true">
           <ngx-decaf-chat-icon name="info" [size]="20" />
         </span>
         <div>
-          <p [class]="theme.emptyTitle">
+          <p [class]="theme.emptyTitle" data-slot="empty-title">
             {{ "component.agent.structuredObject.empty.title" | translate }}
           </p>
-          <p [class]="theme.emptyMessage">
+          <p [class]="theme.emptyMessage" data-slot="empty-message">
             {{ "component.agent.structuredObject.empty.message" | translate }}
           </p>
         </div>
       </div>
     } @else {
-      <p [class]="theme.emptyLine">
+      <p [class]="theme.emptyLine" data-slot="empty-line">
         {{ "component.agent.structuredObject.empty.line" | translate }}
       </p>
     }
   } @else if (rawMode()) {
     <app-graph-io-viewer
       [class]="theme.raw"
+      data-slot="raw"
       [title]="title() || ('component.agent.structuredObject.raw' | translate)"
       [value]="value()"
     />
   } @else {
     <ul
       [class]="theme.rows + ' ' + (ghost() ? theme.state.rowsGhost : '')"
+      data-slot="rows"
+      [attr.data-state]="ghost() ? 'ghost' : null"
       role="list"
       [attr.aria-label]="('component.agent.structuredObject.fields' | translate)"
     >
       @for (row of rows(); track trackRow($index, row)) {
         <li
           [class]="theme.row + ' ' + (row.kind !== 'primitive' ? theme.state.container : '')"
+          data-slot="row"
           [attr.data-depth]="row.depth"
           [attr.data-kind]="row.kind"
         >
           <span
             [class]="theme.key"
-            [style.padding-inline-start.px]="row.depth * 12"
+            data-slot="key"
+            [ngStyle]="{ 'padding-inline-start': row.depth * 12 + 'px' }"
           >
             {{ row.label }}
           </span>
-          <span [class]="theme.value">{{ row.display }}</span>
+          <span [class]="theme.value" data-slot="value">{{ row.display }}</span>
         </li>
       }
     </ul>
     @if (ghost()) {
-      <p [class]="theme.waiting" aria-live="polite">
+      <p [class]="theme.waiting" data-slot="waiting" aria-live="polite">
         {{ "component.agent.structuredObject.waiting" | translate }}
       </p>
     }
   }
 
   @if (showHistory() && entries().length) {
-    <div [class]="theme.history">
-      <h4 [class]="theme.historyTitle">
+    <div [class]="theme.history" data-slot="history">
+      <h4 [class]="theme.historyTitle" data-slot="history-title">
         {{ "component.agent.structuredObject.history" | translate }}
       </h4>
-      <ol [class]="theme.historyList">
+      <ol [class]="theme.historyList" data-slot="history-list">
         @for (entry of entries(); track trackEntry($index, entry)) {
-          <li [class]="theme.historyItem">
+          <li [class]="theme.historyItem" data-slot="history-item">
             <ngx-decaf-button
+              data-action="history"
               [unstyled]="true"
               [className]="theme.historyButton"
               [aria-label]="(entry.runId || ('component.agent.structuredObject.historyUntitled' | translate)) + ': ' + summary(entry.value)"
               (clickEvent)="selectHistory(entry)"
             >
-              <span [class]="theme.historyRun">
+              <span [class]="theme.historyRun" data-slot="history-run">
                 {{ entry.runId || ("component.agent.structuredObject.historyUntitled" | translate) }}
               </span>
-              <span [class]="theme.historySummary">
+              <span [class]="theme.historySummary" data-slot="history-summary">
                 {{ summary(entry.value) }}
               </span>
               @if (entry.committedAt) {
                 <time
                   [class]="theme.historyTime"
+                  data-slot="history-time"
                   [attr.datetime]="entry.committedAt"
                 >
                   {{ entry.committedAt }}

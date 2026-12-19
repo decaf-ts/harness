@@ -9,7 +9,7 @@
   [attr.aria-busy]="pending() || streaming() ? 'true' : null"
 >
   @if (avatar() === "default") {
-    <div [ngClass]="theme.avatar" aria-hidden="true">
+    <div [ngClass]="theme.avatar" data-slot="avatar" aria-hidden="true">
       <ng-content select="[chatMessageAvatar]" />
       <ngx-decaf-chat-icon [name]="avatarName()" [size]="18" />
     </div>
@@ -29,49 +29,49 @@
       pending() ? theme.bodyState.pending : ''
     ]"
   >
-    <header [ngClass]="[theme.meta, role() === 'user' ? theme.metaUser : '']">
-      <span [ngClass]="pending() ? theme.rolePending : theme.role">
+    <header [ngClass]="[theme.meta, role() === 'user' ? theme.metaUser : '']" data-slot="meta">
+      <span [ngClass]="pending() ? theme.rolePending : theme.role" data-slot="role">
         {{ roleLabel() || (("component.agent.message.role." + role()) | translate) }}
       </span>
       @if (createdAt()) {
-        <time [ngClass]="theme.time" [attr.datetime]="createdAt()">{{ createdAt() }}</time>
+        <time [ngClass]="theme.time" data-slot="time" [attr.datetime]="createdAt()">{{ createdAt() }}</time>
       }
       @if (streaming()) {
-        <span [ngClass]="theme.streaming">
+        <span [ngClass]="theme.streaming" data-slot="streaming">
           {{ "component.agent.message.streaming" | translate }}
         </span>
       }
     </header>
 
-    <div [ngClass]="theme.content">
+    <div [ngClass]="theme.content" data-slot="content">
       <ng-content select="[chatMessageContent]" />
       @if (!hasParts() && content()) {
-        <p [ngClass]="theme.text">{{ content() }}</p>
+        <p [ngClass]="theme.text" data-slot="text">{{ content() }}</p>
       }
       @for (part of parts(); track trackPart($index, part)) {
         @switch (part.kind) {
           @case ("text") {
             @let text = asText(part);
             @if (hasReferences(text.text)) {
-              <p [ngClass]="theme.text">
+              <p [ngClass]="theme.text" data-slot="text">
                 <ngx-decaf-chat-reference-text [text]="text.text" />
               </p>
             } @else if (hasGenui(text.text)) {
-              <div [ngClass]="[theme.text, text.streaming ? theme.textStreaming : '']">
+              <div [ngClass]="[theme.text, text.streaming ? theme.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 <ngx-decaf-genui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
             } @else {
-              <p [ngClass]="[theme.text, text.streaming ? theme.textStreaming : '']">
+              <p [ngClass]="[theme.text, text.streaming ? theme.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 {{ text.text }}
               </p>
             }
           }
           @case ("attachment") {
             @let attachmentPart = asAttachment(part);
-            <span [ngClass]="theme.attachment">
+            <span [ngClass]="theme.attachment" data-slot="attachment">
               <ngx-decaf-chat-icon name="attachment" [size]="14" />
               {{ attachmentPart.attachment.name }}
-              <span [ngClass]="theme.attachmentMeta">
+              <span [ngClass]="theme.attachmentMeta" data-slot="attachment-meta">
                 {{ attachmentPart.attachment.mime }}, {{ attachmentPart.attachment.size }}B
               </span>
             </span>
@@ -87,11 +87,12 @@
                 [error]="tool.error ?? null"
               />
             } @else {
-            <div [ngClass]="[theme.part, 'dcf-chat-message__part--tool']" [attr.data-status]="tool.status">
-              <div [ngClass]="theme.toolHeader">
+            <div [ngClass]="theme.part" data-slot="tool" [attr.data-status]="tool.status">
+              <div [ngClass]="theme.toolHeader" data-slot="tool-header">
                 <ngx-decaf-chat-icon name="box" [size]="14" />
-                <span [ngClass]="theme.toolName">{{ tool.name }}</span>
+                <span [ngClass]="theme.toolName" data-slot="tool-name">{{ tool.name }}</span>
                 <span
+                  data-slot="tool-status"
                   [ngClass]="[
                     theme.toolStatus,
                     tool.status === 'succeeded'
@@ -105,18 +106,18 @@
                 </span>
               </div>
               @if (tool.error) {
-                <p [ngClass]="theme.toolError" role="alert">{{ tool.error }}</p>
+                <p [ngClass]="theme.toolError" data-slot="tool-error" role="alert" aria-live="assertive">{{ tool.error }}</p>
               }
               @if (tool.input !== undefined || tool.output !== undefined) {
-                <details [ngClass]="theme.toolDetails">
-                  <summary [ngClass]="theme.toolSummary">
+                <details [ngClass]="theme.toolDetails" data-slot="tool-details">
+                  <summary [ngClass]="theme.toolSummary" data-slot="tool-summary">
                     {{ "component.agent.message.toolDetails" | translate }}
                   </summary>
                   @if (tool.input !== undefined) {
-                    <pre [ngClass]="theme.toolJson">{{ stringify(tool.input) }}</pre>
+                    <pre [ngClass]="theme.toolJson" data-slot="tool-json">{{ stringify(tool.input) }}</pre>
                   }
                   @if (tool.output !== undefined) {
-                    <pre [ngClass]="theme.toolJson">{{ stringify(tool.output) }}</pre>
+                    <pre [ngClass]="theme.toolJson" data-slot="tool-json">{{ stringify(tool.output) }}</pre>
                   }
                 </details>
               }
@@ -148,26 +149,26 @@
         }
       }
       @if (streaming()) {
-        <span [ngClass]="theme.caret" aria-hidden="true"></span>
+        <span [ngClass]="theme.caret" data-slot="caret" aria-hidden="true"></span>
       }
     </div>
 
     @if (showsAttachmentList()) {
-      <ul [ngClass]="[theme.attachments, role() === 'user' ? theme.listsUser : '']">
+      <ul [ngClass]="[theme.attachments, role() === 'user' ? theme.listsUser : '']" data-slot="attachments">
         @for (attachment of attachments(); track attachment.id) {
-          <li [ngClass]="theme.attachment">
+          <li [ngClass]="theme.attachment" data-slot="attachment">
             <ngx-decaf-chat-icon name="attachment" [size]="14" />
             {{ attachment.name }}
-            <span [ngClass]="theme.attachmentMeta">{{ attachment.mime }}, {{ attachment.size }}B</span>
+            <span [ngClass]="theme.attachmentMeta" data-slot="attachment-meta">{{ attachment.mime }}, {{ attachment.size }}B</span>
           </li>
         }
       </ul>
     }
 
     @if (actions().length) {
-      <ul [ngClass]="[theme.actions, role() === 'user' ? theme.listsUser : '']" [attr.aria-label]="'component.agent.message.actions' | translate">
+      <ul [ngClass]="[theme.actions, role() === 'user' ? theme.listsUser : '']" data-slot="actions" [attr.aria-label]="'component.agent.message.actions' | translate">
         @for (action of actions(); track action) {
-          <li [ngClass]="theme.actionChip">{{ action }}</li>
+          <li [ngClass]="theme.actionChip" data-slot="action-chip">{{ action }}</li>
         }
       </ul>
     }

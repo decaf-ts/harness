@@ -46,12 +46,15 @@ helpers live beside the component in `reference-tokens.ts` and are exported by t
 - The component renders caller text as-is; it uses no translation key and never injects HTML.
 - The dark palette class is synchronized from `NgxMediaService` and can be disabled per instance.
 - Presentation lives only in `theme.ts` (palette utilities with `dark:` pairs); the stylesheet
-  carries the `:host` box rule only.
+  carries the `:host` box rule only. The root keeps the non-BEM `dcf-chat-reference-text` hook
+  and structure is exposed through `data-slot="run"`, `data-slot="chip"` and `data-slot="label"`;
+  chip accents use AA-safe `dark:` pairs (success border for files, neutral dashed border for
+  folders, teal border/text for skills).
 
 ## Gotchas
 
-- Do not regress the `.dcf-chat-reference-text__chip` and `.dcf-chat-reference-text__run` hooks:
-  the chat message and this spec select them.
+- Do not regress the `data-slot="chip"`, `data-slot="run"` and `data-slot="label"` hooks: the
+  chat message spec and this spec select them.
 - The parser is delivered behavior and stays byte-identical: `parseReferenceTokens('run /skill.')`
   keeps the trailing dot inside the skill token (`/skill.`), because punctuation stripping applies
   to `@` mentions only. Do not "fix" it here; the chip `title` shows the raw spelling either way.

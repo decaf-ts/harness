@@ -23,8 +23,13 @@ Import `DcfChatNestedAgentComponent` from `@decaf-ts/for-angular/agent`.
 
 ## Rendering contract
 
-- The root remains a named `role="group"` with `data-tool-agent` and
-  `data-tool-agent-step` markers. It does not add `aria-level`.
+- The root carries the non-BEM `dcf-chat-nested-agent` hook, remains a named `role="group"`
+  with `data-tool-agent` and `data-tool-agent-step` markers, and does not add `aria-level`.
+  Status styling comes from `theme.status` (each entry carries its own surface, border and
+  AA-safe text colour, with `dark:` pairs) and is mirrored by `data-status`.
+- Structure is exposed through `data-slot` attributes (`name`, `run`, `ancestry`, `chip`,
+  `text`, `caret`, `errors`, `error`, `error-tool`, `error-message`); the streamed paragraph
+  sets `data-streaming="true"` while streaming.
 - Depth is represented by Tailwind padding classes, one rem per level, up to
   eight levels. Negative depths resolve to zero.
 - The ancestry breadcrumb is joined with `›` and repeated as its title.

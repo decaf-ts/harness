@@ -143,18 +143,18 @@ describe('DcfChatProgressComponent', () => {
     ];
     const fixture = mount({ events });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__label')?.textContent)).toBe('New label');
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__message')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="label"]')?.textContent)).toBe('New label');
+    expect(normalize(element(fixture).querySelector('[data-slot="message"]')?.textContent)).toBe(
       '7 of 10 documents indexed.'
     );
-    expect(element(fixture).querySelector('.dcf-chat-progress__percent')?.textContent?.trim()).toBe('70%');
+    expect(element(fixture).querySelector('[data-slot="percent"]')?.textContent?.trim()).toBe('70%');
   });
 
   it('rounds the percentage and clamps it to 0..100', () => {
     const fixture = mount({
       events: [{ id: 'e', label: 'Indexing', value: 1, total: 3 }],
     });
-    const percent = () => element(fixture).querySelector('.dcf-chat-progress__percent')?.textContent?.trim();
+    const percent = () => element(fixture).querySelector('[data-slot="percent"]')?.textContent?.trim();
 
     expect(percent()).toBe('33%');
 
@@ -172,26 +172,26 @@ describe('DcfChatProgressComponent', () => {
       events: [{ id: 'e', label: 'Thinking…' }],
     });
 
-    expect(element(fixture).querySelector('.dcf-chat-progress__track')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-progress__percent')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="track"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="percent"]')).toBeNull();
 
     fixture.componentRef.setInput('events', [{ id: 'e', label: 'Thinking…', value: 1, total: 0 }]);
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-progress__track')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="track"]')).toBeNull();
   });
 
   it('wires the progressbar range attributes', () => {
     const fixture = mount({
       events: [{ id: 'e', label: 'Indexing', value: 5, total: 10 }],
     });
-    const track = element(fixture).querySelector('.dcf-chat-progress__track') as HTMLElement;
+    const track = element(fixture).querySelector('[data-slot="track"]') as HTMLElement;
 
     expect(track.getAttribute('role')).toBe('progressbar');
     expect(track.getAttribute('aria-valuemin')).toBe('0');
     expect(track.getAttribute('aria-valuemax')).toBe('100');
     expect(track.getAttribute('aria-valuenow')).toBe('50');
     expect(track.getAttribute('aria-label')).toBe('Indexing');
-    expect((element(fixture).querySelector('.dcf-chat-progress__fill') as HTMLElement).style.width).toBe('50%');
+    expect((element(fixture).querySelector('[data-slot="fill"]') as HTMLElement).style.width).toBe('50%');
   });
 
   it('derives the progressbar aria-label from the resolved event label', () => {
@@ -207,7 +207,7 @@ describe('DcfChatProgressComponent', () => {
         },
       ],
     });
-    const track = element(fixture).querySelector('.dcf-chat-progress__track') as HTMLElement;
+    const track = element(fixture).querySelector('[data-slot="track"]') as HTMLElement;
 
     expect(track.getAttribute('aria-label')).toBe('Indexando documentos');
   });
@@ -248,7 +248,7 @@ describe('DcfChatProgressComponent', () => {
       ],
     });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="label"]')?.textContent)).toBe(
       'Indexando documentos'
     );
   });
@@ -258,7 +258,7 @@ describe('DcfChatProgressComponent', () => {
       events: [{ id: 'e', label: 'Indexing documents' }],
     });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="label"]')?.textContent)).toBe(
       'Indexing documents'
     );
   });
@@ -266,7 +266,7 @@ describe('DcfChatProgressComponent', () => {
   it('renders the empty state with no events', () => {
     const fixture = mount({ events: [] });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__empty')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="empty"]')?.textContent)).toBe(
       'Waiting for progress…'
     );
   });
@@ -275,7 +275,7 @@ describe('DcfChatProgressComponent', () => {
     translate.dictionary['component.agent.progress.empty'] = 'À espera de progresso…';
     const fixture = mount({ events: [] });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-progress__empty')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="empty"]')?.textContent)).toBe(
       'À espera de progresso…'
     );
   });
@@ -315,20 +315,24 @@ describe('DcfChatProgressComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const running = mount({ events: [{ id: 'r', label: 'Running', value: 2, total: 10 }] });
     const finished = mount({ events: [{ id: 'd', label: 'Done', value: 10, total: 10, done: true }] });
-    const activeIcon = running.nativeElement.querySelector('.dcf-chat-progress__icon') as HTMLElement;
-    const doneIcon = finished.nativeElement.querySelector('.dcf-chat-progress__icon') as HTMLElement;
+    const activeIcon = running.nativeElement.querySelector('[data-slot="icon"]') as HTMLElement;
+    const doneIcon = finished.nativeElement.querySelector('[data-slot="icon"]') as HTMLElement;
     expect(activeIcon.classList.contains('border-warning-500')).toBe(true);
     expect(activeIcon.classList.contains('border-success-600')).toBe(false);
     expect(doneIcon.classList.contains('border-success-600')).toBe(true);
     expect(doneIcon.classList.contains('border-warning-500')).toBe(false);
+    expect(activeIcon.getAttribute('data-slot')).toBe('icon');
+    expect(doneIcon.getAttribute('data-slot')).toBe('icon');
     expect(compiledUtilityValue('border-warning-500', 'border-color')).toContain('warning');
     expect(compiledUtilityValue('border-success-600', 'border-color')).toContain('success');
-    const activeFill = running.nativeElement.querySelector('.dcf-chat-progress__fill') as HTMLElement;
-    const doneFill = finished.nativeElement.querySelector('.dcf-chat-progress__fill--done') as HTMLElement;
-    expect(activeFill.classList.contains('bg-primary-500')).toBe(true);
-    expect(doneFill.classList.contains('bg-success-500')).toBe(true);
-    expect(compiledUtilityValue('bg-primary-500', 'background-color')).toContain('primary');
-    expect(compiledUtilityValue('bg-success-500', 'background-color')).toContain('success');
+    const activeFill = running.nativeElement.querySelector('[data-slot="fill"]') as HTMLElement;
+    const doneFill = finished.nativeElement.querySelector('[data-slot="fill"]') as HTMLElement;
+    expect(activeFill.classList.contains('bg-primary-600')).toBe(true);
+    expect(activeFill.classList.contains('dark:bg-gray-200')).toBe(true);
+    expect(doneFill.classList.contains('bg-success-600')).toBe(true);
+    expect(doneFill.classList.contains('dark:bg-success-400')).toBe(true);
+    expect(compiledUtilityValue('bg-primary-600', 'background-color')).toContain('primary');
+    expect(compiledUtilityValue('bg-success-600', 'background-color')).toContain('success');
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
@@ -357,7 +361,7 @@ describe('DcfChatProgressComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe(
       'Caller label'
     );
-    expect(normalize(fixture.nativeElement.querySelector('.dcf-chat-progress__label')?.textContent)).toBe(
+    expect(normalize(fixture.nativeElement.querySelector('[data-slot="label"]')?.textContent)).toBe(
       'Caller label'
     );
     expect(fixture.nativeElement.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('20');

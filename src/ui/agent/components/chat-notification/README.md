@@ -43,7 +43,7 @@ Severity defaults to `info` and maps to the corresponding icon and theme slot. A
 
 The stack is a polite live region. Action and close controls use `ngx-decaf-button`; severity glyphs use `ngx-decaf-icon`. The close button has a translated accessible name. The English and Portuguese catalogs provide `component.agent.notification.label` and `component.agent.notification.dismiss`.
 
-The Tailwind classes are centralized in `theme.ts`; only host layout remains in SCSS. Severity classes are mutually exclusive, and focus indicators use a two pixel outline with an offset. Motion is reduced by the shared Tailwind reduced-motion variant.
+The Tailwind classes are centralized in `theme.ts`; only host layout remains in SCSS. Severity classes are mutually exclusive (`data-severity` mirrors the severity, and each border colour carries its `dark:` pair), and focus indicators use a two pixel outline with an offset. The root keeps the non-BEM `dcf-chat-notification` hook, the live region is `data-slot="list"`, each notification is `data-slot="notification"` with `data-slot="title"` / `data-slot="message"`, and the controls expose `data-action="action"` and `data-action="dismiss"` on their `ngx-decaf-button` hosts. Motion is reduced by the shared Tailwind reduced-motion variant.
 
 ## Do not regress
 

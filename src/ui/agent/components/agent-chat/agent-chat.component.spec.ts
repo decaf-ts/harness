@@ -379,11 +379,11 @@ describe('DcfAgentChatComponent', () => {
     const messages = element().querySelectorAll('.dcf-agent-chat__message');
     expect(messages).toHaveLength(2);
     expect(messages[0].classList.contains('dcf-agent-chat__message--user')).toBe(true);
-    expect(messages[0].querySelector('.dcf-chat-message__text')?.textContent?.trim()).toBe('hello');
+    expect(messages[0].querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('hello');
     expect(messages[1].classList.contains('dcf-agent-chat__message--assistant')).toBe(true);
-    expect(messages[1].querySelector('.dcf-chat-message__text')?.textContent?.trim()).toBe('the agent answer');
+    expect(messages[1].querySelector('[data-slot="text"]')?.textContent?.trim()).toBe('the agent answer');
 
-    const chips = messages[1].querySelectorAll('.dcf-chat-message__action-chip');
+    const chips = messages[1].querySelectorAll('[data-slot="action-chip"]');
     expect(Array.from(chips).map((chip) => chip.textContent?.trim())).toEqual(['queryRevenue', 'sendMail']);
 
     expect(transport.runs[0].options.body?.['attachments']).toEqual([]);
@@ -397,7 +397,7 @@ describe('DcfAgentChatComponent', () => {
     await flush();
     await fixture.detectChanges();
 
-    const attachments = element().querySelectorAll('.dcf-agent-chat__message--user .dcf-chat-message__attachment');
+    const attachments = element().querySelectorAll('ngx-decaf-chat-message [data-role="user"] [data-slot="attachment"]');
     expect(attachments).toHaveLength(1);
     expect(attachments[0].textContent).toContain('notes.txt');
   });
@@ -607,7 +607,7 @@ describe('DcfAgentChatComponent', () => {
     expect(panel.querySelector('ngx-decaf-chat-structured-object')).not.toBeNull();
     expect(element().querySelector('app-graph-io-viewer')).toBeNull();
 
-    const rows = panel.querySelectorAll('.dcf-chat-structured-object__row');
+    const rows = panel.querySelectorAll('[data-slot="row"]');
     expect(rows.length).toBeGreaterThanOrEqual(3);
     const text = panel.textContent ?? '';
     expect(text).toContain('invoiceNumber');

@@ -47,7 +47,8 @@ const SEVERITY_ICONS: Record<AgentChatNotificationSeverity, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatNotificationComponent implements IDecafComponent {
-  protected readonly theme: IChatNotificationTheme = chatNotificationTheme;
+  /** Theme class slots consumed by the template. */
+  readonly theme: IChatNotificationTheme = chatNotificationTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);

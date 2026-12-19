@@ -79,25 +79,25 @@ describe('DcfChatNestedAgentComponent', () => {
   it('renders the name, run id and status chip', () => {
     const h = mount({ name: 'Refund sub-agent', runId: 'run-nested-42', status: 'success' }).nativeElement
       .firstElementChild as HTMLElement;
-    expect(h.querySelector('.dcf-chat-nested-agent__name')?.textContent?.trim()).toBe('Refund sub-agent');
-    expect(h.querySelector('.dcf-chat-nested-agent__run')?.textContent?.trim()).toBe('run-nested-42');
-    expect(h.querySelector('.dcf-chat-nested-agent__chip')?.textContent?.trim()).toBe('Succeeded');
+    expect(h.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('Refund sub-agent');
+    expect(h.querySelector('[data-slot="run"]')?.textContent?.trim()).toBe('run-nested-42');
+    expect(h.querySelector('[data-slot="chip"]')?.textContent?.trim()).toBe('Succeeded');
   });
   it('falls back to the nested agent title and omits a missing run id', () => {
     const h = mount({ name: '' }).nativeElement.firstElementChild as HTMLElement;
-    expect(h.querySelector('.dcf-chat-nested-agent__name')?.textContent?.trim()).toBe('Nested agent');
-    expect(h.querySelector('.dcf-chat-nested-agent__run')).toBeNull();
+    expect(h.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('Nested agent');
+    expect(h.querySelector('[data-slot="run"]')).toBeNull();
   });
   it('joins the ancestry with a chevron and exposes it as a title', () => {
     const ancestry = mount({ ancestry: ['supervisor', 'refunds'] }).nativeElement.firstElementChild?.querySelector(
-      '.dcf-chat-nested-agent__ancestry'
+      '[data-slot="ancestry"]'
     ) as HTMLElement;
     expect(ancestry.textContent?.trim()).toBe('supervisor › refunds');
     expect(ancestry.getAttribute('title')).toBe('supervisor › refunds');
   });
   it('renders no ancestry when the list is empty', () =>
     expect(
-      mount({ ancestry: [] }).nativeElement.firstElementChild?.querySelector('.dcf-chat-nested-agent__ancestry')
+      mount({ ancestry: [] }).nativeElement.firstElementChild?.querySelector('[data-slot="ancestry"]')
     ).toBeNull());
   it('indents by depth * 16px and caps at eight levels', () => {
     const f = mount({ depth: 2 });
@@ -117,35 +117,33 @@ describe('DcfChatNestedAgentComponent', () => {
   });
   it('renders text and the streaming caret only while streaming', () => {
     const f = mount({ text: 'Working on it', streaming: false });
-    expect(normalize(root(f).querySelector('.dcf-chat-nested-agent__text')?.textContent)).toBe('Working on it');
-    expect(root(f).querySelector('.dcf-chat-nested-agent__caret')).toBeNull();
+    expect(normalize(root(f).querySelector('[data-slot="text"]')?.textContent)).toBe('Working on it');
+    expect(root(f).querySelector('[data-slot="caret"]')).toBeNull();
     f.componentRef.setInput('streaming', true);
     f.detectChanges();
-    expect(root(f).querySelector('.dcf-chat-nested-agent__caret')).not.toBeNull();
-    expect(root(f).querySelector('.dcf-chat-nested-agent__text')?.className).toContain(
-      'dcf-chat-nested-agent__text--streaming'
-    );
+    expect(root(f).querySelector('[data-slot="caret"]')).not.toBeNull();
+    expect(root(f).querySelector('[data-slot="text"]')?.getAttribute('data-streaming')).toBe('true');
   });
   it('renders no text block when the text is empty', () => {
     const h = mount({ text: '', streaming: true }).nativeElement.firstElementChild as HTMLElement;
-    expect(h.querySelector('.dcf-chat-nested-agent__text')).toBeNull();
-    expect(h.querySelector('.dcf-chat-nested-agent__caret')).toBeNull();
+    expect(h.querySelector('[data-slot="text"]')).toBeNull();
+    expect(h.querySelector('[data-slot="caret"]')).toBeNull();
   });
   it('renders one alert per tool error with the tool name and message', () => {
     const alerts = mount({ toolErrors: ERRORS }).nativeElement.firstElementChild?.querySelectorAll(
-      '.dcf-chat-nested-agent__error'
+      '[data-slot="error"]'
     ) as NodeListOf<HTMLElement>;
     expect(alerts).toHaveLength(2);
     alerts.forEach((alert) => expect(alert.getAttribute('role')).toBe('alert'));
-    expect(alerts[0].querySelector('.dcf-chat-nested-agent__error-tool')?.textContent?.trim()).toBe('refundOrders');
-    expect(alerts[0].querySelector('.dcf-chat-nested-agent__error-message')?.textContent?.trim()).toBe(
+    expect(alerts[0].querySelector('[data-slot="error-tool"]')?.textContent?.trim()).toBe('refundOrders');
+    expect(alerts[0].querySelector('[data-slot="error-message"]')?.textContent?.trim()).toBe(
       'The payments service rejected the refund request.'
     );
-    expect(alerts[1].querySelector('.dcf-chat-nested-agent__error-tool')?.textContent?.trim()).toBe('notifyCustomer');
+    expect(alerts[1].querySelector('[data-slot="error-tool"]')?.textContent?.trim()).toBe('notifyCustomer');
   });
   it('renders no error list when there are no tool errors', () =>
     expect(
-      mount({ toolErrors: [] }).nativeElement.firstElementChild?.querySelector('.dcf-chat-nested-agent__errors')
+      mount({ toolErrors: [] }).nativeElement.firstElementChild?.querySelector('[data-slot="errors"]')
     ).toBeNull());
   it('resolves the status chip through AgentTranslateFallbackPipe', () => {
     translate.setTranslation(
@@ -155,7 +153,7 @@ describe('DcfChatNestedAgentComponent', () => {
     );
     expect(
       normalize(
-        mount({ status: 'running' }).nativeElement.firstElementChild?.querySelector('.dcf-chat-nested-agent__chip')
+        mount({ status: 'running' }).nativeElement.firstElementChild?.querySelector('[data-slot="chip"]')
           ?.textContent
       )
     ).toBe('Em execução');
@@ -230,7 +228,7 @@ describe('DcfChatNestedAgentComponent', () => {
     );
     expect(
       mount({ name: '', status: 'failed' }).nativeElement.firstElementChild?.querySelector(
-        '.dcf-chat-nested-agent__name'
+        '[data-slot="name"]'
       )?.textContent
     ).toContain('Nested agent');
   });

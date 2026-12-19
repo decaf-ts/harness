@@ -17,6 +17,7 @@ import {
   DcfSpinnerComponent,
   Dynamic,
   NgxMediaService,
+  generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
@@ -34,6 +35,7 @@ import { chatNestedAgentTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatNestedAgentComponent implements IDecafComponent {
+  /** Theme class slots consumed by the template. */
   readonly theme = chatNestedAgentTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -46,7 +48,7 @@ export class DcfChatNestedAgentComponent implements IDecafComponent {
   readonly status = input<AgentChatWorkflowStepStatus>('running');
   readonly toolErrors = input<AgentChatNestedAgentToolError[]>([]);
   readonly className = input('');
-  readonly uid = input('');
+  readonly uid = input(`dcf-chat-nested-agent-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);

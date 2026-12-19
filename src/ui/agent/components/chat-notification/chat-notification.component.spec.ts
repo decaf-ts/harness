@@ -87,25 +87,25 @@ describe('DcfChatNotificationComponent', () => {
 
   it('renders a polite live region with stacked notifications', () => {
     const fixture = mount({ notifications: NOTIFICATIONS });
-    const region = element(fixture).querySelector('.dcf-chat-notification__list') as HTMLElement;
+    const region = element(fixture).querySelector('[data-slot="list"]') as HTMLElement;
 
     expect(region.getAttribute('role')).toBe('status');
     expect(region.getAttribute('aria-live')).toBe('polite');
     expect(region.getAttribute('aria-atomic')).toBe('false');
-    expect(element(fixture).querySelectorAll('.dcf-chat-notification__item').length).toBe(2);
+    expect(element(fixture).querySelectorAll('[data-slot="notification"]').length).toBe(2);
   });
 
   it('renders severity, title, message, and action affordances', () => {
     const fixture = mount({ notifications: NOTIFICATIONS });
-    const items = element(fixture).querySelectorAll('.dcf-chat-notification__item');
+    const items = element(fixture).querySelectorAll('[data-slot="notification"]');
 
     expect(items[0].getAttribute('data-severity')).toBe('warning');
-    expect(items[0].querySelector('.dcf-chat-notification__title')?.textContent).toContain('Slow down');
+    expect(items[0].querySelector('[data-slot="title"]')?.textContent).toContain('Slow down');
     expect(items[1].getAttribute('data-severity')).toBe('error');
-    expect(items[1].querySelector('.dcf-chat-notification__message')?.textContent).toContain(
+    expect(items[1].querySelector('[data-slot="message"]')?.textContent).toContain(
       'The stream ended unexpectedly.'
     );
-    expect(items[1].querySelector('.dcf-chat-notification__action')?.textContent).toContain('Retry');
+    expect(items[1].querySelector('ngx-decaf-button[data-action="action"] button')?.textContent).toContain('Retry');
   });
 
   it('emits the action id when the action button is clicked', () => {
@@ -113,7 +113,7 @@ describe('DcfChatNotificationComponent', () => {
     const actions: string[] = [];
     fixture.componentInstance.action.subscribe((id) => actions.push(id));
 
-    (element(fixture).querySelector('.dcf-chat-notification__action') as HTMLButtonElement).click();
+    (element(fixture).querySelector('ngx-decaf-button[data-action="action"] button') as HTMLButtonElement).click();
 
     expect(actions).toEqual(['stream-error']);
   });
@@ -123,11 +123,11 @@ describe('DcfChatNotificationComponent', () => {
     const dismissed: string[] = [];
     fixture.componentInstance.dismissed.subscribe((id) => dismissed.push(id));
 
-    (element(fixture).querySelector('.dcf-chat-notification__close') as HTMLButtonElement).click();
+    (element(fixture).querySelector('ngx-decaf-button[data-action="dismiss"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(dismissed).toEqual(['rate-limit']);
-    expect(element(fixture).querySelectorAll('.dcf-chat-notification__item').length).toBe(1);
+    expect(element(fixture).querySelectorAll('[data-slot="notification"]').length).toBe(1);
   });
 
   it('auto-dismisses after the per-notification delay', () => {
@@ -151,7 +151,7 @@ describe('DcfChatNotificationComponent', () => {
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(dismissed).toEqual(['auto']);
-    expect(element(fixture).querySelectorAll('.dcf-chat-notification__item').length).toBe(0);
+    expect(element(fixture).querySelectorAll('[data-slot="notification"]').length).toBe(0);
   });
 
   it('falls back to the component auto-dismiss delay', () => {
@@ -180,7 +180,7 @@ describe('DcfChatNotificationComponent', () => {
     fixture.detectChanges();
 
     expect(dismissed).toEqual([]);
-    expect(element(fixture).querySelectorAll('.dcf-chat-notification__item').length).toBe(1);
+    expect(element(fixture).querySelectorAll('[data-slot="notification"]').length).toBe(1);
   });
 
   it('hides the close affordance when not dismissible', () => {
@@ -189,7 +189,7 @@ describe('DcfChatNotificationComponent', () => {
       notifications: [{ id: 'fixed', message: 'No close' }],
     });
 
-    expect(element(fixture).querySelector('.dcf-chat-notification__close')).toBeNull();
+    expect(element(fixture).querySelector('ngx-decaf-button[data-action="dismiss"]')).toBeNull();
   });
 
   it('clears pending timers when a notification leaves the input', () => {
@@ -300,11 +300,11 @@ describe('DcfChatNotificationComponent', () => {
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const fixture = mount({ notifications: NOTIFICATIONS });
     expect(element(fixture).querySelector('section')?.getAttribute('aria-label')).toBe('Notifications');
-    const close = element(fixture).querySelector('.dcf-chat-notification__close') as HTMLButtonElement;
+    const close = element(fixture).querySelector('ngx-decaf-button[data-action="dismiss"] button') as HTMLButtonElement;
     expect(close.getAttribute('aria-label')).toBe('Dismiss notification');
     fixture.componentRef.setInput('dismissible', false);
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-notification__close')).toBeNull();
+    expect(element(fixture).querySelector('ngx-decaf-button[data-action="dismiss"]')).toBeNull();
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {

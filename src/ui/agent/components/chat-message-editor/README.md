@@ -23,7 +23,11 @@ Import `DcfChatMessageEditorComponent` from `@decaf-ts/for-angular/agent`.
 - The editor inherits the root textarea focus behavior through its `autofocus` input.
 - Saving is unavailable for blank drafts and while running or a save request is active. Rejections
   render as alerts and preserve the draft for correction.
-- Tailwind classes live in `theme.ts`; the host palette follows `NgxMediaService`.
+- Tailwind classes live in `theme.ts`; the host palette follows `NgxMediaService`. The root form
+  carries the non-BEM `dcf-chat-message-editor` hook; the textarea receives `data-slot="input"`
+  through its host, the error alert is `data-slot="error"`, the action row is
+  `data-slot="actions"`, and the controls expose `data-action="save"` / `data-action="cancel"`
+  on their `ngx-decaf-button` hosts. Both button focus outlines carry a dark-palette pair.
 
 ## Do not regress
 

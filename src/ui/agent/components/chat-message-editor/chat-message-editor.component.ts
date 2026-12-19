@@ -21,6 +21,7 @@ import {
   DcfTextAreaComponent,
   Dynamic,
   NgxMediaService,
+  generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentChatService } from '../../services/AgentChatService';
@@ -40,6 +41,7 @@ let editorSequence = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatMessageEditorComponent implements IDecafComponent {
+  /** Theme class slots consumed by the template. */
   readonly theme = chatMessageEditorTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -60,7 +62,7 @@ export class DcfChatMessageEditorComponent implements IDecafComponent {
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly cancel = output<string>();
   readonly className = input('');
-  readonly uid = input('');
+  readonly uid = input(`dcf-chat-message-editor-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);

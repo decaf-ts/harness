@@ -86,11 +86,11 @@ function textareaOf(fixture: ComponentFixture<DcfChatMessageEditorComponent>): H
 }
 
 function saveButtonOf(fixture: ComponentFixture<DcfChatMessageEditorComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('.dcf-chat-message-editor__button--save') as HTMLButtonElement;
+  return element(fixture).querySelector('ngx-decaf-button[data-action="save"] button') as HTMLButtonElement;
 }
 
 function cancelButtonOf(fixture: ComponentFixture<DcfChatMessageEditorComponent>): HTMLButtonElement {
-  return element(fixture).querySelectorAll('.dcf-chat-message-editor__button')[1] as HTMLButtonElement;
+  return element(fixture).querySelector('ngx-decaf-button[data-action="cancel"] button') as HTMLButtonElement;
 }
 
 function typeInto(fixture: ComponentFixture<DcfChatMessageEditorComponent>, value: string): void {
@@ -277,7 +277,7 @@ describe('DcfChatMessageEditorComponent', () => {
     await flush();
     fixture.detectChanges();
 
-    const error = element(fixture).querySelector('.dcf-chat-message-editor__error') as HTMLElement;
+    const error = element(fixture).querySelector('[data-slot="error"]') as HTMLElement;
     expect(editMessage).toHaveBeenCalledWith('message-1', 'cannot save');
     expect(error).not.toBeNull();
     expect(error.getAttribute('role')).toBe('alert');
@@ -397,8 +397,9 @@ describe('DcfChatMessageEditorComponent', () => {
     f.componentInstance.error.set('Failed');
     f.detectChanges();
     const root = element(f).querySelector('form')!;
-    for (const key of ['root', 'input', 'actions', 'save', 'cancel'] as const)
+    for (const key of ['root', 'actions', 'save', 'cancel'] as const)
       expect(root.outerHTML).toContain(chatMessageEditorTheme[key].split(' ')[0]);
+    expect(textareaOf(f).classList.contains(chatMessageEditorTheme.input.split(' ')[0])).toBe(true);
     expect(element(f).outerHTML).toContain(chatMessageEditorTheme.error.split(' ')[0]);
   });
 
@@ -442,7 +443,7 @@ describe('DcfChatMessageEditorComponent', () => {
 
   it('shows a visible focus indicator and a 24 by 24 target on every interactive element', () => {
     const f = mount({ message: MESSAGE });
-    for (const button of Array.from(element(f).querySelectorAll('button.dcf-chat-message-editor__button'))) {
+    for (const button of Array.from(element(f).querySelectorAll('ngx-decaf-button button'))) {
       expect(button.className).toContain('focus-visible:outline-2');
       expect(button.className).toContain('min-h-11');
     }

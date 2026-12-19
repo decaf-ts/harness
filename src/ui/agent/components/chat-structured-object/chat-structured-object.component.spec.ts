@@ -166,32 +166,33 @@ describe('DcfChatStructuredObjectComponent', () => {
 
     expect(section.getAttribute('aria-label')).toBe('Structured object');
     expect(section.getAttribute('aria-busy')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__empty-title')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="empty-title"]')?.textContent).toContain(
       'No structured data yet'
     );
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__rows')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="rows"]')).toBeNull();
   });
 
   it('renders a compact empty line when the info variant is disabled', () => {
     const fixture = mount({ emptyVariant: false });
 
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__empty')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__empty-line')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="empty"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="empty-line"]')?.textContent).toContain(
       'No structured data'
     );
   });
 
-  it('renders the streamed fields as a reduced-opacity ghost preview', () => {
+  it('renders the streamed fields as a ghost preview', () => {
     const fixture = mount({
       value: { expense: { vendor: 'Acme' }, total: undefined },
       streaming: true,
     });
-    const rows = element(fixture).querySelector('.dcf-chat-structured-object__rows') as HTMLElement;
+    const rows = element(fixture).querySelector('[data-slot="rows"]') as HTMLElement;
 
-    expect(rows.classList.contains('dcf-chat-structured-object__rows--ghost')).toBe(true);
+    expect(rows.getAttribute('data-state')).toBe('ghost');
+    expect(rows.classList.contains(chatStructuredObjectTheme.state.rowsGhost.split(' ')[0])).toBe(true);
     expect(element(fixture).querySelector('.dcf-chat-structured-object')?.getAttribute('aria-busy')).toBe('true');
-    expect(element(fixture).querySelectorAll('.dcf-chat-structured-object__row').length).toBeGreaterThan(0);
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__waiting')?.textContent).toContain(
+    expect(element(fixture).querySelectorAll('[data-slot="row"]').length).toBeGreaterThan(0);
+    expect(element(fixture).querySelector('[data-slot="waiting"]')?.textContent).toContain(
       'Waiting for the next field'
     );
   });
@@ -213,8 +214,8 @@ describe('DcfChatStructuredObjectComponent', () => {
     expect(committed[0].runId).toBe('run-1');
     expect(committed[0].value).toEqual({ total: 99 });
     expect(fixture.componentInstance.committedEntries()).toHaveLength(1);
-    expect(element(fixture).querySelectorAll('.dcf-chat-structured-object__history-item').length).toBe(1);
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__rows--ghost')).toBeNull();
+    expect(element(fixture).querySelectorAll('[data-slot="history-item"]').length).toBe(1);
+    expect(element(fixture).querySelector('[data-slot="rows"]')?.getAttribute('data-state')).toBeNull();
   });
 
   it('does not commit on the initial render even when a completed value is set', () => {
@@ -232,9 +233,9 @@ describe('DcfChatStructuredObjectComponent', () => {
     const selected: AgentChatStructuredObjectEntry[] = [];
     fixture.componentInstance.historySelected.subscribe((entry) => selected.push(entry));
 
-    expect(element(fixture).querySelectorAll('.dcf-chat-structured-object__history-item').length).toBe(2);
+    expect(element(fixture).querySelectorAll('[data-slot="history-item"]').length).toBe(2);
 
-    (element(fixture).querySelector('.dcf-chat-structured-object__history-button') as HTMLButtonElement).click();
+    (element(fixture).querySelector('ngx-decaf-button[data-action="history"] button') as HTMLButtonElement).click();
 
     expect(selected).toEqual([history[0]]);
   });
@@ -246,7 +247,7 @@ describe('DcfChatStructuredObjectComponent', () => {
       showHistory: false,
     });
 
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__history')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="history"]')).toBeNull();
   });
 
   it('reuses the graph I/O viewer in raw mode', () => {
@@ -261,13 +262,13 @@ describe('DcfChatStructuredObjectComponent', () => {
       total: 7,
       nested: { ok: true },
     });
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__rows')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="rows"]')).toBeNull();
   });
 
   it('honours a custom title override', () => {
     const fixture = mount({ title: 'Expense draft', value: { total: 1 } });
 
-    expect(element(fixture).querySelector('.dcf-chat-structured-object__title')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent).toContain(
       'Expense draft'
     );
   });
