@@ -150,12 +150,19 @@ function submit(form: HTMLFormElement): void {
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }
 
-function expectSlotRendered(fixture: ComponentFixture<HarnessMemorySkillsComponent>, classes: string): void {
+function expectSlotRendered(
+  fixture: ComponentFixture<HarnessMemorySkillsComponent>,
+  selector: string,
+  classes: string
+): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
-  const rendered = Array.from(harnessRoot(fixture).querySelectorAll<HTMLElement>('*')).find((candidate) =>
-    tokens.every((token) => candidate.classList.contains(token))
-  );
-  expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
+  const rendered = Array.from(harnessRoot(fixture).querySelectorAll<HTMLElement>(selector));
+  expect(rendered.length, `theme slot elements: ${selector}`).toBeGreaterThan(0);
+  for (const element of rendered) {
+    for (const token of tokens) {
+      expect(element.classList.contains(token), `${selector} missing ${token}`).toBe(true);
+    }
+  }
 }
 
 describe('HarnessMemorySkillsComponent', () => {
@@ -484,28 +491,56 @@ describe('HarnessMemorySkillsComponent', () => {
         error: 'discovery failed',
       });
 
-      for (const slot of ['root', 'header', 'heading', 'title', 'hint', 'actions', 'button', 'error'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
+      const initialSlots: ReadonlyArray<readonly [string, keyof typeof harnessMemorySkillsTheme]> = [
+        ['root', 'root'],
+        ['header', 'header'],
+        ['heading', 'heading'],
+        ['title', 'title'],
+        ['hint', 'hint'],
+        ['actions', 'actions'],
+        ['button', 'button'],
+        ['error', 'error'],
+        ['table', 'table'],
+        ['visually-hidden', 'visuallyHidden'],
+        ['skill-name', 'skillName'],
+        ['code', 'code'],
+        ['badge', 'badge'],
+      ];
+      for (const [slot, key] of initialSlots) {
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
       }
-      for (const slot of ['table', 'visuallyHidden', 'skillName', 'code', 'badge'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
-      }
-      for (const state of ['optOut'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme.badgeState[state]);
-      }
+      expectSlotRendered(
+        fixture,
+        '[data-slot="badge"][data-state="opt-out"]',
+        harnessMemorySkillsTheme.badgeState.optOut
+      );
 
       query<HTMLButtonElement>(fixture, '[data-testid="memory-root-open"]').click();
       fixture.detectChanges();
-      for (const slot of ['panel', 'panelTitle', 'field', 'label', 'input', 'fieldHint', 'toggle', 'dedupe', 'listInline'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
+      const settingsSlots: ReadonlyArray<readonly [string, keyof typeof harnessMemorySkillsTheme]> = [
+        ['panel', 'panel'],
+        ['panel-title', 'panelTitle'],
+        ['field', 'field'],
+        ['label', 'label'],
+        ['input', 'input'],
+        ['field-hint', 'fieldHint'],
+        ['toggle', 'toggle'],
+        ['dedupe', 'dedupe'],
+        ['list-inline', 'listInline'],
+      ];
+      for (const [slot, key] of settingsSlots) {
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
       }
-      expectSlotRendered(fixture, harnessMemorySkillsTheme.button + ' ' + harnessMemorySkillsTheme.buttonPrimary);
+      expectSlotRendered(
+        fixture,
+        '[data-slot="button-primary"]',
+        harnessMemorySkillsTheme.button + ' ' + harnessMemorySkillsTheme.buttonPrimary
+      );
 
       typeInto(query<HTMLInputElement>(fixture, '[data-testid="memory-root-input"]'), 'relative/skills');
       fixture.detectChanges();
-      for (const slot of ['inputInvalid', 'fieldError'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
-      }
+      expectSlotRendered(fixture, '[data-slot="input"]', harnessMemorySkillsTheme.inputInvalid);
+      expectSlotRendered(fixture, '[data-slot="field-error"]', harnessMemorySkillsTheme.fieldError);
       query<HTMLButtonElement>(fixture, '[data-testid="memory-root-cancel"]').click();
       fixture.detectChanges();
 
@@ -513,17 +548,34 @@ describe('HarnessMemorySkillsComponent', () => {
       fixture.detectChanges();
       typeInto(query<HTMLInputElement>(fixture, '[data-testid="memory-rename-name"]'), 'Bad Name!');
       fixture.detectChanges();
-      expectSlotRendered(fixture, harnessMemorySkillsTheme.fieldError);
-      expectSlotRendered(fixture, harnessMemorySkillsTheme.blockers);
+      expectSlotRendered(fixture, '[data-slot="field-error"]', harnessMemorySkillsTheme.fieldError);
+      expectSlotRendered(fixture, '[data-slot="blockers"]', harnessMemorySkillsTheme.blockers);
 
       typeInto(query<HTMLInputElement>(fixture, '[data-testid="memory-rename-name"]'), 'beta-renamed');
       fixture.detectChanges();
-      for (const slot of ['preview', 'previewHeader', 'tableCompact', 'codeAfter'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
+      for (const [slot, key] of [
+        ['preview', 'preview'],
+        ['preview-header', 'previewHeader'],
+        ['table-preview', 'tableCompact'],
+        ['code-after', 'codeAfter'],
+      ] as const) {
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
       }
-      expectSlotRendered(fixture, harnessMemorySkillsTheme.table + ' ' + harnessMemorySkillsTheme.tableCompact);
-      for (const state of ['changed', 'unchanged', 'readOnly'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme.badgeState[state]);
+      expectSlotRendered(
+        fixture,
+        '[data-slot="table-preview"]',
+        harnessMemorySkillsTheme.table + ' ' + harnessMemorySkillsTheme.tableCompact
+      );
+      for (const [state, attribute] of [
+        ['changed', 'changed'],
+        ['unchanged', 'unchanged'],
+        ['readOnly', 'read-only'],
+      ] as const) {
+        expectSlotRendered(
+          fixture,
+          `[data-slot="badge"][data-state="${attribute}"]`,
+          harnessMemorySkillsTheme.badge + ' ' + harnessMemorySkillsTheme.badgeState[state]
+        );
       }
       query<HTMLButtonElement>(fixture, '[data-testid="memory-rename-cancel"]').click();
       fixture.detectChanges();
@@ -533,21 +585,34 @@ describe('HarnessMemorySkillsComponent', () => {
       toggle(query<HTMLInputElement>(fixture, '[data-testid="memory-merge-source-s-beta"]'));
       toggle(query<HTMLInputElement>(fixture, '[data-testid="memory-merge-source-s-gamma"]'));
       fixture.detectChanges();
-      for (const slot of ['fieldset', 'facts', 'muted', 'listInline'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
+      for (const [slot, key] of [
+        ['fieldset', 'fieldset'],
+        ['facts', 'facts'],
+        ['muted', 'muted'],
+        ['list-inline', 'listInline'],
+      ] as const) {
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
       }
       query<HTMLButtonElement>(fixture, '[data-testid="memory-merge-cancel"]').click();
       fixture.detectChanges();
 
       query<HTMLButtonElement>(fixture, '[data-testid="memory-history-s-alpha"]').click();
       fixture.detectChanges();
-      for (const slot of ['ledger', 'ledgerRow', 'ledgerName'] as const) {
-        expectSlotRendered(fixture, harnessMemorySkillsTheme[slot]);
+      for (const [slot, key] of [
+        ['ledger', 'ledger'],
+        ['ledger-row', 'ledgerRow'],
+        ['ledger-name', 'ledgerName'],
+      ] as const) {
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
       }
-      expectSlotRendered(fixture, harnessMemorySkillsTheme.button + ' ' + harnessMemorySkillsTheme.buttonDanger);
+      expectSlotRendered(
+        fixture,
+        '[data-slot="button-danger"]',
+        harnessMemorySkillsTheme.button + ' ' + harnessMemorySkillsTheme.buttonDanger
+      );
 
       const emptyFixture = mount({ skills: [] });
-      expectSlotRendered(emptyFixture, harnessMemorySkillsTheme.empty);
+      expectSlotRendered(emptyFixture, '[data-slot="empty"]', harnessMemorySkillsTheme.empty);
     });
 
     it('implements IDecafComponent and keeps the public metadata', () => {

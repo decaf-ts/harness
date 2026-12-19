@@ -49,9 +49,9 @@ export const harnessRunGraphMiniTheme = {
   root: 'dcf-harness-run-graph-mini flex flex-col gap-2 text-gray-900 dark:text-white',
   title: 'm-0 text-[0.9rem] font-semibold',
   state: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-400',
+  stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-300',
   viewport:
-    'max-h-[220px] overflow-auto rounded-[0.625rem] border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
+    'max-h-[220px] overflow-auto rounded-[0.625rem] border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-300',
   svg: 'block h-auto w-full',
   edge: 'fill-none stroke-gray-600 stroke-[1.5] dark:stroke-gray-300',
   edgeDepends: 'fill-none stroke-gray-500 stroke-[1.5] dark:stroke-gray-400',

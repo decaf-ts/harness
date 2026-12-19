@@ -91,9 +91,9 @@ export const harnessWorkspacesListTheme = {
     'mt-auto flex items-center justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700',
   loading: 'flex items-center justify-center gap-2 py-10 text-sm text-gray-500 dark:text-gray-400',
   state: 'm-0 text-sm text-gray-500 dark:text-gray-400',
-  stateError: 'm-0 text-sm text-error-600 dark:text-error-400',
+  stateError: 'm-0 text-sm text-error-600 dark:text-error-300',
   emptyHost: 'py-6',
   tableHost: 'min-h-0',
-  alert: 'flex items-center justify-between gap-2 rounded-lg border border-error-200 px-3 py-2 text-sm text-error-600 dark:border-error-500/40 dark:text-error-400',
+  alert: 'flex items-center justify-between gap-2 rounded-lg border border-error-200 px-3 py-2 text-sm text-error-600 dark:border-error-500/40 dark:text-error-300',
   sentinel: 'h-1 w-full',
 } as const satisfies IHarnessWorkspacesListTheme;

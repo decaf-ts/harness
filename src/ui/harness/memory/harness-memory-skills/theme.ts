@@ -128,13 +128,13 @@ export const harnessMemorySkillsTheme = {
   hint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   actions: 'inline-flex flex-wrap items-center gap-2',
   button:
-    'min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-300',
   buttonPrimary:
-    'bg-primary-50 text-primary-700 hover:bg-primary-100 disabled:bg-gray-50 disabled:text-gray-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/20 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
+    'bg-primary-50 text-primary-700 hover:bg-primary-100 disabled:bg-gray-50 disabled:text-gray-500 dark:bg-primary-500/[0.12] dark:text-primary-200 dark:hover:bg-primary-500/20 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
   buttonDanger:
-    'text-error-600 hover:bg-error-50 disabled:bg-gray-50 disabled:text-gray-500 dark:text-error-400 dark:hover:bg-error-500/10 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
+    'text-error-600 hover:bg-error-50 disabled:bg-gray-50 disabled:text-gray-500 dark:text-error-300 dark:hover:bg-error-500/10 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
   error:
-    'm-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400',
+    'm-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-300',
   panel:
     'flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
   panelTitle: 'm-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white',
@@ -146,9 +146,9 @@ export const harnessMemorySkillsTheme = {
   inputInvalid:
     'min-h-9 w-full rounded-md border border-error-500 bg-white px-2 text-sm text-gray-900 focus:border-error-500 focus:ring-3 focus:ring-error-500/20 focus:outline-hidden dark:border-error-400 dark:bg-gray-900 dark:text-white dark:focus:border-error-300 dark:focus:ring-error-400/20',
   fieldHint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
-  fieldError: 'm-0 text-xs text-error-600 dark:text-error-400',
+  fieldError: 'm-0 text-xs text-error-600 dark:text-error-300',
   toggle:
-    'inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-400',
+    'inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-300',
   dedupe: 'flex flex-col gap-1',
   listInline:
     'm-0 inline-flex list-none flex-wrap gap-1 p-0 [&_li]:rounded-full [&_li]:border [&_li]:border-gray-200 [&_li]:px-1.5 dark:[&_li]:border-gray-700',
@@ -157,7 +157,7 @@ export const harnessMemorySkillsTheme = {
   preview:
     'flex max-h-88 flex-col gap-2 overflow-auto rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-white/[0.04]',
   previewHeader: 'flex flex-col gap-1',
-  blockers: 'm-0 pl-[1.1rem] text-xs text-error-600 dark:text-error-400',
+  blockers: 'm-0 pl-[1.1rem] text-xs text-error-600 dark:text-error-300',
   facts:
     'm-0 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[0.8125rem] [&_dd]:m-0 [&_dt]:font-semibold',
   ledger: 'm-0 flex list-none flex-col gap-2 p-0',

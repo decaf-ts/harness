@@ -185,6 +185,29 @@ describe("batch B12 standards", () => {
     expect(listScss).not.toContain("dcfh-");
   });
 
+  it("keeps AA-safe dark contrast pairs and focus outlines on the B12 themes", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith("theme.ts"))) {
+      const source = read(file);
+      expect({ file, primary400: /primary-400/.test(source) }).toEqual({ file, primary400: false });
+      expect({ file, errorText400: /dark:[^\s'"]*text-error-400/.test(source) }).toEqual({
+        file,
+        errorText400: false,
+      });
+    }
+    const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
+    expect(graph).toContain(
+      "stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-300'"
+    );
+    expect(graph).toContain("dark:focus-visible:outline-primary-300");
+    const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");
+    expect(memory).toContain("dark:focus-visible:outline-primary-300");
+    expect(memory).toContain("dark:bg-primary-500/[0.12] dark:text-primary-200");
+    expect(memory).toContain("dark:focus-within:outline-primary-300");
+    expect(memory.match(/dark:text-error-300/g)?.length).toBe(4);
+    const list = read("src/ui/harness/workspaces/harness-workspaces-list/theme.ts");
+    expect(list.match(/dark:text-error-300/g)?.length).toBe(2);
+  });
+
   it("keeps tests and component specs free of the removed B12 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b12-standards.test.ts";
     const files = [
