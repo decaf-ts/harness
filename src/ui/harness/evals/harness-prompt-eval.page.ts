@@ -1,19 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfLabelComponent,
   DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
-} from '@decaf-ts/for-angular';
-import type { IHarnessPromptEvalTheme } from './theme';
-import { harnessPromptEvalTheme } from './theme';
-import type { EvalVariantInput, EvalVariantResult, PromptEvalCaseDetail } from './types';
+} from "@decaf-ts/for-angular";
+import type { IHarnessPromptEvalTheme } from "./theme";
+import { harnessPromptEvalTheme } from "./theme";
+import type {
+  EvalVariantInput,
+  EvalVariantResult,
+  PromptEvalCaseDetail,
+} from "./types";
 
 let nextPromptEvalId = 0;
 
 function pct(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return "—";
   return `${Math.round(value * 100)}%`;
 }
 
@@ -33,24 +44,29 @@ function pct(value: number | undefined): string {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-prompt-eval-page',
+  selector: "ngx-decaf-harness-prompt-eval-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfLabelComponent, DcfTextAreaComponent, DcfTranslatePipe],
-  templateUrl: './harness-prompt-eval.page.html',
-  styleUrl: './harness-prompt-eval.page.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfLabelComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: "./harness-prompt-eval.page.html",
+  styleUrl: "./harness-prompt-eval.page.scss",
 })
 export class HarnessPromptEvalPage {
   /** Theme slots of the prompt-evaluation page. */
-  protected readonly theme: IHarnessPromptEvalTheme = harnessPromptEvalTheme;
+  readonly theme: IHarnessPromptEvalTheme = harnessPromptEvalTheme;
   private readonly uid = `harness-prompt-eval-${nextPromptEvalId++}`;
-  readonly title = input('ticket-classify');
-  readonly basePrompt = input('');
+  readonly title = input("ticket-classify");
+  readonly basePrompt = input("");
   readonly variants = input<readonly EvalVariantInput[]>([]);
   readonly modelIds = input<readonly string[]>([]);
   readonly selectedModels = model<string[]>([]);
-  readonly datasetLabel = input('—');
-  readonly gradersLabel = input('—');
+  readonly datasetLabel = input("—");
+  readonly gradersLabel = input("—");
   readonly entryLabel = input<string | null>(null);
   readonly results = input<readonly EvalVariantResult[]>([]);
   readonly caseDetail = input<PromptEvalCaseDetail | null>(null);
@@ -69,14 +85,16 @@ export class HarnessPromptEvalPage {
     return [...results].sort((left, right) => right.pass - left.pass)[0];
   });
 
-  protected readonly baseline = computed(() => this.results()[0]);
+  protected readonly baseline = computed<EvalVariantResult | undefined>(
+    () => this.results()[0]
+  );
 
   protected readonly deltaLabel = computed(() => {
     const leader = this.leader();
     const baseline = this.baseline();
-    if (!leader || !baseline || leader === baseline) return '—';
+    if (!leader || !baseline || leader === baseline) return "—";
     const delta = leader.pass - baseline.pass;
-    return `${delta > 0 ? '+' : ''}${Math.round(delta * 100)}%`;
+    return `${delta > 0 ? "+" : ""}${Math.round(delta * 100)}%`;
   });
 
   protected pct(value: number | undefined): string {
@@ -84,7 +102,10 @@ export class HarnessPromptEvalPage {
   }
 
   protected labelOf(variantId: string): string {
-    return this.variants().find((variant) => variant.id === variantId)?.label ?? variantId;
+    return (
+      this.variants().find((variant) => variant.id === variantId)?.label ??
+      variantId
+    );
   }
 
   protected isLeader(result: EvalVariantResult): boolean {
@@ -107,15 +128,21 @@ export class HarnessPromptEvalPage {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   protected toggleModel(id: string): void {
     const current = this.selectedModels();
-    this.selectedModels.set(current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]);
+    this.selectedModels.set(
+      current.includes(id)
+        ? current.filter((entry) => entry !== id)
+        : [...current, id]
+    );
   }
 
   /**

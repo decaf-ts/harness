@@ -1,11 +1,11 @@
 <header
   data-testid="root-shell-header"
-  [class]="theme.header + ' ' + theme.background[background()] + ' ' + elementClass()"
+  [class]="resolvedTheme().header + ' ' + resolvedTheme().background[background()] + ' ' + elementClass()"
 >
-  <div [class]="theme.left">
+  <div [class]="resolvedTheme().left">
     @if (showMenuButton()) {
       <ngx-decaf-button
-        [className]="theme.menuToggle"
+        [className]="resolvedTheme().menuToggle"
         fill="clear"
         shape="round"
         [ariaLabel]="'menu.collapse' | translate"
@@ -16,7 +16,7 @@
     }
     @if (showBackButton()) {
       <ngx-decaf-button
-        [className]="theme.backButton"
+        [className]="resolvedTheme().backButton"
         fill="clear"
         shape="round"
         [ariaLabel]="'component.crud_form.back' | translate"
@@ -26,24 +26,24 @@
       </ngx-decaf-button>
     }
     @if (title()) {
-      <h1 [class]="theme.title">{{ title() }}</h1>
+      <h1 [class]="resolvedTheme().title">{{ title() }}</h1>
     }
     <ng-content select="[left]"></ng-content>
   </div>
 
-  <div [class]="theme.main">
+  <div [class]="resolvedTheme().main">
     @if (showSearch()) {
       <ngx-decaf-searchbar [class]="searchClass()" [showShortcutBadge]="true" />
     }
     <ng-content select="[main]"></ng-content>
   </div>
 
-  <div [class]="theme.right">
-    <div [class]="theme.controls">
+  <div [class]="resolvedTheme().right">
+    <div [class]="resolvedTheme().controls">
       @if (showFooterToggle()) {
         <ngx-decaf-button
           [unstyled]="true"
-          [className]="theme.toggle"
+          [className]="resolvedTheme().toggle"
           [ariaLabel]="footerToggleLabel()"
           [ariaControls]="footerControls()"
           [ariaPressed]="footerPressed()"
@@ -56,7 +56,7 @@
       @if (showRightToggle()) {
         <ngx-decaf-button
           [unstyled]="true"
-          [className]="theme.toggle"
+          [className]="resolvedTheme().toggle"
           [ariaLabel]="rightToggleLabel()"
           [ariaControls]="rightControls()"
           [aria-expanded]="rightExpanded()"

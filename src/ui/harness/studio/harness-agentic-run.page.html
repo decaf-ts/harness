@@ -185,7 +185,7 @@
             </span>
             @if (childStatus()[row.sessionId]; as state) {
             <span
-              [class]="theme.nodeState + ' ' + (theme.nodeStateTone[state] ?? theme.nodeStateTone['default'])"
+              [class]="theme.nodeState + ' ' + (theme.nodeStateTone[state] || theme.nodeStateTone['default'])"
               [attr.data-status]="state"
               [attr.data-testid]="'agentic-delegation-state-' + row.sessionId"
               >{{ state }}</span
@@ -250,7 +250,7 @@
         } @for (entry of transcript(); track entry.id) { @switch (entry.kind) {
         @case ('message') {
         <article
-          [class]="theme.messageRoleTone[entry.role ?? 'assistant'] ?? theme.message"
+          [class]="theme.messageRoleTone[entry.role ?? 'assistant'] || theme.message"
           [attr.data-role]="entry.role"
           data-testid="agentic-message"
         >

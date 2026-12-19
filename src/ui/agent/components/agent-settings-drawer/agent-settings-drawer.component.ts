@@ -90,7 +90,8 @@ export class DcfAgentSettingsDrawerComponent implements IDecafComponent {
     });
     effect(() => {
       if (this.open() && this.closeButton()) {
-        this.closeButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
+        const button = this.closeButton()?.nativeElement.querySelector('button') as HTMLButtonElement | null;
+        button?.focus();
       }
     });
   }

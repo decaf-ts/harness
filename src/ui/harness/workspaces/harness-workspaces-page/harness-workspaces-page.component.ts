@@ -2,7 +2,7 @@
  * @module harness-ui/workspaces/harness-workspaces-page/harness-workspaces-page.component
  * @description Harness workspaces page. See the class JSDoc below.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,9 +16,9 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Router } from "@angular/router";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -30,15 +30,18 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { TranslateService } from '@ngx-translate/core';
-import { TerminalSurfaceComponent, type TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import { HarnessScopedCredentialsComponent } from '../../projects/harness-scoped-credentials/harness-scoped-credentials.component';
-import { HarnessScopedIntegrationsComponent } from '../../projects/harness-scoped-integrations/harness-scoped-integrations.component';
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
+import {
+  TerminalSurfaceComponent,
+  type TerminalInteractionSnapshot,
+} from "@decaf-ts/for-angular/terminal";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import { HarnessScopedCredentialsComponent } from "../../projects/harness-scoped-credentials/harness-scoped-credentials.component";
+import { HarnessScopedIntegrationsComponent } from "../../projects/harness-scoped-integrations/harness-scoped-integrations.component";
 import type {
   ProjectView,
   SessionSummary,
@@ -46,9 +49,12 @@ import type {
   WorkspaceDirectoryResult,
   WorkspacePickerEntry,
   WorkspaceView,
-} from '../../api/types';
-import { HarnessFilePreviewComponent, filePreviewKind } from '../harness-file-preview/harness-file-preview.component';
-import type { HarnessFilePreviewKind } from '../harness-file-preview/theme';
+} from "../../api/types";
+import {
+  HarnessFilePreviewComponent,
+  filePreviewKind,
+} from "../harness-file-preview/harness-file-preview.component";
+import type { HarnessFilePreviewKind } from "../harness-file-preview/theme";
 import {
   buildWorkspaceSessionRows,
   isActiveArchiveConflict,
@@ -57,9 +63,9 @@ import {
   withoutArchivedSessionId,
   type WorkspaceIndexSummary,
   type WorkspaceSessionRow,
-} from '../workspace-activity-model';
-import type { IHarnessWorkspacesPageTheme } from './theme';
-import { harnessWorkspacesPageTheme } from './theme';
+} from "../workspace-activity-model";
+import type { IHarnessWorkspacesPageTheme } from "./theme";
+import { harnessWorkspacesPageTheme } from "./theme";
 
 /**
  * @description Harness workspaces page (`ngx-decaf-harness-workspaces-page`).
@@ -87,7 +93,7 @@ import { harnessWorkspacesPageTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspaces-page',
+  selector: "ngx-decaf-harness-workspaces-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -104,12 +110,12 @@ import { harnessWorkspacesPageTheme } from './theme';
     HarnessScopedIntegrationsComponent,
     HarnessFilePreviewComponent,
   ],
-  templateUrl: './harness-workspaces-page.component.html',
-  styleUrl: './harness-workspaces-page.component.scss',
+  templateUrl: "./harness-workspaces-page.component.html",
+  styleUrl: "./harness-workspaces-page.component.scss",
 })
 export class HarnessWorkspacesPage implements IDecafComponent {
   /** Theme slots of the workspaces page. */
-  protected readonly theme: IHarnessWorkspacesPageTheme = harnessWorkspacesPageTheme;
+  readonly theme: IHarnessWorkspacesPageTheme = harnessWorkspacesPageTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
@@ -118,11 +124,11 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   private readonly translate = inject(TranslateService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-workspaces-page-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -160,18 +166,18 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   /** Directory listing failure, if any. */
   readonly filesError = signal<string | null>(null);
   /** Path of the directory currently listed. */
-  readonly currentPath = signal('.');
+  readonly currentPath = signal(".");
 
   /** Whether the open file preview is loading. */
   readonly fileLoading = signal(false);
   /** File preview failure, if any. */
   readonly fileError = signal<string | null>(null);
   /** Bounded text of the open file. */
-  readonly fileContent = signal('');
+  readonly fileContent = signal("");
   /** Path of the open file, or `null` when none is open. */
   readonly activeFilePath = signal<string | null>(null);
   /** Rendering mode selected for the open file preview. */
-  readonly previewKind = signal<HarnessFilePreviewKind>('text');
+  readonly previewKind = signal<HarnessFilePreviewKind>("text");
   /** Object URL for the open image file, or `null` when not an image. */
   readonly fileImageUrl = signal<string | null>(null);
 
@@ -180,11 +186,11 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   /** Whether the new-workspace dialog is open. */
   readonly createOpen = signal(false);
   /** Optional title typed in the new-workspace dialog. */
-  readonly newTitle = signal('');
+  readonly newTitle = signal("");
   /** Folder path typed or selected for the new workspace. */
-  readonly newPath = signal('');
+  readonly newPath = signal("");
   /** Project id selected for the new workspace, or `""` for none. */
-  readonly newProjectId = signal('');
+  readonly newProjectId = signal("");
   /** `true` while a workspace creation request is in flight. */
   readonly creating = signal(false);
   /** Last new-workspace creation failure, or `null`. */
@@ -194,7 +200,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   /** Whether the server-side folder picker is open inside the dialog. */
   readonly browseOpen = signal(false);
   /** Absolute path currently listed by the folder picker. */
-  readonly browsePath = signal('');
+  readonly browsePath = signal("");
   /** Directory entries shown by the folder picker. */
   readonly browseEntries = signal<WorkspacePickerEntry[]>([]);
   /** `true` while the picker listing request is in flight. */
@@ -204,7 +210,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   /** Last folder-picker failure, or `null`. */
   readonly browseError = signal<string | null>(null);
   /** New folder name typed in the picker create row. */
-  readonly newFolderName = signal('');
+  readonly newFolderName = signal("");
 
   /** Durable session summaries from `GET /sessions`. */
   readonly allSessions = signal<SessionSummary[]>([]);
@@ -223,12 +229,19 @@ export class HarnessWorkspacesPage implements IDecafComponent {
 
   /** The workspace object for `activeId`, or `null`. */
   readonly activeWorkspace = computed<WorkspaceView | null>(
-    () => this.workspaces().find((workspace) => workspace.workspaceId === this.activeId()) ?? null
+    () =>
+      this.workspaces().find(
+        (workspace) => workspace.workspaceId === this.activeId()
+      ) ?? null
   );
 
   /** Active and archived rows projected from the descriptor or durable data. */
   readonly sessionRows = computed(() =>
-    buildWorkspaceSessionRows(this.activeWorkspace(), this.allSessions(), this.archivedSessionIds())
+    buildWorkspaceSessionRows(
+      this.activeWorkspace(),
+      this.allSessions(),
+      this.archivedSessionIds()
+    )
   );
 
   /** Rows of the active-session list, already ordered for display. */
@@ -245,27 +258,39 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   readonly hasActivity = computed(
     () =>
       this.activeId() !== null &&
-      (this.activeSessions().length > 0 || this.archivedSessions().length > 0 || this.indexSummary() !== null)
+      (this.activeSessions().length > 0 ||
+        this.archivedSessions().length > 0 ||
+        this.indexSummary() !== null)
   );
 
-
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the new-workspace dialog title. */
   readonly dialogTitleId = computed(() => `${this.uid()}-new-workspace-title`);
   /** Uid-derived id of the new-workspace path input. */
   readonly pathInputId = computed(() => `${this.uid()}-new-workspace-path`);
   /** Uid-derived id of the new-workspace title input. */
-  readonly titleInputId = computed(() => `${this.uid()}-new-workspace-title-input`);
+  readonly titleInputId = computed(
+    () => `${this.uid()}-new-workspace-title-input`
+  );
   /** Uid-derived id of the new-workspace project select combobox. */
-  readonly projectSelectId = computed(() => `${this.uid()}-new-workspace-project`);
+  readonly projectSelectId = computed(
+    () => `${this.uid()}-new-workspace-project`
+  );
   /** Uid-derived id of the browser new-folder input. */
-  readonly folderNameInputId = computed(() => `${this.uid()}-new-workspace-folder-name`);
+  readonly folderNameInputId = computed(
+    () => `${this.uid()}-new-workspace-folder-name`
+  );
 
   /** Select options of the project picker: the "no project" entry plus the loaded catalog. */
   readonly projectOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: this.translate.instant('harness.workspaces.field.noProject') },
+    {
+      value: "",
+      text: this.translate.instant("harness.workspaces.field.noProject"),
+    },
     ...this.projectsCatalog().map((project) => ({
       value: project.id,
       text: `${project.name} (${project.key})`,
@@ -286,7 +311,13 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     this.loadProjectCatalog();
     this.loadWorkspaces();
@@ -304,7 +335,8 @@ export class HarnessWorkspacesPage implements IDecafComponent {
       .projects()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (projects) => this.projectsCatalog.set(Array.isArray(projects) ? projects : []),
+        next: (projects) =>
+          this.projectsCatalog.set(Array.isArray(projects) ? projects : []),
         error: () => this.projectsCatalog.set([]),
       });
   }
@@ -320,13 +352,13 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     this.createOpen.set(true);
     this.createError.set(null);
     this.createNotice.set(null);
-    this.newTitle.set('');
-    this.newPath.set('');
-    this.newProjectId.set('');
+    this.newTitle.set("");
+    this.newPath.set("");
+    this.newProjectId.set("");
     this.browseOpen.set(false);
     this.browseEntries.set([]);
     this.browseError.set(null);
-    this.newFolderName.set('');
+    this.newFolderName.set("");
   }
 
   /**
@@ -361,7 +393,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @method
    */
   onDialogKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === "Escape") {
       event.preventDefault();
       if (this.browseOpen()) this.browseOpen.set(false);
       else this.cancelCreate();
@@ -425,7 +457,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     this.createOpen.set(false);
     this.browseOpen.set(false);
     this.createNotice.set(
-      this.translate.instant('harness.workspaces.created', {
+      this.translate.instant("harness.workspaces.created", {
         title: workspace.title,
       })
     );
@@ -462,7 +494,11 @@ export class HarnessWorkspacesPage implements IDecafComponent {
       .subscribe({
         next: (listing) => {
           this.browsePath.set(listing.path);
-          this.browseEntries.set((listing.entries ?? []).filter((entry) => entry.type === 'directory'));
+          this.browseEntries.set(
+            (listing.entries ?? []).filter(
+              (entry) => entry.type === "directory"
+            )
+          );
           this.browseLoading.set(false);
         },
         error: (error: unknown) => {
@@ -480,8 +516,8 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @method
    */
   browseInto(entry: WorkspacePickerEntry): void {
-    if (entry.type !== 'directory') return;
-    const base = this.browsePath().replace(/\/+$/, '');
+    if (entry.type !== "directory") return;
+    const base = this.browsePath().replace(/\/+$/, "");
     this.loadBrowser(`${base}/${entry.name}`);
   }
 
@@ -492,10 +528,10 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @method
    */
   browseUp(): void {
-    const current = this.browsePath().replace(/\/+$/, '');
-    if (!current || current === '/') return;
-    const index = current.lastIndexOf('/');
-    this.loadBrowser(index <= 0 ? '/' : current.slice(0, index));
+    const current = this.browsePath().replace(/\/+$/, "");
+    if (!current || current === "/") return;
+    const index = current.lastIndexOf("/");
+    this.loadBrowser(index <= 0 ? "/" : current.slice(0, index));
   }
 
   /**
@@ -528,7 +564,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
       .subscribe({
         next: (created) => {
           this.browseBusy.set(false);
-          this.newFolderName.set('');
+          this.newFolderName.set("");
           this.loadBrowser(created || this.browsePath());
         },
         error: (error: unknown) => {
@@ -548,7 +584,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   openNewSession(): void {
     const workspaceId = this.activeId();
     if (!workspaceId || !this.router) return;
-    void this.router.navigate(['/chat'], { queryParams: { workspaceId } });
+    void this.router.navigate(["/chat"], { queryParams: { workspaceId } });
   }
 
   /**
@@ -570,7 +606,9 @@ export class HarnessWorkspacesPage implements IDecafComponent {
           this.workspaces.set(list);
           this.loading.set(false);
           this.seedArchivedFromDescriptors(list);
-          const preferred = preferId ? list.find((workspace) => workspace.workspaceId === preferId) : undefined;
+          const preferred = preferId
+            ? list.find((workspace) => workspace.workspaceId === preferId)
+            : undefined;
           const first = list[0];
           if (preferred) this.selectWorkspace(preferred);
           else if (first && !this.activeId()) this.selectWorkspace(first);
@@ -591,10 +629,10 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    */
   selectWorkspace(workspace: WorkspaceView): void {
     this.activeId.set(workspace.workspaceId);
-    this.currentPath.set('.');
-    this.fileContent.set('');
+    this.currentPath.set(".");
+    this.fileContent.set("");
     this.activeFilePath.set(null);
-    this.previewKind.set('text');
+    this.previewKind.set("text");
     this.revokeFileImage();
     this.fileError.set(null);
     this.files.set([]);
@@ -605,19 +643,21 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     this.archiveNotice.set(false);
     this.archiveForceAvailable.set(false);
     this.seedArchivedFromDescriptors([workspace]);
-    this.loadFiles('.');
+    this.loadFiles(".");
     this.loadProjects();
     this.loadSessions();
   }
 
-  private seedArchivedFromDescriptors(workspaces: readonly WorkspaceView[]): void {
+  private seedArchivedFromDescriptors(
+    workspaces: readonly WorkspaceView[]
+  ): void {
     let next: Set<string> | null = null;
     for (const workspace of workspaces) {
       const ids = workspace.activity?.archivedSessionIds;
       if (!Array.isArray(ids) || !ids.length) continue;
       next = next ?? new Set(this.archivedSessionIds());
       for (const id of ids) {
-        if (typeof id === 'string' && id.length) next.add(id);
+        if (typeof id === "string" && id.length) next.add(id);
       }
     }
     if (next) this.archivedSessionIds.set(next);
@@ -628,7 +668,8 @@ export class HarnessWorkspacesPage implements IDecafComponent {
       .sessions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (sessions) => this.allSessions.set(Array.isArray(sessions) ? sessions : []),
+        next: (sessions) =>
+          this.allSessions.set(Array.isArray(sessions) ? sessions : []),
         error: () => this.allSessions.set([]),
       });
   }
@@ -651,10 +692,10 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @returns {string} the local time, or an empty string when not finite.
    */
   formatActivityTime(ts: number): string {
-    if (!Number.isFinite(ts)) return '';
+    if (!Number.isFinite(ts)) return "";
     return new Date(ts).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
+      hour: "2-digit",
+      minute: "2-digit",
     });
   }
 
@@ -664,7 +705,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @returns {string} comma-separated activity kinds (empty when none).
    */
   activityKinds(row: WorkspaceSessionRow): string {
-    return row.activity.map((entry) => entry.kind).join(', ');
+    return row.activity.map((entry) => entry.kind).join(", ");
   }
 
   /**
@@ -679,7 +720,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     if (!workspaceId) return;
     this.sessionOpen.emit({ workspaceId, sessionId });
     if (this.router) {
-      void this.router.navigate(['/workspaces', workspaceId], {
+      void this.router.navigate(["/workspaces", workspaceId], {
         queryParams: { session: sessionId },
       });
     }
@@ -695,11 +736,17 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    */
   archiveSelected(force = false): void {
     if (this.archiveBusy()) return;
-    const activeIds = new Set(this.activeSessions().map((row) => row.sessionId));
-    const ids = [...this.selectedSessionIds()].filter((id) => activeIds.has(id));
+    const activeIds = new Set(
+      this.activeSessions().map((row) => row.sessionId)
+    );
+    const ids = [...this.selectedSessionIds()].filter((id) =>
+      activeIds.has(id)
+    );
     if (!ids.length) return;
     this.beginArchive();
-    this.runArchive(ids, force, 0, () => this.selectedSessionIds.set(new Set()));
+    this.runArchive(ids, force, 0, () =>
+      this.selectedSessionIds.set(new Set())
+    );
   }
 
   /**
@@ -739,7 +786,9 @@ export class HarnessWorkspacesPage implements IDecafComponent {
           if (Array.isArray(value?.archivedSessionIds)) {
             this.archivedSessionIds.set(new Set(value.archivedSessionIds));
           } else {
-            this.archivedSessionIds.set(withoutArchivedSessionId(this.archivedSessionIds(), sessionId));
+            this.archivedSessionIds.set(
+              withoutArchivedSessionId(this.archivedSessionIds(), sessionId)
+            );
           }
           this.archiveBusy.set(false);
         },
@@ -758,7 +807,12 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     this.archiveForceAvailable.set(false);
   }
 
-  private runArchive(ids: readonly string[], force: boolean, index: number, done: () => void): void {
+  private runArchive(
+    ids: readonly string[],
+    force: boolean,
+    index: number,
+    done: () => void
+  ): void {
     if (index >= ids.length) {
       this.archiveBusy.set(false);
       if (index > 0) this.archiveNotice.set(true);
@@ -771,8 +825,12 @@ export class HarnessWorkspacesPage implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (value) => {
-          const archived = Array.isArray(value?.archivedSessionIds) ? value.archivedSessionIds : [sessionId];
-          this.archivedSessionIds.set(mergeArchivedSessionIds(this.archivedSessionIds(), archived));
+          const archived = Array.isArray(value?.archivedSessionIds)
+            ? value.archivedSessionIds
+            : [sessionId];
+          this.archivedSessionIds.set(
+            mergeArchivedSessionIds(this.archivedSessionIds(), archived)
+          );
           this.runArchive(ids, force, index + 1, done);
         },
         error: (error: unknown) => {
@@ -865,7 +923,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
    * @returns {void}
    */
   openEntry(entry: WorkspaceDirectoryEntry): void {
-    if (entry.type === 'directory') {
+    if (entry.type === "directory") {
       this.loadFiles(entry.path);
       return;
     }
@@ -887,16 +945,19 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     const kind = filePreviewKind(path);
     this.activeFilePath.set(path);
     this.previewKind.set(kind);
-    this.fileContent.set('');
+    this.fileContent.set("");
     this.fileLoading.set(true);
     this.fileError.set(null);
-    if (kind === 'image') {
+    if (kind === "image") {
       this.api
         .workspaceFileBlob(workspaceId, path)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (blob) => {
-            if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            if (
+              typeof URL !== "undefined" &&
+              typeof URL.createObjectURL === "function"
+            ) {
               this.fileImageUrl.set(URL.createObjectURL(blob));
             }
             this.fileLoading.set(false);
@@ -931,7 +992,10 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   private revokeFileImage(): void {
     const current = this.fileImageUrl();
     if (!current) return;
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
       URL.revokeObjectURL(current);
     }
     this.fileImageUrl.set(null);

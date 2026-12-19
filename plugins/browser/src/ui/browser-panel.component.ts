@@ -126,7 +126,7 @@ interface IFeedConfig {
 })
 export class BrowserPanelComponent implements IDecafComponent {
   /** Theme class slots of the panel. */
-  protected readonly theme: IBrowserPanelTheme = browserPanelTheme;
+  readonly theme: IBrowserPanelTheme = browserPanelTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly translate = inject(TranslateService);
@@ -163,11 +163,16 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Emits an inspected page element picked from the page. */
   readonly inspectPickEvent = output<IBrowserSelectionItem>();
 
-  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>("canvas");
+  private readonly canvasRef =
+    viewChild<ElementRef<HTMLCanvasElement>>("canvas");
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>("stage");
   private readonly rootRef = viewChild<ElementRef<HTMLElement>>("root");
-  private readonly permButtonRef = viewChild("permButton", { read: ElementRef });
-  private readonly moreButtonRef = viewChild("moreButton", { read: ElementRef });
+  private readonly permButtonRef = viewChild("permButton", {
+    read: ElementRef,
+  });
+  private readonly moreButtonRef = viewChild("moreButton", {
+    read: ElementRef,
+  });
 
   /** Viewer stream status. */
   protected readonly status = signal<BrowserViewerStatus>("connecting");
@@ -188,7 +193,12 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Whether inspect mode is on. */
   protected readonly inspect = signal(false);
   /** Free-size device preview state. */
-  protected readonly device = signal<IDeviceState>({ on: false, preset: "custom", w: 1280, h: 800 });
+  protected readonly device = signal<IDeviceState>({
+    on: false,
+    preset: "custom",
+    w: 1280,
+    h: 800,
+  });
   /** Zoom choice of the preview bar. */
   protected readonly zoom = signal<BrowserZoomChoice>("fit");
   /** Current page frame size. */
@@ -212,13 +222,19 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** CSS cursor reported by the page. */
   protected readonly cursor = signal("default");
   /** Latest permission state and its sequence. */
-  protected readonly permState = signal<{ msg: IBrowserPermStateEvent; seq: number } | null>(null);
+  protected readonly permState = signal<{
+    msg: IBrowserPermStateEvent;
+    seq: number;
+  } | null>(null);
   /** Permissions modal open state. */
   protected readonly permModal = signal(false);
   /** Pending permission ask card. */
   protected readonly permAsk = signal<IBrowserPermAskEvent | null>(null);
   /** Picks made in the permissions modal, keyed by row id. */
-  protected readonly permPicks = signal<{ origin: string; picks: Record<string, IPermPick> }>({
+  protected readonly permPicks = signal<{
+    origin: string;
+    picks: Record<string, IPermPick>;
+  }>({
     origin: "",
     picks: {},
   });
@@ -241,8 +257,11 @@ export class BrowserPanelComponent implements IDecafComponent {
   private stageSizeValue = { w: 0, h: 0 };
   private readonly frameDrawer = createFrameDrawer<IFrameBitmap>(
     async (jpeg: Uint8Array): Promise<IFrameBitmap> => {
-      if (typeof createImageBitmap !== "function") throw new Error("createImageBitmap unavailable");
-      return await createImageBitmap(new Blob([jpeg as BlobPart], { type: "image/jpeg" }));
+      if (typeof createImageBitmap !== "function")
+        throw new Error("createImageBitmap unavailable");
+      return await createImageBitmap(
+        new Blob([jpeg as BlobPart], { type: "image/jpeg" })
+      );
     },
     (bitmap: IFrameBitmap): void => {
       const canvas = this.canvasRef()?.nativeElement;
@@ -257,10 +276,13 @@ export class BrowserPanelComponent implements IDecafComponent {
   );
 
   /** Root class joining theme root and caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
   /** Canvas classes: layout variant, zoom and page cursor mapped to classes. */
   protected readonly canvasClass = computed(() => {
-    const cursor = this.theme.cursor[this.cursor()] ?? this.theme.cursor["default"];
+    const cursor =
+      this.theme.cursor[this.cursor()] ?? this.theme.cursor["default"];
     const base = this.scaled()
       ? this.zoom() === "fit"
         ? this.theme.canvasDeviceFit
@@ -285,19 +307,27 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly permDot = computed(() => {
     const origin = this.currentOrigin();
     const state = this.permState();
-    if (origin === undefined || state === null || state.msg.origin !== origin) return false;
+    if (origin === undefined || state === null || state.msg.origin !== origin)
+      return false;
     return state.msg.items.some((item) => item.setting !== "prompt");
   });
   /** Translated accessible label of the permissions button. */
   protected readonly permButtonLabel = computed(() => {
     const base = this.translate.instant("browser.sitePermissions");
-    return this.permDot() ? `${base} (${this.translate.instant("browser.perm.setSuffix")})` : base;
+    return this.permDot()
+      ? `${base} (${this.translate.instant("browser.perm.setSuffix")})`
+      : base;
   });
   /** Scroll-lock text of the free-size preview. */
-  protected readonly scaled = computed(() => this.device().on && this.page().w > 0);
+  protected readonly scaled = computed(
+    () => this.device().on && this.page().w > 0
+  );
   /** CSS scale of the preview frame. */
   protected readonly factor = computed(() =>
-    zoomFactor(this.zoom(), this.page(), { w: this.stageSize().w, h: this.stageSize().h })
+    zoomFactor(this.zoom(), this.page(), {
+      w: this.stageSize().w,
+      h: this.stageSize().h,
+    })
   );
   /** Whether the stream is in a blocked notice state. */
   protected readonly blocked = computed(() => {
@@ -330,18 +360,29 @@ export class BrowserPanelComponent implements IDecafComponent {
     const ask = this.permAsk();
     if (ask === null) return "";
     const key = this.permLabelKey(ask.permission);
-    const permission = key === undefined ? ask.permission : this.translate.instant(key);
-    return this.translate.instant("browser.perm.askWants", { origin: ask.origin, permission });
+    const permission =
+      key === undefined ? ask.permission : this.translate.instant(key);
+    return this.translate.instant("browser.perm.askWants", {
+      origin: ask.origin,
+      permission,
+    });
   });
   /** Current permission state only when it belongs to the page origin. */
-  protected readonly currentPermState = computed<IBrowserPermStateEvent | null>(() => {
-    const state = this.permState()?.msg;
-    const origin = this.currentOrigin();
-    if (!state || origin === undefined || state.origin !== origin) return null;
-    return state;
-  });
+  protected readonly currentPermState = computed<IBrowserPermStateEvent | null>(
+    () => {
+      const state = this.permState()?.msg;
+      const origin = this.currentOrigin();
+      if (!state || origin === undefined || state.origin !== origin)
+        return null;
+      return state;
+    }
+  );
   /** Title of the permissions modal. */
-  protected readonly permModalTitle = computed(() => this.currentPermState()?.origin ?? this.translate.instant("browser.sitePermissions"));
+  protected readonly permModalTitle = computed(
+    () =>
+      this.currentPermState()?.origin ??
+      this.translate.instant("browser.sitePermissions")
+  );
   /** ID of the row whose pick the latest server state disagreed with. */
   protected readonly failedPermId = computed<string | null>(() => {
     const state = this.permState();
@@ -361,7 +402,13 @@ export class BrowserPanelComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     effect((onCleanup) => {
       const canvas = this.canvasRef()?.nativeElement;
@@ -427,10 +474,18 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected handleDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
     if (!target) return;
-    if (this.permOpen() && !target.closest("[data-browser-perm-menu]") && !target.closest('[data-testid="browser-perm-button"]')) {
+    if (
+      this.permOpen() &&
+      !target.closest("[data-browser-perm-menu]") &&
+      !target.closest('[data-testid="browser-perm-button"]')
+    ) {
       this.permOpen.set(false);
     }
-    if (this.menuOpen() && !target.closest("[data-browser-more-menu]") && !target.closest('[data-testid="browser-more-button"]')) {
+    if (
+      this.menuOpen() &&
+      !target.closest("[data-browser-more-menu]") &&
+      !target.closest('[data-testid="browser-more-button"]')
+    ) {
       this.menuOpen.set(false);
     }
   }
@@ -474,11 +529,16 @@ export class BrowserPanelComponent implements IDecafComponent {
     void this.startFeed(generation);
   }
 
-  private async resolveFeed(config: IFeedConfig): Promise<IBrowserFeed | undefined> {
+  private async resolveFeed(
+    config: IFeedConfig
+  ): Promise<IBrowserFeed | undefined> {
     if (config.provided) return config.provided;
     // Angular's isDevMode() is `typeof ngDevMode === "undefined" || !!ngDevMode`; keeping the
     // check inline lets production builds (ngDevMode=false) drop the dynamic import and its chunk.
-    if ((typeof ngDevMode === "undefined" || !!ngDevMode) && devFixtureAllowed(true, config.devFixture)) {
+    if (
+      (typeof ngDevMode === "undefined" || !!ngDevMode) &&
+      devFixtureAllowed(true, config.devFixture)
+    ) {
       const module = await import("./dev-fake-feed.js");
       return module.createDevFakeFeed();
     }
@@ -537,12 +597,17 @@ export class BrowserPanelComponent implements IDecafComponent {
         if (this.activeFeed !== feed) return;
         this.handleEvent(event);
       },
-      onClose: (code: number, reason?: string): void => this.handleFeedClose(feed, code, reason),
+      onClose: (code: number, reason?: string): void =>
+        this.handleFeedClose(feed, code, reason),
     };
     feed.open(handlers);
   }
 
-  private handleFeedClose(feed: IBrowserFeed, code: number, reason?: string): void {
+  private handleFeedClose(
+    feed: IBrowserFeed,
+    code: number,
+    reason?: string
+  ): void {
     if (this.destroyed || this.activeFeed !== feed) return;
     this.closeActiveFeed();
     this.opened = false;
@@ -583,7 +648,9 @@ export class BrowserPanelComponent implements IDecafComponent {
       return;
     }
     if (plan.notice === "failed") {
-      this.status.update((current) => (current === "no-chrome" ? current : "launch-failed"));
+      this.status.update((current) =>
+        current === "no-chrome" ? current : "launch-failed"
+      );
     }
   }
 
@@ -604,7 +671,8 @@ export class BrowserPanelComponent implements IDecafComponent {
         const frame = decodeFrameEvent(event);
         if (!frame) break;
         const current = this.page();
-        if (current.w !== frame.w || current.h !== frame.h) this.page.set({ w: frame.w, h: frame.h });
+        if (current.w !== frame.w || current.h !== frame.h)
+          this.page.set({ w: frame.w, h: frame.h });
         void this.frameDrawer(frame.jpeg);
         break;
       }
@@ -632,21 +700,33 @@ export class BrowserPanelComponent implements IDecafComponent {
         this.inspectPickEvent.emit(event.item);
         break;
       case "perm-state":
-        this.permState.update((current) => ({ msg: event, seq: (current?.seq ?? 0) + 1 }));
-        if (this.permPicks().origin !== event.origin) this.permPicks.set({ origin: event.origin, picks: {} });
+        this.permState.update((current) => ({
+          msg: event,
+          seq: (current?.seq ?? 0) + 1,
+        }));
+        if (this.permPicks().origin !== event.origin)
+          this.permPicks.set({ origin: event.origin, picks: {} });
         break;
       case "perm-ask":
         this.permAsk.set(event);
         break;
       case "perm-ask-end":
-        this.permAsk.update((current) => (current !== null && current.id === event.id ? null : current));
+        this.permAsk.update((current) =>
+          current !== null && current.id === event.id ? null : current
+        );
         break;
       case "error":
         if (event.code === "no-chrome") this.status.set("no-chrome");
-        else if (event.code === "launch-failed") this.status.set("launch-failed");
+        else if (event.code === "launch-failed")
+          this.status.set("launch-failed");
         else if (event.code === "url-blocked") {
-          this.message.set(this.translate.instant(this.blockedUrlKey(event.message)));
-        } else if (event.code === "too-many") this.message.set(this.translate.instant("browser.screencastLaunchFailed"));
+          this.message.set(
+            this.translate.instant(this.blockedUrlKey(event.message))
+          );
+        } else if (event.code === "too-many")
+          this.message.set(
+            this.translate.instant("browser.screencastLaunchFailed")
+          );
         break;
       default:
         break;
@@ -685,7 +765,10 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   private sendOpen(): void {
     const target = this.url() ?? "";
-    const rect = this.stageRef()?.nativeElement.getBoundingClientRect() ?? { width: 1280, height: 800 };
+    const rect = this.stageRef()?.nativeElement.getBoundingClientRect() ?? {
+      width: 1280,
+      height: 800,
+    };
     const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
     this.sendCommand({
       t: "open",
@@ -706,16 +789,28 @@ export class BrowserPanelComponent implements IDecafComponent {
     const current = this.device();
     this.sendCommand(
       current.on
-        ? { t: "resize", w: current.w, h: current.h, dpr: panel.dpr, fixed: true }
+        ? {
+            t: "resize",
+            w: current.w,
+            h: current.h,
+            dpr: panel.dpr,
+            fixed: true,
+          }
         : { t: "resize", w: panel.w, h: panel.h, dpr: panel.dpr, fixed: false }
     );
   }
 
   private navigateTo(raw: string): void {
-    const origin = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+    const origin =
+      typeof window === "undefined"
+        ? "http://localhost"
+        : window.location.origin;
     const result = normalizeBrowserUrl(raw, origin, this.allowedLoopback());
     if (result.kind !== "ok") {
-      const key = result.kind === "invalid" ? "browser.invalid" : this.blockedUrlKey(result.reason);
+      const key =
+        result.kind === "invalid"
+          ? "browser.invalid"
+          : this.blockedUrlKey(result.reason);
       this.message.set(this.translate.instant(key));
       return;
     }
@@ -799,7 +894,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected handleMoreMenu(id: string): void {
     this.menuOpen.set(false);
     if (id === "fullscreen") {
-      const element = this.rootRef()?.nativeElement as (HTMLElement & { requestFullscreen?: () => Promise<void> }) | undefined;
+      const element = this.rootRef()?.nativeElement as
+        (HTMLElement & { requestFullscreen?: () => Promise<void> }) | undefined;
       void element?.requestFullscreen?.();
     }
   }
@@ -820,14 +916,23 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Changes the device preset. */
   protected handlePresetChange(event: Event): void {
-    const preset = (event.target as HTMLSelectElement).value as BrowserDevicePreset;
+    const preset = (event.target as HTMLSelectElement)
+      .value as BrowserDevicePreset;
     const size = { ...this.device() };
-    const presetSize = BROWSER_DEVICE_PRESET_NAMES.includes(preset) ? this.presetSize(preset) : undefined;
-    this.device.set({ ...size, preset, ...(presetSize ? { w: presetSize.w, h: presetSize.h } : {}) });
+    const presetSize = BROWSER_DEVICE_PRESET_NAMES.includes(preset)
+      ? this.presetSize(preset)
+      : undefined;
+    this.device.set({
+      ...size,
+      preset,
+      ...(presetSize ? { w: presetSize.w, h: presetSize.h } : {}),
+    });
     if (this.opened) this.sendResize();
   }
 
-  private presetSize(preset: BrowserDevicePreset): { w: number; h: number } | undefined {
+  private presetSize(
+    preset: BrowserDevicePreset
+  ): { w: number; h: number } | undefined {
     const size = BROWSER_DEVICE_PRESETS[preset];
     return size ? { w: size.w, h: size.h } : undefined;
   }
@@ -835,20 +940,29 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Updates the free-size width. */
   protected handleDeviceWidth(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
-    this.device.set({ ...this.device(), preset: "custom", w: value || this.device().w });
+    this.device.set({
+      ...this.device(),
+      preset: "custom",
+      w: value || this.device().w,
+    });
     if (this.opened) this.sendResize();
   }
 
   /** Updates the free-size height. */
   protected handleDeviceHeight(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
-    this.device.set({ ...this.device(), preset: "custom", h: value || this.device().h });
+    this.device.set({
+      ...this.device(),
+      preset: "custom",
+      h: value || this.device().h,
+    });
     if (this.opened) this.sendResize();
   }
 
   /** Changes the preview zoom. */
   protected handleZoomChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as BrowserZoomChoice;
+    const value = (event.target as HTMLSelectElement)
+      .value as BrowserZoomChoice;
     if (BROWSER_ZOOM_CHOICES.includes(value)) this.zoom.set(value);
   }
 
@@ -861,14 +975,26 @@ export class BrowserPanelComponent implements IDecafComponent {
     void this.retryFeed(generation);
   }
 
-  private pagePoint(event: { clientX: number; clientY: number }): { x: number; y: number } {
+  private pagePoint(event: { clientX: number; clientY: number }): {
+    x: number;
+    y: number;
+  } {
     const canvas = this.canvasRef()?.nativeElement;
-    const rect = canvas?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 };
-    const size = this.page().w > 0 ? this.page() : { w: rect.width, h: rect.height };
+    const rect = canvas?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+    };
+    const size =
+      this.page().w > 0 ? this.page() : { w: rect.width, h: rect.height };
     return canvasToPage(event.clientX, event.clientY, rect, size);
   }
 
-  private sendMouse(kind: "move" | "down" | "up", event: PointerEvent | MouseEvent): void {
+  private sendMouse(
+    kind: "move" | "down" | "up",
+    event: PointerEvent | MouseEvent
+  ): void {
     const point = this.pagePoint(event);
     if (kind === "down") this.pressed.set(event.button, point);
     if (kind === "up") this.pressed.delete(event.button);
@@ -925,10 +1051,17 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   private sendKey(kind: "down" | "up", event: KeyboardEvent): void {
     if (this.ime.isComposing(event)) return;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v")
+      return;
     event.preventDefault();
     event.stopPropagation();
-    this.sendCommand({ t: "key", k: kind, key: event.key, code: event.code, mods: modsOf(event) });
+    this.sendCommand({
+      t: "key",
+      k: kind,
+      key: event.key,
+      code: event.code,
+      mods: modsOf(event),
+    });
   }
 
   /** Sends a keydown. */
@@ -1010,7 +1143,11 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected handleAuthSubmit(event: Event): void {
     event.preventDefault();
     const credentials = this.credentials();
-    this.sendCommand({ t: "auth-answer", username: credentials.username, password: credentials.password });
+    this.sendCommand({
+      t: "auth-answer",
+      username: credentials.username,
+      password: credentials.password,
+    });
     this.auth.set(null);
     this.credentials.set({ username: "", password: "" });
   }
@@ -1023,7 +1160,10 @@ export class BrowserPanelComponent implements IDecafComponent {
   }
 
   /** Updates the auth form. */
-  protected handleCredentialInput(field: "username" | "password", event: Event): void {
+  protected handleCredentialInput(
+    field: "username" | "password",
+    event: Event
+  ): void {
     const value = (event.target as HTMLInputElement).value;
     this.credentials.set({ ...this.credentials(), [field]: value });
   }
@@ -1044,10 +1184,14 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Changes one permission row. */
   protected handlePermChange(id: string, event: Event): void {
-    const setting = (event.target as HTMLSelectElement).value as BrowserPermissionSetting;
+    const setting = (event.target as HTMLSelectElement)
+      .value as BrowserPermissionSetting;
     const seq = this.permState()?.seq ?? 0;
     const current = this.permPicks();
-    this.permPicks.set({ origin: current.origin, picks: { ...current.picks, [id]: { setting, seq } } });
+    this.permPicks.set({
+      origin: current.origin,
+      picks: { ...current.picks, [id]: { setting, seq } },
+    });
     this.sendCommand({ t: "perm-set", id, setting });
   }
 
@@ -1059,12 +1203,16 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Translates the failure message of a permission row. */
   protected permFailText(id: string): string {
-    return this.translate.instant("browser.perm.fail", { permission: this.permRowLabel(id) });
+    return this.translate.instant("browser.perm.fail", {
+      permission: this.permRowLabel(id),
+    });
   }
 
   /** Locale key of one permission row's label. */
   private permLabelKey(id: string): string | undefined {
-    return BROWSER_PERMISSIONS.some((row) => row.id === id) ? `browser.perm.rows.${this.permKey(id)}` : undefined;
+    return BROWSER_PERMISSIONS.some((row) => row.id === id)
+      ? `browser.perm.rows.${this.permKey(id)}`
+      : undefined;
   }
 
   /** Description key of duplicate-label rows. */
@@ -1097,7 +1245,9 @@ export class BrowserPanelComponent implements IDecafComponent {
   }
 
   private permKey(id: string): string {
-    return id.replace(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+    return id.replace(/-([a-z])/gu, (_match, letter: string) =>
+      letter.toUpperCase()
+    );
   }
 
   /** Display label of a preset. */
@@ -1132,7 +1282,10 @@ export class BrowserPanelComponent implements IDecafComponent {
   }
 
   /** Whether a permission row is editable (supported on a secure origin). */
-  protected permRowEditable(row: IBrowserPermRowState, state: IBrowserPermStateEvent): boolean {
+  protected permRowEditable(
+    row: IBrowserPermRowState,
+    state: IBrowserPermStateEvent
+  ): boolean {
     return row.supported && !state.insecure;
   }
 

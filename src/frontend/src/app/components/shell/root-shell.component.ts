@@ -38,6 +38,7 @@ import {
   Dynamic,
   NgxMenuService,
   DECAF_MENU_CONFIG,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
@@ -137,8 +138,16 @@ const PERSIST_DEBOUNCE_MS = 250;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RootShellComponent extends DcfModelDirective<ShellModel> {
+  /** Consumer theme override input. */
+  readonly theme = input<Partial<IRootShellTheme>>();
+  /** Effective root-shell theme merged with the consumer override. */
+  protected readonly resolvedTheme = computed(() =>
+    mergeTheme<IRootShellTheme>(rootShellTheme, this.theme())
+  );
   /** Theme slots of the root shell. */
-  protected readonly shellTheme: IRootShellTheme = rootShellTheme;
+  protected get shellTheme(): IRootShellTheme {
+    return this.resolvedTheme();
+  }
 
   /**
    * @description Writable backing record of {@link RootShellComponent.shellModel}.

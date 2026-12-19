@@ -14,13 +14,14 @@
  * @extends DcfHeaderComponent
  * @memberOf module:components/root-shell/header
  */
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DcfButtonComponent,
   DcfHeaderComponent,
   DcfIconComponent,
   DcfSearchbarComponent,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IShellHeaderTheme, ShellHeaderBackground } from './theme';
 import { shellHeaderTheme } from './theme';
@@ -45,8 +46,12 @@ import { shellHeaderTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellHeaderComponent extends DcfHeaderComponent {
-  /** Theme slots of the shell header. */
-  protected override readonly theme: IShellHeaderTheme = shellHeaderTheme;
+  /** Consumer theme override input. */
+  override readonly theme = input<Partial<IShellHeaderTheme>>();
+  /** Effective theme map: the shell header theme merged with the consumer override. */
+  protected override readonly resolvedTheme = computed(() =>
+    mergeTheme<IShellHeaderTheme>(shellHeaderTheme, this.theme())
+  );
 
   /** Header background variant: `transparent` (no border) or `theme` (shell surface). */
   readonly background = input<ShellHeaderBackground>('transparent');

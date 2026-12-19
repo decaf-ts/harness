@@ -17,7 +17,6 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import {
   DcfButtonComponent,
-  DcfInputFieldComponent,
   DcfLabelComponent,
   DcfSelectComponent,
   DcfTextAreaComponent,
@@ -87,7 +86,6 @@ const ZERO_USAGE: AgenticRunUsage = {
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
-    DcfInputFieldComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./harness-agentic-run.page.html",
@@ -95,7 +93,7 @@ const ZERO_USAGE: AgenticRunUsage = {
 })
 export class HarnessAgenticRunPage implements OnInit, OnDestroy {
   /** Theme slots of the team-run page. */
-  protected readonly theme: IHarnessAgenticTheme = harnessAgenticTheme;
+  readonly theme: IHarnessAgenticTheme = harnessAgenticTheme;
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly uid = `harness-agentic-run-${nextAgenticRunId++}`;
