@@ -358,7 +358,7 @@ export class HarnessIntegrationsPage {
 
   /**
    * @description Select the project whose bindings are shown.
-   * @param {Event} event - the change event from the project selector.
+   * @param {string} value - the selected project id (empty clears the selection).
    * @returns {void}
    */
   selectProject(value: string): void {
@@ -367,7 +367,7 @@ export class HarnessIntegrationsPage {
 
   /**
    * @description Select the workspace whose bindings are shown.
-   * @param {Event} event - the change event from the workspace selector.
+   * @param {string} value - the selected workspace id (empty clears the selection).
    * @returns {void}
    */
   selectWorkspace(value: string): void {

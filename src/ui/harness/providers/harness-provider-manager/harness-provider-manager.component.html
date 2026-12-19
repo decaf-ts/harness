@@ -218,6 +218,7 @@
           [value]="formDefaultModel()"
           [translatable]="false"
           [error]="invalid('defaultModel')"
+          [ariaDescribedBy]="showErrors() && errors().defaultModel ? fieldErrorId('defaultModel') : undefined"
           [placeholder]="'harness.ai.providers.defaultModel' | translate"
           (changeEvent)="formDefaultModel.set(valueOf($event))"
         ></ngx-decaf-select>

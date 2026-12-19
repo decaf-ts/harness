@@ -124,7 +124,7 @@ never a styling class.
   `ngx-decaf-text-area`, `ngx-decaf-password-field`, `ngx-decaf-checkbox`,
   `ngx-decaf-button`, `ngx-decaf-label`); each `data-testid` sits on the library host, so
   specs and e2e target its inner `input`/`button`/`[role="combobox"]`. The library controls carry the proven
-  accessibility and story play contract; do not swap them for library primitives.
+  accessibility and story play contract; do not swap them for raw/native controls.
 
 ## Spec
 
