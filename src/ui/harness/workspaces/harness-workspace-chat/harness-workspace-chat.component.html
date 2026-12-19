@@ -83,13 +83,20 @@
           <ngx-decaf-chat-context-meter [used]="reading.used" [window]="reading.window" />
         }
         <ngx-decaf-chat-model-selector
-          [compact]="true"
+          [variant]="'panel'"
           [models]="models()"
           [model]="selectedModel()"
           [effort]="selectedEffort()"
+          [fastMode]="page.fastMode()"
+          [autoCompact]="page.autoCompact()"
+          [favorites]="page.favorites()"
           [disabled]="running()"
           (modelChange)="handleModelChange($event)"
           (effortChange)="handleEffortChange($event)"
+          (fastModeChange)="page.selectFastMode($event)"
+          (autoCompactChange)="page.selectAutoCompact($event)"
+          (favoriteToggleEvent)="page.toggleFavorite($event)"
+          (manageProvidersEvent)="handleManageProviders()"
         />
       </div>
       <div chatComposerEnd [class]="theme.endSelectors">

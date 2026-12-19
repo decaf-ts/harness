@@ -13,5 +13,5 @@ icons used as CSS masks so they inherit `currentColor`.
 | `grok-dark.svg`, `grok-light.svg` | Grok brand mark (copied from the reference app assets) | brand mark of xAI |
 | `gemini.svg` | Gemini brand mark (copied from the reference app assets) | brand mark of Google |
 | `agent-generic.svg` | Generic agent mark (copied from the reference app assets) | see upstream asset |
-| `plus.svg`, `microphone.svg`, `arrow-up.svg`, `search.svg`, `shield-check.svg`, `hand.svg`, `pencil.svg`, `pencil-line.svg`, `chevron-down.svg`, `chevron-right.svg`, `x.svg`, `file.svg`, `check.svg`, `star.svg` | `@mynaui/icons-react` v0.4.11 | MIT |
+| `plus.svg`, `microphone.svg`, `arrow-up.svg`, `search.svg`, `shield-check.svg`, `hand.svg`, `pencil.svg`, `pencil-line.svg`, `chevron-down.svg`, `chevron-right.svg`, `x.svg`, `file.svg`, `check.svg`, `star.svg`, `star-filled.svg` | `@mynaui/icons-react` v0.4.11 | MIT |
 | `shield-alert.svg`, `sliders-horizontal.svg` | `lucide-react` v1.17.0 | ISC |

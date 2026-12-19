@@ -21,6 +21,7 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { Router } from "@angular/router";
 import { Dynamic } from "@decaf-ts/for-angular";
 import {
   AgentChatService,
@@ -91,6 +92,7 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   private readonly chat = inject(AgentChatService);
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly router = inject(Router);
   /** Shared state of the Workspace page slots. */
   protected readonly page = inject(WorkspaceService);
   private readonly composer = viewChild(DcfChatComposerComponent);
@@ -194,6 +196,11 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Selects the model and resets the effort to the model default. */
   protected handleModelChange(model: AgentChatModel): void {
     this.page.selectModel(model);
+  }
+
+  /** Opens the providers settings page; the model panel closes before navigating. */
+  protected handleManageProviders(): void {
+    void this.router.navigateByUrl('/settings/providers');
   }
 
   /** Selects the reasoning effort, or `undefined` for the provider default. */

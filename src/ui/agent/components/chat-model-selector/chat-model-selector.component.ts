@@ -21,6 +21,8 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfEmptyStateComponent,
+  DcfIconComponent,
+  DcfImageComponent,
   DcfInputFieldComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -29,7 +31,9 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatModel, AgentChatModelEffort } from '../../types';
+import type { AgentChatModel, AgentChatModelEffort, AgentChatModelFavorite } from '../../types';
+import { resolveProviderMark } from '../../utils/providerMark';
+import type { ProviderMark } from '../../utils/providerMark';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatModelSelectorTheme } from './theme';
@@ -44,6 +48,8 @@ import type { IChatModelSelectorTheme } from './theme';
     CommonModule,
     DcfButtonComponent,
     DcfEmptyStateComponent,
+    DcfIconComponent,
+    DcfImageComponent,
     DcfInputFieldComponent,
     DcfTranslatePipe,
     DcfChatIconComponent,
@@ -67,6 +73,18 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   readonly disabled = input(false);
   /** Icon-only triggers: one for the model and, when the model has reasoning efforts, one for the effort. */
   readonly compact = input(false);
+  /** `panel` renders the single dropdown panel (search, provider tray, models, Effort, Fast mode, Auto-compact) with a labelled trigger. */
+  readonly variant = input<'default' | 'panel'>('default');
+  /** Whether Fast mode is on for the selected model. */
+  readonly fastMode = input(false);
+  /** Per-session auto-compact setting shown by the Auto-compact segment. */
+  readonly autoCompact = input<'auto' | '200k' | '1m'>('auto');
+  /** Favourite models listed first in the active provider's list. */
+  readonly favorites = input<readonly AgentChatModelFavorite[]>([]);
+  /** Optional provider icon URL overrides keyed by provider label. */
+  readonly providerIcons = input<Readonly<Record<string, string>>>({});
+  /** Translation key of the search placeholder in the single panel. */
+  readonly searchPlaceholder = input<string>('harness.workspace.composer.search');
   /** Optional accessible name override for the trigger. */
   readonly ariaLabel = input('');
   /** Caller-provided classes appended to the root theme slot. */
@@ -86,6 +104,14 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   readonly effortChange = output<string | undefined>();
   /** Emits every open/closed transition. */
   readonly openChange = output<boolean>();
+  /** Emits the new Fast mode state. */
+  readonly fastModeChange = output<boolean>();
+  /** Emits the chosen Auto-compact setting. */
+  readonly autoCompactChange = output<'auto' | '200k' | '1m'>();
+  /** Emits a model favourite toggle. */
+  readonly favoriteToggleEvent = output<AgentChatModelFavorite>();
+  /** Emits when the Manage providers button is activated. */
+  readonly manageProvidersEvent = output<void>();
 
   readonly theme = input<Partial<IChatModelSelectorTheme>>();
   protected readonly resolvedTheme = computed<IChatModelSelectorTheme>(() =>
@@ -131,6 +157,79 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   });
   readonly hasModelMatches = computed(() => this.providerGroups().some((group) => group.models.length));
   readonly efforts = computed<AgentChatModelEffort[]>(() => this.selected()?.reasoning?.efforts ?? []);
+  /** Providers in catalogue order with the metadata needed for their mark. */
+  readonly providers = computed<{ name: string; providerId?: string; baseUrl?: string }[]>(() => {
+    const out: { name: string; providerId?: string; baseUrl?: string }[] = [];
+    const seen = new Set<string>();
+    for (const item of this.models()) {
+      const name = item.provider ?? 'component.agent.model_selector.other';
+      if (seen.has(name)) continue;
+      seen.add(name);
+      out.push({
+        name,
+        ...(item.providerId ? { providerId: item.providerId } : {}),
+        ...(item.baseUrl ? { baseUrl: item.baseUrl } : {}),
+      });
+    }
+    return out;
+  });
+  /** Currently active provider of the single panel. */
+  readonly activeProvider = signal<string | null>(null);
+  /** Whether the Effort choices are expanded inside the single panel. */
+  readonly effortOpen = signal(false);
+  /** Models of the active provider, favourites first in starring order then catalogue order. */
+  readonly activeModels = computed<AgentChatModel[]>(() => {
+    const name = this.activeProvider();
+    const all = name
+      ? this.models().filter((item) => (item.provider ?? 'component.agent.model_selector.other') === name)
+      : this.models();
+    const favorites = this.favorites();
+    const ordered: AgentChatModel[] = [];
+    const used = new Set<string>();
+    for (const fav of favorites) {
+      const match = all.find(
+        (item) =>
+          item.id === fav.model &&
+          (fav.provider === (item.providerId ?? '') || fav.provider === (item.provider ?? ''))
+      );
+      if (match && !used.has(match.id)) {
+        ordered.push(match);
+        used.add(match.id);
+      }
+    }
+    for (const item of all) {
+      if (!used.has(item.id)) ordered.push(item);
+    }
+    return ordered;
+  });
+  /** Model whose fast capability drives the Fast mode row: selected, else default, else first. */
+  readonly effectiveFastModel = computed<AgentChatModel | null>(
+    () => this.selected() ?? this.models().find((item) => item.isDefault === true) ?? this.models()[0] ?? null
+  );
+  /** Whether the Fast mode row shows. */
+  readonly showFast = computed(() => this.effectiveFastModel()?.supportsFast === true);
+  /** Effort label shown in the trigger and the Effort row, when the model has efforts. */
+  readonly panelEffortLabel = computed<string | null>(() => this.currentEffort()?.name ?? null);
+  /** Accessible name of the labelled trigger: model and effort. */
+  readonly triggerLabel = computed(() =>
+    [this.selected()?.name ?? '', this.panelEffortLabel() ?? ''].filter((part) => part.length > 0).join(' ')
+  );
+  /** Mark of the selected model's provider, or `null` without a selection. */
+  protected readonly selectedMark = computed<ProviderMark | null>(() => {
+    const item = this.selected();
+    if (!item) return null;
+    return this.markForProvider({
+      name: item.provider ?? '',
+      ...(item.providerId ? { providerId: item.providerId } : {}),
+      ...(item.baseUrl ? { baseUrl: item.baseUrl } : {}),
+    });
+  });
+  /** Auto-compact segment choices in display order. */
+  protected readonly autoCompactChoices = [
+    { value: 'auto', key: 'harness.workspace.composer.autoCompactAuto' },
+    { value: '200k', key: 'harness.workspace.composer.autoCompact200k' },
+    { value: '1m', key: 'harness.workspace.composer.autoCompact1m' },
+  ] as const;
 
   constructor() {
     effect(() => {
@@ -159,8 +258,16 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     if (this.disabled() || this.isOpen()) return;
     this.pane.set('root');
     this.search.set('');
+    this.effortOpen.set(false);
+    if (this.variant() === 'panel') {
+      this.activeProvider.set(this.selected()?.provider ?? this.providers()[0]?.name ?? null);
+    }
     this.isOpen.set(true);
     this.openChange.emit(true);
+    if (this.variant() === 'panel') {
+      setTimeout(() => this.searchInput()?.focus(), 0);
+      return;
+    }
     if (pane === 'root') setTimeout(() => this.focusFirstRow(), 0);
     else this.showPane(pane);
   }
@@ -171,6 +278,7 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     this.isOpen.set(false);
     this.pane.set('root');
     this.search.set('');
+    this.effortOpen.set(false);
     this.openChange.emit(false);
     if (returnFocus) queueMicrotask(() => this.triggerElement()?.focus());
   }
@@ -199,11 +307,87 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
     this.closePanel(true);
   }
 
-  /** Emits the selected effort and closes the menu. */
+  /** Emits the selected effort and closes the menu (or collapses the effort list in the panel). */
   selectEffort(effortId: string | undefined): void {
     if (this.disabled()) return;
     this.effortChange.emit(effortId);
+    if (this.variant() === 'panel') {
+      this.effortOpen.set(false);
+      return;
+    }
     this.closePanel(true);
+  }
+
+  /** Resolves the provider mark from the provider id and base URL host. */
+  providerMark(providerId: string | undefined, baseUrl?: string): ProviderMark {
+    return resolveProviderMark(providerId, baseUrl);
+  }
+
+  /** Resolves the mark of a provider tray entry, honouring an explicit icon URL override. */
+  protected markForProvider(provider: { name: string; providerId?: string; baseUrl?: string }): ProviderMark {
+    const override = this.providerIcons()[provider.name];
+    if (override) return { kind: 'image', label: provider.name, src: override };
+    return this.providerMark(provider.providerId, provider.baseUrl);
+  }
+
+  /** Whether the model is a favourite of its provider. */
+  isFavourite(item: AgentChatModel): boolean {
+    return this.favorites().some(
+      (entry) =>
+        entry.model === item.id &&
+        (entry.provider === (item.providerId ?? '') || entry.provider === (item.provider ?? ''))
+    );
+  }
+
+  /** Activates a provider in the tray. */
+  protected handleTrayPick(name: string): void {
+    this.activeProvider.set(name);
+    this.search.set('');
+    this.effortOpen.set(false);
+  }
+
+  /** Closes the panel and asks the host to open the providers settings page. */
+  protected handleManage(): void {
+    this.closePanel();
+    this.manageProvidersEvent.emit();
+  }
+
+  /** Toggles Fast mode without selecting the row. */
+  protected handleFastToggle(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.disabled()) return;
+    this.fastModeChange.emit(!this.fastMode());
+  }
+
+  /** Emits a new Auto-compact value when it differs from the current one. */
+  protected handleAutoCompact(value: 'auto' | '200k' | '1m'): void {
+    if (this.autoCompact() === value) return;
+    this.autoCompactChange.emit(value);
+  }
+
+  /** Toggles a model favourite without selecting the model. */
+  protected handleFavouriteToggle(event: Event, item: AgentChatModel): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.favoriteToggleEvent.emit({
+      provider: item.providerId ?? item.provider ?? '',
+      model: item.id,
+    });
+  }
+
+  /** Selects a panel row on Enter or Space. */
+  protected handleRowKeydown(event: KeyboardEvent, item: AgentChatModel): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.selectModel(item);
+    }
+  }
+
+  /** Expands or collapses the Effort choices in the single panel. */
+  protected toggleEffortList(): void {
+    if (this.efforts().length === 0) return;
+    this.effortOpen.update((open) => !open);
   }
 
   /** Updates the search text from the library input event. */
@@ -256,7 +440,9 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   private moveFocus(delta: number, current: HTMLElement): void {
     const panel = this.elementRef.nativeElement.querySelector<HTMLElement>('[role="menu"]');
     if (!panel) return;
-    const items = Array.from(panel.querySelectorAll<HTMLElement>('input[type="search"], button[role="menuitem"]'));
+    const items = Array.from(
+      panel.querySelectorAll<HTMLElement>('input[type="search"], [role="menuitem"], [role="menuitemradio"], button')
+    );
     if (!items.length) return;
     const index = items.indexOf(current);
     const next = index < 0 ? 0 : (index + delta + items.length) % items.length;

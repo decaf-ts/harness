@@ -3,6 +3,7 @@ export interface ChatMessageModelSelection {
   provider?: string;
   model?: string;
   reasoningEffort?: string;
+  fastMode?: boolean;
 }
 
 /** Request body accepted by `POST /sessions/:id/messages`. */
@@ -17,5 +18,6 @@ export function chatMessageBody(content: string, selection?: ChatMessageModelSel
     ...(selection?.provider ? { provider: selection.provider } : {}),
     ...(selection?.model ? { model: selection.model } : {}),
     ...(selection?.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+    ...(selection?.fastMode ? { fastMode: true } : {}),
   };
 }
