@@ -11,10 +11,11 @@ import type { ReferenceTokenKind } from './reference-tokens';
 
 /**
  * @description Class map describing the visual contract of the chat reference text.
- * @summary Every slot is a plain Tailwind class string with a stable `dcf-` hook. Palette-dependent
- * surfaces carry their `dark:` counterparts in the same string, so light and dark never drift
- * apart. Chips keep the raw spelling in `title`/`aria-label` while the label slot truncates the
- * visible path.
+ * @summary Every slot is a plain Tailwind class string; only the root carries the stable
+ * `dcf-chat-reference-text` hook, while structure is exposed through `data-slot` attributes.
+ * Palette-dependent surfaces carry their `dark:` counterparts in the same string, so light and
+ * dark never drift apart. Chips keep the raw spelling in `title`/`aria-label` while the label
+ * slot truncates the visible path.
  * @property {string} root - Root text wrapper classes (preserved whitespace and word wrapping).
  * @property {string} run - Plain text run classes.
  * @property {string} chip - Chip surface classes (inline layout, palette surface, border and

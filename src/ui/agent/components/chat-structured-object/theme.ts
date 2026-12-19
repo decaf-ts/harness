@@ -9,10 +9,12 @@
 
 /**
  * @description Class map describing the visual contract of the chat structured object.
- * @summary Every slot is a plain Tailwind class string with a stable `dcf-` hook. Palette-dependent
- * surfaces carry their `dark:` counterparts in the same string, so light and dark never drift
- * apart. The `state` map mirrors the two viewer states (`ghost`, `committed`) plus the nested-row
- * and ghost-row tints, each kept as its own class string so the template needs no extra state key.
+ * @summary Every slot is a plain Tailwind class string; only the root carries the stable
+ * `dcf-chat-structured-object` hook, while structure is exposed through `data-slot` attributes.
+ * Palette-dependent surfaces carry their `dark:` counterparts in the same string, so light and
+ * dark never drift apart. The `state` map mirrors the two viewer states (`ghost`, `committed`)
+ * plus the nested-row and ghost-row tints, each kept as its own class string so the template
+ * needs no extra state key.
  * @property {string} root - Root surface classes (border, radius, background and text colour).
  * @property {string} header - Header row classes (title and state badge layout, bottom border).
  * @property {string} title - Header title classes.
