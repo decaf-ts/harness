@@ -54,6 +54,11 @@ export class HarnessProviderSettings extends Model {
   @prop()
   enabled!: boolean;
 
+  /** Model ids whose catalogue entry advertises a fast service tier. */
+  @prop()
+  @list(() => String)
+  fastModels?: string[];
+
   /** Display/order hint. */
   @prop()
   order?: number;

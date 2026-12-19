@@ -467,11 +467,18 @@ export class ProvidersService extends Service {
     const credentialBindingId =
       provisioned?.credentialBindingId ??
       (await this.bindProviderCredential(credentialRef, id));
+    const fastModels = await this.detectFastModels(
+      id,
+      baseUrl,
+      credentialRef,
+      credentialBindingId
+    );
     const row = new HarnessProviderSettings({
       id,
       label,
       baseUrl,
       models,
+      fastModels,
       defaultModel,
       enabled,
       order,
@@ -595,11 +602,18 @@ export class ProvidersService extends Service {
     const persistedBindingId = refChanged
       ? credentialBindingId ?? ""
       : credentialBindingId;
+    const fastModels = await this.detectFastModels(
+      current.id,
+      baseUrl,
+      persistedRef,
+      persistedBindingId
+    );
     const next = new HarnessProviderSettings({
       id: current.id,
       label,
       baseUrl,
       models,
+      fastModels,
       defaultModel,
       enabled,
       order,
@@ -838,6 +852,39 @@ export class ProvidersService extends Service {
       resolveCredential: (reference) =>
         this.resolveCredential(reference, row.id, row.credentialBindingId),
     });
+    if (result.ok && Array.isArray(result.fastModels)) {
+      const detected = [...result.fastModels];
+      const current = Array.isArray(row.fastModels) ? row.fastModels : [];
+      if (
+        detected.length !== current.length ||
+        detected.some((model, index) => model !== current[index])
+      ) {
+        const next = new HarnessProviderSettings({
+          id: row.id,
+          label: row.label,
+          baseUrl: row.baseUrl,
+          models: [...row.models],
+          fastModels: detected,
+          defaultModel: row.defaultModel,
+          enabled: row.enabled,
+          order: row.order,
+          credentialRef: row.credentialRef,
+          credentialBindingId: row.credentialBindingId,
+          createdAt: row.createdAt,
+          updatedAt: Date.now(),
+        });
+        const updated = await this.repo().update(next, ...args);
+        this.unregister(updated.id);
+        if (updated.enabled) this.register(updated);
+        await this.emit(PROVIDER_UPDATED_EVENT, {
+          providerId: updated.id,
+          enabled: updated.enabled,
+        });
+        await this.emit(PROVIDER_CATALOG_CHANGED_EVENT, {
+          providerId: updated.id,
+        });
+      }
+    }
     log.info(`Tested custom LLM provider "${row.id}"`, {
       ok: result.ok,
       status: result.status,
@@ -853,6 +900,32 @@ export class ProvidersService extends Service {
     return result;
   }
 
+  /**
+   * Lists the provider's `/models` catalogue through the egress-checked connection-test path
+   * and returns the ids that advertise a fast tier; any failure or tierless listing yields `[]`.
+   */
+  private async detectFastModels(
+    providerId: string,
+    baseUrl: string,
+    credentialRef?: string,
+    expectedBindingId?: string
+  ): Promise<string[]> {
+    try {
+      const result = await testProviderConnection({
+        providerId,
+        baseUrl,
+        credentialRef,
+        resolveCredential: (reference) =>
+          this.resolveCredential(reference, providerId, expectedBindingId),
+      });
+      return result.ok && Array.isArray(result.fastModels)
+        ? [...result.fastModels]
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
   private register(row: HarnessProviderSettings): void {
     const llm = this.deps.llm;
     if (!llm) return;
@@ -862,6 +935,7 @@ export class ProvidersService extends Service {
       id: row.id,
       label: row.label,
       models: [...row.models],
+      ...(Array.isArray(row.fastModels) ? { fastModels: [...row.fastModels] } : {}),
       defaultModel: row.defaultModel,
       baseUrl: row.baseUrl,
       ...(typeof row.order === "number" ? { order: row.order } : {}),
@@ -1019,6 +1093,7 @@ export class ProvidersService extends Service {
       label: row.label,
       baseUrl: row.baseUrl,
       models: [...row.models],
+      fastModels: [...(row.fastModels ?? [])],
       defaultModel: row.defaultModel,
       enabled: row.enabled === true,
       ...(typeof row.order === "number" ? { order: row.order } : {}),

@@ -137,6 +137,49 @@ function countModels(payload: unknown): number | undefined {
 }
 
 /**
+ * @description Extract the fast-tier model ids from a `/models` catalogue listing
+ * @summary A model id is listed when its entry has a `service_tiers` item with id `priority` or
+ * a name equal to `fast` (case-insensitive), or an `additional_speed_tiers` array containing
+ * `fast`. Vendor names are never consulted.
+ * @param {unknown} payload - the parsed `/models` response body.
+ * @return {string[]} matching model ids in listing order.
+ * @function detectFastModels
+ */
+export function detectFastModels(payload: unknown): string[] {
+  const list = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === "object"
+      ? (payload as { data?: unknown }).data
+      : undefined;
+  if (!Array.isArray(list)) return [];
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const id = typeof record.id === "string" ? record.id : "";
+    if (!id || seen.has(id)) continue;
+    const tiers = Array.isArray(record.service_tiers) ? record.service_tiers : [];
+    const tierFast = tiers.some((tier) => {
+      if (!tier || typeof tier !== "object") return false;
+      const item = tier as Record<string, unknown>;
+      const tierId = typeof item.id === "string" ? item.id.toLowerCase() : "";
+      const tierName = typeof item.name === "string" ? item.name.trim().toLowerCase() : "";
+      return tierId === "priority" || tierName === "fast";
+    });
+    const speeds = Array.isArray(record.additional_speed_tiers) ? record.additional_speed_tiers : [];
+    const speedFast = speeds.some(
+      (value) => typeof value === "string" && value.trim().toLowerCase() === "fast"
+    );
+    if (tierFast || speedFast) {
+      seen.add(id);
+      found.push(id);
+    }
+  }
+  return found;
+}
+
+/**
  * @description Test a configured provider through the central egress policy
  * @summary Calls only the stored provider base URL (plus the derived `/models`
  * path), requires https, applies a bounded timeout, blocks private, loopback,
@@ -215,9 +258,12 @@ export async function testProviderConnection(
     const latencyMs = Date.now() - started;
     const status = response.status;
     let models: number | undefined;
+    let fastModels: string[] | undefined;
     if (status >= 200 && status < 300) {
       try {
-        models = countModels(await response.json());
+        const payload = await response.json();
+        models = countModels(payload);
+        fastModels = detectFastModels(payload);
       } catch {
         models = undefined;
       }
@@ -236,6 +282,7 @@ export async function testProviderConnection(
         status,
         latencyMs,
         ...(models !== undefined ? { models } : {}),
+        ...(fastModels !== undefined ? { fastModels } : {}),
       };
     }
     return {

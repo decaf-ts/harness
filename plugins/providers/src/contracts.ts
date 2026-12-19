@@ -66,6 +66,8 @@ export interface ProviderSettingsView {
   label: string;
   baseUrl: string;
   models: string[];
+  /** Model ids whose catalogue entry advertises a fast service tier. */
+  fastModels?: string[];
   defaultModel: string;
   enabled: boolean;
   order?: number;
@@ -265,6 +267,8 @@ export interface ProviderConnectionTestResult {
   status?: number;
   latencyMs: number;
   models?: number;
+  /** Model ids from the `/models` listing that advertise a fast service tier. */
+  fastModels?: string[];
   reason?: string;
   timedOut?: boolean;
 }
@@ -277,6 +281,8 @@ export interface ProviderConnectionTestResult {
 export interface ProviderDescriptorLike {
   id: string;
   models: string[];
+  /** Model ids that advertise a faster service tier. */
+  fastModels?: string[];
   label?: string;
   defaultModel?: string;
   baseUrl?: string;
