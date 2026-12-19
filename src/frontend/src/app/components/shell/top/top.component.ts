@@ -2,9 +2,15 @@
  * @module components/root-shell/top
  * @description Top region of the root shell.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import type { IShellTopTheme } from './theme';
-import { shellTopTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+} from "@angular/core";
+import type { IShellTopTheme } from "./theme";
+import { shellTopTheme } from "./theme";
 
 /**
  * @description Top region of the root shell.
@@ -15,15 +21,15 @@ import { shellTopTheme } from './theme';
  * @class ShellTopComponent
  */
 @Component({
-  selector: 'app-shell-top',
+  selector: "app-shell-top",
   standalone: true,
-  templateUrl: './top.component.html',
-  styleUrl: './top.component.scss',
+  templateUrl: "./top.component.html",
+  styleUrl: "./top.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellTopComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellTopTheme = shellTopTheme;
+  readonly theme: IShellTopTheme = shellTopTheme;
 
   /** Whether the region is shown. */
   readonly visibility = model(true);
@@ -31,5 +37,7 @@ export class ShellTopComponent {
   readonly layoutHidden = input(false);
 
   /** Whether the region is rendered visible. */
-  protected readonly shown = computed(() => this.visibility() && !this.layoutHidden());
+  protected readonly shown = computed(
+    () => this.visibility() && !this.layoutHidden()
+  );
 }

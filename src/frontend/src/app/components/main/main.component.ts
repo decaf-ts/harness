@@ -60,7 +60,7 @@ export class MainComponent {
   private readonly api = inject(HarnessApiClient);
 
   /** Tailwind class slots of the component. */
-  protected readonly theme: IMainTheme = mainTheme;
+  readonly theme: IMainTheme = mainTheme;
 
   /** Render globals of the model renderer: an editable form. */
   protected readonly renderGlobals: Record<string, unknown> = {

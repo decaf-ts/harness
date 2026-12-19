@@ -9,42 +9,55 @@
  * @class ShellMenuFooterComponent
  * @memberOf module:app/components/shell-menu-footer
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
-import { TranslatePipe } from '@ngx-translate/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { NavigationEnd, Router } from "@angular/router";
+import { filter, map } from "rxjs";
+import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
   DcfLangToggleButtonComponent,
   DcfTooltipDirective,
   NgxMenuService,
-} from '@decaf-ts/for-angular';
-import { ThemeModeService } from '../../services/theme-mode.service';
-import type { ThemeMode } from '../../services/theme-mode.service';
-import type { IShellMenuFooterTheme } from './theme';
-import { SHELL_MENU_FOOTER_THEME_OPTIONS, shellMenuFooterTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import { ThemeModeService } from "../../services/theme-mode.service";
+import type { ThemeMode } from "../../services/theme-mode.service";
+import type { IShellMenuFooterTheme } from "./theme";
+import { SHELL_MENU_FOOTER_THEME_OPTIONS, shellMenuFooterTheme } from "./theme";
 
 /**
  * @description App-level tools rendered in the left menu footer slot.
  * @class ShellMenuFooterComponent
  */
 @Component({
-  selector: 'app-shell-menu-footer',
+  selector: "app-shell-menu-footer",
   standalone: true,
-  imports: [DcfButtonComponent, DcfIconComponent, DcfLangToggleButtonComponent, DcfTooltipDirective, TranslatePipe],
-  templateUrl: './shell-menu-footer.component.html',
-  styleUrl: './shell-menu-footer.component.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfIconComponent,
+    DcfLangToggleButtonComponent,
+    DcfTooltipDirective,
+    TranslatePipe,
+  ],
+  templateUrl: "./shell-menu-footer.component.html",
+  styleUrl: "./shell-menu-footer.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellMenuFooterComponent {
   /** Theme slots of the menu footer tools. */
-  protected readonly theme: IShellMenuFooterTheme = shellMenuFooterTheme;
+  readonly theme: IShellMenuFooterTheme = shellMenuFooterTheme;
   /** Theme options in display order. */
-  protected readonly themeOptions = SHELL_MENU_FOOTER_THEME_OPTIONS;
+  readonly themeOptions = SHELL_MENU_FOOTER_THEME_OPTIONS;
   /** Three-way theme preference service. */
-  protected readonly themeMode = inject(ThemeModeService);
+  readonly themeMode = inject(ThemeModeService);
   /** Shared menu state; `collapsed()` drives the icon-only rail presentation. */
   private readonly menuService = inject(NgxMenuService);
   private readonly router = inject(Router);
@@ -72,16 +85,22 @@ export class ShellMenuFooterComponent {
   /** Route section: Settings keeps only logout, Workspace theme, settings and logout, others every control. */
   private readonly section = computed(() => {
     const path = this.path();
-    if (path.startsWith('/settings')) return 'settings';
-    if (path.startsWith('/workspace')) return 'workspace';
-    return 'default';
+    if (path.startsWith("/settings")) return "settings";
+    if (path.startsWith("/workspace")) return "workspace";
+    return "default";
   });
   /** Theme control after the route rule. */
-  protected readonly themeShown = computed(() => this.showTheme() && this.section() !== 'settings');
+  readonly themeShown = computed(
+    () => this.showTheme() && this.section() !== "settings"
+  );
   /** Language control after the route rule. */
-  protected readonly languageShown = computed(() => this.showLanguage() && this.section() === 'default');
+  protected readonly languageShown = computed(
+    () => this.showLanguage() && this.section() === "default"
+  );
   /** Settings button after the route rule (hidden only in Settings itself). */
-  protected readonly settingsShown = computed(() => this.showSettings() && this.section() !== 'settings');
+  protected readonly settingsShown = computed(
+    () => this.showSettings() && this.section() !== "settings"
+  );
 
   /** Emitted when the logout button is clicked. */
   readonly logoutEvent = output<void>();
@@ -94,7 +113,9 @@ export class ShellMenuFooterComponent {
   protected themeOptionClass(mode: ThemeMode): string {
     const active = this.themeMode.mode() === mode;
     if (this.collapsed()) {
-      return active ? this.theme.themeOptionActiveCollapsed : this.theme.themeOptionCollapsed;
+      return active
+        ? this.theme.themeOptionActiveCollapsed
+        : this.theme.themeOptionCollapsed;
     }
     return active ? this.theme.themeOptionActive : this.theme.themeOption;
   }
@@ -123,7 +144,7 @@ export class ShellMenuFooterComponent {
    * @returns {void}
    */
   protected handleSettings(): void {
-    void this.router.navigateByUrl('/settings');
+    void this.router.navigateByUrl("/settings");
   }
 
   /**

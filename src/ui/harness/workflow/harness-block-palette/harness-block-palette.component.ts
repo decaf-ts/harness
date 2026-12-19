@@ -15,7 +15,7 @@ import {
   model,
   output,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -23,11 +23,11 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { BLOCK_PALETTE, type BlockKind } from '../../api/types';
-import type { IHarnessBlockPaletteTheme } from './theme';
-import { harnessBlockPaletteTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { BLOCK_PALETTE, type BlockKind } from "../../api/types";
+import type { IHarnessBlockPaletteTheme } from "./theme";
+import { harnessBlockPaletteTheme } from "./theme";
 
 /**
  * @description Block palette (`ngx-decaf-harness-block-palette`).
@@ -44,26 +44,26 @@ import { harnessBlockPaletteTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-block-palette',
+  selector: "ngx-decaf-harness-block-palette",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent, DcfTranslatePipe],
-  templateUrl: './harness-block-palette.component.html',
-  styleUrl: './harness-block-palette.component.scss',
+  templateUrl: "./harness-block-palette.component.html",
+  styleUrl: "./harness-block-palette.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessBlockPalette
 export class HarnessBlockPalette implements IDecafComponent {
   /** Theme slots of the block palette. */
-  protected readonly theme: IHarnessBlockPaletteTheme = harnessBlockPaletteTheme;
+  readonly theme: IHarnessBlockPaletteTheme = harnessBlockPaletteTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-block-palette-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -75,13 +75,21 @@ export class HarnessBlockPalette implements IDecafComponent {
   readonly add = output<BlockKind>();
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 }

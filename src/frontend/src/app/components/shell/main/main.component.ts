@@ -2,9 +2,15 @@
  * @module components/root-shell/main
  * @description Main region of the root shell.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import type { IShellMainTheme } from './theme';
-import { shellMainTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+} from "@angular/core";
+import type { IShellMainTheme } from "./theme";
+import { shellMainTheme } from "./theme";
 
 /**
  * @description Main region of the root shell.
@@ -15,15 +21,15 @@ import { shellMainTheme } from './theme';
  * @class ShellMainComponent
  */
 @Component({
-  selector: 'app-shell-main',
+  selector: "app-shell-main",
   standalone: true,
-  templateUrl: './main.component.html',
-  styleUrl: './main.component.scss',
+  templateUrl: "./main.component.html",
+  styleUrl: "./main.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellMainComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellMainTheme = shellMainTheme;
+  readonly theme: IShellMainTheme = shellMainTheme;
 
   /** Whether the region is shown. */
   readonly visibility = model(true);
@@ -33,5 +39,7 @@ export class ShellMainComponent {
   readonly layoutHidden = input(false);
 
   /** Whether the region is rendered visible. */
-  protected readonly shown = computed(() => this.visibility() && !this.layoutHidden());
+  protected readonly shown = computed(
+    () => this.visibility() && !this.layoutHidden()
+  );
 }

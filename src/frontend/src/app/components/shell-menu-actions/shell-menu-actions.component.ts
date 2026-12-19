@@ -8,33 +8,40 @@
  * @class ShellMenuActionsComponent
  * @memberOf module:app/components/shell-menu-actions
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+} from "@angular/core";
+import { Router } from "@angular/router";
+import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfDropdownComponent,
   DcfDropdownItemComponent,
   DcfIconComponent,
   DcfTooltipDirective,
-} from '@decaf-ts/for-angular';
-import type { IMenuAction } from './menu-actions.registry';
-import { menuActions } from './menu-actions.registry';
-import type { IShellMenuActionsTheme } from './theme';
-import { shellMenuActionsTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IMenuAction } from "./menu-actions.registry";
+import { menuActions } from "./menu-actions.registry";
+import type { IShellMenuActionsTheme } from "./theme";
+import { shellMenuActionsTheme } from "./theme";
 
 /** Number of actions rendered inline before the overflow menu groups the rest. */
 export const MAX_INLINE_ACTIONS = 3;
 
 /** Stable id of the overflow dropdown panel, referenced by the trigger `aria-controls`. */
-const OVERFLOW_MENU_ID = 'shell-menu-actions-overflow-menu';
+const OVERFLOW_MENU_ID = "shell-menu-actions-overflow-menu";
 
 /**
  * @description Sidebar header actions area driven by {@link menuActions}.
  * @class ShellMenuActionsComponent
  */
 @Component({
-  selector: 'app-shell-menu-actions',
+  selector: "app-shell-menu-actions",
   standalone: true,
   imports: [
     DcfButtonComponent,
@@ -44,12 +51,12 @@ const OVERFLOW_MENU_ID = 'shell-menu-actions-overflow-menu';
     DcfTooltipDirective,
     TranslatePipe,
   ],
-  templateUrl: './shell-menu-actions.component.html',
+  templateUrl: "./shell-menu-actions.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellMenuActionsComponent {
   /** Theme slots of the actions area. */
-  protected readonly theme: IShellMenuActionsTheme = shellMenuActionsTheme;
+  readonly theme: IShellMenuActionsTheme = shellMenuActionsTheme;
   /** Id of the overflow dropdown panel. */
   protected readonly overflowMenuId = OVERFLOW_MENU_ID;
   private readonly router = inject(Router);
@@ -60,9 +67,13 @@ export class ShellMenuActionsComponent {
   /** Registered actions, sorted by `order`. */
   protected readonly actions = computed(() => menuActions());
   /** Actions rendered inline in the row. */
-  protected readonly inlineActions = computed(() => this.actions().slice(0, MAX_INLINE_ACTIONS));
+  protected readonly inlineActions = computed(() =>
+    this.actions().slice(0, MAX_INLINE_ACTIONS)
+  );
   /** Actions grouped in the overflow menu. */
-  protected readonly overflowActions = computed(() => this.actions().slice(MAX_INLINE_ACTIONS));
+  protected readonly overflowActions = computed(() =>
+    this.actions().slice(MAX_INLINE_ACTIONS)
+  );
   /** Whether the overflow menu is open. */
   protected readonly overflowOpen = signal(false);
 

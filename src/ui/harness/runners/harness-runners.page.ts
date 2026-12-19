@@ -1,5 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
 import type {
   HarnessAgentRunner,
   HarnessContributionCatalogLike,
@@ -14,10 +24,10 @@ import type {
   HarnessRunnerPluginStatus,
   HarnessRunnerRegistrationStatus,
   HarnessRunnerView,
-} from '../ai/types';
-import { collectAgentRunners } from '../ai/types';
-import type { IHarnessRunnersTheme } from './theme';
-import { harnessRunnersTheme } from './theme';
+} from "../ai/types";
+import { collectAgentRunners } from "../ai/types";
+import type { IHarnessRunnersTheme } from "./theme";
+import { harnessRunnersTheme } from "./theme";
 
 let nextRunnersId = 0;
 
@@ -36,7 +46,7 @@ interface HarnessRunnerCard {
   interactive: boolean;
 }
 
-type HarnessRunnerReadinessState = 'pass' | 'warn' | 'fail' | 'pending';
+type HarnessRunnerReadinessState = "pass" | "warn" | "fail" | "pending";
 
 interface HarnessRunnerSpecRow {
   key: string;
@@ -124,16 +134,16 @@ function fromContribution(runner: HarnessAgentRunner): HarnessRunnerCard {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-runners-page',
+  selector: "ngx-decaf-harness-runners-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent, DcfTranslatePipe],
-  templateUrl: './harness-runners.page.html',
-  styleUrl: './harness-runners.page.scss',
+  templateUrl: "./harness-runners.page.html",
+  styleUrl: "./harness-runners.page.scss",
 })
 export class HarnessRunnersPage {
   /** Theme slots of the runners page. */
-  protected readonly theme: IHarnessRunnersTheme = harnessRunnersTheme;
+  readonly theme: IHarnessRunnersTheme = harnessRunnersTheme;
   private readonly uid = `harness-runners-${nextRunnersId++}`;
   readonly headingId = `${this.uid}-title`;
   readonly testHeadingId = `${this.uid}-test-title`;
@@ -143,12 +153,12 @@ export class HarnessRunnersPage {
    * entry is a translation key resolved by the template.
    */
   protected readonly routingSteps = [
-    'harness.ai.runners.routing.board',
-    'harness.ai.runners.routing.agent',
-    'harness.ai.runners.routing.runner',
-    'harness.ai.runners.routing.model',
-    'harness.ai.runners.routing.tools',
-    'harness.ai.runners.routing.stream',
+    "harness.ai.runners.routing.board",
+    "harness.ai.runners.routing.agent",
+    "harness.ai.runners.routing.runner",
+    "harness.ai.runners.routing.model",
+    "harness.ai.runners.routing.tools",
+    "harness.ai.runners.routing.stream",
   ] as const;
 
   /** Contribution catalog whose agent-runner entries are rendered. */
@@ -172,12 +182,18 @@ export class HarnessRunnersPage {
   readonly assignRunner = output<HarnessRunnerAssignmentIntent>();
 
   /** Normalized, deduplicated runners sorted for display. */
-  readonly visibleRunners = computed<HarnessAgentRunner[]>(() => collectAgentRunners(this.catalog(), this.runners()));
+  readonly visibleRunners = computed<HarnessAgentRunner[]>(() =>
+    collectAgentRunners(this.catalog(), this.runners())
+  );
 
   /** Rendered runner cards, preferring the authoritative snapshot. */
   readonly cards = computed<HarnessRunnerCard[]>(() => {
     const snapshot = this.snapshot();
-    if (snapshot && Array.isArray(snapshot.runners) && snapshot.runners.length > 0) {
+    if (
+      snapshot &&
+      Array.isArray(snapshot.runners) &&
+      snapshot.runners.length > 0
+    ) {
       return snapshot.runners.map(fromRunnerView);
     }
     return this.visibleRunners().map(fromContribution);
@@ -195,7 +211,12 @@ export class HarnessRunnersPage {
   readonly readiness = computed<HarnessRunnerReadinessRow[]>(() => {
     const rows: HarnessRunnerReadinessRow[] = [];
     for (const card of this.cards()) {
-      if (!card.interactive || !card.health || !card.auth || !card.registration) {
+      if (
+        !card.interactive ||
+        !card.health ||
+        !card.auth ||
+        !card.registration
+      ) {
         continue;
       }
       const checks: HarnessRunnerReadinessCheck[] = [
@@ -224,28 +245,30 @@ export class HarnessRunnersPage {
    * @return {HarnessRunnerSpecRow[]} the label/value translation-key pairs.
    */
   specRows(card: HarnessRunnerCard): HarnessRunnerSpecRow[] {
-    const has = (capability: string): boolean => card.capabilities.includes(capability);
-    const yesNo = (value: boolean): string => `harness.ai.runners.spec.${value ? 'yes' : 'no'}`;
+    const has = (capability: string): boolean =>
+      card.capabilities.includes(capability);
+    const yesNo = (value: boolean): string =>
+      `harness.ai.runners.spec.${value ? "yes" : "no"}`;
     return [
       {
-        key: 'mode',
-        labelKey: 'harness.ai.runners.spec.mode',
-        valueKey: `harness.ai.runners.spec.${has('cli') ? 'modeCli' : 'modeNative'}`,
+        key: "mode",
+        labelKey: "harness.ai.runners.spec.mode",
+        valueKey: `harness.ai.runners.spec.${has("cli") ? "modeCli" : "modeNative"}`,
       },
       {
-        key: 'streaming',
-        labelKey: 'harness.ai.runners.spec.streaming',
-        valueKey: yesNo(has('streaming')),
+        key: "streaming",
+        labelKey: "harness.ai.runners.spec.streaming",
+        valueKey: yesNo(has("streaming")),
       },
       {
-        key: 'resume',
-        labelKey: 'harness.ai.runners.spec.resume',
-        valueKey: yesNo(has('resume')),
+        key: "resume",
+        labelKey: "harness.ai.runners.spec.resume",
+        valueKey: yesNo(has("resume")),
       },
       {
-        key: 'tools',
-        labelKey: 'harness.ai.runners.spec.tools',
-        valueKey: yesNo(has('tools')),
+        key: "tools",
+        labelKey: "harness.ai.runners.spec.tools",
+        valueKey: yesNo(has("tools")),
       },
     ];
   }
@@ -254,70 +277,74 @@ export class HarnessRunnersPage {
     const plugin = card.plugin;
     if (!plugin) {
       return {
-        key: 'plugin',
-        labelKey: 'harness.ai.runners.test.check.plugin',
-        valueKey: 'harness.ai.runners.test.value.pluginUnknown',
-        state: 'warn',
+        key: "plugin",
+        labelKey: "harness.ai.runners.test.check.plugin",
+        valueKey: "harness.ai.runners.test.value.pluginUnknown",
+        state: "warn",
       };
     }
     if (!plugin.installed) {
       return {
-        key: 'plugin',
-        labelKey: 'harness.ai.runners.test.check.plugin',
-        valueKey: 'harness.ai.runners.test.value.pluginMissing',
-        state: 'fail',
+        key: "plugin",
+        labelKey: "harness.ai.runners.test.check.plugin",
+        valueKey: "harness.ai.runners.test.value.pluginMissing",
+        state: "fail",
       };
     }
     if (!plugin.enabled) {
       return {
-        key: 'plugin',
-        labelKey: 'harness.ai.runners.test.check.plugin',
-        valueKey: 'harness.ai.runners.test.value.pluginDisabled',
-        state: 'fail',
+        key: "plugin",
+        labelKey: "harness.ai.runners.test.check.plugin",
+        valueKey: "harness.ai.runners.test.value.pluginDisabled",
+        state: "fail",
       };
     }
     return {
-      key: 'plugin',
-      labelKey: 'harness.ai.runners.test.check.plugin',
-      valueKey: 'harness.ai.runners.test.value.pluginEnabled',
-      state: 'pass',
+      key: "plugin",
+      labelKey: "harness.ai.runners.test.check.plugin",
+      valueKey: "harness.ai.runners.test.value.pluginEnabled",
+      state: "pass",
     };
   }
 
   private authCheck(card: HarnessRunnerCard): HarnessRunnerReadinessCheck {
-    const state = card.auth?.state ?? 'unknown';
+    const state = card.auth?.state ?? "unknown";
     const base = {
-      key: 'auth',
-      labelKey: 'harness.ai.runners.test.check.auth',
+      key: "auth",
+      labelKey: "harness.ai.runners.test.check.auth",
     } as const;
-    if (state === 'authenticated' || state === 'not-required') {
+    if (state === "authenticated" || state === "not-required") {
       return {
         ...base,
-        valueKey: 'harness.ai.runners.test.value.authReady',
-        state: 'pass',
+        valueKey: "harness.ai.runners.test.value.authReady",
+        state: "pass",
       };
     }
-    if (state === 'missing') {
+    if (state === "missing") {
       return {
         ...base,
-        valueKey: 'harness.ai.runners.test.value.authMissing',
-        state: 'fail',
+        valueKey: "harness.ai.runners.test.value.authMissing",
+        state: "fail",
       };
     }
     return {
       ...base,
-      valueKey: 'harness.ai.runners.test.value.authUnknown',
-      state: 'warn',
+      valueKey: "harness.ai.runners.test.value.authUnknown",
+      state: "warn",
     };
   }
 
-  private registrationCheck(card: HarnessRunnerCard): HarnessRunnerReadinessCheck {
+  private registrationCheck(
+    card: HarnessRunnerCard
+  ): HarnessRunnerReadinessCheck {
     const registered = card.registration?.registered ?? false;
     return {
-      key: 'registration',
-      labelKey: 'harness.ai.runners.test.check.registration',
-      valueKey: registered ? 'harness.ai.runners.test.value.registered' : 'harness.ai.runners.test.value.notRegistered',
-      state: registered ? 'pass' : 'pending',
+      key: "registration",
+      labelKey: "harness.ai.runners.test.check.registration",
+      valueKey: registered
+        ? "harness.ai.runners.test.value.registered"
+        : "harness.ai.runners.test.value.notRegistered",
+      state: registered ? "pass" : "pending",
     };
   }
 
@@ -325,12 +352,12 @@ export class HarnessRunnersPage {
     card: HarnessRunnerCard,
     checks: readonly HarnessRunnerReadinessCheck[]
   ): HarnessRunnerReadinessState {
-    if (card.health?.state === 'unavailable') return 'fail';
-    if (checks.some((check) => check.state === 'fail')) return 'fail';
-    if (card.health?.state === 'degraded') return 'warn';
-    if (checks.some((check) => check.state === 'warn')) return 'warn';
-    if (checks.some((check) => check.state === 'pending')) return 'pending';
-    return 'pass';
+    if (card.health?.state === "unavailable") return "fail";
+    if (checks.some((check) => check.state === "fail")) return "fail";
+    if (card.health?.state === "degraded") return "warn";
+    if (checks.some((check) => check.state === "warn")) return "warn";
+    if (checks.some((check) => check.state === "pending")) return "pending";
+    return "pass";
   }
 
   /**
@@ -359,7 +386,7 @@ export class HarnessRunnersPage {
   }
 
   authStateLabel(state: HarnessRunnerAuthState): string {
-    const key = state === 'not-required' ? 'notRequired' : state;
+    const key = state === "not-required" ? "notRequired" : state;
     return `harness.ai.runners.authState.${key}`;
   }
 
@@ -370,8 +397,8 @@ export class HarnessRunnersPage {
     if (!card.interactive || !registration || !health || !auth) return true;
     if (this.pending() !== null) return true;
     if (registration.registered) return true;
-    if (health.state === 'unavailable') return true;
-    return auth.state === 'missing' || auth.state === 'unknown';
+    if (health.state === "unavailable") return true;
+    return auth.state === "missing" || auth.state === "unknown";
   }
 
   assignDisabled(card: HarnessRunnerCard): boolean {
@@ -383,23 +410,27 @@ export class HarnessRunnersPage {
     }
     if (this.pending() !== null) return true;
     if (assignment.assigned) return false;
-    return !registration.registered || health.state === 'unavailable';
+    return !registration.registered || health.state === "unavailable";
   }
 
   registerLabel(card: HarnessRunnerCard): string {
-    if (this.isPendingAction(card.id, 'register')) {
-      return 'harness.ai.runners.registering';
+    if (this.isPendingAction(card.id, "register")) {
+      return "harness.ai.runners.registering";
     }
-    return card.registration?.registered ? 'harness.ai.runners.registered' : 'harness.ai.runners.register';
+    return card.registration?.registered
+      ? "harness.ai.runners.registered"
+      : "harness.ai.runners.register";
   }
 
   assignLabel(card: HarnessRunnerCard): string {
     if (card.assignment?.assigned) {
-      return this.isPendingAction(card.id, 'unassign')
-        ? 'harness.ai.runners.unassigning'
-        : 'harness.ai.runners.unassign';
+      return this.isPendingAction(card.id, "unassign")
+        ? "harness.ai.runners.unassigning"
+        : "harness.ai.runners.unassign";
     }
-    return this.isPendingAction(card.id, 'assign') ? 'harness.ai.runners.assigning' : 'harness.ai.runners.assign';
+    return this.isPendingAction(card.id, "assign")
+      ? "harness.ai.runners.assigning"
+      : "harness.ai.runners.assign";
   }
 
   requestRefresh(): void {
@@ -418,7 +449,10 @@ export class HarnessRunnersPage {
     this.assignRunner.emit({ id: card.id, assigned: !assignment.assigned });
   }
 
-  private isPendingAction(runnerId: string, action: HarnessRunnerPending['action']): boolean {
+  private isPendingAction(
+    runnerId: string,
+    action: HarnessRunnerPending["action"]
+  ): boolean {
     const pending = this.pending();
     return pending?.runnerId === runnerId && pending.action === action;
   }

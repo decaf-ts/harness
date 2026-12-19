@@ -19,8 +19,8 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -30,23 +30,30 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { catchError, forkJoin, of } from 'rxjs';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { BindingScopeType, CredentialBindingView, EffectiveCredentialBinding } from '../../api/types';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { catchError, forkJoin, of } from "rxjs";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type {
+  BindingScopeType,
+  CredentialBindingView,
+  EffectiveCredentialBinding,
+} from "../../api/types";
 import {
   MAX_CREDENTIAL_KEY_LENGTH,
   MAX_PROVIDER_LENGTH,
   isValidCredentialKey,
   isValidProvider,
   isSecretReference,
-} from '../scoping-validation';
-import type { HarnessScopedCredentialsSourceTone, IHarnessScopedCredentialsTheme } from './theme';
-import { harnessScopedCredentialsTheme } from './theme';
+} from "../scoping-validation";
+import type {
+  HarnessScopedCredentialsSourceTone,
+  IHarnessScopedCredentialsTheme,
+} from "./theme";
+import { harnessScopedCredentialsTheme } from "./theme";
 
-type ScopedKind = 'project' | 'workspace';
+type ScopedKind = "project" | "workspace";
 
 interface CredentialRow {
   key: string;
@@ -63,7 +70,7 @@ interface DraftState {
 }
 
 function emptyDraft(): DraftState {
-  return { key: '', secretRef: '', provider: '', description: '' };
+  return { key: "", secretRef: "", provider: "", description: "" };
 }
 
 /**
@@ -89,33 +96,41 @@ function emptyDraft(): DraftState {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-scoped-credentials',
+  selector: "ngx-decaf-harness-scoped-credentials",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfInputFieldComponent, DcfLabelComponent, DcfTranslatePipe],
-  templateUrl: './harness-scoped-credentials.component.html',
-  styleUrl: './harness-scoped-credentials.component.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: "./harness-scoped-credentials.component.html",
+  styleUrl: "./harness-scoped-credentials.component.scss",
 })
 export class HarnessScopedCredentialsComponent implements IDecafComponent {
   /** Theme slots of the scoped credential bindings panel. */
-  protected readonly theme: IHarnessScopedCredentialsTheme = harnessScopedCredentialsTheme;
+  readonly theme: IHarnessScopedCredentialsTheme =
+    harnessScopedCredentialsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-scoped-credentials-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-scoped-credentials-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  readonly scopeKind = input<ScopedKind>('project');
+  readonly scopeKind = input<ScopedKind>("project");
   readonly scopeId = input<string | null>(null);
   /** Workspace assigned to the project, consulted for inherited bindings. */
   readonly workspaceId = input<string | null>(null);
@@ -136,7 +151,9 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
   readonly maxProviderLength = MAX_PROVIDER_LENGTH;
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the credential key input. */
   readonly keyInputId = computed(() => `${this.uid()}-key`);
@@ -151,7 +168,13 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     effect(() => {
       const scopeId = this.scopeId();
@@ -179,19 +202,22 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
       return;
     }
     const kind = this.scopeKind();
-    const directScope = kind === 'project' ? { projectId: scopeId } : { workspaceId: scopeId };
+    const directScope =
+      kind === "project" ? { projectId: scopeId } : { workspaceId: scopeId };
     const effectiveScope = directScope;
     this.pendingRemoveKey.set(null);
     this.loading.set(true);
     this.error.set(null);
     const ancestors$ = forkJoin({
       workspace:
-        kind === 'project' && this.workspaceId()
+        kind === "project" && this.workspaceId()
           ? this.api
               .credentials({ workspaceId: this.workspaceId() as string })
               .pipe(catchError(() => of([] as CredentialBindingView[])))
           : of([] as CredentialBindingView[]),
-      organization: this.api.credentials({}).pipe(catchError(() => of([] as CredentialBindingView[]))),
+      organization: this.api
+        .credentials({})
+        .pipe(catchError(() => of([] as CredentialBindingView[]))),
     });
 
     forkJoin({
@@ -201,18 +227,26 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ direct, ancestors }) => {
-          const directByKey = new Map(direct.map((binding) => [binding.key, binding]));
-          const inheritedByKey = new Map<string, CredentialRow['inherited']>();
-          const addInherited = (list: CredentialBindingView[], scopeType: BindingScopeType) => {
+          const directByKey = new Map(
+            direct.map((binding) => [binding.key, binding])
+          );
+          const inheritedByKey = new Map<string, CredentialRow["inherited"]>();
+          const addInherited = (
+            list: CredentialBindingView[],
+            scopeType: BindingScopeType
+          ) => {
             for (const binding of list) {
               const entry = inheritedByKey.get(binding.key) ?? [];
               entry.push({ binding, scopeType });
               inheritedByKey.set(binding.key, entry);
             }
           };
-          addInherited(ancestors.workspace, 'workspace');
-          addInherited(ancestors.organization, 'organization');
-          const keys = new Set<string>([...directByKey.keys(), ...inheritedByKey.keys()]);
+          addInherited(ancestors.workspace, "workspace");
+          addInherited(ancestors.organization, "organization");
+          const keys = new Set<string>([
+            ...directByKey.keys(),
+            ...inheritedByKey.keys(),
+          ]);
           if (!keys.size) {
             this.rows.set([]);
             this.loading.set(false);
@@ -221,13 +255,18 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
           const effectiveChecks = Array.from(keys).map((key) =>
             this.api
               .effectiveCredential(effectiveScope, key)
-              .pipe(catchError(() => of(null as EffectiveCredentialBinding | null)))
+              .pipe(
+                catchError(() => of(null as EffectiveCredentialBinding | null))
+              )
           );
           forkJoin(effectiveChecks)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
               next: (effectiveList) => {
-                const effectiveByKey = new Map<string, EffectiveCredentialBinding | null>();
+                const effectiveByKey = new Map<
+                  string,
+                  EffectiveCredentialBinding | null
+                >();
                 Array.from(keys).forEach((key, index) => {
                   effectiveByKey.set(key, effectiveList[index] ?? null);
                 });
@@ -263,7 +302,7 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
    * @returns {string | null} the inherited workspace id, or null.
    */
   private workspaceIdOfProject(): string | null {
-    return this.scopeKind() === 'project' ? null : null;
+    return this.scopeKind() === "project" ? null : null;
   }
 
   /**
@@ -286,9 +325,9 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
     this.prefillKey.set(row.key);
     this.draft.set({
       key: row.key,
-      secretRef: row.effective?.binding.secretRef ?? '',
-      provider: row.effective?.binding.provider ?? '',
-      description: '',
+      secretRef: row.effective?.binding.secretRef ?? "",
+      provider: row.effective?.binding.provider ?? "",
+      description: "",
     });
     this.formError.set(null);
     this.adding.set(true);
@@ -311,7 +350,7 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
    * @returns {void}
    */
   patchDraft(field: keyof DraftState, value: string): void {
-    this.draft.update((current) => ({ ...current, [field]: value ?? '' }));
+    this.draft.update((current) => ({ ...current, [field]: value ?? "" }));
   }
 
   /**
@@ -332,22 +371,25 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
     const secretRef = draft.secretRef.trim();
     const provider = draft.provider.trim();
     if (!key) {
-      this.formError.set('harness.credentials.validation.key');
+      this.formError.set("harness.credentials.validation.key");
       return;
     }
     if (!isValidCredentialKey(key)) {
-      this.formError.set('harness.credentials.validation.keyFormat');
+      this.formError.set("harness.credentials.validation.keyFormat");
       return;
     }
     if (!isSecretReference(secretRef)) {
-      this.formError.set('harness.credentials.validation.secretRef');
+      this.formError.set("harness.credentials.validation.secretRef");
       return;
     }
     if (provider && !isValidProvider(provider)) {
-      this.formError.set('harness.credentials.validation.provider');
+      this.formError.set("harness.credentials.validation.provider");
       return;
     }
-    const scope = this.scopeKind() === 'project' ? { projectId: scopeId } : { workspaceId: scopeId };
+    const scope =
+      this.scopeKind() === "project"
+        ? { projectId: scopeId }
+        : { workspaceId: scopeId };
     this.saving.set(true);
     this.formError.set(null);
     this.api
@@ -429,8 +471,9 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
    * @returns {HarnessScopedCredentialsSourceTone} the direct or effective scope, falling back to `unresolved`.
    */
   sourceOf(row: CredentialRow): HarnessScopedCredentialsSourceTone {
-    if (row.direct) return this.scopeKind() === 'workspace' ? 'workspace' : 'project';
-    return row.effective?.effectiveScope ?? 'unresolved';
+    if (row.direct)
+      return this.scopeKind() === "workspace" ? "workspace" : "project";
+    return row.effective?.effectiveScope ?? "unresolved";
   }
 
   /**
@@ -440,15 +483,18 @@ export class HarnessScopedCredentialsComponent implements IDecafComponent {
    */
   sourceLabelKey(row: CredentialRow): string {
     if (row.direct) {
-      return this.scopeKind() === 'workspace'
-        ? 'harness.credentials.source.workspaceOverride'
-        : 'harness.credentials.source.projectOverride';
+      return this.scopeKind() === "workspace"
+        ? "harness.credentials.source.workspaceOverride"
+        : "harness.credentials.source.projectOverride";
     }
-    const source = row.effective?.effectiveScope ?? 'unresolved';
-    if (source === 'workspace') return 'harness.credentials.source.inheritedWorkspace';
-    if (source === 'organization') return 'harness.credentials.source.inheritedOrganization';
-    if (source === 'project') return 'harness.credentials.source.projectOverride';
-    return 'harness.credentials.source.unresolved';
+    const source = row.effective?.effectiveScope ?? "unresolved";
+    if (source === "workspace")
+      return "harness.credentials.source.inheritedWorkspace";
+    if (source === "organization")
+      return "harness.credentials.source.inheritedOrganization";
+    if (source === "project")
+      return "harness.credentials.source.projectOverride";
+    return "harness.credentials.source.unresolved";
   }
 
   /**

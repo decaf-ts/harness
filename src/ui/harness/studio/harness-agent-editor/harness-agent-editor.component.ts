@@ -10,7 +10,7 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -21,11 +21,11 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentProfileRequest, AgentProfileView } from '../../api/types';
-import type { IHarnessAgentEditorTheme } from './theme';
-import { harnessAgentEditorTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { AgentProfileRequest, AgentProfileView } from "../../api/types";
+import type { IHarnessAgentEditorTheme } from "./theme";
+import { harnessAgentEditorTheme } from "./theme";
 
 /**
  * @description Agent profile editor form (`ngx-decaf-harness-agent-editor`).
@@ -39,7 +39,7 @@ import { harnessAgentEditorTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-agent-editor',
+  selector: "ngx-decaf-harness-agent-editor",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -49,21 +49,21 @@ import { harnessAgentEditorTheme } from './theme';
     DcfTextAreaComponent,
     DcfTranslatePipe,
   ],
-  templateUrl: './harness-agent-editor.component.html',
-  styleUrl: './harness-agent-editor.component.scss',
+  templateUrl: "./harness-agent-editor.component.html",
+  styleUrl: "./harness-agent-editor.component.scss",
 })
 export class HarnessAgentEditor implements IDecafComponent {
   /** Theme slots of the editor. */
-  protected readonly theme: IHarnessAgentEditorTheme = harnessAgentEditorTheme;
+  readonly theme: IHarnessAgentEditorTheme = harnessAgentEditorTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-agent-editor-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -73,36 +73,38 @@ export class HarnessAgentEditor implements IDecafComponent {
   readonly save = output<AgentProfileRequest>();
   readonly publish = output<void>();
 
-  readonly name = signal('');
-  readonly description = signal('');
-  readonly persona = signal('');
-  readonly provider = signal('');
-  readonly model = signal('');
-  readonly cheapModel = signal('');
-  readonly fallbackModel = signal('');
-  readonly tools = signal('');
-  readonly memory = signal('');
-  readonly handoff = signal('');
+  readonly name = signal("");
+  readonly description = signal("");
+  readonly persona = signal("");
+  readonly provider = signal("");
+  readonly model = signal("");
+  readonly cheapModel = signal("");
+  readonly fallbackModel = signal("");
+  readonly tools = signal("");
+  readonly memory = signal("");
+  readonly handoff = signal("");
 
   readonly initials = computed(() => {
     const words = this.name()
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
       .split(/\s+/)
       .filter(Boolean);
-    if (!words.length) return 'AI';
+    if (!words.length) return "AI";
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return (words[0][0] + words[1][0]).toUpperCase();
   });
 
   readonly toolList = computed(() =>
     this.tools()
-      .split(',')
+      .split(",")
       .map((entry) => entry.trim())
       .filter(Boolean)
   );
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /**
    * @description Build a uid-derived control id.
@@ -120,16 +122,18 @@ export class HarnessAgentEditor implements IDecafComponent {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   setting(key: string): string {
     const settings = this.agent()?.settings;
     const value = settings ? settings[key] : undefined;
-    if (value === undefined || value === null || value === '') return '—';
+    if (value === undefined || value === null || value === "") return "—";
     return String(value);
   }
 
@@ -137,21 +141,27 @@ export class HarnessAgentEditor implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
 
     effect(() => {
       const agent = this.agent();
-      this.name.set(agent?.name ?? '');
-      this.description.set(agent?.description ?? '');
-      this.persona.set(agent?.persona ?? '');
-      this.provider.set(agent?.provider ?? '');
-      this.model.set(agent?.model ?? '');
-      this.cheapModel.set(agent?.cheapModel ?? '');
-      this.fallbackModel.set(agent?.fallbackModel ?? '');
-      this.tools.set((agent?.tools ?? []).join(', '));
-      this.memory.set(agent?.memory ?? '');
-      this.handoff.set(agent?.handoff ?? '');
+      this.name.set(agent?.name ?? "");
+      this.description.set(agent?.description ?? "");
+      this.persona.set(agent?.persona ?? "");
+      this.provider.set(agent?.provider ?? "");
+      this.model.set(agent?.model ?? "");
+      this.cheapModel.set(agent?.cheapModel ?? "");
+      this.fallbackModel.set(agent?.fallbackModel ?? "");
+      this.tools.set((agent?.tools ?? []).join(", "));
+      this.memory.set(agent?.memory ?? "");
+      this.handoff.set(agent?.handoff ?? "");
     });
   }
 
@@ -165,7 +175,7 @@ export class HarnessAgentEditor implements IDecafComponent {
       cheapModel: this.cheapModel() || undefined,
       fallbackModel: this.fallbackModel() || undefined,
       tools: this.tools()
-        .split(',')
+        .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
       memory: this.memory() || undefined,

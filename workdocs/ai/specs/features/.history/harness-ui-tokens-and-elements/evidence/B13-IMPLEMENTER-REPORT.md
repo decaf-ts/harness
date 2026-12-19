@@ -56,7 +56,7 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
     dark-surface tints (`dark:bg-success-500/10`, `dark:bg-danger/10`, `dark:bg-warning/10`) with
     dark borders; icon/id `text-gray-500` on tinted surfaces -> `text-gray-600 dark:text-gray-400`.
   - `chat-artifact-diff`: line number `text-gray-500` on `red-50` (4.43:1) -> `text-gray-600
-    dark:text-gray-400`. `chat-header` and `chat-history-item` belong to the B14 row and are
+dark:text-gray-400`. `chat-header` and `chat-history-item` belong to the B14 row and are
     reported in `B14-IMPLEMENTER-REPORT.md`.
 - **Tests and docs:** `b13-standards.test.ts` (7 tests: `theme.ts` present, `@Dynamic()`/
   `ngx-decaf-*`/`templateUrl`/`styleUrl` + files exist, zero BEM/state/legacy-prefix/inline
@@ -89,7 +89,7 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
 
 ### Deviations and flagged decisions
 
-`DECISION FLAGGED FOR REVIEW: protected readonly theme -> public readonly theme in the 8 B13 components vs keeping protected — the rebuilt for-angular dist requires a public theme on IDecafComponent; ng build reported TS2420 on every B13 component before the change and zero B13 errors after (same decision approved in B7/B8/B9/B10).`
+`DECISION FLAGGED FOR REVIEW: readonly theme -> public readonly theme in the 8 B13 components vs keeping protected — the rebuilt for-angular dist requires a public theme on IDecafComponent; ng build reported TS2420 on every B13 component before the change and zero B13 errors after (same decision approved in B7/B8/B9/B10).`
 
 `DECISION FLAGGED FOR REVIEW: chat-artifact-skeleton bar shimmer moved from component scss linear-gradient to Tailwind bg-linear-to-r from-transparent via-current/20 to-transparent bg-[length:200%_100%] vs keeping the scss rule under a non-BEM hook — utilities express the static gradient and size; the 18% opacity is carried by the via-current/20 alpha (no opacity utility on text); scss is host-only.`
 
@@ -142,8 +142,8 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
 
 ### Accessibility audit (B13 row)
 
-| Batch | Skill commands | Result | Resolved real violations | Triaged false positives / gaps |
-| --- | --- | --- | --- | --- |
+| Batch                                                                                                                                                                                  | Skill commands                                                                                          | Result                                                                | Resolved real violations                                                                                                                                                                                                                                                                           | Triaged false positives / gaps                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | B13 `agent-chat`, `chat-agent-step`, `chat-approval`, `chat-artifact-console`, `chat-artifact-diff`, `chat-artifact-skeleton`, `chat-artifact-toolbar`, `chat-artifact-version-footer` | `a11y_scanner.py <folder> --format text` per folder; `contrast_checker.py` on resolved light/dark pairs | Only fragment/page-level landmarks remain; all AA contrast pairs pass | explicit `aria-live` added on two agent-chat error banners, agent-step error, both skeleton status regions; text opacity removed; approved/pending chips and approve button and agent-step dark status/error backgrounds contrast-fixed; inner-control `data-slot` via `HarnessInnerAriaDirective` | `landmark-no-main`, `landmark-no-skip-link`, `landmark-no-nav`, `heading-missing-h1` = reusable components rendered inside the app shell/page (same triage as B5/B6/B8/B9/B10) |
 
 ### Visual verification

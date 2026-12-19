@@ -19,7 +19,7 @@ import {
   model,
   output,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -27,10 +27,10 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IHarnessDecisionsTheme } from './theme';
-import { harnessDecisionsTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { IHarnessDecisionsTheme } from "./theme";
+import { harnessDecisionsTheme } from "./theme";
 
 /**
  * @description One decision rendered in the chat transcript.
@@ -42,13 +42,13 @@ import { harnessDecisionsTheme } from './theme';
  */
 export interface HarnessDecision {
   id: string;
-  kind: 'question' | 'approval';
+  kind: "question" | "approval";
   question: string;
   header?: string;
   options: { label: string; consequence?: string; estimate?: string }[];
   recommendation?: string;
   chosen?: string;
-  status: 'pending' | 'answered' | 'approved' | 'rejected' | 'cancelled';
+  status: "pending" | "answered" | "approved" | "rejected" | "cancelled";
   decidedBy?: string;
   createdAt?: number;
 }
@@ -74,25 +74,25 @@ export interface HarnessDecision {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-decisions',
+  selector: "ngx-decaf-harness-decisions",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent, DcfTranslatePipe],
-  templateUrl: './harness-decisions.component.html',
-  styleUrl: './harness-decisions.component.scss',
+  templateUrl: "./harness-decisions.component.html",
+  styleUrl: "./harness-decisions.component.scss",
 })
 export class HarnessDecisionsComponent implements IDecafComponent {
   /** Theme slots of the decision cards. */
-  protected readonly theme: IHarnessDecisionsTheme = harnessDecisionsTheme;
+  readonly theme: IHarnessDecisionsTheme = harnessDecisionsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-decisions-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -107,13 +107,21 @@ export class HarnessDecisionsComponent implements IDecafComponent {
   readonly discuss = output<string>();
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -144,9 +152,11 @@ export class HarnessDecisionsComponent implements IDecafComponent {
    * @param {HarnessDecision['status']} status - Decision status.
    * @return {string} Composed class string.
    */
-  protected statusClass(status: HarnessDecision['status']): string {
-    if (status === 'answered' || status === 'approved') return `${this.theme.status} ${this.theme.statusTone.pass}`;
-    if (status === 'rejected' || status === 'cancelled') return `${this.theme.status} ${this.theme.statusTone.fail}`;
+  protected statusClass(status: HarnessDecision["status"]): string {
+    if (status === "answered" || status === "approved")
+      return `${this.theme.status} ${this.theme.statusTone.pass}`;
+    if (status === "rejected" || status === "cancelled")
+      return `${this.theme.status} ${this.theme.statusTone.fail}`;
     return this.theme.status;
   }
 
@@ -159,10 +169,18 @@ export class HarnessDecisionsComponent implements IDecafComponent {
    * @param {HarnessDecision['options'][number]} option - Option being rendered.
    * @return {string} Composed class string.
    */
-  protected optionClass(decision: HarnessDecision, option: HarnessDecision['options'][number]): string {
-    const classes = [decision.chosen === option.label ? this.theme.optionChosen : this.theme.option];
-    if (decision.recommendation === option.label) classes.push(this.theme.optionRecommended);
-    return classes.join(' ');
+  protected optionClass(
+    decision: HarnessDecision,
+    option: HarnessDecision["options"][number]
+  ): string {
+    const classes = [
+      decision.chosen === option.label
+        ? this.theme.optionChosen
+        : this.theme.option,
+    ];
+    if (decision.recommendation === option.label)
+      classes.push(this.theme.optionRecommended);
+    return classes.join(" ");
   }
 
   /**
@@ -174,8 +192,13 @@ export class HarnessDecisionsComponent implements IDecafComponent {
    * @param {HarnessDecision['options'][number]} option - Option being rendered.
    * @return {string} Composed class string.
    */
-  protected optionIndexClass(decision: HarnessDecision, option: HarnessDecision['options'][number]): string {
-    const active = decision.chosen === option.label || decision.recommendation === option.label;
+  protected optionIndexClass(
+    decision: HarnessDecision,
+    option: HarnessDecision["options"][number]
+  ): string {
+    const active =
+      decision.chosen === option.label ||
+      decision.recommendation === option.label;
     return active ? this.theme.optionIndexActive : this.theme.optionIndex;
   }
 

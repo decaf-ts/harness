@@ -16,24 +16,27 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { AgentTranslateFallbackPipe } from '../../../agent';
+} from "@angular/core";
+import { AgentTranslateFallbackPipe } from "../../../agent";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { SessionActivityItem, SessionActivityItemStatus } from '@decaf-ts/ui-decorators/plugin';
-import type { IHarnessSessionActivitiesTheme } from './theme';
-import { harnessSessionActivitiesTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type {
+  SessionActivityItem,
+  SessionActivityItemStatus,
+} from "@decaf-ts/ui-decorators/plugin";
+import type { IHarnessSessionActivitiesTheme } from "./theme";
+import { harnessSessionActivitiesTheme } from "./theme";
 import {
   sessionActivityViews,
   type HarnessSessionActivitySection,
   type HarnessSessionActivityView,
-} from './session-activities-model';
+} from "./session-activities-model";
 
 /**
  * @description One collapsible Activities group for the Session panel.
@@ -54,25 +57,28 @@ import {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-session-activities',
+  selector: "ngx-decaf-harness-session-activities",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AgentTranslateFallbackPipe, DcfButtonComponent],
-  templateUrl: './harness-session-activities.component.html',
-  styleUrl: './harness-session-activities.component.scss',
+  templateUrl: "./harness-session-activities.component.html",
+  styleUrl: "./harness-session-activities.component.scss",
 })
 export class HarnessSessionActivitiesComponent implements IDecafComponent {
   /** Theme slots of the session activities group. */
-  protected readonly theme: IHarnessSessionActivitiesTheme = harnessSessionActivitiesTheme;
+  readonly theme: IHarnessSessionActivitiesTheme =
+    harnessSessionActivitiesTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-session-activities-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-session-activities-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -85,24 +91,39 @@ export class HarnessSessionActivitiesComponent implements IDecafComponent {
   readonly open = signal(true);
 
   /** Non-empty, enabled section views in render order. */
-  readonly views = computed<HarnessSessionActivityView[]>(() => sessionActivityViews(this.sections()));
+  readonly views = computed<HarnessSessionActivityView[]>(() =>
+    sessionActivityViews(this.sections())
+  );
 
   /** Total visible items across counted sections. */
   readonly totalCount = computed(() =>
-    this.views().reduce((total, view) => total + (view.uncounted ? 0 : view.count), 0)
+    this.views().reduce(
+      (total, view) => total + (view.uncounted ? 0 : view.count),
+      0
+    )
   );
 
   /** Whether at least one visible section reports a count. */
-  readonly hasCount = computed(() => this.views().some((view) => !view.uncounted));
+  readonly hasCount = computed(() =>
+    this.views().some((view) => !view.uncounted)
+  );
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -119,25 +140,27 @@ export class HarnessSessionActivitiesComponent implements IDecafComponent {
   /** Fallback label for an item status. */
   statusLabelFallback(status: SessionActivityItemStatus): string {
     switch (status) {
-      case 'attention':
-        return 'Action required';
-      case 'running':
-        return 'Running';
-      case 'waiting':
-        return 'Waiting';
-      case 'done':
-        return 'Done';
-      case 'failed':
-        return 'Failed';
-      case 'canceled':
-        return 'Canceled';
+      case "attention":
+        return "Action required";
+      case "running":
+        return "Running";
+      case "waiting":
+        return "Waiting";
+      case "done":
+        return "Done";
+      case "failed":
+        return "Failed";
+      case "canceled":
+        return "Canceled";
       default:
-        return 'Inactive';
+        return "Inactive";
     }
   }
 
   /** Literal trailing label for an item time, when it is a string. */
   timeLabel(item: SessionActivityItem): string | undefined {
-    return typeof item.time === 'string' && item.time.length ? item.time : undefined;
+    return typeof item.time === "string" && item.time.length
+      ? item.time
+      : undefined;
   }
 }

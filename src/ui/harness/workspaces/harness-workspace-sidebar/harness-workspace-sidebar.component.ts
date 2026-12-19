@@ -10,25 +10,31 @@
  * @class HarnessWorkspaceSidebarComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component
  */
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { Dynamic } from '@decaf-ts/for-angular';
-import { HarnessWorkspaceSessionsList } from '../harness-workspace-sessions-list/harness-workspace-sessions-list.component';
-import { WorkspaceService } from '../workspace.service';
-import type { WorkspaceSummary } from '../workspace-api';
-import { harnessWorkspaceSidebarTheme } from './theme';
-import type { IHarnessWorkspaceSidebarTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+} from "@angular/core";
+import { Dynamic } from "@decaf-ts/for-angular";
+import { HarnessWorkspaceSessionsList } from "../harness-workspace-sessions-list/harness-workspace-sessions-list.component";
+import { WorkspaceService } from "../workspace.service";
+import type { WorkspaceSummary } from "../workspace-api";
+import { harnessWorkspaceSidebarTheme } from "./theme";
+import type { IHarnessWorkspaceSidebarTheme } from "./theme";
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-sidebar',
+  selector: "ngx-decaf-harness-workspace-sidebar",
   standalone: true,
   imports: [HarnessWorkspaceSessionsList],
-  templateUrl: './harness-workspace-sidebar.component.html',
+  templateUrl: "./harness-workspace-sidebar.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceSidebarComponent implements OnInit {
   /** Tailwind class slots of the wrapper. */
-  protected readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
+  readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
   protected readonly page = inject(WorkspaceService);
 
   /** Workspace choices offered by the sessions list header selector. */
@@ -45,8 +51,15 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
   }
 
   /** Opens the selected session into the chat and mirrors it in the route. */
-  protected handleSessionSelected(event: { sessionId: string; workspaceId?: string }): void {
-    void this.page.openSession(event.sessionId, undefined, event.workspaceId ?? this.page.activeWorkspaceId());
+  protected handleSessionSelected(event: {
+    sessionId: string;
+    workspaceId?: string;
+  }): void {
+    void this.page.openSession(
+      event.sessionId,
+      undefined,
+      event.workspaceId ?? this.page.activeWorkspaceId()
+    );
   }
 
   /** Starts a new session in the active workspace. */

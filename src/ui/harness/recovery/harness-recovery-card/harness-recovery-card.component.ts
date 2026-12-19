@@ -9,12 +9,17 @@ import {
   model,
   output,
   untracked,
-} from '@angular/core';
-import { AgentTranslateFallbackPipe } from '../../../agent';
-import { AngularEngineKeys, DcfButtonComponent, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IHarnessRecoveryCardTheme } from './theme';
-import { harnessRecoveryCardTheme } from './theme';
+} from "@angular/core";
+import { AgentTranslateFallbackPipe } from "../../../agent";
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { IHarnessRecoveryCardTheme } from "./theme";
+import { harnessRecoveryCardTheme } from "./theme";
 import {
   recoveryEffectivePolicy,
   recoveryHasWork,
@@ -23,7 +28,7 @@ import {
   type SessionAutoResumeDecision,
   type SessionAutoResumeItem,
   type SessionAutoResumeView,
-} from '../harness-recovery.types';
+} from "../harness-recovery.types";
 
 /** Monotonic id source so multiple cards never share aria ids. */
 let recoveryCardSequence = 0;
@@ -97,16 +102,16 @@ let recoveryCardSequence = 0;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-recovery-card',
+  selector: "ngx-decaf-harness-recovery-card",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AgentTranslateFallbackPipe, DcfButtonComponent],
-  templateUrl: './harness-recovery-card.component.html',
-  styleUrl: './harness-recovery-card.component.scss',
+  templateUrl: "./harness-recovery-card.component.html",
+  styleUrl: "./harness-recovery-card.component.scss",
 })
 export class HarnessRecoveryCardComponent implements IDecafComponent {
   /** Theme slots of the recovery card. */
-  protected readonly theme: IHarnessRecoveryCardTheme = harnessRecoveryCardTheme;
+  readonly theme: IHarnessRecoveryCardTheme = harnessRecoveryCardTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -118,11 +123,11 @@ export class HarnessRecoveryCardComponent implements IDecafComponent {
   readonly error = input<string | null>(null);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique, per-instance component id (also the base of the aria title id). */
   readonly uid = input(`dcf-harness-recovery-card-${++recoveryCardSequence}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -147,7 +152,9 @@ export class HarnessRecoveryCardComponent implements IDecafComponent {
   readonly acknowledgeRequested = output<string>();
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /**
    * Effective startup policy plus the crash-loop flag.
@@ -181,7 +188,7 @@ export class HarnessRecoveryCardComponent implements IDecafComponent {
     const limit = this.undecidedCap();
     let undecidedSeen = 0;
     return view.items.filter((item) => {
-      if (item.status !== 'awaiting-decision') return true;
+      if (item.status !== "awaiting-decision") return true;
       undecidedSeen += 1;
       return undecidedSeen <= limit;
     });
@@ -195,14 +202,19 @@ export class HarnessRecoveryCardComponent implements IDecafComponent {
   readonly hiddenUndecided = computed(() => {
     const view = this.view();
     if (!view) return 0;
-    return Math.max(0, recoveryUndecidedItems(view).length - this.undecidedCap());
+    return Math.max(
+      0,
+      recoveryUndecidedItems(view).length - this.undecidedCap()
+    );
   });
 
   /**
    * Translation key for the effective policy value, `resume.policy.value.<p>`
    * where `<p>` is `resume`, `ask`, or `off`.
    */
-  readonly policyLabelKey = computed(() => `resume.policy.value.${this.policy().policy}`);
+  readonly policyLabelKey = computed(
+    () => `resume.policy.value.${this.policy().policy}`
+  );
 
   /**
    * Fallback text for the policy chip — the raw policy word (`resume`, `ask`,
@@ -224,7 +236,13 @@ export class HarnessRecoveryCardComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 

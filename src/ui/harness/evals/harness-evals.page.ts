@@ -1,30 +1,39 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
   DcfTranslatePipe,
   Dynamic,
-} from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../shell/harness-rail/harness-inner-aria.directive';
-import type { IHarnessEvalsTheme } from './theme';
-import { harnessEvalsTheme } from './theme';
-import type { EvalRunView, EvalSuiteView } from './types';
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+import type { IHarnessEvalsTheme } from "./theme";
+import { harnessEvalsTheme } from "./theme";
+import type { EvalRunView, EvalSuiteView } from "./types";
 
-type EvalTab = 'overview' | 'cases' | 'runs' | 'datasets' | 'graders' | 'settings';
+type EvalTab =
+  "overview" | "cases" | "runs" | "datasets" | "graders" | "settings";
 
 let nextEvalsId = 0;
 
 function pct(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return "—";
   return `${Math.round(value * 100)}%`;
 }
 
 function relative(timestamp: number | undefined): string {
-  if (!timestamp) return '—';
+  if (!timestamp) return "—";
   const delta = Date.now() - timestamp;
   const minutes = Math.round(delta / 60000);
-  if (minutes < 1) return 'now';
+  if (minutes < 1) return "now";
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h`;
@@ -49,7 +58,7 @@ function relative(timestamp: number | undefined): string {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-evals-page',
+  selector: "ngx-decaf-harness-evals-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -59,12 +68,12 @@ function relative(timestamp: number | undefined): string {
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
   ],
-  templateUrl: './harness-evals.page.html',
-  styleUrl: './harness-evals.page.scss',
+  templateUrl: "./harness-evals.page.html",
+  styleUrl: "./harness-evals.page.scss",
 })
 export class HarnessEvalsPage {
   /** Theme slots of the evals management page. */
-  protected readonly theme: IHarnessEvalsTheme = harnessEvalsTheme;
+  readonly theme: IHarnessEvalsTheme = harnessEvalsTheme;
   private readonly uid = `harness-evals-${nextEvalsId++}`;
   /** Stable id of the suite search field. */
   readonly searchId = `${this.uid}-search`;
@@ -75,16 +84,23 @@ export class HarnessEvalsPage {
   readonly latest = input<EvalRunView | null>(null);
   readonly loading = input(false);
   readonly error = input<string | null>(null);
-  readonly activeTab = model<EvalTab>('overview');
+  readonly activeTab = model<EvalTab>("overview");
 
   readonly selectSuite = output<string>();
   readonly newRun = output<string>();
   readonly duplicateSuite = output<string>();
   readonly openRun = output<string>();
 
-  protected readonly tabs: readonly EvalTab[] = ['overview', 'cases', 'runs', 'datasets', 'graders', 'settings'];
+  protected readonly tabs: readonly EvalTab[] = [
+    "overview",
+    "cases",
+    "runs",
+    "datasets",
+    "graders",
+    "settings",
+  ];
 
-  protected readonly query = signal('');
+  protected readonly query = signal("");
   protected readonly filteredSuites = computed(() => {
     const term = this.query().trim().toLowerCase();
     if (!term) return this.suites();
@@ -109,13 +125,13 @@ export class HarnessEvalsPage {
    * @param {EvalRunView['gate'] | undefined} value - the gate outcome to style.
    * @return {string} the pass/fail/warn tone slot, or an empty string when absent.
    */
-  protected gateClass(value: EvalRunView['gate'] | undefined): string {
-    return value ? this.theme.gateTone[value] ?? '' : '';
+  protected gateClass(value: EvalRunView["gate"] | undefined): string {
+    return value ? (this.theme.gateTone[value] ?? "") : "";
   }
 
   protected graderList(suite: EvalSuiteView): string {
-    if (!suite.graders.length) return '—';
-    return suite.graders.map((grader) => grader.kind).join(' · ');
+    if (!suite.graders.length) return "—";
+    return suite.graders.map((grader) => grader.kind).join(" · ");
   }
 
   protected runFor(suiteId: string): EvalRunView | undefined {
@@ -129,10 +145,12 @@ export class HarnessEvalsPage {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   /**

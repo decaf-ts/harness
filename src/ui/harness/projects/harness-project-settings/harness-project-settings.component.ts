@@ -18,9 +18,9 @@ import {
   signal,
   untracked,
   viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -32,17 +32,22 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { of, switchMap } from 'rxjs';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import { HarnessWorkspacePickerComponent } from '../harness-workspace-picker/harness-workspace-picker.component';
-import { HarnessScopedCredentialsComponent } from '../harness-scoped-credentials/harness-scoped-credentials.component';
-import { HarnessScopedIntegrationsComponent } from '../harness-scoped-integrations/harness-scoped-integrations.component';
-import type { ProjectView, ProjectVisibility, UpdateProjectRequest, WorkspaceView } from '../../api/types';
-import type { IHarnessProjectSettingsTheme } from './theme';
-import { harnessProjectSettingsTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { of, switchMap } from "rxjs";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
+import { HarnessScopedCredentialsComponent } from "../harness-scoped-credentials/harness-scoped-credentials.component";
+import { HarnessScopedIntegrationsComponent } from "../harness-scoped-integrations/harness-scoped-integrations.component";
+import type {
+  ProjectView,
+  ProjectVisibility,
+  UpdateProjectRequest,
+  WorkspaceView,
+} from "../../api/types";
+import type { IHarnessProjectSettingsTheme } from "./theme";
+import { harnessProjectSettingsTheme } from "./theme";
 
 /**
  * @description Harness project settings (`ngx-decaf-harness-project-settings`).
@@ -72,7 +77,7 @@ import { harnessProjectSettingsTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-project-settings',
+  selector: "ngx-decaf-harness-project-settings",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -87,26 +92,28 @@ import { harnessProjectSettingsTheme } from './theme';
     HarnessScopedCredentialsComponent,
     HarnessScopedIntegrationsComponent,
   ],
-  templateUrl: './harness-project-settings.component.html',
-  styleUrl: './harness-project-settings.component.scss',
+  templateUrl: "./harness-project-settings.component.html",
+  styleUrl: "./harness-project-settings.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessProjectSettings
 export class HarnessProjectSettings implements IDecafComponent {
   /** Theme slots of the project settings section. */
-  protected readonly theme: IHarnessProjectSettingsTheme = harnessProjectSettingsTheme;
+  readonly theme: IHarnessProjectSettingsTheme = harnessProjectSettingsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
-  private readonly descriptionInput = viewChild<ElementRef<HTMLElement>>('settingsDescription');
+  private readonly descriptionInput = viewChild<ElementRef<HTMLElement>>(
+    "settingsDescription"
+  );
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-project-settings-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -124,24 +131,32 @@ export class HarnessProjectSettings implements IDecafComponent {
   readonly editing = signal(false);
   readonly selectedId = signal<string | null>(null);
   /** Pending reassign/unassign awaiting inline confirmation: previous and next workspace ids. */
-  readonly pendingWorkspaceChange = signal<{ from: string; to: string } | null>(null);
+  readonly pendingWorkspaceChange = signal<{ from: string; to: string } | null>(
+    null
+  );
 
   readonly selectedProject = computed<ProjectView | null>(
-    () => this.projects().find((project) => project.id === this.selectedId()) ?? null
+    () =>
+      this.projects().find((project) => project.id === this.selectedId()) ??
+      null
   );
 
   readonly form = this.fb.nonNullable.group({
-    description: [''],
-    defaultBranch: [''],
-    workspaceId: [''],
-    visibility: ['team'],
+    description: [""],
+    defaultBranch: [""],
+    workspaceId: [""],
+    visibility: ["team"],
   });
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Description textarea classes: the control slot plus its height slot. */
-  readonly textareaClass = computed(() => `${this.theme.fieldControl} ${this.theme.fieldTextarea}`);
+  readonly textareaClass = computed(
+    () => `${this.theme.fieldControl} ${this.theme.fieldTextarea}`
+  );
 
   /** Uid-derived id of the project select combobox. */
   readonly projectSelectId = computed(() => `${this.uid()}-project`);
@@ -166,16 +181,22 @@ export class HarnessProjectSettings implements IDecafComponent {
 
   /** Options of the visibility select (translated keys). */
   readonly visibilityOptions = [
-    { value: 'private', text: 'harness.projects.visibility.private' },
-    { value: 'team', text: 'harness.projects.visibility.team' },
-    { value: 'public', text: 'harness.projects.visibility.public' },
+    { value: "private", text: "harness.projects.visibility.private" },
+    { value: "team", text: "harness.projects.visibility.team" },
+    { value: "public", text: "harness.projects.visibility.public" },
   ];
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     this.load();
     this.loadWorkspaces();
@@ -240,9 +261,9 @@ export class HarnessProjectSettings implements IDecafComponent {
     this.pendingWorkspaceChange.set(null);
     this.setWorkspaceLocked(false);
     this.form.reset({
-      description: project.description ?? '',
-      defaultBranch: project.defaultBranch ?? '',
-      workspaceId: project.workspaceId ?? '',
+      description: project.description ?? "",
+      defaultBranch: project.defaultBranch ?? "",
+      workspaceId: project.workspaceId ?? "",
       visibility: project.visibility,
     });
   }
@@ -308,7 +329,9 @@ export class HarnessProjectSettings implements IDecafComponent {
     this.pendingWorkspaceChange.set(null);
     this.setWorkspaceLocked(false);
     if (pending) {
-      this.form.controls.workspaceId.setValue(pending.from, { emitEvent: false });
+      this.form.controls.workspaceId.setValue(pending.from, {
+        emitEvent: false,
+      });
     }
   }
 
@@ -326,7 +349,7 @@ export class HarnessProjectSettings implements IDecafComponent {
     if (!id || this.saving()) return;
     const project = this.selectedProject();
     const value = this.form.getRawValue();
-    const current = project?.workspaceId ?? '';
+    const current = project?.workspaceId ?? "";
     const pending = this.pendingWorkspaceChange();
     // A confirmation applies the frozen target named by the dialog, never a
     // live form value the user may have changed while the prompt was open.
@@ -353,7 +376,11 @@ export class HarnessProjectSettings implements IDecafComponent {
           const workspace$ = next
             ? this.api.assignProjectWorkspace(id, next, confirmed)
             : this.api.clearProjectWorkspace(id);
-          return workspace$.pipe(switchMap((assigned) => of({ ...updated, workspaceId: assigned.workspaceId })));
+          return workspace$.pipe(
+            switchMap((assigned) =>
+              of({ ...updated, workspaceId: assigned.workspaceId })
+            )
+          );
         }),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -362,7 +389,9 @@ export class HarnessProjectSettings implements IDecafComponent {
           this.saving.set(false);
           this.editing.set(false);
           this.saved.set(true);
-          this.projects.update((list) => list.map((item) => (item.id === project.id ? project : item)));
+          this.projects.update((list) =>
+            list.map((item) => (item.id === project.id ? project : item))
+          );
         },
         error: (error: unknown) => {
           this.saving.set(false);
@@ -374,7 +403,7 @@ export class HarnessProjectSettings implements IDecafComponent {
   /** Focus the inner textarea rendered by the library text-area host. */
   private focusDescription(): void {
     const host = this.descriptionInput()?.nativeElement;
-    const control = host?.querySelector<HTMLElement>('textarea');
+    const control = host?.querySelector<HTMLElement>("textarea");
     (control ?? host)?.focus();
   }
 
@@ -392,9 +421,9 @@ export class HarnessProjectSettings implements IDecafComponent {
     if (!project) return;
     this.setWorkspaceLocked(false);
     this.form.reset({
-      description: project.description ?? '',
-      defaultBranch: project.defaultBranch ?? '',
-      workspaceId: project.workspaceId ?? '',
+      description: project.description ?? "",
+      defaultBranch: project.defaultBranch ?? "",
+      workspaceId: project.workspaceId ?? "",
       visibility: project.visibility,
     });
   }

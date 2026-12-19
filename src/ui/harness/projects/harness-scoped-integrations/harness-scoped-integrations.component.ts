@@ -19,8 +19,8 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -32,24 +32,27 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { TranslateService } from '@ngx-translate/core';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { catchError, forkJoin, of } from 'rxjs';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
+} from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { catchError, forkJoin, of } from "rxjs";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
 import type {
   BindingScopeType,
   CredentialBindingView,
   EffectiveIntegrationBinding,
   IntegrationBindingView,
-} from '../../api/types';
-import { MAX_PROVIDER_LENGTH, isValidProvider } from '../scoping-validation';
-import type { HarnessScopedIntegrationsSourceTone, IHarnessScopedIntegrationsTheme } from './theme';
-import { harnessScopedIntegrationsTheme } from './theme';
+} from "../../api/types";
+import { MAX_PROVIDER_LENGTH, isValidProvider } from "../scoping-validation";
+import type {
+  HarnessScopedIntegrationsSourceTone,
+  IHarnessScopedIntegrationsTheme,
+} from "./theme";
+import { harnessScopedIntegrationsTheme } from "./theme";
 
-type ScopedKind = 'project' | 'workspace';
+type ScopedKind = "project" | "workspace";
 
 interface IntegrationRow {
   provider: string;
@@ -71,10 +74,24 @@ interface IntegrationDraft {
 }
 
 /** Common provider identifiers offered as `datalist` hints; a custom id is allowed. */
-const PROVIDER_HINTS = ['jira', 'github', 'gitlab', 'linear', 'zendesk', 'slack', 'openai', 'anthropic'] as const;
+const PROVIDER_HINTS = [
+  "jira",
+  "github",
+  "gitlab",
+  "linear",
+  "zendesk",
+  "slack",
+  "openai",
+  "anthropic",
+] as const;
 
 function emptyDraft(): IntegrationDraft {
-  return { provider: '', credentialBindingId: '', description: '', enabled: true };
+  return {
+    provider: "",
+    credentialBindingId: "",
+    description: "",
+    enabled: true,
+  };
 }
 
 /**
@@ -107,7 +124,7 @@ function emptyDraft(): IntegrationDraft {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-scoped-integrations',
+  selector: "ngx-decaf-harness-scoped-integrations",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -119,12 +136,13 @@ function emptyDraft(): IntegrationDraft {
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
   ],
-  templateUrl: './harness-scoped-integrations.component.html',
-  styleUrl: './harness-scoped-integrations.component.scss',
+  templateUrl: "./harness-scoped-integrations.component.html",
+  styleUrl: "./harness-scoped-integrations.component.scss",
 })
 export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   /** Theme slots of the scoped integration bindings panel. */
-  protected readonly theme: IHarnessScopedIntegrationsTheme = harnessScopedIntegrationsTheme;
+  readonly theme: IHarnessScopedIntegrationsTheme =
+    harnessScopedIntegrationsTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
@@ -134,17 +152,19 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   readonly providerHints = PROVIDER_HINTS;
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-scoped-integrations-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-scoped-integrations-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  readonly scopeKind = input<ScopedKind>('project');
+  readonly scopeKind = input<ScopedKind>("project");
   readonly scopeId = input<string | null>(null);
   /** Workspace assigned to the project, consulted for inherited bindings. */
   readonly workspaceId = input<string | null>(null);
@@ -163,11 +183,14 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   readonly maxProviderLength = MAX_PROVIDER_LENGTH;
   /** Stable id for the provider `<datalist>`, unique per instance and keyed by the current scope. */
   readonly providerListId = computed(
-    () => `harness-integration-provider-hints-${this.uid()}-${this.scopeKind()}-${this.scopeId() ?? 'none'}`
+    () =>
+      `harness-integration-provider-hints-${this.uid()}-${this.scopeKind()}-${this.scopeId() ?? "none"}`
   );
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the provider input. */
   readonly providerInputId = computed(() => `${this.uid()}-provider`);
@@ -179,11 +202,16 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   readonly enabledInputId = computed(() => `${this.uid()}-enabled`);
 
   /** Select options of the credential binding picker: none plus each loaded credential binding. */
-  readonly credentialSelectOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: this.translate.instant('harness.intBindings.noCredential') },
+  readonly credentialSelectOptions = computed<
+    { value: string; text: string }[]
+  >(() => [
+    {
+      value: "",
+      text: this.translate.instant("harness.intBindings.noCredential"),
+    },
     ...this.credentialOptions().map((option) => ({
       value: option.binding.id,
-      text: `${option.binding.key} — ${this.translate.instant('harness.credentials.level.' + option.scopeType)}`,
+      text: `${option.binding.key} — ${this.translate.instant("harness.credentials.level." + option.scopeType)}`,
     })),
   ]);
 
@@ -191,7 +219,13 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     effect(() => {
       const scopeId = this.scopeId();
@@ -222,39 +256,61 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
       return;
     }
     const kind = this.scopeKind();
-    const directScope = kind === 'project' ? { projectId: scopeId } : { workspaceId: scopeId };
+    const directScope =
+      kind === "project" ? { projectId: scopeId } : { workspaceId: scopeId };
     this.pendingRemoveProvider.set(null);
     this.loading.set(true);
     this.error.set(null);
-    const workspaceId = kind === 'project' ? this.workspaceId() : null;
+    const workspaceId = kind === "project" ? this.workspaceId() : null;
 
     forkJoin({
       direct: this.api.integrations(directScope),
       workspaceIntegrations: workspaceId
-        ? this.api.integrations({ workspaceId }).pipe(catchError(() => of([] as IntegrationBindingView[])))
+        ? this.api
+            .integrations({ workspaceId })
+            .pipe(catchError(() => of([] as IntegrationBindingView[])))
         : of([] as IntegrationBindingView[]),
-      organizationIntegrations: this.api.integrations({}).pipe(catchError(() => of([] as IntegrationBindingView[]))),
-      directCredentials: this.api.credentials(directScope).pipe(catchError(() => of([] as CredentialBindingView[]))),
+      organizationIntegrations: this.api
+        .integrations({})
+        .pipe(catchError(() => of([] as IntegrationBindingView[]))),
+      directCredentials: this.api
+        .credentials(directScope)
+        .pipe(catchError(() => of([] as CredentialBindingView[]))),
       workspaceCredentials: workspaceId
-        ? this.api.credentials({ workspaceId }).pipe(catchError(() => of([] as CredentialBindingView[])))
+        ? this.api
+            .credentials({ workspaceId })
+            .pipe(catchError(() => of([] as CredentialBindingView[])))
         : of([] as CredentialBindingView[]),
-      organizationCredentials: this.api.credentials({}).pipe(catchError(() => of([] as CredentialBindingView[]))),
+      organizationCredentials: this.api
+        .credentials({})
+        .pipe(catchError(() => of([] as CredentialBindingView[]))),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
-          const directByProvider = new Map(data.direct.map((binding) => [binding.provider, binding]));
-          const inheritedByProvider = new Map<string, IntegrationRow['inherited']>();
-          const addInherited = (list: IntegrationBindingView[], scopeType: BindingScopeType) => {
+          const directByProvider = new Map(
+            data.direct.map((binding) => [binding.provider, binding])
+          );
+          const inheritedByProvider = new Map<
+            string,
+            IntegrationRow["inherited"]
+          >();
+          const addInherited = (
+            list: IntegrationBindingView[],
+            scopeType: BindingScopeType
+          ) => {
             for (const binding of list) {
               const entry = inheritedByProvider.get(binding.provider) ?? [];
               entry.push({ binding, scopeType });
               inheritedByProvider.set(binding.provider, entry);
             }
           };
-          addInherited(data.workspaceIntegrations, 'workspace');
-          addInherited(data.organizationIntegrations, 'organization');
-          const providers = new Set<string>([...directByProvider.keys(), ...inheritedByProvider.keys()]);
+          addInherited(data.workspaceIntegrations, "workspace");
+          addInherited(data.organizationIntegrations, "organization");
+          const providers = new Set<string>([
+            ...directByProvider.keys(),
+            ...inheritedByProvider.keys(),
+          ]);
           if (!providers.size) {
             this.rows.set([]);
             this.loading.set(false);
@@ -262,15 +318,25 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
             const effectiveChecks = Array.from(providers).map((provider) =>
               this.api
                 .effectiveIntegration(directScope, provider)
-                .pipe(catchError(() => of(null as EffectiveIntegrationBinding | null)))
+                .pipe(
+                  catchError(() =>
+                    of(null as EffectiveIntegrationBinding | null)
+                  )
+                )
             );
             forkJoin(effectiveChecks)
               .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe({
                 next: (effectiveList) => {
-                  const effectiveByProvider = new Map<string, EffectiveIntegrationBinding | null>();
+                  const effectiveByProvider = new Map<
+                    string,
+                    EffectiveIntegrationBinding | null
+                  >();
                   Array.from(providers).forEach((provider, index) => {
-                    effectiveByProvider.set(provider, effectiveList[index] ?? null);
+                    effectiveByProvider.set(
+                      provider,
+                      effectiveList[index] ?? null
+                    );
                   });
                   this.rows.set(
                     Array.from(providers)
@@ -293,16 +359,22 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
 
           const options: CredentialOption[] = [];
           const seen = new Set<string>();
-          const push = (list: CredentialBindingView[], scopeType: BindingScopeType) => {
+          const push = (
+            list: CredentialBindingView[],
+            scopeType: BindingScopeType
+          ) => {
             for (const binding of list) {
               if (seen.has(binding.id)) continue;
               seen.add(binding.id);
               options.push({ binding, scopeType });
             }
           };
-          push(data.directCredentials, kind === 'project' ? 'project' : 'workspace');
-          if (workspaceId) push(data.workspaceCredentials, 'workspace');
-          push(data.organizationCredentials, 'organization');
+          push(
+            data.directCredentials,
+            kind === "project" ? "project" : "workspace"
+          );
+          if (workspaceId) push(data.workspaceCredentials, "workspace");
+          push(data.organizationCredentials, "organization");
           this.credentialOptions.set(options);
         },
         error: (failure: unknown) => {
@@ -330,8 +402,8 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
   startOverride(row: IntegrationRow): void {
     this.draft.set({
       provider: row.provider,
-      credentialBindingId: row.effective?.credential?.id ?? '',
-      description: row.effective?.binding.description ?? '',
+      credentialBindingId: row.effective?.credential?.id ?? "",
+      description: row.effective?.binding.description ?? "",
       enabled: true,
     });
     this.formError.set(null);
@@ -354,7 +426,7 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
    * @returns {void}
    */
   patchDraft(field: keyof IntegrationDraft, value: string): void {
-    this.draft.update((current) => ({ ...current, [field]: value ?? '' }));
+    this.draft.update((current) => ({ ...current, [field]: value ?? "" }));
   }
 
   /**
@@ -381,14 +453,17 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
     const draft = this.draft();
     const provider = draft.provider.trim().toLowerCase();
     if (!provider) {
-      this.formError.set('harness.intBindings.validation.provider');
+      this.formError.set("harness.intBindings.validation.provider");
       return;
     }
     if (!isValidProvider(provider)) {
-      this.formError.set('harness.intBindings.validation.providerFormat');
+      this.formError.set("harness.intBindings.validation.providerFormat");
       return;
     }
-    const scope = this.scopeKind() === 'project' ? { projectId: scopeId } : { workspaceId: scopeId };
+    const scope =
+      this.scopeKind() === "project"
+        ? { projectId: scopeId }
+        : { workspaceId: scopeId };
     this.saving.set(true);
     this.formError.set(null);
     this.api
@@ -470,8 +545,9 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
    * @returns {HarnessScopedIntegrationsSourceTone} the direct or effective scope, falling back to `unresolved`.
    */
   sourceOf(row: IntegrationRow): HarnessScopedIntegrationsSourceTone {
-    if (row.direct) return this.scopeKind() === 'workspace' ? 'workspace' : 'project';
-    return row.effective?.effectiveScope ?? 'unresolved';
+    if (row.direct)
+      return this.scopeKind() === "workspace" ? "workspace" : "project";
+    return row.effective?.effectiveScope ?? "unresolved";
   }
 
   /**
@@ -481,15 +557,18 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
    */
   sourceLabelKey(row: IntegrationRow): string {
     if (row.direct) {
-      return this.scopeKind() === 'workspace'
-        ? 'harness.intBindings.source.workspaceOverride'
-        : 'harness.intBindings.source.projectOverride';
+      return this.scopeKind() === "workspace"
+        ? "harness.intBindings.source.workspaceOverride"
+        : "harness.intBindings.source.projectOverride";
     }
-    const source = row.effective?.effectiveScope ?? 'unresolved';
-    if (source === 'workspace') return 'harness.intBindings.source.inheritedWorkspace';
-    if (source === 'organization') return 'harness.intBindings.source.inheritedOrganization';
-    if (source === 'project') return 'harness.intBindings.source.projectOverride';
-    return 'harness.intBindings.source.unresolved';
+    const source = row.effective?.effectiveScope ?? "unresolved";
+    if (source === "workspace")
+      return "harness.intBindings.source.inheritedWorkspace";
+    if (source === "organization")
+      return "harness.intBindings.source.inheritedOrganization";
+    if (source === "project")
+      return "harness.intBindings.source.projectOverride";
+    return "harness.intBindings.source.unresolved";
   }
 
   /**
@@ -506,10 +585,12 @@ export class HarnessScopedIntegrationsComponent implements IDecafComponent {
     }
     const direct = row.direct?.credentialBindingId;
     if (direct) {
-      const option = this.credentialOptions().find((entry) => entry.binding.id === direct);
+      const option = this.credentialOptions().find(
+        (entry) => entry.binding.id === direct
+      );
       return option ? option.binding.key : direct;
     }
-    return '';
+    return "";
   }
 
   /**

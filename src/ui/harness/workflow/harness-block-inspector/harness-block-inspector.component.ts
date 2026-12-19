@@ -19,7 +19,7 @@ import {
   model,
   output,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -31,11 +31,11 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentProfileView, WorkflowBlock } from '../../api/types';
-import type { IHarnessBlockInspectorTheme } from './theme';
-import { harnessBlockInspectorTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { AgentProfileView, WorkflowBlock } from "../../api/types";
+import type { IHarnessBlockInspectorTheme } from "./theme";
+import { harnessBlockInspectorTheme } from "./theme";
 
 /**
  * @description Block inspector (`ngx-decaf-harness-block-inspector`).
@@ -49,7 +49,7 @@ import { harnessBlockInspectorTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-block-inspector',
+  selector: "ngx-decaf-harness-block-inspector",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -60,22 +60,22 @@ import { harnessBlockInspectorTheme } from './theme';
     DcfTextAreaComponent,
     DcfTranslatePipe,
   ],
-  templateUrl: './harness-block-inspector.component.html',
-  styleUrl: './harness-block-inspector.component.scss',
+  templateUrl: "./harness-block-inspector.component.html",
+  styleUrl: "./harness-block-inspector.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessBlockInspector
 export class HarnessBlockInspector implements IDecafComponent {
   /** Theme slots of the inspector. */
-  protected readonly theme: IHarnessBlockInspectorTheme = harnessBlockInspectorTheme;
+  readonly theme: IHarnessBlockInspectorTheme = harnessBlockInspectorTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-block-inspector-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -89,47 +89,57 @@ export class HarnessBlockInspector implements IDecafComponent {
 
   readonly routing = computed(() => {
     const current = this.block();
-    if (!current) return { block: '', cheap: '', fallback: '', agent: '' };
+    if (!current) return { block: "", cheap: "", fallback: "", agent: "" };
     const agent = current.agentId
-      ? (this.agents().find((entry) => entry.id === current.agentId)?.name ?? current.agentId)
-      : '';
+      ? (this.agents().find((entry) => entry.id === current.agentId)?.name ??
+        current.agentId)
+      : "";
     return {
-      block: current.model ?? '',
-      cheap: current.cheapModel ?? '',
-      fallback: current.fallbackModel ?? '',
+      block: current.model ?? "",
+      cheap: current.cheapModel ?? "",
+      fallback: current.fallbackModel ?? "",
       agent,
     };
   });
 
   readonly exec = computed(() => {
     const config = (this.block()?.config ?? {}) as Record<string, unknown>;
-    const text = (value: unknown): string => (value === undefined || value === null ? '' : String(value));
+    const text = (value: unknown): string =>
+      value === undefined || value === null ? "" : String(value);
     return {
-      maxOut: text(config['maxOutputTokens']),
-      exit: text(config['exit']),
-      cap: text(config['cap']),
-      tools: Array.isArray(config['tools'])
-        ? (config['tools'] as unknown[]).map(String).join(', ')
-        : text(config['tools']),
-      runner: text(config['runner']),
-      persona: text(config['persona']),
+      maxOut: text(config["maxOutputTokens"]),
+      exit: text(config["exit"]),
+      cap: text(config["cap"]),
+      tools: Array.isArray(config["tools"])
+        ? (config["tools"] as unknown[]).map(String).join(", ")
+        : text(config["tools"]),
+      runner: text(config["runner"]),
+      persona: text(config["persona"]),
     };
   });
 
   /** Options of the agent select: the unselected placeholder plus one entry per agent profile. */
   readonly agentOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: 'harness.workflow.inspector.pickAgent' },
+    { value: "", text: "harness.workflow.inspector.pickAgent" },
     ...this.agents().map((agent) => ({ value: agent.id, text: agent.name })),
   ]);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -150,11 +160,11 @@ export class HarnessBlockInspector implements IDecafComponent {
   valueOf(value: unknown): string {
     const raw =
       value &&
-      typeof value === 'object' &&
-      'value' in (value as Record<string, unknown>)
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   patch(patch: Partial<WorkflowBlock>): void {
@@ -168,7 +178,8 @@ export class HarnessBlockInspector implements IDecafComponent {
     if (!current) return;
     const next: Record<string, unknown> = { ...(current.config ?? {}) };
     for (const [key, value] of Object.entries(patch)) {
-      if (value === '' || value === null || value === undefined) delete next[key];
+      if (value === "" || value === null || value === undefined)
+        delete next[key];
       else next[key] = value;
     }
     this.patch({ config: next });
@@ -177,7 +188,7 @@ export class HarnessBlockInspector implements IDecafComponent {
   patchTools(value: string): void {
     this.patchConfig({
       tools: value
-        .split(',')
+        .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
     });
@@ -186,7 +197,7 @@ export class HarnessBlockInspector implements IDecafComponent {
   patchOptions(value: string): void {
     this.patch({
       options: value
-        .split(',')
+        .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
     });

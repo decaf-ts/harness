@@ -11,7 +11,7 @@
  * surfaced as a form error. The per-project identity colour is one of the five palette tones of
  * `theme.markTones`, selected with a stable name hash.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,9 +25,9 @@ import {
   signal,
   untracked,
   viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -39,15 +39,15 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { TranslateService } from '@ngx-translate/core';
-import { of, switchMap } from 'rxjs';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { HarnessCostRow } from '../../ai/types';
-import { HarnessWorkspacePickerComponent } from '../harness-workspace-picker/harness-workspace-picker.component';
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
+import { of, switchMap } from "rxjs";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type { HarnessCostRow } from "../../ai/types";
+import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
 import type {
   CreateProjectRequest,
   ProjectView,
@@ -55,9 +55,13 @@ import type {
   TaskView,
   UpdateProjectRequest,
   WorkspaceView,
-} from '../../api/types';
-import type { EditorMode, IHarnessProjectsPageTheme, ProjectHealthTone } from './theme';
-import { harnessProjectsPageTheme } from './theme';
+} from "../../api/types";
+import type {
+  EditorMode,
+  IHarnessProjectsPageTheme,
+  ProjectHealthTone,
+} from "./theme";
+import { harnessProjectsPageTheme } from "./theme";
 
 /**
  * @description Harness projects page (`ngx-decaf-harness-projects-page`).
@@ -81,7 +85,7 @@ import { harnessProjectsPageTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-projects-page',
+  selector: "ngx-decaf-harness-projects-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -96,29 +100,30 @@ import { harnessProjectsPageTheme } from './theme';
     ReactiveFormsModule,
     HarnessWorkspacePickerComponent,
   ],
-  templateUrl: './harness-projects-page.component.html',
-  styleUrl: './harness-projects-page.component.scss',
+  templateUrl: "./harness-projects-page.component.html",
+  styleUrl: "./harness-projects-page.component.scss",
 })
 export class HarnessProjectsPage implements IDecafComponent {
   /** Theme slots of the projects page. */
-  protected readonly theme: IHarnessProjectsPageTheme = harnessProjectsPageTheme;
+  readonly theme: IHarnessProjectsPageTheme = harnessProjectsPageTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
-  private readonly nameInput = viewChild<ElementRef<HTMLElement>>('projectNameInput');
-  private readonly dialogRef = viewChild<ElementRef<HTMLElement>>('dialog');
+  private readonly nameInput =
+    viewChild<ElementRef<HTMLElement>>("projectNameInput");
+  private readonly dialogRef = viewChild<ElementRef<HTMLElement>>("dialog");
 
   private lastTrigger: HTMLElement | null = null;
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-projects-page-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -128,13 +133,13 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly tasks = signal<TaskView[]>([]);
   readonly workspaces = signal<WorkspaceView[]>([]);
   readonly costRows = signal<readonly HarnessCostRow[]>([]);
-  readonly search = signal('');
+  readonly search = signal("");
   readonly selectedProjectId = signal<string | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
-  readonly mode = signal<EditorMode>('idle');
+  readonly mode = signal<EditorMode>("idle");
   readonly editingId = signal<string | null>(null);
   readonly pendingReassign = signal<{ from: string; to: string } | null>(null);
 
@@ -145,18 +150,27 @@ export class HarnessProjectsPage implements IDecafComponent {
     let done = 0;
     let running = 0;
     for (const task of tasks) {
-      if (task.status === 'done') {
+      if (task.status === "done") {
         done += 1;
-      } else if (task.status === 'cancelled') {
+      } else if (task.status === "cancelled") {
         continue;
       } else {
         open += 1;
-        if (task.status === 'blocked') blocked += 1;
-        if (task.status === 'in_progress') running += 1;
+        if (task.status === "blocked") blocked += 1;
+        if (task.status === "in_progress") running += 1;
       }
     }
-    const withWorkspace = this.projects().filter((project) => Boolean(project.workspaceId)).length;
-    return { total: this.projects().length, open, blocked, done, running, withWorkspace };
+    const withWorkspace = this.projects().filter((project) =>
+      Boolean(project.workspaceId)
+    ).length;
+    return {
+      total: this.projects().length,
+      open,
+      blocked,
+      done,
+      running,
+      withWorkspace,
+    };
   });
 
   readonly filteredProjects = computed(() => {
@@ -166,24 +180,34 @@ export class HarnessProjectsPage implements IDecafComponent {
       (project) =>
         project.name.toLowerCase().includes(query) ||
         project.key.toLowerCase().includes(query) ||
-        (project.description ?? '').toLowerCase().includes(query)
+        (project.description ?? "").toLowerCase().includes(query)
     );
   });
 
   readonly selectedProject = computed<ProjectView | null>(() => {
     const id = this.selectedProjectId();
-    return this.projects().find((project) => project.id === id) ?? this.projects()[0] ?? null;
+    return (
+      this.projects().find((project) => project.id === id) ??
+      this.projects()[0] ??
+      null
+    );
   });
 
-  readonly totalSpend = computed(() => this.money(this.costRows().reduce((sum, row) => sum + (row.totalCost ?? 0), 0)));
+  readonly totalSpend = computed(() =>
+    this.money(
+      this.costRows().reduce((sum, row) => sum + (row.totalCost ?? 0), 0)
+    )
+  );
 
-  readonly runningByProject = computed(() => this.countByProject('in_progress'));
-  readonly blockedByProject = computed(() => this.countByProject('blocked'));
+  readonly runningByProject = computed(() =>
+    this.countByProject("in_progress")
+  );
+  readonly blockedByProject = computed(() => this.countByProject("blocked"));
 
   readonly openByProject = computed(() => {
     const counts = new Map<string, number>();
     for (const task of this.tasks()) {
-      if (task.status === 'done' || task.status === 'cancelled') continue;
+      if (task.status === "done" || task.status === "cancelled") continue;
       const projectId = task.projectId;
       if (!projectId) continue;
       counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
@@ -192,7 +216,9 @@ export class HarnessProjectsPage implements IDecafComponent {
   });
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the sidebar search input. */
   readonly searchInputId = computed(() => `${this.uid()}-search`);
@@ -213,9 +239,9 @@ export class HarnessProjectsPage implements IDecafComponent {
 
   /** Options of the visibility select (translated keys). */
   readonly visibilityOptions = [
-    { value: 'private', text: 'harness.projects.visibility.private' },
-    { value: 'team', text: 'harness.projects.visibility.team' },
-    { value: 'public', text: 'harness.projects.visibility.public' },
+    { value: "private", text: "harness.projects.visibility.private" },
+    { value: "team", text: "harness.projects.visibility.team" },
+    { value: "public", text: "harness.projects.visibility.public" },
   ];
 
   /**
@@ -228,7 +254,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   /** Counts tasks in one status per project id. */
-  private countByProject(status: TaskView['status']): Map<string, number> {
+  private countByProject(status: TaskView["status"]): Map<string, number> {
     const counts = new Map<string, number>();
     for (const task of this.tasks()) {
       if (task.status !== status || !task.projectId) continue;
@@ -243,7 +269,7 @@ export class HarnessProjectsPage implements IDecafComponent {
    * @returns {void}
    */
   onSearchValue(value: string): void {
-    this.search.set(value ?? '');
+    this.search.set(value ?? "");
   }
 
   selectProject(project: ProjectView): void {
@@ -251,8 +277,11 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   workspaceLabel(project: ProjectView): string {
-    if (!project.workspaceId) return this.translate.instant('harness.projects.card.noWorkspace');
-    const workspace = this.workspaces().find((row) => row.workspaceId === project.workspaceId);
+    if (!project.workspaceId)
+      return this.translate.instant("harness.projects.card.noWorkspace");
+    const workspace = this.workspaces().find(
+      (row) => row.workspaceId === project.workspaceId
+    );
     if (!workspace) return project.key;
     const path = workspace.path ?? workspace.title;
     const tail = path.split(/[/\\]/).filter(Boolean).pop();
@@ -261,14 +290,21 @@ export class HarnessProjectsPage implements IDecafComponent {
 
   private money(value: number): string {
     try {
-      return new Intl.NumberFormat([], { style: 'currency', currency: 'USD' }).format(value);
+      return new Intl.NumberFormat([], {
+        style: "currency",
+        currency: "USD",
+      }).format(value);
     } catch {
       return `$${value.toFixed(2)}`;
     }
   }
 
   private projectCost(projectId: string): number {
-    return this.costRows().reduce((sum, row) => (row.projectId === projectId ? sum + (row.totalCost ?? 0) : sum), 0);
+    return this.costRows().reduce(
+      (sum, row) =>
+        row.projectId === projectId ? sum + (row.totalCost ?? 0) : sum,
+      0
+    );
   }
 
   spendFor(projectId: string): string {
@@ -290,7 +326,7 @@ export class HarnessProjectsPage implements IDecafComponent {
       if (task.projectId !== projectId || !task.assignee) continue;
       counts.set(task.assignee, (counts.get(task.assignee) ?? 0) + 1);
     }
-    let best = '';
+    let best = "";
     let bestCount = 0;
     for (const [name, count] of counts) {
       if (count > bestCount) {
@@ -298,32 +334,32 @@ export class HarnessProjectsPage implements IDecafComponent {
         bestCount = count;
       }
     }
-    return best || this.translate.instant('harness.projects.table.none');
+    return best || this.translate.instant("harness.projects.table.none");
   }
 
   healthTone(project: ProjectView): ProjectHealthTone {
-    if (!project.workspaceId) return 'warning';
-    if ((this.blockedByProject().get(project.id) ?? 0) > 0) return 'warning';
-    return 'success';
+    if (!project.workspaceId) return "warning";
+    if ((this.blockedByProject().get(project.id) ?? 0) > 0) return "warning";
+    return "success";
   }
 
   healthLabel(project: ProjectView): string {
     const tone = this.healthTone(project);
     return this.translate.instant(
-      tone === 'success'
-        ? 'harness.projects.health.healthy'
-        : tone === 'warning'
-          ? 'harness.projects.health.attention'
-          : 'harness.projects.health.blocked'
+      tone === "success"
+        ? "harness.projects.health.healthy"
+        : tone === "warning"
+          ? "harness.projects.health.attention"
+          : "harness.projects.health.blocked"
     );
   }
 
   initials(label: string): string {
     const words = label
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
       .split(/\s+/)
       .filter(Boolean);
-    if (!words.length) return '–';
+    if (!words.length) return "–";
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return (words[0][0] + words[1][0]).toUpperCase();
   }
@@ -338,24 +374,31 @@ export class HarnessProjectsPage implements IDecafComponent {
    */
   projectMarkTone(project: ProjectView): string {
     let hash = 0;
-    for (const char of project.name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+    for (const char of project.name)
+      hash = (hash * 31 + char.charCodeAt(0)) % 360;
     return this.theme.markTones[hash % this.theme.markTones.length];
   }
 
   readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(160)]],
-    key: ['', [Validators.required, Validators.maxLength(40)]],
-    description: [''],
-    workspaceId: [''],
-    defaultBranch: [''],
-    visibility: ['team'],
+    name: ["", [Validators.required, Validators.maxLength(160)]],
+    key: ["", [Validators.required, Validators.maxLength(40)]],
+    description: [""],
+    workspaceId: [""],
+    defaultBranch: [""],
+    visibility: ["team"],
   });
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     this.load();
     this.loadWorkspaces();
@@ -363,7 +406,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   private loadCosts(): void {
-    if (typeof this.api.aiCostRows !== 'function') {
+    if (typeof this.api.aiCostRows !== "function") {
       this.costRows.set([]);
       return;
     }
@@ -436,17 +479,17 @@ export class HarnessProjectsPage implements IDecafComponent {
    */
   startCreate(trigger?: Event): void {
     this.rememberTrigger(trigger);
-    this.mode.set('create');
+    this.mode.set("create");
     this.editingId.set(null);
     this.formError.set(null);
     this.pendingReassign.set(null);
     this.form.reset({
-      name: '',
-      key: '',
-      description: '',
-      workspaceId: '',
-      defaultBranch: '',
-      visibility: 'team',
+      name: "",
+      key: "",
+      description: "",
+      workspaceId: "",
+      defaultBranch: "",
+      visibility: "team",
     });
     this.focusName();
   }
@@ -460,23 +503,23 @@ export class HarnessProjectsPage implements IDecafComponent {
    */
   startEdit(project: ProjectView, trigger?: Event): void {
     this.rememberTrigger(trigger);
-    this.mode.set('edit');
+    this.mode.set("edit");
     this.editingId.set(project.id);
     this.formError.set(null);
     this.pendingReassign.set(null);
     this.form.reset({
       name: project.name,
       key: project.key,
-      description: project.description ?? '',
-      workspaceId: project.workspaceId ?? '',
-      defaultBranch: project.defaultBranch ?? '',
+      description: project.description ?? "",
+      workspaceId: project.workspaceId ?? "",
+      defaultBranch: project.defaultBranch ?? "",
       visibility: project.visibility,
     });
     this.focusName();
   }
 
   cancel(): void {
-    this.mode.set('idle');
+    this.mode.set("idle");
     this.editingId.set(null);
     this.formError.set(null);
     this.pendingReassign.set(null);
@@ -512,8 +555,11 @@ export class HarnessProjectsPage implements IDecafComponent {
     if (this.form.invalid || this.saving()) return;
     const value = this.form.getRawValue();
     const id = this.editingId();
-    const editing = this.mode() === 'edit' && Boolean(id);
-    const current = editing ? (this.projects().find((project) => project.id === id)?.workspaceId ?? '') : '';
+    const editing = this.mode() === "edit" && Boolean(id);
+    const current = editing
+      ? (this.projects().find((project) => project.id === id)?.workspaceId ??
+        "")
+      : "";
     const next = value.workspaceId.trim();
     if (editing && next !== current && current && !reassignConfirmed) {
       this.pendingReassign.set({ from: current, to: next });
@@ -530,7 +576,10 @@ export class HarnessProjectsPage implements IDecafComponent {
     this.saving.set(true);
     this.formError.set(null);
     if (!editing) {
-      const body: CreateProjectRequest = { ...base, workspaceId: next || undefined };
+      const body: CreateProjectRequest = {
+        ...base,
+        workspaceId: next || undefined,
+      };
       this.api
         .createProject(body)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -553,9 +602,17 @@ export class HarnessProjectsPage implements IDecafComponent {
         switchMap((updated) => {
           if (next === current) return of(updated);
           const workspace$ = next
-            ? this.api.assignProjectWorkspace(id as string, next, reassignConfirmed)
+            ? this.api.assignProjectWorkspace(
+                id as string,
+                next,
+                reassignConfirmed
+              )
             : this.api.clearProjectWorkspace(id as string);
-          return workspace$.pipe(switchMap((assigned) => of({ ...updated, workspaceId: assigned.workspaceId })));
+          return workspace$.pipe(
+            switchMap((assigned) =>
+              of({ ...updated, workspaceId: assigned.workspaceId })
+            )
+          );
         }),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -588,12 +645,12 @@ export class HarnessProjectsPage implements IDecafComponent {
    * @returns {void}
    */
   onDialogKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === "Escape") {
       event.preventDefault();
       this.cancel();
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== "Tab") return;
     const dialog = this.dialogRef()?.nativeElement;
     if (!dialog) return;
     const focusable = Array.from(
@@ -619,7 +676,10 @@ export class HarnessProjectsPage implements IDecafComponent {
       this.lastTrigger = target;
       return;
     }
-    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    if (
+      typeof document !== "undefined" &&
+      document.activeElement instanceof HTMLElement
+    ) {
       this.lastTrigger = document.activeElement;
     }
   }
@@ -635,7 +695,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   private focusName(): void {
     setTimeout(() => {
       const host = this.nameInput()?.nativeElement;
-      const control = host?.querySelector<HTMLElement>('input');
+      const control = host?.querySelector<HTMLElement>("input");
       (control ?? host)?.focus();
     }, 0);
   }

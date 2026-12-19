@@ -16,11 +16,17 @@ import {
   input,
   model,
   untracked,
-} from '@angular/core';
-import { AngularEngineKeys, DcfTranslatePipe, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IHarnessPlanTableTheme } from './theme';
-import { harnessPlanTableTheme } from './theme';
+} from "@angular/core";
+import {
+  AngularEngineKeys,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { IHarnessPlanTableTheme } from "./theme";
+import { harnessPlanTableTheme } from "./theme";
 
 /**
  * @description Lifecycle state of one plan step.
@@ -29,7 +35,7 @@ import { harnessPlanTableTheme } from './theme';
  * @typedef HarnessPlanStepStatus
  * @category HarnessChat
  */
-export type HarnessPlanStepStatus = 'pending' | 'in_progress' | 'completed';
+export type HarnessPlanStepStatus = "pending" | "in_progress" | "completed";
 
 /**
  * @description One prioritized step of the session plan.
@@ -62,25 +68,25 @@ export interface HarnessPlanStep {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-plan-table',
+  selector: "ngx-decaf-harness-plan-table",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfTranslatePipe],
-  templateUrl: './harness-plan-table.component.html',
-  styleUrl: './harness-plan-table.component.scss',
+  templateUrl: "./harness-plan-table.component.html",
+  styleUrl: "./harness-plan-table.component.scss",
 })
 export class HarnessPlanTableComponent implements IDecafComponent {
   /** Theme slots of the plan table. */
-  protected readonly theme: IHarnessPlanTableTheme = harnessPlanTableTheme;
+  readonly theme: IHarnessPlanTableTheme = harnessPlanTableTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-plan-table-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -90,13 +96,21 @@ export class HarnessPlanTableComponent implements IDecafComponent {
   readonly steps = input<readonly HarnessPlanStep[]>([]);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 

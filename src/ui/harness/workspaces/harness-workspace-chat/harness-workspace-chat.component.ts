@@ -20,8 +20,8 @@ import {
   inject,
   signal,
   viewChild,
-} from '@angular/core';
-import { Dynamic } from '@decaf-ts/for-angular';
+} from "@angular/core";
+import { Dynamic } from "@decaf-ts/for-angular";
 import {
   AgentChatService,
   DcfChatAttachmentInputComponent,
@@ -31,21 +31,27 @@ import {
   DcfChatMessageComponent,
   DcfChatModelSelectorComponent,
   DcfChatThinkingMessageComponent,
-} from '@harness/agent';
-import type { AgentChatModel, AgentChatStagedAttachment } from '@harness/agent';
-import { MAX_CANDIDATES, activeAtQuery, candidateRows, protectPastedMentions, rankEntries } from '@decaf-ts/for-angular/files';
-import { HarnessAtFilePickerComponent } from '../../chat/harness-at-file-picker/harness-at-file-picker.component';
-import type { HarnessAtFileCandidate } from '../../chat/harness-at-file-picker/harness-at-file-picker.component';
-import { HARNESS_WORKSPACE_API } from '../workspace-api';
-import type { HarnessFileEntry, HarnessWorkspaceIndex } from '../workspace-api';
-import { WorkspaceService } from '../workspace.service';
-import { HarnessWorkspaceApprovalSelectorComponent } from '../harness-workspace-approval-selector/harness-workspace-approval-selector.component';
-import { harnessWorkspaceChatTheme } from './theme';
-import type { IHarnessWorkspaceChatTheme } from './theme';
+} from "@harness/agent";
+import type { AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
+import {
+  MAX_CANDIDATES,
+  activeAtQuery,
+  candidateRows,
+  protectPastedMentions,
+  rankEntries,
+} from "@decaf-ts/for-angular/files";
+import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
+import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
+import { HARNESS_WORKSPACE_API } from "../workspace-api";
+import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
+import { WorkspaceService } from "../workspace.service";
+import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
+import { harnessWorkspaceChatTheme } from "./theme";
+import type { IHarnessWorkspaceChatTheme } from "./theme";
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-chat',
+  selector: "ngx-decaf-harness-workspace-chat",
   standalone: true,
   imports: [
     DcfChatConversationComponent,
@@ -58,12 +64,12 @@ import type { IHarnessWorkspaceChatTheme } from './theme';
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
   ],
-  templateUrl: './harness-workspace-chat.component.html',
+  templateUrl: "./harness-workspace-chat.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceChatComponent implements OnInit {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
+  readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
 
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);
@@ -82,10 +88,12 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly error = this.chat.error;
   /** Thinking placeholder shows while no assistant message is streaming yet. */
   protected readonly showThinking = computed(
-    () => this.running() && !this.messages().some((message) => message.streaming === true)
+    () =>
+      this.running() &&
+      !this.messages().some((message) => message.streaming === true)
   );
   /** Composer draft text. */
-  protected readonly draft = signal('');
+  protected readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
   protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
   private attachmentSequence = 0;
@@ -114,16 +122,20 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly atActiveIndex = signal(0);
 
   /** Ranked and display-ready candidates for the active query. */
-  protected readonly atCandidates = computed<readonly HarnessAtFileCandidate[]>(() => {
-    const query = this.atQuery();
-    if (query === null) return [];
-    return candidateRows(rankEntries(this.atEntries(), query, MAX_CANDIDATES)).map((row) => ({
-      relative: row.entry.relative,
-      kind: row.kind,
-      name: row.name,
-      ...(row.description ? { description: row.description } : {}),
-    }));
-  });
+  protected readonly atCandidates = computed<readonly HarnessAtFileCandidate[]>(
+    () => {
+      const query = this.atQuery();
+      if (query === null) return [];
+      return candidateRows(
+        rankEntries(this.atEntries(), query, MAX_CANDIDATES)
+      ).map((row) => ({
+        relative: row.entry.relative,
+        kind: row.kind,
+        name: row.name,
+        ...(row.description ? { description: row.description } : {}),
+      }));
+    }
+  );
 
   private loadedIndexKey: string | null = null;
   private indexPromise: Promise<void> | null = null;
@@ -149,7 +161,7 @@ export class HarnessWorkspaceChatComponent implements OnInit {
     const staged = files.map<AgentChatStagedAttachment>((file) => ({
       id: `attachment:${++this.attachmentSequence}`,
       name: file.name,
-      mime: file.type || 'application/octet-stream',
+      mime: file.type || "application/octet-stream",
       size: file.size,
       file,
     }));
@@ -158,7 +170,9 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   /** Drops one staged attachment. */
   protected handleRemoveAttachment(id: string): void {
-    this.attachments.update((current) => current.filter((attachment) => attachment.id !== id));
+    this.attachments.update((current) =>
+      current.filter((attachment) => attachment.id !== id)
+    );
   }
 
   /** Selects the model and resets the effort to the model default. */
@@ -212,16 +226,18 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   /** Replaces the active token with `@relative/` and keeps the picker open inside the folder. */
   handleNavigate(candidate: HarnessAtFileCandidate): void {
-    if (candidate.kind !== 'dir') return;
+    if (candidate.kind !== "dir") return;
     const textarea = this.textareaElement();
     const text = this.draft();
     const caret = textarea?.selectionStart ?? text.length;
-    const token = activeAtQuery(text, caret) ?? activeAtQuery(text, text.length);
+    const token =
+      activeAtQuery(text, caret) ?? activeAtQuery(text, text.length);
     if (!token) return;
     const replacement = `@${candidate.relative}/`;
     const nextCaret = token.start + replacement.length;
     if (!textarea) {
-      const next = text.slice(0, token.start) + replacement + text.slice(token.end);
+      const next =
+        text.slice(0, token.start) + replacement + text.slice(token.end);
       this.composer()?.setDraft(next);
       return;
     }
@@ -233,9 +249,15 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   /** Handles Tab and ArrowRight intents the library composer leaves to the host. */
   handleKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || !this.atFileEnabled() || this.atQuery() === null) return;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      !this.atFileEnabled() ||
+      this.atQuery() === null
+    )
+      return;
     if (!(event.target instanceof HTMLTextAreaElement)) return;
-    if (event.key === 'Tab') {
+    if (event.key === "Tab") {
       const active = this.activeCandidate();
       if (!active) return;
       event.preventDefault();
@@ -247,9 +269,16 @@ export class HarnessWorkspaceChatComponent implements OnInit {
       this.handlePick(active);
       return;
     }
-    if (event.key !== 'ArrowRight' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (
+      event.key !== "ArrowRight" ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     const active = this.activeCandidate();
-    if (!active || active.kind !== 'dir') return;
+    if (!active || active.kind !== "dir") return;
     if (event.target.selectionStart !== event.target.selectionEnd) return;
     const token = activeAtQuery(this.draft(), event.target.selectionStart);
     if (!token || token.end !== event.target.selectionStart) return;
@@ -261,8 +290,8 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Protects pasted `@` tokens with the invisible pasted-mention marker. */
   handlePaste(event: ClipboardEvent): void {
     if (!this.atFileEnabled() || !this.ignorePastedMentions()) return;
-    const text = event.clipboardData?.getData('text/plain') ?? '';
-    if (!text.includes('@')) return;
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (!text.includes("@")) return;
     const protectedText = protectPastedMentions(text);
     if (protectedText === text) return;
     event.preventDefault();
@@ -273,10 +302,11 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   private async loadAtFileAvailability(): Promise<void> {
     try {
       const [pluginEnabled, settings] = await Promise.all([
-        this.api.isPluginEnabled('files'),
+        this.api.isPluginEnabled("files"),
         this.api.filesSettings({ quiet: true }).catch(() => null),
       ]);
-      const enabled = pluginEnabled && settings !== null && settings.enabled !== false;
+      const enabled =
+        pluginEnabled && settings !== null && settings.enabled !== false;
       this.ignorePastedMentions.set(settings?.ignorePastedMentions !== false);
       this.atFileEnabled.set(enabled);
       if (!enabled) {
@@ -318,7 +348,7 @@ export class HarnessWorkspaceChatComponent implements OnInit {
     try {
       return await this.api.filesSearch(sessionId, { quiet: true });
     } catch (error) {
-      if (!errorMessageOf(error).includes('Unknown session')) throw error;
+      if (!errorMessageOf(error).includes("Unknown session")) throw error;
       return this.api.filesSearch(undefined, { quiet: true });
     }
   }
@@ -326,22 +356,28 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   private activeCandidate(): HarnessAtFileCandidate | null {
     const candidates = this.atCandidates();
     if (candidates.length === 0) return null;
-    const index = Math.min(Math.max(this.atActiveIndex(), 0), candidates.length - 1);
+    const index = Math.min(
+      Math.max(this.atActiveIndex(), 0),
+      candidates.length - 1
+    );
     return candidates[index] ?? null;
   }
 
   private textareaElement(): HTMLTextAreaElement | null {
-    return this.host.nativeElement.querySelector<HTMLTextAreaElement>('ngx-decaf-text-area textarea');
+    return this.host.nativeElement.querySelector<HTMLTextAreaElement>(
+      "ngx-decaf-text-area textarea"
+    );
   }
 }
 
 /** Extracts a readable message from an unknown rejection. */
 function errorMessageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
-  if (typeof error === 'string') return error;
-  if (error && typeof error === 'object') {
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object") {
     const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim().length > 0) return message;
+    if (typeof message === "string" && message.trim().length > 0)
+      return message;
   }
   return String(error);
 }

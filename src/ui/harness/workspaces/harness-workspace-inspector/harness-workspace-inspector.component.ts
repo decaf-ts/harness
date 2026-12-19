@@ -7,7 +7,7 @@
  * @class HarnessWorkspaceInspectorComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-inspector/harness-workspace-inspector.component
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,20 +17,20 @@ import {
   inject,
   signal,
   untracked,
-} from '@angular/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+} from "@angular/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   DcfCardTitleComponent,
   DcfEmptyStateComponent,
   DcfProgressComponent,
   DcfSpinnerComponent,
   Dynamic,
-} from '@decaf-ts/for-angular';
-import { WorkspaceService } from '../workspace.service';
-import { HARNESS_WORKSPACE_API } from '../workspace-api';
-import type { CostTotals, HarnessBudgetView } from '../workspace-api';
-import { harnessWorkspaceInspectorTheme } from './theme';
-import type { IHarnessWorkspaceInspectorTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import { WorkspaceService } from "../workspace.service";
+import { HARNESS_WORKSPACE_API } from "../workspace-api";
+import type { CostTotals, HarnessBudgetView } from "../workspace-api";
+import { harnessWorkspaceInspectorTheme } from "./theme";
+import type { IHarnessWorkspaceInspectorTheme } from "./theme";
 
 /** Extracts a readable message from an unknown rejection. */
 function errorMessageOf(error: unknown): string {
@@ -40,7 +40,7 @@ function errorMessageOf(error: unknown): string {
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-inspector',
+  selector: "ngx-decaf-harness-workspace-inspector",
   standalone: true,
   imports: [
     CommonModule,
@@ -50,12 +50,13 @@ function errorMessageOf(error: unknown): string {
     DcfProgressComponent,
     DcfSpinnerComponent,
   ],
-  templateUrl: './harness-workspace-inspector.component.html',
+  templateUrl: "./harness-workspace-inspector.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceInspectorComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IHarnessWorkspaceInspectorTheme = harnessWorkspaceInspectorTheme;
+  readonly theme: IHarnessWorkspaceInspectorTheme =
+    harnessWorkspaceInspectorTheme;
 
   private readonly page = inject(WorkspaceService);
   private readonly api = inject(HARNESS_WORKSPACE_API);
@@ -96,7 +97,9 @@ export class HarnessWorkspaceInspectorComponent {
 
   /** Providers with a configured cap. */
   protected readonly cappedProviders = computed(() =>
-    (this.budget()?.providerUsage ?? []).filter((entry) => entry.cap !== null && entry.cap > 0)
+    (this.budget()?.providerUsage ?? []).filter(
+      (entry) => entry.cap !== null && entry.cap > 0
+    )
   );
 
   private usageSeq = 0;
@@ -116,8 +119,13 @@ export class HarnessWorkspaceInspectorComponent {
     const effort = this.selectedEffort();
     const model = this.selectedModel();
     const resolved = effort ?? model?.reasoning?.defaultEffort ?? null;
-    if (!resolved) return this.translate.instant('harness.workspace.inspector.providerDefault');
-    const match = model?.reasoning?.efforts.find((item) => item.id === resolved);
+    if (!resolved)
+      return this.translate.instant(
+        "harness.workspace.inspector.providerDefault"
+      );
+    const match = model?.reasoning?.efforts.find(
+      (item) => item.id === resolved
+    );
     return match?.name ?? resolved;
   }
 
@@ -131,25 +139,27 @@ export class HarnessWorkspaceInspectorComponent {
     const value = Number.isFinite(amount) ? amount : 0;
     try {
       return new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: currency || 'USD',
+        style: "currency",
+        currency: currency || "USD",
         maximumFractionDigits: 4,
       }).format(value);
     } catch {
-      return `${value} ${currency || 'USD'}`;
+      return `${value} ${currency || "USD"}`;
     }
   }
 
   /** Formats an integer count. */
   protected formatCount(value: number): string {
-    return new Intl.NumberFormat(undefined).format(Number.isFinite(value) ? value : 0);
+    return new Intl.NumberFormat(undefined).format(
+      Number.isFinite(value) ? value : 0
+    );
   }
 
   /** Formats a timestamp as a local date/time. */
   protected formatDate(raw: string | Date | undefined): string {
-    if (raw === undefined || raw === null) return '';
+    if (raw === undefined || raw === null) return "";
     const date = raw instanceof Date ? raw : new Date(raw);
-    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
   }
 
   private async loadUsage(sessionId: string | null): Promise<void> {

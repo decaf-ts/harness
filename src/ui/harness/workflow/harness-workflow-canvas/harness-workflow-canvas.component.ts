@@ -23,10 +23,10 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { NgStyle } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+} from "@angular/core";
+import { NgStyle } from "@angular/common";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ActivatedRoute } from "@angular/router";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -37,10 +37,13 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { harnessErrorMessage } from '../../api/errors';
-import { HarnessUiApi, type WorkflowValidationResponse } from '../../api/harness-api.service';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { harnessErrorMessage } from "../../api/errors";
+import {
+  HarnessUiApi,
+  type WorkflowValidationResponse,
+} from "../../api/harness-api.service";
 import {
   BLOCK_PALETTE,
   type AgentProfileView,
@@ -50,11 +53,11 @@ import {
   type WorkflowRunEvent,
   type WorkflowRunView,
   type WorkflowView,
-} from '../../api/types';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import { HarnessBlockInspector } from '../harness-block-inspector/harness-block-inspector.component';
-import { HarnessBlockPalette } from '../harness-block-palette/harness-block-palette.component';
-import { defaultDocument, deriveBlockMix, newBlock } from '../block-mix';
+} from "../../api/types";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import { HarnessBlockInspector } from "../harness-block-inspector/harness-block-inspector.component";
+import { HarnessBlockPalette } from "../harness-block-palette/harness-block-palette.component";
+import { defaultDocument, deriveBlockMix, newBlock } from "../block-mix";
 import {
   applyWorkflowRunEvent,
   isWorkflowRunTerminal,
@@ -62,10 +65,10 @@ import {
   mergeWorkflowRunView,
   replayWorkflowRunEvents,
   type WorkflowLiveRun,
-} from '../workflow-live-run';
-import { buildWorkflowStage } from '../workflow-stage';
-import type { IHarnessWorkflowCanvasTheme } from './theme';
-import { harnessWorkflowCanvasTheme } from './theme';
+} from "../workflow-live-run";
+import { buildWorkflowStage } from "../workflow-stage";
+import type { IHarnessWorkflowCanvasTheme } from "./theme";
+import { harnessWorkflowCanvasTheme } from "./theme";
 
 /**
  * @description Local-storage key holding the id of the last workflow opened in
@@ -76,7 +79,7 @@ import { harnessWorkflowCanvasTheme } from './theme';
  * @category Harness UI
  * @memberOf module:harness-ui/workflow/harness-workflow-canvas
  */
-const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
+const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
 
 /**
  * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
@@ -101,7 +104,7 @@ const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workflow-canvas',
+  selector: "ngx-decaf-harness-workflow-canvas",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -115,35 +118,45 @@ const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
     HarnessBlockPalette,
     HarnessBlockInspector,
   ],
-  templateUrl: './harness-workflow-canvas.component.html',
-  styleUrl: './harness-workflow-canvas.component.scss',
+  templateUrl: "./harness-workflow-canvas.component.html",
+  styleUrl: "./harness-workflow-canvas.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessWorkflowCanvas
-export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy {
+export class HarnessWorkflowCanvas
+  implements IDecafComponent, OnInit, OnDestroy
+{
   /** Theme slots of the workflow canvas. */
-  protected readonly theme: IHarnessWorkflowCanvasTheme = harnessWorkflowCanvasTheme;
+  readonly theme: IHarnessWorkflowCanvasTheme = harnessWorkflowCanvasTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-workflow-canvas-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -166,11 +179,11 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   /** Editable workflow document (cloned from the selected workflow). */
   readonly doc = signal<WorkflowDocument>(defaultDocument());
   /** Workflow name draft. */
-  readonly name = signal('Untitled workflow');
+  readonly name = signal("Untitled workflow");
   /** Id of the stage node currently selected for the inspector. */
   readonly selectedNodeId = signal<string | undefined>(undefined);
   /** Block kind chosen in the toolbar dropdown for {@link addSelectedBlock}. */
-  readonly addBlockKind = signal<BlockKind>('llm');
+  readonly addBlockKind = signal<BlockKind>("llm");
   /** Palette entries available for adding blocks. */
   readonly palette = BLOCK_PALETTE;
   /** Options of the add-block kind select, one per palette entry. */
@@ -178,29 +191,33 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     this.palette.map((entry) => ({ value: entry.kind, text: entry.labelKey }))
   );
   /** Options of the select-node toolbar select: the empty entry plus every document node. */
-  readonly nodeSelectOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: 'harness.workflow.toolbar.noSelection' },
-    ...this.doc().nodes.map((node) => ({
-      value: node.id,
-      text: `${node.label || node.kind} · ${node.id}`,
-    })),
-  ]);
+  readonly nodeSelectOptions = computed<{ value: string; text: string }[]>(
+    () => [
+      { value: "", text: "harness.workflow.toolbar.noSelection" },
+      ...this.doc().nodes.map((node) => ({
+        value: node.id,
+        text: `${node.label || node.kind} · ${node.id}`,
+      })),
+    ]
+  );
   /** Options of the edge source select: the empty entry plus every document node id. */
   readonly edgeFromOptions = computed<{ value: string; text: string }[]>(() =>
-    this.edgeNodeOptions('harness.workflow.edges.from')
+    this.edgeNodeOptions("harness.workflow.edges.from")
   );
   /** Options of the edge target select: the empty entry plus every document node id. */
   readonly edgeToOptions = computed<{ value: string; text: string }[]>(() =>
-    this.edgeNodeOptions('harness.workflow.edges.to')
+    this.edgeNodeOptions("harness.workflow.edges.to")
   );
   /** Options of the edge branch select: always, `true`, or `false`. */
   readonly edgeBranchOptions: { value: string; text: string }[] = [
-    { value: '', text: 'harness.workflow.edges.always' },
-    { value: 'true', text: 'true' },
-    { value: 'false', text: 'false' },
+    { value: "", text: "harness.workflow.edges.always" },
+    { value: "true", text: "true" },
+    { value: "false", text: "false" },
   ];
   /** Latest validation result for the document. */
-  readonly validation = signal<WorkflowValidationResponse | undefined>(undefined);
+  readonly validation = signal<WorkflowValidationResponse | undefined>(
+    undefined
+  );
   /** Latest persisted run view for the open run. */
   readonly run = signal<WorkflowRunView | undefined>(undefined);
   /** Live run state folded from the SSE event stream. */
@@ -208,7 +225,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   /** Runs recorded for the selected workflow. */
   readonly runs = signal<WorkflowRunView[]>([]);
   /** Input passed to the next run. */
-  readonly runInput = signal('');
+  readonly runInput = signal("");
   /** Whether a run is being started. */
   readonly starting = signal(false);
   /** Whether the open run is being cancelled. */
@@ -216,11 +233,11 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   /** Whether the run SSE stream is currently open. */
   readonly streaming = signal(false);
   /** Edge-form source node id. */
-  readonly edgeFrom = signal('');
+  readonly edgeFrom = signal("");
   /** Edge-form target node id. */
-  readonly edgeTo = signal('');
+  readonly edgeTo = signal("");
   /** Edge-form branch condition: empty, `"true"`, or `"false"`. */
-  readonly edgeBranch = signal<'' | 'true' | 'false'>('');
+  readonly edgeBranch = signal<"" | "true" | "false">("");
   private readonly requestedId = signal<string | undefined>(undefined);
   private readonly nowTick = signal(Date.now());
   private streamAbort: AbortController | undefined;
@@ -229,7 +246,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   /** Deterministic/LLM block mix used by the header badge. */
   readonly mix = computed(() => deriveBlockMix(this.doc()));
   /** The stage node currently selected for the inspector, if any. */
-  readonly selectedNode = computed(() => this.doc().nodes.find((node) => node.id === this.selectedNodeId()));
+  readonly selectedNode = computed(() =>
+    this.doc().nodes.find((node) => node.id === this.selectedNodeId())
+  );
   /** Laid-out stage view (positions, edges, tones, run status) for the canvas. */
   readonly stage = computed(() =>
     buildWorkflowStage(this.doc(), {
@@ -245,7 +264,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     const nodes = this.doc().nodes;
     return {
       nodes: nodes.length,
-      gates: nodes.filter((node) => node.kind === 'human').length,
+      gates: nodes.filter((node) => node.kind === "human").length,
       cap: this.capValue(),
     };
   });
@@ -260,18 +279,24 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   private capValue(): string {
     const asNumber = (value: unknown): number | undefined => {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (typeof value === 'string') {
-        const parsed = Number(value.replace(/[^0-9.]/g, ''));
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+      if (typeof value === "string") {
+        const parsed = Number(value.replace(/[^0-9.]/g, ""));
         return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
       }
       return undefined;
     };
     const variables = this.doc().variables ?? {};
-    const declared = asNumber(variables['cap']) ?? asNumber(variables['perRunCap']) ?? asNumber(variables['budgetCap']);
+    const declared =
+      asNumber(variables["cap"]) ??
+      asNumber(variables["perRunCap"]) ??
+      asNumber(variables["budgetCap"]);
     if (declared !== undefined) return `$${declared.toFixed(2)}`;
-    const summed = this.doc().nodes.reduce((total, node) => total + (asNumber((node.config ?? {})['cap']) ?? 0), 0);
-    return summed > 0 ? `$${summed.toFixed(2)}` : '';
+    const summed = this.doc().nodes.reduce(
+      (total, node) => total + (asNumber((node.config ?? {})["cap"]) ?? 0),
+      0
+    );
+    return summed > 0 ? `$${summed.toFixed(2)}` : "";
   }
 
   /** Live run merged with the persisted run view, when both exist. */
@@ -286,18 +311,24 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   /** Log entries from the live run, when any. */
   readonly logEntries = computed(() => this.liveRun()?.logs ?? []);
   /** Effective run status (live, then persisted, then `"pending"`). */
-  readonly status = computed(() => this.liveRun()?.status ?? this.run()?.status ?? 'pending');
+  readonly status = computed(
+    () => this.liveRun()?.status ?? this.run()?.status ?? "pending"
+  );
   /** Whether the open run is still running or pending. */
   readonly isActive = computed(() => {
     if (!this.liveRun()) return false;
     const status = this.status();
-    return status === 'running' || status === 'pending';
+    return status === "running" || status === "pending";
   });
   /** Whether the open run can be cancelled. */
   readonly canCancel = computed(() => {
     if (!this.liveRun()) return false;
     const status = this.status();
-    return status === 'running' || status === 'pending' || status === 'awaiting_human';
+    return (
+      status === "running" ||
+      status === "pending" ||
+      status === "awaiting_human"
+    );
   });
   /** Elapsed run time in milliseconds, or `undefined` before a start time. */
   readonly elapsedMs = computed(() => {
@@ -314,7 +345,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    * @method
    */
   ngOnInit(): void {
-    this.requestedId.set(this.route?.snapshot?.paramMap?.get('workflowId') ?? undefined);
+    this.requestedId.set(
+      this.route?.snapshot?.paramMap?.get("workflowId") ?? undefined
+    );
     this.loadWorkflows();
     this.loadAgents();
   }
@@ -349,7 +382,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
           const lastUsed = requested ? undefined : this.readLastWorkflowId();
           const target = requested
             ? rows.find((entry) => entry.id === requested)
-            : ((lastUsed ? rows.find((entry) => entry.id === lastUsed) : undefined) ?? rows[0]);
+            : ((lastUsed
+                ? rows.find((entry) => entry.id === lastUsed)
+                : undefined) ?? rows[0]);
           if (target && this.selected()?.id !== target.id) this.select(target);
         },
         error: (error: unknown) => {
@@ -410,7 +445,8 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   private readLastWorkflowId(): string | undefined {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return undefined;
+      if (typeof window === "undefined" || !window.localStorage)
+        return undefined;
       return window.localStorage.getItem(LAST_WORKFLOW_KEY) ?? undefined;
     } catch {
       return undefined;
@@ -427,7 +463,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   private rememberWorkflow(id: string): void {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return;
+      if (typeof window === "undefined" || !window.localStorage) return;
       window.localStorage.setItem(LAST_WORKFLOW_KEY, id);
     } catch {
       return;
@@ -500,7 +536,10 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
         next: (events) => {
           this.live.update((live) => {
             const seed = live ?? liveRunFromView(view);
-            return mergeWorkflowRunView(replayWorkflowRunEvents(seed, events ?? []), view);
+            return mergeWorkflowRunView(
+              replayWorkflowRunEvents(seed, events ?? []),
+              view
+            );
           });
         },
         // A run predating the event log has no history; the run view still
@@ -517,10 +556,10 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   formatTime(value: number): string {
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '—';
+    if (Number.isNaN(date.getTime())) return "—";
     return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      dateStyle: "medium",
+      timeStyle: "short",
     }).format(date);
   }
 
@@ -564,7 +603,8 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   blockTokens(nodeId: string): number {
     const cost =
-      this.run()?.results?.find((result) => result.nodeId === nodeId)?.cost ?? this.run()?.costByBlock?.[nodeId];
+      this.run()?.results?.find((result) => result.nodeId === nodeId)?.cost ??
+      this.run()?.costByBlock?.[nodeId];
     return (cost?.inputTokens ?? 0) + (cost?.outputTokens ?? 0);
   }
 
@@ -578,7 +618,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     const view = this.run();
     const result = view?.results?.find((entry) => entry.nodeId === nodeId);
     const cost = result?.cost ?? view?.costByBlock?.[nodeId];
-    const currency = cost?.currency ?? view?.currency ?? 'USD';
+    const currency = cost?.currency ?? view?.currency ?? "USD";
     return `${cost?.totalCost ?? 0} ${currency}`;
   }
 
@@ -593,7 +633,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     this.stopStream();
     this.selected.set(undefined);
     this.doc.set(defaultDocument());
-    this.name.set('Untitled workflow');
+    this.name.set("Untitled workflow");
     this.selectedNodeId.set(undefined);
     this.validation.set(undefined);
     this.run.set(undefined);
@@ -616,7 +656,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     this.doc.update((document) => ({
       ...document,
       nodes: [...document.nodes, block],
-      ...(kind === 'trigger' && !document.entry ? { entry: block.id } : {}),
+      ...(kind === "trigger" && !document.entry ? { entry: block.id } : {}),
     }));
     this.selectedNodeId.set(block.id);
   }
@@ -638,11 +678,11 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   valueOf(value: unknown): string {
     const raw =
       value &&
-      typeof value === 'object' &&
-      'value' in (value as Record<string, unknown>)
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   /**
@@ -665,7 +705,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    */
   setEdgeBranch(value: unknown): void {
     const raw = this.valueOf(value);
-    this.edgeBranch.set(raw === 'true' || raw === 'false' ? raw : '');
+    this.edgeBranch.set(raw === "true" || raw === "false" ? raw : "");
   }
 
   /**
@@ -673,9 +713,11 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
    * @param {string} placeholder - translation key of the empty placeholder option.
    * @return {Array<{ value: string; text: string }>} the empty option plus one per node id.
    */
-  private edgeNodeOptions(placeholder: string): { value: string; text: string }[] {
+  private edgeNodeOptions(
+    placeholder: string
+  ): { value: string; text: string }[] {
     return [
-      { value: '', text: placeholder },
+      { value: "", text: placeholder },
       ...this.doc().nodes.map((node) => ({ value: node.id, text: node.id })),
     ];
   }
@@ -708,7 +750,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   patchBlock(event: { id: string; patch: Partial<WorkflowBlock> }): void {
     this.doc.update((document) => ({
       ...document,
-      nodes: document.nodes.map((node) => (node.id === event.id ? { ...node, ...event.patch } : node)),
+      nodes: document.nodes.map((node) =>
+        node.id === event.id ? { ...node, ...event.patch } : node
+      ),
     }));
   }
 
@@ -722,7 +766,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
     this.doc.update((document) => ({
       ...document,
       nodes: document.nodes.filter((node) => node.id !== id),
-      edges: document.edges.filter((edge) => edge.from !== id && edge.to !== id),
+      edges: document.edges.filter(
+        (edge) => edge.from !== id && edge.to !== id
+      ),
     }));
     if (this.selectedNodeId() === id) this.selectedNodeId.set(undefined);
   }
@@ -743,9 +789,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
       ...document,
       edges: [...document.edges, { from, to, ...(branch ? { branch } : {}) }],
     }));
-    this.edgeFrom.set('');
-    this.edgeTo.set('');
-    this.edgeBranch.set('');
+    this.edgeFrom.set("");
+    this.edgeTo.set("");
+    this.edgeBranch.set("");
   }
 
   /**
@@ -779,7 +825,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
       next: (workflow) => {
         this.loading.set(false);
         this.select(workflow);
-        this.message.set('Saved');
+        this.message.set("Saved");
         this.loadWorkflows();
       },
       error: (error: unknown) => {
@@ -828,7 +874,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
             .subscribe({
               next: (fresh) => {
                 this.select(fresh);
-                this.message.set(`Published v${version.revision} (${version.contentHash.slice(0, 8)})`);
+                this.message.set(
+                  `Published v${version.revision} (${version.contentHash.slice(0, 8)})`
+                );
               },
             });
         },
@@ -916,7 +964,8 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   resume(decision: string): void {
     const runId = this.liveRun()?.runId ?? this.run()?.id;
     if (!runId) return;
-    const workflowId = this.run()?.workflowId ?? this.liveRun()?.workflowId ?? '';
+    const workflowId =
+      this.run()?.workflowId ?? this.liveRun()?.workflowId ?? "";
     this.error.set(undefined);
     this.beginLive(runId);
     this.api
@@ -925,7 +974,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
       .subscribe({
         next: (next) => {
           this.run.set(next);
-          this.live.update((live) => (live ? mergeWorkflowRunView(live, next) : liveRunFromView(next)));
+          this.live.update((live) =>
+            live ? mergeWorkflowRunView(live, next) : liveRunFromView(next)
+          );
           this.loadRuns(next.workflowId ?? workflowId);
         },
         error: (error: unknown) => this.error.set(harnessErrorMessage(error)),
@@ -1007,7 +1058,9 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
       .subscribe({
         next: (view) => {
           this.run.set(view);
-          this.live.update((live) => (live ? mergeWorkflowRunView(live, view) : liveRunFromView(view)));
+          this.live.update((live) =>
+            live ? mergeWorkflowRunView(live, view) : liveRunFromView(view)
+          );
           this.loadRuns(view.workflowId);
           if (isWorkflowRunTerminal(view.status)) {
             this.streaming.set(false);
@@ -1028,7 +1081,7 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   private startTicking(): void {
     this.nowTick.set(Date.now());
     if (this.ticker !== undefined) return;
-    if (typeof setInterval !== 'function') return;
+    if (typeof setInterval !== "function") return;
     this.ticker = setInterval(() => this.nowTick.set(Date.now()), 1000);
   }
 

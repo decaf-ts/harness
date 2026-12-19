@@ -1,16 +1,26 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from "@angular/core";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
 import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
 import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
-import { SHELL_SLOTS, ShellSlotDirective } from "./components/shell/slot.directive";
+import {
+  SHELL_SLOTS,
+  ShellSlotDirective,
+} from "./components/shell/slot.directive";
 import type { ShellSlot } from "./components/shell/slot.directive";
 import { RootShellComponent } from "./components/shell/root-shell.component";
 
 /** Regions rendered through slot outlets; `main` stays the router outlet. */
-const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter((slot) => slot !== "main");
+const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
+  (slot) => slot !== "main"
+);
 
 @Component({
   selector: "ngx-harness-root",
@@ -27,14 +37,16 @@ const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter((slot) => slot !==
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
-  protected readonly theme = appTheme;
+  readonly theme = appTheme;
   protected readonly menuService = inject(MenuService);
   private readonly registry = inject(SLOT_REGISTRY);
   private readonly slotRevision = signal(0);
 
   constructor() {
     for (const slot of OUTLET_SLOTS) {
-      this.registry.subscribe(`shell.${slot}`, () => this.slotRevision.update((value) => value + 1));
+      this.registry.subscribe(`shell.${slot}`, () =>
+        this.slotRevision.update((value) => value + 1)
+      );
     }
   }
 

@@ -127,7 +127,7 @@ function validationIssues(error: unknown): AgentHierarchyValidationIssue[] {
 })
 export class HarnessAgentHierarchyPage implements OnInit {
   /** Theme slots of the hierarchy builder. */
-  protected readonly theme: IHarnessHierarchyTheme = harnessHierarchyTheme;
+  readonly theme: IHarnessHierarchyTheme = harnessHierarchyTheme;
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });

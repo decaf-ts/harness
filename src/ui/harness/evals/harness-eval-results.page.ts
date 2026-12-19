@@ -1,17 +1,32 @@
-import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
-import type { IHarnessEvalResultsTheme } from './theme';
-import { harnessEvalResultsTheme } from './theme';
-import type { EvalCaseResultView, EvalComparisonRow, EvalRunView, EvalSuiteView } from './types';
+import { NgStyle } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import type { IHarnessEvalResultsTheme } from "./theme";
+import { harnessEvalResultsTheme } from "./theme";
+import type {
+  EvalCaseResultView,
+  EvalComparisonRow,
+  EvalRunView,
+  EvalSuiteView,
+} from "./types";
 
 function pct(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return "—";
   return `${Math.round(value * 100)}%`;
 }
 
 function money(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return "—";
   return `$${value.toFixed(2)}`;
 }
 
@@ -30,16 +45,16 @@ function money(value: number | undefined): string {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-eval-results-page',
+  selector: "ngx-decaf-harness-eval-results-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent, DcfTranslatePipe, NgStyle],
-  templateUrl: './harness-eval-results.page.html',
-  styleUrl: './harness-eval-results.page.scss',
+  templateUrl: "./harness-eval-results.page.html",
+  styleUrl: "./harness-eval-results.page.scss",
 })
 export class HarnessEvalResultsPage {
   /** Theme slots of the eval-results page. */
-  protected readonly theme: IHarnessEvalResultsTheme = harnessEvalResultsTheme;
+  readonly theme: IHarnessEvalResultsTheme = harnessEvalResultsTheme;
   readonly suite = input<EvalSuiteView | null>(null);
   readonly run = input<EvalRunView | null>(null);
   readonly runs = input<readonly EvalRunView[]>([]);
@@ -54,9 +69,13 @@ export class HarnessEvalResultsPage {
   readonly promote = output<void>();
   readonly openCase = output<string>();
 
-  protected readonly failing = computed(() => this.results().filter((result) => !result.passed));
+  protected readonly failing = computed(() =>
+    this.results().filter((result) => !result.passed)
+  );
 
-  protected readonly bestRow = computed(() => this.comparison().find((row) => row.best));
+  protected readonly bestRow = computed(() =>
+    this.comparison().find((row) => row.best)
+  );
 
   protected readonly trend = computed(() => {
     const runs = [...this.runs()].slice(-10);
@@ -66,20 +85,22 @@ export class HarnessEvalResultsPage {
       id: run.id,
       value: run.weightedScore,
       height: Math.max(4, Math.round((run.weightedScore / max) * 100)),
-      pass: run.gate === 'pass' || run.status === 'passed',
+      pass: run.gate === "pass" || run.status === "passed",
     }));
   });
 
   protected readonly distribution = computed(() => {
     const buckets = [
-      { label: '0.9 – 1.0', tone: 'pass', min: 0.9, max: 1.01 },
-      { label: '0.8 – 0.9', tone: 'pass', min: 0.8, max: 0.9 },
-      { label: '0.6 – 0.8', tone: 'warn', min: 0.6, max: 0.8 },
-      { label: '< 0.6', tone: 'fail', min: 0, max: 0.6 },
+      { label: "0.9 – 1.0", tone: "pass", min: 0.9, max: 1.01 },
+      { label: "0.8 – 0.9", tone: "pass", min: 0.8, max: 0.9 },
+      { label: "0.6 – 0.8", tone: "warn", min: 0.6, max: 0.8 },
+      { label: "< 0.6", tone: "fail", min: 0, max: 0.6 },
     ];
     const total = Math.max(this.results().length, 1);
     return buckets.map((bucket) => {
-      const count = this.results().filter((result) => result.score >= bucket.min && result.score < bucket.max).length;
+      const count = this.results().filter(
+        (result) => result.score >= bucket.min && result.score < bucket.max
+      ).length;
       return { ...bucket, count, width: Math.round((count / total) * 100) };
     });
   });
@@ -97,7 +118,7 @@ export class HarnessEvalResultsPage {
       label,
       count,
       width: Math.round((count / max) * 100),
-      tone: count ? 'fail' : 'pass',
+      tone: count ? "fail" : "pass",
     }));
   });
 
@@ -109,8 +130,8 @@ export class HarnessEvalResultsPage {
     return money(value);
   }
 
-  protected gateLabel(value: EvalRunView['gate'] | undefined): string {
-    return value ? value.toUpperCase() : '—';
+  protected gateLabel(value: EvalRunView["gate"] | undefined): string {
+    return value ? value.toUpperCase() : "—";
   }
 
   /**
@@ -118,8 +139,8 @@ export class HarnessEvalResultsPage {
    * @param {EvalRunView['gate'] | undefined} value - the gate outcome to style.
    * @return {string} the pass/fail/warn tone slot, or an empty string when absent.
    */
-  protected gateTone(value: EvalRunView['gate'] | undefined): string {
-    return value ? this.theme.gateTone[value] ?? '' : '';
+  protected gateTone(value: EvalRunView["gate"] | undefined): string {
+    return value ? (this.theme.gateTone[value] ?? "") : "";
   }
 
   /**
@@ -137,9 +158,9 @@ export class HarnessEvalResultsPage {
    * @return {string} `pass` at 0.9 or higher, `warn` at 0.75 or higher, else `fail`.
    */
   protected passState(value: number): string {
-    if (value >= 0.9) return 'pass';
-    if (value >= 0.75) return 'warn';
-    return 'fail';
+    if (value >= 0.9) return "pass";
+    if (value >= 0.75) return "warn";
+    return "fail";
   }
 
   /**
@@ -148,9 +169,9 @@ export class HarnessEvalResultsPage {
    * @return {string} the pass tone when positive, fail when negative, else empty.
    */
   protected deltaTone(value: number): string {
-    if (value > 0) return this.theme.gateTone['pass'];
-    if (value < 0) return this.theme.gateTone['fail'];
-    return '';
+    if (value > 0) return this.theme.gateTone["pass"];
+    if (value < 0) return this.theme.gateTone["fail"];
+    return "";
   }
 
   /**
@@ -159,9 +180,9 @@ export class HarnessEvalResultsPage {
    * @return {string} the matching distribution fill slot, defaulting to the brand fill.
    */
   protected barTone(tone: string): string {
-    if (tone === 'pass') return this.theme.distPass;
-    if (tone === 'warn') return this.theme.distWarn;
-    if (tone === 'fail') return this.theme.distFail;
+    if (tone === "pass") return this.theme.distPass;
+    if (tone === "warn") return this.theme.distWarn;
+    if (tone === "fail") return this.theme.distFail;
     return this.theme.distDefault;
   }
 
@@ -170,10 +191,10 @@ export class HarnessEvalResultsPage {
    * @param {EvalRunView['status'] | undefined} value - the run lifecycle status.
    * @return {string} the pass tone for passed, fail tone for failed, else empty.
    */
-  protected statusTone(value: EvalRunView['status'] | undefined): string {
-    if (value === 'passed') return this.theme.gateTone['pass'];
-    if (value === 'failed') return this.theme.gateTone['fail'];
-    return '';
+  protected statusTone(value: EvalRunView["status"] | undefined): string {
+    if (value === "passed") return this.theme.gateTone["pass"];
+    if (value === "failed") return this.theme.gateTone["fail"];
+    return "";
   }
 
   /**
@@ -181,9 +202,9 @@ export class HarnessEvalResultsPage {
    * @param {EvalRunView['status'] | undefined} value - the run lifecycle status.
    * @return {string} `pass`, `fail` or `none` for other lifecycle states.
    */
-  protected statusState(value: EvalRunView['status'] | undefined): string {
-    if (value === 'passed') return 'pass';
-    if (value === 'failed') return 'fail';
-    return 'none';
+  protected statusState(value: EvalRunView["status"] | undefined): string {
+    if (value === "passed") return "pass";
+    if (value === "failed") return "fail";
+    return "none";
   }
 }

@@ -1,14 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from "@angular/core";
+import { DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
 import type {
   HarnessContributionCatalogLike,
   HarnessCostRow,
   HarnessCostTotals,
   HarnessUsageWidget,
-} from '../ai/types';
-import { collectUsageWidgets, summarizeCostRows } from '../ai/types';
-import type { IHarnessUsageTheme } from './theme';
-import { harnessUsageTheme } from './theme';
+} from "../ai/types";
+import { collectUsageWidgets, summarizeCostRows } from "../ai/types";
+import type { IHarnessUsageTheme } from "./theme";
+import { harnessUsageTheme } from "./theme";
 
 let nextUsageId = 0;
 
@@ -35,16 +40,16 @@ let nextUsageId = 0;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-usage-page',
+  selector: "ngx-decaf-harness-usage-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfTranslatePipe],
-  templateUrl: './harness-usage.page.html',
-  styleUrl: './harness-usage.page.scss',
+  templateUrl: "./harness-usage.page.html",
+  styleUrl: "./harness-usage.page.scss",
 })
 export class HarnessUsagePage {
   /** Theme slots of the usage page. */
-  protected readonly theme: IHarnessUsageTheme = harnessUsageTheme;
+  readonly theme: IHarnessUsageTheme = harnessUsageTheme;
   private readonly uid = `harness-usage-${nextUsageId++}`;
   readonly headingId = `${this.uid}-title`;
   readonly widgetsHeadingId = `${this.uid}-widgets`;
@@ -61,10 +66,14 @@ export class HarnessUsagePage {
   readonly error = input<string | null>(null);
 
   /** Per-currency totals derived from {@link HarnessUsagePage.rows}. */
-  readonly totals = computed<HarnessCostTotals[]>(() => summarizeCostRows(this.rows()));
+  readonly totals = computed<HarnessCostTotals[]>(() =>
+    summarizeCostRows(this.rows())
+  );
 
   /** Normalized, deduplicated usage widgets sorted for display. */
-  readonly widgets = computed<HarnessUsageWidget[]>(() => collectUsageWidgets(this.catalog(), this.usageWidgets()));
+  readonly widgets = computed<HarnessUsageWidget[]>(() =>
+    collectUsageWidgets(this.catalog(), this.usageWidgets())
+  );
 
   /**
    * @description Format an integer-ish count for display.
@@ -86,11 +95,11 @@ export class HarnessUsagePage {
     const amount = Number.isFinite(value) ? value : 0;
     try {
       return new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: currency || 'USD',
+        style: "currency",
+        currency: currency || "USD",
       }).format(amount);
     } catch {
-      return `${amount.toFixed(2)} ${currency || 'USD'}`;
+      return `${amount.toFixed(2)} ${currency || "USD"}`;
     }
   }
 
@@ -102,10 +111,10 @@ export class HarnessUsagePage {
    */
   formatTimestamp(value: number | string | Date): string {
     const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return '—';
+    if (Number.isNaN(date.getTime())) return "—";
     return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      dateStyle: "medium",
+      timeStyle: "short",
     }).format(date);
   }
 }

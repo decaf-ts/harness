@@ -8,7 +8,7 @@
  * text endpoint. Image object URLs are revoked when the preview closes, is replaced, or the
  * component destroys. The host palette follows {@link NgxMediaService}.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,8 +22,8 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -31,15 +31,21 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { WorkspaceDirectoryEntry, WorkspaceDirectoryResult } from '../../api/types';
-import { HarnessFilePreviewComponent, filePreviewKind } from '../harness-file-preview/harness-file-preview.component';
-import type { HarnessFilePreviewKind } from '../harness-file-preview/theme';
-import type { IHarnessWorkspaceFilesTabTheme } from './theme';
-import { harnessWorkspaceFilesTabTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type {
+  WorkspaceDirectoryEntry,
+  WorkspaceDirectoryResult,
+} from "../../api/types";
+import {
+  HarnessFilePreviewComponent,
+  filePreviewKind,
+} from "../harness-file-preview/harness-file-preview.component";
+import type { HarnessFilePreviewKind } from "../harness-file-preview/theme";
+import type { IHarnessWorkspaceFilesTabTheme } from "./theme";
+import { harnessWorkspaceFilesTabTheme } from "./theme";
 
 /**
  * @description Harness workspace files tab (`ngx-decaf-harness-workspace-files-tab`).
@@ -55,28 +61,36 @@ import { harnessWorkspaceFilesTabTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-files-tab',
+  selector: "ngx-decaf-harness-workspace-files-tab",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, HarnessFilePreviewComponent],
-  templateUrl: './harness-workspace-files-tab.component.html',
-  styleUrl: './harness-workspace-files-tab.component.scss',
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfTranslatePipe,
+    HarnessFilePreviewComponent,
+  ],
+  templateUrl: "./harness-workspace-files-tab.component.html",
+  styleUrl: "./harness-workspace-files-tab.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessWorkspaceFilesTab
 export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Theme slots of the workspace files tab. */
-  protected readonly theme: IHarnessWorkspaceFilesTabTheme = harnessWorkspaceFilesTabTheme;
+  readonly theme: IHarnessWorkspaceFilesTabTheme =
+    harnessWorkspaceFilesTabTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-workspace-files-tab-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-workspace-files-tab-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -88,15 +102,15 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   /** Path of the directory currently listed. */
-  readonly currentPath = signal('.');
+  readonly currentPath = signal(".");
   /** Back-stack of parent directories for {@link goUp}. */
   readonly history = signal<string[]>([]);
   /** Workspace-relative path of the file shown in the inline preview, or `null`. */
   readonly previewPath = signal<string | null>(null);
   /** Rendering mode selected for the current preview via {@link filePreviewKind}. */
-  readonly previewKind = signal<HarnessFilePreviewKind>('text');
+  readonly previewKind = signal<HarnessFilePreviewKind>("text");
   /** Text content loaded for a markdown, code, or plain-text preview. */
-  readonly previewText = signal('');
+  readonly previewText = signal("");
   /** Object URL for an image preview, or `null` when no image is loaded. */
   readonly previewImageUrl = signal<string | null>(null);
   /** `true` while the preview request is in flight. */
@@ -107,22 +121,30 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   readonly fileSelected = output<WorkspaceDirectoryEntry>();
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     this.destroyRef.onDestroy(() => this.revokeImageUrl());
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     effect(() => {
       const workspaceId = this.workspaceId();
       untracked(() => {
         this.history.set([]);
-        this.currentPath.set('.');
+        this.currentPath.set(".");
         this.entries.set([]);
-        if (workspaceId) this.load(workspaceId, '.');
+        if (workspaceId) this.load(workspaceId, ".");
       });
     });
   }
@@ -162,7 +184,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   activate(entry: WorkspaceDirectoryEntry): void {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
-    if (entry.type === 'directory') {
+    if (entry.type === "directory") {
       this.history.update((paths) => [...paths, this.currentPath()]);
       this.load(workspaceId, entry.path);
       return;
@@ -187,17 +209,20 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const kind = filePreviewKind(entry.path);
     this.previewPath.set(entry.path);
     this.previewKind.set(kind);
-    this.previewText.set('');
+    this.previewText.set("");
     this.previewImageUrl.set(null);
     this.previewError.set(null);
     this.previewLoading.set(true);
-    if (kind === 'image') {
+    if (kind === "image") {
       this.api
         .workspaceFileBlob(workspaceId, entry.path)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (blob) => {
-            if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            if (
+              typeof URL !== "undefined" &&
+              typeof URL.createObjectURL === "function"
+            ) {
               this.previewImageUrl.set(URL.createObjectURL(blob));
             }
             this.previewLoading.set(false);
@@ -235,9 +260,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const path = this.previewPath();
     if (!workspaceId || !path) return;
     this.openPreview(workspaceId, {
-      name: path.split('/').pop() ?? path,
+      name: path.split("/").pop() ?? path,
       path,
-      type: 'file',
+      type: "file",
     });
   }
 
@@ -249,7 +274,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   closePreview(): void {
     this.revokeImageUrl();
     this.previewPath.set(null);
-    this.previewText.set('');
+    this.previewText.set("");
     this.previewImageUrl.set(null);
     this.previewError.set(null);
     this.previewLoading.set(false);
@@ -263,7 +288,10 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   private revokeImageUrl(): void {
     const current = this.previewImageUrl();
     if (!current) return;
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
       URL.revokeObjectURL(current);
     }
   }

@@ -8,22 +8,31 @@ import {
   input,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '../api/harness-api.service';
-import { harnessErrorMessage } from '../api/errors';
-import type { AgenticSessionEvent, ProjectView, SessionSummary, WorkspaceView } from '../api/types';
-import type { HarnessCostRow } from '../ai/types';
-import { summarizeCostRows } from '../ai/types';
-import { RunGraphMini } from '../graph/run-graph-mini/run-graph-mini.component';
-import { HarnessInnerAriaDirective } from '../shell/harness-rail/harness-inner-aria.directive';
-import { projectWorkspaceSession } from './workspace-session-model';
-import type { IHarnessWorkspaceSessionTheme } from './theme';
-import { harnessWorkspaceSessionTheme } from './theme';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { RouterLink } from "@angular/router";
+import {
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import { HarnessUiApi } from "../api/harness-api.service";
+import { harnessErrorMessage } from "../api/errors";
+import type {
+  AgenticSessionEvent,
+  ProjectView,
+  SessionSummary,
+  WorkspaceView,
+} from "../api/types";
+import type { HarnessCostRow } from "../ai/types";
+import { summarizeCostRows } from "../ai/types";
+import { RunGraphMini } from "../graph/run-graph-mini/run-graph-mini.component";
+import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+import { projectWorkspaceSession } from "./workspace-session-model";
+import type { IHarnessWorkspaceSessionTheme } from "./theme";
+import { harnessWorkspaceSessionTheme } from "./theme";
 
-type InspectorTab = 'graph' | 'files' | 'usage' | 'checks';
+type InspectorTab = "graph" | "files" | "usage" | "checks";
 
 /**
  * @description Workspace session surface (`ngx-decaf-harness-workspace-session`).
@@ -43,16 +52,22 @@ type InspectorTab = 'graph' | 'files' | 'usage' | 'checks';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-session',
+  selector: "ngx-decaf-harness-workspace-session",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, RouterLink, DcfTranslatePipe, RunGraphMini, HarnessInnerAriaDirective],
-  templateUrl: './harness-workspace-session.page.html',
-  styleUrl: './harness-workspace-session.page.scss',
+  imports: [
+    DcfButtonComponent,
+    RouterLink,
+    DcfTranslatePipe,
+    RunGraphMini,
+    HarnessInnerAriaDirective,
+  ],
+  templateUrl: "./harness-workspace-session.page.html",
+  styleUrl: "./harness-workspace-session.page.scss",
 })
 export class HarnessWorkspaceSessionPage {
   /** Theme slots of the workspace session page. */
-  protected readonly theme: IHarnessWorkspaceSessionTheme = harnessWorkspaceSessionTheme;
+  readonly theme: IHarnessWorkspaceSessionTheme = harnessWorkspaceSessionTheme;
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -64,7 +79,10 @@ export class HarnessWorkspaceSessionPage {
   readonly error = signal<string | null>(null);
 
   readonly active = computed<WorkspaceView | null>(
-    () => this.workspaces().find((workspace) => workspace.workspaceId === this.workspaceId()) ?? null
+    () =>
+      this.workspaces().find(
+        (workspace) => workspace.workspaceId === this.workspaceId()
+      ) ?? null
   );
 
   readonly projects = signal<ProjectView[]>([]);
@@ -72,7 +90,10 @@ export class HarnessWorkspaceSessionPage {
   readonly sessionsError = signal<string | null>(null);
   readonly activeSessionId = signal<string | null>(null);
   readonly selectedSession = computed<SessionSummary | null>(
-    () => this.sessions().find((session) => session.sessionId === this.activeSessionId()) ?? null
+    () =>
+      this.sessions().find(
+        (session) => session.sessionId === this.activeSessionId()
+      ) ?? null
   );
 
   readonly events = signal<AgenticSessionEvent[]>([]);
@@ -80,12 +101,12 @@ export class HarnessWorkspaceSessionPage {
   readonly transcriptError = signal<string | null>(null);
   readonly projection = computed(() => projectWorkspaceSession(this.events()));
 
-  readonly tab = signal<InspectorTab>('graph');
+  readonly tab = signal<InspectorTab>("graph");
   readonly tabs: readonly { id: InspectorTab }[] = [
-    { id: 'graph' },
-    { id: 'files' },
-    { id: 'usage' },
-    { id: 'checks' },
+    { id: "graph" },
+    { id: "files" },
+    { id: "usage" },
+    { id: "checks" },
   ];
 
   readonly costRows = signal<HarnessCostRow[]>([]);
@@ -128,10 +149,10 @@ export class HarnessWorkspaceSessionPage {
   }
 
   formatTime(ts: number): string {
-    if (!Number.isFinite(ts)) return '';
+    if (!Number.isFinite(ts)) return "";
     return new Date(ts).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
+      hour: "2-digit",
+      minute: "2-digit",
     });
   }
 
@@ -199,7 +220,15 @@ export class HarnessWorkspaceSessionPage {
     }
     const resolve = (list: SessionSummary[]): void => {
       const byId = new Map(list.map((session) => [session.sessionId, session]));
-      const ordered = ids.map((id) => byId.get(id) ?? { sessionId: id, title: id, createdAt: 0, updatedAt: 0 });
+      const ordered = ids.map(
+        (id) =>
+          byId.get(id) ?? {
+            sessionId: id,
+            title: id,
+            createdAt: 0,
+            updatedAt: 0,
+          }
+      );
       this.sessions.set(ordered);
       const first = ordered[0];
       if (first) this.selectSession(first.sessionId);

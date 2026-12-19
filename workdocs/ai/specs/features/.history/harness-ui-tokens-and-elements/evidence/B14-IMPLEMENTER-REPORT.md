@@ -49,7 +49,7 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
   and forced-colors active outline moved to utilities.
 - **Contrast fixes (AA in both themes):**
   - `chat-header`: badge `bg-primary-600 text-white` (dark 2.11:1) -> `dark:bg-primary-300
-    dark:text-gray-950` (5.53:1 dark, 17.95:1 light; the first pass used `primary-400`, whose
+dark:text-gray-950` (5.53:1 dark, 17.95:1 light; the first pass used `primary-400`, whose
     resolved `#5a5a5a` failed at 2.92:1 and was corrected in review round 1).
   - `chat-history-item`: preview/meta/delete `text-gray-500` on active `primary-50`/hover
     `gray-100` were 3.86/4.39:1 -> `text-gray-600 dark:text-gray-400` (6.04/6.87:1 light,
@@ -89,7 +89,7 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
 
 ### Deviations and flagged decisions
 
-`DECISION FLAGGED FOR REVIEW: protected readonly theme -> public readonly theme in the 8 B14 components vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent; ng build reported TS2420 on the B14 components before the fix and zero B14 errors after (same decision approved in B7/B8/B9/B10/B13).`
+`DECISION FLAGGED FOR REVIEW: readonly theme -> public readonly theme in the 8 B14 components vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent; ng build reported TS2420 on the B14 components before the fix and zero B14 errors after (same decision approved in B7/B8/B9/B10/B13).`
 
 `DECISION FLAGGED FOR REVIEW: chat-history-item forced-colors active outline moved from the scss ::ng-deep class rule to forced-colors:outline-1 forced-colors:outline-[Highlight] forced-colors:outline-offset-[-1px] on theme.active vs keeping a non-BEM scss hook — utilities express it under R7 and the class hook is removed; scss becomes host-only.`
 
@@ -130,13 +130,13 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
   confirm-delete `#ffffff/#7e0004` 11.16 light / `#ffffff/#ca3928` 5.08 dark PASS; code-block
   token/header pairs on `#0a0a0a`/`#171717` >=9.5 PASS; muted neutral pairs `#6a7282/#ffffff`
   4.84, `#6a7282/#f9fafb` 4.63, `#99a1af/#101828` 6.82 PASS; green/red/amber diff tint pairs
-  >=8.7 PASS. Same-pair grep over the batch shows `text-gray-500` only on neutral surfaces
-  (white/gray-50/gray-900); tinted rows use `text-gray-600 dark:text-gray-400`.
+  > =8.7 PASS. Same-pair grep over the batch shows `text-gray-500` only on neutral surfaces
+  > (white/gray-50/gray-900); tinted rows use `text-gray-600 dark:text-gray-400`.
 
 ### Accessibility audit (B14 row)
 
-| Batch | Skill commands | Result | Resolved real violations | Triaged false positives / gaps |
-| --- | --- | --- | --- | --- |
+| Batch                                                                                                                                                 | Skill commands                                                                                          | Result                                                                | Resolved real violations                                                                                                                                                                                                                       | Triaged false positives / gaps                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B14 `chat-attachment-input`, `chat-code-block`, `chat-conversation`, `chat-greeting`, `chat-header`, `chat-history`, `chat-history-item`, `chat-icon` | `a11y_scanner.py <folder> --format text` per folder; `contrast_checker.py` on resolved light/dark pairs | Only fragment/page-level landmarks remain; all AA contrast pairs pass | explicit `aria-live="assertive"` on attachment-input error alert; inner-control `data-slot` via `HarnessInnerAriaDirective`; history-item `data-state` + forced-colors active outline; header badge and history-item muted text contrast fixed | `landmark-no-main`, `landmark-no-skip-link`, `landmark-no-nav`, `heading-missing-h1` = reusable components rendered inside the app shell/page (same triage as B5/B6/B8/B9/B10/B13) |
 
 ### Visual verification

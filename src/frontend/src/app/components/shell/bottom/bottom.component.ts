@@ -2,9 +2,15 @@
  * @module components/root-shell/bottom
  * @description Bottom region of the root shell.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import type { IShellBottomTheme } from './theme';
-import { shellBottomTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+} from "@angular/core";
+import type { IShellBottomTheme } from "./theme";
+import { shellBottomTheme } from "./theme";
 
 /**
  * @description Bottom region of the root shell.
@@ -15,15 +21,15 @@ import { shellBottomTheme } from './theme';
  * @class ShellBottomComponent
  */
 @Component({
-  selector: 'app-shell-bottom',
+  selector: "app-shell-bottom",
   standalone: true,
-  templateUrl: './bottom.component.html',
-  styleUrl: './bottom.component.scss',
+  templateUrl: "./bottom.component.html",
+  styleUrl: "./bottom.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellBottomComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellBottomTheme = shellBottomTheme;
+  readonly theme: IShellBottomTheme = shellBottomTheme;
 
   /** Whether the region is shown. */
   readonly visibility = model(true);
@@ -33,5 +39,7 @@ export class ShellBottomComponent {
   readonly layoutHidden = input(false);
 
   /** Whether the region is rendered visible. */
-  protected readonly shown = computed(() => this.visibility() && !this.layoutHidden());
+  protected readonly shown = computed(
+    () => this.visibility() && !this.layoutHidden()
+  );
 }

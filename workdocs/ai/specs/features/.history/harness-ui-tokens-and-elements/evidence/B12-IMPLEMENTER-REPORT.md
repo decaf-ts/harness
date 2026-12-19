@@ -42,7 +42,7 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
 - **Contrast:** text opacity removed from `harness-memory-skills` disabled buttons and
   `chat-suggested-actions` style equivalents (B12 only: memory-skills `disabled:opacity-60` ->
   explicit `disabled:bg-gray-50 disabled:text-gray-500 dark:disabled:bg-white/[0.02]
-  dark:disabled:text-gray-400`, including primary/danger variants); `run-graph-mini` edge and
+dark:disabled:text-gray-400`, including primary/danger variants); `run-graph-mini` edge and
   node strokes raised from `stroke-gray-400`/`stroke-gray-300` to `stroke-gray-500`/
   `stroke-gray-600` light and `stroke-gray-400`/`stroke-gray-300` dark (>=3:1 graphics).
 - **Tests and docs:** new `b12-standards.test.ts` (8 tests: theme.ts present, `@Dynamic()`/
@@ -73,7 +73,7 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
 
 ### Deviations and flagged decisions
 
-`DECISION FLAGGED FOR REVIEW: protected readonly theme -> public readonly theme in the 4 B12 components vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent (same decision approved in B7-B14).`
+`DECISION FLAGGED FOR REVIEW: readonly theme -> public readonly theme in the 4 B12 components vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent (same decision approved in B7-B14).`
 
 `DECISION FLAGGED FOR REVIEW: harness-workspaces-card.component.ts gained styleUrl + a new minimal :host scss file vs leaving the component without styleUrl — R2 requires templateUrl/styleUrl on every component; the card markup is unchanged otherwise.`
 
@@ -101,8 +101,8 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
 
 ### Accessibility audit (B12 row)
 
-| Batch | Skill commands | Result | Resolved real violations | Triaged false positives / gaps |
-| --- | --- | --- | --- | --- |
+| Batch                                                                    | Skill commands                                                                                          | Result                                                                | Resolved real violations                                                                                                                                          | Triaged false positives / gaps                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B12 `run-graph-mini`, `harness-memory-skills`, `harness-workspaces-list` | `a11y_scanner.py <folder> --format text` per folder; `contrast_checker.py` on resolved light/dark pairs | Only fragment/page-level landmarks remain; all AA contrast pairs pass | explicit `aria-live` on 10 alert/status elements; preview table caption added; text opacity removed from disabled buttons; graph edge/node stroke contrast raised | `landmark-no-main`, `landmark-no-skip-link`, `landmark-no-nav`, `heading-missing-h1` = reusable components rendered inside the app shell/page (same triage as B5/B6/B8/B9/B10/B13/B14) |
 
 ### Visual verification

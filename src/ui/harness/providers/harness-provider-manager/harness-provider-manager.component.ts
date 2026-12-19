@@ -11,7 +11,7 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -24,8 +24,8 @@ import {
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HarnessProviderConnectionTestResult,
   HarnessProviderDefault,
@@ -35,10 +35,10 @@ import type {
   HarnessProviderValidationErrors,
   HarnessProviderView,
   HarnessProviderWriteRequest,
-} from '../../ai/types';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IHarnessProviderManagerTheme } from './theme';
-import { harnessProviderManagerTheme } from './theme';
+} from "../../ai/types";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IHarnessProviderManagerTheme } from "./theme";
+import { harnessProviderManagerTheme } from "./theme";
 
 /**
  * @description Valid shape for a custom provider id.
@@ -55,7 +55,7 @@ export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
  * @const {string[]} RESERVED_PROVIDER_IDS
  * @memberOf module:for-angular/harness-ui/providers/harness-provider-manager
  */
-export const RESERVED_PROVIDER_IDS: readonly string[] = ['deepseek', 'mock'];
+export const RESERVED_PROVIDER_IDS: readonly string[] = ["deepseek", "mock"];
 
 const CREDENTIAL_TOKEN = /^\$\{credential:[^}\s]+\}$/;
 const LEGACY_CREDENTIAL_TOKEN = /^secretRef:([^\s]+)$/i;
@@ -73,14 +73,14 @@ const LEGACY_CREDENTIAL_TOKEN = /^secretRef:([^\s]+)$/i;
  * @memberOf module:for-angular/harness-ui/providers/harness-provider-manager
  */
 export function slugifyProviderId(label: string): string {
-  const slug = (label ?? '')
+  const slug = (label ?? "")
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[._-]+|[._-]+$/g, '')
-    .replace(/^[^a-z]+/, '')
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .replace(/^[^a-z]+/, "")
     .slice(0, 63);
-  const normalized = slug.length >= 2 ? slug : `provider-${slug || 'custom'}`;
+  const normalized = slug.length >= 2 ? slug : `provider-${slug || "custom"}`;
   return normalized.slice(0, 63);
 }
 
@@ -97,7 +97,7 @@ export function slugifyProviderId(label: string): string {
 export function parseProviderModels(raw: string): string[] {
   const seen = new Set<string>();
   const models: string[] = [];
-  for (const entry of (raw ?? '').split(/[\n,]+/)) {
+  for (const entry of (raw ?? "").split(/[\n,]+/)) {
     const model = entry.trim();
     if (!model || seen.has(model)) continue;
     seen.add(model);
@@ -120,8 +120,10 @@ export function parseProviderModels(raw: string): string[] {
  * @category Harness UI
  * @memberOf module:for-angular/harness-ui/providers/harness-provider-manager
  */
-export function normalizeCredentialReference(value: string): string | undefined {
-  const trimmed = (value ?? '').trim();
+export function normalizeCredentialReference(
+  value: string
+): string | undefined {
+  const trimmed = (value ?? "").trim();
   if (!trimmed) return undefined;
   if (CREDENTIAL_TOKEN.test(trimmed)) return trimmed;
   const legacy = LEGACY_CREDENTIAL_TOKEN.exec(trimmed);
@@ -181,21 +183,21 @@ export function validateProviderDraft(
   options: ProviderDraftValidationOptions = {}
 ): HarnessProviderValidationErrors {
   const errors: HarnessProviderValidationErrors = {};
-  const id = (draft.id ?? '').trim();
+  const id = (draft.id ?? "").trim();
   const reserved = new Set(RESERVED_PROVIDER_IDS);
   if (!id) {
-    errors.id = 'id.required';
+    errors.id = "id.required";
   } else if (!PROVIDER_ID_PATTERN.test(id) || reserved.has(id)) {
-    errors.id = 'id.invalid';
+    errors.id = "id.invalid";
   } else if ((options.existingIds ?? []).includes(id)) {
-    errors.id = 'id.duplicate';
+    errors.id = "id.duplicate";
   }
 
-  if (!(draft.label ?? '').trim()) {
-    errors.label = 'label.required';
+  if (!(draft.label ?? "").trim()) {
+    errors.label = "label.required";
   }
 
-  const baseUrl = (draft.baseUrl ?? '').trim();
+  const baseUrl = (draft.baseUrl ?? "").trim();
   let url: URL | null;
   try {
     url = baseUrl ? new URL(baseUrl) : null;
@@ -203,33 +205,46 @@ export function validateProviderDraft(
     url = null;
   }
   if (!baseUrl) {
-    errors.baseUrl = 'baseUrl.required';
-  } else if (!url || url.protocol !== 'https:' || Boolean(url.username) || Boolean(url.password)) {
-    errors.baseUrl = 'baseUrl.invalid';
+    errors.baseUrl = "baseUrl.required";
+  } else if (
+    !url ||
+    url.protocol !== "https:" ||
+    Boolean(url.username) ||
+    Boolean(url.password)
+  ) {
+    errors.baseUrl = "baseUrl.invalid";
   }
 
   const models = [...(draft.models ?? [])];
   if (!models.length) {
-    errors.models = 'models.required';
-  } else if (models.some((model) => !model.trim() || /\s/.test(model) || model.length > 200)) {
-    errors.models = 'models.invalid';
+    errors.models = "models.required";
+  } else if (
+    models.some(
+      (model) => !model.trim() || /\s/.test(model) || model.length > 200
+    )
+  ) {
+    errors.models = "models.invalid";
   }
 
-  const defaultModel = (draft.defaultModel ?? '').trim();
+  const defaultModel = (draft.defaultModel ?? "").trim();
   if (defaultModel && !models.includes(defaultModel)) {
-    errors.defaultModel = 'defaultModel.invalid';
+    errors.defaultModel = "defaultModel.invalid";
   }
 
-  const credential = (draft.credentialRef ?? '').trim();
-  const apiKey = (draft.apiKey ?? '').trim();
+  const credential = (draft.credentialRef ?? "").trim();
+  const apiKey = (draft.apiKey ?? "").trim();
   if (credential && apiKey) {
-    errors.credential = 'credential.conflict';
+    errors.credential = "credential.conflict";
   } else if (credential) {
     if (!normalizeCredentialReference(credential)) {
-      errors.credential = 'credential.invalid';
+      errors.credential = "credential.invalid";
     }
-  } else if (!apiKey && options.requireCredential && !options.hasStoredCredential) {
-    errors.credential = 'credential.required';
+  } else if (
+    !apiKey &&
+    options.requireCredential &&
+    !options.hasStoredCredential
+  ) {
+    errors.credential = "credential.required";
   }
 
   return errors;
@@ -301,7 +316,7 @@ let nextManagerId = 0;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-provider-manager',
+  selector: "ngx-decaf-harness-provider-manager",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -315,21 +330,23 @@ let nextManagerId = 0;
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
   ],
-  templateUrl: './harness-provider-manager.component.html',
-  styleUrl: './harness-provider-manager.component.scss',
+  templateUrl: "./harness-provider-manager.component.html",
+  styleUrl: "./harness-provider-manager.component.scss",
 })
-export class HarnessProviderManagerComponent implements IDecafComponent, OnInit {
+export class HarnessProviderManagerComponent
+  implements IDecafComponent, OnInit
+{
   /** Theme slots of the provider management surface. */
-  protected readonly theme: IHarnessProviderManagerTheme = harnessProviderManagerTheme;
+  readonly theme: IHarnessProviderManagerTheme = harnessProviderManagerTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id; feeds every generated DOM id. */
   readonly uid = input(`harness-provider-manager-${nextManagerId++}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -340,14 +357,18 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
   /** Unique removal-confirmation title id. */
   readonly removalTitleId = computed(() => `${this.uid()}-removal`);
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Persisted custom providers rendered as rows. */
   readonly records = input<readonly HarnessProviderView[]>([]);
   /** Current default provider/model, used to badge a row as default. */
   readonly defaultSelection = input<HarnessProviderDefault | null>(null);
   /** Secret-safe connection-test outcomes keyed by provider id. */
-  readonly testResults = input<Readonly<Record<string, HarnessProviderConnectionTestResult>>>({});
+  readonly testResults = input<
+    Readonly<Record<string, HarnessProviderConnectionTestResult>>
+  >({});
   /** Provider id whose Test action is in flight; disables that Test button. */
   readonly busyId = input<string | null>(null);
   /** Pending removal confirmation (with pinned sessions) or `null`. */
@@ -390,43 +411,56 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
   /** Id of the provider being edited, or `null` when not editing. */
   readonly editingId = signal<string | null>(null);
   /** Raw provider-id input value. */
-  readonly formId = signal('');
+  readonly formId = signal("");
   /** Raw label input value. */
-  readonly formLabel = signal('');
+  readonly formLabel = signal("");
   /** Raw base-URL input value. */
-  readonly formBaseUrl = signal('');
+  readonly formBaseUrl = signal("");
   /** Raw comma-/newline-separated model text. */
-  readonly formModels = signal('');
+  readonly formModels = signal("");
   /** Selected default model id. */
-  readonly formDefaultModel = signal('');
+  readonly formDefaultModel = signal("");
   /** Enabled toggle state. */
   readonly formEnabled = signal(true);
   /** Raw credential-reference input value (never key material). */
-  readonly formCredential = signal('');
+  readonly formCredential = signal("");
   /** Raw provider API key input; sent once and cleared after a reset. */
-  readonly formApiKey = signal('');
+  readonly formApiKey = signal("");
   /** Whether the form has been submitted, gating inline error display. */
   readonly submitted = signal(false);
 
   /** `true` when either the add or edit form is open. */
-  readonly formOpen = computed(() => this.adding() || this.editingId() !== null);
+  readonly formOpen = computed(
+    () => this.adding() || this.editingId() !== null
+  );
   /** Current form mode: `"add"` or `"edit"`. */
-  readonly formMode = computed<'add' | 'edit'>(() => (this.adding() ? 'add' : 'edit'));
+  readonly formMode = computed<"add" | "edit">(() =>
+    this.adding() ? "add" : "edit"
+  );
   /** Model ids parsed from {@link formModels}. */
-  readonly parsedModels = computed(() => parseProviderModels(this.formModels()));
+  readonly parsedModels = computed(() =>
+    parseProviderModels(this.formModels())
+  );
 
   /** Select options of the default-model field: an empty choice plus every parsed model. */
   readonly defaultModelOptions = computed(() => [
-    { value: '', text: '' },
+    { value: "", text: "" },
     ...this.parsedModels().map((model) => ({ value: model, text: model })),
   ]);
   /** The record being edited, or `null`. */
-  readonly editingRecord = computed(() => this.records().find((record) => record.id === this.editingId()) ?? null);
+  readonly editingRecord = computed(
+    () =>
+      this.records().find((record) => record.id === this.editingId()) ?? null
+  );
   /** Whether the provider being edited already has a stored credential. */
-  readonly hasStoredCredential = computed(() => this.editingRecord()?.hasCredential ?? false);
+  readonly hasStoredCredential = computed(
+    () => this.editingRecord()?.hasCredential ?? false
+  );
   /** The draft assembled from the current form values. */
   readonly draft = computed<HarnessProviderDraft>(() => ({
-    id: this.adding() ? this.formId().trim() || slugifyProviderId(this.formLabel()) : (this.editingId() ?? ''),
+    id: this.adding()
+      ? this.formId().trim() || slugifyProviderId(this.formLabel())
+      : (this.editingId() ?? ""),
     label: this.formLabel().trim(),
     baseUrl: this.formBaseUrl().trim(),
     models: this.parsedModels(),
@@ -474,7 +508,13 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -522,7 +562,7 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
     if (preset.id) this.formId.set(preset.id);
     if (preset.label) this.formLabel.set(preset.label);
     if (preset.baseUrl) this.formBaseUrl.set(preset.baseUrl);
-    if (preset.models?.length) this.formModels.set(preset.models.join(', '));
+    if (preset.models?.length) this.formModels.set(preset.models.join(", "));
     if (preset.defaultModel) this.formDefaultModel.set(preset.defaultModel);
     if (preset.enabled !== undefined) this.formEnabled.set(preset.enabled);
   }
@@ -540,7 +580,7 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
     this.formId.set(record.id);
     this.formLabel.set(record.label);
     this.formBaseUrl.set(record.baseUrl);
-    this.formModels.set(record.models.join(', '));
+    this.formModels.set(record.models.join(", "));
     this.formDefaultModel.set(record.defaultModel);
     this.formEnabled.set(record.enabled);
   }
@@ -595,7 +635,9 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
           models: [...draft.models],
           ...(draft.defaultModel ? { defaultModel: draft.defaultModel } : {}),
           enabled: draft.enabled,
-          ...(draft.credentialRef ? { credentialRef: draft.credentialRef } : {}),
+          ...(draft.credentialRef
+            ? { credentialRef: draft.credentialRef }
+            : {}),
           ...(draft.apiKey ? { apiKey: draft.apiKey } : {}),
         },
       });
@@ -715,7 +757,9 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
   describedBy(key: string): string {
     const hint = this.fieldHintId(key);
     const errors = this.errors() as Record<string, string | undefined>;
-    return this.showErrors() && errors[key] ? `${hint} ${this.fieldErrorId(key)}` : hint;
+    return this.showErrors() && errors[key]
+      ? `${hint} ${this.fieldErrorId(key)}`
+      : hint;
   }
 
   /**
@@ -729,10 +773,12 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   /**
@@ -742,7 +788,9 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
    * @method
    * @memberOf HarnessProviderManagerComponent
    */
-  modelOptions(record: HarnessProviderView): Array<{ value: string; text: string }> {
+  modelOptions(
+    record: HarnessProviderView
+  ): Array<{ value: string; text: string }> {
     return record.models.map((model) => ({ value: model, text: model }));
   }
 
@@ -765,9 +813,9 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
    * @memberOf HarnessProviderManagerComponent
    */
   idErrorKey(error: string | undefined): string {
-    if (error === 'id.duplicate') return 'harness.ai.providers.duplicateId';
-    if (error === 'id.invalid') return 'harness.ai.providers.invalidId';
-    return 'harness.ai.providers.required';
+    if (error === "id.duplicate") return "harness.ai.providers.duplicateId";
+    if (error === "id.invalid") return "harness.ai.providers.invalidId";
+    return "harness.ai.providers.required";
   }
 
   /**
@@ -778,14 +826,14 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
   private resetForm(): void {
     this.adding.set(false);
     this.editingId.set(null);
-    this.formId.set('');
-    this.formLabel.set('');
-    this.formBaseUrl.set('');
-    this.formModels.set('');
-    this.formDefaultModel.set('');
+    this.formId.set("");
+    this.formLabel.set("");
+    this.formBaseUrl.set("");
+    this.formModels.set("");
+    this.formDefaultModel.set("");
     this.formEnabled.set(true);
-    this.formCredential.set('');
-    this.formApiKey.set('');
+    this.formCredential.set("");
+    this.formApiKey.set("");
     this.submitted.set(false);
   }
 }

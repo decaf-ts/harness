@@ -9,7 +9,7 @@
  * carries `@Dynamic()`. The `graph-canvas*` data-testids and the
  * `data-graph-*` attributes are the verification contract.
  */
-import { CommonModule, NgStyle } from '@angular/common';
+import { CommonModule, NgStyle } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,9 +23,9 @@ import {
   signal,
   untracked,
   viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslateService } from '@ngx-translate/core';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -33,14 +33,14 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import { layoutGraph, subtreeOf, type GraphLayoutNode } from '../graph-layout';
-import type { CycleReport, TaskGraphView } from '../../api/types';
-import type { IHarnessGraphCanvasTheme } from './theme';
-import { harnessGraphCanvasTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import { layoutGraph, subtreeOf, type GraphLayoutNode } from "../graph-layout";
+import type { CycleReport, TaskGraphView } from "../../api/types";
+import type { IHarnessGraphCanvasTheme } from "./theme";
+import { harnessGraphCanvasTheme } from "./theme";
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.5;
@@ -71,42 +71,46 @@ const MAX_SCALE = 3;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-graph-canvas',
+  selector: "ngx-decaf-graph-canvas",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, NgStyle],
-  templateUrl: './graph-canvas.component.html',
-  styleUrl: './graph-canvas.component.scss',
+  templateUrl: "./graph-canvas.component.html",
+  styleUrl: "./graph-canvas.component.scss",
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is GraphCanvas
 export class GraphCanvas implements IDecafComponent {
   /** Theme slots of the task-graph canvas. */
-  protected readonly theme: IHarnessGraphCanvasTheme = harnessGraphCanvasTheme;
+  readonly theme: IHarnessGraphCanvasTheme = harnessGraphCanvasTheme;
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
-  private readonly viewportRef = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly viewportRef = viewChild<ElementRef<HTMLElement>>("viewport");
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-graph-canvas-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the edge arrowhead marker. */
   readonly markerId = computed(() => `${this.uid()}-arrow`);
   /** Marker reference of the edge arrowhead, assembled so the fragment never reads as a colour literal. */
-  protected readonly arrowMarkerRef = computed(() => `url(#${this.markerId()})`);
+  protected readonly arrowMarkerRef = computed(
+    () => `url(#${this.markerId()})`
+  );
   /** Uid-derived id of the sr-only keyboard help paragraph. */
   readonly helpId = computed(() => `${this.uid()}-help`);
   /** Uid-derived id of the visible help toggle paragraph. */
@@ -133,7 +137,7 @@ export class GraphCanvas implements IDecafComponent {
   readonly orderOverride = signal<string[] | null>(null);
   readonly focusedId = signal<string | null>(null);
   readonly pickedId = signal<string | null>(null);
-  readonly announcement = signal('');
+  readonly announcement = signal("");
   readonly zoom = signal(1);
   readonly helpOpen = signal(false);
   readonly viewportWidth = signal(0);
@@ -152,11 +156,13 @@ export class GraphCanvas implements IDecafComponent {
   });
 
   readonly focusedNode = computed<GraphLayoutNode | null>(
-    () => this.layout()?.nodes.find((node) => node.id === this.focusedId()) ?? null
+    () =>
+      this.layout()?.nodes.find((node) => node.id === this.focusedId()) ?? null
   );
 
   readonly pickedNode = computed<GraphLayoutNode | null>(
-    () => this.layout()?.nodes.find((node) => node.id === this.pickedId()) ?? null
+    () =>
+      this.layout()?.nodes.find((node) => node.id === this.pickedId()) ?? null
   );
 
   readonly relations = computed<{
@@ -176,11 +182,11 @@ export class GraphCanvas implements IDecafComponent {
     const dependsOn: GraphLayoutNode[] = [];
     const dependents: GraphLayoutNode[] = [];
     for (const edge of view.edges) {
-      if (edge.kind === 'decomposes' && edge.from === picked.id) {
+      if (edge.kind === "decomposes" && edge.from === picked.id) {
         const child = byId.get(edge.to);
         if (child) children.push(child);
       }
-      if (edge.kind === 'depends') {
+      if (edge.kind === "depends") {
         if (edge.from === picked.id) {
           const target = byId.get(edge.to);
           if (target) dependsOn.push(target);
@@ -212,11 +218,17 @@ export class GraphCanvas implements IDecafComponent {
     return fit >= 1 ? Math.min(fit, MAX_AUTO_SCALE) : 1;
   });
 
-  readonly scale = computed(() => Math.min(MAX_SCALE, Math.max(MIN_ZOOM, this.autoScale() * this.zoom())));
+  readonly scale = computed(() =>
+    Math.min(MAX_SCALE, Math.max(MIN_ZOOM, this.autoScale() * this.zoom()))
+  );
 
-  readonly scaledWidth = computed(() => Math.round((this.layout()?.width ?? 0) * this.scale()));
+  readonly scaledWidth = computed(() =>
+    Math.round((this.layout()?.width ?? 0) * this.scale())
+  );
 
-  readonly scaledHeight = computed(() => Math.round((this.layout()?.height ?? 0) * this.scale()));
+  readonly scaledHeight = computed(() =>
+    Math.round((this.layout()?.height ?? 0) * this.scale())
+  );
 
   readonly zoomLabel = computed(() => `${Math.round(this.scale() * 100)}%`);
 
@@ -224,7 +236,13 @@ export class GraphCanvas implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
     effect(() => {
@@ -360,29 +378,29 @@ export class GraphCanvas implements IDecafComponent {
     if (!element || event.target !== element) return;
     const step = 48;
     switch (event.key) {
-      case 'ArrowUp':
+      case "ArrowUp":
         event.preventDefault();
         element.scrollTop -= step;
         return;
-      case 'ArrowDown':
+      case "ArrowDown":
         event.preventDefault();
         element.scrollTop += step;
         return;
-      case 'ArrowLeft':
+      case "ArrowLeft":
         event.preventDefault();
         element.scrollLeft -= step;
         return;
-      case 'ArrowRight':
+      case "ArrowRight":
         event.preventDefault();
         element.scrollLeft += step;
         return;
-      case '+':
-      case '=':
+      case "+":
+      case "=":
         event.preventDefault();
         this.zoomIn();
         return;
-      case '-':
-      case '_':
+      case "-":
+      case "_":
         event.preventDefault();
         this.zoomOut();
         return;
@@ -392,7 +410,7 @@ export class GraphCanvas implements IDecafComponent {
   }
 
   nodeAriaLabel(node: GraphLayoutNode): string {
-    return this.translate.instant('harness.graph.nodeLabel', {
+    return this.translate.instant("harness.graph.nodeLabel", {
       title: node.title,
       status: this.translate.instant(`harness.graph.status.${node.status}`),
     });
@@ -404,7 +422,7 @@ export class GraphCanvas implements IDecafComponent {
    */
   release(): void {
     this.pickedId.set(null);
-    this.announcement.set('');
+    this.announcement.set("");
   }
 
   /**
@@ -420,31 +438,33 @@ export class GraphCanvas implements IDecafComponent {
     this.focusedId.set(node.id);
     if (this.pickedId() === node.id) {
       this.pickedId.set(null);
-      this.announce('harness.graph.announce.released', { title: node.title });
+      this.announce("harness.graph.announce.released", { title: node.title });
       return;
     }
     this.pickedId.set(node.id);
-    this.announce('harness.graph.announce.picked', { title: node.title });
+    this.announce("harness.graph.announce.picked", { title: node.title });
   }
 
   onKey(event: KeyboardEvent, node: GraphLayoutNode): void {
     switch (event.key) {
-      case ' ':
-      case 'Spacebar':
+      case " ":
+      case "Spacebar":
         event.preventDefault();
         this.togglePick(node);
         return;
-      case 'Enter':
+      case "Enter":
         event.preventDefault();
         if (this.pickedId()) {
           this.pickedId.set(null);
-          this.announce('harness.graph.announce.dropped', { title: node.title });
+          this.announce("harness.graph.announce.dropped", {
+            title: node.title,
+          });
         }
         return;
-      case 'ArrowUp':
-      case 'ArrowDown': {
+      case "ArrowUp":
+      case "ArrowDown": {
         event.preventDefault();
-        const delta = event.key === 'ArrowUp' ? -1 : 1;
+        const delta = event.key === "ArrowUp" ? -1 : 1;
         if (this.pickedId() === node.id) {
           this.reorder(node, delta);
         } else {
@@ -452,10 +472,10 @@ export class GraphCanvas implements IDecafComponent {
         }
         return;
       }
-      case 'ArrowLeft':
-      case 'ArrowRight': {
+      case "ArrowLeft":
+      case "ArrowRight": {
         event.preventDefault();
-        this.moveFocusLayer(node, event.key === 'ArrowLeft' ? -1 : 1);
+        this.moveFocusLayer(node, event.key === "ArrowLeft" ? -1 : 1);
         return;
       }
       default:
@@ -477,8 +497,10 @@ export class GraphCanvas implements IDecafComponent {
     this.resizeObserver?.disconnect();
     this.observedElement = element;
     this.measureViewport(element);
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.measureViewport(element));
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() =>
+        this.measureViewport(element)
+      );
       this.resizeObserver.observe(element);
     }
   }
@@ -495,11 +517,12 @@ export class GraphCanvas implements IDecafComponent {
     const index = layer.indexOf(node.id);
     const targetIndex = index + delta;
     if (targetIndex < 0 || targetIndex >= layer.length) {
-      this.announce('harness.graph.announce.edge', { title: node.title });
+      this.announce("harness.graph.announce.edge", { title: node.title });
       return;
     }
     const neighborId = layer[targetIndex];
-    const currentOrder = this.orderOverride() ?? this.effectiveView()?.order ?? [];
+    const currentOrder =
+      this.orderOverride() ?? this.effectiveView()?.order ?? [];
     const order = [...currentOrder];
     const from = order.indexOf(node.id);
     const to = order.indexOf(neighborId);
@@ -507,9 +530,14 @@ export class GraphCanvas implements IDecafComponent {
     [order[from], order[to]] = [order[to], order[from]];
     this.orderOverride.set(order);
     this.focusedId.set(node.id);
-    this.announce(delta < 0 ? 'harness.graph.announce.movedUp' : 'harness.graph.announce.movedDown', {
-      title: node.title,
-    });
+    this.announce(
+      delta < 0
+        ? "harness.graph.announce.movedUp"
+        : "harness.graph.announce.movedDown",
+      {
+        title: node.title,
+      }
+    );
     setTimeout(() => this.focusNode(node.id), 0);
   }
 
@@ -545,8 +573,12 @@ export class GraphCanvas implements IDecafComponent {
   }
 
   private focusNode(id: string): void {
-    const elements = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-graph-node]'));
-    const element = elements.find((item) => item.getAttribute('data-graph-node') === id);
+    const elements = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>("[data-graph-node]")
+    );
+    const element = elements.find(
+      (item) => item.getAttribute("data-graph-node") === id
+    );
     this.focusedId.set(id);
     element?.focus();
   }

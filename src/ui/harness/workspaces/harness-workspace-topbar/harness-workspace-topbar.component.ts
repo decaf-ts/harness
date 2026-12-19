@@ -6,18 +6,23 @@
  * @class HarnessWorkspaceTopbarComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-topbar/harness-workspace-topbar.component
  */
-import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { CommonModule } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from "@angular/core";
+import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
   DcfTabComponent,
   Dynamic,
-} from '@decaf-ts/for-angular';
-import { WorkspaceService } from '../workspace.service';
-import { harnessWorkspaceTopbarTheme } from './theme';
-import type { IHarnessWorkspaceTopbarTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import { WorkspaceService } from "../workspace.service";
+import { harnessWorkspaceTopbarTheme } from "./theme";
+import type { IHarnessWorkspaceTopbarTheme } from "./theme";
 
 /** Tab entry shape accepted by the library tab component. */
 interface IWorkspaceTabItem {
@@ -30,22 +35,28 @@ interface IWorkspaceTabItem {
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-topbar',
+  selector: "ngx-decaf-harness-workspace-topbar",
   standalone: true,
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTabComponent],
-  templateUrl: './harness-workspace-topbar.component.html',
+  imports: [
+    CommonModule,
+    TranslatePipe,
+    DcfButtonComponent,
+    DcfIconComponent,
+    DcfTabComponent,
+  ],
+  templateUrl: "./harness-workspace-topbar.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceTopbarComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IHarnessWorkspaceTopbarTheme = harnessWorkspaceTopbarTheme;
+  readonly theme: IHarnessWorkspaceTopbarTheme = harnessWorkspaceTopbarTheme;
 
   private readonly page = inject(WorkspaceService);
 
   /** Open session tabs as library tab items. */
   protected readonly tabItems = computed<IWorkspaceTabItem[]>(() =>
     this.page.openTabs().map((tab) => ({
-      title: tab.title || 'harness.workspace.sidebar.untitled',
+      title: tab.title || "harness.workspace.sidebar.untitled",
     }))
   );
 
@@ -56,7 +67,10 @@ export class HarnessWorkspaceTopbarComponent {
   });
 
   /** Opens the session of the activated tab. */
-  protected handleTabChange(event: { index: number; item: IWorkspaceTabItem }): void {
+  protected handleTabChange(event: {
+    index: number;
+    item: IWorkspaceTabItem;
+  }): void {
     const tab = this.page.openTabs()[event.index];
     if (tab) void this.page.openSession(tab.sessionId, tab.title || undefined);
   }

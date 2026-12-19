@@ -19,17 +19,17 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IHarnessShellTheme } from './theme';
-import { harnessShellTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { IHarnessShellTheme } from "./theme";
+import { harnessShellTheme } from "./theme";
 
 /**
  * @description Responsive application shell with rail, topbar, sidebar, main,
@@ -56,16 +56,16 @@ import { harnessShellTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-shell',
+  selector: "ngx-decaf-harness-shell",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent],
-  templateUrl: './harness-shell.component.html',
-  styleUrl: './harness-shell.component.scss',
+  templateUrl: "./harness-shell.component.html",
+  styleUrl: "./harness-shell.component.scss",
 })
 export class HarnessShellComponent implements IDecafComponent {
   /** Theme slots of the application shell. */
-  protected readonly theme: IHarnessShellTheme = harnessShellTheme;
+  readonly theme: IHarnessShellTheme = harnessShellTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -76,17 +76,17 @@ export class HarnessShellComponent implements IDecafComponent {
   /** Whether the dock region is shown. */
   readonly showDock = input(true);
   /** Accessible label applied to the sidebar region. */
-  readonly sidebarLabel = input('Context');
+  readonly sidebarLabel = input("Context");
   /** Accessible label applied to the inspector region. */
-  readonly inspectorLabel = input('Inspector');
+  readonly inspectorLabel = input("Inspector");
   /** Accessible label applied to the drawer close button. */
-  readonly inspectorCloseLabel = input('Close inspector');
+  readonly inspectorCloseLabel = input("Close inspector");
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-shell-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -107,14 +107,20 @@ export class HarnessShellComponent implements IDecafComponent {
       classes.push(this.theme.inspectorTrackHidden);
     }
     classes.push(this.className());
-    return classes.join(' ').trim();
+    return classes.join(" ").trim();
   });
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 

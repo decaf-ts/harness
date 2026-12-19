@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal, type WritableSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+  signal,
+  type WritableSignal,
+} from "@angular/core";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
@@ -9,7 +17,7 @@ import {
   DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
-} from '@decaf-ts/for-angular';
+} from "@decaf-ts/for-angular";
 import type {
   HarnessContributionCatalogLike,
   HarnessModelProvider,
@@ -23,11 +31,11 @@ import type {
   HarnessProviderView,
   HarnessProviderWriteRequest,
   HarnessProvidersBudget,
-} from '../ai/types';
-import { collectModelProviders } from '../ai/types';
-import { HarnessProviderManagerComponent } from './harness-provider-manager/harness-provider-manager.component';
-import type { IHarnessProvidersTheme } from './theme';
-import { harnessProvidersTheme } from './theme';
+} from "../ai/types";
+import { collectModelProviders } from "../ai/types";
+import { HarnessProviderManagerComponent } from "./harness-provider-manager/harness-provider-manager.component";
+import type { IHarnessProvidersTheme } from "./theme";
+import { harnessProvidersTheme } from "./theme";
 
 /**
  * @description Per-provider spend view resolved for a provider card.
@@ -60,33 +68,84 @@ const MODEL_META: readonly {
 }[] = [
   {
     match: /opus/i,
-    meta: { context: '200k', input: '$15.00', output: '$75.00', latency: '1.9s', tags: ['reasoning', 'premium'] },
+    meta: {
+      context: "200k",
+      input: "$15.00",
+      output: "$75.00",
+      latency: "1.9s",
+      tags: ["reasoning", "premium"],
+    },
   },
   {
     match: /sonnet/i,
-    meta: { context: '200k', input: '$3.00', output: '$15.00', latency: '1.2s', tags: ['reasoning'] },
+    meta: {
+      context: "200k",
+      input: "$3.00",
+      output: "$15.00",
+      latency: "1.2s",
+      tags: ["reasoning"],
+    },
   },
   {
     match: /haiku/i,
-    meta: { context: '200k', input: '$0.80', output: '$4.00', latency: '0.6s', tags: ['cheap', 'fast'] },
+    meta: {
+      context: "200k",
+      input: "$0.80",
+      output: "$4.00",
+      latency: "0.6s",
+      tags: ["cheap", "fast"],
+    },
   },
   {
     match: /gpt-5\.1|gpt-5-1/i,
-    meta: { context: '272k', input: '$1.25', output: '$10.00', latency: '1.4s', tags: ['fast'] },
+    meta: {
+      context: "272k",
+      input: "$1.25",
+      output: "$10.00",
+      latency: "1.4s",
+      tags: ["fast"],
+    },
   },
   {
     match: /gpt-5-mini|gpt-5\.1-mini/i,
-    meta: { context: '128k', input: '$0.30', output: '$1.20', latency: '0.9s', tags: ['cheap', 'fast'] },
+    meta: {
+      context: "128k",
+      input: "$0.30",
+      output: "$1.20",
+      latency: "0.9s",
+      tags: ["cheap", "fast"],
+    },
   },
   {
     match: /gpt-4o/i,
-    meta: { context: '128k', input: '$2.50', output: '$10.00', latency: '1.1s', tags: ['reasoning'] },
+    meta: {
+      context: "128k",
+      input: "$2.50",
+      output: "$10.00",
+      latency: "1.1s",
+      tags: ["reasoning"],
+    },
   },
   {
     match: /gemini.*flash/i,
-    meta: { context: '1M', input: '$0.30', output: '$2.50', latency: '0.8s', tags: ['cheap', 'fast'] },
+    meta: {
+      context: "1M",
+      input: "$0.30",
+      output: "$2.50",
+      latency: "0.8s",
+      tags: ["cheap", "fast"],
+    },
   },
-  { match: /deepseek/i, meta: { context: '128k', input: '$0.27', output: '$1.10', latency: '1.1s', tags: ['cheap'] } },
+  {
+    match: /deepseek/i,
+    meta: {
+      context: "128k",
+      input: "$0.27",
+      output: "$1.10",
+      latency: "1.1s",
+      tags: ["cheap"],
+    },
+  },
 ];
 
 let nextProvidersId = 0;
@@ -116,7 +175,7 @@ let nextProvidersId = 0;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-providers-page',
+  selector: "ngx-decaf-harness-providers-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -130,12 +189,12 @@ let nextProvidersId = 0;
     DcfTranslatePipe,
     HarnessProviderManagerComponent,
   ],
-  templateUrl: './harness-providers.page.html',
-  styleUrl: './harness-providers.page.scss',
+  templateUrl: "./harness-providers.page.html",
+  styleUrl: "./harness-providers.page.scss",
 })
 export class HarnessProvidersPage {
   /** Theme slots of the providers page. */
-  protected readonly theme: IHarnessProvidersTheme = harnessProvidersTheme;
+  readonly theme: IHarnessProvidersTheme = harnessProvidersTheme;
   private readonly uid = `harness-providers-${nextProvidersId++}`;
   readonly headingId = `${this.uid}-title`;
   /** Stable ids derived from the page uid for the catalog filters and routing controls. */
@@ -173,7 +232,9 @@ export class HarnessProvidersPage {
   /** Current default provider/model, used to badge and preselect the manager. */
   readonly providerDefault = input<HarnessProviderDefault | null>(null);
   /** Secret-safe connection-test results keyed by provider id. */
-  readonly providerTestResults = input<Readonly<Record<string, HarnessProviderConnectionTestResult>>>({});
+  readonly providerTestResults = input<
+    Readonly<Record<string, HarnessProviderConnectionTestResult>>
+  >({});
   /** Id of the provider whose Test action is in flight, disabling its button. */
   readonly providerBusyId = input<string | null>(null);
   /**
@@ -228,15 +289,17 @@ export class HarnessProvidersPage {
   });
 
   /** Local catalog filters; empty string means "all". */
-  readonly catalogProviderFilter = signal<string>('');
-  readonly catalogTagFilter = signal<string>('');
+  readonly catalogProviderFilter = signal<string>("");
+  readonly catalogTagFilter = signal<string>("");
 
   /** Catalog rows narrowed by the provider and tag filters. */
   readonly filteredCatalogRows = computed(() => {
     const provider = this.catalogProviderFilter();
     const tag = this.catalogTagFilter();
     return this.catalogRows().filter(
-      (row) => (!provider || row.providerId === provider) && (!tag || row.meta.tags.includes(tag))
+      (row) =>
+        (!provider || row.providerId === provider) &&
+        (!tag || row.meta.tags.includes(tag))
     );
   });
 
@@ -252,12 +315,15 @@ export class HarnessProvidersPage {
 
   /** Routing select options built from every provider/model pair. */
   readonly modelSelectOptions = computed(() =>
-    this.modelOptions().map((option) => ({ value: option.value, text: option.label }))
+    this.modelOptions().map((option) => ({
+      value: option.value,
+      text: option.label,
+    }))
   );
 
   /** Catalog provider filter options: the "all" entry plus every provider. */
   readonly catalogProviderOptions = computed(() => [
-    { value: '', text: 'harness.ai.providers.allProviders' },
+    { value: "", text: "harness.ai.providers.allProviders" },
     ...this.providers().map((provider) => ({
       value: provider.id,
       text: provider.label || provider.id,
@@ -266,7 +332,7 @@ export class HarnessProvidersPage {
 
   /** Catalog tag filter options: the "all" entry plus every declared tag. */
   readonly catalogTagSelectOptions = computed(() => [
-    { value: '', text: 'harness.ai.providers.allTags' },
+    { value: "", text: "harness.ai.providers.allTags" },
     ...this.catalogTagOptions().map((tag) => ({ value: tag, text: tag })),
   ]);
 
@@ -281,15 +347,15 @@ export class HarnessProvidersPage {
 
   readonly defaultPrimary = computed(() => {
     const provider = this.providers()[0];
-    if (!provider) return '';
-    const model = provider.defaultModel || provider.models[0] || '';
-    return model ? `${provider.id}/${model}` : '';
+    if (!provider) return "";
+    const model = provider.defaultModel || provider.models[0] || "";
+    return model ? `${provider.id}/${model}` : "";
   });
 
   readonly defaultCheap = computed(() => {
     for (const provider of this.providers()) {
       for (const model of provider.models) {
-        if (this.modelMeta(model).tags.includes('cheap')) {
+        if (this.modelMeta(model).tags.includes("cheap")) {
           return `${provider.id}/${model}`;
         }
       }
@@ -297,8 +363,12 @@ export class HarnessProvidersPage {
     return this.defaultPrimary();
   });
 
-  readonly effectivePrimary = computed(() => this.primaryOverride() || this.defaultPrimary());
-  readonly effectiveCheap = computed(() => this.cheapOverride() || this.defaultCheap());
+  readonly effectivePrimary = computed(
+    () => this.primaryOverride() || this.defaultPrimary()
+  );
+  readonly effectiveCheap = computed(
+    () => this.cheapOverride() || this.defaultCheap()
+  );
   readonly effectiveFallback = computed(() => {
     const override = this.fallbackOverride();
     if (override !== null) return override;
@@ -307,7 +377,7 @@ export class HarnessProvidersPage {
       .map((option) => option.value)
       .filter((value) => value !== primary)
       .slice(0, 2)
-      .join(' \u2192 ');
+      .join(" \u2192 ");
   });
 
   /** Emits the coerced settings values for a provider when its form submits. */
@@ -349,10 +419,10 @@ export class HarnessProvidersPage {
     const hit = MODEL_META.find((entry) => entry.match.test(normalized));
     return (
       hit?.meta ?? {
-        context: '\u2014',
-        input: '\u2014',
-        output: '\u2014',
-        latency: '\u2014',
+        context: "\u2014",
+        input: "\u2014",
+        output: "\u2014",
+        latency: "\u2014",
         tags: [],
       }
     );
@@ -367,11 +437,15 @@ export class HarnessProvidersPage {
    * @param {HarnessModelProvider} provider - the provider.
    * @returns {"connected"|"unavailable"|"catalog"} the status state.
    */
-  providerHealth(provider: HarnessModelProvider): 'connected' | 'unavailable' | 'catalog' {
-    if (!this.configuredProviderIds().has(provider.id)) return 'catalog';
-    const record = this.providerRecords().find((entry) => entry.id === provider.id);
-    if (record && record.enabled === false) return 'unavailable';
-    return provider.models.length ? 'connected' : 'unavailable';
+  providerHealth(
+    provider: HarnessModelProvider
+  ): "connected" | "unavailable" | "catalog" {
+    if (!this.configuredProviderIds().has(provider.id)) return "catalog";
+    const record = this.providerRecords().find(
+      (entry) => entry.id === provider.id
+    );
+    if (record && record.enabled === false) return "unavailable";
+    return provider.models.length ? "connected" : "unavailable";
   }
 
   /**
@@ -382,14 +456,16 @@ export class HarnessProvidersPage {
    * has no secret credential field.
    */
   providerKeyFingerprint(provider: HarnessModelProvider): string {
-    const hasSecret = provider.settings?.fields?.some((field) => field.type === 'secret');
-    if (!hasSecret) return '\u2014';
+    const hasSecret = provider.settings?.fields?.some(
+      (field) => field.type === "secret"
+    );
+    if (!hasSecret) return "\u2014";
     let hash = 2166136261;
     for (let index = 0; index < provider.id.length; index += 1) {
       hash ^= provider.id.charCodeAt(index);
       hash = Math.imul(hash, 16777619);
     }
-    return `\u2022\u2022\u2022\u2022${((hash >>> 0) & 0xffff).toString(16).padStart(4, '0')}`;
+    return `\u2022\u2022\u2022\u2022${((hash >>> 0) & 0xffff).toString(16).padStart(4, "0")}`;
   }
 
   /**
@@ -400,11 +476,18 @@ export class HarnessProvidersPage {
    * @returns {HarnessProviderSpendView|null} the spend view, or `null` when
    * unmeasured.
    */
-  providerBudget(provider: HarnessModelProvider): HarnessProviderSpendView | null {
-    const entry = this.budget()?.providerUsage?.find((usage) => usage.provider === provider.id);
+  providerBudget(
+    provider: HarnessModelProvider
+  ): HarnessProviderSpendView | null {
+    const entry = this.budget()?.providerUsage?.find(
+      (usage) => usage.provider === provider.id
+    );
     if (!entry) return null;
-    const ratio = entry.usageRatio ?? (entry.cap !== null && entry.cap > 0 ? entry.spent / entry.cap : null);
-    const pct = ratio === null ? 0 : Math.min(100, Math.max(0, Math.round(ratio * 100)));
+    const ratio =
+      entry.usageRatio ??
+      (entry.cap !== null && entry.cap > 0 ? entry.spent / entry.cap : null);
+    const pct =
+      ratio === null ? 0 : Math.min(100, Math.max(0, Math.round(ratio * 100)));
     return {
       spent: entry.spent,
       cap: entry.cap,
@@ -424,7 +507,7 @@ export class HarnessProvidersPage {
   money(value: number, currency: string): string {
     try {
       return new Intl.NumberFormat(undefined, {
-        style: 'currency',
+        style: "currency",
         currency,
       }).format(value);
     } catch {
@@ -433,11 +516,11 @@ export class HarnessProvidersPage {
   }
 
   onCatalogProviderFilter(value: string): void {
-    this.catalogProviderFilter.set(value ?? '');
+    this.catalogProviderFilter.set(value ?? "");
   }
 
   onCatalogTagFilter(value: string): void {
-    this.catalogTagFilter.set(value ?? '');
+    this.catalogTagFilter.set(value ?? "");
   }
 
   onSelectChange(target: WritableSignal<string | null>, value: string): void {
@@ -450,7 +533,7 @@ export class HarnessProvidersPage {
 
   onCapInput(event: unknown): void {
     const raw = this.valueOf(event);
-    this.capPerTask.set(raw === '' ? '' : Number(raw));
+    this.capPerTask.set(raw === "" ? "" : Number(raw));
   }
 
   /**
@@ -460,10 +543,12 @@ export class HarnessProvidersPage {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   /**
@@ -480,7 +565,9 @@ export class HarnessProvidersPage {
    * @param {HarnessProviderSettingField} field - the setting field.
    * @returns {{ value: string; text: string }[]} one option per declared value.
    */
-  settingOptions(field: HarnessProviderSettingField): Array<{ value: string; text: string }> {
+  settingOptions(
+    field: HarnessProviderSettingField
+  ): Array<{ value: string; text: string }> {
     return (field.options ?? []).map((option) => ({
       value: option.value,
       text: option.label || option.value,
@@ -493,11 +580,16 @@ export class HarnessProvidersPage {
    * @param {HarnessProviderSettingField} field - the setting field.
    * @returns {string} the selected or default value.
    */
-  settingValue(provider: HarnessModelProvider, field: HarnessProviderSettingField): string {
+  settingValue(
+    provider: HarnessModelProvider,
+    field: HarnessProviderSettingField
+  ): string {
     const stored = this.settingsValues()[`${provider.id}:${field.key}`];
     if (stored !== undefined) return stored;
     const value = field.default;
-    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+    return typeof value === "string" || typeof value === "number"
+      ? String(value)
+      : "";
   }
 
   /**
@@ -508,7 +600,10 @@ export class HarnessProvidersPage {
    * @returns {void}
    */
   setSettingValue(providerId: string, key: string, value: string): void {
-    this.settingsValues.update((current) => ({ ...current, [`${providerId}:${key}`]: value ?? '' }));
+    this.settingsValues.update((current) => ({
+      ...current,
+      [`${providerId}:${key}`]: value ?? "",
+    }));
   }
 
   /**
@@ -516,14 +611,16 @@ export class HarnessProvidersPage {
    * @param {HarnessProviderBudgetState} state - the budget state.
    * @returns {{ rule: string; color: string }[]} a progress palette entry for that state.
    */
-  spendPalette(state: HarnessProviderBudgetState): Array<{ rule: string; color: string }> {
+  spendPalette(
+    state: HarnessProviderBudgetState
+  ): Array<{ rule: string; color: string }> {
     const color =
-      state === 'hard-stop'
-        ? 'bg-error-500 dark:bg-error-400'
-        : state === 'warning'
-          ? 'bg-warning-500 dark:bg-warning-400'
-          : 'bg-success-500 dark:bg-success-400';
-    return [{ rule: '>=0', color }];
+      state === "hard-stop"
+        ? "bg-error-500 dark:bg-error-400"
+        : state === "warning"
+          ? "bg-warning-500 dark:bg-warning-400"
+          : "bg-success-500 dark:bg-success-400";
+    return [{ rule: ">=0", color }];
   }
 
   /**
@@ -583,7 +680,7 @@ export class HarnessProvidersPage {
    */
   defaultText(field: HarnessProviderSettingField): string | number {
     const value = field.default;
-    return typeof value === 'string' || typeof value === 'number' ? value : '';
+    return typeof value === "string" || typeof value === "number" ? value : "";
   }
 
   /**
@@ -613,29 +710,31 @@ export class HarnessProvidersPage {
     const data = new FormData(form);
     const values: Record<string, string | number | boolean> = {};
     for (const field of provider.settings?.fields ?? []) {
-      if (field.type === 'select') {
+      if (field.type === "select") {
         values[field.key] = this.settingValue(provider, field);
         continue;
       }
-      if (field.type === 'boolean') {
+      if (field.type === "boolean") {
         values[field.key] = data.has(field.key);
         continue;
       }
       const raw = data.get(field.key);
-      if (typeof raw !== 'string') continue;
-      if (field.type === 'secret') {
+      if (typeof raw !== "string") continue;
+      if (field.type === "secret") {
         if (raw.trim().length) values[field.key] = raw;
         continue;
       }
-      if (field.type === 'number') {
+      if (field.type === "number") {
         const parsed = Number(raw);
         values[field.key] = Number.isFinite(parsed) ? parsed : raw;
         continue;
       }
       values[field.key] = raw;
     }
-    for (const input of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="password"]'))) {
-      input.value = '';
+    for (const input of Array.from(
+      form.querySelectorAll<HTMLInputElement>('input[type="password"]')
+    )) {
+      input.value = "";
     }
     this.settingsSave.emit({ providerId: provider.id, values });
   }

@@ -1,13 +1,24 @@
-import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../shell/harness-rail/harness-inner-aria.directive';
-import type { IHarnessEvalRunTheme } from './theme';
-import { harnessEvalRunTheme } from './theme';
-import type { EvalCaseResultView, EvalRunView, EvalSuiteView } from './types';
+import { NgStyle } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../shell/harness-rail/harness-inner-aria.directive";
+import type { IHarnessEvalRunTheme } from "./theme";
+import { harnessEvalRunTheme } from "./theme";
+import type { EvalCaseResultView, EvalRunView, EvalSuiteView } from "./types";
 
 function pct(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return "—";
   return `${Math.round(value * 100)}%`;
 }
 
@@ -26,16 +37,21 @@ function pct(value: number | undefined): string {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-eval-run-page',
+  selector: "ngx-decaf-harness-eval-run-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfTranslatePipe, HarnessInnerAriaDirective, NgStyle],
-  templateUrl: './harness-eval-run.page.html',
-  styleUrl: './harness-eval-run.page.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+    NgStyle,
+  ],
+  templateUrl: "./harness-eval-run.page.html",
+  styleUrl: "./harness-eval-run.page.scss",
 })
 export class HarnessEvalRunPage {
   /** Theme slots of the eval-run page. */
-  protected readonly theme: IHarnessEvalRunTheme = harnessEvalRunTheme;
+  readonly theme: IHarnessEvalRunTheme = harnessEvalRunTheme;
   readonly suite = input<EvalSuiteView | null>(null);
   readonly run = input<EvalRunView | null>(null);
   readonly results = input<readonly EvalCaseResultView[]>([]);
@@ -52,7 +68,9 @@ export class HarnessEvalRunPage {
     const id = this.activeId();
     const list = this.results();
     if (!list.length) return undefined;
-    return list.find((result) => result.id === id || result.caseId === id) ?? list[0];
+    return (
+      list.find((result) => result.id === id || result.caseId === id) ?? list[0]
+    );
   });
 
   protected isActive(result: EvalCaseResultView): boolean {
@@ -66,12 +84,14 @@ export class HarnessEvalRunPage {
   }
 
   protected pctNum(value: number | undefined): number {
-    return value === undefined || !Number.isFinite(value) ? 0 : Math.round(value * 100);
+    return value === undefined || !Number.isFinite(value)
+      ? 0
+      : Math.round(value * 100);
   }
 
   protected summary(value: string | undefined): string {
-    if (!value) return '—';
-    const line = value.split('\n')[0] ?? value;
+    if (!value) return "—";
+    const line = value.split("\n")[0] ?? value;
     return line.length > 60 ? `${line.slice(0, 57)}…` : line;
   }
 }

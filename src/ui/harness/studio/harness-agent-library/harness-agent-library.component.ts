@@ -11,9 +11,9 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { RouterLink } from "@angular/router";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -23,15 +23,19 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { AgentProfileRequest, AgentProfileVersionView, AgentProfileView } from '../../api/types';
-import { HarnessAgentEditor } from '../harness-agent-editor/harness-agent-editor.component';
-import { HarnessAgentTestBench } from '../harness-agent-test-bench/harness-agent-test-bench.component';
-import type { IHarnessAgentLibraryTheme } from './theme';
-import { harnessAgentLibraryTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type {
+  AgentProfileRequest,
+  AgentProfileVersionView,
+  AgentProfileView,
+} from "../../api/types";
+import { HarnessAgentEditor } from "../harness-agent-editor/harness-agent-editor.component";
+import { HarnessAgentTestBench } from "../harness-agent-test-bench/harness-agent-test-bench.component";
+import type { IHarnessAgentLibraryTheme } from "./theme";
+import { harnessAgentLibraryTheme } from "./theme";
 
 /**
  * @description Harness Agent Studio library (`ngx-decaf-harness-agent-library`).
@@ -47,7 +51,7 @@ import { harnessAgentLibraryTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-agent-library',
+  selector: "ngx-decaf-harness-agent-library",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -59,23 +63,23 @@ import { harnessAgentLibraryTheme } from './theme';
     HarnessAgentEditor,
     HarnessAgentTestBench,
   ],
-  templateUrl: './harness-agent-library.component.html',
-  styleUrl: './harness-agent-library.component.scss',
+  templateUrl: "./harness-agent-library.component.html",
+  styleUrl: "./harness-agent-library.component.scss",
 })
 export class HarnessAgentLibrary implements IDecafComponent, OnInit {
   /** Theme slots of the library screen. */
-  protected readonly theme: IHarnessAgentLibraryTheme = harnessAgentLibraryTheme;
+  readonly theme: IHarnessAgentLibraryTheme = harnessAgentLibraryTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-agent-library-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -87,7 +91,7 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
   readonly agents = signal<AgentProfileView[]>([]);
   readonly selected = signal<AgentProfileView | undefined>(undefined);
   readonly versions = signal<AgentProfileVersionView[]>([]);
-  readonly search = signal('');
+  readonly search = signal("");
 
   /** Stable id of the agent search input. */
   readonly searchId = computed(() => `${this.uid()}-search`);
@@ -100,19 +104,27 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
     return this.agents().filter(
       (agent) =>
         agent.name.toLowerCase().includes(query) ||
-        (agent.description ?? '').toLowerCase().includes(query) ||
+        (agent.description ?? "").toLowerCase().includes(query) ||
         agent.model.toLowerCase().includes(query)
     );
   });
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -132,18 +144,20 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   initials(label: string): string {
     const words = label
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
       .split(/\s+/)
       .filter(Boolean);
-    if (!words.length) return '–';
+    if (!words.length) return "–";
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return (words[0][0] + words[1][0]).toUpperCase();
   }
@@ -200,13 +214,15 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
     this.error.set(undefined);
     this.message.set(undefined);
     const current = this.selected();
-    const call = current ? this.api.updateAgent(current.id, request) : this.api.createAgent(request);
+    const call = current
+      ? this.api.updateAgent(current.id, request)
+      : this.api.createAgent(request);
     this.loading.set(true);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (agent) => {
         this.loading.set(false);
         this.select(agent);
-        this.message.set('Saved');
+        this.message.set("Saved");
         this.load();
       },
       error: (error: unknown) => {

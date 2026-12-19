@@ -48,7 +48,7 @@ import {
 })
 export class HarnessWorkspaceApprovalSelectorComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IHarnessWorkspaceApprovalSelectorTheme =
+  readonly theme: IHarnessWorkspaceApprovalSelectorTheme =
     harnessWorkspaceApprovalSelectorTheme;
 
   private readonly page = inject(WorkspaceService);

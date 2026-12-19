@@ -41,8 +41,8 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
   missing (`chat-tool` icon, `chat-tool-tracker` header icon).
 - **Contrast fixes (AA in both themes):**
   - `chat-tool` / `chat-telemetry`: `text-success-shade` (light 2.99:1) -> `text-success-700
-    dark:text-success-tint`; `text-warning-shade` (light 2.7:1) -> `text-warning-800
-    dark:text-warning-tint`; focus rings moved to `primary-600` light / `primary-300` dark.
+dark:text-success-tint`; `text-warning-shade` (light 2.7:1) -> `text-warning-800
+dark:text-warning-tint`; focus rings moved to `primary-600` light / `primary-300` dark.
   - `chat-tool-tracker`: complete node `text-success-shade` on `bg-success-50` ->
     `text-success-700`; focus outline `primary-600`/`primary-300`; dark tint pairs kept.
   - `chat-workflow-status`: status row backgrounds that stayed light tints in dark
@@ -53,11 +53,11 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
   - `chat-suggestion-dialog`: primary action white-on-`cyan-600` dark hover `teal-500` failed ->
     `bg-cyan-700 hover:bg-cyan-800 dark:bg-cyan-400 dark:text-gray-950 dark:hover:bg-cyan-300`;
     disabled `bg-gray-400 text-gray-600` -> `bg-gray-200 text-gray-600 dark:bg-gray-700
-    dark:text-gray-300`; close button `text-gray-500` on `hover:bg-gray-100` (4.39:1) ->
+dark:text-gray-300`; close button `text-gray-500` on `hover:bg-gray-100` (4.39:1) ->
     `text-gray-600`.
   - `chat-suggested-actions`: `disabled:opacity-50` on text removed -> explicit
     `disabled:bg-neutral-100 disabled:text-neutral-600 dark:disabled:bg-neutral-800
-    dark:disabled:text-neutral-300`.
+dark:disabled:text-neutral-300`.
 - **Template/spec hooks and migrations:** all B16 specs migrated from removed class selectors to
   `data-slot`/`data-*` queries without weakening assertions; `agent-chat.component.spec.ts`
   (B13 folder, selector-only migration permitted by parallel rule 1) had six removed-hook
@@ -92,7 +92,7 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
 
 ### Deviations and flagged decisions
 
-`DECISION FLAGGED FOR REVIEW: protected readonly theme -> public readonly theme in chat-suggested-actions, chat-suggestion-dialog, chat-thinking-message vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent (same decision approved in B7-B15).`
+`DECISION FLAGGED FOR REVIEW: readonly theme -> public readonly theme in chat-suggested-actions, chat-suggestion-dialog, chat-thinking-message vs keeping protected — the rebuilt for-angular dist requires public theme on IDecafComponent (same decision approved in B7-B15).`
 
 `DECISION FLAGGED FOR REVIEW: chat-thinking-message/scss pulse animation moved to :host [data-animated='true'] [data-slot='line'] attribute selector vs keeping a non-BEM class hook — R7 allows attribute selectors for irreducible animation; keyframes stay in component scss with reduced-motion handling and data-animated replaces the removed state classes.`
 
@@ -123,8 +123,8 @@ other batch folder, `REPORT.md`, shared stylesheet, `angular.json` or upstream f
 
 ### Accessibility audit (B16 row)
 
-| Batch | Skill commands | Result | Resolved real violations | Triaged false positives / gaps |
-| --- | --- | --- | --- | --- |
+| Batch                                                                                                                                                                            | Skill commands                                                                                          | Result                                                                | Resolved real violations                                                                                                                                                                                                                                                                    | Triaged false positives / gaps                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | B16 `chat-suggested-actions`, `chat-suggestion-dialog`, `chat-telemetry`, `chat-thinking-message`, `chat-tool`, `chat-tool-tracker`, `chat-tool-weather`, `chat-workflow-status` | `a11y_scanner.py <folder> --format text` per folder; `contrast_checker.py` on resolved light/dark pairs | Only fragment/page-level landmarks remain; all AA contrast pairs pass | explicit `aria-live` on 5 alert/status elements; inner-control `data-slot` via `HarnessInnerAriaDirective`; state via `data-*`; contrast fixes for success/warning text, dark workflow backgrounds, dialog primary/disabled/close actions; text opacity removed from suggested-actions item | `landmark-no-main`, `landmark-no-skip-link`, `landmark-no-nav`, `heading-missing-h1` = reusable components rendered inside the app shell/page (same triage as B5/B6/B8/B9/B10/B13/B14) |
 
 ### Visual verification

@@ -2,11 +2,18 @@
  * @module components/root-shell/resize-handle
  * @description Drag and keyboard resize handle shared by the resizable shell regions.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import type { ShellResizeEdge } from '../types';
-import { clampNumber } from '../types';
-import type { IShellResizeHandleTheme } from './theme';
-import { shellResizeHandleTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+} from "@angular/core";
+import type { ShellResizeEdge } from "../types";
+import { clampNumber } from "../types";
+import type { IShellResizeHandleTheme } from "./theme";
+import { shellResizeHandleTheme } from "./theme";
 
 /**
  * @description Focusable `role="separator"` that resizes its region by pointer drag or keyboard.
@@ -27,18 +34,18 @@ import { shellResizeHandleTheme } from './theme';
  * @class ShellResizeHandleComponent
  */
 @Component({
-  selector: 'app-shell-resize-handle',
+  selector: "app-shell-resize-handle",
   standalone: true,
-  templateUrl: './resize-handle.component.html',
-  styleUrl: './resize-handle.component.scss',
+  templateUrl: "./resize-handle.component.html",
+  styleUrl: "./resize-handle.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellResizeHandleComponent {
   /** Theme slots of the handle. */
-  protected readonly theme: IShellResizeHandleTheme = shellResizeHandleTheme;
+  readonly theme: IShellResizeHandleTheme = shellResizeHandleTheme;
 
   /** Edge of the region the handle sits on. */
-  readonly edge = input<ShellResizeEdge>('end');
+  readonly edge = input<ShellResizeEdge>("end");
   /** Current size in pixels (width for start/end, height for top/bottom). */
   readonly value = model(0);
   /** Lower size bound in pixels. */
@@ -48,7 +55,7 @@ export class ShellResizeHandleComponent {
   /** Keyboard step in pixels. */
   readonly step = input(16);
   /** Accessible label of the separator. */
-  readonly label = input('Resize');
+  readonly label = input("Resize");
   /** Second size in pixels (height) of the `corner` edge. */
   readonly crossValue = model(0);
   /** Lower bound of `crossValue`. */
@@ -60,11 +67,21 @@ export class ShellResizeHandleComponent {
 
   /** ARIA orientation of the separator line. */
   protected readonly orientation = computed(() =>
-    this.edge() === 'start' || this.edge() === 'end' || this.edge() === 'corner' ? 'vertical' : 'horizontal',
+    this.edge() === "start" || this.edge() === "end" || this.edge() === "corner"
+      ? "vertical"
+      : "horizontal"
   );
   /** +1 when moving right/down grows the region, -1 otherwise. */
-  private readonly sign = computed(() => (this.edge() === 'start' || this.edge() === 'top' ? -1 : 1));
-  private drag: { start: number; value: number; startCross: number; cross: number; pointerId: number } | null = null;
+  private readonly sign = computed(() =>
+    this.edge() === "start" || this.edge() === "top" ? -1 : 1
+  );
+  private drag: {
+    start: number;
+    value: number;
+    startCross: number;
+    cross: number;
+    pointerId: number;
+  } | null = null;
 
   /**
    * @description Starts a drag gesture and captures the pointer.
@@ -93,10 +110,14 @@ export class ShellResizeHandleComponent {
   protected handlePointerMove(event: PointerEvent): void {
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
     const delta = (this.axis(event) - this.drag.start) * this.sign();
-    this.value.set(clampNumber(Math.round(this.drag.value + delta), this.min(), this.max()));
-    if (this.edge() === 'corner') {
+    this.value.set(
+      clampNumber(Math.round(this.drag.value + delta), this.min(), this.max())
+    );
+    if (this.edge() === "corner") {
       const cross = this.drag.cross + event.clientY - this.drag.startCross;
-      this.crossValue.set(clampNumber(Math.round(cross), this.crossMin(), this.crossMax()));
+      this.crossValue.set(
+        clampNumber(Math.round(cross), this.crossMin(), this.crossMax())
+      );
     }
   }
 
@@ -107,7 +128,9 @@ export class ShellResizeHandleComponent {
    */
   protected handlePointerUp(event: PointerEvent): void {
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(
+      event.pointerId
+    );
     this.drag = null;
     this.commitEvent.emit(this.value());
   }
@@ -118,21 +141,27 @@ export class ShellResizeHandleComponent {
    * @returns {void}
    */
   protected handleKeydown(event: KeyboardEvent): void {
-    if (this.edge() === 'corner' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (
+      this.edge() === "corner" &&
+      (event.key === "ArrowDown" || event.key === "ArrowUp")
+    ) {
       event.preventDefault();
-      const step = event.key === 'ArrowDown' ? this.step() : -this.step();
-      this.crossValue.set(clampNumber(this.crossValue() + step, this.crossMin(), this.crossMax()));
+      const step = event.key === "ArrowDown" ? this.step() : -this.step();
+      this.crossValue.set(
+        clampNumber(this.crossValue() + step, this.crossMin(), this.crossMax())
+      );
       this.commitEvent.emit(this.value());
       return;
     }
-    const vertical = this.orientation() === 'vertical';
-    const forward = vertical ? 'ArrowRight' : 'ArrowDown';
-    const backward = vertical ? 'ArrowLeft' : 'ArrowUp';
+    const vertical = this.orientation() === "vertical";
+    const forward = vertical ? "ArrowRight" : "ArrowDown";
+    const backward = vertical ? "ArrowLeft" : "ArrowUp";
     let next: number;
     if (event.key === forward) next = this.value() + this.step() * this.sign();
-    else if (event.key === backward) next = this.value() - this.step() * this.sign();
-    else if (event.key === 'Home') next = this.min();
-    else if (event.key === 'End') next = this.max();
+    else if (event.key === backward)
+      next = this.value() - this.step() * this.sign();
+    else if (event.key === "Home") next = this.min();
+    else if (event.key === "End") next = this.max();
     else return;
     event.preventDefault();
     this.value.set(clampNumber(next, this.min(), this.max()));
@@ -140,6 +169,6 @@ export class ShellResizeHandleComponent {
   }
 
   private axis(event: PointerEvent): number {
-    return this.orientation() === 'vertical' ? event.clientX : event.clientY;
+    return this.orientation() === "vertical" ? event.clientX : event.clientY;
   }
 }

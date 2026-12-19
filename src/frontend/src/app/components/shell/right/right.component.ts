@@ -2,24 +2,38 @@
  * @module components/root-shell/right
  * @description Movable right sidebar of the root shell.
  */
-import { ChangeDetectionStrategy, Component, HostListener, computed, input, model, signal } from '@angular/core';
-import { DcfButtonComponent, DcfIconComponent } from '@decaf-ts/for-angular';
-import { ShellRegionMenuComponent } from '../region-menu/region-menu.component';
-import { ShellResizeHandleComponent } from '../resize-handle/resize-handle.component';
-import type { ShellDockPosition, ShellPoint, ShellRegionPosition, ShellResizeEdge } from '../types';
-import { clampNumber } from '../types';
-import type { IShellRightTheme } from './theme';
-import { shellRightTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  computed,
+  input,
+  model,
+  signal,
+} from "@angular/core";
+import { DcfButtonComponent, DcfIconComponent } from "@decaf-ts/for-angular";
+import { ShellRegionMenuComponent } from "../region-menu/region-menu.component";
+import { ShellResizeHandleComponent } from "../resize-handle/resize-handle.component";
+import type {
+  ShellDockPosition,
+  ShellPoint,
+  ShellRegionPosition,
+  ShellResizeEdge,
+} from "../types";
+import { clampNumber } from "../types";
+import type { IShellRightTheme } from "./theme";
+import { shellRightTheme } from "./theme";
 
 /** Placement actually rendered, after visibility, narrow drawer and expand are resolved. */
-export type ShellRightPlacement = ShellDockPosition | 'expanded' | 'floating' | 'drawer' | 'hidden';
+export type ShellRightPlacement =
+  ShellDockPosition | "expanded" | "floating" | "drawer" | "hidden";
 
 /** Resize edge per docked position (the inner edge, facing the center column). */
 const DOCK_EDGE: Readonly<Record<ShellDockPosition, ShellResizeEdge>> = {
-  right: 'start',
-  left: 'end',
-  top: 'bottom',
-  bottom: 'top',
+  right: "start",
+  left: "end",
+  top: "bottom",
+  bottom: "top",
 };
 
 /** Keyboard step, in pixels, of the floating grip. */
@@ -40,16 +54,21 @@ const MOVE_STEP = 16;
  * @class ShellRightComponent
  */
 @Component({
-  selector: 'app-shell-right',
+  selector: "app-shell-right",
   standalone: true,
-  imports: [DcfButtonComponent, DcfIconComponent, ShellRegionMenuComponent, ShellResizeHandleComponent],
-  templateUrl: './right.component.html',
-  styleUrl: './right.component.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfIconComponent,
+    ShellRegionMenuComponent,
+    ShellResizeHandleComponent,
+  ],
+  templateUrl: "./right.component.html",
+  styleUrl: "./right.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellRightComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellRightTheme = shellRightTheme;
+  readonly theme: IShellRightTheme = shellRightTheme;
 
   /** Whether the region is open. */
   readonly visibility = model(true);
@@ -60,9 +79,9 @@ export class ShellRightComponent {
   /** Height in pixels (top/bottom docks and floating window). */
   readonly height = model(260);
   /** Placement of the region. */
-  readonly position = model<ShellRegionPosition>('right');
+  readonly position = model<ShellRegionPosition>("right");
   /** Last docked position, restored when the floating window docks back. */
-  readonly lastDocked = model<ShellDockPosition>('right');
+  readonly lastDocked = model<ShellDockPosition>("right");
   /** Top-left corner of the floating window, in viewport pixels. */
   readonly floatingPosition = model<ShellPoint>({ x: 96, y: 96 });
   /** Whether the region is expanded over the center column. */
@@ -75,7 +94,7 @@ export class ShellRightComponent {
   /** Whether the narrow drawer is open. */
   readonly drawerOpen = input(false);
   /** Element id, referenced by the shell toggle `aria-controls`. */
-  readonly regionId = input('root-shell-right');
+  readonly regionId = input("root-shell-right");
   /** Width bounds in pixels (the shell passes the max that keeps main's minWidth). */
   readonly minWidth = input(200);
   readonly maxWidth = input(640);
@@ -83,30 +102,30 @@ export class ShellRightComponent {
   readonly minHeight = input(120);
   readonly maxHeight = input(600);
   /** Accessible labels. */
-  readonly label = input('Inspector');
-  readonly resizeLabel = input('Resize');
-  readonly moveLabel = input('Move panel');
-  readonly expandLabel = input('Expand');
-  readonly collapseLabel = input('Collapse');
+  readonly label = input("Inspector");
+  readonly resizeLabel = input("Resize");
+  readonly moveLabel = input("Move panel");
+  readonly expandLabel = input("Expand");
+  readonly collapseLabel = input("Collapse");
 
   /** Placement actually rendered. */
   readonly placement = computed<ShellRightPlacement>(() => {
-    if (!this.available()) return 'hidden';
-    if (this.narrow()) return this.drawerOpen() ? 'drawer' : 'hidden';
-    if (!this.visibility()) return 'hidden';
+    if (!this.available()) return "hidden";
+    if (this.narrow()) return this.drawerOpen() ? "drawer" : "hidden";
+    if (!this.visibility()) return "hidden";
     const position = this.position();
-    if (position === 'floating') return 'floating';
-    return this.expanded() ? 'expanded' : position;
+    if (position === "floating") return "floating";
+    return this.expanded() ? "expanded" : position;
   });
 
   /** Class set of the rendered placement. */
   protected readonly regionClass = computed(() => {
     const placement = this.placement();
     switch (placement) {
-      case 'expanded':
-      case 'floating':
-      case 'drawer':
-      case 'hidden':
+      case "expanded":
+      case "floating":
+      case "drawer":
+      case "hidden":
         return this.theme[placement];
       default:
         return this.theme.dock[placement];
@@ -114,34 +133,46 @@ export class ShellRightComponent {
   });
 
   /** Whether the floating window shows its resize handles. */
-  protected readonly floatingResizable = computed(() => this.resizable() && this.placement() === 'floating');
+  protected readonly floatingResizable = computed(
+    () => this.resizable() && this.placement() === "floating"
+  );
   /** Width bound of the floating window: it never passes the viewport's right edge. */
   protected readonly floatingMaxWidth = computed(() =>
-    Math.max(this.minWidth(), this.viewportWidth() - this.floatingPosition().x),
+    Math.max(this.minWidth(), this.viewportWidth() - this.floatingPosition().x)
   );
   /** Height bound of the floating window: it never passes the viewport's bottom edge. */
   protected readonly floatingMaxHeight = computed(() =>
-    Math.max(this.minHeight(), this.viewportHeight() - this.floatingPosition().y),
+    Math.max(
+      this.minHeight(),
+      this.viewportHeight() - this.floatingPosition().y
+    )
   );
 
   /** Edge of the docked resize handle, or null when the placement is not docked or not resizable. */
   protected readonly resizeEdge = computed<ShellResizeEdge | null>(() => {
     const placement = this.placement();
     if (!this.resizable()) return null;
-    return placement === 'left' || placement === 'right' || placement === 'top' || placement === 'bottom'
+    return placement === "left" ||
+      placement === "right" ||
+      placement === "top" ||
+      placement === "bottom"
       ? DOCK_EDGE[placement]
       : null;
   });
 
   private drag: { pointerId: number; dx: number; dy: number } | null = null;
-  private readonly viewportWidth = signal(typeof innerWidth === 'number' ? innerWidth : 1280);
-  private readonly viewportHeight = signal(typeof innerHeight === 'number' ? innerHeight : 800);
+  private readonly viewportWidth = signal(
+    typeof innerWidth === "number" ? innerWidth : 1280
+  );
+  private readonly viewportHeight = signal(
+    typeof innerHeight === "number" ? innerHeight : 800
+  );
 
   /**
    * @description Tracks the viewport size that bounds the floating window.
    * @returns {void}
    */
-  @HostListener('window:resize')
+  @HostListener("window:resize")
   protected handleViewportResize(): void {
     this.viewportWidth.set(innerWidth);
     this.viewportHeight.set(innerHeight);
@@ -152,7 +183,7 @@ export class ShellRightComponent {
    * @returns {void}
    */
   handleToggleExpand(): void {
-    if (this.position() === 'floating') return;
+    if (this.position() === "floating") return;
     this.expanded.update((expanded) => !expanded);
   }
 
@@ -162,12 +193,16 @@ export class ShellRightComponent {
    * @returns {void}
    */
   protected handleBarPointerDown(event: PointerEvent): void {
-    if (this.placement() !== 'floating' || event.button !== 0) return;
+    if (this.placement() !== "floating" || event.button !== 0) return;
     if ((event.target as HTMLElement).closest('button, [role="menu"]')) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     const { x, y } = this.floatingPosition();
-    this.drag = { pointerId: event.pointerId, dx: event.clientX - x, dy: event.clientY - y };
+    this.drag = {
+      pointerId: event.pointerId,
+      dx: event.clientX - x,
+      dy: event.clientY - y,
+    };
   }
 
   /**
@@ -187,7 +222,9 @@ export class ShellRightComponent {
    */
   protected handleBarPointerUp(event: PointerEvent): void {
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(
+      event.pointerId
+    );
     this.drag = null;
   }
 

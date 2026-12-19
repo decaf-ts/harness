@@ -11,9 +11,15 @@
  * @class WorkspaceRightPanelComponent
  * @memberOf module:app/components/workspace-right-panel/workspace-right-panel.component
  */
-import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { CommonModule } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfCardTitleComponent,
@@ -22,13 +28,13 @@ import {
   DcfSearchbarComponent,
   Dynamic,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { rightPanelEntries } from '../../plugins/right-panel.registration';
-import type { RightPanelEntry } from '../../plugins/right-panel.registration';
-import { resolveHarnessApiBase } from '../../services/harness-api.client';
-import { WorkspaceService } from '@harness/ui';
-import { workspaceRightPanelTheme } from './theme';
-import type { IWorkspaceRightPanelTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import { rightPanelEntries } from "../../plugins/right-panel.registration";
+import type { RightPanelEntry } from "../../plugins/right-panel.registration";
+import { resolveHarnessApiBase } from "../../services/harness-api.client";
+import { WorkspaceService } from "@harness/ui";
+import { workspaceRightPanelTheme } from "./theme";
+import type { IWorkspaceRightPanelTheme } from "./theme";
 
 /** One open tab of the right panel; `entryId` is `null` for a launcher tab. */
 interface RightPanelTab {
@@ -38,7 +44,7 @@ interface RightPanelTab {
 
 @Dynamic()
 @Component({
-  selector: 'app-workspace-right-panel',
+  selector: "app-workspace-right-panel",
   standalone: true,
   imports: [
     CommonModule,
@@ -49,12 +55,12 @@ interface RightPanelTab {
     DcfIconComponent,
     DcfSearchbarComponent,
   ],
-  templateUrl: './workspace-right-panel.component.html',
+  templateUrl: "./workspace-right-panel.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceRightPanelComponent {
   /** Tailwind class slots of the component. */
-  protected readonly theme: IWorkspaceRightPanelTheme = workspaceRightPanelTheme;
+  readonly theme: IWorkspaceRightPanelTheme = workspaceRightPanelTheme;
   /** Unique id prefix for the tab and tabpanel elements. */
   protected readonly uid = `workspace-right-panel-${generateRandomValue()}`;
 
@@ -70,19 +76,23 @@ export class WorkspaceRightPanelComponent {
   /** Active tab id, or `null` when no tab is open. */
   protected readonly activeId = signal<string | null>(null);
   /** Launcher filter text. */
-  protected readonly filter = signal('');
+  protected readonly filter = signal("");
 
   /** Panel entries matching the launcher filter. */
-  protected readonly filteredEntries = computed<readonly RightPanelEntry[]>(() => {
-    const query = this.filter().trim().toLowerCase();
-    const entries = this.entries();
-    if (!query) return entries;
-    return entries.filter((entry) => {
-      const label = this.translate.instant(entry.labelKey).toLowerCase();
-      const description = this.translate.instant(entry.descriptionKey).toLowerCase();
-      return label.includes(query) || description.includes(query);
-    });
-  });
+  protected readonly filteredEntries = computed<readonly RightPanelEntry[]>(
+    () => {
+      const query = this.filter().trim().toLowerCase();
+      const entries = this.entries();
+      if (!query) return entries;
+      return entries.filter((entry) => {
+        const label = this.translate.instant(entry.labelKey).toLowerCase();
+        const description = this.translate
+          .instant(entry.descriptionKey)
+          .toLowerCase();
+        return label.includes(query) || description.includes(query);
+      });
+    }
+  );
 
   constructor() {
     this.handleAddTab();
@@ -123,17 +133,17 @@ export class WorkspaceRightPanelComponent {
 
   /** Translation key of the tab label. */
   protected titleKey(tab: RightPanelTab): string {
-    return this.entryOf(tab)?.labelKey ?? 'harness.workspace.rightPanel.newTab';
+    return this.entryOf(tab)?.labelKey ?? "harness.workspace.rightPanel.newTab";
   }
 
   /** Icon name of the tab. */
   protected iconOf(tab: RightPanelTab): string {
-    return this.entryOf(tab)?.icon ?? 'app-window';
+    return this.entryOf(tab)?.icon ?? "app-window";
   }
 
   /** Translated accessible name of the tab close button. */
   protected closeLabel(tab: RightPanelTab): string {
-    return this.translate.instant('harness.workspace.rightPanel.closeTab', {
+    return this.translate.instant("harness.workspace.rightPanel.closeTab", {
       title: this.translate.instant(this.titleKey(tab)),
     });
   }
@@ -147,7 +157,7 @@ export class WorkspaceRightPanelComponent {
   /** Opens a new launcher tab and activates it. */
   protected handleAddTab(): void {
     const tab: RightPanelTab = { id: this.nextTabId(), entryId: null };
-    this.filter.set('');
+    this.filter.set("");
     this.tabs.update((tabs) => [...tabs, tab]);
     this.activeId.set(tab.id);
     this.scrollActiveIntoView();
@@ -155,7 +165,7 @@ export class WorkspaceRightPanelComponent {
 
   /** Updates the launcher filter text. */
   protected handleFilter(value: string | undefined): void {
-    this.filter.set(value ?? '');
+    this.filter.set(value ?? "");
   }
 
   /**
@@ -167,14 +177,17 @@ export class WorkspaceRightPanelComponent {
     const existing = this.tabs().find((tab) => tab.entryId === entry.id);
     if (existing) {
       this.activeId.set(existing.id);
-      if (activeId !== null && activeId !== existing.id) this.handleClose(activeId);
+      if (activeId !== null && activeId !== existing.id)
+        this.handleClose(activeId);
       this.scrollActiveIntoView();
       return;
     }
     const active = this.tabs().find((tab) => tab.id === activeId);
     if (active && active.entryId === null) {
       this.tabs.update((tabs) =>
-        tabs.map((tab) => (tab.id === active.id ? { ...tab, entryId: entry.id } : tab))
+        tabs.map((tab) =>
+          tab.id === active.id ? { ...tab, entryId: entry.id } : tab
+        )
       );
       this.scrollActiveIntoView();
       return;
@@ -210,16 +223,16 @@ export class WorkspaceRightPanelComponent {
     if (index < 0) return;
     let target: RightPanelTab | undefined;
     switch (event.key) {
-      case 'ArrowRight':
+      case "ArrowRight":
         target = tabs[(index + 1) % tabs.length];
         break;
-      case 'ArrowLeft':
+      case "ArrowLeft":
         target = tabs[(index - 1 + tabs.length) % tabs.length];
         break;
-      case 'Home':
+      case "Home":
         target = tabs[0];
         break;
-      case 'End':
+      case "End":
         target = tabs[tabs.length - 1];
         break;
       default:
@@ -230,7 +243,7 @@ export class WorkspaceRightPanelComponent {
     this.activeId.set(target.id);
     const element = document.getElementById(this.tabDomId(target));
     element?.focus();
-    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    element?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   /** Scrolls the active tab button into the strip viewport once it rendered. */
@@ -241,7 +254,7 @@ export class WorkspaceRightPanelComponent {
       if (!tab) return;
       document
         .getElementById(this.tabDomId(tab))
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }, 0);
   }
 

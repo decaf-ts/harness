@@ -8,7 +8,7 @@
  * orchestration pill is hidden unless `showOrchestration` is true. Every visual class comes from
  * {@link harnessWorkspaceSessionsListTheme}; the host palette follows {@link NgxMediaService}.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,8 +24,8 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -40,31 +40,31 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
-import { harnessErrorMessage } from '../../api/errors';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import type { WorkspaceView } from '../../api/types';
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
+import { forkJoin } from "rxjs";
+import { harnessErrorMessage } from "../../api/errors";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import type { WorkspaceView } from "../../api/types";
 import {
   collapseSessionRows,
   deriveGroups,
   deriveSearchResults,
   relativeTime,
   sanitizeSearchQuery,
-} from './harness-session-list.model';
+} from "./harness-session-list.model";
 import type {
   ICollapsedRowsResult,
   IHarnessSessionGroup,
   IHarnessSessionListSession,
   IHarnessSessionRow,
-} from './harness-session-list.model';
-import { harnessWorkspaceSessionsListTheme } from './theme';
-import type { IHarnessWorkspaceSessionsListTheme } from './theme';
+} from "./harness-session-list.model";
+import { harnessWorkspaceSessionsListTheme } from "./theme";
+import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
 
-const UNGROUPED_KEY = 'ungrouped';
+const UNGROUPED_KEY = "ungrouped";
 
 /** One workspace choice offered by the scoped header selector. */
 export interface IHarnessWorkspaceOption {
@@ -84,7 +84,7 @@ export interface IHarnessWorkspaceOption {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-workspace-sessions-list',
+  selector: "ngx-decaf-harness-workspace-sessions-list",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -100,12 +100,13 @@ export interface IHarnessWorkspaceOption {
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
   ],
-  templateUrl: './harness-workspace-sessions-list.component.html',
-  styleUrl: './harness-workspace-sessions-list.component.scss',
+  templateUrl: "./harness-workspace-sessions-list.component.html",
+  styleUrl: "./harness-workspace-sessions-list.component.scss",
 })
 export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Theme slots of the sessions list. */
-  protected readonly theme: IHarnessWorkspaceSessionsListTheme = harnessWorkspaceSessionsListTheme;
+  readonly theme: IHarnessWorkspaceSessionsListTheme =
+    harnessWorkspaceSessionsListTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
@@ -114,11 +115,13 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   private readonly injector = inject(Injector);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-workspace-sessions-list-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-workspace-sessions-list-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -136,7 +139,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly searchResultLimit = input(50);
 
   /** Emitted when a session row or search result is selected. */
-  readonly sessionSelected = output<{ sessionId: string; workspaceId?: string }>();
+  readonly sessionSelected = output<{
+    sessionId: string;
+    workspaceId?: string;
+  }>();
   /** Emitted when the new-session button is triggered. */
   readonly newSession = output<{ workspaceId?: string }>();
   /** Emitted when a workspace is selected (multi-mode header or switch button). */
@@ -157,9 +163,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Last load failure, or `null`. */
   readonly error = signal<string | null>(null);
   /** Sanitized active search query. */
-  readonly query = signal('');
+  readonly query = signal("");
   /** Raw search input value (clear button visibility). */
-  readonly queryInput = signal('');
+  readonly queryInput = signal("");
   /** Whether the inline search box is expanded. */
   readonly searchExpanded = signal(false);
   /** Whether the Fixadas section is folded. */
@@ -176,7 +182,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   /** Whether the component runs in scoped single-workspace mode. */
   readonly scoped = computed(() => this.workspaceId() !== null);
   /** Whether the scoped header title renders as a workspace selector. */
-  readonly canSwitchWorkspace = computed(() => this.scoped() && this.workspaceOptions().length > 1);
+  readonly canSwitchWorkspace = computed(
+    () => this.scoped() && this.workspaceOptions().length > 1
+  );
   /** DOM id of the scoped workspace selector menu. */
   readonly workspaceMenuId = computed(() => `${this.uid()}-workspace-menu`);
   /** Derived workspace groups/sections. */
@@ -186,7 +194,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       sessions: this.sessions(),
       workspaceId: this.workspaceId(),
       pinnedSessionIds: this.pinnedSessionIds(),
-      orderBy: 'updated',
+      orderBy: "updated",
     })
   );
   /** The scoped group, or `null` in all-workspaces mode. */
@@ -194,17 +202,27 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     this.scoped() ? (this.groups()[0] ?? null) : null
   );
   /** Display title of the scoped workspace. */
-  readonly scopedTitle = computed(() => this.scopedGroup()?.title ?? '');
+  readonly scopedTitle = computed(() => this.scopedGroup()?.title ?? "");
   /** Every visible row across all groups (search source). */
-  readonly allRows = computed<IHarnessSessionRow[]>(() => this.groups().flatMap((group) => group.rows));
+  readonly allRows = computed<IHarnessSessionRow[]>(() =>
+    this.groups().flatMap((group) => group.rows)
+  );
   /** Local search results. */
-  readonly searchResults = computed(() => deriveSearchResults({ rows: this.allRows(), query: this.query(), limit: this.searchResultLimit() }));
+  readonly searchResults = computed(() =>
+    deriveSearchResults({
+      rows: this.allRows(),
+      query: this.query(),
+      limit: this.searchResultLimit(),
+    })
+  );
   /** Whether a search query is active. */
   readonly searching = computed(() => this.query().length > 0);
   /** Search toggle disabled when no session is available. */
   readonly searchDisabled = computed(() => this.allRows().length === 0);
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /** Uid-derived id of the inline search input. */
   readonly searchInputId = computed(() => `${this.uid()}-search`);
@@ -213,7 +231,13 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     effect(() => {
       this.workspaceId();
@@ -267,7 +291,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    * @method
    */
   handleSearchInputValue(value: string): void {
-    const next = value ?? '';
+    const next = value ?? "";
     this.queryInput.set(next);
     this.query.set(sanitizeSearchQuery(next));
   }
@@ -290,7 +314,7 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    * @method
    */
   handleSearchKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') return;
+    if (event.key !== "Escape") return;
     event.preventDefault();
     this.closeSearch();
     this.searchExpanded.set(false);
@@ -313,7 +337,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    */
   handleSelectWorkspaceOption(option: IHarnessWorkspaceOption): void {
     this.workspaceMenuOpen.set(false);
-    if (option.workspaceId) this.workspaceSelected.emit({ workspaceId: option.workspaceId });
+    if (option.workspaceId)
+      this.workspaceSelected.emit({ workspaceId: option.workspaceId });
   }
 
   /**
@@ -348,7 +373,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
       else next.add(key);
       return next;
     });
-    if (!group.ungrouped && group.workspaceId) this.workspaceSelected.emit({ workspaceId: group.workspaceId });
+    if (!group.ungrouped && group.workspaceId)
+      this.workspaceSelected.emit({ workspaceId: group.workspaceId });
   }
 
   /**
@@ -418,9 +444,12 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    */
   relativeLabel(at: number): string {
     const value = relativeTime(at, Date.now());
-    if (!value) return '';
-    if (value.bucket === 'now') return this.translate.instant('harness.sessionsList.time.now');
-    return this.translate.instant(`harness.sessionsList.time.${value.bucket}`, { n: value.count });
+    if (!value) return "";
+    if (value.bucket === "now")
+      return this.translate.instant("harness.sessionsList.time.now");
+    return this.translate.instant(`harness.sessionsList.time.${value.bucket}`, {
+      n: value.count,
+    });
   }
 
   /**
@@ -472,7 +501,10 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    * @method
    */
   collapseState(group: IHarnessSessionGroup): ICollapsedRowsResult {
-    return collapseSessionRows(this.sessionRowsFor(group), !this.isGroupExpanded(group));
+    return collapseSessionRows(
+      this.sessionRowsFor(group),
+      !this.isGroupExpanded(group)
+    );
   }
 
   /**
@@ -483,20 +515,30 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
    */
   newSessionAria(group: IHarnessSessionGroup): string {
     const name = group.ungrouped
-      ? this.translate.instant('harness.sessionsList.group.ungrouped')
+      ? this.translate.instant("harness.sessionsList.group.ungrouped")
       : group.title;
-    return this.translate.instant('harness.sessionsList.actions.newSession.aria', { name });
+    return this.translate.instant(
+      "harness.sessionsList.actions.newSession.aria",
+      { name }
+    );
   }
 
   private load(emitDone: boolean): void {
     this.loading.set(true);
     this.error.set(null);
-    forkJoin({ workspaces: this.api.workspaces(), sessions: this.api.sessions() })
+    forkJoin({
+      workspaces: this.api.workspaces(),
+      sessions: this.api.sessions(),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ workspaces, sessions }) => {
           this.workspaces.set(Array.isArray(workspaces) ? workspaces : []);
-          this.sessions.set(Array.isArray(sessions) ? (sessions as IHarnessSessionListSession[]) : []);
+          this.sessions.set(
+            Array.isArray(sessions)
+              ? (sessions as IHarnessSessionListSession[])
+              : []
+          );
           this.loading.set(false);
           if (emitDone) this.refreshDone.emit();
         },
@@ -509,14 +551,14 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   }
 
   private closeSearch(): void {
-    this.query.set('');
-    this.queryInput.set('');
+    this.query.set("");
+    this.queryInput.set("");
     this.searchExpanded.set(false);
   }
 
   private clearSearch(): void {
-    this.query.set('');
-    this.queryInput.set('');
+    this.query.set("");
+    this.queryInput.set("");
   }
 
   private focusSearchInput(): void {
@@ -525,7 +567,9 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
         const host = this.host.nativeElement.querySelector<HTMLElement>(
           '[data-testid="sessions-list-search-input"]'
         );
-        const input = host?.querySelector<HTMLInputElement>('input') ?? (host as HTMLInputElement | null);
+        const input =
+          host?.querySelector<HTMLInputElement>("input") ??
+          (host as HTMLInputElement | null);
         input?.focus();
       },
       { injector: this.injector }

@@ -19,11 +19,11 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { NgStyle } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, ActivatedRoute } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
+} from "@angular/core";
+import { NgStyle } from "@angular/common";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Router, ActivatedRoute } from "@angular/router";
+import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -33,18 +33,18 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfKanbanCardDirective,
   DcfKanbanBoardComponent,
   type KanbanConfig,
   type TaskMoveEvent,
   type TaskMoveRejectedEvent,
-} from '@decaf-ts/for-angular/kanban';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { HarnessCostRow } from '../../ai/types';
+} from "@decaf-ts/for-angular/kanban";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type { HarnessCostRow } from "../../ai/types";
 import type {
   AgentProfileView,
   BoardSourceDescriptor,
@@ -53,9 +53,9 @@ import type {
   TaskStatus,
   TaskView,
   WorkflowView,
-} from '../../api/types';
-import type { IHarnessBoardPageTheme } from './theme';
-import { harnessBoardPageTheme } from './theme';
+} from "../../api/types";
+import type { IHarnessBoardPageTheme } from "./theme";
+import { harnessBoardPageTheme } from "./theme";
 
 interface TransitionAction {
   readonly status: TaskStatus;
@@ -65,7 +65,7 @@ interface TransitionAction {
 interface BoardActivity {
   readonly at: number;
   readonly text: string;
-  readonly tone: 'done' | 'run';
+  readonly tone: "done" | "run";
 }
 
 interface SubtaskProgress {
@@ -82,11 +82,13 @@ interface TaskCost {
 }
 
 const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
-  backlog: [{ status: 'todo', labelKey: 'harness.board.action.start' }],
-  todo: [{ status: 'in_progress', labelKey: 'harness.board.action.run' }],
-  blocked: [{ status: 'in_progress', labelKey: 'harness.board.action.resume' }],
-  in_progress: [{ status: 'in_review', labelKey: 'harness.board.action.review' }],
-  in_review: [{ status: 'done', labelKey: 'harness.board.action.done' }],
+  backlog: [{ status: "todo", labelKey: "harness.board.action.start" }],
+  todo: [{ status: "in_progress", labelKey: "harness.board.action.run" }],
+  blocked: [{ status: "in_progress", labelKey: "harness.board.action.resume" }],
+  in_progress: [
+    { status: "in_review", labelKey: "harness.board.action.review" },
+  ],
+  in_review: [{ status: "done", labelKey: "harness.board.action.done" }],
 };
 
 /**
@@ -107,7 +109,7 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-board-page',
+  selector: "ngx-decaf-harness-board-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -119,12 +121,12 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
     DcfTranslatePipe,
     NgStyle,
   ],
-  templateUrl: './harness-board-page.component.html',
-  styleUrl: './harness-board-page.component.scss',
+  templateUrl: "./harness-board-page.component.html",
+  styleUrl: "./harness-board-page.component.scss",
 })
 export class HarnessBoardPage implements IDecafComponent {
   /** Theme slots of the board page. */
-  protected readonly theme: IHarnessBoardPageTheme = harnessBoardPageTheme;
+  readonly theme: IHarnessBoardPageTheme = harnessBoardPageTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
@@ -134,11 +136,11 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly route = inject(ActivatedRoute, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-board-page-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -159,9 +161,9 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Workflows offered by the task drawer's assignee picker. */
   readonly workflows = signal<readonly WorkflowView[]>([]);
   /** Selected agent id in the drawer. */
-  readonly routingAgentId = signal('');
+  readonly routingAgentId = signal("");
   /** Selected workflow id in the drawer. */
-  readonly routingWorkflowId = signal('');
+  readonly routingWorkflowId = signal("");
   /** True while a route/unroute request is in flight. */
   readonly routeBusy = signal(false);
   /** Success feedback for the last route action. */
@@ -171,11 +173,15 @@ export class HarnessBoardPage implements IDecafComponent {
 
   private lastRoutedSelectionId: string | null = null;
 
-  readonly sources = computed<readonly BoardSourceDescriptor[]>(() => this.view()?.sources ?? []);
+  readonly sources = computed<readonly BoardSourceDescriptor[]>(
+    () => this.view()?.sources ?? []
+  );
 
   readonly columns = computed(() => this.view()?.columns ?? []);
 
-  readonly tasks = computed<readonly TaskView[]>(() => this.columns().flatMap((column) => column.tasks));
+  readonly tasks = computed<readonly TaskView[]>(() =>
+    this.columns().flatMap((column) => column.tasks)
+  );
 
   private readonly statusToColumn = computed(() => {
     const map = new Map<TaskStatus, string>();
@@ -210,25 +216,39 @@ export class HarnessBoardPage implements IDecafComponent {
   });
 
   /** Options of the drawer agent select: the placeholder entry plus one per agent profile. */
-  readonly agentSelectOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: 'harness.board.drawer.chooseAgent' },
-    ...this.agentProfiles().map((agent) => ({ value: agent.id, text: agent.name })),
-  ]);
+  readonly agentSelectOptions = computed<{ value: string; text: string }[]>(
+    () => [
+      { value: "", text: "harness.board.drawer.chooseAgent" },
+      ...this.agentProfiles().map((agent) => ({
+        value: agent.id,
+        text: agent.name,
+      })),
+    ]
+  );
 
   /** Options of the drawer workflow select: the placeholder entry plus one per workflow. */
-  readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(() => [
-    { value: '', text: 'harness.board.drawer.chooseWorkflow' },
-    ...this.workflows().map((workflow) => ({ value: workflow.id, text: workflow.name })),
-  ]);
+  readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(
+    () => [
+      { value: "", text: "harness.board.drawer.chooseWorkflow" },
+      ...this.workflows().map((workflow) => ({
+        value: workflow.id,
+        text: workflow.name,
+      })),
+    ]
+  );
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
-    this.route?.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const taskId = params.get('taskId');
-      if (taskId) this.selectedId.set(taskId);
-    });
+    this.route?.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const taskId = params.get("taskId");
+        if (taskId) this.selectedId.set(taskId);
+      });
     effect(() => {
       const projectId = this.projectId();
       this.load(projectId ?? undefined);
@@ -238,15 +258,21 @@ export class HarnessBoardPage implements IDecafComponent {
       const task = this.selectedTask();
       if (this.selectedId() === this.lastRoutedSelectionId) return;
       this.lastRoutedSelectionId = this.selectedId();
-      this.routingAgentId.set(task?.agentProfileId ?? '');
-      this.routingWorkflowId.set(task?.workflowId ?? '');
+      this.routingAgentId.set(task?.agentProfileId ?? "");
+      this.routingWorkflowId.set(task?.workflowId ?? "");
       this.routeStatus.set(null);
       this.routeError.set(null);
     });
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -267,11 +293,11 @@ export class HarnessBoardPage implements IDecafComponent {
   valueOf(value: unknown): string {
     const raw =
       value &&
-      typeof value === 'object' &&
-      'value' in (value as Record<string, unknown>)
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   /**
@@ -283,7 +309,7 @@ export class HarnessBoardPage implements IDecafComponent {
    * @method
    */
   protected compose(...parts: (string | null | undefined)[]): string {
-    return parts.filter(Boolean).join(' ');
+    return parts.filter(Boolean).join(" ");
   }
 
   /**
@@ -295,8 +321,11 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {string} the tone classes, or an empty string.
    * @method
    */
-  protected toneClass(record: Readonly<Record<string, string>>, key: string | null | undefined): string {
-    return (key && record[key]) || '';
+  protected toneClass(
+    record: Readonly<Record<string, string>>,
+    key: string | null | undefined
+  ): string {
+    return (key && record[key]) || "";
   }
 
   /**
@@ -310,7 +339,8 @@ export class HarnessBoardPage implements IDecafComponent {
   protected cardClass(task: TaskView): string {
     const busy = this.busy();
     const selected = this.selectedId() === task.id;
-    if (busy && selected) return `${this.theme.cardBusy} ${this.theme.cardSelected}`;
+    if (busy && selected)
+      return `${this.theme.cardBusy} ${this.theme.cardSelected}`;
     if (busy) return this.theme.cardBusy;
     if (selected) return this.theme.cardSelected;
     return this.theme.card;
@@ -328,7 +358,9 @@ export class HarnessBoardPage implements IDecafComponent {
   columnTitle(id: string, fallback: string): string {
     const key = `harness.board.column.${id}`;
     const value = this.translate.instant(key);
-    return typeof value === 'string' && value && value !== key ? value : fallback;
+    return typeof value === "string" && value && value !== key
+      ? value
+      : fallback;
   }
 
   columnTitleFor(status: TaskStatus): string {
@@ -343,10 +375,10 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Two-letter avatar initials for an agent/workflow/assignee label. */
   initials(label: string): string {
     const words = label
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
       .split(/\s+/)
       .filter(Boolean);
-    if (!words.length) return '–';
+    if (!words.length) return "–";
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return (words[0][0] + words[1][0]).toUpperCase();
   }
@@ -354,14 +386,14 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Compact P-code used by the board cards, mirroring the mockups. */
   priorityCode(priority: TaskPriority): string {
     switch (priority) {
-      case 'critical':
-        return 'P0';
-      case 'high':
-        return 'P1';
-      case 'medium':
-        return 'P2';
+      case "critical":
+        return "P0";
+      case "high":
+        return "P1";
+      case "medium":
+        return "P2";
       default:
-        return 'P3';
+        return "P3";
     }
   }
 
@@ -373,7 +405,7 @@ export class HarnessBoardPage implements IDecafComponent {
   subtaskProgress(task: TaskView): SubtaskProgress | null {
     const children = this.childTasks(task);
     if (!children.length) return null;
-    const done = children.filter((child) => child.status === 'done').length;
+    const done = children.filter((child) => child.status === "done").length;
     return {
       done,
       total: children.length,
@@ -382,65 +414,74 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   cardMeta(task: TaskView): string {
-    const updated = `${this.translate.instant('harness.board.card.updated')} ${this.relativeTime(task.updatedAt)}`;
+    const updated = `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`;
     const children = this.childTasks(task).length;
     if (!children) return updated;
-    return `${updated} · ${children} ${this.translate.instant('harness.board.card.subtasks')}`;
+    return `${updated} · ${children} ${this.translate.instant("harness.board.card.subtasks")}`;
   }
 
   relativeTime(value: number): string {
-    if (!Number.isFinite(value)) return '—';
+    if (!Number.isFinite(value)) return "—";
     const delta = Math.max(0, Date.now() - value);
     const minutes = Math.floor(delta / 60000);
-    if (minutes < 1) return this.translate.instant('harness.board.time.now');
-    if (minutes < 60) return `${minutes}${this.translate.instant('harness.board.time.minutes')}`;
+    if (minutes < 1) return this.translate.instant("harness.board.time.now");
+    if (minutes < 60)
+      return `${minutes}${this.translate.instant("harness.board.time.minutes")}`;
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}${this.translate.instant('harness.board.time.hours')}`;
+    if (hours < 24)
+      return `${hours}${this.translate.instant("harness.board.time.hours")}`;
     const days = Math.floor(hours / 24);
-    return `${days}${this.translate.instant('harness.board.time.days')}`;
+    return `${days}${this.translate.instant("harness.board.time.days")}`;
   }
 
   formatTime(value: number): string {
     try {
-      return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return new Date(value).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     } catch {
-      return '—';
+      return "—";
     }
   }
 
   isRunning(task: TaskView): boolean {
-    return task.status === 'in_progress' && Boolean(this.routeKind(task));
+    return task.status === "in_progress" && Boolean(this.routeKind(task));
   }
 
   statusLabel(task: TaskView): string {
-    if (task.status === 'in_progress') {
+    if (task.status === "in_progress") {
       return this.translate.instant(
-        this.isRunning(task) ? 'harness.board.card.running' : 'harness.board.status.in_progress'
+        this.isRunning(task)
+          ? "harness.board.card.running"
+          : "harness.board.status.in_progress"
       );
     }
-    return this.translate.instant('harness.board.status.' + task.status);
+    return this.translate.instant("harness.board.status." + task.status);
   }
 
-  statusTone(task: TaskView): 'success' | 'brand' | 'danger' | 'violet' | 'neutral' {
+  statusTone(
+    task: TaskView
+  ): "success" | "brand" | "danger" | "violet" | "neutral" {
     switch (task.status) {
-      case 'done':
-        return 'success';
-      case 'in_progress':
-        return 'brand';
-      case 'blocked':
-        return 'danger';
-      case 'in_review':
-        return 'violet';
+      case "done":
+        return "success";
+      case "in_progress":
+        return "brand";
+      case "blocked":
+        return "danger";
+      case "in_review":
+        return "violet";
       default:
-        return 'neutral';
+        return "neutral";
     }
   }
 
   statusGlyph(task: TaskView): string {
-    if (task.status === 'done') return '✓';
-    if (task.status === 'in_progress') return '▶';
-    if (task.status === 'blocked') return '!';
-    return '◌';
+    if (task.status === "done") return "✓";
+    if (task.status === "in_progress") return "▶";
+    if (task.status === "blocked") return "!";
+    return "◌";
   }
 
   drawerChildren(): readonly TaskView[] {
@@ -464,15 +505,18 @@ export class HarnessBoardPage implements IDecafComponent {
         total: acc.total + (row.totalCost ?? 0),
         currency: row.currency || acc.currency,
       }),
-      { input: 0, output: 0, total: 0, currency: 'USD' }
+      { input: 0, output: 0, total: 0, currency: "USD" }
     );
   }
 
   costForTask(task: TaskView): string {
     const cost = this.taskCost(task);
-    if (!cost) return '';
+    if (!cost) return "";
     try {
-      return new Intl.NumberFormat([], { style: 'currency', currency: cost.currency }).format(cost.total);
+      return new Intl.NumberFormat([], {
+        style: "currency",
+        currency: cost.currency,
+      }).format(cost.total);
     } catch {
       return `${cost.total.toFixed(2)} ${cost.currency}`;
     }
@@ -480,7 +524,7 @@ export class HarnessBoardPage implements IDecafComponent {
 
   tokenSummary(task: TaskView): string {
     const cost = this.taskCost(task);
-    if (!cost) return '—';
+    if (!cost) return "—";
     return `${this.compactTokens(cost.input)} / ${this.compactTokens(cost.output)}`;
   }
 
@@ -493,27 +537,27 @@ export class HarnessBoardPage implements IDecafComponent {
     const entries: BoardActivity[] = [
       {
         at: task.createdAt,
-        text: this.translate.instant('harness.board.activity.created'),
-        tone: 'done',
+        text: this.translate.instant("harness.board.activity.created"),
+        tone: "done",
       },
     ];
     if (task.agentProfileId || task.workflowId) {
       entries.push({
         at: task.updatedAt,
-        text: `${this.translate.instant('harness.board.activity.routed')} ${this.routeLabel(task)}`,
-        tone: 'run',
+        text: `${this.translate.instant("harness.board.activity.routed")} ${this.routeLabel(task)}`,
+        tone: "run",
       });
     }
     entries.push({
       at: task.updatedAt,
-      text: `${this.translate.instant('harness.board.activity.status')}: ${this.statusLabel(task)}`,
-      tone: task.status === 'done' ? 'done' : 'run',
+      text: `${this.translate.instant("harness.board.activity.status")}: ${this.statusLabel(task)}`,
+      tone: task.status === "done" ? "done" : "run",
     });
     for (const child of this.childTasks(task)) {
       entries.push({
         at: child.updatedAt,
         text: `${child.title} — ${this.statusLabel(child)}`,
-        tone: child.status === 'done' ? 'done' : 'run',
+        tone: child.status === "done" ? "done" : "run",
       });
     }
     return entries.sort((a, b) => a.at - b.at).slice(-6);
@@ -543,7 +587,7 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   private loadCosts(): void {
-    if (typeof this.api.aiCostRows !== 'function') {
+    if (typeof this.api.aiCostRows !== "function") {
       this.costRows.set([]);
       return;
     }
@@ -583,21 +627,27 @@ export class HarnessBoardPage implements IDecafComponent {
    */
   routeLabel(task: TaskView): string {
     if (task.agentProfileId) {
-      const agent = this.agentProfiles().find((candidate) => candidate.id === task.agentProfileId);
+      const agent = this.agentProfiles().find(
+        (candidate) => candidate.id === task.agentProfileId
+      );
       return agent?.name ?? task.agentProfileId;
     }
     if (task.workflowId) {
-      const workflow = this.workflows().find((candidate) => candidate.id === task.workflowId);
+      const workflow = this.workflows().find(
+        (candidate) => candidate.id === task.workflowId
+      );
       return workflow?.name ?? task.workflowId;
     }
-    return task.assignee || this.translate.instant('harness.board.drawer.unassigned');
+    return (
+      task.assignee || this.translate.instant("harness.board.drawer.unassigned")
+    );
   }
 
   /** Route kind shown as a chip in the drawer, or `null` when unassigned. */
-  routeKind(task: TaskView): 'agent' | 'workflow' | 'chat' | null {
-    if (task.agentProfileId) return 'agent';
-    if (task.workflowId) return 'workflow';
-    if (task.sessionId) return 'chat';
+  routeKind(task: TaskView): "agent" | "workflow" | "chat" | null {
+    if (task.agentProfileId) return "agent";
+    if (task.workflowId) return "workflow";
+    if (task.sessionId) return "chat";
     return null;
   }
 
@@ -627,13 +677,13 @@ export class HarnessBoardPage implements IDecafComponent {
     this.routeStatus.set(null);
     this.routeError.set(null);
     this.api
-      .routeTask(task.id, { target: 'agent', agentProfileId })
+      .routeTask(task.id, { target: "agent", agentProfileId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.routeBusy.set(false);
           this.routeStatus.set(
-            this.translate.instant('harness.board.route.agentDone', {
+            this.translate.instant("harness.board.route.agentDone", {
               name: this.routeLabel(result.route),
               status: result.runStatus ?? result.status,
             })
@@ -655,13 +705,13 @@ export class HarnessBoardPage implements IDecafComponent {
     this.routeStatus.set(null);
     this.routeError.set(null);
     this.api
-      .routeTask(task.id, { target: 'workflow', workflowId })
+      .routeTask(task.id, { target: "workflow", workflowId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.routeBusy.set(false);
           this.routeStatus.set(
-            this.translate.instant('harness.board.route.workflowDone', {
+            this.translate.instant("harness.board.route.workflowDone", {
               name: this.routeLabel(result.route),
               status: result.runStatus ?? result.status,
             })
@@ -689,17 +739,21 @@ export class HarnessBoardPage implements IDecafComponent {
     this.routeStatus.set(null);
     this.routeError.set(null);
     this.api
-      .routeTask(task.id, { target: 'chat', title: `Task: ${task.title}` })
+      .routeTask(task.id, { target: "chat", title: `Task: ${task.title}` })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.routeBusy.set(false);
           if (!result.sessionId) {
-            this.routeError.set(this.translate.instant('harness.board.route.noSession'));
+            this.routeError.set(
+              this.translate.instant("harness.board.route.noSession")
+            );
             return;
           }
-          this.routeStatus.set(this.translate.instant('harness.board.route.chatDone'));
-          void this.router.navigate(['/chat', result.sessionId]);
+          this.routeStatus.set(
+            this.translate.instant("harness.board.route.chatDone")
+          );
+          void this.router.navigate(["/chat", result.sessionId]);
         },
         error: (error: unknown) => {
           this.routeBusy.set(false);
@@ -711,7 +765,7 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Navigate to the conversation already linked to a task. */
   openSession(task: TaskView): void {
     if (!task.sessionId) return;
-    void this.router.navigate(['/chat', task.sessionId]);
+    void this.router.navigate(["/chat", task.sessionId]);
   }
 
   /** Clear every routing link on a task without cancelling the run/session. */
@@ -726,9 +780,11 @@ export class HarnessBoardPage implements IDecafComponent {
       .subscribe({
         next: () => {
           this.routeBusy.set(false);
-          this.routingAgentId.set('');
-          this.routingWorkflowId.set('');
-          this.routeStatus.set(this.translate.instant('harness.board.route.cleared'));
+          this.routingAgentId.set("");
+          this.routingWorkflowId.set("");
+          this.routeStatus.set(
+            this.translate.instant("harness.board.route.cleared")
+          );
           this.reload();
         },
         error: (error: unknown) => {
@@ -744,8 +800,8 @@ export class HarnessBoardPage implements IDecafComponent {
     this.actionError.set(null);
     this.api
       .createTask({
-        title: this.translate.instant('harness.board.toolbar.newTask'),
-        status: 'backlog',
+        title: this.translate.instant("harness.board.toolbar.newTask"),
+        status: "backlog",
         projectId: this.projectId() ?? undefined,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -811,7 +867,9 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   onMoved(event: TaskMoveEvent<TaskView>): void {
-    const target = this.columns().find((column) => column.id === event.toColumn);
+    const target = this.columns().find(
+      (column) => column.id === event.toColumn
+    );
     const status = target?.statuses[0];
     if (!status) {
       this.reload();
@@ -821,7 +879,11 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   onMoveRejected(event: TaskMoveRejectedEvent<TaskView>): void {
-    this.actionError.set(this.translate.instant('harness.board.moveRejected', { reason: event.reason }));
+    this.actionError.set(
+      this.translate.instant("harness.board.moveRejected", {
+        reason: event.reason,
+      })
+    );
     this.reload();
   }
 }

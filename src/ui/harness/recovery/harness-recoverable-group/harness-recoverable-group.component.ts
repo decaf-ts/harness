@@ -9,20 +9,20 @@ import {
   model,
   output,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AgentTranslateFallbackPipe } from '../../../agent';
-import type { IHarnessRecoverableGroupTheme } from './theme';
-import { harnessRecoverableGroupTheme } from './theme';
-import type { SessionAutoResumeItem } from '../harness-recovery.types';
+} from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { AgentTranslateFallbackPipe } from "../../../agent";
+import type { IHarnessRecoverableGroupTheme } from "./theme";
+import { harnessRecoverableGroupTheme } from "./theme";
+import type { SessionAutoResumeItem } from "../harness-recovery.types";
 
 /**
  * @description Sidebar **Recoverable** group for interrupted sessions (P1-3)
@@ -58,32 +58,40 @@ import type { SessionAutoResumeItem } from '../harness-recovery.types';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-recoverable-group',
+  selector: "ngx-decaf-harness-recoverable-group",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentTranslateFallbackPipe, DcfButtonComponent, HarnessInnerAriaDirective],
-  templateUrl: './harness-recoverable-group.component.html',
-  styleUrl: './harness-recoverable-group.component.scss',
+  imports: [
+    AgentTranslateFallbackPipe,
+    DcfButtonComponent,
+    HarnessInnerAriaDirective,
+  ],
+  templateUrl: "./harness-recoverable-group.component.html",
+  styleUrl: "./harness-recoverable-group.component.scss",
 })
 export class HarnessRecoverableGroupComponent implements IDecafComponent {
   /** Theme slots of the recoverable group. */
-  protected readonly theme: IHarnessRecoverableGroupTheme = harnessRecoverableGroupTheme;
+  readonly theme: IHarnessRecoverableGroupTheme = harnessRecoverableGroupTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-harness-recoverable-group-${generateRandomValue()}`);
+  readonly uid = input(
+    `dcf-harness-recoverable-group-${generateRandomValue()}`
+  );
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   /**
    * Undecided (`awaiting-decision`) sessions to list. An empty array renders
@@ -102,7 +110,13 @@ export class HarnessRecoverableGroupComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 }

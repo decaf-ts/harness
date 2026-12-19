@@ -2,9 +2,15 @@
  * @module components/root-shell/absolute
  * @description Absolute region of the root shell.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import type { IShellAbsoluteTheme } from './theme';
-import { shellAbsoluteTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+} from "@angular/core";
+import type { IShellAbsoluteTheme } from "./theme";
+import { shellAbsoluteTheme } from "./theme";
 
 /**
  * @description Absolute region of the root shell.
@@ -15,15 +21,15 @@ import { shellAbsoluteTheme } from './theme';
  * @class ShellAbsoluteComponent
  */
 @Component({
-  selector: 'app-shell-absolute',
+  selector: "app-shell-absolute",
   standalone: true,
-  templateUrl: './absolute.component.html',
-  styleUrl: './absolute.component.scss',
+  templateUrl: "./absolute.component.html",
+  styleUrl: "./absolute.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellAbsoluteComponent {
   /** Theme slots of the region. */
-  protected readonly theme: IShellAbsoluteTheme = shellAbsoluteTheme;
+  readonly theme: IShellAbsoluteTheme = shellAbsoluteTheme;
 
   /** Whether the region is shown. */
   readonly visibility = model(true);
@@ -31,5 +37,7 @@ export class ShellAbsoluteComponent {
   readonly layoutHidden = input(false);
 
   /** Whether the region is rendered visible. */
-  protected readonly shown = computed(() => this.visibility() && !this.layoutHidden());
+  protected readonly shown = computed(
+    () => this.visibility() && !this.layoutHidden()
+  );
 }

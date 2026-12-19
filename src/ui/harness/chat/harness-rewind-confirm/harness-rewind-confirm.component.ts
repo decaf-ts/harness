@@ -19,19 +19,19 @@ import {
   output,
   untracked,
   viewChild,
-} from '@angular/core';
-import type { Signal } from '@angular/core';
+} from "@angular/core";
+import type { Signal } from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { AgentTranslateFallbackPipe } from '../../../agent';
-import type { IHarnessRewindConfirmTheme } from './theme';
-import { harnessRewindConfirmTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { AgentTranslateFallbackPipe } from "../../../agent";
+import type { IHarnessRewindConfirmTheme } from "./theme";
+import { harnessRewindConfirmTheme } from "./theme";
 
 /** Monotonic id source so multiple confirm dialogs never share aria ids. */
 let rewindConfirmSequence = 0;
@@ -50,16 +50,16 @@ let rewindConfirmSequence = 0;
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-rewind-confirm',
+  selector: "ngx-decaf-harness-rewind-confirm",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AgentTranslateFallbackPipe, DcfButtonComponent],
-  templateUrl: './harness-rewind-confirm.component.html',
-  styleUrl: './harness-rewind-confirm.component.scss',
+  templateUrl: "./harness-rewind-confirm.component.html",
+  styleUrl: "./harness-rewind-confirm.component.scss",
 })
 export class HarnessRewindConfirmComponent implements IDecafComponent {
   /** Theme slots of the confirmation dialog. */
-  protected readonly theme: IHarnessRewindConfirmTheme = harnessRewindConfirmTheme;
+  readonly theme: IHarnessRewindConfirmTheme = harnessRewindConfirmTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -72,29 +72,31 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
   /** Server error text to show, or `null`. */
   readonly error = input<string | null>(null);
   /** The retracted message text preview. */
-  readonly messagePreview = input<string>('');
+  readonly messagePreview = input<string>("");
   /** Title translation key. */
-  readonly titleKey = input<string>('rewind.confirm.title');
+  readonly titleKey = input<string>("rewind.confirm.title");
   /** Title fallback text. */
-  readonly titleFallback = input<string>('Retract this message?');
+  readonly titleFallback = input<string>("Retract this message?");
   /** Body translation key. */
-  readonly bodyKey = input<string>('rewind.confirm.body');
+  readonly bodyKey = input<string>("rewind.confirm.body");
   /** Body fallback text. */
-  readonly bodyFallback = input<string>('This forks the conversation before the message and archives the source.');
+  readonly bodyFallback = input<string>(
+    "This forks the conversation before the message and archives the source."
+  );
   /** Confirm-button translation key. */
-  readonly confirmKey = input<string>('rewind.confirm.confirm');
+  readonly confirmKey = input<string>("rewind.confirm.confirm");
   /** Confirm-button fallback text. */
-  readonly confirmFallback = input<string>('Retract and continue');
+  readonly confirmFallback = input<string>("Retract and continue");
   /** Cancel-button translation key. */
-  readonly cancelKey = input<string>('rewind.confirm.cancel');
+  readonly cancelKey = input<string>("rewind.confirm.cancel");
   /** Cancel-button fallback text. */
-  readonly cancelFallback = input<string>('Cancel');
+  readonly cancelFallback = input<string>("Cancel");
   /** Caller-provided classes joined to the root element class. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-rewind-confirm-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -111,27 +113,45 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
   readonly bodyId = `rewind-confirm-body-${rewindConfirmSequence}`;
 
   /** Root class string joined with caller classes. */
-  readonly elementClass = computed(() => `dcf-harness-rewind-confirm ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `dcf-harness-rewind-confirm ${this.className()}`.trim()
+  );
   /** Dialog classes: theme slot merged with the root and caller classes. */
-  readonly dialogClasses = computed(() => `${this.theme.dialog} ${this.elementClass()}`);
+  readonly dialogClasses = computed(
+    () => `${this.theme.dialog} ${this.elementClass()}`
+  );
   /** Cancel action classes: theme slot plus the shared focus indicator. */
-  readonly cancelClasses = computed(() => `${this.theme.cancel} ${this.theme.focus}`);
+  readonly cancelClasses = computed(
+    () => `${this.theme.cancel} ${this.theme.focus}`
+  );
   /** Confirm action classes: theme slot plus the shared focus indicator. */
-  readonly confirmClasses = computed(() => `${this.theme.confirm} ${this.theme.focus}`);
+  readonly confirmClasses = computed(
+    () => `${this.theme.confirm} ${this.theme.focus}`
+  );
 
-  private readonly cancelButton = viewChild('cancelButton', { read: ElementRef });
-  private readonly acceptButton = viewChild('acceptButton', { read: ElementRef });
+  private readonly cancelButton = viewChild("cancelButton", {
+    read: ElementRef,
+  });
+  private readonly acceptButton = viewChild("acceptButton", {
+    read: ElementRef,
+  });
 
   constructor() {
     effect(() => {
       if (!this.open()) return;
       const button = this.nativeAction(this.cancelButton);
-      if (button && typeof button.focus === 'function') button.focus();
+      if (button && typeof button.focus === "function") button.focus();
     });
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -149,13 +169,15 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
 
   /** Keeps Tab focus inside the two dialog actions. */
   onTab(event: KeyboardEvent): void {
-    const focusables = [this.nativeAction(this.cancelButton), this.nativeAction(this.acceptButton)].filter(
-      (element): element is HTMLButtonElement => Boolean(element)
-    );
+    const focusables = [
+      this.nativeAction(this.cancelButton),
+      this.nativeAction(this.acceptButton),
+    ].filter((element): element is HTMLButtonElement => Boolean(element));
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
-    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const active =
+      typeof document !== "undefined" ? document.activeElement : null;
     if (event.shiftKey && active === first) {
       event.preventDefault();
       last.focus();
@@ -166,8 +188,10 @@ export class HarnessRewindConfirmComponent implements IDecafComponent {
   }
 
   /** Resolves the native button rendered inside a library button host. */
-  private nativeAction(reference: Signal<ElementRef | undefined>): HTMLButtonElement | null {
+  private nativeAction(
+    reference: Signal<ElementRef | undefined>
+  ): HTMLButtonElement | null {
     const element = reference()?.nativeElement as HTMLElement | undefined;
-    return element?.querySelector('button') ?? null;
+    return element?.querySelector("button") ?? null;
   }
 }

@@ -19,8 +19,8 @@ import {
   model,
   signal,
   untracked,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+} from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -30,13 +30,13 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { HarnessUiApi } from '../../api/harness-api.service';
-import { harnessErrorMessage } from '../../api/errors';
-import type { AgentProfileView, AgentTestBenchResult } from '../../api/types';
-import type { IHarnessAgentTestBenchTheme } from './theme';
-import { harnessAgentTestBenchTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { harnessErrorMessage } from "../../api/errors";
+import type { AgentProfileView, AgentTestBenchResult } from "../../api/types";
+import type { IHarnessAgentTestBenchTheme } from "./theme";
+import { harnessAgentTestBenchTheme } from "./theme";
 
 /**
  * @description Agent test bench (`ngx-decaf-harness-agent-test-bench`).
@@ -50,34 +50,39 @@ import { harnessAgentTestBenchTheme } from './theme';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-agent-test-bench',
+  selector: "ngx-decaf-harness-agent-test-bench",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfInputFieldComponent, DcfLabelComponent, DcfTranslatePipe],
-  templateUrl: './harness-agent-test-bench.component.html',
-  styleUrl: './harness-agent-test-bench.component.scss',
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: "./harness-agent-test-bench.component.html",
+  styleUrl: "./harness-agent-test-bench.component.scss",
 })
 export class HarnessAgentTestBench implements IDecafComponent {
   /** Theme slots of the dry-run panel. */
-  protected readonly theme: IHarnessAgentTestBenchTheme = harnessAgentTestBenchTheme;
+  readonly theme: IHarnessAgentTestBenchTheme = harnessAgentTestBenchTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-agent-test-bench-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
   readonly agent = input<AgentProfileView | undefined>(undefined);
-  readonly input = signal('');
+  readonly input = signal("");
   readonly busy = signal(false);
   readonly error = signal<string | undefined>(undefined);
   readonly result = signal<AgentTestBenchResult | undefined>(undefined);
@@ -86,13 +91,21 @@ export class HarnessAgentTestBench implements IDecafComponent {
   readonly promptId = computed(() => `${this.uid()}-prompt`);
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
   }
 
@@ -103,10 +116,12 @@ export class HarnessAgentTestBench implements IDecafComponent {
    */
   valueOf(value: unknown): string {
     const raw =
-      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+      value &&
+      typeof value === "object" &&
+      "value" in (value as Record<string, unknown>)
         ? (value as { value?: unknown }).value
         : value;
-    return raw === null || raw === undefined ? '' : String(raw);
+    return raw === null || raw === undefined ? "" : String(raw);
   }
 
   run(): void {

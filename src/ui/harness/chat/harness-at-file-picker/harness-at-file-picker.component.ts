@@ -18,7 +18,7 @@ import {
   output,
   signal,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfIconComponent,
@@ -26,10 +26,10 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { IHarnessAtFilePickerTheme } from './theme';
-import { harnessAtFilePickerTheme } from './theme';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { IHarnessAtFilePickerTheme } from "./theme";
+import { harnessAtFilePickerTheme } from "./theme";
 
 /**
  * @description One candidate row shown by the `@` file picker.
@@ -40,7 +40,7 @@ import { harnessAtFilePickerTheme } from './theme';
  */
 export interface HarnessAtFileCandidate {
   readonly relative: string;
-  readonly kind: 'file' | 'dir';
+  readonly kind: "file" | "dir";
   readonly name: string;
   readonly description?: string;
 }
@@ -56,27 +56,27 @@ export interface HarnessAtFileCandidate {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-at-file-picker',
+  selector: "ngx-decaf-harness-at-file-picker",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfIconComponent, DcfTranslatePipe],
-  templateUrl: './harness-at-file-picker.component.html',
-  styleUrl: './harness-at-file-picker.component.scss',
+  templateUrl: "./harness-at-file-picker.component.html",
+  styleUrl: "./harness-at-file-picker.component.scss",
 })
 export class HarnessAtFilePickerComponent implements IDecafComponent {
   /** Theme slots of the picker. */
-  protected readonly theme: IHarnessAtFilePickerTheme = harnessAtFilePickerTheme;
+  readonly theme: IHarnessAtFilePickerTheme = harnessAtFilePickerTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
   private leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-at-file-picker-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service's dark palette. */
@@ -101,7 +101,9 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
   readonly dismiss = output<void>();
 
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${this.theme.root} ${this.className()}`.trim()
+  );
   /** Active row index clamped to the current candidate list, or `-1` when empty. */
   protected readonly safeActiveIndex = computed(() => {
     const length = this.candidates().length;
@@ -122,7 +124,13 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          isDark
+        )
+      );
     });
     this.destroyRef.onDestroy(() => {
       if (this.leaveTimer) clearTimeout(this.leaveTimer);
@@ -181,7 +189,7 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
    * @returns {void}
    */
   navigateCandidate(candidate: HarnessAtFileCandidate): void {
-    if (candidate.kind !== 'dir' || this.leaving()) return;
+    if (candidate.kind !== "dir" || this.leaving()) return;
     this.navigate.emit(candidate);
   }
 
@@ -191,7 +199,9 @@ export class HarnessAtFilePickerComponent implements IDecafComponent {
    * @return {string} Complete row class string.
    */
   protected rowClass(index: number): string {
-    return index === this.safeActiveIndex() ? this.theme.rowActive : this.theme.row;
+    return index === this.safeActiveIndex()
+      ? this.theme.rowActive
+      : this.theme.row;
   }
 
   /**

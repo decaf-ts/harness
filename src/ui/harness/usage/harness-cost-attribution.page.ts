@@ -1,9 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { DcfButtonComponent, DcfProgressComponent, DcfTranslatePipe, Dynamic } from '@decaf-ts/for-angular';
-import type { HarnessCostRow, HarnessCostTotals } from '../ai/types';
-import { summarizeCostRows } from '../ai/types';
-import type { IHarnessCostAttributionTheme } from './theme';
-import { harnessCostAttributionTheme } from './theme';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  signal,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfProgressComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from "@decaf-ts/for-angular";
+import type { HarnessCostRow, HarnessCostTotals } from "../ai/types";
+import { summarizeCostRows } from "../ai/types";
+import type { IHarnessCostAttributionTheme } from "./theme";
+import { harnessCostAttributionTheme } from "./theme";
 
 /**
  * @description A provider monthly allowance shown beside project spend.
@@ -133,16 +144,16 @@ interface DrillProject {
  * @memberOf module:for-angular/harness-ui/usage
  */
 const STACK_COLORS = [
-  'bg-primary-500 text-primary-500 dark:bg-primary-400 dark:text-primary-400',
-  'bg-success-500 text-success-500 dark:bg-success-400 dark:text-success-400',
-  'bg-warning-500 text-warning-500 dark:bg-warning-400 dark:text-warning-400',
-  'bg-error-500 text-error-500 dark:bg-error-400 dark:text-error-400',
-  'bg-primary-600 text-primary-600 dark:bg-primary-300 dark:text-primary-300',
-  'bg-gray-500 text-gray-500 dark:bg-gray-400 dark:text-gray-400',
+  "bg-primary-500 text-primary-500 dark:bg-primary-400 dark:text-primary-400",
+  "bg-success-500 text-success-500 dark:bg-success-400 dark:text-success-400",
+  "bg-warning-500 text-warning-500 dark:bg-warning-400 dark:text-warning-400",
+  "bg-error-500 text-error-500 dark:bg-error-400 dark:text-error-400",
+  "bg-primary-600 text-primary-600 dark:bg-primary-300 dark:text-primary-300",
+  "bg-gray-500 text-gray-500 dark:bg-gray-400 dark:text-gray-400",
 ] as const;
 
 function slug(value: string): string {
-  return value.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'x';
+  return value.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "x";
 }
 
 function dayKey(value: number | string | Date): number | null {
@@ -154,7 +165,7 @@ function dayKey(value: number | string | Date): number | null {
 function money(value: number, currency: string): string {
   try {
     return new Intl.NumberFormat(undefined, {
-      style: 'currency',
+      style: "currency",
       currency,
     }).format(value);
   } catch {
@@ -175,22 +186,22 @@ function count(value: number): string {
  * @memberOf module:for-angular/harness-ui/usage
  */
 const EXPORT_COLUMNS = [
-  'id',
-  'createdAt',
-  'projectId',
-  'taskId',
-  'agentId',
-  'runId',
-  'sessionId',
-  'stepId',
-  'provider',
-  'model',
-  'inputTokens',
-  'outputTokens',
-  'cacheReadTokens',
-  'cacheWriteTokens',
-  'totalCost',
-  'currency',
+  "id",
+  "createdAt",
+  "projectId",
+  "taskId",
+  "agentId",
+  "runId",
+  "sessionId",
+  "stepId",
+  "provider",
+  "model",
+  "inputTokens",
+  "outputTokens",
+  "cacheReadTokens",
+  "cacheWriteTokens",
+  "totalCost",
+  "currency",
 ] as const;
 
 /**
@@ -221,9 +232,13 @@ const FORMULA_TRIGGER = /^\s*[=+\-@\t\r]/;
  * @memberOf module:for-angular/harness-ui/usage
  */
 function csvCell(value: unknown): string {
-  if (value === undefined || value === null) return '';
+  if (value === undefined || value === null) return "";
   const raw =
-    value instanceof Date ? value.toISOString() : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    value instanceof Date
+      ? value.toISOString()
+      : typeof value === "object"
+        ? JSON.stringify(value)
+        : String(value);
   const text = FORMULA_TRIGGER.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
@@ -240,27 +255,27 @@ function csvCell(value: unknown): string {
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-harness-cost-page',
+  selector: "ngx-decaf-harness-cost-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DcfButtonComponent, DcfProgressComponent, DcfTranslatePipe],
-  templateUrl: './harness-cost-attribution.page.html',
-  styleUrl: './harness-cost-attribution.page.scss',
+  templateUrl: "./harness-cost-attribution.page.html",
+  styleUrl: "./harness-cost-attribution.page.scss",
 })
 export class HarnessCostAttributionPage {
   /** Theme slots of the cost-attribution page. */
-  protected readonly theme: IHarnessCostAttributionTheme = harnessCostAttributionTheme;
+  readonly theme: IHarnessCostAttributionTheme = harnessCostAttributionTheme;
   /** Progress palette of the budget bar: hard-stop at 100%, warning at 80%. */
   protected readonly budgetPalette = [
-    { rule: '>=100', color: 'bg-error-500 dark:bg-error-400' },
-    { rule: '>=80', color: 'bg-warning-500 dark:bg-warning-400' },
-    { rule: '>=0', color: 'bg-primary-500 dark:bg-primary-400' },
+    { rule: ">=100", color: "bg-error-500 dark:bg-error-400" },
+    { rule: ">=80", color: "bg-warning-500 dark:bg-warning-400" },
+    { rule: ">=0", color: "bg-primary-500 dark:bg-primary-400" },
   ];
   /** Progress palette of a provider limit bar: danger at 95%, warning at 75%. */
   protected readonly limitPalette = [
-    { rule: '>=95', color: 'bg-error-500 dark:bg-error-400' },
-    { rule: '>=75', color: 'bg-warning-500 dark:bg-warning-400' },
-    { rule: '>=0', color: 'bg-primary-500 dark:bg-primary-400' },
+    { rule: ">=95", color: "bg-error-500 dark:bg-error-400" },
+    { rule: ">=75", color: "bg-warning-500 dark:bg-warning-400" },
+    { rule: ">=0", color: "bg-primary-500 dark:bg-primary-400" },
   ];
   readonly rows = input<readonly HarnessCostRow[]>([]);
   readonly error = input<string | null>(null);
@@ -268,16 +283,25 @@ export class HarnessCostAttributionPage {
   readonly providerLimits = input<readonly HarnessProviderLimit[]>([]);
   readonly guardrails = input<HarnessBudgetGuardrails | null>(null);
 
-  protected readonly sum = (total: number, entry: HarnessCostTotals): number => total + entry.calls;
+  protected readonly sum = (total: number, entry: HarnessCostTotals): number =>
+    total + entry.calls;
 
   protected readonly totals = computed(() => summarizeCostRows(this.rows()));
 
-  protected readonly inTokens = computed(() => this.rows().reduce((total, row) => total + (row.inputTokens ?? 0), 0));
+  protected readonly inTokens = computed(() =>
+    this.rows().reduce((total, row) => total + (row.inputTokens ?? 0), 0)
+  );
 
-  protected readonly outTokens = computed(() => this.rows().reduce((total, row) => total + (row.outputTokens ?? 0), 0));
+  protected readonly outTokens = computed(() =>
+    this.rows().reduce((total, row) => total + (row.outputTokens ?? 0), 0)
+  );
 
   protected readonly cacheTokens = computed(() =>
-    this.rows().reduce((total, row) => total + (row.cacheReadTokens ?? 0) + (row.cacheWriteTokens ?? 0), 0)
+    this.rows().reduce(
+      (total, row) =>
+        total + (row.cacheReadTokens ?? 0) + (row.cacheWriteTokens ?? 0),
+      0
+    )
   );
 
   /** Cache-read tokens only, used to derive the cache hit rate. */
@@ -300,20 +324,28 @@ export class HarnessCostAttributionPage {
   });
 
   /** Grouping of the spend trend: daily, monthly or quarterly buckets. */
-  protected readonly breakdownScopes = ['day', 'month', 'quarter'] as const;
+  protected readonly breakdownScopes = ["day", "month", "quarter"] as const;
 
-  protected readonly breakdownScope = signal<'day' | 'month' | 'quarter'>('day');
+  protected readonly breakdownScope = signal<"day" | "month" | "quarter">(
+    "day"
+  );
 
-  protected setBreakdownScope(scope: 'day' | 'month' | 'quarter'): void {
+  protected setBreakdownScope(scope: "day" | "month" | "quarter"): void {
     this.breakdownScope.set(scope);
   }
 
   /** Views shown in the usage toolbar; only `overview` has a live surface. */
-  protected readonly usageViews = ['overview', 'sessions', 'agents', 'budgets', 'invoices'] as const;
+  protected readonly usageViews = [
+    "overview",
+    "sessions",
+    "agents",
+    "budgets",
+    "invoices",
+  ] as const;
 
-  protected readonly todaySpend = computed(() => this.spendWithin('day'));
+  protected readonly todaySpend = computed(() => this.spendWithin("day"));
 
-  protected readonly mtdSpend = computed(() => this.spendWithin('month'));
+  protected readonly mtdSpend = computed(() => this.spendWithin("month"));
 
   /**
    * @description Projected month-end spend at the current daily rate.
@@ -325,27 +357,31 @@ export class HarnessCostAttributionPage {
     const now = new Date();
     const elapsed = now.getDate();
     if (!elapsed) return 0;
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysInMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0
+    ).getDate();
     return (this.mtdSpend() / elapsed) * daysInMonth;
   });
 
   protected readonly avgCost = computed(() => {
     const totals = this.totals();
-    if (!totals.length) return '—';
+    if (!totals.length) return "—";
     const primary = totals[0];
-    if (!primary.calls) return '—';
+    if (!primary.calls) return "—";
     return money(primary.totalCost / primary.calls, primary.currency);
   });
 
   protected readonly attribution = computed<AttributionRow[]>(() => {
     const groups = new Map<string, AttributionRow>();
     for (const row of this.rows()) {
-      const projectId = row.projectId || '—';
+      const projectId = row.projectId || "—";
       const key = `${projectId}::${row.provider}::${row.model}`;
       const entry =
         groups.get(key) ??
         ({
-          key: key.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+          key: key.replace(/[^a-z0-9]+/gi, "-").toLowerCase(),
           projectId,
           model: row.model,
           provider: row.provider,
@@ -364,7 +400,9 @@ export class HarnessCostAttributionPage {
     return [...groups.values()].sort((left, right) => right.cost - left.cost);
   });
 
-  protected readonly currency = computed(() => this.totals()[0]?.currency ?? 'USD');
+  protected readonly currency = computed(
+    () => this.totals()[0]?.currency ?? "USD"
+  );
 
   protected readonly dailySeries = computed<SpendPoint[]>(() => {
     const scope = this.breakdownScope();
@@ -375,21 +413,21 @@ export class HarnessCostAttributionPage {
       const date = new Date(time);
       let bucket: string;
       let label: string;
-      if (scope === 'month') {
-        bucket = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      if (scope === "month") {
+        bucket = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
         label = date.toLocaleDateString(undefined, {
-          month: 'short',
-          year: 'numeric',
+          month: "short",
+          year: "numeric",
         });
-      } else if (scope === 'quarter') {
+      } else if (scope === "quarter") {
         const quarter = Math.floor(date.getMonth() / 3) + 1;
         bucket = `${date.getFullYear()}-Q${quarter}`;
         label = `Q${quarter} ${date.getFullYear()}`;
       } else {
-        bucket = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        bucket = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
         label = date.toLocaleDateString(undefined, {
-          month: 'short',
-          day: 'numeric',
+          month: "short",
+          day: "numeric",
         });
       }
       const entry =
@@ -403,17 +441,23 @@ export class HarnessCostAttributionPage {
       entry.cost += row.totalCost ?? 0;
       byBucket.set(bucket, entry);
     }
-    return [...byBucket.values()].sort((left, right) => left.day.localeCompare(right.day));
+    return [...byBucket.values()].sort((left, right) =>
+      left.day.localeCompare(right.day)
+    );
   });
 
-  protected readonly firstDayLabel = computed(() => this.dailySeries()[0]?.label ?? '');
+  protected readonly firstDayLabel = computed(
+    () => this.dailySeries()[0]?.label ?? ""
+  );
 
   protected readonly lastDayLabel = computed(() => {
     const series = this.dailySeries();
-    return series[series.length - 1]?.label ?? '';
+    return series[series.length - 1]?.label ?? "";
   });
 
-  protected readonly dailyMax = computed(() => Math.max(1, ...this.dailySeries().map((point) => point.cost)));
+  protected readonly dailyMax = computed(() =>
+    Math.max(1, ...this.dailySeries().map((point) => point.cost))
+  );
 
   protected readonly dailyBudget = computed(() => {
     const budget = this.budget();
@@ -426,34 +470,57 @@ export class HarnessCostAttributionPage {
     const height = 200;
     const padX = 6;
     const padY = 12;
-    const max = Math.max(this.dailyMax(), this.breakdownScope() === 'day' ? this.dailyBudget() : 0) * 1.12 || 1;
+    const max =
+      Math.max(
+        this.dailyMax(),
+        this.breakdownScope() === "day" ? this.dailyBudget() : 0
+      ) * 1.12 || 1;
     const count = series.length;
-    const x = (index: number): number => (count <= 1 ? width / 2 : padX + (index * (width - 2 * padX)) / (count - 1));
-    const y = (value: number): number => height - padY - (value / max) * (height - 2 * padY);
+    const x = (index: number): number =>
+      count <= 1
+        ? width / 2
+        : padX + (index * (width - 2 * padX)) / (count - 1);
+    const y = (value: number): number =>
+      height - padY - (value / max) * (height - 2 * padY);
     const coords = series.map((point, index) => ({
       x: x(index),
       y: y(point.cost),
     }));
-    const points = coords.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+    const points = coords
+      .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+      .join(" ");
     const area = coords.length
       ? `M ${coords[0].x.toFixed(1)},${(height - padY).toFixed(1)} L ${coords
           .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
-          .join(' L ')} L ${coords[coords.length - 1].x.toFixed(1)},${(height - padY).toFixed(1)} Z`
-      : '';
+          .join(
+            " L "
+          )} L ${coords[coords.length - 1].x.toFixed(1)},${(height - padY).toFixed(1)} Z`
+      : "";
     return {
       points,
       area,
-      budgetY: this.breakdownScope() === 'day' && this.dailyBudget() > 0 ? y(this.dailyBudget()) : null,
+      budgetY:
+        this.breakdownScope() === "day" && this.dailyBudget() > 0
+          ? y(this.dailyBudget())
+          : null,
     };
   });
 
-  protected readonly byProject = computed<BreakdownRow[]>(() => this.breakdown((row) => row.projectId || '—'));
+  protected readonly byProject = computed<BreakdownRow[]>(() =>
+    this.breakdown((row) => row.projectId || "—")
+  );
 
-  protected readonly byModel = computed<BreakdownRow[]>(() => this.breakdown((row) => row.model));
+  protected readonly byModel = computed<BreakdownRow[]>(() =>
+    this.breakdown((row) => row.model)
+  );
 
-  protected readonly byProjectMax = computed(() => Math.max(1, ...this.byProject().map((row) => row.cost)));
+  protected readonly byProjectMax = computed(() =>
+    Math.max(1, ...this.byProject().map((row) => row.cost))
+  );
 
-  protected readonly byModelMax = computed(() => Math.max(1, ...this.byModel().map((row) => row.cost)));
+  protected readonly byModelMax = computed(() =>
+    Math.max(1, ...this.byModel().map((row) => row.cost))
+  );
 
   /**
    * @description Projects that appear in the stacked daily-spend chart, ranked
@@ -480,32 +547,53 @@ export class HarnessCostAttributionPage {
   protected readonly stackedDays = computed<StackDay[]>(() => {
     const projects = this.stackedProjects();
     if (!projects.length) return [];
-    const order = new Map(projects.map((project, index) => [project.key, index]));
-    const byDay = new Map<string, { label: string; totals: Map<string, number>; currency: string }>();
+    const order = new Map(
+      projects.map((project, index) => [project.key, index])
+    );
+    const byDay = new Map<
+      string,
+      { label: string; totals: Map<string, number>; currency: string }
+    >();
     for (const row of this.rows()) {
       const time = dayKey(row.createdAt);
       if (time === null) continue;
       const date = new Date(time);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
       const label = date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
+        month: "short",
+        day: "numeric",
       });
-      const projectKey = slug(row.projectId || '—');
-      const entry = byDay.get(key) ?? { label, totals: new Map<string, number>(), currency: row.currency };
-      entry.totals.set(projectKey, (entry.totals.get(projectKey) ?? 0) + (row.totalCost ?? 0));
+      const projectKey = slug(row.projectId || "—");
+      const entry = byDay.get(key) ?? {
+        label,
+        totals: new Map<string, number>(),
+        currency: row.currency,
+      };
+      entry.totals.set(
+        projectKey,
+        (entry.totals.get(projectKey) ?? 0) + (row.totalCost ?? 0)
+      );
       byDay.set(key, entry);
     }
-    const days = [...byDay.entries()].sort((left, right) => left[0].localeCompare(right[0]));
+    const days = [...byDay.entries()].sort((left, right) =>
+      left[0].localeCompare(right[0])
+    );
     const maxTotal = Math.max(
       1,
-      ...days.map(([, day]) => [...day.totals.values()].reduce((total, value) => total + value, 0))
+      ...days.map(([, day]) =>
+        [...day.totals.values()].reduce((total, value) => total + value, 0)
+      )
     );
-    const projectByKey = new Map(projects.map((project) => [project.key, project]));
+    const projectByKey = new Map(
+      projects.map((project) => [project.key, project])
+    );
     return days.map(([key, day]) => {
       let offsetPct = 0;
       const segments: StackSegment[] = [...day.totals.entries()]
-        .sort((left, right) => (order.get(left[0]) ?? 99) - (order.get(right[0]) ?? 99))
+        .sort(
+          (left, right) =>
+            (order.get(left[0]) ?? 99) - (order.get(right[0]) ?? 99)
+        )
         .map(([projectKey, cost]) => {
           const project = projectByKey.get(projectKey);
           const heightPct = Math.max(0, (cost / maxTotal) * 100);
@@ -523,7 +611,10 @@ export class HarnessCostAttributionPage {
       return {
         key,
         label: day.label,
-        total: [...day.totals.values()].reduce((total, value) => total + value, 0),
+        total: [...day.totals.values()].reduce(
+          (total, value) => total + value,
+          0
+        ),
         segments,
       };
     });
@@ -539,10 +630,12 @@ export class HarnessCostAttributionPage {
   protected readonly drilldown = computed<DrillProject[]>(() => {
     const projects = new Map<
       string,
-      DrillProject & { taskMap: Map<string, DrillTask & { agentMap: Map<string, DrillAgent> }> }
+      DrillProject & {
+        taskMap: Map<string, DrillTask & { agentMap: Map<string, DrillAgent> }>;
+      }
     >();
     for (const row of this.rows()) {
-      const projectId = row.projectId || '—';
+      const projectId = row.projectId || "—";
       const projectKey = slug(projectId);
       const cost = row.totalCost ?? 0;
       const project = projects.get(projectKey) ?? {
@@ -556,7 +649,7 @@ export class HarnessCostAttributionPage {
       };
       project.calls += 1;
       project.cost += cost;
-      const taskId = row.taskId || '—';
+      const taskId = row.taskId || "—";
       const taskKey = `${projectKey}::${slug(taskId)}`;
       const task = project.taskMap.get(taskKey) ?? {
         key: `${projectKey}-${slug(taskId)}`,
@@ -569,7 +662,7 @@ export class HarnessCostAttributionPage {
       };
       task.calls += 1;
       task.cost += cost;
-      const agentId = row.agentId || '—';
+      const agentId = row.agentId || "—";
       const agentKey = `${taskKey}::${slug(agentId)}`;
       const agent =
         task.agentMap.get(agentKey) ??
@@ -602,7 +695,9 @@ export class HarnessCostAttributionPage {
             calls: task.calls,
             cost: task.cost,
             currency: task.currency,
-            agents: [...task.agentMap.values()].sort((left, right) => right.cost - left.cost),
+            agents: [...task.agentMap.values()].sort(
+              (left, right) => right.cost - left.cost
+            ),
           })),
       }));
   });
@@ -612,7 +707,9 @@ export class HarnessCostAttributionPage {
     return guardrails?.perRunCap ?? null;
   });
 
-  protected readonly guardrailAlert = computed(() => this.guardrails()?.alertAt ?? 80);
+  protected readonly guardrailAlert = computed(
+    () => this.guardrails()?.alertAt ?? 80
+  );
 
   protected readonly budgetRatio = computed(() => {
     const budget = this.budget();
@@ -620,9 +717,11 @@ export class HarnessCostAttributionPage {
     return budget.spent / budget.limit;
   });
 
-  protected readonly budgetPct = computed(() => Math.min(100, Math.round(this.budgetRatio() * 100)));
+  protected readonly budgetPct = computed(() =>
+    Math.min(100, Math.round(this.budgetRatio() * 100))
+  );
 
-  private spendWithin(scope: 'day' | 'month'): number {
+  private spendWithin(scope: "day" | "month"): number {
     const now = new Date();
     return this.rows().reduce((total, row) => {
       const time = dayKey(row.createdAt);
@@ -632,8 +731,10 @@ export class HarnessCostAttributionPage {
         date.getFullYear() === now.getFullYear() &&
         date.getMonth() === now.getMonth() &&
         date.getDate() === now.getDate();
-      const sameMonth = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-      if (scope === 'day' ? sameDay : sameMonth) {
+      const sameMonth =
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth();
+      if (scope === "day" ? sameDay : sameMonth) {
         return total + (row.totalCost ?? 0);
       }
       return total;
@@ -643,13 +744,17 @@ export class HarnessCostAttributionPage {
   private breakdown(pick: (row: HarnessCostRow) => string): BreakdownRow[] {
     const groups = new Map<string, BreakdownRow>();
     for (const row of this.rows()) {
-      const label = pick(row) || '—';
-      const key = label.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-      const entry = groups.get(key) ?? ({ key, label, cost: 0, currency: row.currency } as BreakdownRow);
+      const label = pick(row) || "—";
+      const key = label.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+      const entry =
+        groups.get(key) ??
+        ({ key, label, cost: 0, currency: row.currency } as BreakdownRow);
       entry.cost += row.totalCost ?? 0;
       groups.set(key, entry);
     }
-    return [...groups.values()].sort((left, right) => right.cost - left.cost).slice(0, 5);
+    return [...groups.values()]
+      .sort((left, right) => right.cost - left.cost)
+      .slice(0, 5);
   }
 
   /**
@@ -660,12 +765,12 @@ export class HarnessCostAttributionPage {
    * fallback defaults off).
    * @method
    */
-  protected guardrailFlag(flag: 'hardStop' | 'askFirst' | 'fallback'): boolean {
+  protected guardrailFlag(flag: "hardStop" | "askFirst" | "fallback"): boolean {
     const guardrails = this.guardrails();
-    if (guardrails && typeof guardrails[flag] === 'boolean') {
+    if (guardrails && typeof guardrails[flag] === "boolean") {
       return guardrails[flag] as boolean;
     }
-    return flag !== 'fallback';
+    return flag !== "fallback";
   }
 
   protected barWidth(row: BreakdownRow, max: number): number {
@@ -702,41 +807,55 @@ export class HarnessCostAttributionPage {
    * @method
    * @memberOf HarnessCostAttributionPage
    */
-  protected exportUsage(format: 'csv' | 'json'): void {
+  protected exportUsage(format: "csv" | "json"): void {
     const rows = this.rows();
     if (!rows.length) return;
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    if (format === 'json') {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    if (format === "json") {
       const payload = {
         exportedAt: new Date().toISOString(),
         totals: this.totals(),
         rows,
       };
-      this.downloadFile(`harness-usage-${stamp}.json`, 'application/json', JSON.stringify(payload, null, 2));
+      this.downloadFile(
+        `harness-usage-${stamp}.json`,
+        "application/json",
+        JSON.stringify(payload, null, 2)
+      );
       return;
     }
-    const header = EXPORT_COLUMNS.join(',');
+    const header = EXPORT_COLUMNS.join(",");
     const body = rows.map((row) =>
-      EXPORT_COLUMNS.map((column) => csvCell((row as unknown as Record<string, unknown>)[column])).join(',')
+      EXPORT_COLUMNS.map((column) =>
+        csvCell((row as unknown as Record<string, unknown>)[column])
+      ).join(",")
     );
-    this.downloadFile(`harness-usage-${stamp}.csv`, 'text/csv', [header, ...body].join('\r\n'));
+    this.downloadFile(
+      `harness-usage-${stamp}.csv`,
+      "text/csv",
+      [header, ...body].join("\r\n")
+    );
   }
 
   private downloadFile(filename: string, mime: string, content: string): void {
-    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    if (
+      typeof document === "undefined" ||
+      typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function"
+    ) {
       return;
     }
     const blob = new Blob([content], { type: `${mime};charset=utf-8` });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
+    const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = filename;
-    anchor.rel = 'noopener';
-    anchor.style.display = 'none';
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    if (typeof URL.revokeObjectURL === 'function') {
+    if (typeof URL.revokeObjectURL === "function") {
       setTimeout(() => URL.revokeObjectURL(url), 0);
     }
   }
