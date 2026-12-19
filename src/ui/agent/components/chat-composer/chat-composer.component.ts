@@ -20,12 +20,13 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatComposerTheme } from './theme';
-import type { IChatComposerTheme } from './theme';
+import type { ChatComposerBackground, IChatComposerTheme } from './theme';
 
 /** Prompt composer for an agent chat, including keyboard submission and stop actions. */
 @Dynamic()
@@ -47,7 +48,7 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly disabledWhileRunning = input(true);
   readonly clearOnSend = input(true);
   readonly refocusOnSend = input(true);
-  readonly placeholder = input<string | null>(null);
+  readonly placeholder = input<string>('component.agent.composer.promptPlaceholder');
   readonly minRows = input(1);
   readonly maxRows = input(6);
   readonly ariaLabel = input('');
@@ -72,8 +73,16 @@ export class DcfChatComposerComponent implements IDecafComponent {
   /** Emits when the host should dismiss the `@path` picker. */
   readonly atDismiss = output<void>();
 
-  readonly theme: IChatComposerTheme = chatComposerTheme;
-  readonly elementClass = computed(() => `${chatComposerTheme.root} ${this.className()}`.trim());
+  readonly theme = input<Partial<IChatComposerTheme>>();
+  protected readonly resolvedTheme = computed<IChatComposerTheme>(() =>
+    mergeTheme<IChatComposerTheme>(chatComposerTheme, this.theme())
+  );
+  /** Surface fill of the card; `none` keeps it transparent. */
+  readonly background = input<ChatComposerBackground>('none');
+  readonly elementClass = computed(
+    () =>
+      `${this.resolvedTheme().root} ${this.resolvedTheme().background[this.background()] ?? ''} ${this.className()}`.trim()
+  );
   readonly draft = linkedSignal(() => this.value());
   /** Active `@path` token span, when the composer is showing a query. */
   private atToken: { start: number; end: number } | null = null;

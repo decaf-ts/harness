@@ -107,6 +107,7 @@ function publicDescriptor(
   return {
     id: entry.id,
     models: [...entry.models],
+    ...(entry.fastModels ? { fastModels: [...entry.fastModels] } : {}),
     ...(entry.label ? { label: entry.label } : {}),
     ...(defaultModel ? { defaultModel } : {}),
     ...(baseUrl ? { baseUrl } : {}),
@@ -363,6 +364,14 @@ export class LlmSelector extends ClientBasedService<
     return {
       id,
       models: [...new Set(models)],
+      ...(Array.isArray(contribution.fastModels)
+        ? {
+            fastModels: contribution.fastModels.filter(
+              (model): model is string =>
+                typeof model === "string" && model.length > 0
+            ),
+          }
+        : {}),
       ...(contribution.label ? { label: contribution.label } : {}),
       ...(contribution.defaultModel
         ? { defaultModel: contribution.defaultModel }

@@ -3,11 +3,11 @@
   [attr.data-uid]="uid()"
 >
   @if (compact()) {
-    <div [class]="theme.compactGroup">
+    <div [class]="resolvedTheme().compactGroup">
       <ngx-decaf-button
         type="button"
         [unstyled]="true"
-        [className]="theme.compactTrigger"
+        [className]="resolvedTheme().compactTrigger"
         [disabled]="disabled()"
         [ariaExpanded]="isOpen() && pane() === 'model'"
         [ariaLabel]="('component.agent.model_selector.model' | translate) + ': ' + (selected()?.name ?? '')"
@@ -22,7 +22,7 @@
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
-          [className]="theme.compactTrigger"
+          [className]="resolvedTheme().compactTrigger"
           [disabled]="disabled()"
           [ariaExpanded]="isOpen() && pane() === 'effort'"
           [ariaLabel]="('component.agent.model_selector.effort' | translate) + ': ' + ((currentEffort()?.name) ?? ('component.agent.model_selector.provider_default' | translate))"
@@ -39,7 +39,7 @@
   <ngx-decaf-button
     type="button"
     [unstyled]="true"
-    [className]="theme.trigger"
+    [className]="resolvedTheme().trigger"
     [disabled]="disabled()"
     [ariaExpanded]="isOpen()"
     [ariaLabel]="ariaLabel() || undefined"
@@ -47,7 +47,7 @@
     data-action="trigger"
     (clickEvent)="toggle()"
   >
-    <span [class]="theme.label">
+    <span [class]="resolvedTheme().label">
       {{ 'component.agent.model_selector.label' | translate }}:
     </span>
     <ngx-decaf-chat-icon
@@ -58,8 +58,8 @@
     <span
       [class]="
         selected()
-          ? theme.current
-          : theme.placeholder
+          ? resolvedTheme().current
+          : resolvedTheme().placeholder
       "
     >
       {{
@@ -77,7 +77,7 @@
 
   @if (isOpen()) {
     <div
-      [class]="theme.panel"
+      [class]="resolvedTheme().panel"
       role="menu"
       tabindex="-1"
       [attr.aria-label]="'component.agent.model_selector.label' | translate"
@@ -87,14 +87,14 @@
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
-          [className]="theme.row"
+          [className]="resolvedTheme().row"
           [harnessInnerAria]="{ role: 'menuitem' }"
           (clickEvent)="showPane('model')"
         >
-          <span [class]="theme.rowLabel">
+          <span [class]="resolvedTheme().rowLabel">
             {{ 'component.agent.model_selector.model' | translate }}
           </span>
-          <span [class]="theme.rowValue">
+          <span [class]="resolvedTheme().rowValue">
             {{
               selected()?.name ??
                 ('component.agent.model_selector.trigger' | translate)
@@ -110,14 +110,14 @@
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
-            [className]="theme.row"
+            [className]="resolvedTheme().row"
             [harnessInnerAria]="{ role: 'menuitem' }"
             (clickEvent)="showPane('effort')"
           >
-            <span [class]="theme.rowLabel">
+            <span [class]="resolvedTheme().rowLabel">
               {{ 'component.agent.model_selector.effort' | translate }}
             </span>
-            <span [class]="theme.rowValue">
+            <span [class]="resolvedTheme().rowValue">
               {{
                 currentEffort()?.name ??
                   (reasoning.defaultEffort
@@ -134,21 +134,21 @@
           </ngx-decaf-button>
         }
       } @else if (pane() === 'model') {
-        <div [class]="theme.header">
+        <div [class]="resolvedTheme().header">
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
-            [className]="theme.back"
+            [className]="resolvedTheme().back"
             (clickEvent)="goToRoot()"
           >
-            <span [class]="theme.backIcon" data-slot="back-icon">
+            <span [class]="resolvedTheme().backIcon" data-slot="back-icon">
               <ngx-decaf-chat-icon
                 name="chevron-left"
                 [size]="14"
                 aria-hidden="true"
               />
             </span>
-            <span [class]="theme.paneTitle" data-slot="pane-title">
+            <span [class]="resolvedTheme().paneTitle" data-slot="pane-title">
               {{ 'component.agent.model_selector.model' | translate }}
             </span>
           </ngx-decaf-button>
@@ -156,7 +156,7 @@
         <ngx-decaf-input
           type="search"
           size="small"
-          [className]="theme.searchField"
+          [className]="resolvedTheme().searchField"
           name="model-search"
           [label]="'component.agent.model_selector.search'"
           [placeholder]="'component.agent.model_selector.search'"
@@ -164,7 +164,7 @@
           data-role="search"
           (inputEvent)="onSearchInput($event.value)"
         />
-        <div [class]="theme.list">
+        <div [class]="resolvedTheme().list">
           @if (hasModelMatches()) {
             @for (group of providerGroups(); track group.name) {
               <div
@@ -174,9 +174,9 @@
                     ? (group.name | translate)
                     : group.name
                 "
-                [class]="theme.group"
+                [class]="resolvedTheme().group"
               >
-                <div [class]="theme.groupTitle" data-slot="group-title">
+                <div [class]="resolvedTheme().groupTitle" data-slot="group-title">
                   {{
                     group.name.startsWith('component.')
                       ? (group.name | translate)
@@ -187,7 +187,7 @@
                   <ngx-decaf-button
                     type="button"
                     [unstyled]="true"
-                    [className]="theme.row"
+                    [className]="resolvedTheme().row"
                     [harnessInnerAria]="{
                       role: 'menuitem',
                       'data-model-id': item.id,
@@ -195,7 +195,7 @@
                     }"
                     (clickEvent)="selectModel(item)"
                   >
-                    <span [class]="theme.rowCheck" data-slot="row-check">
+                    <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
                       @if (selected()?.id === item.id) {
                         <ngx-decaf-chat-icon
                           name="check"
@@ -204,7 +204,7 @@
                         />
                       }
                     </span>
-                    <span [class]="theme.optionLabel" data-slot="option-label">
+                    <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
                       {{ item.name }}
                     </span>
                   </ngx-decaf-button>
@@ -212,48 +212,48 @@
               </div>
             }
           } @else {
-            <div role="status" aria-live="polite" [class]="theme.empty">
+            <div role="status" aria-live="polite" [class]="resolvedTheme().empty">
               <ngx-decaf-empty-state
                 [title]="'component.agent.model_selector.no_matching'"
                 [showIcon]="false"
-                [className]="theme.emptyState"
+                [className]="resolvedTheme().emptyState"
               />
             </div>
           }
         </div>
       } @else {
-        <div [class]="theme.header">
+        <div [class]="resolvedTheme().header">
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
-            [className]="theme.back"
+            [className]="resolvedTheme().back"
             (clickEvent)="goToRoot()"
           >
-            <span [class]="theme.backIcon" data-slot="back-icon">
+            <span [class]="resolvedTheme().backIcon" data-slot="back-icon">
               <ngx-decaf-chat-icon
                 name="chevron-left"
                 [size]="14"
                 aria-hidden="true"
               />
             </span>
-            <span [class]="theme.paneTitle" data-slot="pane-title">
+            <span [class]="resolvedTheme().paneTitle" data-slot="pane-title">
               {{ 'component.agent.model_selector.effort' | translate }}
             </span>
           </ngx-decaf-button>
         </div>
-        <div [class]="theme.list">
+        <div [class]="resolvedTheme().list">
           @if (!selected()?.reasoning?.defaultEffort) {
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
-              [className]="theme.row"
+              [className]="resolvedTheme().row"
               [harnessInnerAria]="{
                 role: 'menuitem',
                 'aria-current': effort() ? null : 'true'
               }"
               (clickEvent)="selectEffort(undefined)"
             >
-              <span [class]="theme.rowCheck" data-slot="row-check">
+              <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
                 @if (!effort()) {
                   <ngx-decaf-chat-icon
                     name="check"
@@ -262,7 +262,7 @@
                   />
                 }
               </span>
-              <span [class]="theme.optionLabel" data-slot="option-label">
+              <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
                 {{
                   'component.agent.model_selector.provider_default' | translate
                 }}
@@ -273,7 +273,7 @@
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
-              [className]="theme.row"
+              [className]="resolvedTheme().row"
               [harnessInnerAria]="{
                 role: 'menuitem',
                 'aria-current':
@@ -283,7 +283,7 @@
               }"
               (clickEvent)="selectEffort(item.id)"
             >
-              <span [class]="theme.rowCheck" data-slot="row-check">
+              <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
                 @if (
                   (effort() ?? selected()?.reasoning?.defaultEffort) === item.id
                 ) {
@@ -294,7 +294,7 @@
                   />
                 }
               </span>
-              <span [class]="theme.optionLabel" data-slot="option-label">
+              <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
                 {{ item.name }}
               </span>
             </ngx-decaf-button>

@@ -20,6 +20,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -42,7 +43,14 @@ const DEFAULT_ACCEPT = ['image/*', 'text/*'];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatAttachmentInputComponent implements IDecafComponent {
-  readonly theme: IChatAttachmentInputTheme = chatAttachmentInputTheme;
+  readonly theme = input<Partial<IChatAttachmentInputTheme>>();
+  protected readonly resolvedTheme = computed<IChatAttachmentInputTheme>(() =>
+    mergeTheme<IChatAttachmentInputTheme>(chatAttachmentInputTheme, this.theme())
+  );
+  /** Glyph size of the attach trigger in pixels; the workspace chat passes 14. */
+  readonly iconSize = input<number>(20);
+  /** Whether the paste-hint paragraph renders; false omits it from the DOM. */
+  readonly showHint = input<boolean>(true);
   readonly uid = input<string>(generateRandomValue());
   readonly locale = model<string>('en');
   readonly refreshing = model(false);
@@ -60,7 +68,7 @@ export class DcfChatAttachmentInputComponent implements IDecafComponent {
   readonly error = output<string>();
   readonly dragging = signal(false);
   readonly rejectedCount = signal(0);
-  readonly elementClass = computed(() => `${chatAttachmentInputTheme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
   readonly acceptAttr = computed(() => this.accept().join(','));
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

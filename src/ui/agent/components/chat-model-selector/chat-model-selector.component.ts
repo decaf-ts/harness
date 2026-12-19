@@ -25,6 +25,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -86,8 +87,11 @@ export class DcfChatModelSelectorComponent implements IDecafComponent {
   /** Emits every open/closed transition. */
   readonly openChange = output<boolean>();
 
-  readonly theme: IChatModelSelectorTheme = chatModelSelectorTheme;
-  readonly elementClass = computed(() => `${chatModelSelectorTheme.root} ${this.className()}`.trim());
+  readonly theme = input<Partial<IChatModelSelectorTheme>>();
+  protected readonly resolvedTheme = computed<IChatModelSelectorTheme>(() =>
+    mergeTheme<IChatModelSelectorTheme>(chatModelSelectorTheme, this.theme())
+  );
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
   readonly isOpen = signal(false);
   readonly pane = signal<'root' | 'model' | 'effort'>('root');
   readonly search = signal('');

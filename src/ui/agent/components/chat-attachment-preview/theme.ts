@@ -13,6 +13,14 @@ export interface IChatAttachmentPreviewTheme {
   readonly meta: string;
   readonly chip: string;
   readonly removeButton: string;
+  readonly pillList: string;
+  readonly pillItem: string;
+  readonly pillThumb: string;
+  readonly pillFallback: string;
+  readonly pillFallbackGlyph: string;
+  readonly pillName: string;
+  readonly pillRemove: string;
+  readonly pillRemoveGlyph: string;
 }
 
 export const chatAttachmentPreviewTheme = {
@@ -34,4 +42,18 @@ export const chatAttachmentPreviewTheme = {
   chip: 'rounded-full bg-gray-200 px-2 py-0.5 text-[10px] text-gray-700 dark:bg-gray-700 dark:text-gray-200',
   removeButton:
     'inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full text-gray-600 outline-none hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:focus-visible:outline-cyan-400',
+  pillList: 'm-0 flex flex-wrap items-center gap-1.5 p-0',
+  pillItem:
+    'flex h-[26px] max-w-full items-center gap-1.5 rounded-md bg-[var(--dcf-harness-interactive-hover)] py-px pl-px pr-1 text-[var(--dcf-harness-fg-muted)]',
+  pillThumb: 'size-6 rounded-md object-cover',
+  pillFallback:
+    'flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg-muted)]',
+  pillFallbackGlyph:
+    'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/file.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
+  pillName:
+    'block max-w-[120px] truncate text-xs text-[var(--dcf-harness-fg-muted)]',
+  pillRemove:
+    'inline-flex size-4 shrink-0 items-center justify-center rounded text-[var(--dcf-harness-fg-muted)] outline-none hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
+  pillRemoveGlyph:
+    'inline-block size-3 bg-current [mask-image:url(/assets/harness/icons/x.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
 } as const satisfies IChatAttachmentPreviewTheme;

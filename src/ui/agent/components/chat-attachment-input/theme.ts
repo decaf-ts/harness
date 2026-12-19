@@ -9,6 +9,8 @@ export interface IChatAttachmentInputTheme {
   readonly overlayCard: string;
   readonly overlayTitle: string;
   readonly overlayHint: string;
+  /** Optional custom trigger glyph class (for example a CSS mask); empty keeps the sprite icon. */
+  readonly glyph: string;
 }
 
 export const chatAttachmentInputTheme = {
@@ -24,4 +26,5 @@ export const chatAttachmentInputTheme = {
     'flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary-600 bg-white p-8 text-center text-gray-900 shadow-xl dark:border-primary-500 dark:bg-gray-900 dark:text-gray-100',
   overlayTitle: 'm-0 text-base font-bold',
   overlayHint: 'm-0 text-sm text-gray-600 dark:text-gray-400',
+  glyph: '',
 } as const satisfies IChatAttachmentInputTheme;

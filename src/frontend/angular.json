@@ -41,6 +41,11 @@
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
+              },
+              {
+                "glob": "*.svg",
+                "input": "../ui/harness/assets/icons",
+                "output": "assets/harness/icons"
               }
             ],
             "outputPath": "../../dist/client2",

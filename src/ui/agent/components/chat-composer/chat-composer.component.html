@@ -6,10 +6,11 @@
   [attr.aria-busy]="running()"
   (submit)="onFormSubmit($event)"
 >
+  <ng-content select="[chatComposerTop]" />
   <ngx-decaf-label
     [for]="textareaId()"
     [label]="ariaLabel() || 'component.agent.composer.label'"
-    [className]="theme.label"
+    [className]="resolvedTheme().label"
   />
   <ngx-decaf-text-area
     #textarea
@@ -19,23 +20,20 @@
     [rows]="minRows()"
     [autoGrow]="false"
     [label]="''"
-    [placeholder]="
-      placeholder() ||
-      ('component.agent.composer.promptPlaceholder' | translate)
-    "
+    [placeholder]="placeholder() | translate"
     [disabled]="inputDisabled()"
-    [className]="theme.input"
+    [className]="resolvedTheme().input"
     (inputEvent)="onInputValue($event.value)"
     (keydown)="onKeydown($event)"
   />
-  <div [class]="theme.actions" data-testid="chat-composer-actions">
-    <div [class]="theme.start" data-role="start">
+  <div [class]="resolvedTheme().actions" data-testid="chat-composer-actions">
+    <div [class]="resolvedTheme().start" data-role="start">
       <ng-content select="[chatComposerStart]" />
     </div>
-    <div [class]="theme.end" data-role="end">
+    <div [class]="resolvedTheme().end" data-role="end">
       <ng-content select="[chatComposerEnd]" />
       <span
-        [class]="theme.hint"
+        [class]="resolvedTheme().hint"
         data-testid="chat-composer-hint"
         aria-live="polite"
       >
@@ -44,7 +42,7 @@
       @if (running()) {
         <ngx-decaf-button
           type="button"
-          [className]="theme.stop"
+          [className]="resolvedTheme().stop"
           [unstyled]="true"
           [disabled]="!canStop()"
           [aria-label]="'component.agent.composer.stop' | translate"
@@ -52,11 +50,15 @@
           data-action="stop"
           (clickEvent)="submit()"
         >
-          <ngx-decaf-chat-icon
-            name="stop"
-            [size]="16"
-            aria-hidden="true"
-          />
+          @if (resolvedTheme().stopGlyph) {
+            <span [class]="resolvedTheme().stopGlyph" aria-hidden="true"></span>
+          } @else {
+            <ngx-decaf-chat-icon
+              name="stop"
+              [size]="16"
+              aria-hidden="true"
+            />
+          }
           <span class="sr-only">
             {{ 'component.agent.composer.stop' | translate }}
           </span>
@@ -64,7 +66,7 @@
       } @else {
         <ngx-decaf-button
           type="button"
-          [className]="theme.send"
+          [className]="resolvedTheme().send"
           [unstyled]="true"
           [disabled]="!canSend()"
           [aria-label]="'component.agent.composer.send' | translate"
@@ -72,11 +74,15 @@
           data-action="send"
           (clickEvent)="submit()"
         >
-          <ngx-decaf-chat-icon
-            name="arrow-up"
-            [size]="16"
-            aria-hidden="true"
-          />
+          @if (resolvedTheme().sendGlyph) {
+            <span [class]="resolvedTheme().sendGlyph" aria-hidden="true"></span>
+          } @else {
+            <ngx-decaf-chat-icon
+              name="arrow-up"
+              [size]="16"
+              aria-hidden="true"
+            />
+          }
           <span class="sr-only">
             {{ 'component.agent.composer.send' | translate }}
           </span>

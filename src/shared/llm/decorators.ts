@@ -48,6 +48,8 @@ export interface LlmProviderSettings {
 export interface LlmProviderDescriptor {
   id: string;
   models: string[];
+  /** Model ids that advertise a faster service tier; the Fast mode row shows only for these. */
+  fastModels?: string[];
   label?: string;
   description?: string;
   defaultModel?: string;
@@ -109,6 +111,14 @@ function normalizeModels(value: unknown, defaultModel?: string): string[] {
     );
   }
   return models;
+}
+
+function normalizeFastModels(value: unknown): string[] | undefined {
+  if (typeof value === "undefined") return undefined;
+  if (!Array.isArray(value)) {
+    throw new LlmServiceError('@llmProvider requires "fastModels" to be an array of strings');
+  }
+  return value.map((entry, index) => requiredString(entry, `fastModels[${index}]`));
 }
 
 function normalizeSettings(value: unknown): LlmProviderSettings | undefined {
@@ -200,10 +210,12 @@ export function llmProvider(options: LlmProviderOptions): ClassDecorator {
   const id = requiredString(options.id, "id");
   const defaultModel = optionalString(options.defaultModel, "defaultModel");
   const models = normalizeModels(options.models, defaultModel);
+  const fastModels = normalizeFastModels(options.fastModels);
   const contribution: Omit<LlmProviderContribution, "service"> = {
     kind: LLM_PROVIDER_CONTRIBUTION_KIND,
     id,
     models,
+    ...(fastModels ? { fastModels } : {}),
     ...(options.label ? { label: options.label } : {}),
     ...(options.description ? { description: options.description } : {}),
     ...(defaultModel ? { defaultModel } : {}),

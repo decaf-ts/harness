@@ -24,6 +24,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -52,6 +53,8 @@ export class DcfChatAttachmentPreviewComponent implements IDecafComponent {
 
   /** Attachments staged for the next send. */
   readonly attachments = input<AgentChatStagedAttachment[]>([]);
+  /** Layout variant: the default expanded card, or the compact pill row. */
+  readonly variant = input<'card' | 'pill'>('card');
   /** Maximum characters rendered in a text-file preview card. */
   readonly maxTextPreview = input(DEFAULT_TEXT_PREVIEW);
   /** Optional accessible name override for the preview strip. */
@@ -70,8 +73,11 @@ export class DcfChatAttachmentPreviewComponent implements IDecafComponent {
   /** Emits the id of the attachment the user removed. */
   readonly remove = output<string>();
 
-  readonly theme: IChatAttachmentPreviewTheme = chatAttachmentPreviewTheme;
-  readonly elementClass = computed(() => `${chatAttachmentPreviewTheme.root} ${this.className()}`.trim());
+  readonly theme = input<Partial<IChatAttachmentPreviewTheme>>();
+  protected readonly resolvedTheme = computed<IChatAttachmentPreviewTheme>(() =>
+    mergeTheme<IChatAttachmentPreviewTheme>(chatAttachmentPreviewTheme, this.theme())
+  );
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
   /** Object URLs keyed by attachment id; removed and destroyed entries are revoked. */
   readonly imageUrls = signal<Record<string, string>>({});
   /** Decoded text excerpts keyed by attachment id. */

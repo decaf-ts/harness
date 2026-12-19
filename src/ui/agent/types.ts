@@ -160,8 +160,24 @@ export interface AgentChatModel {
   description?: string;
   /** Optional provider label shown as a chip. */
   provider?: string;
+  /** Optional stable provider id used to resolve the provider mark. */
+  providerId?: string;
+  /** Optional provider base URL used to resolve the provider mark by host. */
+  baseUrl?: string;
+  /** True when the provider advertises a faster tier for this model. */
+  supportsFast?: boolean;
+  /** True for the provider's default model. */
+  isDefault?: boolean;
   /** Optional reasoning effort choices supported by this model. */
   reasoning?: AgentChatModelReasoning;
+}
+
+/** One favourite model entry persisted in `localStorage`. */
+export interface AgentChatModelFavorite {
+  /** Provider id (or label when the model carries no provider id). */
+  provider: string;
+  /** Model id. */
+  model: string;
 }
 
 /** One reasoning effort supported by a model. */
@@ -188,6 +204,8 @@ export interface AgentChatModelSelection {
   model: string;
   /** Stable reasoning effort identifier. */
   reasoningEffort?: string;
+  /** Present and `true` only while Fast mode is on for a fast-capable model. */
+  fastMode?: boolean;
 }
 
 /** Conversation visibility shared with the visibility selector. */

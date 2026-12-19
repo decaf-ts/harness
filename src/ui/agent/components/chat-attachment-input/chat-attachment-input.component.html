@@ -4,7 +4,7 @@
 >
   <ngx-decaf-button
     type="button"
-    [className]="theme.trigger"
+    [className]="resolvedTheme().trigger"
     [unstyled]="true"
     data-action="attach"
     [harnessInnerAria]="{ 'data-slot': 'trigger' }"
@@ -15,11 +15,15 @@
     [attr.title]="'component.agent.attachment_input.add' | translate"
     (clickEvent)="openPicker($event)"
   >
-    <ngx-decaf-chat-icon
-      name="plus"
-      [size]="20"
-      aria-hidden="true"
-    />
+    @if (resolvedTheme().glyph) {
+      <span [class]="resolvedTheme().glyph" aria-hidden="true"></span>
+    } @else {
+      <ngx-decaf-chat-icon
+        name="plus"
+        [size]="iconSize()"
+        aria-hidden="true"
+      />
+    }
     <span class="sr-only">
       {{ 'component.agent.attachment_input.add' | translate }}
     </span>
@@ -35,19 +39,21 @@
       ariaLabel() ||
       ('component.agent.attachment_input.files_label' | translate)
     "
-    [className]="theme.file"
+    [className]="resolvedTheme().file"
     [disabled]="disabled()"
     (change)="onFileInputChange($event)"
     (changeEvent)="onFileInputChange($any($event).event)"
   />
 
-  <p [class]="theme.hint" data-slot="hint">
-    {{ 'component.agent.attachment_input.paste_hint' | translate }}
-  </p>
+  @if (showHint()) {
+    <p [class]="resolvedTheme().hint" data-slot="hint">
+      {{ 'component.agent.attachment_input.paste_hint' | translate }}
+    </p>
+  }
 
   @if (rejectedCount() > 0) {
     <p
-      [class]="theme.error"
+      [class]="resolvedTheme().error"
       data-slot="error"
       role="alert" aria-live="assertive"
     >
@@ -65,20 +71,20 @@
 
 @if (dragging()) {
   <div
-    [class]="theme.overlay"
+    [class]="resolvedTheme().overlay"
     data-role="drop-overlay"
     aria-hidden="true"
   >
-    <div [class]="theme.overlayCard" data-slot="overlay-card">
+    <div [class]="resolvedTheme().overlayCard" data-slot="overlay-card">
       <ngx-decaf-chat-icon
         name="upload"
         [size]="32"
         aria-hidden="true"
       />
-      <p [class]="theme.overlayTitle" data-slot="overlay-title">
+      <p [class]="resolvedTheme().overlayTitle" data-slot="overlay-title">
         {{ 'component.agent.attachment_input.drop_title' | translate }}
       </p>
-      <p [class]="theme.overlayHint" data-slot="overlay-hint">
+      <p [class]="resolvedTheme().overlayHint" data-slot="overlay-hint">
         {{ 'component.agent.attachment_input.drop_hint' | translate }}
       </p>
     </div>
