@@ -54,6 +54,7 @@
       [value]="draft()"
       [running]="running()"
       [hasAttachments]="attachments().length > 0"
+      [labelOutOfFlow]="true"
       [atFileEnabled]="atFileEnabled()"
       (valueChange)="handleDraftChange($event)"
       (send)="handleSend($event)"

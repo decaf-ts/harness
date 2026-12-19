@@ -71,6 +71,7 @@ The spec checks the signal contract, both projected slots and the default slot, 
 | `theme` | `Partial<IChatComposerTheme>` | — | Theme override merged with `mergeTheme`; templates read `resolvedTheme()`. |
 | `background` | `ChatComposerBackground` (`ElementColor \| 'none'`) | `'none'` | Card surface fill from the theme `background` record; `'none'` is transparent. |
 | `hasAttachments` | `boolean` | `false` | Keeps Send enabled on an empty draft while a file is staged. |
+| `labelOutOfFlow` | `boolean` | `false` | Opt-in: positions the visually hidden label absolutely so it adds no row gap (the workspace composer passes `true`; default keeps the pre-change gap). |
 | `sendLabel`, `stopLabel` | `string` | library keys | Translation keys of the Send and Stop accessible names. |
 | `placeholder` | `string` | `component.agent.composer.promptPlaceholder` | Translation key; the value always goes through the translate pipe (a non-key renders as given). |
 

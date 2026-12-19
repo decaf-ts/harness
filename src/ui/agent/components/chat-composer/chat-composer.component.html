@@ -8,6 +8,7 @@
 >
   <ng-content select="[chatComposerTop]" />
   <ngx-decaf-label
+    [class.absolute]="labelOutOfFlow()"
     [for]="textareaId()"
     [label]="ariaLabel() || 'component.agent.composer.label'"
     [className]="resolvedTheme().label"

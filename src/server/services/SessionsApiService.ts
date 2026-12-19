@@ -528,17 +528,15 @@ export class SessionsApiService extends Service {
    * Turns run one at a time per session; failures are logged and recorded
    * instead of escaping the HTTP request.
    * @param {string} sessionId - the target session.
-   * @param {string} content - the user input; may be empty when attachments are staged.
-   * @param {unknown[]} [attachments] - staged attachment metadata that accompanies the message.
-   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @param {string | { content: string; attachments?: readonly unknown[] }} input - the user input, or a message object carrying the input and staged attachment metadata; content may be empty when attachments are staged.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context (always trailing).
    * @return {Promise<EnqueuedMessage>} the enqueue receipt.
    * @method
    * @memberOf SessionsApiService
    */
   async sendMessage(
     sessionId: string,
-    content: string,
-    attachments?: readonly unknown[],
+    input: string | { content: string; attachments?: readonly unknown[] },
     ...args: MaybeContextualArg<any>
   ): Promise<EnqueuedMessage> {
     const { log, ctx } = (
@@ -547,6 +545,8 @@ export class SessionsApiService extends Service {
     if (!sessionId) {
       throw new HarnessError("A session id is required", "ValidationError", 400);
     }
+    const content = typeof input === "string" ? input : input?.content;
+    const attachments = typeof input === "string" ? undefined : input?.attachments;
     const attachmentList = Array.isArray(attachments)
       ? attachments.filter(
           (entry) => !!entry && typeof entry === "object" && !Array.isArray(entry)

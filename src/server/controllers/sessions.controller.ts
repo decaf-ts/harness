@@ -284,6 +284,10 @@ export class SessionsController {
         400
       );
     }
-    return this.sessions.sendMessage(id, content, body?.attachments, this.context);
+    return this.sessions.sendMessage(
+      id,
+      { content, attachments: body?.attachments },
+      this.context
+    );
   }
 }
