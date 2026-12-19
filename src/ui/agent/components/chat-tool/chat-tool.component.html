@@ -9,7 +9,7 @@
         [ariaLabel]="('component.agent.chat_tool.' + (expanded() ? 'hide_details' : 'show_details')) | translate"
         [ariaExpanded]="expanded()" [ariaControls]="contentId()" (clickEvent)="handleToggle()">
         <ngx-decaf-icon [name]="expanded() ? 'chevron-up' : 'chevron-down'" [size]="15" />
-        <span [ngClass]="theme.triggerLabel" data-slot="trigger-label">{{ ('component.agent.chat_tool.' + (expanded() ? 'hide_details' : 'show_details')) | translate }}</span>
+        <span data-slot="trigger-label">{{ ('component.agent.chat_tool.' + (expanded() ? 'hide_details' : 'show_details')) | translate }}</span>
       </ngx-decaf-button>
     }
   </header>

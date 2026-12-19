@@ -233,6 +233,36 @@ describe("batch B16 standards", () => {
     expect(workflow).toContain("dark:focus-visible:outline-primary-300");
   });
 
+  it("keeps AA-safe dark focus outlines and progress fills on the B16 themes", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith("theme.ts"))) {
+      const source = read(file);
+      expect({ file, primary400: /primary-400/.test(source) }).toEqual({ file, primary400: false });
+      expect({ file, errorText400: /dark:[^\s'"]*text-error-400/.test(source) }).toEqual({
+        file,
+        errorText400: false,
+      });
+      for (const literal of source.match(/'[^'\n]*'/g) ?? []) {
+        for (const pseudo of ["focus-visible", "focus-within"]) {
+          const light = new RegExp(`(?:^|\\s)${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
+          const dark = new RegExp(`dark:${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
+          expect({ file, literal, pseudo, missingDarkOutline: light && !dark }).toEqual({
+            file,
+            literal,
+            pseudo,
+            missingDarkOutline: false,
+          });
+        }
+      }
+    }
+    const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
+    expect(suggested).toContain(
+      "focus-visible:outline-primary-600 dark:focus-visible:outline-primary-300"
+    );
+    const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
+    expect(tracker).toContain("connectorFill: 'block h-full bg-primary-600 dark:bg-primary-200'");
+    expect(tracker).toContain("progressFill: 'block h-full bg-primary-600 dark:bg-primary-200'");
+  });
+
   it("keeps tests and component specs free of the removed B16 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b16-standards.test.ts";
     const files = [

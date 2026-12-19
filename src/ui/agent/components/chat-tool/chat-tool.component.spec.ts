@@ -169,13 +169,13 @@ describe('DcfChatToolComponent', () => {
 
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
-    expect(text(fixture, '[data-slot="trigger"]-label')).toBe('Show details');
+    expect(text(fixture, '[data-slot="trigger-label"]')).toBe('Show details');
 
     button.click();
     fixture.detectChanges();
 
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(text(fixture, '[data-slot="trigger"]-label')).toBe('Hide details');
+    expect(text(fixture, '[data-slot="trigger-label"]')).toBe('Hide details');
     expect(element(fixture).querySelector('[data-slot="content"]')?.getAttribute('id')).toBe(
       fixture.componentInstance.contentId()
     );
@@ -275,33 +275,38 @@ describe('DcfChatToolComponent', () => {
               : 'pending'
       );
     }
-    for (const key of [
-      'header',
-      'icon',
-      'heading',
-      'name',
-      'toolName',
-      'status',
-      'trigger',
-      'triggerLabel',
-      'error',
-      'content',
-      'pane',
-      'paneTitle',
-      'json',
-    ] as const)
-      expect(
-        element(
-          mount({
-            name: 'lookup',
-            title: 'Lookup',
-            toolInput: { a: 1 },
-            toolOutput: { b: 2 },
-            error: 'failed',
-            open: true,
-          })
-        ).outerHTML
-      ).toContain(chatToolTheme[key].split(' ')[0]);
+    const rendered = mount({
+      name: 'lookup',
+      title: 'Lookup',
+      toolInput: { a: 1 },
+      toolOutput: { b: 2 },
+      error: 'failed',
+      open: true,
+    });
+    for (const [key, slot] of [
+      ['header', 'header'],
+      ['icon', 'icon'],
+      ['heading', 'heading'],
+      ['name', 'name'],
+      ['toolName', 'tool-name'],
+      ['status', 'status'],
+      ['trigger', 'trigger'],
+      ['error', 'error'],
+      ['content', 'content'],
+      ['pane', 'pane'],
+      ['paneTitle', 'pane-title'],
+      ['json', 'json'],
+    ] as const) {
+      const nodes = Array.from(
+        (rendered.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)
+      );
+      expect(nodes.length, key).toBeGreaterThan(0);
+      for (const node of nodes) {
+        for (const token of chatToolTheme[key].split(/\s+/).filter(Boolean)) {
+          expect(node.classList.contains(token), `${key} missing ${token}`).toBe(true);
+        }
+      }
+    }
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {

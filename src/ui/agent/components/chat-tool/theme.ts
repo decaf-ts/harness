@@ -10,7 +10,6 @@ export interface IChatToolTheme {
   readonly toolName: string;
   readonly status: string;
   readonly trigger: string;
-  readonly triggerLabel: string;
   readonly error: string;
   readonly content: string;
   readonly pane: string;
@@ -32,7 +31,6 @@ export const chatToolTheme = {
   status: 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs',
   trigger:
     'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:focus-visible:outline-primary-300',
-  triggerLabel: 'min-w-0',
   error: 'mt-2 text-sm text-danger-shade dark:text-danger-tint',
   content: 'mt-3 grid gap-3 border-t border-gray-200 pt-3 dark:border-gray-700',
   pane: 'min-w-0',

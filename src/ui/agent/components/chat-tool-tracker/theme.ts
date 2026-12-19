@@ -50,10 +50,10 @@ export const chatToolTrackerTheme = {
   stepLabel: 'text-xs text-gray-500 dark:text-gray-400',
   connector:
     'h-1 min-w-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700',
-  connectorFill: 'block h-full bg-primary-600 dark:bg-primary-400',
+  connectorFill: 'block h-full bg-primary-600 dark:bg-primary-200',
   progress:
     'block h-2 overflow-hidden rounded-full bg-gray-200 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-gray-700 dark:focus-visible:outline-primary-300',
-  progressFill: 'block h-full bg-primary-600 dark:bg-primary-400',
+  progressFill: 'block h-full bg-primary-600 dark:bg-primary-200',
   footer: 'mt-3',
   progressLabel: 'text-sm font-semibold text-gray-800 dark:text-gray-100',
   description: 'mt-1 text-sm text-gray-500 dark:text-gray-400',

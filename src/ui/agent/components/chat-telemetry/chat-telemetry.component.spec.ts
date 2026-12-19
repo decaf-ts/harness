@@ -85,6 +85,16 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function expectSlot(host: HTMLElement, slot: string, classes: string): void {
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`));
+  expect(nodes.length, slot).toBeGreaterThan(0);
+  for (const node of nodes) {
+    for (const token of classes.split(/\s+/).filter(Boolean)) {
+      expect(node.classList.contains(token), `${slot} missing ${token}`).toBe(true);
+    }
+  }
+}
+
 describe('DcfChatTelemetryComponent', () => {
   beforeEach(() => {
     darkMode = signal(false);
@@ -298,30 +308,31 @@ describe('DcfChatTelemetryComponent', () => {
 
   it('renders every theme slot and every union key with its fallback', () => {
     const f = mount({ roundtrips: ROUNDTRIPS, open: true });
-    const root = element(f).querySelector('section')!;
-    for (const key of [
-      'trigger',
-      'title',
-      'count',
-      'content',
-      'rows',
-      'row',
-      'summary',
-      'run',
-      'duration',
-      'status',
-      'replayed',
-      'nodes',
-      'tokens',
-      'error',
-      'metadata',
-      'meta',
-      'mono',
-      'context',
-      'contextTitle',
-      'json',
-    ] as const)
-      expect(root.outerHTML).toContain(chatTelemetryTheme[key].split(' ')[0]);
+    for (const [key, slot] of [
+      ['root', 'root'],
+      ['trigger', 'trigger'],
+      ['title', 'title'],
+      ['count', 'count'],
+      ['content', 'content'],
+      ['rows', 'rows'],
+      ['row', 'row'],
+      ['summary', 'summary'],
+      ['run', 'run'],
+      ['duration', 'duration'],
+      ['status', 'status'],
+      ['replayed', 'replayed'],
+      ['nodes', 'nodes'],
+      ['tokens', 'tokens'],
+      ['error', 'error'],
+      ['metadata', 'metadata'],
+      ['meta', 'meta'],
+      ['mono', 'mono'],
+      ['context', 'context'],
+      ['contextTitle', 'context-title'],
+      ['json', 'json'],
+    ] as const) {
+      expectSlot(element(f), slot, chatTelemetryTheme[key]);
+    }
     for (const status of Object.keys(chatTelemetryTheme.statusTone) as Array<
       keyof typeof chatTelemetryTheme.statusTone
     >) {
@@ -330,9 +341,7 @@ describe('DcfChatTelemetryComponent', () => {
         chatTelemetryTheme.statusTone[status]
       );
     }
-    expect(element(mount({ roundtrips: [], open: true })).querySelector('[data-slot="empty"]')?.className).toContain(
-      'py-2'
-    );
+    expectSlot(element(mount({ roundtrips: [], open: true })), 'empty', chatTelemetryTheme.empty);
     expect(chatTelemetryTheme.statusTone.succeeded).toBe('text-success-700 dark:text-success-tint');
     expect(chatTelemetryTheme.trigger).toContain('dark:focus-visible:outline-primary-300');
     expect(chatTelemetryTheme.json).toContain('dark:focus-visible:outline-primary-300');

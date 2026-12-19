@@ -33,6 +33,16 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function expectSlot(host: HTMLElement, slot: string, classes: string): void {
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`));
+  expect(nodes.length, slot).toBeGreaterThan(0);
+  for (const node of nodes) {
+    for (const token of classes.split(/\s+/).filter(Boolean)) {
+      expect(node.classList.contains(token), `${slot} missing ${token}`).toBe(true);
+    }
+  }
+}
+
 function root(fixture: ComponentFixture<DcfChatWorkflowStatusComponent>): HTMLElement {
   return fixture.nativeElement.firstElementChild as HTMLElement;
 }
@@ -191,18 +201,34 @@ describe('DcfChatWorkflowStatusComponent', () => {
     expect(c.elementClass()).toContain('caller-class');
   });
   it('renders every theme slot and every union key with its fallback', () => {
-    const h = root(
-      mount({ steps: [...STEPS, { id: 'failed', name: 'Failed step', status: 'failed', error: 'Failed.' }] })
-    ).outerHTML;
-    for (const [key, value] of Object.entries(chatWorkflowStatusTheme))
-      if (typeof value === 'string' && key !== 'empty') expect(h).toContain(value.split(' ')[0]);
+    const f = mount({
+      steps: [...STEPS, { id: 'failed', name: 'Failed step', status: 'failed', error: 'Failed.' }],
+    });
+    for (const [key, slot] of [
+      ['root', 'root'],
+      ['header', 'header'],
+      ['title', 'title'],
+      ['count', 'count'],
+      ['list', 'list'],
+      ['step', 'step'],
+      ['row', 'row'],
+      ['name', 'name'],
+      ['chip', 'chip'],
+      ['error', 'error'],
+      ['output', 'output'],
+      ['summary', 'summary'],
+      ['json', 'json'],
+    ] as const) {
+      expectSlot(f.nativeElement as HTMLElement, slot, chatWorkflowStatusTheme[key]);
+    }
     for (const status of Object.keys(chatWorkflowStatusTheme.status) as AgentChatWorkflowStepStatus[]) {
       const item = root(mount({ steps: [{ id: status, name: status, status }] })).querySelector(
         '[data-workflow-step]'
       ) as HTMLElement;
+      expect(item.getAttribute('data-status')).toBe(status);
       expect(item.className).toContain(chatWorkflowStatusTheme.status[status]);
     }
-    expect(root(mount({ steps: [] })).querySelector('[data-slot="empty"]')?.className).toContain('p-3');
+    expectSlot(mount({ steps: [] }).nativeElement as HTMLElement, 'empty', chatWorkflowStatusTheme.empty);
     expect(chatWorkflowStatusTheme.status.success).toContain('bg-success-50 dark:bg-success-500/10');
     expect(chatWorkflowStatusTheme.status.failed).toContain('dark:bg-danger/10');
     expect(chatWorkflowStatusTheme.summary).toContain('dark:focus-visible:outline-primary-300');

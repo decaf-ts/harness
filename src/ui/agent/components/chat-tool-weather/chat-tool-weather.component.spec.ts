@@ -18,6 +18,16 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function expectSlot(host: HTMLElement, slot: string, classes: string): void {
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`));
+  expect(nodes.length, slot).toBeGreaterThan(0);
+  for (const node of nodes) {
+    for (const token of classes.split(/\s+/).filter(Boolean)) {
+      expect(node.classList.contains(token), `${slot} missing ${token}`).toBe(true);
+    }
+  }
+}
+
 function root(fixture: ComponentFixture<DcfChatToolWeatherComponent>): HTMLElement {
   return fixture.nativeElement.firstElementChild as HTMLElement;
 }
@@ -182,23 +192,40 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(component.elementClass()).toContain('caller-class');
   });
   it('renders every theme slot and every union key with its fallback', () => {
-    const html =
-      (['success', 'loading', 'error'] as const)
-        .map(
-          (state) =>
-            root(
-              mount({ state, night: true, location: 'Lisbon', condition: 'Sunny', high: 24, low: 16, error: 'Offline' })
-            ).outerHTML
-        )
-        .join('') +
-      root(mount({ state: 'success', location: 'Lisbon', condition: 'Sunny', high: 24, low: 16 })).outerHTML;
-    for (const classes of Object.values(chatToolWeatherTheme))
-      expect(html).toContain(classes.split(' ')[0]);
+    const success = mount({
+      state: 'success',
+      night: true,
+      location: 'Lisbon',
+      condition: 'Sunny',
+      high: 24,
+      low: 16,
+      error: 'Offline',
+    });
+    for (const [key, slot] of [
+      ['root', 'root'],
+      ['header', 'header'],
+      ['heading', 'heading'],
+      ['location', 'location'],
+      ['condition', 'condition'],
+      ['temperatures', 'temperatures'],
+      ['temperature', 'temperature'],
+    ] as const) {
+      expectSlot(success.nativeElement as HTMLElement, slot, chatToolWeatherTheme[key]);
+    }
+    expectSlot(
+      mount({ state: 'loading' }).nativeElement as HTMLElement,
+      'loading',
+      chatToolWeatherTheme.loading
+    );
+    expectSlot(
+      mount({ state: 'error', error: 'Offline' }).nativeElement as HTMLElement,
+      'error',
+      chatToolWeatherTheme.error
+    );
     for (const state of ['success', 'loading', 'error'] as const)
       expect(mount({ state }).nativeElement.firstElementChild?.getAttribute('data-state')).toBe(state);
     expect(mount({ night: true }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('night');
     expect(mount({ night: false }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('day');
-    expect(mount().nativeElement.firstElementChild?.className).not.toContain('__');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');

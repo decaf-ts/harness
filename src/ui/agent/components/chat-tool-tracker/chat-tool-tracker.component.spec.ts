@@ -35,6 +35,16 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function expectSlot(host: HTMLElement, slot: string, classes: string): void {
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`));
+  expect(nodes.length, slot).toBeGreaterThan(0);
+  for (const node of nodes) {
+    for (const token of classes.split(/\s+/).filter(Boolean)) {
+      expect(node.classList.contains(token), `${slot} missing ${token}`).toBe(true);
+    }
+  }
+}
+
 function progressValue(fixture: ComponentFixture<DcfChatToolTrackerComponent>): string | null {
   return (
     element(fixture)
@@ -288,30 +298,36 @@ describe('DcfChatToolTrackerComponent', () => {
 
   it('renders every theme slot and every union key with its fallback', () => {
     const f = mount({ status: 'shipped' });
-    const root = element(f).querySelector('section')!;
-    for (const status of ['ordered', 'shipped', 'delivered', 'cancelled'] as AgentChatTrackerStatus[]) {
+    for (const [status, label] of [
+      ['ordered', 'Order confirmed'],
+      ['shipped', 'On the way'],
+      ['delivered', 'Delivered'],
+      ['cancelled', 'Cancelled'],
+    ] as const) {
       f.componentRef.setInput('status', status);
       f.detectChanges();
+      const root = element(f).querySelector('[data-slot="root"]') as HTMLElement;
       expect(root.getAttribute('data-status')).toBe(status);
-      expect(root.className).not.toContain(`${status}`);
+      expect(normalize(element(f).querySelector('[data-slot="status"]')?.textContent)).toBe(label);
     }
-    for (const key of [
-      'header',
-      'title',
-      'status',
-      'timeline',
-      'step',
-      'node',
-      'stepLabel',
-      'connector',
-      'connectorFill',
-      'progress',
-      'progressFill',
-      'footer',
-      'progressLabel',
-      'description',
-    ] as const)
-      expect(root.outerHTML).toContain(chatToolTrackerTheme[key].split(' ')[0]);
+    for (const [key, slot] of [
+      ['header', 'header'],
+      ['title', 'title'],
+      ['status', 'status'],
+      ['timeline', 'timeline'],
+      ['step', 'step'],
+      ['node', 'node'],
+      ['stepLabel', 'step-label'],
+      ['connector', 'connector'],
+      ['connectorFill', 'connector-fill'],
+      ['progress', 'progress'],
+      ['progressFill', 'progress-fill'],
+      ['footer', 'footer'],
+      ['progressLabel', 'progress-label'],
+      ['description', 'description'],
+    ] as const) {
+      expectSlot(element(f), slot, chatToolTrackerTheme[key]);
+    }
     const stateMarkers: Record<string, string> = {
       complete: 'border-success-500',
       active: 'border-primary-500',
