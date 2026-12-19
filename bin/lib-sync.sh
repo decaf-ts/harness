@@ -5,6 +5,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="$root/.env.local"
 link="$root/node_modules/@decaf-ts/for-angular"
+# The for-angular build only works from this branch; override per environment without editing the script.
+expected_branch="${DECAF_FOR_ANGULAR_BRANCH:-DECAF-26_newForAngular}"
 
 is_lib_dir() {
   local dir="$1"
@@ -98,6 +100,15 @@ fi
 
 if [[ ! -d "$lib" ]]; then
   echo "library folder not found: $lib" >&2
+  exit 1
+fi
+
+current_branch="$(git -C "$lib" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+if [[ -z "$current_branch" ]]; then
+  current_branch="unknown"
+fi
+if [[ "$current_branch" == "HEAD" || "$current_branch" != "$expected_branch" ]]; then
+  echo "for-angular is on branch '$current_branch', expected '$expected_branch' ($lib). Run: git -C $lib switch $expected_branch" >&2
   exit 1
 fi
 
