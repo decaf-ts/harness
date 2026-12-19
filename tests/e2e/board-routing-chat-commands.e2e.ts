@@ -496,6 +496,7 @@ async function openBoardDrawerFor(
  */
 const REPAIRED_DRAWER_HOOKS = [
   "board-drawer-route-kind",
+  "data-route",
   "board-route-status",
   "data-priority",
   "board-route-error",

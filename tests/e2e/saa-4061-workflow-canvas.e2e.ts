@@ -27,6 +27,10 @@ const AXE_SCRIPT = (() => {
 
 const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 
+// The B6 data hooks and root class that identify the workflow canvas in an axe target.
+const CANVAS_TARGET =
+  /\[data-slot=|\[data-testid="(?:workflow-|studio-workflows-page)|dcf-harness-workflow-canvas|\[data-mix=|\[data-block-kind=/u;
+
 interface AxeViolation {
   id: string;
   impact: string | null;
@@ -296,7 +300,7 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
     // (Global shell landmark findings are proven pre-existing by test 3b.)
     const violations = await runAxe(page);
     const canvasNodes = violations.flatMap((violation) =>
-      violation.nodes.filter((node) => /harness-workflow/u.test(node.target.join(" ")))
+      violation.nodes.filter((node) => CANVAS_TARGET.test(node.target.join(" ")))
     );
     expect(
       canvasNodes,
@@ -325,7 +329,7 @@ test.describe("SAA-4061 spatial workflow canvas", () => {
 
     const violations = await runAxe(page);
     const canvasNodes = violations.flatMap((violation) =>
-      violation.nodes.filter((node) => /harness-workflow/u.test(node.target.join(" ")))
+      violation.nodes.filter((node) => CANVAS_TARGET.test(node.target.join(" ")))
     );
     expect(
       canvasNodes,

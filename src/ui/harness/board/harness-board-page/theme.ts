@@ -43,7 +43,7 @@
  * @property {string} cardSelected - Selected card ring, repeating the card base.
  * @property {string} cardTop - Card header row.
  * @property {string} cardId - Monospace external/short id.
- * @property {string} priority - Priority pill base.
+ * @property {string} priority - Priority pill base; the neutral muted text uses `text-gray-600` on `bg-gray-100` for AA in light mode.
  * @property {string} spacer - Flex spacer inside rows.
  * @property {string} source - Source label.
  * @property {string} cardTitle - Card title typography.
@@ -217,7 +217,7 @@ export const harnessBoardPageTheme = {
   cardTop: 'flex items-center gap-1.5',
   cardId: 'font-mono text-[10.5px] text-gray-500 dark:text-gray-400',
   priority:
-    'inline-flex h-[18px] items-center rounded-full bg-gray-100 px-[7px] text-[10.5px] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'inline-flex h-[18px] items-center rounded-full bg-gray-100 px-[7px] text-[10.5px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-400',
   spacer: 'flex-1',
   source: 'text-[10.5px] text-gray-500 dark:text-gray-400',
   cardTitle:
