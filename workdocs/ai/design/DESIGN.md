@@ -1,0 +1,389 @@
+---
+version: alpha
+name: Harness
+description: Client-server AI harness built on decaf-ts. Light by default, with a class-based dark palette.
+colors:
+  background: "oklch(0.985 0 0)"
+  surface: "oklch(1 0 0)"
+  surface-muted: "oklch(0.955 0 0)"
+  sidebar: "oklch(0.968 0 0)"
+  ink: "oklch(0.18 0 0)"
+  muted: "oklch(0.48 0 0)"
+  passive: "oklch(0.62 0 0)"
+  border: "oklch(0 0 0 / 8%)"
+  border-subtle: "oklch(0 0 0 / 4%)"
+  primary: "oklch(0.24 0 0)"
+  on-primary: "oklch(0.97 0 0)"
+  primary-tint: "color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)"
+  accent: "oklch(0.945 0 0)"
+  on-accent: "oklch(0.18 0 0)"
+  hover: "color-mix(in oklch, oklch(0.18 0 0) 4%, transparent)"
+  active: "color-mix(in oklch, oklch(0.18 0 0) 7%, transparent)"
+  focus: "oklch(0.64 0 0)"
+  link: "#2f6da4"
+  success: "#16a34a"
+  warning: "#c2412d"
+  danger: "#9d0006"
+  info: "#2563eb"
+  brand: "#338ad3"
+  on-brand: "#ffffff"
+  code-bg: "oklch(0.955 0 0)"
+  scrim: "color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)"
+  background-dark: "oklch(0.21 0.002 250)"
+  surface-dark: "oklch(0.25 0.002 250)"
+  surface-muted-dark: "oklch(0.295 0.002 250)"
+  sidebar-dark: "oklch(0.18 0.002 250)"
+  ink-dark: "oklch(0.97 0.002 250)"
+  muted-dark: "oklch(0.72 0.002 250)"
+  passive-dark: "oklch(0.48 0 0)"
+  border-dark: "oklch(1 0 0 / 7%)"
+  border-subtle-dark: "oklch(1 0 0 / 4%)"
+  primary-dark: "oklch(0.9 0.002 250)"
+  on-primary-dark: "oklch(0.21 0.002 250)"
+  primary-tint-dark: "color-mix(in oklch, oklch(0.9 0.002 250) 16%, transparent)"
+  accent-dark: "oklch(0.295 0.002 250)"
+  on-accent-dark: "oklch(0.97 0.002 250)"
+  hover-dark: "color-mix(in oklch, oklch(0.97 0.002 250) 4%, transparent)"
+  active-dark: "color-mix(in oklch, oklch(0.97 0.002 250) 7%, transparent)"
+  focus-dark: "oklch(0.62 0.002 250)"
+  link-dark: "#66a4de"
+  success-dark: "#4ade80"
+  warning-dark: "#f06445"
+  danger-dark: "#fb4934"
+  info-dark: "#60a5fa"
+  code-bg-dark: "oklch(0.295 0.002 250)"
+  scrim-dark: "color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)"
+typography:
+  page-title:
+    fontFamily: Montserrat
+    fontSize: 21px
+    fontWeight: 600
+    lineHeight: 1.25
+  heading:
+    fontFamily: Montserrat
+    fontSize: 22px
+    fontWeight: 600
+    lineHeight: 1.25
+  body:
+    fontFamily: Montserrat
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 1.55
+  body-lg:
+    fontFamily: Montserrat
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: Montserrat
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 1.25rem
+  control:
+    fontFamily: Montserrat
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.43
+  caption:
+    fontFamily: Montserrat
+    fontSize: 11px
+    fontWeight: 400
+    lineHeight: 1.5
+  mono:
+    fontFamily: "Geist Mono Variable"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  sm: 0.375rem
+  md: 0.625rem
+  lg: 0.875rem
+  full: 999px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 20px
+  2xl: 24px
+  3xl: 32px
+  4xl: 40px
+components:
+  page:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+  sidebar:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.ink}"
+  card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+  menu-item:
+    backgroundColor: transparent
+    textColor: "{colors.muted}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    height: 32px
+  menu-item-active:
+    backgroundColor: "{colors.active}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    height: 32px
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    height: 36px
+  button-ghost:
+    backgroundColor: transparent
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    height: 36px
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.md}"
+    height: 36px
+  chat-message:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+  chat-message-user:
+    backgroundColor: "{colors.primary-tint}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+  dialog:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.lg}"
+  badge:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.muted}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+  table:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+  page-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.ink-dark}"
+  sidebar-dark:
+    backgroundColor: "{colors.sidebar-dark}"
+    textColor: "{colors.ink-dark}"
+  card-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
+    rounded: "{rounded.lg}"
+  menu-item-active-dark:
+    backgroundColor: "{colors.active-dark}"
+    textColor: "{colors.ink-dark}"
+    rounded: "{rounded.md}"
+    height: 32px
+  button-primary-dark:
+    backgroundColor: "{colors.primary-dark}"
+    textColor: "{colors.on-primary-dark}"
+    rounded: "{rounded.md}"
+    height: 36px
+  input-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
+    rounded: "{rounded.md}"
+    height: 36px
+  dialog-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
+    rounded: "{rounded.lg}"
+---
+
+# Harness - Design System
+
+## Overview
+
+Harness is a technical tool for running and inspecting AI agent sessions. The interface is quiet, compact and dense: neutral surfaces, a single dark primary colour, thin hairline borders and restrained motion. The application shell is the frame; chat, workspace, project and settings surfaces sit inside it.
+
+The values above mirror the running app. Their source is `src/ui/harness/styles/tokens.css` (the `--dcf-harness-*` value catalogue), `src/ui/harness/styles/variables.css` (the mapping onto the for-angular and Tailwind tokens), `src/ui/harness/styles/menu.css` (sidebar/menu overrides) and `src/frontend/src/theme/variables.scss` (brand font override). Change those files and this document together.
+
+## Colors
+
+Light values live on `:root`; dark values live on `.dcf-palette-dark` and override only the tokens whose value differs. Dark mode is class-based and never uses `prefers-color-scheme`.
+
+| Role | Light token value | Dark token value | Use |
+| --- | --- | --- | --- |
+| `background` | `oklch(0.985 0 0)` | `oklch(0.21 0.002 250)` | Page canvas (`--dcf-harness-content-background`). |
+| `surface` | `oklch(1 0 0)` | `oklch(0.25 0.002 250)` | Cards, dialogs, popovers (`--dcf-harness-card-background`). |
+| `surface-muted` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inset wells, toolbars, muted rows (`--dcf-harness-color-bg-tertiary`). |
+| `sidebar` | `oklch(0.968 0 0)` | `oklch(0.18 0.002 250)` | Sidebar and rail chrome (`--dcf-harness-color-bg-sidebar`). |
+| `ink` | `oklch(0.18 0 0)` | `oklch(0.97 0.002 250)` | Primary text (`--dcf-harness-color-text`). |
+| `muted` | `oklch(0.48 0 0)` | `oklch(0.72 0.002 250)` | Secondary text and metadata (`--dcf-harness-color-text-muted`). |
+| `passive` | `oklch(0.62 0 0)` | `oklch(0.48 0 0)` | Passive/disabled text (`--dcf-harness-fg-passive`). |
+| `border` | `oklch(0 0 0 / 8%)` | `oklch(1 0 0 / 7%)` | Hairline borders and dividers (`--dcf-harness-color-border`). |
+| `border-subtle` | `oklch(0 0 0 / 4%)` | `oklch(1 0 0 / 4%)` | Soft borders (`--dcf-harness-border-1`). |
+| `primary` | `oklch(0.24 0 0)` | `oklch(0.9 0.002 250)` | Primary actions and brand accent (`--dcf-harness-color-primary`). |
+| `on-primary` | `oklch(0.97 0 0)` | `oklch(0.21 0.002 250)` | Text/icons on the primary colour. |
+| `primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `color-mix(in oklch, oklch(0.9 0.002 250) 16%, transparent)` | Selected rows, soft brand fills, user bubbles (`--dcf-harness-color-primary-tint`). |
+| `accent` | `oklch(0.945 0 0)` | `oklch(0.295 0.002 250)` | Secondary accent surface (`--dcf-harness-accent`). |
+| `hover` | `color-mix(in oklch, oklch(0.18 0 0) 4%, transparent)` | `color-mix(in oklch, oklch(0.97 0.002 250) 4%, transparent)` | Hover wash (`--dcf-harness-interactive-hover`). |
+| `active` | `color-mix(in oklch, oklch(0.18 0 0) 7%, transparent)` | `color-mix(in oklch, oklch(0.97 0.002 250) 7%, transparent)` | Active/pressed wash (`--dcf-harness-interactive-active`). |
+| `focus` | `oklch(0.64 0 0)` | `oklch(0.62 0.002 250)` | Focus outline (`--dcf-harness-alias-border-focus`). |
+| `link` | `#2f6da4` | `#66a4de` | Markdown links and inline code text (`--dcf-harness-color-text-markdown-link`). |
+| `success` | `#16a34a` | `#4ade80` | Ready/completed states (`--dcf-harness-color-success`). |
+| `warning` | `#c2412d` | `#f06445` | Attention/needs-you states (`--dcf-harness-color-warning`). |
+| `danger` | `#9d0006` | `#fb4934` | Errors, destructive actions (`--dcf-harness-color-danger`). |
+| `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
+| `brand` | `#338ad3` | `#338ad3` | Logo mark (`--dcf-harness-color-brand-logo`); dark bright logo text is `#66a4de`. |
+| `on-brand` | `#ffffff` | `#ffffff` | Foreground on the brand mark. |
+| `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
+| `scrim` | `color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)` | `color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)` | Modal/backdrop scrim (`--dcf-harness-alias-surface-scrim`). |
+
+Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`. The full token catalogue is `src/ui/harness/styles/tokens.css`.
+
+## Typography
+
+The app brand override sets `--dcf-default-dynamic-font` to `Montserrat` (300, 400 and 500 faces loaded by `src/frontend/src/theme/variables.scss`). The harness token stack `--dcf-harness-font-sans` is `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif`. Mono uses `--dcf-harness-font-mono`: `"Geist Mono Variable", "Geist Mono"`, Nerd Font mono fallbacks, then system monospace.
+
+Scale tokens in `tokens.css`: `10px` (`--dcf-harness-font-size-xs`), `10.5px` (`2xs`), `11px` (`caption`), `11.5px` (`sm-md`), `12px` (`text-xs`), `12.5px` (`md-sm`), `13px` (`font-size-base`), `14px` (`text-sm`), `15px` (`subtitle`), `16px` (`text-base`), `17px` (`text-lg`), `21px` (`text-xl`), `22px` (`heading-lg`), `28px` (`settings-title`).
+
+Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights: `1.25` tight, `1.42` snug, `1.5` normal, `1.55` body-md, `1.6` relaxed, `1.7` loose; menu row line height `1.25rem`. Tracking: tight `-0.01em`, tight-lg `-0.015em`, tight-xl `-0.025em`, wide `0.06em`, wide-md `0.08em`, wider `0.09em`, widest `0.12em`; small uppercase labels use `0.04em` (`wide-xs`) or `0.05em` (`wide-sm`).
+
+## Layout
+
+### Application shell
+
+- Grid: rail `64px`, sidebar `264px`, fluid main column, inspector `336px`; topbar row `52px`; dock row up to `40vh`. The geometry is read from `--dcf-harness-shell-rail-width`, `--dcf-harness-shell-sidebar-width`, `--dcf-harness-shell-inspector-width` and `--dcf-harness-shell-topbar-height`, with `var()` fallbacks.
+- Above `1280px`: four columns; the rail spans all rows and the topbar/dock span the remaining columns.
+- At `1280px` and below: three columns; the inspector becomes a fixed end-side overlay (`min(336px, 92vw)`) with its own backdrop; the sidebar track reads `minmax(220px, 248px)`.
+- At `1024px` and below: the rail becomes `56px`; at `768px` and below the shell is a single column (topbar, main, rail) with sidebar, inspector and dock hidden and an inspector toggle visible.
+- Breakpoints are expressed by the shell as inclusive `1280px`, `1024px` and `768px` boundaries; the Tailwind max-variants carry one extra pixel (`max-[1281px]:`, `max-[1025px]:`, `max-[769px]:`) because the variant is strict.
+
+### Sidebar menu (library `ngx-decaf-imenu`)
+
+`menu.css` scopes the sidebar to the library `ngx-decaf-imenu` and its `ion-menu.dcf-imenu` child:
+
+- Expanded panel `240px`, collapsed rail `48px`, mobile drawer `288px` below `1200px`; panel background `--dcf-harness-color-bg-sidebar`, right border `1px solid --dcf-harness-sidebar-border`.
+- Header: no bottom divider, brand title `16px` semibold with `-0.015em` tracking, subtitle muted; header buttons `36px` square icon targets with `0.625rem` radius.
+- Nav: `12px`/`8px` padding, `2px` list gap; items `32px` high, `10px` inline padding, `8px` gap, `14px` medium text, `0.625rem` radius; item/chevron icons `14px` at `stroke-width: 1.5`; nested lists indent with `14px` margin + `10px` padding and a `1px` left divider.
+- Active item uses `--dcf-harness-interactive-active` with foreground text; child-active uses `--dcf-harness-sidebar-accent`; section rows share the `32px` rhythm and muted `14px` medium label, not uppercase.
+- Collapsed rail: `36px` square items, `16px` icons, `4px` gaps; footer rows/actions use `36px` targets, `8px` side padding and `4px` gaps.
+
+### Content widths
+
+- Chat transcript column: `clamp(680px, 64cqw, 880px)` with `2.5rem` horizontal padding; composer card shares the same `clamp` plus `2rem`.
+- Project page: three-column layout `minmax(180px, 220px) minmax(0, 1fr) minmax(220px, 280px)`, collapsing to two columns at `1280px` and one at `1024px`; the project list is 3 cards per row, 2 at `1024px`, 1 at `640px`.
+- Workspace session page: `minmax(180px, 240px) minmax(0, 1fr) minmax(240px, 320px)`, two columns at `1100px`, one at `640px`.
+- Providers page: main + `minmax(18rem, 22rem)` routing column, one column at `960px`.
+
+## Spacing
+
+Base unit is `4px` (`--dcf-harness-spacing`). The token scale is `2px` (`space-0_5`), `3px` (`0_75`), `4px` (`space-1`), `6px` (`1_5`), `8px` (`space-2`), `10px` (`2_5`), `12px` (`space-3`, `margin-small`, `padding-small`), `14px` (`3_5`), `16px` (`space-4`, `padding`), `18px` (`4_5`), `20px` (`5`), `24px` (`6`), `32px` (`8`), `40px` (`10`). Common component padding is `8px`–`16px`; page roots use `12px`–`16px`.
+
+## Elevation & Depth
+
+Elevation is token-driven and restrained:
+
+- `--dcf-harness-shadow-theme-xs` / `--dcf-harness-box-shadow-small`: `0 1px 0 color-mix(in oklch, oklch(0.18 0 0) 6%, transparent)` in light; dark uses `35%` of `oklch(0.21 0.002 250)`.
+- `--dcf-harness-shadow-theme-sm` / `--dcf-harness-alias-elevation-raised`: `0 1px 0` (`3%`) plus `0 12px 30px` (`10%`) in light; dark uses `40%` and `50%` of the dark base.
+- `--dcf-harness-shadow-xl` / `--dcf-harness-shadow-2xl` / `--dcf-harness-alias-elevation-overlay`: `0 1px 0` plus `0 20px 50px` (`14%` light, `55%` dark).
+- `--dcf-harness-shadow-lg`: `0 16px 48px` (`16%`) light; dark `0 8px 40px` (`55%`).
+- Popovers, command palette, dialogs and import modal use `0 4px 12px -4px` at `5%` light / `14%` black dark.
+- Overlays use a scrim colour-mix plus optional `--dcf-harness-blur-overlay-glass: 28px` and `--dcf-harness-blur-overlay: 1px`.
+
+## Shapes
+
+- Core radius `0.625rem` (10px); `sm` `calc(0.625rem * 0.6)` (`6px`), `md` `calc(0.625rem * 0.8)` (`8px`), `lg`/`xl` `calc(0.625rem * 1.4)` (`14px`), full `999px`.
+- Component radii: cards/dialogs/panels `0.875rem` (`rounded-[0.875rem]`) or `0.625rem` for workspace regions; buttons/inputs/menu items `0.625rem`; command-item/menu rows `6px`; chat bubbles `0.5rem`; settings rows/actions `16px`; settings dialog `24px`; window `18px`; chat composer `20px`; topbar control `7px`.
+
+## Motion
+
+- Durations: fast `120ms`, normal/base `150ms`; press scale `0.97`.
+- Easing: `--dcf-harness-ease-out` and standard easing `cubic-bezier(0.23, 1, 0.32, 1)`; `--dcf-harness-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`.
+- Tokens: modal in `120ms cubic-bezier(0.23, 1, 0.32, 1)`, modal out `70ms cubic-bezier(0.4, 0, 1, 1)`, overlay in `80ms ease-out`, overlay out `60ms ease-in`, popover in `150ms ease-out`, popover out `100ms cubic-bezier(0.4, 0, 1, 1)`, status pulse `1.8s ease-in-out infinite`.
+- App enter/leave keyframes: `dcfh-fade-in` (opacity), `dcfh-fade-rise` (`translateY(6px)` to `0`), `dcfh-fade-out` (`translateY(4px)`); the library sidebar panel animates width only (its `transition-all duration-300` is restricted to width, and `[data-menu-instant]` suppresses it for the entry frame). Animations respect `motion-reduce` where provided (for example the chat streaming caret uses `motion-reduce:animate-none`).
+
+## Iconography
+
+Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.5` in menu controls). Sizes from `tokens.css`: `9px` (`size-icon-xs`), `12px` (`2xs`), `13px` (`sm`), `14px` (`md`), `15px` (`lg`), `16px` (`base`), `18px` (`xl`). Menu items and chevrons use `14px`; collapsed rail and collapsed footer controls use `16px`; header controls use `16px`. Icon-only controls carry accessible names and `ngx-decaf-tooltip` titles.
+
+## Components
+
+Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the harness/agent components under `src/ui/*` (`@harness/ui`, `@harness/agent`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
+
+### Menu/sidebar
+
+The `ngx-decaf-imenu` sidebar is styled by `src/ui/harness/styles/menu.css` under the rules in Layout. Item states: default muted; hover `--dcf-harness-interactive-hover` with foreground; active `--dcf-harness-interactive-active` with foreground; child-active `--dcf-harness-sidebar-accent`; keyboard focus `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px` plus the hover wash. Footer controls are `36px` icon targets; `[aria-pressed="true"]` uses the active wash.
+
+### Buttons
+
+- Primary (`harnessProjectsPageTheme.button`): `min-h-9` (36px), `rounded-[0.625rem]`, `border-primary-600 bg-primary-500 px-3 text-white`, hover `bg-primary-600`, focus-visible `outline-2 outline-primary-500 outline-offset-2`, disabled `opacity-50`; dark pairs `dark:bg-primary-500 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400`.
+- Ghost/secondary: transparent background, `border-gray-200`, foreground text, hover `bg-gray-50` (dark `dark:hover:bg-white/[0.06]`), same focus/disabled contract.
+- Providers page action button uses the soft primary pair: `bg-primary-50 text-primary-700 border-gray-200`, dark `dark:bg-primary-500/[0.12] dark:text-primary-400`.
+- Library `ngx-decaf-button` owns its own surface where used; do not restyle it with ad-hoc classes.
+
+### Inputs
+
+Inputs/selects/textareas: `min-h-9`, `rounded-[0.625rem]`, `border-gray-300 bg-white`, `px-2 py-1.5`, text `14px`; focus `border-primary-500` plus `ring-3 ring-primary-500/20` (dark `dark:border-gray-600 dark:bg-gray-900 dark:focus:border-primary-300`); disabled `opacity-50`. Search fields can use `min-h-8`, `rounded-lg`, `text-xs`. Switches are the library `ngx-decaf-checkbox` styled as a `2.75rem` wide track with `1.5rem` height and white thumb, `150ms` transitions; checked uses `--color-primary`.
+
+### Cards and panels
+
+Cards/panels use `rounded-[0.875rem]` or `rounded-[0.625rem]`, `border border-gray-200 bg-white p-3` (or `p-4`), dark `dark:border-gray-700 dark:bg-white/[0.03]`; active/selected adds `border-primary-500 ring-2 ring-primary-500/25` (dark `dark:border-primary-400 dark:ring-primary-400/25`). Metrics/wells use `rounded-lg bg-gray-50` (dark `dark:bg-white/[0.06]`).
+
+### Chat bubbles
+
+- Agent chat message: `rounded-lg border px-2.5 py-2` with `max-w-[min(82%,46rem)]`, default surface `border-neutral-200 bg-white text-neutral-800` (dark `dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`); user variant aligns end and swaps surface per role; system/error variants replace the body classes completely; pending adds `border-dashed`. Text is `14px` with `leading-6`; tool JSON is a permanent dark surface (`bg-neutral-950 font-mono text-xs text-neutral-100`).
+- Workspace session transcript: message surface `rounded-[0.625rem] bg-gray-50 p-2` (dark `dark:bg-white/[0.04]`), user `bg-primary-50` (dark `dark:bg-primary-500/[0.12]`), body text `0.85rem` with `leading-[1.55]`.
+
+### Dialogs
+
+Centered fixed surface: `rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl` (dark `dark:border-gray-700 dark:bg-gray-900 dark:text-white`), backdrop `bg-black/40`; body `text-sm leading-6`, title `text-lg font-semibold`. Command palette: `rounded-[0.875rem]`, `min(640px, calc(100vw - 2rem))`, `max-h-[min(70vh,560px)]`, `bg-white dark:bg-gray-900`, `shadow-2xl`.
+
+### Tables
+
+Plan table: `rounded-[10px] border border-gray-200 bg-white`, header `bg-gray-50` with `11.5px` title, `9.5px` bold uppercase column headers at `0.03em` tracking, `11.5px` body, `1px` row dividers, `rounded-[5px]` state pills. Activity/provider tables: `text-[0.78rem]`/`text-[0.8125rem]`, headers muted uppercase `0.04em`–`0.05em` tracking, `border-b border-gray-200` (dark `dark:border-gray-700`), cells `px-2 py-[7px]`.
+
+### Badges and pills
+
+Pills are `rounded-full`, compact (`px-1.5`–`px-2`, `py-0.5`), `0.68rem`–`0.75rem` semibold, neutral `bg-gray-100`/`bg-gray-50` with `text-gray-700`/`text-gray-500`; status variants use the success/warning/error/primary text and soft background pairs (`text-success-700 dark:text-success-400`, `text-error-700 dark:text-error-400`, etc.). The brand pill uses `bg-primary-50 text-primary-600` (dark `dark:bg-primary-500/[0.12] dark:text-primary-400`).
+
+### Tooltips
+
+Tooltips use the library `ngx-decaf-tooltip` directive on icon-only controls and menu/footer actions; the visible label mirrors the control's accessible name. No app-local token overrides exist for the tooltip surface.
+
+## States
+
+- Hover: interactive wash `--dcf-harness-interactive-hover` (`4%` ink mix) or `hover:bg-gray-100` / `dark:hover:bg-white/10` on menu-like controls.
+- Active/pressed: interactive wash `--dcf-harness-interactive-active` (`7%` ink mix), primary-50/primary-500 pairs, or `aria-pressed="true"` on footer toggles.
+- Focus: `focus-visible:outline-2 outline-solid outline-offset-2 outline-primary-500` (dark `outline-primary-400`) on buttons/links/rows; menu rows use `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px`; input focus uses border + `ring-3` primary/20. The focus ring width token is `--dcf-harness-ring-width-focus: 3px`.
+- Disabled: buttons `disabled:opacity-50`/`opacity-45`, `cursor-not-allowed`; rail controls use the token `--dcf-harness-opacity-control-disabled: 0.35`. Disabled text uses `--dcf-harness-alias-text-disabled`.
+- Selection: active cards/rows use border-primary-500 plus the soft primary/ring pair; session tabs use primary-50 with primary-500 border.
+
+## Accessibility
+
+- WCAG 2.2 AA is the floor. Every visual change is checked in both light and dark palettes; the muted text pairing is AA-safe (`text-gray-500 dark:text-gray-400`), and the danger/primary states use their dark counterparts.
+- Focus must always be visible (`focus-visible` outline or ring); never remove it without a replacement.
+- Keyboard and pointer both reach every action; hover-only actions are not allowed; icon-only controls carry accessible names and tooltips.
+- Motion honors reduced-motion where present (`motion-reduce:animate-none`); no `prefers-color-scheme` styling.
+- Use semantic elements and `data-testid`/role selectors in tests; the library components provide labelled controls.
+
+## Dark mode rule
+
+Light is the default on `:root` whatever the OS scheme. Dark values apply under the `.dcf-palette-dark` class only (never `prefers-color-scheme`). `tokens.css` declares dark overrides only for tokens whose dark value differs (81 of the light declarations); components put their `dark:` counterpart in the same class string. The shell/media components toggle the palette from `NgxMediaService.isDarkModeSignal()` (`enableDarkMode` input), and the sidebar width transition is width-only so palette swaps do not fade colours.
+
+## Do's and Don'ts
+
+- Do use `--dcf-harness-*` tokens and Tailwind palette utilities; never raw hex, rgb, or `color-mix` literals in components or `theme.ts`.
+- Do add dark values on `.dcf-palette-dark` only when they differ; never use `prefers-color-scheme`.
+- Do use the library `ngx-decaf-*` components first, then `src/ui/*` through the `@harness/*` aliases; never import the stale `@decaf-ts/for-angular/{harness-ui,gen-ui,slots,agent}` entries.
+- Do keep the `dcf-` prefix for classes/hooks; never `dsw-`, `dcfh-`, or BEM names.
+- Do use `styleUrl` only: no `styles:` metadata and no inline `style` attributes.
+- Do keep every colour utility paired with its `dark:` value in the same string, and check WCAG 2.2 AA contrast (focus ring included).
+- Do keep the sidebar/menu geometry in `menu.css` scoped under `ngx-decaf-imenu`; add a token to `tokens.css` only when no existing token carries the value.
+- Don't invent values: copy real values from `tokens.css`, `variables.css`, `menu.css`, `theme.ts` files and `src/frontend/src/theme/variables.scss`. Update this file together with any token, menu or shell-geometry change.

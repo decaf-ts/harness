@@ -15,6 +15,9 @@ decisions (commit rules, scope boundaries). Read it before any non-trivial
 work when it exists; the file is optional — its absence means there is
 nothing extra to load.
 
+`DESIGN.md` (symlink to `workdocs/ai/design/DESIGN.md`) is the application
+design; update it with every token or menu change.
+
 ## Binding decisions
 
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
