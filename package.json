@@ -129,6 +129,7 @@
     "docker:build-base": "NPM_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name npm --logLevel error)\" DOCKER_BUILDKIT=1 docker build --secret id=TOKEN,env=NPM_TOKEN -t ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') -t ghcr.io/decaf-ts/harness:base-${VERSION:-latest} -f ./Dockerfile .",
     "docker:publish": "npm run docker:publish-base",
     "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}",
+    "hooks:install": "git config core.hooksPath .githooks",
     "lib:sync": "bash bin/lib-sync.sh",
     "test:frontend": "node bin/vite-runner.mjs"
   },

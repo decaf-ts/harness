@@ -301,6 +301,12 @@ plus the plugin context types; the public shared subpath is
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
   `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring
 - `npm run lint`
+- `npm run hooks:install` — run once per clone; sets `core.hooksPath` to
+  `.githooks`, whose `pre-push` hook runs `bin/pre-push-clean.mjs` to remove
+  only the Playwright temp folders at the repo root (`.playwright-cli`,
+  `.playwright-mcp`, `playwright-report`, `test-results`, `blob-report`). It
+  never touches `workdocs/reports/**`, `dist`, `.angular`, `coverage` or
+  `node_modules`, and never blocks a push.
 - `npx tsc -p tsconfig.json --noEmit` typechecks the library/server program;
   the separately built Angular client is excluded there and is typechecked with
   `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.
