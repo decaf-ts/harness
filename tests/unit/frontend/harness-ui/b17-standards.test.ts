@@ -225,6 +225,9 @@ describe("batch B17 standards", () => {
     expect(diagram).toContain("dark:fill-gray-950");
     expect(diagram).toContain("stroke-warning-700");
     expect(diagram).toContain("dark:stroke-warning-400");
+    const diagramHtml = read("src/ui/gen-ui/components/genui-diagram/genui-diagram.component.html");
+    const edgeLabelTag = diagramHtml.match(/<text[^>]*data-slot="edge-label"[^>]*>/)?.[0] ?? "";
+    expect(edgeLabelTag).toContain('text-anchor="middle"');
     const diagramScss = read("src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss");
     expect(diagramScss).toContain("@include genui-palette.dark-palette;");
     expect(diagramScss).not.toMatch(/\.genui-/);

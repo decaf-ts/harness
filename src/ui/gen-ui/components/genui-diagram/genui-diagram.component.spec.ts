@@ -122,10 +122,12 @@ describe('GenuiDiagramComponent', () => {
     const edges = Array.from(root(fixture).querySelectorAll(`path[data-slot="edge"]`));
     expect(edges).toHaveLength(4);
     expect(edges.map((edge) => edge.getAttribute('data-kind'))).toEqual(['solid', 'accent', 'dashed', 'link']);
-    const labels = Array.from(root(fixture).querySelectorAll(`text[data-slot="edge-label"]`)).map((label) =>
-      label.textContent?.trim()
-    );
+    const labelNodes = Array.from(root(fixture).querySelectorAll(`text[data-slot="edge-label"]`));
+    const labels = labelNodes.map((label) => label.textContent?.trim());
     expect(labels).toEqual(['HTTPS', 'runs', 'notifies', 'writes']);
+    for (const label of labelNodes) {
+      expect(label.getAttribute('text-anchor')).toBe('middle');
+    }
 
     const nodes = Array.from(root(fixture).querySelectorAll(`g[data-slot="node"]`));
     expect(nodes.map((node) => node.getAttribute('data-type'))).toEqual([

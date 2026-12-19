@@ -27,7 +27,7 @@
           fill="none"
         ></path>
         @if (edge.label) {
-          <text [class]="theme.edgeLabel" data-slot="edge-label" [attr.x]="edge.labelX" [attr.y]="edge.labelY">
+          <text [class]="theme.edgeLabel" data-slot="edge-label" [attr.x]="edge.labelX" [attr.y]="edge.labelY" text-anchor="middle">
             {{ edge.label }}
           </text>
         }
