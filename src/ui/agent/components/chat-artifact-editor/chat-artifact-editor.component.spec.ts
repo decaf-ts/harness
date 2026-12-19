@@ -152,7 +152,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     expect(translated.debugElement.query(By.directive(DcfCodeEditorComponent)).componentInstance.ariaLabel()).toBe(
       labels['component.agent.artifact_editor.label']
     );
-    expect(element(translated).querySelector('.dcf-agent-artifact-editor__mode')?.textContent).toContain(
+    expect(element(translated).querySelector('[data-slot="mode"]')?.textContent).toContain(
       labels['component.agent.artifact_editor.editable']
     );
     const overridden = await mount({ kind: 'code', ariaLabel: 'Expense script', editable: false });
@@ -176,7 +176,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     expect(editor).not.toBeNull();
     expect(editor.componentInstance.mode()).toBe('code');
     expect(editor.componentInstance.code()).toBe('const total = 1;');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__language')?.textContent).toContain('ts');
+    expect(element(fixture).querySelector('[data-slot="language"]')?.textContent).toContain('ts');
     editor.triggerEventHandler('codeChange', 'const total = 2;');
     expect(changes).toEqual(['const total = 2;']);
   });
@@ -195,14 +195,14 @@ describe('DcfChatArtifactEditorComponent', () => {
   it('renders a static preview when not editable', async () => {
     const fixture = await mount({ kind: 'text', content: 'Locked content', editable: false });
     expect(fixture.debugElement.query(By.directive(DcfCodeEditorComponent))).toBeNull();
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__static')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="static"]')?.textContent).toContain(
       'Locked content'
     );
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__mode')?.textContent).toContain('Read only');
+    expect(element(fixture).querySelector('[data-slot="mode"]')?.textContent).toContain('Read only');
   });
   it('renders an image artifact from the src input', async () => {
     const fixture = await mount({ kind: 'image', src: 'data:image/png;base64,AAAA', imageAlt: 'Generated chart' });
-    const image = element(fixture).querySelector('.dcf-agent-artifact-editor__image') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="image"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('alt')).toBe('Generated chart');
     expect(image.getAttribute('src')).toContain('data:image/png');
@@ -210,7 +210,7 @@ describe('DcfChatArtifactEditorComponent', () => {
   });
   it('accepts an image data URL from the content input', async () => {
     const fixture = await mount({ kind: 'image', content: 'https://example.test/chart.png' });
-    const image = element(fixture).querySelector('.dcf-agent-artifact-editor__image') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="image"] img') as HTMLImageElement;
     expect(image.getAttribute('src')).toBe('https://example.test/chart.png');
   });
   it('renders an empty image state when no usable source exists', async () => {
@@ -218,7 +218,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     expect(element(fixture).querySelector('ngx-decaf-empty-state')?.textContent).toContain(
       labels['component.agent.artifact_editor.empty_image']
     );
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__image')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="image"] img')).toBeNull();
   });
   it.each([
     ['https', 'src', 'https://example.test/chart.png'],
@@ -229,7 +229,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     ['data:image/png', 'content', 'data:image/png;base64,AAAA'],
   ] as const)('renders an allowed %s image from the %s input', async (_label, input, url) => {
     const fixture = await mount({ kind: 'image', [input]: url });
-    const image = element(fixture).querySelector('.dcf-agent-artifact-editor__image') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="image"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('src')).toBe(url);
     expect(element(fixture).querySelector('ngx-decaf-empty-state')).toBeNull();
@@ -241,7 +241,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     ['content', 'data:text/html,<script>alert(1)</script>'],
   ] as const)('blocks an unsafe %s image source and renders the empty state', async (input, url) => {
     const fixture = await mount({ kind: 'image', [input]: url });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__image')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="image"] img')).toBeNull();
     expect(element(fixture).querySelector('ngx-decaf-empty-state')).not.toBeNull();
   });
   it('labels the section and shows the kind', async () => {
@@ -249,7 +249,7 @@ describe('DcfChatArtifactEditorComponent', () => {
     const section = element(fixture).querySelector('section') as HTMLElement;
     expect(section.getAttribute('aria-label')).toBe('Artifact body');
     expect(section.getAttribute('data-kind')).toBe('code');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__kind')?.textContent).toContain('code');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-editor__mode')?.textContent).toContain('Editable');
+    expect(element(fixture).querySelector('[data-slot="kind"]')?.textContent).toContain('code');
+    expect(element(fixture).querySelector('[data-slot="mode"]')?.textContent).toContain('Editable');
   });
 });

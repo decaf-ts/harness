@@ -41,7 +41,7 @@ There are no outputs. The component does not mutate attachments or fetch files.
 
 ## Rendering behavior
 
-- Image MIME types render an image only when `safeMediaUrl` accepts the URL.
+- Image MIME types render through `ngx-decaf-image` only when `safeMediaUrl` accepts the URL.
 - An image with a missing or rejected URL renders a named fallback chip.
 - Text MIME types include `text/*`, JSON, XML and JavaScript. The explicit
   `text` input wins over `attachment.textPreview`.
@@ -55,7 +55,9 @@ There are no outputs. The component does not mutate attachments or fetch files.
 The attachment is a named `group`; image alt text uses the attachment name, and
 decorative chat glyphs are hidden from assistive technology. No focusable control
 is rendered. `chatAttachmentPartTheme` contains the root, content, caption, chip,
-empty-state and per-kind utility slots. The `image`, `text` and `file` surfaces
+empty-state and per-kind utility slots; the caption (`text-gray-600 dark:text-gray-400`) and
+chip (`bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-200`) meet WCAG AA contrast in
+both palettes. Stable `data-slot` hooks (`fallback`, `content`) mark the test-asserted regions. The `image`, `text` and `file` surfaces
 use one state background each, with dark variants following the root palette
 class. The host keeps only its block layout in SCSS.
 

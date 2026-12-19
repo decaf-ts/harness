@@ -29,7 +29,7 @@
 
 ## Rendering
 
-Code artifacts use `DcfCodeEditorComponent` in code mode. Text and sheet artifacts use the same library component in formula mode. A non-editable artifact uses a focusable `pre` preview. Image sources pass through the shared safe-media URL allowlist; rejected or absent sources use `DcfEmptyStateComponent`.
+Code artifacts use `DcfCodeEditorComponent` in code mode. Text and sheet artifacts use the same library component in formula mode. A non-editable artifact uses a focusable `pre` preview. Image sources pass through the shared safe-media URL allowlist; accepted images render through `DcfImageComponent` (`ngx-decaf-image`) and rejected or absent sources use `DcfEmptyStateComponent`. Stable `data-slot` hooks (`kind`, `language`, `mode`, `static`, `image`) mark the test-asserted regions.
 
 The `chatArtifactEditorTheme` map owns the component’s Tailwind classes. The host stylesheet only establishes block layout. Dark palette synchronization follows the shared media service and can be disabled with `enableDarkMode`.
 

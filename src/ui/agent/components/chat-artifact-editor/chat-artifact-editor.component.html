@@ -4,14 +4,14 @@
   [attr.aria-label]="ariaLabel() || ('component.agent.artifact_editor.label' | translate)"
 >
   <header [class]="theme.header">
-    <span [class]="theme.kind">
+    <span [class]="theme.kind" data-slot="kind">
       <ngx-decaf-chat-icon [name]="kindIcon()" [size]="13" />
       {{ ('component.agent.artifact_editor.kind.' + kind()) | translate }}
     </span>
     @if (language()) {
-      <span [class]="theme.language">{{ language() }}</span>
+      <span [class]="theme.language" data-slot="language">{{ language() }}</span>
     }
-    <span [class]="theme.mode">
+    <span [class]="theme.mode" data-slot="mode">
       {{ (editable() ? 'component.agent.artifact_editor.editable' : 'component.agent.artifact_editor.read_only') | translate }}
     </span>
   </header>
@@ -19,8 +19,9 @@
   @if (kind() === 'image') {
     @if (imageSrc(); as url) {
       <figure [class]="theme.imageFrame">
-        <img
-          [class]="theme.image"
+        <ngx-decaf-image
+          data-slot="image"
+          [className]="theme.image"
           [src]="url"
           [alt]="imageAlt() || ('component.agent.artifact_editor.image_alt' | translate)"
         />
@@ -43,6 +44,6 @@
       (codeChange)="onContentChange($event)"
     />
   } @else {
-    <pre [class]="theme.static" tabindex="0" [attr.aria-label]="ariaLabel() || ('component.agent.artifact_editor.label' | translate)">{{ content() }}</pre>
+    <pre [class]="theme.static" data-slot="static" tabindex="0" [attr.aria-label]="ariaLabel() || ('component.agent.artifact_editor.label' | translate)">{{ content() }}</pre>
   }
 </section>

@@ -1,4 +1,4 @@
-import { CommonModule, DOCUMENT } from "@angular/common";
+import { DOCUMENT } from "@angular/common";
 import {
   Component,
   ElementRef,
@@ -14,6 +14,7 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
@@ -102,12 +103,13 @@ interface MapLibreGlobalLike {
  *
  * Selection is stored in the block field identified by the node `id`. The
  * component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiMapTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet resolves every
- * color through the `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` chain, ending in
- * the `--dcf-color-*` tokens, and compiles the `_genui-palette.scss` dark mixin.
+ * Tailwind class slots from {@link genuiMapTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. Every colour resolves through
+ * the library palette utilities in the theme map with their `dark:` pairs; the
+ * stylesheet keeps the host geometry and compiles the `_genui-palette.scss`
+ * dark mixin.
  * @class GenuiMapComponent
  * @example
  * ```html
@@ -119,12 +121,12 @@ interface MapLibreGlobalLike {
   selector: "ngx-decaf-genui-map",
   templateUrl: "./genui-map.component.html",
   styleUrl: "./genui-map.component.scss",
-  imports: [CommonModule],
+  imports: [DcfButtonComponent],
   standalone: true,
 })
 export class GenuiMapComponent implements IDecafComponent, OnDestroy {
-  /** Theme slots (published class hooks) of the map renderer. */
-  protected readonly theme: IGenuiMapTheme = genuiMapTheme;
+  /** Tailwind class slots of the map renderer. */
+  readonly theme: IGenuiMapTheme = genuiMapTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -414,6 +416,7 @@ export class GenuiMapComponent implements IDecafComponent, OnDestroy {
       element.className = this.theme.pin;
       element.title = location.label;
       element.setAttribute("aria-label", location.label);
+      element.setAttribute("data-genui-map-pin", location.id);
       element.addEventListener("click", () => this.select(location.id));
       const marker = new this.library.Marker({ element })
         .setLngLat(location.coordinates)
@@ -438,7 +441,7 @@ export class GenuiMapComponent implements IDecafComponent, OnDestroy {
   private applySelection(id: string): void {
     for (const [pinId, element] of this.pins) {
       const isSelected = pinId === id;
-      element.classList.toggle(this.theme.pinSelected, isSelected);
+      element.className = isSelected ? this.theme.pinSelected : this.theme.pin;
       element.setAttribute("aria-pressed", `${isSelected}`);
     }
     this.centerOn(id);

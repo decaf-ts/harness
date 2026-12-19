@@ -24,7 +24,7 @@ import { DcfChatAttachmentPreviewComponent } from '@decaf-ts/for-angular/agent';
 
 ## Rendering and lifecycle
 
-- Image files use an existing URL when supplied or a generated object URL. The shared URL allowlist blocks unsafe schemes; generated object URLs are revoked when attachments leave the input or the component is destroyed.
+- Image files use an existing URL when supplied or a generated object URL and render through `ngx-decaf-image`. The shared URL allowlist blocks unsafe schemes; generated object URLs are revoked when attachments leave the input or the component is destroyed.
 - Text MIME types include `text/*`, JSON, XML and JavaScript. If no preview is supplied, the component reads the file text and truncates it to `maxTextPreview` characters.
 - Other MIME types render as file cards. Sizes are formatted as bytes, kilobytes or megabytes.
 - An empty attachment list renders no preview section.
@@ -35,4 +35,4 @@ The English and Portuguese catalogs define `component.agent.attachment_preview.l
 
 ## Theme
 
-`chatAttachmentPreviewTheme` in `theme.ts` owns image, text and file item states, metadata chips, thumbnails and the remove button. The SCSS file contains only the host display rule.
+`chatAttachmentPreviewTheme` in `theme.ts` owns image, text and file item states, metadata chips, thumbnails and the remove button. Stable `data-slot` hooks (`item`, `thumb`, `fallback-icon`, `excerpt`, `chip`) mark the test-asserted regions. The SCSS file contains only the host display rule.

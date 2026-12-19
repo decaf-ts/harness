@@ -31,7 +31,7 @@ The loader runs once per document id. The retry action starts another load and e
 
 ## Rendering and accessibility
 
-Loading uses `DcfChatArtifactSkeletonComponent`; retry uses `DcfButtonComponent`; empty previews use `DcfEmptyStateComponent`; status glyphs use `DcfChatIconComponent`. A failed request is announced as an alert, pending work uses a status region, and loading sets `aria-busy`. Image URLs are checked by the shared safe-media allowlist before rendering. The retry button has a visible focus outline and a 44 by 44 pixel target.
+Loading uses `DcfChatArtifactSkeletonComponent`; retry uses `DcfButtonComponent`; empty previews use `DcfEmptyStateComponent`; status glyphs use `DcfChatIconComponent`; image documents render through `DcfImageComponent` (`ngx-decaf-image`). A failed request is announced as an alert (`aria-live="assertive"`), pending work uses a status region (`aria-live="polite"`), and loading sets `aria-busy`. Image URLs are checked by the shared safe-media allowlist before rendering. Stable `data-slot` hooks (`tool-name`, `status`, `error`, `error-message`, `title`, `version`, `image`, `content`, `placeholder`) mark the test-asserted regions. The retry button has a visible focus outline and a 44 by 44 pixel target.
 
 The status badge and artifact kind use exclusive theme states. Labels and status messages are localized under `component.agent.artifact_document` in English and Portuguese. Palette synchronization follows the shared media service and respects `enableDarkMode`.
 

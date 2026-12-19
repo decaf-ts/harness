@@ -2,7 +2,7 @@
   <header [ngClass]="theme.header">
     <ngx-decaf-icon name="receipt" [size]="16" ariaLabel="" />
     <h3 [ngClass]="theme.title">{{ resolvedTitle() | translate }}</h3>
-    <span [ngClass]="theme.count">{{ orders().length }}</span>
+    <span [ngClass]="theme.count" data-slot="count">{{ orders().length }}</span>
   </header>
 
   @if (hasOrders()) {
@@ -11,6 +11,7 @@
         <li [ngClass]="theme.item">
           <ngx-decaf-button
             type="button"
+            data-slot="row"
             [unstyled]="true"
             [className]="theme.row"
             [aria-label]="order.name"
@@ -18,7 +19,13 @@
           >
             <span [ngClass]="theme.thumb" aria-hidden="true">
               @if (imageUrl(order); as url) {
-                <img [ngClass]="theme.image" [src]="url" [alt]="order.name" loading="lazy" />
+                <ngx-decaf-image
+                  class="h-full w-full"
+                  [theme]="{ wrap: 'h-full w-full', imageFluid: '', imageBase: '' }"
+                  [className]="theme.image"
+                  [src]="url"
+                  [alt]="order.name"
+                />
               } @else {
                 <ngx-decaf-icon [name]="order.icon || 'box'" [size]="18" ariaLabel="" />
               }
@@ -30,7 +37,7 @@
               }
             </span>
             @if (order.status) {
-              <span [ngClass]="theme.status">{{ order.status }}</span>
+              <span [ngClass]="theme.status" data-slot="status">{{ order.status }}</span>
             }
             <span [ngClass]="theme.id">{{ order.id }}</span>
           </ngx-decaf-button>
@@ -38,7 +45,7 @@
       }
     </ul>
   } @else {
-    <div [ngClass]="theme.empty">
+    <div [ngClass]="theme.empty" data-slot="empty">
       <ngx-decaf-empty-state
         [title]="'component.agent.chat_tool_orders.empty' | translate"
         icon="inbox"

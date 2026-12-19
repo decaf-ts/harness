@@ -138,8 +138,10 @@ describe('DcfChatArtifactDocumentComponent', () => {
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', async () => {
     const fixture = await mount({ status: 'failed', error: 'Broken' });
-    const badge = element(fixture).querySelector('.dcf-agent-artifact-document__status') as HTMLElement;
-    expect(badge.classList.contains('dcf-agent-artifact-document__status--failed')).toBe(true);
+    const badge = element(fixture).querySelector('[data-slot="status"]') as HTMLElement;
+    expect(
+      chatArtifactDocumentTheme.statusState.failed.split(/\s+/).every((token) => badge.classList.contains(token))
+    ).toBe(true);
     expect(chatArtifactDocumentTheme.status).not.toMatch(/\btext-(?:gray-|primary-|green-|red-)/);
     expect(chatArtifactDocumentTheme.statusState.failed).toContain('text-red-700');
     expect(coreCss.match(/\.flex\{([^}]+)\}/)?.[1]).toContain('display:flex');
@@ -177,7 +179,7 @@ describe('DcfChatArtifactDocumentComponent', () => {
       labels['component.agent.artifact_document.retry']
     );
     const named = await mount({ toolName: 'exportSummary' });
-    expect(element(named).querySelector('.dcf-agent-artifact-document__tool-name')?.textContent).toContain(
+    expect(element(named).querySelector('[data-slot="tool-name"]')?.textContent).toContain(
       'exportSummary'
     );
   });
@@ -194,8 +196,8 @@ describe('DcfChatArtifactDocumentComponent', () => {
     const fixture = await mount({ toolName: 'getDocument', documentId: 'doc-1' });
     const section = element(fixture).querySelector('section') as HTMLElement;
     expect(section.getAttribute('data-status')).toBe('pending');
-    expect(section.querySelector('.dcf-agent-artifact-document__tool-name')?.textContent).toContain('getDocument');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__placeholder')?.textContent).toContain(
+    expect(section.querySelector('[data-slot="tool-name"]')?.textContent).toContain('getDocument');
+    expect(element(fixture).querySelector('[data-slot="placeholder"]')?.textContent).toContain(
       'Waiting for the tool result'
     );
   });
@@ -221,10 +223,10 @@ describe('DcfChatArtifactDocumentComponent', () => {
     expect(loader).toHaveBeenCalledWith('doc-1');
     expect(loaded).toEqual([DOCUMENT]);
     expect(element(fixture).querySelector('section')?.getAttribute('data-status')).toBe('succeeded');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__title')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent).toContain(
       'Expense report'
     );
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__version')?.textContent).toContain('v3');
+    expect(element(fixture).querySelector('[data-slot="version"]')?.textContent).toContain('v3');
   });
   it('does not refetch the same document id', async () => {
     const loader = vi.fn().mockResolvedValue(DOCUMENT);
@@ -254,14 +256,14 @@ describe('DcfChatArtifactDocumentComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(failed).toEqual(['Not found']);
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__error-message')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="error-message"]')?.textContent).toContain(
       'Not found'
     );
     (element(fixture).querySelector('ngx-decaf-button button') as HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(loader).toHaveBeenCalledTimes(2);
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__title')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent).toContain(
       'Expense report'
     );
   });
@@ -270,17 +272,17 @@ describe('DcfChatArtifactDocumentComponent', () => {
     const fixture = await mount({ document: DOCUMENT, loader, documentId: 'doc-1' });
     expect(loader).not.toHaveBeenCalled();
     expect(element(fixture).querySelector('section')?.getAttribute('data-status')).toBe('succeeded');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__content')?.textContent).toContain('Line one');
+    expect(element(fixture).querySelector('[data-slot="content"]')?.textContent).toContain('Line one');
   });
   it('truncates long previews', async () => {
     const fixture = await mount({ document: { ...DOCUMENT, content: 'x'.repeat(400) } });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__content')?.textContent).toContain('…');
+    expect(element(fixture).querySelector('[data-slot="content"]')?.textContent).toContain('…');
   });
   it('renders an image document preview', async () => {
     const fixture = await mount({
       document: { id: 'img-1', title: 'Chart', kind: 'image', url: 'data:image/png;base64,AAAA' },
     });
-    const image = element(fixture).querySelector('.dcf-agent-artifact-document__image') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="image"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('alt')).toBe('Chart');
     expect(image.getAttribute('src')).toContain('data:image/png');
@@ -291,7 +293,7 @@ describe('DcfChatArtifactDocumentComponent', () => {
     ['data:image/png', 'data:image/png;base64,AAAA'],
   ])('renders an image preview for an allowed %s URL', async (_label, url) => {
     const fixture = await mount({ document: { id: 'img-1', title: 'Chart', kind: 'image', url } });
-    const image = element(fixture).querySelector('.dcf-agent-artifact-document__image') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="image"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('src')).toBe(url);
     expect(element(fixture).querySelector('ngx-decaf-empty-state')).toBeNull();
@@ -301,20 +303,20 @@ describe('DcfChatArtifactDocumentComponent', () => {
     ['data:text/html', 'data:text/html,<script>alert(1)</script>'],
   ])('blocks a %s image URL and renders the empty state', async (_label, url) => {
     const fixture = await mount({ document: { id: 'img-1', title: 'Chart', kind: 'image', url } });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__image')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="image"] img')).toBeNull();
     expect(element(fixture).querySelector('ngx-decaf-empty-state')?.textContent).toContain('The document is empty.');
   });
   it('blocks an unsafe content image source and renders the empty state', async () => {
     const fixture = await mount({
       document: { id: 'img-2', title: 'Chart', kind: 'image', content: 'javascript:alert(1)' },
     });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__image')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="image"] img')).toBeNull();
     expect(element(fixture).querySelector('ngx-decaf-empty-state')?.textContent).toContain('The document is empty.');
   });
   it('renders an error alert with an explicit error input', async () => {
     const fixture = await mount({ status: 'failed', error: 'Rate limited' });
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__error')?.getAttribute('role')).toBe('alert');
-    expect(element(fixture).querySelector('.dcf-agent-artifact-document__error-message')?.textContent).toContain(
+    expect(element(fixture).querySelector('[data-slot="error"]')?.getAttribute('role')).toBe('alert');
+    expect(element(fixture).querySelector('[data-slot="error-message"]')?.textContent).toContain(
       'Rate limited'
     );
     expect(element(fixture).querySelector('ngx-decaf-button')).toBeNull();

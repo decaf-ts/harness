@@ -40,7 +40,7 @@ function element(fixture: ComponentFixture<DcfChatAttachmentPreviewComponent>): 
 }
 
 function items(fixture: ComponentFixture<DcfChatAttachmentPreviewComponent>): HTMLElement[] {
-  return Array.from(element(fixture).querySelectorAll('.chat-attachment-preview__item')) as HTMLElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-slot="item"]')) as HTMLElement[];
 }
 
 function removeButton(fixture: ComponentFixture<DcfChatAttachmentPreviewComponent>): HTMLButtonElement {
@@ -130,7 +130,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
 
   it('renders nothing when no attachments are staged', () => {
     const fixture = mount();
-    expect(element(fixture).querySelector('.chat-attachment-preview')).toBeNull();
+    expect(element(fixture).querySelector('section')).toBeNull();
   });
 
   it('renders an image thumbnail from an object URL derived from the file', () => {
@@ -146,7 +146,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
       ],
     });
     fixture.detectChanges();
-    const image = element(fixture).querySelector('.chat-attachment-preview__thumb') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="thumb"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('src')).toBe('blob:photo.png');
     expect(image.getAttribute('alt')).toBe('photo.png');
@@ -166,7 +166,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
         }),
       ],
     });
-    const image = element(fixture).querySelector('.chat-attachment-preview__thumb') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="thumb"] img') as HTMLImageElement;
     expect(image.getAttribute('src')).toBe('https://example.test/photo.png');
     expect(createObjectURL).not.toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
         attachment({ id: 'img-data', name: 'photo.png', mime: 'image/png', url: 'data:image/png;base64,AAAA' }),
       ],
     });
-    const image = element(fixture).querySelector('.chat-attachment-preview__thumb') as HTMLImageElement;
+    const image = element(fixture).querySelector('[data-slot="thumb"] img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('src')).toBe('data:image/png;base64,AAAA');
   });
@@ -192,7 +192,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     const item = items(fixture)[0];
     expect(item.getAttribute('data-kind')).toBe('image');
     expect(item.querySelector('img')).toBeNull();
-    expect(item.querySelector('.chat-attachment-preview__fallback-icon')).not.toBeNull();
+    expect(item.querySelector('[data-slot="fallback-icon"]')).not.toBeNull();
   });
 
   it('revokes the object URL when an attachment is removed', () => {
@@ -213,7 +213,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     const fixture = mount({ attachments: [attachment({ id: 'text-1', name: 'notes.txt', textPreview: text })] });
     const item = items(fixture)[0];
     expect(item.getAttribute('data-kind')).toBe('text');
-    expect(item.querySelector('.chat-attachment-preview__excerpt')?.textContent?.trim()).toBe(`${'a'.repeat(100)}…`);
+    expect(item.querySelector('[data-slot="excerpt"]')?.textContent?.trim()).toBe(`${'a'.repeat(100)}…`);
   });
 
   it('honours a custom maxTextPreview', () => {
@@ -221,7 +221,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
       maxTextPreview: 5,
       attachments: [attachment({ id: 'text-2', name: 'notes.txt', textPreview: 'abcdefgh' })],
     });
-    expect(element(fixture).querySelector('.chat-attachment-preview__excerpt')?.textContent?.trim()).toBe('abcde…');
+    expect(element(fixture).querySelector('[data-slot="excerpt"]')?.textContent?.trim()).toBe('abcde…');
   });
 
   it('decodes a text file when no preview text is provided', async () => {
@@ -230,7 +230,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     await flush();
     fixture.detectChanges();
     expect(file.text).toHaveBeenCalledTimes(1);
-    expect(element(fixture).querySelector('.chat-attachment-preview__excerpt')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="excerpt"]')?.textContent?.trim()).toBe(
       'decoded from file'
     );
   });
@@ -253,7 +253,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
         attachment({ id: 'size-2', name: 'empty.txt', size: 0 }),
       ],
     });
-    const chips = Array.from(element(fixture).querySelectorAll('.chat-attachment-preview__chip')).map((chip) =>
+    const chips = Array.from(element(fixture).querySelectorAll('[data-slot="chip"]')).map((chip) =>
       chip.textContent?.trim()
     );
     expect(chips).toContain('512 B');
@@ -276,7 +276,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     const item = items(fixture)[0];
     expect(item.getAttribute('data-kind')).toBe('image');
     expect(item.querySelector('img')).toBeNull();
-    expect(item.querySelector('.chat-attachment-preview__fallback-icon')).not.toBeNull();
+    expect(item.querySelector('[data-slot="fallback-icon"]')).not.toBeNull();
   });
 
   it('treats XML and JavaScript payloads as text', () => {
@@ -294,7 +294,7 @@ describe('DcfChatAttachmentPreviewComponent', () => {
       maxTextPreview: 0,
       attachments: [attachment({ id: 'text-4', name: 'notes.txt', textPreview: 'abcdef' })],
     });
-    expect(element(fixture).querySelector('.chat-attachment-preview__excerpt')?.textContent?.trim()).toBe('');
+    expect(element(fixture).querySelector('[data-slot="excerpt"]')?.textContent?.trim()).toBe('');
   });
 
   it('swallows text decode failures without breaking the card', async () => {
@@ -309,13 +309,13 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     fixture.detectChanges();
     const item = items(fixture)[0];
     expect(item.getAttribute('data-kind')).toBe('text');
-    expect(item.querySelector('.chat-attachment-preview__excerpt')?.textContent?.trim()).toBe('');
+    expect(item.querySelector('[data-slot="excerpt"]')?.textContent?.trim()).toBe('');
   });
 
   it('formats kilobyte sizes', () => {
     const fixture = mount({ attachments: [attachment({ id: 'kb-1', name: 'doc.txt', size: 1536 })] });
     expect(
-      Array.from(element(fixture).querySelectorAll('.chat-attachment-preview__chip')).map((chip) =>
+      Array.from(element(fixture).querySelectorAll('[data-slot="chip"]')).map((chip) =>
         chip.textContent?.trim()
       )
     ).toContain('1.5 KB');

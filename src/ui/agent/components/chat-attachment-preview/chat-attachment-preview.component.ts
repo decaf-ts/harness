@@ -20,6 +20,7 @@ import {
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfImageComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -39,7 +40,7 @@ const DEFAULT_TEXT_PREVIEW = 100;
 @Component({
   selector: 'ngx-decaf-chat-attachment-preview',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfImageComponent, DcfTranslatePipe, DcfChatIconComponent],
   templateUrl: './chat-attachment-preview.component.html',
   styleUrl: './chat-attachment-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,7 +70,7 @@ export class DcfChatAttachmentPreviewComponent implements IDecafComponent {
   /** Emits the id of the attachment the user removed. */
   readonly remove = output<string>();
 
-  protected readonly theme: IChatAttachmentPreviewTheme = chatAttachmentPreviewTheme;
+  readonly theme: IChatAttachmentPreviewTheme = chatAttachmentPreviewTheme;
   readonly elementClass = computed(() => `${chatAttachmentPreviewTheme.root} ${this.className()}`.trim());
   /** Object URLs keyed by attachment id; removed and destroyed entries are revoked. */
   readonly imageUrls = signal<Record<string, string>>({});

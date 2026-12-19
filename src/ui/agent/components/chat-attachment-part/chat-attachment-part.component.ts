@@ -13,6 +13,7 @@ import {
 import {
   AngularEngineKeys,
   DcfEmptyStateComponent,
+  DcfImageComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -35,7 +36,7 @@ import type { AttachmentPartKind } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-attachment-part',
   standalone: true,
-  imports: [CommonModule, DcfEmptyStateComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfEmptyStateComponent, DcfImageComponent, DcfTranslatePipe, DcfChatIconComponent],
   templateUrl: './chat-attachment-part.component.html',
   styleUrl: './chat-attachment-part.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,7 +64,7 @@ export class DcfChatAttachmentPartComponent implements IDecafComponent {
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  protected readonly theme: IChatAttachmentPartTheme = chatAttachmentPartTheme;
+  readonly theme: IChatAttachmentPartTheme = chatAttachmentPartTheme;
   readonly elementClass = computed(() => `${chatAttachmentPartTheme.root} ${this.className()}`);
   readonly isImage = computed(() => /^image\//i.test(this.attachment()?.mime ?? ''));
   readonly isText = computed(() => isTextMime(this.attachment()?.mime ?? ''));

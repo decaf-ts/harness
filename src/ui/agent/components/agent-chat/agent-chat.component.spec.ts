@@ -517,15 +517,15 @@ describe('DcfAgentChatComponent', () => {
     attachmentInput.processFiles([file]);
     await fixture.detectChanges();
 
-    const chips = element().querySelectorAll('.chat-attachment-preview__item');
+    const chips = element().querySelectorAll('ngx-decaf-chat-attachment-preview [data-slot="item"]');
     expect(chips).toHaveLength(1);
     expect(chips[0].textContent).toContain('notes.txt');
 
-    (chips[0].querySelector('.chat-attachment-preview__remove') as HTMLButtonElement).dispatchEvent(
+    (chips[0].querySelector('ngx-decaf-button[data-action="remove"] button') as HTMLButtonElement).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
     await fixture.detectChanges();
-    expect(element().querySelectorAll('.chat-attachment-preview__item')).toHaveLength(0);
+    expect(element().querySelectorAll('ngx-decaf-chat-attachment-preview [data-slot="item"]')).toHaveLength(0);
   });
 
   it('passes attachments and selected knowledge sources through the send request', async () => {

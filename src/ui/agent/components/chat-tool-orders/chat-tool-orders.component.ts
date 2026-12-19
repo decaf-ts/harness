@@ -17,6 +17,7 @@ import {
   DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
+  DcfImageComponent,
   Dynamic,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
@@ -34,7 +35,7 @@ import { chatToolOrdersTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-tool-orders',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfIconComponent, DcfImageComponent, TranslatePipe],
   templateUrl: './chat-tool-orders.component.html',
   styleUrl: './chat-tool-orders.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

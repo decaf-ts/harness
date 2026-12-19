@@ -8,9 +8,9 @@
     <span [class]="theme.tool">
       <ngx-decaf-chat-icon name="file" [size]="13" />
       {{ 'component.agent.artifact_document.tool_call' | translate }}
-      @if (toolName()) { <code [class]="theme.toolName">{{ toolName() }}</code> }
+      @if (toolName()) { <code [class]="theme.toolName" data-slot="tool-name">{{ toolName() }}</code> }
     </span>
-    <span [class]="theme.status + ' ' + theme.statusState[effectiveStatus()]">
+    <span [class]="theme.status + ' ' + theme.statusState[effectiveStatus()]" data-slot="status">
       {{ ('component.agent.artifact_document.status.' + effectiveStatus()) | translate }}
     </span>
   </header>
@@ -23,9 +23,9 @@
       />
     }
     @case ('failed') {
-      <div [class]="theme.error" role="alert">
+      <div [class]="theme.error" data-slot="error" role="alert" aria-live="assertive">
         <span [class]="theme.errorIcon" aria-hidden="true"><ngx-decaf-chat-icon name="x" [size]="16" /></span>
-        <p [class]="theme.errorMessage">{{ errorMessage() || ('component.agent.artifact_document.error' | translate) }}</p>
+        <p [class]="theme.errorMessage" data-slot="error-message">{{ errorMessage() || ('component.agent.artifact_document.error' | translate) }}</p>
         @if (documentId() && loader()) {
           <ngx-decaf-button type="button" [className]="theme.retry" (clickEvent)="reload()">
             {{ 'component.agent.artifact_document.retry' | translate }}
@@ -40,17 +40,17 @@
             <span [class]="theme.kind + ' ' + theme.kindState[document.kind]" [attr.data-kind]="document.kind">
               {{ kindLabelKey(document) | translate }}
             </span>
-            <h4 [class]="theme.title">{{ document.title }}</h4>
-            @if (document.version) { <span [class]="theme.version">v{{ document.version }}</span> }
+            <h4 [class]="theme.title" data-slot="title">{{ document.title }}</h4>
+            @if (document.version) { <span [class]="theme.version" data-slot="version">v{{ document.version }}</span> }
           </header>
           @if (document.kind === 'image' && (document.url || document.content)) {
             @if (imageUrl(); as url) {
-              <img [class]="theme.image" [src]="url" [alt]="document.title" />
+              <ngx-decaf-image data-slot="image" [className]="theme.image" [src]="url" [alt]="document.title" />
             } @else {
               <ngx-decaf-empty-state [title]="'component.agent.artifact_document.empty'" icon="file" [className]="theme.empty" />
             }
           } @else if (document.content) {
-            <pre [class]="theme.content">{{ previewOf(document) }}</pre>
+            <pre [class]="theme.content" data-slot="content">{{ previewOf(document) }}</pre>
           } @else {
             <ngx-decaf-empty-state [title]="'component.agent.artifact_document.empty'" icon="file" [className]="theme.empty" />
           }
@@ -60,7 +60,7 @@
       }
     }
     @default {
-      <div [class]="theme.placeholder" role="status">
+      <div [class]="theme.placeholder" data-slot="placeholder" role="status" aria-live="polite">
         <ngx-decaf-chat-icon name="loader" [size]="16" />
         <span>{{ 'component.agent.artifact_document.pending' | translate }}</span>
       </div>

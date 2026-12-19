@@ -167,8 +167,8 @@ describe('DcfChatArtifactComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const fixture = mount({ kind: 'code', streaming: true, content: 'draft' });
     const root = host(fixture).querySelector('aside') as HTMLElement;
-    expect(root.classList.contains('dcf-agent-artifact--streaming')).toBe(true);
-    expect(host(fixture).querySelector('.dcf-agent-artifact__content')?.classList.contains('opacity-60')).toBe(true);
+    expect(root.getAttribute('data-streaming')).toBe('true');
+    expect(host(fixture).querySelector('[data-slot="content"]')?.classList.contains('opacity-60')).toBe(true);
     expect(chatArtifactTheme.root).not.toMatch(/\bopacity-/);
     expect(chatArtifactTheme.content).toContain('focus-visible:outline-2');
     expect(coreCss.match(/\.opacity-60\{([^}]+)\}/)?.[1]).toContain('opacity:.6');
@@ -222,20 +222,20 @@ describe('DcfChatArtifactComponent', () => {
     const panel = host(fixture).querySelector('aside') as HTMLElement;
     expect(panel.getAttribute('aria-label')).toBe('Expense summary');
     expect(panel.getAttribute('aria-busy')).toBeNull();
-    expect(host(fixture).querySelector('.dcf-agent-artifact__title')?.textContent).toContain('Expense summary');
+    expect(host(fixture).querySelector('[data-slot="title"]')?.textContent).toContain('Expense summary');
     expect(host(fixture).querySelector('[data-kind]')?.getAttribute('data-kind')).toBe('sheet');
     expect(host(fixture).querySelector('[data-kind]')?.textContent).toContain('sheet');
     expect(host(fixture).querySelector('[data-visibility]')?.getAttribute('data-visibility')).toBe('shared');
   });
   it('falls back to the untitled label', () =>
-    expect(host(mount()).querySelector('.dcf-agent-artifact__title')?.textContent).toContain('Untitled artifact'));
+    expect(host(mount()).querySelector('[data-slot="title"]')?.textContent).toContain('Untitled artifact'));
   it('renders text content with the streaming state and footer', () => {
     const fixture = mount({ title: 'Draft', streaming: true, content: 'Hello artifact' });
     const panel = host(fixture).querySelector('aside') as HTMLElement;
-    expect(panel.classList.contains('dcf-agent-artifact--streaming')).toBe(true);
+    expect(panel.getAttribute('data-streaming')).toBe('true');
     expect(panel.getAttribute('aria-busy')).toBe('true');
-    expect(host(fixture).querySelector('.dcf-agent-artifact__content')?.textContent).toContain('Hello artifact');
-    expect(host(fixture).querySelector('.dcf-agent-artifact__footer')?.textContent).toContain('Streaming content');
+    expect(host(fixture).querySelector('[data-slot="content"]')?.textContent).toContain('Hello artifact');
+    expect(host(fixture).querySelector('[data-slot="footer"]')?.textContent).toContain('Streaming content');
   });
   it('renders image artifacts as an image preview', () => {
     const image = host(

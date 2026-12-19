@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
   DcfEmptyStateComponent,
+  DcfImageComponent,
   Dynamic,
   generateRandomValue,
   NgxMediaService,
@@ -39,7 +40,7 @@ const KIND_ICONS: Record<AgentChatArtifactKind, string> = {
 @Component({
   selector: 'ngx-decaf-chat-artifact-editor',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, DcfCodeEditorComponent, DcfEmptyStateComponent, TranslatePipe],
+  imports: [CommonModule, DcfChatIconComponent, DcfCodeEditorComponent, DcfEmptyStateComponent, DcfImageComponent, TranslatePipe],
   templateUrl: './chat-artifact-editor.component.html',
   styleUrl: './chat-artifact-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,7 +63,7 @@ export class DcfChatArtifactEditorComponent implements IDecafComponent {
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  protected readonly theme: IChatArtifactEditorTheme = chatArtifactEditorTheme;
+  readonly theme: IChatArtifactEditorTheme = chatArtifactEditorTheme;
   readonly elementClass = computed(() => `${chatArtifactEditorTheme.root} ${this.className()}`.trim());
   readonly editorMode = computed<'code' | 'formula'>(() => (this.kind() === 'code' ? 'code' : 'formula'));
   readonly kindIcon = computed(() => KIND_ICONS[this.kind()]);
@@ -78,6 +79,7 @@ export class DcfChatArtifactEditorComponent implements IDecafComponent {
     });
   }
 
+  /** Emits the edited content from the shared code editor. */
   onContentChange(value: string): void {
     this.contentChange.emit(value);
   }

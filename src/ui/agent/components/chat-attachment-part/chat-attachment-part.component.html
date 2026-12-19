@@ -7,14 +7,14 @@
   >
     @if (isImage()) {
       @if (imageUrl(); as url) {
-        <img
-          [ngClass]="theme.image"
+        <ngx-decaf-image
+          [theme]="{ imageFluid: '', imageBase: '' }"
+          [className]="theme.image"
           [src]="url"
           [alt]="attachment.name"
-          loading="lazy"
         />
       } @else {
-        <div [ngClass]="theme.fallback">
+        <div [ngClass]="theme.fallback" data-slot="fallback">
           <ngx-decaf-chat-icon name="image" [size]="18" aria-hidden="true" />
           <span [ngClass]="theme.name">{{ attachment.name }}</span>
         </div>
@@ -26,7 +26,7 @@
           <span [ngClass]="theme.name">{{ attachment.name }}</span>
         </figcaption>
         @if (hasText()) {
-          <pre [ngClass]="theme.content">{{ textContent() }}</pre>
+          <pre [ngClass]="theme.content" data-slot="content">{{ textContent() }}</pre>
         } @else {
           <ngx-decaf-empty-state
             [ngClass]="theme.emptyState"
@@ -36,7 +36,7 @@
         }
       </div>
     } @else {
-      <div [ngClass]="theme.fallback">
+      <div [ngClass]="theme.fallback" data-slot="fallback">
         <ngx-decaf-chat-icon name="file" [size]="18" aria-hidden="true" />
         <span [ngClass]="theme.name">{{ attachment.name }}</span>
         <span [ngClass]="theme.chip">{{ attachment.mime }}</span>

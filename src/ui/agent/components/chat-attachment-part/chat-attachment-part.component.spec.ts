@@ -121,7 +121,7 @@ describe('DcfChatAttachmentPartComponent', () => {
     const host = render({ attachment: attachment({ name: 'photo.png', mime: 'image/png' }) })
       .nativeElement as HTMLElement;
     expect(host.querySelector('img')).toBeNull();
-    expect(host.querySelector('.dcf-chat-attachment-part__fallback')?.textContent).toContain('photo.png');
+    expect(host.querySelector('[data-slot="fallback"]')?.textContent).toContain('photo.png');
   });
 
   it.each([
@@ -133,7 +133,7 @@ describe('DcfChatAttachmentPartComponent', () => {
     const image = host.querySelector('img') as HTMLImageElement;
     expect(image).not.toBeNull();
     expect(image.getAttribute('src')).toBe(url);
-    expect(host.querySelector('.dcf-chat-attachment-part__fallback')).toBeNull();
+    expect(host.querySelector('[data-slot="fallback"]')).toBeNull();
   });
 
   it.each([
@@ -142,33 +142,33 @@ describe('DcfChatAttachmentPartComponent', () => {
   ])('blocks a %s image URL and renders the fallback chip', (_label, url) => {
     const host = render({ attachment: attachment({ ...IMAGE, url }) }).nativeElement as HTMLElement;
     expect(host.querySelector('img')).toBeNull();
-    expect(host.querySelector('.dcf-chat-attachment-part__fallback')?.textContent).toContain('photo.png');
+    expect(host.querySelector('[data-slot="fallback"]')?.textContent).toContain('photo.png');
     expect(host.querySelector('figure')?.getAttribute('data-kind')).toBe('image');
   });
 
   it('renders the decoded text box from attachment.textPreview', () => {
     const host = render({ attachment: TEXT }).nativeElement as HTMLElement;
     expect(host.querySelector('figure')?.getAttribute('data-kind')).toBe('text');
-    expect(host.querySelector('.dcf-chat-attachment-part__content')?.textContent).toBe('first line\nsecond line');
+    expect(host.querySelector('[data-slot="content"]')?.textContent).toBe('first line\nsecond line');
   });
 
   it('prefers an explicit text input over the attachment preview', () => {
     const host = render({ attachment: attachment({ textPreview: 'stale' }), text: 'decoded content' })
       .nativeElement as HTMLElement;
-    expect(host.querySelector('.dcf-chat-attachment-part__content')?.textContent).toBe('decoded content');
+    expect(host.querySelector('[data-slot="content"]')?.textContent).toBe('decoded content');
   });
 
   it('truncates long text when maxTextLength is set', () => {
     const host = render({ attachment: attachment({ textPreview: 'abcdefgh' }), maxTextLength: 4 })
       .nativeElement as HTMLElement;
-    expect(host.querySelector('.dcf-chat-attachment-part__content')?.textContent).toBe('abcd…');
+    expect(host.querySelector('[data-slot="content"]')?.textContent).toBe('abcd…');
   });
 
   it('shows an empty-preview message when no text is available', async () => {
     const fixture = render({ attachment: attachment({ name: 'empty.txt', textPreview: '' }) });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.dcf-chat-attachment-part__content')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-slot="content"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('ngx-decaf-empty-state')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('ngx-decaf-card-title')?.textContent).toContain(
       'No text preview available.'

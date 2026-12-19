@@ -27,12 +27,14 @@ it to a standalone component's `imports`.
 
 ## Rendering contract
 
-- Safe image URLs use `safeMediaUrl`; rejected URLs render the supplied order
-  icon or the `box` icon fallback.
+- Safe image URLs use `safeMediaUrl` and render through `ngx-decaf-image`; rejected
+  URLs render the supplied order icon or the `box` icon fallback.
 - Images use the order name as alternative text. Decorative icons are hidden
   from assistive technology.
 - Order rows use `ngx-decaf-button` in unstyled mode so the local theme remains
   in control while native button keyboard and focus behavior stay available.
+- Stable `data-slot` hooks (`row`, `count`, `status`, `empty`) mark the
+  test-asserted regions.
 - An empty result uses `ngx-decaf-empty-state`.
 - The title and empty message use `component.agent.chat_tool_orders.*` catalog
   keys. A caller-supplied title takes precedence.

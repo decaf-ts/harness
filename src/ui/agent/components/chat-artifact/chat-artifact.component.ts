@@ -16,6 +16,7 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfEmptyStateComponent,
+  DcfImageComponent,
   Dynamic,
   generateRandomValue,
   NgxMediaService,
@@ -32,7 +33,7 @@ import type { IChatArtifactTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-artifact',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfChatIconComponent, TranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfEmptyStateComponent, DcfImageComponent, DcfChatIconComponent, TranslatePipe],
   templateUrl: './chat-artifact.component.html',
   styleUrl: './chat-artifact.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,7 +55,7 @@ export class DcfChatArtifactComponent implements IDecafComponent {
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  protected readonly theme: IChatArtifactTheme = chatArtifactTheme;
+  readonly theme: IChatArtifactTheme = chatArtifactTheme;
   readonly elementClass = computed(() => `${chatArtifactTheme.root} ${this.className()}`.trim());
   readonly resolvedKind = computed<AgentChatArtifactKind>(() =>
     this.kind() in chatArtifactTheme.kindIcons ? this.kind() : 'text'

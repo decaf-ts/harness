@@ -24,7 +24,7 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatTo
 
 function rows(fixture: ComponentFixture<DcfChatToolOrdersComponent>): HTMLButtonElement[] {
   return Array.from(
-    root(fixture).querySelectorAll('ngx-decaf-button button.dcf-chat-tool-orders__row')
+    root(fixture).querySelectorAll('ngx-decaf-button[data-slot="row"] button')
   ) as HTMLButtonElement[];
 }
 
@@ -87,7 +87,7 @@ describe('DcfChatToolOrdersComponent', () => {
   it('renders the count badge', () => {
     expect(
       mount({ orders: ORDERS })
-        .nativeElement.firstElementChild?.querySelector('.dcf-chat-tool-orders__count')
+        .nativeElement.firstElementChild?.querySelector('[data-slot="count"]')
         ?.textContent?.trim()
     ).toBe('2');
   });
@@ -100,7 +100,7 @@ describe('DcfChatToolOrdersComponent', () => {
     expect(items[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-10-02');
     expect(items[0].textContent).toContain('delayed');
     expect(items[0].textContent).toContain('ORD-1');
-    expect(items[1].querySelector('.dcf-chat-tool-orders__status')).toBeNull();
+    expect(items[1].querySelector('[data-slot="status"]')).toBeNull();
   });
 
   it('renders a thumbnail image with alt text when an image is provided', () => {
@@ -151,7 +151,7 @@ describe('DcfChatToolOrdersComponent', () => {
 
   it('renders the empty state when there are no orders', () => {
     const fixture = mount({ orders: [] });
-    expect(root(fixture).querySelector('.dcf-chat-tool-orders__empty')?.textContent?.trim()).toBe('No orders found.');
+    expect(root(fixture).querySelector('[data-slot="empty"]')?.textContent?.trim()).toBe('No orders found.');
     expect(rows(fixture)).toHaveLength(0);
   });
 
@@ -163,7 +163,7 @@ describe('DcfChatToolOrdersComponent', () => {
     );
     expect(
       mount({ orders: [] })
-        .nativeElement.firstElementChild?.querySelector('.dcf-chat-tool-orders__empty')
+        .nativeElement.firstElementChild?.querySelector('[data-slot="empty"]')
         ?.textContent?.trim()
     ).toBe('Nenhuma encomenda encontrada.');
   });
