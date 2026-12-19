@@ -40,7 +40,7 @@ export const harnessWorkspaceApprovalSelectorTheme = {
   triggerLabel: 'min-w-0 max-w-[24ch] truncate whitespace-nowrap',
   triggerChevron: `size-3.5 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/chevron-down.svg)]`,
   panel:
-    'absolute bottom-full left-0 z-40 mb-1 flex w-80 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] shadow-[var(--dcf-harness-shadow-popover)]',
+    'absolute bottom-full left-0 z-40 mb-1 flex w-80 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]',
   item: 'flex w-full cursor-pointer items-start gap-3 rounded-md bg-transparent px-2 py-2 text-left outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)]',
   itemActive:
     'flex w-full cursor-pointer items-start gap-3 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-2 text-left outline-none focus-visible:bg-[var(--dcf-harness-interactive-hover)]',

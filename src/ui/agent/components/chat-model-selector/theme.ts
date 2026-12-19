@@ -97,7 +97,7 @@ export const chatModelSelectorTheme = {
   panelTriggerName: 'min-w-0 max-w-[28ch] truncate whitespace-nowrap text-[var(--dcf-harness-fg)]',
   panelTriggerEffort: 'shrink-0 whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   panelPopover:
-    'absolute bottom-full left-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-popover)]',
+    'absolute bottom-full left-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   panelTray: 'flex items-center gap-1 px-0.5 py-0.5',
   panelTrayScroll: 'flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto',
   trayMark:
@@ -134,7 +134,7 @@ export const chatModelSelectorTheme = {
   panelToggleOn: 'justify-end bg-[var(--dcf-harness-color-primary)]',
   panelToggleOff: 'justify-start bg-[var(--dcf-harness-interactive-active)]',
   panelToggleKnob:
-    'inline-block size-4 shrink-0 rounded-full bg-[var(--dcf-harness-color-bg-elevated)] shadow-[var(--dcf-harness-shadow-theme-xs)]',
+    'inline-block size-4 shrink-0 rounded-full bg-[var(--dcf-harness-color-bg-elevated)] [box-shadow:var(--dcf-harness-shadow-theme-xs)]',
   panelAutoCompactRow: 'flex h-9 shrink-0 items-center gap-2 px-2 text-[13px]',
   panelAutoCompactLabel: 'text-[var(--dcf-harness-fg-muted)]',
   panelSegments: 'ml-auto flex rounded-md bg-[var(--dcf-harness-interactive-active)] p-0.5',
