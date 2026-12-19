@@ -1,0 +1,538 @@
+<section [class]="theme.root" [attr.aria-labelledby]="headingId">
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <h1 [class]="theme.title" [id]="headingId">
+        {{ 'harness.ai.providers.title' | translate }}
+      </h1>
+      <p [class]="theme.subtitle">
+        {{ 'harness.ai.providers.subtitle' | translate }}
+      </p>
+    </div>
+    <div [class]="theme.actions">
+      @if (budget(); as b) {
+        <span [class]="theme.scope" data-testid="providers-scope">
+          {{
+            (b.scope === 'project' ? 'harness.ai.providers.scope.project' : 'harness.ai.providers.scope.company')
+              | translate
+          }}
+        </span>
+        <span
+          [class]="theme.budget + ' ' + theme.budgetTone[b.state]"
+          [attr.data-state]="b.state"
+          data-testid="providers-budget"
+        >
+          <span class="sr-only">
+            {{ 'harness.ai.providers.budgetLabel' | translate }}
+          </span>
+          {{ money(b.spent, b.currency) }} /
+          {{ money(b.limit, b.currency) }}
+          {{ 'harness.ai.providers.mtd' | translate }}
+        </span>
+      }
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button + ' ' + theme.importButton"
+        data-testid="providers-import"
+        (clickEvent)="importConfig.emit()"
+      >
+        {{ 'harness.ai.providers.importConfig' | translate }}
+      </ngx-decaf-button>
+      <span [class]="theme.count">
+        <span class="sr-only">
+          {{ 'harness.ai.providers.count' | translate }}
+        </span>
+        {{ providers().length }}
+      </span>
+    </div>
+  </header>
+
+  @if (providers().length === 0) {
+    <p [class]="theme.empty" role="status" aria-live="polite" data-testid="providers-empty">
+      {{ 'harness.ai.providers.empty' | translate }}
+    </p>
+  } @else {
+    <div [class]="theme.body">
+      <div [class]="theme.main">
+        <ul [class]="theme.cards" role="list" data-testid="providers-list">
+          @for (provider of providers(); track provider.id; let index = $index) {
+            <li [class]="theme.card" data-slot="card" [attr.data-testid]="'provider-' + provider.id">
+              <article [class]="theme.cardArticle" [attr.aria-labelledby]="providerHeadingId(index)">
+                <header [class]="theme.cardHeader">
+                  <h2 [class]="theme.cardTitle" data-slot="card-title" [id]="providerHeadingId(index)">
+                    {{ provider.label || provider.id }}
+                  </h2>
+                  <div [class]="theme.cardBadges">
+                    <span
+                      [class]="theme.badge + ' ' + theme.badgeTone[providerHealth(provider)]"
+                      [attr.data-state]="providerHealth(provider)"
+                      data-testid="provider-health"
+                    >
+                      {{ 'harness.ai.providers.health.' + providerHealth(provider) | translate }}
+                    </span>
+                    <code [class]="theme.cardId" data-slot="card-id">{{ provider.id }}</code>
+                  </div>
+                </header>
+                <p [class]="theme.fingerprint" data-testid="provider-key">
+                  <span>{{ 'harness.ai.providers.keyFingerprint' | translate }}</span>
+                  <code [class]="theme.fingerprintCode">{{ providerKeyFingerprint(provider) }}</code>
+                </p>
+
+                @if (providerBudget(provider); as spend) {
+                  <div [class]="theme.meters" [attr.data-state]="spend.state" data-testid="provider-meters">
+                    <div [class]="theme.meter">
+                      <span [class]="theme.meterLabel">
+                        {{ 'harness.ai.providers.spend' | translate }}
+                      </span>
+                      <ngx-decaf-progress
+                        [value]="spend.pct"
+                        [max]="100"
+                        [ariaLabel]="'harness.ai.providers.spend' | translate"
+                        [palette]="spendPalette(spend.state)"
+                        [className]="theme.progress"
+                      ></ngx-decaf-progress>
+                      <span [class]="theme.meterValue" data-slot="meter-value">
+                        {{ money(spend.spent, spend.currency)
+                        }}{{ spend.cap !== null ? ' / ' + money(spend.cap, spend.currency) : '' }}
+                      </span>
+                    </div>
+                  </div>
+                }
+
+                <dl [class]="theme.meta">
+                  <div [class]="theme.metaRow" data-slot="meta-row">
+                    <dt [class]="theme.metaTerm">{{ 'harness.ai.providers.models' | translate }}</dt>
+                    <dd [class]="theme.metaValue">
+                      @if (provider.models.length) {
+                        <ul [class]="theme.chips" data-slot="chips" role="list">
+                          @for (model of provider.models; track model) {
+                            <li [class]="theme.chip" data-slot="chip">{{ model }}</li>
+                          }
+                        </ul>
+                      } @else {
+                        <span [class]="theme.muted">
+                          {{ 'harness.ai.providers.noModels' | translate }}
+                        </span>
+                      }
+                    </dd>
+                  </div>
+                  @if (provider.defaultModel) {
+                    <div [class]="theme.metaRow" data-slot="meta-row">
+                      <dt [class]="theme.metaTerm">
+                        {{ 'harness.ai.providers.defaultModel' | translate }}
+                      </dt>
+                      <dd [class]="theme.metaValue">
+                        <code [class]="theme.code" data-slot="code">{{ provider.defaultModel }}</code>
+                      </dd>
+                    </div>
+                  }
+                  @if (provider.order !== undefined) {
+                    <div [class]="theme.metaRow" data-slot="meta-row">
+                      <dt [class]="theme.metaTerm">{{ 'harness.ai.providers.order' | translate }}</dt>
+                      <dd [class]="theme.metaValue">{{ provider.order }}</dd>
+                    </div>
+                  }
+                  @if (provider.pluginId) {
+                    <div [class]="theme.metaRow" data-slot="meta-row">
+                      <dt [class]="theme.metaTerm">{{ 'harness.ai.providers.plugin' | translate }}</dt>
+                      <dd [class]="theme.metaValue">
+                        <code [class]="theme.code" data-slot="code">{{ provider.pluginId }}</code>
+                      </dd>
+                    </div>
+                  }
+                </dl>
+
+                @if (provider.settings?.fields?.length) {
+                  <details [class]="theme.settings">
+                    <summary [class]="theme.settingsSummary">
+                      {{ 'harness.ai.providers.settings' | translate }}
+                    </summary>
+                    <form [class]="theme.settingsForm" data-slot="settings-form" (submit)="saveSettings(provider, $event)">
+                      <div
+                        [class]="theme.fieldset"
+                        role="group"
+                        [attr.aria-labelledby]="settingsGroupId(index)"
+                      >
+                        <span class="sr-only" [id]="settingsGroupId(index)">
+                          {{
+                            'harness.ai.providers.settingsFor'
+                              | translate: { provider: provider.label || provider.id }
+                          }}
+                        </span>
+                        @for (field of provider.settings?.fields ?? []; track field.key) {
+                          <div [class]="theme.field">
+                            <ngx-decaf-label
+                              [for]="fieldId(index, field.key)"
+                              [label]="field.label"
+                              [required]="!!field.required"
+                              [className]="theme.fieldLabel"
+                              data-slot="field-label"
+                            >
+                              @if (field.required) {
+                                <span class="sr-only">{{ 'harness.ai.providers.required' | translate }}</span>
+                              }
+                            </ngx-decaf-label>
+
+                            @switch (field.type) {
+                              @case ('select') {
+                                <ngx-decaf-select
+                                  [attr.data-testid]="'provider-field-' + field.key"
+                                  [for]="fieldId(index, field.key)"
+                                  [name]="field.key"
+                                  [className]="theme.input"
+                                  [options]="settingOptions(field)"
+                                  [value]="settingValue(provider, field)"
+                                  [translatable]="false"
+                                  [placeholder]="field.label"
+                                  [ariaDescribedBy]="
+                                    field.description ? descriptionId(index, field.key) : ''
+                                  "
+                                  (changeEvent)="setSettingValue(provider.id, field.key, valueOf($event))"
+                                ></ngx-decaf-select>
+                              }
+                              @case ('boolean') {
+                                <ngx-decaf-checkbox
+                                  [for]="fieldId(index, field.key)"
+                                  [name]="field.key"
+                                  [className]="theme.checkbox"
+                                  [checked]="field.default === true"
+                                  [ariaDescribedBy]="
+                                    field.description ? descriptionId(index, field.key) : ''
+                                  "
+                                ></ngx-decaf-checkbox>
+                              }
+                              @case ('secret') {
+                                <ngx-decaf-password-field
+                                  autocomplete="new-password"
+                                  [showToggle]="false"
+                                  [for]="fieldId(index, field.key)"
+                                  [name]="field.key"
+                                  [className]="theme.input"
+                                  [value]="''"
+                                  [placeholder]="'harness.ai.providers.secretPlaceholder'"
+                                  [ariaDescribedBy]="secretHintId(index, field.key)"
+                                ></ngx-decaf-password-field>
+                                <p [class]="theme.fieldHint" [id]="secretHintId(index, field.key)">
+                                  {{ 'harness.ai.providers.secretHint' | translate }}
+                                </p>
+                              }
+                              @default {
+                                <ngx-decaf-input
+                                  [type]="field.type === 'number' ? 'number' : 'text'"
+                                  [for]="fieldId(index, field.key)"
+                                  [name]="field.key"
+                                  [className]="theme.input"
+                                  [placeholder]="field.placeholder || ''"
+                                  [value]="defaultText(field)"
+                                  [ariaDescribedBy]="
+                                    field.description ? descriptionId(index, field.key) : ''
+                                  "
+                                ></ngx-decaf-input>
+                              }
+                            }
+
+                            @if (field.description && field.type !== 'secret') {
+                              <p [class]="theme.fieldHint" [id]="descriptionId(index, field.key)">
+                                {{ field.description }}
+                              </p>
+                            }
+                            @if (field.envVar) {
+                              <p [class]="theme.fieldHint" [id]="envVarId(index, field.key)">
+                                {{ 'harness.ai.providers.envVar' | translate }}:
+                                <code [class]="theme.code" data-slot="code">{{ field.envVar }}</code>
+                              </p>
+                            }
+                          </div>
+                        }
+                      </div>
+                      <ngx-decaf-button
+                        type="submit"
+                        [unstyled]="true"
+                        [className]="theme.button"
+                      >
+                        {{ 'harness.ai.providers.save' | translate }}
+                      </ngx-decaf-button>
+                    </form>
+                  </details>
+                }
+              </article>
+            </li>
+          }
+        </ul>
+
+        <section
+          [class]="theme.catalog"
+          data-testid="providers-catalog"
+          [attr.aria-labelledby]="catalogHeadingId"
+        >
+          <header [class]="theme.sectionHeader">
+            <h2 [class]="theme.sectionTitle" [id]="catalogHeadingId">
+              {{ 'harness.ai.providers.catalogTitle' | translate }}
+            </h2>
+            <span [class]="theme.muted">
+              {{ 'harness.ai.providers.catalogHint' | translate }}
+            </span>
+            <div [class]="theme.filters">
+              <div [class]="theme.filter">
+                <ngx-decaf-select
+                  [for]="catalogProviderFilterId"
+                  [name]="'catalog-provider-filter'"
+                  [className]="theme.input"
+                  data-testid="catalog-provider-filter"
+                  [options]="catalogProviderOptions()"
+                  [value]="catalogProviderFilter()"
+                  [translatable]="true"
+                  [placeholder]="'harness.ai.providers.catalogFilterProvider' | translate"
+                  (changeEvent)="onCatalogProviderFilter(valueOf($event))"
+                ></ngx-decaf-select>
+              </div>
+              <div [class]="theme.filter">
+                <ngx-decaf-select
+                  [for]="catalogTagFilterId"
+                  [name]="'catalog-tag-filter'"
+                  [className]="theme.input"
+                  data-testid="catalog-tag-filter"
+                  [options]="catalogTagSelectOptions()"
+                  [value]="catalogTagFilter()"
+                  [translatable]="true"
+                  [placeholder]="'harness.ai.providers.catalogFilterTag' | translate"
+                  (changeEvent)="onCatalogTagFilter(valueOf($event))"
+                ></ngx-decaf-select>
+              </div>
+            </div>
+          </header>
+          <div
+            [class]="theme.tableWrap"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'harness.ai.providers.catalogHint' | translate"
+          >
+            <table [class]="theme.table">
+              <caption class="sr-only">{{ 'harness.ai.providers.catalogTitle' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.model' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.provider' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.context' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.inputPrice' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.outputPrice' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.latency' | translate }}
+                  </th>
+                  <th scope="col" [class]="theme.tableHeadCell">
+                    {{ 'harness.ai.providers.tags' | translate }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (!filteredCatalogRows().length) {
+                  <tr>
+                    <td colspan="7" [class]="theme.tableCell + ' ' + theme.muted">
+                      {{ 'harness.ai.providers.catalogFilterEmpty' | translate }}
+                    </td>
+                  </tr>
+                }
+                @for (row of filteredCatalogRows(); track row.key) {
+                  <tr [attr.data-testid]="'provider-model-' + row.key">
+                    <th scope="row" [class]="theme.tableCell">
+                      <code [class]="theme.code" data-slot="code">{{ row.model }}</code>
+                    </th>
+                    <td [class]="theme.tableCell">
+                      <span [class]="theme.providerName">{{ row.providerLabel }}</span>
+                    </td>
+                    <td [class]="theme.tableCell">{{ row.meta.context }}</td>
+                    <td [class]="theme.tableCell">{{ row.meta.input }}</td>
+                    <td [class]="theme.tableCell">{{ row.meta.output }}</td>
+                    <td [class]="theme.tableCell">{{ row.meta.latency }}</td>
+                    <td [class]="theme.tableCell">
+                      @if (row.meta.tags.length) {
+                        <ul [class]="theme.chips" data-slot="chips" role="list">
+                          @for (tag of row.meta.tags; track tag) {
+                            <li [class]="theme.chip" data-slot="chip">{{ tag }}</li>
+                          }
+                        </ul>
+                      } @else {
+                        <span [class]="theme.muted">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <aside
+        [class]="theme.routing"
+        data-testid="providers-routing"
+        [attr.aria-labelledby]="routingHeadingId"
+      >
+        <header [class]="theme.sectionHeader">
+          <h2 [class]="theme.sectionTitle" [id]="routingHeadingId">
+            {{ 'harness.ai.providers.routingTitle' | translate }}
+          </h2>
+          <p [class]="theme.muted">
+            {{ 'harness.ai.providers.routingHint' | translate }}
+          </p>
+        </header>
+
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="routingPrimaryId"
+            [label]="'harness.ai.providers.primaryModel'"
+            [className]="theme.fieldLabel"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="routingPrimaryId"
+            [name]="'routing-primary'"
+            [className]="theme.input"
+            data-testid="routing-primary"
+            [options]="modelSelectOptions()"
+            [value]="effectivePrimary()"
+            [translatable]="false"
+            [placeholder]="'harness.ai.providers.primaryModel' | translate"
+            (changeEvent)="onSelectChange(primaryOverride, valueOf($event))"
+          ></ngx-decaf-select>
+        </div>
+
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="routingCheapId"
+            [label]="'harness.ai.providers.cheapModel'"
+            [className]="theme.fieldLabel"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="routingCheapId"
+            [name]="'routing-cheap'"
+            [className]="theme.input"
+            data-testid="routing-cheap"
+            [options]="modelSelectOptions()"
+            [value]="effectiveCheap()"
+            [translatable]="false"
+            [placeholder]="'harness.ai.providers.cheapModel' | translate"
+            (changeEvent)="onSelectChange(cheapOverride, valueOf($event))"
+          ></ngx-decaf-select>
+          <p [class]="theme.fieldHint">
+            {{ 'harness.ai.providers.cheapHint' | translate }}
+          </p>
+        </div>
+
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="routingFallbackId"
+            [label]="'harness.ai.providers.fallbackChain'"
+            [className]="theme.fieldLabel"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="routingFallbackId"
+            [name]="'routing-fallback'"
+            [className]="theme.input"
+            data-testid="routing-fallback"
+            [value]="effectiveFallback()"
+            (inputEvent)="onFallbackInput($event)"
+          ></ngx-decaf-input>
+          <p [class]="theme.fieldHint">
+            {{ 'harness.ai.providers.fallbackHint' | translate }}
+          </p>
+        </div>
+
+        <div [class]="theme.toggles" role="group" [attr.aria-labelledby]="triggersLabelId">
+          <span [class]="theme.fieldLabel" [id]="triggersLabelId">
+            {{ 'harness.ai.providers.triggers' | translate }}
+          </span>
+          <ngx-decaf-checkbox
+            [for]="routingRetryId"
+            [name]="'routing-retry'"
+            [label]="'harness.ai.providers.retryOnRateLimit'"
+            [className]="theme.toggle"
+            [checked]="retryOnRateLimit()"
+            data-testid="routing-retry"
+            (changeEvent)="retryOnRateLimit.set($event.value === 'true')"
+          ></ngx-decaf-checkbox>
+          <ngx-decaf-checkbox
+            [for]="routingEscalateId"
+            [name]="'routing-escalate'"
+            [label]="'harness.ai.providers.escalateOnLowConfidence'"
+            [className]="theme.toggle"
+            [checked]="escalateOnLowConfidence()"
+            data-testid="routing-escalate"
+            (changeEvent)="escalateOnLowConfidence.set($event.value === 'true')"
+          ></ngx-decaf-checkbox>
+          <ngx-decaf-checkbox
+            [for]="routingFallbackOnCapId"
+            [name]="'routing-fallback-on-cap'"
+            [label]="'harness.ai.providers.fallbackOnCap'"
+            [className]="theme.toggle"
+            [checked]="fallbackOnCap()"
+            data-testid="routing-fallback-on-cap"
+            (changeEvent)="fallbackOnCap.set($event.value === 'true')"
+          ></ngx-decaf-checkbox>
+        </div>
+
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="routingCapId"
+            [label]="'harness.ai.providers.capPerTask'"
+            [className]="theme.fieldLabel"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            min="0"
+            [step]="0.01"
+            [for]="routingCapId"
+            [name]="'routing-cap'"
+            [className]="theme.input"
+            data-testid="routing-cap"
+            [value]="capPerTask()"
+            (inputEvent)="onCapInput($event)"
+          ></ngx-decaf-input>
+        </div>
+
+        <p [class]="theme.note">
+          {{ 'harness.ai.providers.routingNote' | translate }}
+        </p>
+
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button + ' ' + theme.addButton"
+          data-testid="providers-add"
+          (clickEvent)="addProvider.emit()"
+        >
+          {{ 'harness.ai.providers.addProvider' | translate }}
+        </ngx-decaf-button>
+
+        @if (providerManagement()) {
+          <ngx-decaf-harness-provider-manager
+            [records]="providerRecords()"
+            [defaultSelection]="providerDefault()"
+            [testResults]="providerTestResults()"
+            [busyId]="providerBusyId()"
+            [removal]="providerRemoval()"
+            [submitError]="providerSubmitError()"
+            [successMessage]="providerSubmitSuccess()"
+            (create)="providerCreate.emit($event)"
+            (update)="providerUpdate.emit($event)"
+            (removeRequest)="providerRemoveRequest.emit($event)"
+            (removeConfirm)="providerRemoveConfirm.emit($event)"
+            (removeCancel)="providerRemoveCancel.emit()"
+            (test)="providerTest.emit($event)"
+            (defaultSet)="providerDefaultSet.emit($event)"
+          ></ngx-decaf-harness-provider-manager>
+        }
+      </aside>
+    </div>
+  }
+</section>

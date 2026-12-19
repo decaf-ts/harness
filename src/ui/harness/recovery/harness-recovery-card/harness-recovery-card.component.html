@@ -55,7 +55,7 @@
       @if (policy().crashLoop) {
         <p
           [class]="theme.crash"
-          role="status"
+          role="status" aria-live="polite"
           data-testid="recovery-crash-loop"
         >
           {{
@@ -68,7 +68,7 @@
       @if (error()) {
         <p
           [class]="theme.error"
-          role="alert"
+          role="alert" aria-live="assertive"
           data-testid="recovery-error"
         >
           {{ error() }}
@@ -84,6 +84,7 @@
           @for (item of rows(); track item.sessionId) {
             <li
               [class]="theme.row"
+              data-slot="row"
               [attr.data-status]="item.status"
               [attr.data-testid]="'recovery-row-' + item.sessionId"
             >
@@ -104,7 +105,7 @@
                 @if (item.status === 'failed' && item.error) {
                   <span
                     [class]="theme.rowError"
-                    role="alert"
+                    role="alert" aria-live="assertive"
                     data-testid="recovery-row-error"
                     >{{ item.error }}</span
                   >
@@ -120,34 +121,37 @@
               </div>
               <div [class]="theme.rowActions">
                 @if (item.status === 'awaiting-decision') {
-                  <button
+                  <ngx-decaf-button
                     type="button"
-                    [class]="theme.buttonPrimary"
+                    [unstyled]="true"
+                    [className]="theme.buttonPrimary"
                     [disabled]="busy()"
                     [attr.data-testid]="'recovery-resume-' + item.sessionId"
-                    (click)="onResume(item.sessionId)"
+                    (clickEvent)="onResume(item.sessionId)"
                   >
                     {{ 'resume.row.resume' | translateFallback: 'Resume' }}
-                  </button>
-                  <button
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
                     type="button"
-                    [class]="theme.button"
+                    [unstyled]="true"
+                    [className]="theme.button"
                     [disabled]="busy()"
                     [attr.data-testid]="'recovery-dismiss-' + item.sessionId"
-                    (click)="onDismiss(item.sessionId)"
+                    (clickEvent)="onDismiss(item.sessionId)"
                   >
                     {{ 'resume.row.dismiss' | translateFallback: 'Dismiss' }}
-                  </button>
+                  </ngx-decaf-button>
                 } @else if (item.status === 'resumed' || item.status === 'failed') {
-                  <button
+                  <ngx-decaf-button
                     type="button"
-                    [class]="theme.button"
+                    [unstyled]="true"
+                    [className]="theme.button"
                     [disabled]="busy()"
                     [attr.data-testid]="'recovery-clear-' + item.sessionId"
-                    (click)="onDismiss(item.sessionId)"
+                    (clickEvent)="onDismiss(item.sessionId)"
                   >
                     {{ 'resume.row.clear' | translateFallback: 'Dismiss' }}
-                  </button>
+                  </ngx-decaf-button>
                 }
               </div>
             </li>
@@ -156,7 +160,7 @@
         @if (hiddenUndecided() > 0) {
           <p
             [class]="theme.more"
-            role="status"
+            role="status" aria-live="polite"
             data-testid="recovery-more"
           >
             +{{ hiddenUndecided() }}
@@ -165,24 +169,26 @@
         }
         @if (undecided().length) {
           <div [class]="theme.actions">
-            <button
+            <ngx-decaf-button
               type="button"
-              [class]="theme.buttonPrimary"
+                    [unstyled]="true"
+              [className]="theme.buttonPrimary"
               [disabled]="busy()"
               data-testid="recovery-resume-all"
-              (click)="onResumeAll()"
+              (clickEvent)="onResumeAll()"
             >
               {{ 'resume.resumeAll' | translateFallback: 'Resume all' }}
-            </button>
-            <button
+            </ngx-decaf-button>
+            <ngx-decaf-button
               type="button"
-              [class]="theme.button"
+                    [unstyled]="true"
+              [className]="theme.button"
               [disabled]="busy()"
               data-testid="recovery-dismiss-all"
-              (click)="onDismissAll()"
+              (clickEvent)="onDismissAll()"
             >
               {{ 'resume.dismissAll' | translateFallback: 'Dismiss all' }}
-            </button>
+            </ngx-decaf-button>
           </div>
         }
       }
@@ -204,15 +210,16 @@
                 {{ run.items.length }}
                 {{ 'resume.earlier.count' | translateFallback: 'sessions' }}
               </span>
-              <button
+              <ngx-decaf-button
                 type="button"
-                [class]="theme.button"
+                    [unstyled]="true"
+                [className]="theme.button"
                 [disabled]="busy()"
                 [attr.data-testid]="'recovery-ack-' + run.runId"
-                (click)="onAcknowledge(run.runId)"
+                (clickEvent)="onAcknowledge(run.runId)"
               >
                 {{ 'resume.earlier.acknowledge' | translateFallback: 'Acknowledge' }}
-              </button>
+              </ngx-decaf-button>
             </div>
           }
         </section>

@@ -41,6 +41,23 @@ function byTestIdPrefix<T extends HTMLElement = HTMLElement>(
   return Array.from(harnessRoot(fixture).querySelectorAll(`[data-testid^="${prefix}"]`)) as T[];
 }
 
+function innerButton(fixture: ComponentFixture<HarnessIntegrationsPage>, testId: string): HTMLButtonElement {
+  const button = byTestId(fixture, testId)?.querySelector<HTMLButtonElement>('button') ?? null;
+  expect(button, `button inside ${testId}`).not.toBeNull();
+  return button as HTMLButtonElement;
+}
+
+function clickButton(fixture: ComponentFixture<HarnessIntegrationsPage>, testId: string): void {
+  innerButton(fixture, testId).click();
+  fixture.detectChanges();
+}
+
+function ruleSwitch(fixture: ComponentFixture<HarnessIntegrationsPage>, rule: string): HTMLInputElement {
+  const input = byTestId(fixture, `integration-rule-${rule}`)?.querySelector<HTMLInputElement>('input') ?? null;
+  expect(input, `switch inside integration-rule-${rule}`).not.toBeNull();
+  return input as HTMLInputElement;
+}
+
 describe('HarnessIntegrationsPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -78,86 +95,77 @@ describe('HarnessIntegrationsPage', () => {
 
     const detail = byTestId(fixture, 'integration-detail');
     expect(detail?.getAttribute('data-provider')).toBe('jira');
-    expect(byTestId(fixture, 'integration-jira')?.getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'integration-jira').getAttribute('aria-pressed')).toBe('true');
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-linear')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-linear');
 
     expect(fixture.componentInstance.selectedId()).toBe('linear');
     expect(byTestId(fixture, 'integration-detail')?.getAttribute('data-provider')).toBe('linear');
-    expect(byTestId(fixture, 'integration-linear')?.getAttribute('aria-pressed')).toBe('true');
-    expect(byTestId(fixture, 'integration-jira')?.getAttribute('aria-pressed')).toBe('false');
+    expect(innerButton(fixture, 'integration-linear').getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'integration-jira').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('toggles the connection scope segment', () => {
     const fixture = mount();
-    const user = byTestId<HTMLButtonElement>(fixture, 'integration-scope-user');
-    const project = byTestId<HTMLButtonElement>(fixture, 'integration-scope-project');
+    const user = innerButton(fixture, 'integration-scope-user');
+    const project = innerButton(fixture, 'integration-scope-project');
 
-    expect(project?.classList.contains('is-active')).toBe(true);
-    expect(user?.classList.contains('is-active')).toBe(false);
+    expect(project.getAttribute('aria-pressed')).toBe('true');
+    expect(user.getAttribute('aria-pressed')).toBe('false');
 
-    user?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-scope-user');
 
     expect(fixture.componentInstance.drafts().scope).toBe('user');
-    expect(user?.classList.contains('is-active')).toBe(true);
-    expect(project?.classList.contains('is-active')).toBe(false);
+    expect(innerButton(fixture, 'integration-scope-user').getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'integration-scope-project').getAttribute('aria-pressed')).toBe('false');
 
-    project?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-scope-project');
 
     expect(fixture.componentInstance.drafts().scope).toBe('project');
-    expect(project?.classList.contains('is-active')).toBe(true);
+    expect(innerButton(fixture, 'integration-scope-project').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('toggles the sync direction segment', () => {
     const fixture = mount();
-    const twoWay = byTestId<HTMLButtonElement>(fixture, 'integration-direction-two-way');
-    const pull = byTestId<HTMLButtonElement>(fixture, 'integration-direction-pull');
-    const push = byTestId<HTMLButtonElement>(fixture, 'integration-direction-push');
+    expect(innerButton(fixture, 'integration-direction-two-way').getAttribute('aria-pressed')).toBe('true');
 
-    expect(twoWay?.classList.contains('is-active')).toBe(true);
-
-    pull?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-direction-pull');
     expect(fixture.componentInstance.drafts().direction).toBe('pull');
-    expect(pull?.classList.contains('is-active')).toBe(true);
-    expect(twoWay?.classList.contains('is-active')).toBe(false);
+    expect(innerButton(fixture, 'integration-direction-pull').getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'integration-direction-two-way').getAttribute('aria-pressed')).toBe('false');
 
-    push?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-direction-push');
     expect(fixture.componentInstance.drafts().direction).toBe('push');
-    expect(push?.classList.contains('is-active')).toBe(true);
-    expect(pull?.classList.contains('is-active')).toBe(false);
+    expect(innerButton(fixture, 'integration-direction-push').getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'integration-direction-pull').getAttribute('aria-pressed')).toBe('false');
 
-    twoWay?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-direction-two-way');
     expect(fixture.componentInstance.drafts().direction).toBe('twoWay');
-    expect(twoWay?.classList.contains('is-active')).toBe(true);
+    expect(innerButton(fixture, 'integration-direction-two-way').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('toggles every sync-rule switch and mirrors aria-checked', () => {
     const fixture = mount();
 
     for (const rule of ['createTasks', 'writeStatus', 'pushEvidence']) {
-      const control = byTestId<HTMLButtonElement>(fixture, `integration-rule-${rule}`);
-      expect(control?.getAttribute('role')).toBe('switch');
-      expect(control?.getAttribute('aria-checked')).toBe('true');
+      const control = ruleSwitch(fixture, rule);
+      expect(control.getAttribute('role')).toBe('switch');
+      expect(control.getAttribute('aria-checked')).toBe('true');
+      expect(control.checked).toBe(true);
 
-      control?.click();
+      control.click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isRuleOn(rule)).toBe(false);
-      expect(control?.getAttribute('aria-checked')).toBe('false');
-      expect(control?.classList.contains('is-on')).toBe(false);
+      expect(ruleSwitch(fixture, rule).getAttribute('aria-checked')).toBe('false');
+      expect(ruleSwitch(fixture, rule).checked).toBe(false);
 
-      control?.click();
+      ruleSwitch(fixture, rule).click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isRuleOn(rule)).toBe(true);
-      expect(control?.getAttribute('aria-checked')).toBe('true');
-      expect(control?.classList.contains('is-on')).toBe(true);
+      expect(ruleSwitch(fixture, rule).getAttribute('aria-checked')).toBe('true');
+      expect(ruleSwitch(fixture, rule).checked).toBe(true);
     }
   });
 
@@ -187,7 +195,7 @@ describe('HarnessIntegrationsPage', () => {
       const row = byTestId(fixture, `integration-status-row-${id}`);
       expect(row).not.toBeNull();
       expect(row?.querySelectorAll('td')).toHaveLength(3);
-      expect(row?.querySelector('.integrations__pill')?.getAttribute('data-tone')).toBeTruthy();
+      expect(row?.querySelector('[data-slot="pill"]')?.getAttribute('data-tone')).toBeTruthy();
     }
   });
 
@@ -264,8 +272,16 @@ describe('HarnessIntegrationsPage scoped bindings', () => {
     expect(byTestId(fixture, 'integration-bindings-project-select')).not.toBeNull();
     expect(byTestId(fixture, 'integration-connection')).not.toBeNull();
 
-    const select = byTestId<HTMLSelectElement>(fixture, 'integration-bindings-project-select');
-    expect(Array.from(select!.options).map((option) => option.value)).toEqual(['p1']);
+    const selectHost = byTestId(fixture, 'integration-bindings-project-select')!;
+    const combobox = selectHost.querySelector<HTMLElement>('[role="combobox"]');
+    expect(combobox).not.toBeNull();
+    combobox!.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(selectHost.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+        normalizeText(option.textContent)
+      )
+    ).toEqual(['Alpha (ALP)']);
 
     const credentials = byTestId(fixture, 'credentials-section');
     const integrations = byTestId(fixture, 'integrations-bindings-section');
@@ -279,8 +295,7 @@ describe('HarnessIntegrationsPage scoped bindings', () => {
   it('switches the scoped bindings to the selected workspace', () => {
     const fixture = mount();
 
-    byTestId<HTMLButtonElement>(fixture, 'integration-bindings-scope-workspace')?.click();
-    fixture.detectChanges();
+    clickButton(fixture, 'integration-bindings-scope-workspace');
 
     expect(fixture.componentInstance.bindingScope()).toBe('workspace');
     expect(fixture.componentInstance.selectedWorkspaceId()).toBe('ws-1');
@@ -300,9 +315,15 @@ describe('HarnessIntegrationsPage scoped bindings', () => {
     );
 
     const fixture = mount();
-    const select = byTestId<HTMLSelectElement>(fixture, 'integration-bindings-project-select');
-    select!.value = 'p2';
-    select!.dispatchEvent(new Event('change', { bubbles: true }));
+    const selectHost = byTestId(fixture, 'integration-bindings-project-select')!;
+    const combobox = selectHost.querySelector<HTMLElement>('[role="combobox"]')!;
+    combobox.click();
+    fixture.detectChanges();
+    const option = Array.from(selectHost.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (candidate) => normalizeText(candidate.textContent) === 'Beta (BET)'
+    );
+    expect(option).toBeTruthy();
+    option!.click();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedProjectId()).toBe('p2');

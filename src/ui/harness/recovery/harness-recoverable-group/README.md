@@ -33,10 +33,11 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
   The host must not mount the component while the plugin is disabled.
 - The visible title is `item.title?.trim() || item.sessionId`, so a blank or missing title
   falls back to the session id.
-- Each row is a native `<button type="button">` with the raw title (or session id) as its
-  `title` attribute, so the full text stays available when the visible title is
-  ellipsized. The button carries the `:focus-visible` ring; the badge is decorative text
-  on the button, so screen readers announce the title followed by "interrupted".
+- Each row renders an `ngx-decaf-button` (`[unstyled]`, `type="button"`). Its focusable
+  inner `<button>` carries the raw title (or session id) as its `title` attribute through
+  `HarnessInnerAriaDirective`, so the full text stays available when the visible title is
+  ellipsized. The inner button carries the `:focus-visible` ring; the badge is text inside
+  the button, so screen readers announce the title followed by "interrupted".
 
 ## i18n keys and literal fallbacks
 
@@ -54,7 +55,7 @@ consumer-owned; the library does not add them to its catalogs.
 | testid | Element |
 | --- | --- |
 | `recoverable-group` | Root group (absent when nothing renders). |
-| `recoverable-<sessionId>` | One native item button. |
+| `recoverable-<sessionId>` | One library item button host (`ngx-decaf-button`); its inner `<button>` is the control. |
 | `recoverable-label` | Uppercase group label. |
 | `recoverable-title` | Ellipsized item title inside the button. |
 | `recoverable-badge` | `interrupted` badge inside the button. |
@@ -64,12 +65,12 @@ consumer-owned; the library does not add them to its catalogs.
 - **The dark palette comes from the media service, not from CSS alone.** Without the
   `IDecafComponent` effect the `dark:` utilities never match; the effect toggles
   `dcf-palette-dark` on the host (asserted by the spec).
-- **Keep the native button.** Enter/Space, focusability, the `title` attribute and the
-  focus-visible ring are the accessibility contract; do not swap it for a div or a library
-  primitive.
+- **Keep the library button.** Enter/Space, focusability, the `title` attribute and the
+  focus-visible ring are the accessibility contract; the `ngx-decaf-button` host keeps them
+  on its focusable inner `<button>`, so do not swap it for a div or a plain wrapper.
 - **No off-palette hex.** Colors come from the Tailwind palette utilities in `theme.ts`,
-  each with its `dark:` counterpart. The `rcg-*` hook classes are carried by the slots; do
-  not drop them when editing the theme.
+  each with its `dark:` counterpart. Only the root slot carries the stable non-BEM
+  `dcf-harness-recoverable-group` hook; do not add BEM or legacy-prefix hooks.
 - **The component never navigates or fetches.** It emits `openSession`; the host owns the
   navigation and the recovery service.
 

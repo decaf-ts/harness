@@ -168,29 +168,40 @@ async function fillProviderForm(
   values: ProviderFormValues,
 ): Promise<void> {
   if (values.id !== undefined) {
-    await page.locator('[data-testid="provider-form-id"]').fill(values.id);
+    await page.locator('[data-testid="provider-form-id"] input').fill(values.id);
   }
   if (values.label !== undefined) {
-    await page.locator('[data-testid="provider-form-label"]').fill(values.label);
+    await page
+      .locator('[data-testid="provider-form-label"] input')
+      .fill(values.label);
   }
   if (values.baseUrl !== undefined) {
     await page
-      .locator('[data-testid="provider-form-base-url"]')
+      .locator('[data-testid="provider-form-base-url"] input')
       .fill(values.baseUrl);
   }
   if (values.models !== undefined) {
     await page
-      .locator('[data-testid="provider-form-models"]')
+      .locator('[data-testid="provider-form-models"] textarea')
       .fill(values.models);
   }
   if (values.defaultModel !== undefined) {
-    await page
-      .locator('[data-testid="provider-form-default-model"]')
-      .selectOption(values.defaultModel);
+    const host = page.locator(
+      '[data-testid="provider-form-default-model"]',
+    );
+    await host.locator('[role="combobox"]').click();
+    await host
+      .locator('[role="option"]')
+      .filter({
+        hasText: new RegExp(
+          `^${values.defaultModel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+        ),
+      })
+      .click();
   }
   if (values.credentialRef !== undefined) {
     await page
-      .locator('[data-testid="provider-form-credential"]')
+      .locator('[data-testid="provider-form-credential"] input')
       .fill(values.credentialRef);
   }
 }
@@ -290,7 +301,7 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
       // Let the contribution catalog render so the add-form evidence shows the
       // full page, not a still-loading main column.
       await page
-        .locator(".harness-providers__table")
+        .locator('[data-testid="providers-catalog"] table')
         .waitFor({ state: "visible", timeout: 15_000 })
         .catch(() => undefined);
 
@@ -305,10 +316,10 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
       });
 
       await expectReport(
-        page.locator('[data-testid="provider-form-credential"]'),
+        page.locator('[data-testid="provider-form-credential"] input'),
       ).toHaveAttribute("type", "password");
       await expectReport(
-        page.locator('[data-testid="provider-form-credential"]'),
+        page.locator('[data-testid="provider-form-credential"] input'),
       ).toHaveValue(CREDENTIAL_REF);
 
       await captureBoth(page, "add-form", expectReport);
@@ -316,14 +327,14 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
 
       const row = page.locator('[data-testid="provider-record-e2e-openai"]');
       await row.waitFor({ state: "visible" });
-      await expectReport(row.locator(".hpm__row-title")).toHaveText(
+      await expectReport(row.locator('[data-slot="row-title"]')).toHaveText(
         "E2E OpenAI",
       );
       await expectReport(
-        row.locator('span.hpm__badge[data-state="ok"]'),
+        row.locator('[data-slot="badge"][data-state="ok"]'),
       ).toHaveCount(1);
       await expectReport(
-        row.locator('span.hpm__badge[data-state="ok"]'),
+        row.locator('[data-slot="badge"][data-state="ok"]'),
       ).toContainText(/Configured/);
       await expectReport(wire.posts.length).toBe(1);
       await expectReport(bodyOf(wire).id).toBe("e2e-openai");
@@ -338,10 +349,10 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
         state: "visible",
       });
       await expectReport(
-        page.locator('[data-testid="provider-form-credential"]'),
+        page.locator('[data-testid="provider-form-credential"] input'),
       ).toHaveAttribute("type", "password");
       await expectReport(
-        page.locator('[data-testid="provider-form-credential"]'),
+        page.locator('[data-testid="provider-form-credential"] input'),
       ).toHaveValue("");
       await assertNoReferenceLeak(page, expectReport);
       await page.locator('[data-testid="provider-form-cancel"]').click();
@@ -369,7 +380,7 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
       });
       await submitForm(page);
 
-      const inlineError = page.locator("p.hpm__field-error", {
+      const inlineError = page.locator('[data-slot="field-error"]', {
         hasText: "https://",
       });
       await expectReport(inlineError).toHaveCount(1);
@@ -425,12 +436,12 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
 
       const row = page.locator('[data-testid="provider-record-edit-target"]');
       await row.waitFor({ state: "visible" });
-      await expectReport(row.locator(".hpm__row-title")).toHaveText(
+      await expectReport(row.locator('[data-slot="row-title"]')).toHaveText(
         "Edit Target (updated)",
       );
-      await expectReport(row.locator(".hpm__row-meta")).toContainText("gpt-4o");
+      await expectReport(row.locator('[data-slot="row-meta"]')).toContainText("gpt-4o");
       await expectReport(
-        page.locator('[data-testid="provider-record-edit-target"] .hpm__row-meta'),
+        page.locator('[data-testid="provider-record-edit-target"] [data-slot="row-meta"]'),
       ).toContainText("2");
 
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -439,11 +450,11 @@ frontendTest.describe("SAA-4439 / DECAF-895 - Providers page e2e", () => {
         '[data-testid="provider-record-edit-target"]',
       );
       await expectReport(reloaded).toBeVisible();
-      await expectReport(reloaded.locator(".hpm__row-title")).toHaveText(
+      await expectReport(reloaded.locator('[data-slot="row-title"]')).toHaveText(
         "Edit Target (updated)",
       );
       await expectReport(
-        reloaded.locator("code.hpm__code", { hasText: "gpt-4o" }),
+        reloaded.locator('[data-slot="code"]', { hasText: "gpt-4o" }),
       ).toHaveCount(1);
       await expectReport(errors.join("\n")).toBe("");
     },

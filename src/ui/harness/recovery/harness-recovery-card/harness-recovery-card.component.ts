@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { AgentTranslateFallbackPipe } from '../../../agent';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfButtonComponent, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { IHarnessRecoveryCardTheme } from './theme';
 import { harnessRecoveryCardTheme } from './theme';
@@ -68,8 +68,10 @@ let recoveryCardSequence = 0;
  * **Accessibility.** The root is a `role="region"` labelled by a unique title id
  * (so several cards never share aria ids), carries `aria-busy` while a decision
  * is in flight, and marks the warning icon `aria-hidden`. Every action is a
- * native `<button type="button">`, so Enter/Space and keyboard focus work with
- * `:focus-visible` styling. Errors use `role="alert"` and progress notes use
+ * library `ngx-decaf-button` (`type="button"`), so Enter/Space and keyboard focus work with
+ * `:focus-visible` styling; each action renders through `ngx-decaf-button`
+ * (`[unstyled]`) whose focusable inner `<button>` carries the disabled state and
+ * emits `clickEvent`. Errors use `role="alert"` and progress notes use
  * `role="status"`.
  *
  * The component renders through an external template and stylesheet, takes its
@@ -98,7 +100,7 @@ let recoveryCardSequence = 0;
   selector: 'ngx-decaf-harness-recovery-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentTranslateFallbackPipe],
+  imports: [AgentTranslateFallbackPipe, DcfButtonComponent],
   templateUrl: './harness-recovery-card.component.html',
   styleUrl: './harness-recovery-card.component.scss',
 })

@@ -39,13 +39,13 @@ function normalize(value: string | null | undefined): string {
 }
 
 function cardTitles(fixture: ComponentFixture<HarnessProvidersPage>): string[] {
-  return Array.from(root(fixture).querySelectorAll('.harness-ai-card__title')).map((node) =>
+  return Array.from(root(fixture).querySelectorAll('[data-slot="card-title"]')).map((node) =>
     normalize(node.textContent)
   );
 }
 
 function cards(fixture: ComponentFixture<HarnessProvidersPage>): HTMLElement[] {
-  return Array.from(root(fixture).querySelectorAll('.harness-ai-card')) as HTMLElement[];
+  return Array.from(root(fixture).querySelectorAll('[data-slot="card"]')) as HTMLElement[];
 }
 
 const MERGED_CATALOG: HarnessContributionCatalogLike = {
@@ -97,12 +97,12 @@ describe('HarnessProvidersPage', () => {
 
     const openai = cards(fixture)[1];
 
-    expect(normalize(openai.querySelector('.harness-ai-card__id')?.textContent)).toBe('openai');
+    expect(normalize(openai.querySelector('[data-slot="card-id"]')?.textContent)).toBe('openai');
 
-    const models = Array.from(openai.querySelectorAll('.harness-ai-chip')).map((node) => normalize(node.textContent));
+    const models = Array.from(openai.querySelectorAll('[data-slot="chip"]')).map((node) => normalize(node.textContent));
     expect(models).toEqual(['gpt-4o', 'gpt-4o-mini']);
 
-    const meta = Array.from(openai.querySelectorAll('.harness-ai-meta__row')).map((row) => normalize(row.textContent));
+    const meta = Array.from(openai.querySelectorAll('[data-slot="meta-row"]')).map((row) => normalize(row.textContent));
     expect(meta).toEqual(
       expect.arrayContaining([
         expect.stringContaining('gpt-4o'),
@@ -110,7 +110,7 @@ describe('HarnessProvidersPage', () => {
         expect.stringContaining('plugin.llm'),
       ])
     );
-    expect(normalize(openai.querySelector('.harness-ai-code')?.textContent)).toBe('gpt-4o');
+    expect(normalize(openai.querySelector('[data-slot="code"]')?.textContent)).toBe('gpt-4o');
   });
 
   it('includes explicit modelProviders input and merges it by id', () => {
@@ -124,7 +124,7 @@ describe('HarnessProvidersPage', () => {
 
     expect(cardTitles(fixture)).toEqual(['Anthropic', 'OpenAI', 'Local']);
 
-    const models = Array.from(cards(fixture)[1].querySelectorAll('.harness-ai-chip')).map((node) =>
+    const models = Array.from(cards(fixture)[1].querySelectorAll('[data-slot="chip"]')).map((node) =>
       normalize(node.textContent)
     );
     expect(models).toEqual(['gpt-4o', 'gpt-4o-mini', 'o3']);
@@ -144,12 +144,12 @@ describe('HarnessProvidersPage', () => {
 
   it('renders the empty state when no providers are registered', () => {
     const fixture = mount({ catalog: null });
-    const empty = root(fixture).querySelector('.harness-ai-empty');
+    const empty = root(fixture).querySelector('[data-testid="providers-empty"]');
 
     expect(empty).not.toBeNull();
     expect(empty?.getAttribute('role')).toBe('status');
     expect(normalize(empty?.textContent)).toBe(resolve(en, 'harness.ai.providers.empty'));
-    expect(root(fixture).querySelector('.harness-ai-card')).toBeNull();
+    expect(root(fixture).querySelector('[data-slot="card"]')).toBeNull();
   });
 
   const SETTINGS_PROVIDER = {
@@ -203,7 +203,7 @@ describe('HarnessProvidersPage', () => {
   }
 
   function form(fixture: ComponentFixture<HarnessProvidersPage>): HTMLFormElement {
-    return root(fixture).querySelector('.harness-ai-settings__form') as HTMLFormElement;
+    return root(fixture).querySelector('[data-slot="settings-form"]') as HTMLFormElement;
   }
 
   function fieldByName<T extends HTMLElement>(fixture: ComponentFixture<HarnessProvidersPage>, name: string): T {
@@ -213,7 +213,7 @@ describe('HarnessProvidersPage', () => {
   it('renders settings fields from settings.fields with the right controls', () => {
     const fixture = settingsFixture();
 
-    const labels = Array.from(root(fixture).querySelectorAll('.harness-ai-field__label')).map((node) =>
+    const labels = Array.from(root(fixture).querySelectorAll('[data-slot="field-label"]')).map((node) =>
       normalize(node.textContent)
     );
     for (const label of ['Region', 'Retries', 'Stream', 'Mode', 'API key']) {
@@ -228,11 +228,19 @@ describe('HarnessProvidersPage', () => {
     expect(fieldByName<HTMLInputElement>(fixture, 'retries').value).toBe('3');
     expect(fieldByName<HTMLInputElement>(fixture, 'stream').type).toBe('checkbox');
     expect(fieldByName<HTMLInputElement>(fixture, 'stream').checked).toBe(true);
-    expect(fieldByName<HTMLSelectElement>(fixture, 'mode').value).toBe('fast');
-    expect(Array.from(fieldByName<HTMLSelectElement>(fixture, 'mode').options).map((option) => option.value)).toEqual([
-      'fast',
-      'slow',
-    ]);
+    const modeHost = root(fixture).querySelector('[data-testid="provider-field-mode"]') as HTMLElement;
+    const modeCombobox = modeHost.querySelector<HTMLElement>('[role="combobox"]');
+    expect(modeCombobox, 'mode combobox').not.toBeNull();
+    expect(normalize(modeCombobox?.textContent)).toContain('Fast');
+    modeCombobox!.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(modeHost.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+        normalize(option.textContent)
+      )
+    ).toEqual(['Fast', 'Slow']);
+    modeCombobox!.click();
+    fixture.detectChanges();
   });
 
   it('masks secret settings and never exposes a stored/default value', () => {
@@ -368,10 +376,17 @@ describe('HarnessProvidersPage', () => {
     ],
   };
 
-  function selectCatalogFilter(fixture: ComponentFixture<HarnessProvidersPage>, testId: string, value: string): void {
-    const select = root(fixture).querySelector(`[data-testid="${testId}"]`) as HTMLSelectElement;
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+  function chooseCatalogOption(fixture: ComponentFixture<HarnessProvidersPage>, testId: string, text: string): void {
+    const host = root(fixture).querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+    const combobox = host.querySelector<HTMLElement>('[role="combobox"]');
+    expect(combobox, `combobox in ${testId}`).not.toBeNull();
+    combobox!.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (candidate) => normalize(candidate.textContent) === text
+    );
+    expect(option, `option ${text} in ${testId}`).toBeTruthy();
+    option!.click();
     fixture.detectChanges();
   }
 
@@ -409,10 +424,9 @@ describe('HarnessProvidersPage', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('70');
     expect(bar?.getAttribute('aria-valuemin')).toBe('0');
     expect(bar?.getAttribute('aria-valuemax')).toBe('100');
-    const fill = bar?.querySelector('.harness-providers__meter-fill') as HTMLElement;
-    expect(fill.style.width).toBe('70%');
-    expect(fill.getAttribute('data-state')).toBe('ok');
-    expect(normalize(openaiMeter?.querySelector('.harness-providers__meter-value')?.textContent)).toMatch(/210.*300/);
+    expect(bar?.getAttribute('aria-valuetext')).toBe('70%');
+    expect(openaiMeter?.getAttribute('data-state')).toBe('ok');
+    expect(normalize(openaiMeter?.querySelector('[data-slot="meter-value"]')?.textContent)).toMatch(/210.*300/);
 
     const anthropicBar = host.querySelector('[data-testid="provider-anthropic"] [role="progressbar"]');
     expect(anthropicBar?.getAttribute('aria-valuenow')).toBe('33');
@@ -494,16 +508,16 @@ describe('HarnessProvidersPage', () => {
       'openai-gpt-4o',
     ]);
 
-    selectCatalogFilter(fixture, 'catalog-provider-filter', 'openai');
+    chooseCatalogOption(fixture, 'catalog-provider-filter', 'OpenAI');
     expect(catalogRowKeys(fixture)).toEqual(['openai-gpt-4o']);
 
-    selectCatalogFilter(fixture, 'catalog-provider-filter', '');
-    selectCatalogFilter(fixture, 'catalog-tag-filter', 'cheap');
+    chooseCatalogOption(fixture, 'catalog-provider-filter', resolve(en, 'harness.ai.providers.allProviders'));
+    chooseCatalogOption(fixture, 'catalog-tag-filter', 'cheap');
     expect(catalogRowKeys(fixture).sort()).toEqual(['anthropic-claude-3-haiku', 'deepseek-deepseek-chat']);
 
     // anthropic + reasoning matches nothing -> single empty-state row.
-    selectCatalogFilter(fixture, 'catalog-provider-filter', 'anthropic');
-    selectCatalogFilter(fixture, 'catalog-tag-filter', 'reasoning');
+    chooseCatalogOption(fixture, 'catalog-provider-filter', 'Anthropic');
+    chooseCatalogOption(fixture, 'catalog-tag-filter', 'reasoning');
     expect(catalogRowKeys(fixture)).toEqual([]);
     const bodyRows = root(fixture).querySelectorAll('tbody tr');
     expect(bodyRows).toHaveLength(1);
@@ -517,10 +531,12 @@ describe('HarnessProvidersPage', () => {
       emitted += 1;
     });
 
-    const button = root(fixture).querySelector('[data-testid="providers-import"]') as HTMLButtonElement;
+    const importHost = root(fixture).querySelector('[data-testid="providers-import"]') as HTMLElement | null;
+    expect(importHost).not.toBeNull();
+    const button = importHost!.querySelector('button') as HTMLButtonElement | null;
     expect(button).not.toBeNull();
-    expect(button.type).toBe('button');
-    button.click();
+    expect(button!.type).toBe('button');
+    button!.click();
 
     expect(emitted).toBe(1);
   });
@@ -604,7 +620,7 @@ describe('HarnessProvidersPage', () => {
     expect(manager).not.toBeNull();
     // Local catalogs keep the existing key values (see REPORT Decision 2): assert against them, not the upstream copy.
     expect(resolve(en, 'harness.ai.providers.manageTitle')).toBe('Manage providers');
-    expect(normalize(manager.querySelector('.hpm__title')?.textContent)).toBe(
+    expect(normalize(manager.querySelector('[data-slot="manager-title"]')?.textContent)).toBe(
       resolve(en, 'harness.ai.providers.manageTitle')
     );
     expect(normalize(manager.querySelector('[data-testid="provider-empty"]')?.textContent)).toBe(
@@ -623,7 +639,7 @@ describe('HarnessProvidersPage', () => {
         providerRecords: [],
       });
 
-      expect(root(fixture).querySelector('.harness-ai-empty')).not.toBeNull();
+      expect(root(fixture).querySelector('[data-testid="providers-empty"]')).not.toBeNull();
       await expectNoAxeViolations(root(fixture));
     });
 

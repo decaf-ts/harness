@@ -329,13 +329,13 @@ test.describe("session auto-resume recovery card", () => {
 
     const group = page.locator('[data-testid="recoverable-group"]');
     await expect(group).toBeVisible({ timeout: 30_000 });
-    await expect(group.locator(".rcg-label")).toHaveText("Recoverable");
-    const groupItems = group.locator("button.rcg-item");
+    await expect(group.locator('[data-testid="recoverable-label"]')).toHaveText("Recoverable");
+    const groupItems = group.locator("button");
     await expect(groupItems).toHaveCount(3);
     for (const id of ["s-await-1", "s-await-2", "s-await-3"]) {
       const entry = page.locator(`[data-testid="recoverable-${id}"]`);
       await expect(entry).toBeVisible();
-      await expect(entry.locator(".rcg-badge")).toHaveText("interrupted");
+      await expect(entry.locator('[data-testid="recoverable-badge"]')).toHaveText("interrupted");
     }
 
     const card = page.locator('[data-testid="recovery-card"]');
@@ -349,7 +349,7 @@ test.describe("session auto-resume recovery card", () => {
       "policy: ask",
     );
 
-    const rows = card.locator("li.rc-row");
+    const rows = card.locator('[data-slot="row"]');
     await expect(rows).toHaveCount(5);
     await expect(
       page.locator('[data-testid="recovery-row-s-await-1"]'),
@@ -364,7 +364,7 @@ test.describe("session auto-resume recovery card", () => {
       page.locator('[data-testid="recovery-row-s-failed"]'),
     ).toHaveAttribute("data-status", "failed");
     await expect(
-      page.locator('[data-testid="recovery-row-s-failed"] .rc-row__error'),
+      page.locator('[data-testid="recovery-row-s-failed"] [data-testid="recovery-row-error"]'),
     ).toHaveText("The continuation could not start");
     await expect(page.locator('[data-testid="recovery-more"]')).toHaveText(
       "+1 more sessions need a decision",
@@ -399,7 +399,7 @@ test.describe("session auto-resume recovery card", () => {
     });
 
     // Per-row Resume transitions the row and posts the decision.
-    await page.locator('[data-testid="recovery-resume-s-await-1"]').click();
+    await page.locator('[data-testid="recovery-resume-s-await-1"] button').click();
     await expect(
       page.locator('[data-testid="recovery-row-s-await-1"]'),
     ).toHaveAttribute("data-status", "queued");
@@ -416,13 +416,13 @@ test.describe("session auto-resume recovery card", () => {
     );
 
     // Per-row Dismiss removes the row and posts the decision (and re-renders).
-    await page.locator('[data-testid="recovery-dismiss-s-await-2"]').click();
+    await page.locator('[data-testid="recovery-dismiss-s-await-2"] button').click();
     await expect(
       page.locator('[data-testid="recovery-row-s-await-2"]'),
     ).toHaveCount(0);
     expect(state.decisions[1]).toEqual({ dismiss: ["s-await-2"] });
 
-    await expect(group.locator(".rcg-label")).toHaveText("Recuperável");
+    await expect(group.locator('[data-testid="recoverable-label"]')).toHaveText("Recuperável");
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, "pt-system.png"),
       fullPage: false,
@@ -435,7 +435,7 @@ test.describe("session auto-resume recovery card", () => {
     });
 
     // Acknowledge deletes the earlier run report.
-    await page.locator('[data-testid="recovery-ack-run-earlier"]').click();
+    await page.locator('[data-testid="recovery-ack-run-earlier"] button').click();
     await expect(
       page.locator('[data-testid="recovery-earlier-run-earlier"]'),
     ).toHaveCount(0);
@@ -462,7 +462,7 @@ test.describe("session auto-resume recovery card", () => {
     await expect(card).toBeVisible({ timeout: 30_000 });
     expect(state.decisions).toHaveLength(0);
 
-    await page.locator('[data-testid="recovery-resume-all"]').click();
+    await page.locator('[data-testid="recovery-resume-all"] button').click();
     await expect(
       page.locator('[data-testid="recovery-row-s-a"]'),
     ).toHaveAttribute("data-status", "queued");
@@ -490,7 +490,7 @@ test.describe("session auto-resume recovery card", () => {
     });
     expect(state.decisions).toHaveLength(0);
 
-    await page.locator('[data-testid="recovery-dismiss-all"]').click();
+    await page.locator('[data-testid="recovery-dismiss-all"] button').click();
     await expect(page.locator('[data-testid="recovery-card"]')).toHaveCount(0);
     expect(state.decisions).toEqual([{ dismiss: ["s-a", "s-b"] }]);
   });

@@ -164,25 +164,25 @@ describe('HarnessUsagePage', () => {
 
   it('renders one total card per currency with aggregated spend and tokens', () => {
     const fixture = mount({ rows: ROWS });
-    const totals = Array.from(root(fixture).querySelectorAll('.harness-ai-total')) as HTMLElement[];
+    const totals = Array.from(root(fixture).querySelectorAll('[data-slot="total"]')) as HTMLElement[];
 
     expect(totals).toHaveLength(2);
 
     const byCurrency = new Map(
-      totals.map((total) => [normalize(total.querySelector('.harness-ai-total__currency')?.textContent), total])
+      totals.map((total) => [normalize(total.querySelector('[data-slot="total-currency"]')?.textContent), total])
     );
     expect([...byCurrency.keys()]).toEqual(['EUR', 'USD']);
 
     const usd = byCurrency.get('USD') as HTMLElement;
-    expect(normalize(usd.querySelector('.harness-ai-total__value')?.textContent)).toBe(expectedCost(2, 'USD'));
+    expect(normalize(usd.querySelector('[data-slot="total-value"]')?.textContent)).toBe(expectedCost(2, 'USD'));
     expect(
-      Array.from(usd.querySelectorAll('.harness-ai-total__stats dd')).map((node) => normalize(node.textContent))
+      Array.from(usd.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => normalize(node.textContent))
     ).toEqual([expectedNumber(2), expectedNumber(110), expectedNumber(220)]);
 
     const eur = byCurrency.get('EUR') as HTMLElement;
-    expect(normalize(eur.querySelector('.harness-ai-total__value')?.textContent)).toBe(expectedCost(2, 'EUR'));
+    expect(normalize(eur.querySelector('[data-slot="total-value"]')?.textContent)).toBe(expectedCost(2, 'EUR'));
     expect(
-      Array.from(eur.querySelectorAll('.harness-ai-total__stats dd')).map((node) => normalize(node.textContent))
+      Array.from(eur.querySelectorAll('[data-slot="total-stats"] dd')).map((node) => normalize(node.textContent))
     ).toEqual([expectedNumber(1), expectedNumber(50), expectedNumber(60)]);
   });
 
@@ -190,7 +190,7 @@ describe('HarnessUsagePage', () => {
     const fixture = mount({ rows: ROWS, catalog: WIDGET_CATALOG });
 
     expect(
-      Array.from(root(fixture).querySelectorAll('.harness-ai-widgets .harness-ai-chip')).map((node) =>
+      Array.from(root(fixture).querySelectorAll('[data-slot="widgets"] [data-slot="chip"]')).map((node) =>
         normalize(node.textContent)
       )
     ).toEqual(['Spend trend', 'Top models']);
@@ -204,7 +204,7 @@ describe('HarnessUsagePage', () => {
     });
 
     expect(
-      Array.from(root(fixture).querySelectorAll('.harness-ai-widgets .harness-ai-chip')).map((node) =>
+      Array.from(root(fixture).querySelectorAll('[data-slot="widgets"] [data-slot="chip"]')).map((node) =>
         normalize(node.textContent)
       )
     ).toEqual(['Spend trend', 'Top models', 'Coverage']);
@@ -212,7 +212,7 @@ describe('HarnessUsagePage', () => {
 
   it('renders the empty state with role=status when there are no rows', () => {
     const fixture = mount({ rows: [] });
-    const empty = root(fixture).querySelector('.harness-ai-empty');
+    const empty = root(fixture).querySelector('[data-slot="empty"]');
 
     expect(empty).not.toBeNull();
     expect(empty?.getAttribute('role')).toBe('status');
@@ -222,21 +222,21 @@ describe('HarnessUsagePage', () => {
 
   it('renders a role=status loading state instead of the empty state', () => {
     const fixture = mount({ rows: [], loading: true });
-    const status = root(fixture).querySelector('.harness-ai-status');
+    const status = root(fixture).querySelector('[data-slot="status"]');
 
     expect(status).not.toBeNull();
     expect(status?.getAttribute('role')).toBe('status');
     expect(normalize(status?.textContent)).toBe(resolve(en, 'harness.ai.usage.loading'));
-    expect(root(fixture).querySelector('.harness-ai-empty')).toBeNull();
+    expect(root(fixture).querySelector('[data-slot="empty"]')).toBeNull();
   });
 
   it('renders a role=alert error state', () => {
     const fixture = mount({ rows: [], error: 'network down' });
-    const alert = root(fixture).querySelector('.harness-ai-error');
+    const alert = root(fixture).querySelector('[data-slot="error"]');
 
     expect(alert).not.toBeNull();
     expect(alert?.getAttribute('role')).toBe('alert');
     expect(normalize(alert?.textContent)).toBe('network down');
-    expect(root(fixture).querySelector('.harness-ai-empty')).toBeNull();
+    expect(root(fixture).querySelector('[data-slot="empty"]')).toBeNull();
   });
 });

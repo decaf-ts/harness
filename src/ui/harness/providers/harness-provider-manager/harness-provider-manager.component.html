@@ -7,6 +7,7 @@
     <div [class]="theme.heading">
       <h3
         [class]="theme.title"
+        data-slot="manager-title"
         [id]="headingId()"
       >
         {{ 'harness.ai.providers.manageTitle' | translate }}
@@ -14,21 +15,22 @@
       <p [class]="theme.hint">{{ 'harness.ai.providers.manageHint' | translate }}</p>
     </div>
     @if (!formOpen()) {
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.button"
+        [unstyled]="true"
+        [className]="theme.button"
         data-testid="provider-add-custom"
-        (click)="startAdd()"
+        (clickEvent)="startAdd()"
       >
         {{ 'harness.ai.providers.addCustom' | translate }}
-      </button>
+      </ngx-decaf-button>
     }
   </header>
 
   @if (submitError(); as message) {
     <p
       [class]="theme.error"
-      role="alert"
+      role="alert" aria-live="assertive"
       data-testid="provider-submit-error"
     >
       {{ 'harness.ai.providers.submitError' | translate: { message: message } }}
@@ -38,7 +40,7 @@
   @if (successMessage(); as message) {
     <p
       [class]="theme.success"
-      role="status"
+      role="status" aria-live="polite"
       data-testid="provider-submit-success"
     >
       {{ message }}
@@ -59,24 +61,24 @@
       </h4>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('id')"
-        >
-          {{ 'harness.ai.providers.idLabel' | translate }}
-        </label>
-        <input
-          [class]="invalid('id') ? theme.inputInvalid : theme.input"
+          [label]="'harness.ai.providers.idLabel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
           autocomplete="off"
-          [id]="fieldId('id')"
+          [for]="fieldId('id')"
+          [name]="'id'"
+          [className]="invalid('id') ? theme.inputInvalid : theme.input"
           data-testid="provider-form-id"
           [value]="formId()"
-          [attr.aria-describedby]="fieldHintId('id')"
-          [attr.aria-invalid]="showErrors() && errors().id ? 'true' : null"
-          [attr.readonly]="formMode() === 'edit' ? '' : null"
-          (input)="formId.set($any($event.target).value)"
-        />
+          [ariaDescribedBy]="describedBy('id')"
+          [error]="invalid('id')"
+          [harnessInnerAria]="{ readonly: formMode() === 'edit' ? '' : null }"
+          (inputEvent)="formId.set(valueOf($event))"
+        ></ngx-decaf-input>
         <p
           [class]="theme.fieldHint"
           [id]="fieldHintId('id')"
@@ -86,7 +88,9 @@
         @if (showErrors() && errors().id) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('id')"
             data-testid="provider-form-id-error"
           >
             {{ idErrorKey(errors().id) | translate }}
@@ -95,26 +99,29 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('label')"
-        >
-          {{ 'harness.ai.providers.labelLabel' | translate }}
-        </label>
-        <input
-          [class]="invalid('label') ? theme.inputInvalid : theme.input"
+          [label]="'harness.ai.providers.labelLabel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
           autocomplete="off"
-          [id]="fieldId('label')"
+          [for]="fieldId('label')"
+          [name]="'label'"
+          [className]="invalid('label') ? theme.inputInvalid : theme.input"
           data-testid="provider-form-label"
           [value]="formLabel()"
-          [attr.aria-invalid]="showErrors() && errors().label ? 'true' : null"
-          (input)="formLabel.set($any($event.target).value)"
-        />
+          [ariaDescribedBy]="describedBy('label')"
+          [error]="invalid('label')"
+          (inputEvent)="formLabel.set(valueOf($event))"
+        ></ngx-decaf-input>
         @if (showErrors() && errors().label) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('label')"
             data-testid="provider-form-label-error"
           >
             {{ 'harness.ai.providers.required' | translate }}
@@ -123,24 +130,24 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('baseUrl')"
-        >
-          {{ 'harness.ai.providers.baseUrlLabel' | translate }}
-        </label>
-        <input
-          [class]="invalid('baseUrl') ? theme.inputInvalid : theme.input"
+          [label]="'harness.ai.providers.baseUrlLabel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="url"
           inputmode="url"
           autocomplete="off"
-          [id]="fieldId('baseUrl')"
+          [for]="fieldId('baseUrl')"
+          [name]="'baseUrl'"
+          [className]="invalid('baseUrl') ? theme.inputInvalid : theme.input"
           data-testid="provider-form-base-url"
           [value]="formBaseUrl()"
-          [attr.aria-describedby]="fieldHintId('baseUrl')"
-          [attr.aria-invalid]="showErrors() && errors().baseUrl ? 'true' : null"
-          (input)="formBaseUrl.set($any($event.target).value)"
-        />
+          [ariaDescribedBy]="describedBy('baseUrl')"
+          [error]="invalid('baseUrl')"
+          (inputEvent)="formBaseUrl.set(valueOf($event))"
+        ></ngx-decaf-input>
         <p
           [class]="theme.fieldHint"
           [id]="fieldHintId('baseUrl')"
@@ -150,7 +157,9 @@
         @if (showErrors() && errors().baseUrl) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('baseUrl')"
             data-testid="provider-form-baseUrl-error"
           >
             {{ 'harness.ai.providers.invalidBaseUrl' | translate }}
@@ -159,22 +168,22 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('models')"
-        >
-          {{ 'harness.ai.providers.models' | translate }}
-        </label>
-        <textarea
-          [class]="theme.input + ' ' + theme.textarea"
-          rows="2"
-          [id]="fieldId('models')"
+          [label]="'harness.ai.providers.models'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="2"
+          [for]="fieldId('models')"
+          [name]="'models'"
+          [className]="theme.input + ' ' + theme.textarea"
           data-testid="provider-form-models"
           [value]="formModels()"
-          [attr.aria-describedby]="fieldHintId('models')"
-          [attr.aria-invalid]="showErrors() && errors().models ? 'true' : null"
-          (input)="formModels.set($any($event.target).value)"
-        ></textarea>
+          [ariaDescribedBy]="describedBy('models')"
+          [error]="invalid('models')"
+          (inputEvent)="formModels.set(valueOf($event))"
+        ></ngx-decaf-text-area>
         <p
           [class]="theme.fieldHint"
           [id]="fieldHintId('models')"
@@ -184,7 +193,9 @@
         @if (showErrors() && errors().models) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('models')"
             data-testid="provider-form-models-error"
           >
             {{ 'harness.ai.providers.invalidModels' | translate }}
@@ -193,29 +204,29 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('defaultModel')"
-        >
-          {{ 'harness.ai.providers.defaultModel' | translate }}
-        </label>
-        <select
-          [class]="theme.input"
-          [id]="fieldId('defaultModel')"
+          [label]="'harness.ai.providers.defaultModel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="fieldId('defaultModel')"
+          [name]="'defaultModel'"
+          [className]="theme.input"
           data-testid="provider-form-default-model"
+          [options]="defaultModelOptions()"
           [value]="formDefaultModel()"
-          [attr.aria-invalid]="showErrors() && errors().defaultModel ? 'true' : null"
-          (change)="formDefaultModel.set($any($event.target).value)"
-        >
-          <option value=""></option>
-          @for (model of parsedModels(); track model) {
-            <option [value]="model">{{ model }}</option>
-          }
-        </select>
+          [translatable]="false"
+          [error]="invalid('defaultModel')"
+          [placeholder]="'harness.ai.providers.defaultModel' | translate"
+          (changeEvent)="formDefaultModel.set(valueOf($event))"
+        ></ngx-decaf-select>
         @if (showErrors() && errors().defaultModel) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('defaultModel')"
             data-testid="provider-form-defaultModel-error"
           >
             {{ 'harness.ai.providers.invalidDefaultModel' | translate }}
@@ -224,24 +235,24 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('apiKey')"
-        >
-          {{ 'harness.ai.providers.apiKeyLabel' | translate }}
-        </label>
-        <input
-          [class]="theme.input"
-          type="password"
+          [label]="'harness.ai.providers.apiKeyLabel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-password-field
           autocomplete="new-password"
-          [id]="fieldId('apiKey')"
+          [showToggle]="false"
+          [for]="fieldId('apiKey')"
+          [name]="'apiKey'"
+          [className]="theme.input"
           data-testid="provider-form-api-key"
           [value]="formApiKey()"
           [placeholder]="'harness.ai.providers.apiKeyPlaceholder' | translate"
-          [attr.aria-describedby]="fieldHintId('apiKey')"
-          [attr.aria-invalid]="showErrors() && errors().credential ? 'true' : null"
-          (input)="formApiKey.set($any($event.target).value)"
-        />
+          [ariaDescribedBy]="describedBy('apiKey')"
+          [error]="invalid('credential')"
+          (inputEvent)="formApiKey.set(valueOf($event))"
+        ></ngx-decaf-password-field>
         <p
           [class]="theme.fieldHint"
           [id]="fieldHintId('apiKey')"
@@ -254,24 +265,24 @@
       </div>
 
       <div [class]="theme.field">
-        <label
-          [class]="theme.label"
+        <ngx-decaf-label
           [for]="fieldId('credential')"
-        >
-          {{ 'harness.ai.providers.credentialLabel' | translate }}
-        </label>
-        <input
-          [class]="invalid('credential') ? theme.inputInvalid : theme.input"
-          type="password"
+          [label]="'harness.ai.providers.credentialLabel'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-password-field
           autocomplete="new-password"
-          [id]="fieldId('credential')"
+          [showToggle]="false"
+          [for]="fieldId('credential')"
+          [name]="'credential'"
+          [className]="invalid('credential') ? theme.inputInvalid : theme.input"
           data-testid="provider-form-credential"
           [value]="formCredential()"
           [placeholder]="'harness.ai.providers.credentialPlaceholder' | translate"
-          [attr.aria-describedby]="fieldHintId('credential')"
-          [attr.aria-invalid]="showErrors() && errors().credential ? 'true' : null"
-          (input)="formCredential.set($any($event.target).value)"
-        />
+          [ariaDescribedBy]="describedBy('credential')"
+          [error]="invalid('credential')"
+          (inputEvent)="formCredential.set(valueOf($event))"
+        ></ngx-decaf-password-field>
         <p
           [class]="theme.fieldHint"
           [id]="fieldHintId('credential')"
@@ -286,7 +297,9 @@
         @if (showErrors() && errors().credential) {
           <p
             [class]="theme.fieldError"
-            role="alert"
+            data-slot="field-error"
+            role="alert" aria-live="assertive"
+            [id]="fieldErrorId('credential')"
             data-testid="provider-form-credential-error"
           >
             {{
@@ -301,32 +314,34 @@
         }
       </div>
 
-      <label [class]="theme.toggle">
-        <input
-          type="checkbox"
-          [checked]="formEnabled()"
-          data-testid="provider-form-enabled"
-          (change)="formEnabled.set($any($event.target).checked)"
-        />
-        <span>{{ 'harness.ai.providers.enabledLabel' | translate }}</span>
-      </label>
+      <ngx-decaf-checkbox
+        [for]="fieldId('enabled')"
+        [name]="'enabled'"
+        [label]="'harness.ai.providers.enabledLabel'"
+        [className]="theme.toggle"
+        [checked]="formEnabled()"
+        data-testid="provider-form-enabled"
+        (changeEvent)="formEnabled.set($event.value === 'true')"
+      ></ngx-decaf-checkbox>
 
       <div [class]="theme.actions">
-        <button
+        <ngx-decaf-button
           type="submit"
-          [class]="theme.button + ' ' + theme.buttonPrimary"
+          [unstyled]="true"
+          [className]="theme.buttonPrimary"
           data-testid="provider-form-save"
         >
           {{ 'harness.ai.providers.save' | translate }}
-        </button>
-        <button
+        </ngx-decaf-button>
+        <ngx-decaf-button
           type="button"
-          [class]="theme.button"
+          [unstyled]="true"
+          [className]="theme.button"
           data-testid="provider-form-cancel"
-          (click)="cancel()"
+          (clickEvent)="cancel()"
         >
           {{ 'harness.ai.providers.cancel' | translate }}
-        </button>
+        </ngx-decaf-button>
       </div>
     </form>
   }
@@ -334,7 +349,7 @@
   @if (!records().length) {
     <p
       [class]="theme.empty"
-      role="status"
+      role="status" aria-live="polite"
       data-testid="provider-empty"
     >
       {{ 'harness.ai.providers.emptyRecords' | translate }}
@@ -357,12 +372,13 @@
           [attr.data-testid]="'provider-record-' + record.id"
         >
           <header [class]="theme.rowHeader">
-            <h4 [class]="theme.rowTitle">{{ record.label || record.id }}</h4>
-            <code [class]="theme.code">{{ record.id }}</code>
-            <span [class]="theme.badges">
+            <h4 [class]="theme.rowTitle" data-slot="row-title">{{ record.label || record.id }}</h4>
+            <code [class]="theme.code" data-slot="code">{{ record.id }}</code>
+            <span [class]="theme.badges" data-slot="badges">
               @if (isDefault(record)) {
                 <span
                   [class]="theme.badge['default']"
+                  data-slot="badge"
                   data-state="default"
                 >
                   {{ 'harness.ai.providers.defaultBadge' | translate }}
@@ -370,6 +386,7 @@
               }
               <span
                 [class]="theme.badge[record.enabled ? 'enabled' : 'disabled']"
+                data-slot="badge"
                 [attr.data-state]="record.enabled ? 'enabled' : 'disabled'"
               >
                 {{
@@ -379,6 +396,7 @@
               </span>
               <span
                 [class]="theme.badge[record.hasCredential ? 'ok' : 'missing']"
+                data-slot="badge"
                 [attr.data-state]="record.hasCredential ? 'ok' : 'missing'"
               >
                 {{
@@ -391,78 +409,80 @@
             </span>
           </header>
 
-          <p [class]="theme.rowMeta">
-            <code [class]="theme.code">{{ record.baseUrl }}</code>
+          <p [class]="theme.rowMeta" data-slot="row-meta">
+            <code [class]="theme.code" data-slot="code">{{ record.baseUrl }}</code>
           </p>
-          <p [class]="theme.rowMeta">
+          <p [class]="theme.rowMeta" data-slot="row-meta">
             {{ 'harness.ai.providers.modelsCount' | translate: { count: record.models.length } }}
             · {{ 'harness.ai.providers.defaultModel' | translate }}:
-            <code [class]="theme.code">{{ record.defaultModel }}</code>
+            <code [class]="theme.code" data-slot="code">{{ record.defaultModel }}</code>
           </p>
 
           <div [class]="theme.rowActions">
-            <button
+            <ngx-decaf-button
               type="button"
-              [class]="busyId() === record.id ? theme.button + ' ' + theme.buttonDisabled : theme.button"
+              [unstyled]="true"
+              [className]="busyId() === record.id ? theme.button + ' ' + theme.buttonDisabled : theme.button"
               [attr.data-testid]="'provider-test-' + record.id"
               [disabled]="busyId() === record.id"
-              (click)="runTest(record.id)"
+              (clickEvent)="runTest(record.id)"
             >
               {{
                 (busyId() === record.id ? 'harness.ai.providers.testing' : 'harness.ai.providers.test') | translate
               }}
-            </button>
-            <button
+            </ngx-decaf-button>
+            <ngx-decaf-button
               type="button"
-              [class]="theme.button"
+              [unstyled]="true"
+              [className]="theme.button"
               [attr.data-testid]="'provider-edit-' + record.id"
-              (click)="startEdit(record)"
+              (clickEvent)="startEdit(record)"
             >
               {{ 'harness.ai.providers.edit' | translate }}
-            </button>
-            <button
+            </ngx-decaf-button>
+            <ngx-decaf-button
               type="button"
-              [class]="theme.button + ' ' + theme.buttonDanger"
+              [unstyled]="true"
+              [className]="theme.buttonDanger"
               [attr.data-testid]="'provider-remove-' + record.id"
-              (click)="requestRemove(record.id)"
+              (clickEvent)="requestRemove(record.id)"
             >
               {{ 'harness.ai.providers.remove' | translate }}
-            </button>
+            </ngx-decaf-button>
 
             <span [class]="theme.defaultGroup">
-              <label
-                [class]="theme.label + ' ' + theme.labelInline"
+              <ngx-decaf-label
                 [for]="defaultModelId(record.id)"
-              >
-                {{ 'harness.ai.providers.defaultModel' | translate }}
-              </label>
-              <select
-                [class]="theme.input + ' ' + theme.inputInline"
-                [id]="defaultModelId(record.id)"
-                [attr.data-testid]="'provider-default-model-' + record.id"
+                [label]="'harness.ai.providers.defaultModel'"
+                [className]="theme.label + ' ' + theme.labelInline"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
                 #dm
+                [for]="defaultModelId(record.id)"
+                [name]="'default-model-' + record.id"
+                [className]="theme.input + ' ' + theme.inputInline"
+                [attr.data-testid]="'provider-default-model-' + record.id"
+                [options]="modelOptions(record)"
                 [value]="record.defaultModel"
-              >
-                @for (model of record.models; track model) {
-                  <option [value]="model">{{ model }}</option>
-                }
-              </select>
-              <button
+                [translatable]="false"
+                [placeholder]="'harness.ai.providers.defaultModel' | translate"
+              ></ngx-decaf-select>
+              <ngx-decaf-button
                 type="button"
-                [class]="theme.button"
+                [unstyled]="true"
+                [className]="theme.button"
                 [attr.data-testid]="'provider-set-default-' + record.id"
-                (click)="setDefault(record, dm.value)"
+                (clickEvent)="setDefault(record, valueOf(dm.value()))"
               >
                 {{ 'harness.ai.providers.setDefault' | translate }}
-              </button>
+              </ngx-decaf-button>
             </span>
           </div>
 
           @if (testResults()[record.id]; as result) {
             <p
               [class]="theme.test[result.ok ? 'ok' : 'error']"
-              role="status"
-              aria-live="polite"
+              role="status" aria-live="polite"
               [attr.data-state]="result.ok ? 'ok' : 'error'"
               [attr.data-testid]="'provider-test-result-' + record.id"
             >
@@ -487,6 +507,7 @@
       [class]="theme.confirm"
       role="alertdialog"
       aria-modal="false"
+      aria-live="assertive"
       data-testid="provider-remove-confirm"
       [attr.aria-labelledby]="removalTitleId()"
     >
@@ -506,7 +527,7 @@
         >
           @for (session of pending.sessionsPinned; track session.sessionId) {
             <li>
-              <code [class]="theme.code">{{ session.sessionId }}</code>
+              <code [class]="theme.code" data-slot="code">{{ session.sessionId }}</code>
               — {{ session.title || session.model }}
             </li>
           }
@@ -515,22 +536,24 @@
         <p>{{ 'harness.ai.providers.removeNoPinned' | translate }}</p>
       }
       <div [class]="theme.actions">
-        <button
+        <ngx-decaf-button
           type="button"
-          [class]="theme.button + ' ' + theme.buttonDanger"
+          [unstyled]="true"
+          [className]="theme.buttonDanger"
           data-testid="provider-remove-confirm-button"
-          (click)="confirmRemove()"
+          (clickEvent)="confirmRemove()"
         >
           {{ 'harness.ai.providers.removeConfirm' | translate }}
-        </button>
-        <button
+        </ngx-decaf-button>
+        <ngx-decaf-button
           type="button"
-          [class]="theme.button"
+          [unstyled]="true"
+          [className]="theme.button"
           data-testid="provider-remove-cancel"
-          (click)="cancelRemoval()"
+          (clickEvent)="cancelRemoval()"
         >
           {{ 'harness.ai.providers.removeKeep' | translate }}
-        </button>
+        </ngx-decaf-button>
       </div>
     </section>
   }

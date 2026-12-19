@@ -89,25 +89,26 @@ describe('HarnessRecoverableGroupComponent', () => {
     expect(group).not.toBeNull();
     expect(normalize(byTestId(fixture, 'recoverable-label')?.textContent)).toBe('Recoverable');
 
-    const buttons = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button'));
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0].getAttribute('data-testid')).toBe('recoverable-s-1');
-    expect(buttons[0].getAttribute('title')).toBe('Crashed deploy');
-    expect(normalize(buttons[0].querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe(
-      'Crashed deploy'
-    );
-    expect(normalize(buttons[0].querySelector('[data-testid="recoverable-badge"]')?.textContent)).toBe('interrupted');
-
-    expect(buttons[1].getAttribute('data-testid')).toBe('recoverable-s-2');
-    expect(normalize(buttons[1].querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe('s-2');
-    expect(normalize(buttons[1].querySelector('[data-testid="recoverable-badge"]')?.textContent)).toBe('interrupted');
+    const first = byTestId(fixture, 'recoverable-s-1');
+    const second = byTestId(fixture, 'recoverable-s-2');
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    const firstButton = first!.querySelector<HTMLButtonElement>('button');
+    const secondButton = second!.querySelector<HTMLButtonElement>('button');
+    expect(firstButton).not.toBeNull();
+    expect(secondButton).not.toBeNull();
+    expect(firstButton!.getAttribute('title')).toBe('Crashed deploy');
+    expect(normalize(first!.querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe('Crashed deploy');
+    expect(normalize(first!.querySelector('[data-testid="recoverable-badge"]')?.textContent)).toBe('interrupted');
+    expect(normalize(second!.querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe('s-2');
+    expect(normalize(second!.querySelector('[data-testid="recoverable-badge"]')?.textContent)).toBe('interrupted');
   });
 
   it('uses the session id for a blank title', () => {
     const fixture = mount([item('session-blank', { title: '  ' })]);
 
-    const button = root(fixture).querySelector<HTMLButtonElement>('button[data-testid="recoverable-session-blank"]')!;
-    expect(normalize(button.querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe('session-blank');
+    const host = byTestId(fixture, 'recoverable-session-blank')!;
+    expect(normalize(host.querySelector('[data-testid="recoverable-title"]')?.textContent)).toBe('session-blank');
   });
 
   it('emits openSession with the chosen session id', () => {
@@ -116,8 +117,8 @@ describe('HarnessRecoverableGroupComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.openSession.subscribe((id) => opened.push(id));
 
-    root(fixture).querySelector<HTMLButtonElement>('button[data-testid="recoverable-s-2"]')!.click();
-    root(fixture).querySelector<HTMLButtonElement>('button[data-testid="recoverable-s-1"]')!.click();
+    byTestId(fixture, 'recoverable-s-2')!.querySelector<HTMLButtonElement>('button')!.click();
+    byTestId(fixture, 'recoverable-s-1')!.querySelector<HTMLButtonElement>('button')!.click();
 
     expect(opened).toEqual(['s-2', 's-1']);
   });

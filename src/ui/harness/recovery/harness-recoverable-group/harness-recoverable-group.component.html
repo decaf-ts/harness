@@ -6,12 +6,13 @@
     <ul [class]="theme.list" role="list">
       @for (item of items(); track item.sessionId) {
         <li>
-          <button
+          <ngx-decaf-button
             type="button"
-            [class]="theme.item"
+            [unstyled]="true"
+            [className]="theme.item"
             [attr.data-testid]="'recoverable-' + item.sessionId"
-            [attr.title]="item.title ?? item.sessionId"
-            (click)="openSession.emit(item.sessionId)"
+            [harnessInnerAria]="{ title: item.title ?? item.sessionId }"
+            (clickEvent)="openSession.emit(item.sessionId)"
           >
             <span [class]="theme.itemTitle" data-testid="recoverable-title">{{
               item.title?.trim() || item.sessionId
@@ -19,7 +20,7 @@
             <span [class]="theme.badge" data-testid="recoverable-badge">
               {{ 'resume.recoverable.badge' | translateFallback: 'interrupted' }}
             </span>
-          </button>
+          </ngx-decaf-button>
         </li>
       }
     </ul>

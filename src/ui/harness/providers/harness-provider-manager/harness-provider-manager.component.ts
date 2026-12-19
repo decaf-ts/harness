@@ -12,7 +12,19 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, DcfTranslatePipe, Dynamic, NgxMediaService } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfPasswordFieldComponent,
+  DcfSelectComponent,
+  DcfTextAreaComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type {
   HarnessProviderConnectionTestResult,
@@ -24,6 +36,7 @@ import type {
   HarnessProviderView,
   HarnessProviderWriteRequest,
 } from '../../ai/types';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IHarnessProviderManagerTheme } from './theme';
 import { harnessProviderManagerTheme } from './theme';
 
@@ -291,7 +304,17 @@ let nextManagerId = 0;
   selector: 'ngx-decaf-harness-provider-manager',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfPasswordFieldComponent,
+    DcfSelectComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+  ],
   templateUrl: './harness-provider-manager.component.html',
   styleUrl: './harness-provider-manager.component.scss',
 })
@@ -391,6 +414,12 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
   readonly formMode = computed<'add' | 'edit'>(() => (this.adding() ? 'add' : 'edit'));
   /** Model ids parsed from {@link formModels}. */
   readonly parsedModels = computed(() => parseProviderModels(this.formModels()));
+
+  /** Select options of the default-model field: an empty choice plus every parsed model. */
+  readonly defaultModelOptions = computed(() => [
+    { value: '', text: '' },
+    ...this.parsedModels().map((model) => ({ value: model, text: model })),
+  ]);
   /** The record being edited, or `null`. */
   readonly editingRecord = computed(() => this.records().find((record) => record.id === this.editingId()) ?? null);
   /** Whether the provider being edited already has a stored credential. */
@@ -663,6 +692,58 @@ export class HarnessProviderManagerComponent implements IDecafComponent, OnInit 
    */
   fieldHintId(key: string): string {
     return `${this.uid()}-hint-${key}`;
+  }
+
+  /**
+   * @description Build a stable DOM id for a field error message.
+   * @param {string} key - the field key.
+   * @returns {string} the error element id.
+   * @method
+   * @memberOf HarnessProviderManagerComponent
+   */
+  fieldErrorId(key: string): string {
+    return `${this.uid()}-field-error-${key}`;
+  }
+
+  /**
+   * @description Compose the ids describing a field: its hint and, while invalid, its error.
+   * @param {keyof HarnessProviderValidationErrors} key - the field key.
+   * @returns {string} the space-separated `aria-describedby` value.
+   * @method
+   * @memberOf HarnessProviderManagerComponent
+   */
+  describedBy(key: string): string {
+    const hint = this.fieldHintId(key);
+    const errors = this.errors() as Record<string, string | undefined>;
+    return this.showErrors() && errors[key] ? `${hint} ${this.fieldErrorId(key)}` : hint;
+  }
+
+  /**
+   * @description Read a string value from a library field event or value.
+   * @summary Accepts either the library event detail (`{ value }`) or a bare
+   * value signal result, returning an empty string for `null`/`undefined`.
+   * @param {unknown} value - the event detail or bare value.
+   * @returns {string} the normalized string value.
+   * @method
+   * @memberOf HarnessProviderManagerComponent
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
+  }
+
+  /**
+   * @description Select options for a record's default-model select.
+   * @param {HarnessProviderView} record - the provider record.
+   * @returns {{ value: string; text: string }[]} one option per declared model.
+   * @method
+   * @memberOf HarnessProviderManagerComponent
+   */
+  modelOptions(record: HarnessProviderView): Array<{ value: string; text: string }> {
+    return record.models.map((model) => ({ value: model, text: model }));
   }
 
   /**

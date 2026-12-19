@@ -253,6 +253,39 @@ describe('HarnessProviderManagerComponent', () => {
     return host(fixture).querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
   }
 
+  function innerControl<T extends HTMLElement>(
+    fixture: ComponentFixture<unknown>,
+    id: string,
+    selector: string
+  ): T {
+    const control = byTestId(fixture, id)?.querySelector<T>(selector) ?? null;
+    expect(control, `${selector} inside ${id}`).not.toBeNull();
+    return control as T;
+  }
+
+  function innerInput(fixture: ComponentFixture<unknown>, id: string): HTMLInputElement {
+    return innerControl<HTMLInputElement>(fixture, id, 'input');
+  }
+
+  function clickControl(fixture: ComponentFixture<unknown>, id: string): void {
+    innerControl<HTMLButtonElement>(fixture, id, 'button').click();
+    fixture.detectChanges();
+  }
+
+  function chooseSelect(fixture: ComponentFixture<unknown>, id: string, text: string): void {
+    const host = byTestId(fixture, id)!;
+    const combobox = host.querySelector<HTMLElement>('[role="combobox"]');
+    expect(combobox, `combobox inside ${id}`).not.toBeNull();
+    combobox!.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (candidate) => normalize(candidate.textContent) === text
+    );
+    expect(option, `option ${text} inside ${id}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+  }
+
   describe('redaction', () => {
     it('never renders an existing reference/key and keeps the credential input blank on edit', () => {
       const view = record({
@@ -267,10 +300,9 @@ describe('HarnessProviderManagerComponent', () => {
       expect(root.textContent).not.toContain('CUSTOM_SECRET_KEY');
       expect(root.textContent).not.toContain('credential:');
 
-      (byTestId(fixture, 'provider-edit-custom-secret') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-edit-custom-secret');
 
-      const credential = byTestId(fixture, 'provider-form-credential') as HTMLInputElement;
+      const credential = innerInput(fixture, 'provider-form-credential');
       expect(credential.type).toBe('password');
       expect(credential.value).toBe('');
       expect(credential.hasAttribute('value')).toBe(false);
@@ -282,7 +314,7 @@ describe('HarnessProviderManagerComponent', () => {
 
     it('only shows "Configured · not shown" when hasCredential is true', () => {
       const withCredential = mount({
-        records: [record({ id: 'has-cred', hasCredential: true })],
+        records: [record({ id: 'with-cred', hasCredential: true })],
       });
       const configuredText = normalize(host(withCredential).textContent);
       expect(configuredText).toContain(resolve(en, 'harness.ai.providers.credentialConfigured'));
@@ -301,8 +333,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: unknown[] = [];
       fixture.componentInstance.create.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-add-custom') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-add-custom');
       fixture.componentInstance.formId.set('BAD ID');
       fixture.componentInstance.formLabel.set('Custom');
       fixture.detectChanges();
@@ -313,7 +344,7 @@ describe('HarnessProviderManagerComponent', () => {
       fixture.detectChanges();
 
       expect(emitted).toHaveLength(0);
-      expect(byTestId(fixture, 'provider-form-id')?.getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-id').getAttribute('aria-invalid')).toBe('true');
     });
   });
 
@@ -323,8 +354,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: HarnessProviderWriteRequest[] = [];
       fixture.componentInstance.create.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-add-custom') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-add-custom');
       const c = fixture.componentInstance;
       c.formId.set('custom-openai');
       c.formLabel.set('Custom OpenAI');
@@ -360,8 +390,7 @@ describe('HarnessProviderManagerComponent', () => {
       }> = [];
       fixture.componentInstance.update.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-edit-custom-openai') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-edit-custom-openai');
       fixture.componentInstance.formLabel.set('Renamed provider');
       fixture.detectChanges();
 
@@ -399,8 +428,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: unknown[] = [];
       fixture.componentInstance.create.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-add-custom') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-add-custom');
       const component = fixture.componentInstance;
       component.formId.set('pdm.ai');
       component.formLabel.set('pdm.ai');
@@ -415,18 +443,16 @@ describe('HarnessProviderManagerComponent', () => {
 
       expect(emitted).toHaveLength(0);
       expect(byTestId(fixture, 'provider-form')).not.toBeNull();
-      expect(byTestId(fixture, 'provider-form-id')?.getAttribute('aria-invalid')).toBeNull();
-      expect(byTestId(fixture, 'provider-form-base-url')?.getAttribute('aria-invalid')).toBe('true');
-      expect(byTestId(fixture, 'provider-form-credential')?.getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-id').getAttribute('aria-invalid')).toBeNull();
+      expect(innerInput(fixture, 'provider-form-base-url').getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-credential').getAttribute('aria-invalid')).toBe('true');
       const errors = Array.from(
         host(fixture).querySelectorAll('[data-testid^="provider-form-"][data-testid$="-error"]')
       ).map((node) => normalize(node.textContent));
       expect(errors).toContain(resolve(en, 'harness.ai.providers.invalidBaseUrl'));
       expect(errors).toContain(resolve(en, 'harness.ai.providers.credentialRequired'));
-      expect((byTestId(fixture, 'provider-form-id') as HTMLInputElement).value).toBe('pdm.ai');
-      expect((byTestId(fixture, 'provider-form-base-url') as HTMLInputElement).value).toBe(
-        'http://insecure.example.com/v1'
-      );
+      expect(innerInput(fixture, 'provider-form-id').value).toBe('pdm.ai');
+      expect(innerInput(fixture, 'provider-form-base-url').value).toBe('http://insecure.example.com/v1');
     });
 
     it('keeps the form open with values after a valid submit until successMessage is published', () => {
@@ -434,8 +460,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: HarnessProviderWriteRequest[] = [];
       fixture.componentInstance.create.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-add-custom') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      clickControl(fixture, 'provider-add-custom');
       fillPdmForm(fixture);
 
       (byTestId(fixture, 'provider-form') as HTMLFormElement).dispatchEvent(
@@ -453,8 +478,8 @@ describe('HarnessProviderManagerComponent', () => {
         apiKey: 'pdm-raw-key-value',
       });
       expect(byTestId(fixture, 'provider-form')).not.toBeNull();
-      expect((byTestId(fixture, 'provider-form-id') as HTMLInputElement).value).toBe('pdm.ai');
-      expect((byTestId(fixture, 'provider-form-api-key') as HTMLInputElement).value).toBe('pdm-raw-key-value');
+      expect(innerInput(fixture, 'provider-form-id').value).toBe('pdm.ai');
+      expect(innerInput(fixture, 'provider-form-api-key').value).toBe('pdm-raw-key-value');
 
       fixture.componentRef.setInput('submitError', 'HTTP 502: save failed');
       fixture.detectChanges();
@@ -484,9 +509,8 @@ describe('HarnessProviderManagerComponent', () => {
       const row = byTestId(fixture, 'provider-record-custom-openai') as HTMLElement;
       expect(normalize(row.textContent)).toContain(resolve(en, 'harness.ai.providers.defaultBadge'));
 
-      const select = byTestId(fixture, 'provider-default-model-custom-openai') as HTMLSelectElement;
-      select.value = 'model-b';
-      (byTestId(fixture, 'provider-set-default-custom-openai') as HTMLButtonElement).click();
+      chooseSelect(fixture, 'provider-default-model-custom-openai', 'model-b');
+      clickControl(fixture, 'provider-set-default-custom-openai');
 
       expect(emitted).toEqual([{ provider: 'custom-openai', model: 'model-b' }]);
     });
@@ -509,7 +533,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: string[] = [];
       fixture.componentInstance.test.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-test-custom-openai') as HTMLButtonElement).click();
+      clickControl(fixture, 'provider-test-custom-openai');
 
       expect(emitted).toEqual(['custom-openai']);
     });
@@ -586,7 +610,7 @@ describe('HarnessProviderManagerComponent', () => {
       const emitted: string[] = [];
       fixture.componentInstance.removeRequest.subscribe((event) => emitted.push(event));
 
-      (byTestId(fixture, 'provider-remove-custom-openai') as HTMLButtonElement).click();
+      clickControl(fixture, 'provider-remove-custom-openai');
 
       expect(emitted).toEqual(['custom-openai']);
     });
@@ -623,8 +647,8 @@ describe('HarnessProviderManagerComponent', () => {
         cancelled += 1;
       });
 
-      (byTestId(fixture, 'provider-remove-confirm-button') as HTMLButtonElement).click();
-      (byTestId(fixture, 'provider-remove-cancel') as HTMLButtonElement).click();
+      clickControl(fixture, 'provider-remove-confirm-button');
+      clickControl(fixture, 'provider-remove-cancel');
 
       expect(confirmed).toEqual(['custom-openai']);
       expect(cancelled).toBe(1);
@@ -806,8 +830,8 @@ describe('HarnessProviderManagerComponent', () => {
       const uid = 'caller-uid';
       const custom = mount({ uid, autoOpen: true });
       expect(custom.componentInstance.fieldId('id')).toBe(`${uid}-field-id`);
-      expect(byTestId(custom, 'provider-form-id')!.id).toBe(`${uid}-field-id`);
-      expect((byTestId(custom, 'provider-form-credential') as HTMLInputElement).value).toBe('');
+      expect(innerInput(custom, 'provider-form-id').id).toBe(`${uid}-field-id`);
+      expect(innerInput(custom, 'provider-form-credential').value).toBe('');
     });
 
     it('follows the media service dark palette and honours enableDarkMode', () => {
@@ -856,9 +880,9 @@ describe('HarnessProviderManagerComponent', () => {
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'provider-submit-error')).not.toBeNull();
-      expect(byTestId(fixture, 'provider-form-id')?.getAttribute('aria-invalid')).toBe('true');
-      expect(byTestId(fixture, 'provider-form-base-url')?.getAttribute('aria-invalid')).toBe('true');
-      expect(byTestId(fixture, 'provider-form-credential')?.getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-id').getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-base-url').getAttribute('aria-invalid')).toBe('true');
+      expect(innerInput(fixture, 'provider-form-credential').getAttribute('aria-invalid')).toBe('true');
       await expectNoAxeViolations(host(fixture));
     });
 
@@ -971,7 +995,7 @@ describe('HarnessProvidersPage provider management integration', () => {
     expect(text).toContain(`Connected · 2 models · 18 ms`);
     expect(text).toContain('sess-9');
     expect(html.querySelector('[data-testid="provider-submit-error"]')).not.toBeNull();
-    expect(byTestIdIn(fixture, 'provider-test-custom-openai').hasAttribute('disabled')).toBe(true);
+    expect(byTestIdIn(fixture, 'provider-test-custom-openai').querySelector('button')?.hasAttribute('disabled')).toBe(true);
 
     // Outputs forwarded from the embedded manager.
     const forwarded: string[] = [];

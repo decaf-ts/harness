@@ -88,8 +88,12 @@ The table keeps `thead` with `th scope="col"`; no interactive control is added.
   `dcf-palette-dark` on the host (asserted by the spec).
 - **Keep every data-testid, `data-status` and `th scope="col"`.** The story `play` functions
   and downstream verification query them.
-- **Every visual class comes from `theme.ts`** — the `dcf-harness-plan-table__*` hook classes
-  ride along in the slot strings. Do not reintroduce the old `.plan-*` selectors.
+- **Every visual class comes from `theme.ts`** — only the root slot carries the stable
+  non-BEM `dcf-harness-plan-table` hook; every other slot is plain Tailwind utilities. Do not
+  reintroduce BEM or legacy class hooks.
+- **The table stays a native `<table>`** (caption + `th scope="col"`): the row shape and
+  per-step state pills do not fit the model-driven `ngx-decaf-table` (flagged in the batch B3
+  report).
 - **`row` and `cell` are shared slots**; the old descendant `td` rule (padding, border,
   last-row border removal) now lives in those two slots, so a new cell uses
   `cellClass(theme.<column>)` instead of adding its own padding.

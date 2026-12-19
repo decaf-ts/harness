@@ -1,0 +1,503 @@
+<section [class]="theme.root" data-testid="integrations-page">
+  <aside [class]="theme.list" [attr.aria-label]="'harness.integrations.listLabel' | translate">
+    <div [class]="theme.listHead">
+      <h1 [class]="theme.listTitle">{{ 'harness.integrations.title' | translate }}</h1>
+      <ngx-decaf-label
+        [for]="searchId"
+        [label]="'harness.integrations.search'"
+        [className]="theme.searchLabel"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
+        type="search"
+        [for]="searchId"
+        [name]="'integrations-search'"
+        [className]="theme.searchInput"
+        data-testid="integrations-search"
+        [value]="searchTerm()"
+        [placeholder]="'harness.integrations.search'"
+        (inputEvent)="onSearch($event)"
+      ></ngx-decaf-input>
+    </div>
+    @for (group of groups(); track group.kind) {
+      <div [class]="theme.group" data-testid="integrations-group" [attr.data-group]="group.kind">
+        <div [class]="theme.groupTitle">{{ group.labelKey | translate }}</div>
+        @for (provider of group.providers; track provider.id) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="
+              provider.id === selectedId() ? theme.item + ' ' + theme.itemActive : theme.item
+            "
+            [attr.data-testid]="'integration-' + provider.id"
+            [ariaPressed]="provider.id === selectedId()"
+            (clickEvent)="select(provider.id)"
+          >
+            <span [class]="theme.logo" aria-hidden="true">{{ provider.glyph }}</span>
+            <span [class]="theme.itemText">
+              <span [class]="theme.itemName">{{ provider.nameKey | translate }}</span>
+              <span [class]="theme.itemMeta">{{ provider.detailKey | translate }}</span>
+            </span>
+            <span
+              [class]="
+                theme.pill + ' ' + theme.itemPill + ' ' + (provider.state === 'connected' ? theme.pillOn : '')
+              "
+              data-slot="pill"
+              [attr.data-state]="provider.state"
+            >
+              {{
+                (provider.state === 'connected'
+                  ? 'harness.integrations.state.on'
+                  : 'harness.integrations.state.off'
+                ) | translate
+              }}
+            </span>
+          </ngx-decaf-button>
+        }
+      </div>
+    }
+  </aside>
+
+  <div [class]="theme.main" data-testid="integration-detail" [attr.data-provider]="selected().id">
+    <header [class]="theme.topbar" data-slot="topbar">
+      <span [class]="theme.logo + ' ' + theme.logoSmall" aria-hidden="true">{{ selected().glyph }}</span>
+      <h2 [class]="theme.name">{{ selected().nameKey | translate }}</h2>
+      <span
+        [class]="theme.pill + ' ' + (selected().state === 'connected' ? theme.pillOn : '')"
+        data-slot="pill"
+        [attr.data-state]="selected().state"
+      >
+        {{
+          (selected().state === 'connected'
+            ? 'harness.integrations.connected'
+            : 'harness.integrations.notConnected'
+          ) | translate
+        }}
+      </span>
+      <div [class]="theme.spacer"></div>
+      <span [class]="theme.chip" data-slot="chip">{{ 'harness.integrations.lastSync' | translate }}</span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="integration-test-connection"
+      >
+        {{ 'harness.integrations.testConnection' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="integration-save"
+      >
+        {{ 'harness.integrations.save' | translate }}
+      </ngx-decaf-button>
+    </header>
+
+    <div [class]="theme.content">
+      <section [class]="theme.bindings" data-testid="integration-bindings">
+        <header [class]="theme.bindingsHead">
+          <div>
+            <h3 [class]="theme.bindingsTitle">
+              {{ 'harness.integrations.bindings.title' | translate }}
+            </h3>
+            <p [class]="theme.bindingsSubtitle">
+              {{ 'harness.integrations.bindings.subtitle' | translate }}
+            </p>
+          </div>
+          <div
+            [class]="theme.seg"
+            role="group"
+            [attr.aria-label]="'harness.integrations.bindings.scope' | translate"
+          >
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="
+                bindingScope() === 'project' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+              "
+              data-testid="integration-bindings-scope-project"
+              [ariaPressed]="bindingScope() === 'project'"
+              (clickEvent)="setBindingScope('project')"
+            >
+              {{ 'harness.integrations.bindings.scopeProject' | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="
+                bindingScope() === 'workspace' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+              "
+              data-testid="integration-bindings-scope-workspace"
+              [ariaPressed]="bindingScope() === 'workspace'"
+              (clickEvent)="setBindingScope('workspace')"
+            >
+              {{ 'harness.integrations.bindings.scopeWorkspace' | translate }}
+            </ngx-decaf-button>
+          </div>
+        </header>
+
+        @if (bindingScope() === 'project') {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="projectSelectId"
+              [label]="'harness.integrations.bindings.project'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="projectSelectId"
+              [name]="'integration-bindings-project'"
+              [className]="theme.input"
+              data-testid="integration-bindings-project-select"
+              [options]="projectOptions()"
+              [value]="selectedProjectId() ?? ''"
+              [translatable]="false"
+              [placeholder]="'harness.integrations.bindings.project' | translate"
+              (changeEvent)="selectProject(valueOf($event))"
+            ></ngx-decaf-select>
+          </div>
+          @if (selectedProjectId()) {
+            <ngx-decaf-harness-scoped-credentials
+              scopeKind="project"
+              [scopeId]="selectedProjectId()"
+              [workspaceId]="selectedProjectWorkspaceId()"
+            ></ngx-decaf-harness-scoped-credentials>
+            <ngx-decaf-harness-scoped-integrations
+              scopeKind="project"
+              [scopeId]="selectedProjectId()"
+              [workspaceId]="selectedProjectWorkspaceId()"
+            ></ngx-decaf-harness-scoped-integrations>
+          }
+        } @else {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="workspaceSelectId"
+              [label]="'harness.integrations.bindings.workspace'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="workspaceSelectId"
+              [name]="'integration-bindings-workspace'"
+              [className]="theme.input"
+              data-testid="integration-bindings-workspace-select"
+              [options]="workspaceOptions()"
+              [value]="selectedWorkspaceId() ?? ''"
+              [translatable]="false"
+              [placeholder]="'harness.integrations.bindings.workspace' | translate"
+              (changeEvent)="selectWorkspace(valueOf($event))"
+            ></ngx-decaf-select>
+          </div>
+          @if (selectedWorkspaceId()) {
+            <ngx-decaf-harness-scoped-credentials
+              scopeKind="workspace"
+              [scopeId]="selectedWorkspaceId()"
+            ></ngx-decaf-harness-scoped-credentials>
+            <ngx-decaf-harness-scoped-integrations
+              scopeKind="workspace"
+              [scopeId]="selectedWorkspaceId()"
+            ></ngx-decaf-harness-scoped-integrations>
+          }
+        }
+      </section>
+
+      <div [class]="theme.cols">
+        <section [class]="theme.card" data-testid="integration-connection">
+          <header [class]="theme.cardHead">
+            <h3 [class]="theme.cardTitle">{{ 'harness.integrations.connection.title' | translate }}</h3>
+            <span [class]="theme.health"
+              ><span [class]="theme.dot" data-slot="dot"></span
+              >{{ 'harness.integrations.health.healthy' | translate }}</span
+            >
+          </header>
+          <div [class]="theme.cardBody">
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="siteUrlId"
+                [label]="'harness.integrations.connection.siteUrl'"
+                [className]="theme.label"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="text"
+                [for]="siteUrlId"
+                [name]="'integration-site-url'"
+                [className]="theme.input + ' ' + theme.mono"
+                data-testid="integration-site-url"
+                [value]="drafts().siteUrl"
+                (inputEvent)="onSiteUrl($event)"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="accountId"
+                [label]="'harness.integrations.connection.account'"
+                [className]="theme.label"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="email"
+                [for]="accountId"
+                [name]="'integration-account'"
+                [className]="theme.input"
+                data-testid="integration-account"
+                [value]="drafts().account"
+                (inputEvent)="onAccount($event)"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <span [class]="theme.label">{{ 'harness.integrations.connection.token' | translate }}</span>
+              <div [class]="theme.token">
+                <span [class]="theme.tokenMasked" data-testid="integration-token-masked">••••••••••••9f2a</span>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button + ' ' + theme.buttonSmall"
+                  data-testid="integration-token-replace"
+                >
+                  {{ 'harness.integrations.connection.replace' | translate }}
+                </ngx-decaf-button>
+              </div>
+              <p [class]="theme.help">{{ 'harness.integrations.connection.tokenHelp' | translate }}</p>
+            </div>
+            <div [class]="theme.row">
+              <span [class]="theme.label">{{ 'harness.integrations.connection.scope' | translate }}</span>
+              <div
+                [class]="theme.seg"
+                role="group"
+                [attr.aria-label]="'harness.integrations.connection.scope' | translate"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="
+                    drafts().scope === 'user' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+                  "
+                  data-testid="integration-scope-user"
+                  [ariaPressed]="drafts().scope === 'user'"
+                  (clickEvent)="setScope('user')"
+                >
+                  {{ 'harness.integrations.connection.scopeUser' | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="
+                    drafts().scope === 'project' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+                  "
+                  data-testid="integration-scope-project"
+                  [ariaPressed]="drafts().scope === 'project'"
+                  (clickEvent)="setScope('project')"
+                >
+                  {{ 'harness.integrations.connection.scopeProject' | translate }}
+                </ngx-decaf-button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section [class]="theme.card" data-testid="integration-sync">
+          <header [class]="theme.cardHead">
+            <h3 [class]="theme.cardTitle">{{ 'harness.integrations.sync.title' | translate }}</h3>
+          </header>
+          <div [class]="theme.cardBody">
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="projectKeysId"
+                [label]="'harness.integrations.sync.projectKeys'"
+                [className]="theme.label"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="text"
+                [for]="projectKeysId"
+                [name]="'integration-project-keys'"
+                [className]="theme.input + ' ' + theme.mono"
+                data-testid="integration-project-keys"
+                [value]="drafts().projectKeys"
+                (inputEvent)="onProjectKeys($event)"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="jqlId"
+                [label]="'harness.integrations.sync.jql'"
+                [className]="theme.label"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="text"
+                [for]="jqlId"
+                [name]="'integration-jql'"
+                [className]="theme.input + ' ' + theme.mono"
+                data-testid="integration-jql"
+                [value]="drafts().jql"
+                (inputEvent)="onJql($event)"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <span [class]="theme.label">{{ 'harness.integrations.sync.direction' | translate }}</span>
+              <div
+                [class]="theme.seg"
+                role="group"
+                [attr.aria-label]="'harness.integrations.sync.direction' | translate"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="
+                    drafts().direction === 'twoWay' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+                  "
+                  data-testid="integration-direction-two-way"
+                  [ariaPressed]="drafts().direction === 'twoWay'"
+                  (clickEvent)="setDirection('twoWay')"
+                >
+                  {{ 'harness.integrations.sync.twoWay' | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="
+                    drafts().direction === 'pull' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+                  "
+                  data-testid="integration-direction-pull"
+                  [ariaPressed]="drafts().direction === 'pull'"
+                  (clickEvent)="setDirection('pull')"
+                >
+                  {{ 'harness.integrations.sync.pullOnly' | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="
+                    drafts().direction === 'push' ? theme.segItem + ' ' + theme.segItemActive : theme.segItem
+                  "
+                  data-testid="integration-direction-push"
+                  [ariaPressed]="drafts().direction === 'push'"
+                  (clickEvent)="setDirection('push')"
+                >
+                  {{ 'harness.integrations.sync.pushOnly' | translate }}
+                </ngx-decaf-button>
+              </div>
+            </div>
+            @for (rule of syncRules; track rule.id) {
+              <div [class]="theme.rowline">
+                <span [class]="theme.rowlineText">
+                  <span [class]="theme.rowlineLabel">{{ rule.labelKey | translate }}</span>
+                  <span [class]="theme.rowlineDesc">{{ rule.descKey | translate }}</span>
+                </span>
+                <ngx-decaf-checkbox
+                  [for]="ruleId(rule.id)"
+                  [name]="'integration-rule-' + rule.id"
+                  [switcher]="true"
+                  [checked]="isRuleOn(rule.id)"
+                  [className]="theme.switch"
+                  [attr.data-testid]="'integration-rule-' + rule.id"
+                  [harnessInnerAria]="{
+                    'aria-label': rule.labelKey | translate,
+                    'aria-checked': isRuleOn(rule.id) ? 'true' : 'false'
+                  }"
+                  (changeEvent)="toggleRule(rule.id)"
+                ></ngx-decaf-checkbox>
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <div [class]="theme.cols">
+        <section [class]="theme.card" data-testid="integration-status-mapping">
+          <header [class]="theme.cardHead">
+            <h3 [class]="theme.cardTitle">{{ 'harness.integrations.statusMap.title' | translate }}</h3>
+            <span [class]="theme.muted">{{ 'harness.integrations.statusMap.subtitle' | translate }}</span>
+          </header>
+          <table [class]="theme.table">
+            <caption class="sr-only">{{ 'harness.integrations.statusMap.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col" [class]="theme.tableHeadCell">
+                  {{ 'harness.integrations.statusMap.external' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell">
+                  {{ 'harness.integrations.statusMap.column' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell">
+                  {{ 'harness.integrations.statusMap.action' | translate }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of statusMappings; track row.id) {
+                <tr [attr.data-testid]="'integration-status-row-' + row.id">
+                  <td [class]="theme.tableCell">{{ row.externalKey | translate }}</td>
+                  <td [class]="theme.tableCell">{{ row.columnKey | translate }}</td>
+                  <td [class]="theme.tableCell">
+                    <span
+                      [class]="theme.pill + ' ' + theme.pillTone[row.actionTone]"
+                      data-slot="pill"
+                      [attr.data-tone]="row.actionTone"
+                      >{{ row.actionKey | translate }}</span
+                    >
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        <section [class]="theme.card" data-testid="integration-field-mapping">
+          <header [class]="theme.cardHead">
+            <h3 [class]="theme.cardTitle">{{ 'harness.integrations.fieldMap.title' | translate }}</h3>
+            <span [class]="theme.muted">{{ 'harness.integrations.fieldMap.subtitle' | translate }}</span>
+          </header>
+          <table [class]="theme.table">
+            <caption class="sr-only">{{ 'harness.integrations.fieldMap.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col" [class]="theme.tableHeadCell">
+                  {{ 'harness.integrations.fieldMap.taskField' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell">
+                  {{ 'harness.integrations.fieldMap.externalField' | translate }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of fieldMappings; track row.id) {
+                <tr [attr.data-testid]="'integration-field-row-' + row.id">
+                  <td [class]="theme.tableCell">{{ row.taskKey | translate }}</td>
+                  <td [class]="theme.tableCell">
+                    <span [class]="theme.inlineInput">{{ row.external }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <section [class]="theme.card" data-testid="integration-recent-sync">
+        <header [class]="theme.cardHead">
+          <h3 [class]="theme.cardTitle">{{ 'harness.integrations.recent.title' | translate }}</h3>
+          <div [class]="theme.spacer"></div>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button + ' ' + theme.buttonSmall"
+            data-testid="integration-open-log"
+          >
+            {{ 'harness.integrations.recent.openLog' | translate }}
+          </ngx-decaf-button>
+        </header>
+        <ul [class]="theme.sync" role="list">
+          @for (row of recentSync; track row.id) {
+            <li [class]="theme.syncRow" [attr.data-testid]="'integration-sync-' + row.id">
+              <span
+                [class]="theme.pill + ' ' + theme.pillTone[row.tone]"
+                data-slot="pill"
+                [attr.data-tone]="row.tone"
+                >{{ row.directionKey | translate }}</span
+              >
+              <span [class]="theme.syncMessage">{{ row.messageKey | translate }}</span>
+              <span [class]="theme.syncWhen">{{ row.whenKey | translate }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>

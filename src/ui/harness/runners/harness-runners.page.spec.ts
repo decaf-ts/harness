@@ -40,7 +40,7 @@ function normalize(value: string | null | undefined): string {
 }
 
 function cards(fixture: ComponentFixture<HarnessRunnersPage>): HTMLElement[] {
-  return Array.from(root(fixture).querySelectorAll('.harness-ai-card')) as HTMLElement[];
+  return Array.from(root(fixture).querySelectorAll('[data-slot="runner-card"]')) as HTMLElement[];
 }
 
 const CATALOG: HarnessContributionCatalogLike = {
@@ -110,9 +110,15 @@ function testId(fixture: ComponentFixture<HarnessRunnersPage>, id: string) {
   return root(fixture).querySelector<HTMLElement>(`[data-testid="${id}"]`);
 }
 
-function button(fixture: ComponentFixture<HarnessRunnersPage>, id: string): HTMLButtonElement {
+function buttonHost(fixture: ComponentFixture<HarnessRunnersPage>, id: string): HTMLElement {
   const element = testId(fixture, id);
   expect(element).not.toBeNull();
+  return element as HTMLElement;
+}
+
+function button(fixture: ComponentFixture<HarnessRunnersPage>, id: string): HTMLButtonElement {
+  const element = buttonHost(fixture, id).querySelector<HTMLButtonElement>('button');
+  expect(element, `button inside ${id}`).not.toBeNull();
   return element as HTMLButtonElement;
 }
 
@@ -197,13 +203,13 @@ describe('HarnessRunnersPage', () => {
     const rendered = cards(fixture);
 
     expect(rendered).toHaveLength(2);
-    expect(rendered.map((card) => normalize(card.querySelector('.harness-ai-card__title')?.textContent))).toEqual([
+    expect(rendered.map((card) => normalize(card.querySelector('[data-slot="runner-title"]')?.textContent))).toEqual([
       'Coder',
       'Planner',
     ]);
-    expect(normalize(rendered[0].querySelector('.harness-ai-card__id')?.textContent)).toBe('coder');
-    expect(normalize(rendered[1].querySelector('.harness-ai-card__id')?.textContent)).toBe('planner');
-    expect(normalize(rendered[1].querySelector('.harness-ai-card__description')?.textContent)).toBe(
+    expect(normalize(rendered[0].querySelector('[data-slot="runner-id"]')?.textContent)).toBe('coder');
+    expect(normalize(rendered[1].querySelector('[data-slot="runner-id"]')?.textContent)).toBe('planner');
+    expect(normalize(rendered[1].querySelector('[data-slot="runner-description"]')?.textContent)).toBe(
       'Decomposes work into steps'
     );
   });
@@ -212,12 +218,12 @@ describe('HarnessRunnersPage', () => {
     const fixture = mount({ catalog: CATALOG });
     const planner = cards(fixture)[1];
 
-    expect(Array.from(planner.querySelectorAll('.harness-ai-chip')).map((chip) => normalize(chip.textContent))).toEqual(
+    expect(Array.from(planner.querySelectorAll('[data-slot="chip"]')).map((chip) => normalize(chip.textContent))).toEqual(
       ['plan', 'reason']
     );
 
-    expect(normalize(planner.querySelector('.harness-ai-meta__row')?.textContent)).toContain('2');
-    expect(normalize(planner.querySelector('.harness-ai-block__title')?.textContent)).toBe(
+    expect(normalize(planner.querySelector('[data-slot="meta-row"]')?.textContent)).toContain('2');
+    expect(normalize(planner.querySelector('[data-slot="block-title"]')?.textContent)).toBe(
       resolve(en, 'harness.ai.runners.capabilities')
     );
   });
@@ -226,8 +232,8 @@ describe('HarnessRunnersPage', () => {
     const fixture = mount({ catalog: CATALOG });
     const coder = cards(fixture)[0];
 
-    expect(coder.querySelector('.harness-ai-chip')).toBeNull();
-    expect(normalize(coder.querySelector('.harness-ai-muted')?.textContent)).toBe(
+    expect(coder.querySelector('[data-slot="chip"]')).toBeNull();
+    expect(normalize(coder.querySelector('[data-slot="muted"]')?.textContent)).toBe(
       resolve(en, 'harness.ai.runners.noCapabilities')
     );
   });
@@ -241,19 +247,19 @@ describe('HarnessRunnersPage', () => {
       ],
     });
 
-    expect(cards(fixture).map((card) => normalize(card.querySelector('.harness-ai-card__title')?.textContent))).toEqual(
+    expect(cards(fixture).map((card) => normalize(card.querySelector('[data-slot="runner-title"]')?.textContent))).toEqual(
       ['Coder', 'Planner', 'Alpha', 'Zeta']
     );
   });
 
   it('renders the empty state when no runners are registered', () => {
     const fixture = mount({ catalog: null });
-    const empty = root(fixture).querySelector('.harness-ai-empty');
+    const empty = root(fixture).querySelector('[data-testid="runners-empty"]');
 
     expect(empty).not.toBeNull();
     expect(empty?.getAttribute('role')).toBe('status');
     expect(normalize(empty?.textContent)).toBe(resolve(en, 'harness.ai.runners.empty'));
-    expect(root(fixture).querySelector('.harness-ai-card')).toBeNull();
+    expect(root(fixture).querySelector('[data-slot="runner-card"]')).toBeNull();
   });
 
   describe('snapshot mode', () => {
@@ -290,8 +296,8 @@ describe('HarnessRunnersPage', () => {
       );
       expect(testId(fixture, 'runner-healthy-auth-assignment')?.getAttribute('data-state')).toBe('assigned');
       expect(testId(fixture, 'runner-unavailable-missing-assignment')?.getAttribute('data-state')).toBe('not-assigned');
-      expect(button(fixture, 'runner-healthy-auth-assign').getAttribute('data-assigned')).toBe('true');
-      expect(button(fixture, 'runner-unavailable-missing-assign').getAttribute('data-assigned')).toBe('false');
+      expect(buttonHost(fixture, 'runner-healthy-auth-assign').getAttribute('data-assigned')).toBe('true');
+      expect(buttonHost(fixture, 'runner-unavailable-missing-assign').getAttribute('data-assigned')).toBe('false');
     });
 
     it('renders health reasons, translated state labels, and timestamps', () => {
@@ -313,7 +319,7 @@ describe('HarnessRunnersPage', () => {
       });
 
       expect(
-        Array.from(testId(fixture, 'runner-alpha-health')?.querySelectorAll('.harness-ai-reasons > li') ?? []).map(
+        Array.from(testId(fixture, 'runner-alpha-health')?.querySelectorAll('[data-slot="reasons"] > li') ?? []).map(
           (li) => normalize(li.textContent)
         )
       ).toEqual(['probe timeout', 'queue backlog']);
@@ -349,12 +355,12 @@ describe('HarnessRunnersPage', () => {
         ),
       });
       const chips = Array.from(
-        testId(fixture, 'runner-creds-auth')?.querySelectorAll('.harness-ai-chips .harness-ai-chip') ?? []
+        testId(fixture, 'runner-creds-auth')?.querySelectorAll('[data-slot="chips"] [data-slot="chip"]') ?? []
       ) as HTMLElement[];
 
       expect(chips.map((chip) => normalize(chip.textContent))).toEqual(['OPENAI_API_KEY', 'OPENAI_ORG']);
-      expect(chips[0].classList.contains('harness-ai-chip--missing')).toBe(false);
-      expect(chips[1].classList.contains('harness-ai-chip--missing')).toBe(true);
+      expect(chips[0].getAttribute('data-missing')).toBeNull();
+      expect(chips[1].getAttribute('data-missing')).toBe('true');
       expect(chips[0].getAttribute('title')).toBe(resolve(en, 'harness.ai.runners.presentCredentials'));
       expect(chips[1].getAttribute('title')).toBe(resolve(en, 'harness.ai.runners.missingCredentials'));
       const detail = normalize(testId(fixture, 'runner-creds-auth')?.textContent);
@@ -490,7 +496,7 @@ describe('HarnessRunnersPage', () => {
       assignFixture.detectChanges();
 
       expect(assigned).toEqual([{ id: 'beta', assigned: true }]);
-      expect(button(assignFixture, 'runner-beta-assign').getAttribute('data-assigned')).toBe('false');
+      expect(buttonHost(assignFixture, 'runner-beta-assign').getAttribute('data-assigned')).toBe('false');
       expect(testId(assignFixture, 'runner-beta-assignment')?.getAttribute('data-state')).toBe('not-assigned');
     });
 
@@ -611,7 +617,7 @@ describe('HarnessRunnersPage', () => {
 
       expect(normalize(root(fixture).textContent)).not.toContain('harness.ai.');
       for (const chip of Array.from(
-        root(fixture).querySelectorAll<HTMLElement>('.harness-ai-chips .harness-ai-chip')
+        root(fixture).querySelectorAll<HTMLElement>('[data-slot="chips"] [data-slot="chip"]')
       )) {
         expect(chip.getAttribute('title') ?? '').not.toContain('harness.ai.');
       }
@@ -637,7 +643,7 @@ describe('HarnessRunnersPage', () => {
     function specPairs(fixture: ComponentFixture<HarnessRunnersPage>, id: string): Array<[string, string]> {
       const spec = testId(fixture, `runner-${id}-spec`);
       expect(spec).not.toBeNull();
-      return Array.from(spec?.querySelectorAll('.harness-ai-spec__row') ?? []).map((row) => [
+      return Array.from(spec?.querySelectorAll('[data-slot="spec-row"]') ?? []).map((row) => [
         normalize(row.querySelector('dt')?.textContent),
         normalize(row.querySelector('dd')?.textContent),
       ]);
@@ -721,26 +727,26 @@ describe('HarnessRunnersPage', () => {
       expect(testId(fixture, 'runner-unregistered-test')?.getAttribute('data-state')).toBe('pending');
 
       const passRow = testId(fixture, 'runner-ready-test');
-      expect(passRow?.querySelectorAll('.harness-ai-test__check')).toHaveLength(3);
-      expect(normalize(passRow?.querySelector('.harness-ai-test__pill')?.textContent)).toBe(
+      expect(passRow?.querySelectorAll('[data-slot="test-check"]')).toHaveLength(3);
+      expect(normalize(passRow?.querySelector('[data-slot="test-pill"]')?.textContent)).toBe(
         resolve(en, 'harness.ai.runners.test.state.pass')
       );
       expect(
-        normalize(testId(fixture, 'runner-unregistered-test')?.querySelector('.harness-ai-test__pill')?.textContent)
+        normalize(testId(fixture, 'runner-unregistered-test')?.querySelector('[data-slot="test-pill"]')?.textContent)
       ).toBe(resolve(en, 'harness.ai.runners.test.state.pending'));
 
       // D1/D2 surfaces: the fail pill carries data-state="fail" and every
       // check exposes a label span for the text-secondary contrast token.
       const failRow = testId(fixture, 'runner-blocked-test');
-      expect(failRow?.querySelector('.harness-ai-test__pill')?.getAttribute('data-state')).toBe('fail');
-      expect(failRow?.querySelectorAll('.harness-ai-test__check-label').length).toBeGreaterThan(0);
+      expect(failRow?.querySelector('[data-slot="test-pill"]')?.getAttribute('data-state')).toBe('fail');
+      expect(failRow?.querySelectorAll('[data-slot="test-check-label"]').length).toBeGreaterThan(0);
     });
 
     it('shows no readiness card when only a contribution catalog is available', () => {
       const fixture = mount({ catalog: CATALOG });
 
       expect(testId(fixture, 'runners-test')).toBeNull();
-      expect(root(fixture).querySelector('.harness-ai-test__row')).toBeNull();
+      expect(root(fixture).querySelector('[data-slot="test-row"]')).toBeNull();
     });
   });
 });

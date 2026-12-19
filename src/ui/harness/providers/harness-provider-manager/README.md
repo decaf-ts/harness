@@ -111,15 +111,19 @@ never a styling class.
 
 ## Gotchas
 
-- The `hpm__*` classes riding in the theme slots are stable hooks; consumers and older
-  specs use `.hpm__title` and `.hpm__field-error`. Do not drop them from the theme.
+- Only the root slot carries a stable non-BEM `dcf-harness-provider-manager` hook; every
+  other slot is plain Tailwind utilities. Specs and consumers query role, `data-testid` or
+  `data-*` attributes, never class hooks.
 - Generated DOM ids derive from `uid()`; two instances on one page never collide. Use
   `[id="..."]`/testids in specs, never a `#<id>` selector (the id ends in digits).
 - `successMessage` must CHANGE to close the form; re-setting the same string does not fire
   the reset effect.
 - The form is invalid on create until a credential reference or api key is supplied while
   `requireCredential` is true; set `requireCredential` false for providers that need none.
-- The native `input`/`select`/`textarea`/`button`/`label` controls carry the proven
+- The controls render through the library components (`ngx-decaf-input`, `ngx-decaf-select`,
+  `ngx-decaf-text-area`, `ngx-decaf-password-field`, `ngx-decaf-checkbox`,
+  `ngx-decaf-button`, `ngx-decaf-label`); each `data-testid` sits on the library host, so
+  specs and e2e target its inner `input`/`button`/`[role="combobox"]`. The library controls carry the proven
   accessibility and story play contract; do not swap them for library primitives.
 
 ## Spec

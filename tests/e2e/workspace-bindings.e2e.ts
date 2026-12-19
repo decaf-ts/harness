@@ -487,7 +487,7 @@ test.describe("integrations scoped bindings panel", () => {
     ).toContainText("JIRA_TOKEN (secretRef:WS_JIRA)");
 
     await page
-      .locator('[data-testid="integration-bindings-scope-workspace"]')
+      .locator('[data-testid="integration-bindings-scope-workspace"] button')
       .click();
     await expect(
       page.locator('[data-testid="integration-bindings-workspace-select"]')
@@ -641,7 +641,7 @@ test.describe("integrations topbar at mobile width", () => {
   // SAA-3707: at <=600px the topbar wraps (spacer hidden, row-gap) so the
   // test-connection and save controls stay inside the viewport instead of
   // being clipped. The shell bottom rail is separate F3 scope and is excluded
-  // by scoping every geometry check to `.integrations__topbar`.
+  // by scoping every geometry check to the topbar (`[data-slot="topbar"]`).
   test.use({ viewport: { width: 390, height: 844 } });
 
   test("keeps the save and test-connection controls fully inside the viewport", async ({
@@ -650,7 +650,7 @@ test.describe("integrations topbar at mobile width", () => {
     await installScopingApi(page);
     await openApp(page, "/integrations");
 
-    const topbar = page.locator(".integrations__topbar");
+    const topbar = page.locator('[data-slot="topbar"]');
     await expect(topbar).toBeVisible();
 
     const viewport = page.viewportSize();
@@ -688,7 +688,7 @@ test.describe("integrations topbar at mobile width", () => {
       const host = element.getBoundingClientRect();
       const nodes = Array.from(
         element.querySelectorAll<HTMLElement>(
-          "button, a, input, select, .integrations__pill, .integrations__chip"
+          'button, a, input, select, [data-slot="pill"], [data-slot="chip"]'
         )
       );
       return nodes

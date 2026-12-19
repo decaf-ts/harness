@@ -1,13 +1,15 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal, type WritableSignal } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-  signal,
-  type WritableSignal,
-} from '@angular/core';
-import { DcfTranslatePipe } from '@decaf-ts/for-angular';
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfPasswordFieldComponent,
+  DcfProgressComponent,
+  DcfSelectComponent,
+  DcfTranslatePipe,
+  Dynamic,
+} from '@decaf-ts/for-angular';
 import type {
   HarnessContributionCatalogLike,
   HarnessModelProvider,
@@ -24,6 +26,8 @@ import type {
 } from '../ai/types';
 import { collectModelProviders } from '../ai/types';
 import { HarnessProviderManagerComponent } from './harness-provider-manager/harness-provider-manager.component';
+import type { IHarnessProvidersTheme } from './theme';
+import { harnessProvidersTheme } from './theme';
 
 /**
  * @description Per-provider spend view resolved for a provider card.
@@ -110,1022 +114,43 @@ let nextProvidersId = 0;
  * @class HarnessProvidersPage
  * @category Harness UI
  */
+@Dynamic()
 @Component({
   selector: 'ngx-decaf-harness-providers-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe, HarnessProviderManagerComponent],
-  template: `
-    <section class="harness-ai-page" [attr.aria-labelledby]="headingId">
-      <header class="harness-ai-page__header">
-        <div class="harness-ai-page__heading">
-          <h2 class="harness-ai-page__title" [id]="headingId">
-            {{ 'harness.ai.providers.title' | translate }}
-          </h2>
-          <p class="harness-ai-page__subtitle">
-            {{ 'harness.ai.providers.subtitle' | translate }}
-          </p>
-        </div>
-        <div class="harness-ai-page__actions">
-          @if (budget(); as b) {
-            <span class="harness-providers__scope" data-testid="providers-scope">
-              {{
-                (b.scope === 'project' ? 'harness.ai.providers.scope.project' : 'harness.ai.providers.scope.company')
-                  | translate
-              }}
-            </span>
-            <span class="harness-providers__budget" [attr.data-state]="b.state" data-testid="providers-budget">
-              <span class="harness-ai-visually-hidden">
-                {{ 'harness.ai.providers.budgetLabel' | translate }}
-              </span>
-              {{ money(b.spent, b.currency) }} /
-              {{ money(b.limit, b.currency) }}
-              {{ 'harness.ai.providers.mtd' | translate }}
-            </span>
-          }
-          <button
-            type="button"
-            class="harness-ai-button harness-providers__import"
-            data-testid="providers-import"
-            (click)="importConfig.emit()"
-          >
-            {{ 'harness.ai.providers.importConfig' | translate }}
-          </button>
-          <span class="harness-ai-page__count">
-            <span class="harness-ai-visually-hidden">
-              {{ 'harness.ai.providers.count' | translate }}
-            </span>
-            {{ providers().length }}
-          </span>
-        </div>
-      </header>
-
-      @if (providers().length === 0) {
-        <p class="harness-ai-empty" role="status" data-testid="providers-empty">
-          {{ 'harness.ai.providers.empty' | translate }}
-        </p>
-      } @else {
-        <div class="harness-providers__body">
-          <div class="harness-providers__main">
-            <ul class="harness-ai-cards" role="list" data-testid="providers-list">
-              @for (provider of providers(); track provider.id; let index = $index) {
-                <li class="harness-ai-card" [attr.data-testid]="'provider-' + provider.id">
-                  <article [attr.aria-labelledby]="providerHeadingId(index)">
-                    <header class="harness-ai-card__header">
-                      <h3 class="harness-ai-card__title" [id]="providerHeadingId(index)">
-                        {{ provider.label || provider.id }}
-                      </h3>
-                      <div class="harness-ai-card__badges">
-                        <span
-                          class="harness-ai-badge"
-                          [attr.data-state]="providerHealth(provider)"
-                          data-testid="provider-health"
-                        >
-                          {{ 'harness.ai.providers.health.' + providerHealth(provider) | translate }}
-                        </span>
-                        <code class="harness-ai-card__id">{{ provider.id }}</code>
-                      </div>
-                    </header>
-                    <p class="harness-providers__fingerprint" data-testid="provider-key">
-                      <span>{{ 'harness.ai.providers.keyFingerprint' | translate }}</span>
-                      <code class="harness-providers__fingerprint-code">{{ providerKeyFingerprint(provider) }}</code>
-                    </p>
-
-                    @if (providerBudget(provider); as spend) {
-                      <div class="harness-providers__meters" data-testid="provider-meters">
-                        <div class="harness-providers__meter">
-                          <span class="harness-providers__meter-label">
-                            {{ 'harness.ai.providers.spend' | translate }}
-                          </span>
-                          <span
-                            class="harness-providers__meter-track"
-                            role="progressbar"
-                            [attr.aria-label]="'harness.ai.providers.spend' | translate"
-                            [attr.aria-valuenow]="spend.pct"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                          >
-                            <span
-                              class="harness-providers__meter-fill"
-                              [attr.data-state]="spend.state"
-                              [style.width.%]="spend.pct"
-                            ></span>
-                          </span>
-                          <span class="harness-providers__meter-value">
-                            {{ money(spend.spent, spend.currency)
-                            }}{{ spend.cap !== null ? ' / ' + money(spend.cap, spend.currency) : '' }}
-                          </span>
-                        </div>
-                      </div>
-                    }
-
-                    <dl class="harness-ai-meta">
-                      <div class="harness-ai-meta__row">
-                        <dt>{{ 'harness.ai.providers.models' | translate }}</dt>
-                        <dd>
-                          @if (provider.models.length) {
-                            <ul class="harness-ai-chips" role="list">
-                              @for (model of provider.models; track model) {
-                                <li class="harness-ai-chip">{{ model }}</li>
-                              }
-                            </ul>
-                          } @else {
-                            <span class="harness-ai-muted">
-                              {{ 'harness.ai.providers.noModels' | translate }}
-                            </span>
-                          }
-                        </dd>
-                      </div>
-                      @if (provider.defaultModel) {
-                        <div class="harness-ai-meta__row">
-                          <dt>
-                            {{ 'harness.ai.providers.defaultModel' | translate }}
-                          </dt>
-                          <dd>
-                            <code class="harness-ai-code">{{ provider.defaultModel }}</code>
-                          </dd>
-                        </div>
-                      }
-                      @if (provider.order !== undefined) {
-                        <div class="harness-ai-meta__row">
-                          <dt>{{ 'harness.ai.providers.order' | translate }}</dt>
-                          <dd>{{ provider.order }}</dd>
-                        </div>
-                      }
-                      @if (provider.pluginId) {
-                        <div class="harness-ai-meta__row">
-                          <dt>{{ 'harness.ai.providers.plugin' | translate }}</dt>
-                          <dd>
-                            <code class="harness-ai-code">{{ provider.pluginId }}</code>
-                          </dd>
-                        </div>
-                      }
-                    </dl>
-
-                    @if (provider.settings?.fields?.length) {
-                      <details class="harness-ai-settings">
-                        <summary class="harness-ai-settings__summary">
-                          {{ 'harness.ai.providers.settings' | translate }}
-                        </summary>
-                        <form class="harness-ai-settings__form" (submit)="saveSettings(provider, $event)">
-                          <fieldset class="harness-ai-fieldset">
-                            <legend class="harness-ai-visually-hidden">
-                              {{
-                                'harness.ai.providers.settingsFor'
-                                  | translate: { provider: provider.label || provider.id }
-                              }}
-                            </legend>
-                            @for (field of provider.settings?.fields ?? []; track field.key) {
-                              <div class="harness-ai-field">
-                                <label class="harness-ai-field__label" [for]="fieldId(index, field.key)">
-                                  {{ field.label }}
-                                  @if (field.required) {
-                                    <span class="harness-ai-field__required" aria-hidden="true">*</span>
-                                    <span class="harness-ai-visually-hidden">
-                                      {{ 'harness.ai.providers.required' | translate }}
-                                    </span>
-                                  }
-                                </label>
-
-                                @switch (field.type) {
-                                  @case ('select') {
-                                    <select
-                                      class="harness-ai-input"
-                                      [id]="fieldId(index, field.key)"
-                                      [name]="field.key"
-                                      [attr.aria-describedby]="
-                                        field.description ? descriptionId(index, field.key) : null
-                                      "
-                                    >
-                                      @for (option of field.options ?? []; track option.value) {
-                                        <option [value]="option.value" [selected]="isDefault(field, option.value)">
-                                          {{ option.label || option.value }}
-                                        </option>
-                                      }
-                                    </select>
-                                  }
-                                  @case ('boolean') {
-                                    <input
-                                      class="harness-ai-checkbox"
-                                      type="checkbox"
-                                      [id]="fieldId(index, field.key)"
-                                      [name]="field.key"
-                                      [checked]="field.default === true"
-                                      [attr.aria-describedby]="
-                                        field.description ? descriptionId(index, field.key) : null
-                                      "
-                                    />
-                                  }
-                                  @case ('secret') {
-                                    <input
-                                      class="harness-ai-input"
-                                      type="password"
-                                      autocomplete="new-password"
-                                      [id]="fieldId(index, field.key)"
-                                      [name]="field.key"
-                                      [placeholder]="'harness.ai.providers.secretPlaceholder' | translate"
-                                      [attr.aria-describedby]="secretHintId(index, field.key)"
-                                    />
-                                    <p class="harness-ai-field__hint" [id]="secretHintId(index, field.key)">
-                                      {{ 'harness.ai.providers.secretHint' | translate }}
-                                    </p>
-                                  }
-                                  @default {
-                                    <input
-                                      class="harness-ai-input"
-                                      [type]="field.type === 'number' ? 'number' : 'text'"
-                                      [id]="fieldId(index, field.key)"
-                                      [name]="field.key"
-                                      [placeholder]="field.placeholder || ''"
-                                      [value]="defaultText(field)"
-                                      [attr.aria-describedby]="
-                                        field.description ? descriptionId(index, field.key) : null
-                                      "
-                                    />
-                                  }
-                                }
-
-                                @if (field.description && field.type !== 'secret') {
-                                  <p class="harness-ai-field__hint" [id]="descriptionId(index, field.key)">
-                                    {{ field.description }}
-                                  </p>
-                                }
-                                @if (field.envVar) {
-                                  <p class="harness-ai-field__hint" [id]="envVarId(index, field.key)">
-                                    {{ 'harness.ai.providers.envVar' | translate }}:
-                                    <code class="harness-ai-code">{{ field.envVar }}</code>
-                                  </p>
-                                }
-                              </div>
-                            }
-                          </fieldset>
-                          <button type="submit" class="harness-ai-button">
-                            {{ 'harness.ai.providers.save' | translate }}
-                          </button>
-                        </form>
-                      </details>
-                    }
-                  </article>
-                </li>
-              }
-            </ul>
-
-            <section
-              class="harness-providers__catalog"
-              data-testid="providers-catalog"
-              [attr.aria-labelledby]="catalogHeadingId"
-            >
-              <header class="harness-providers__section-header">
-                <h3 class="harness-providers__section-title" [id]="catalogHeadingId">
-                  {{ 'harness.ai.providers.catalogTitle' | translate }}
-                </h3>
-                <span class="harness-ai-muted">
-                  {{ 'harness.ai.providers.catalogHint' | translate }}
-                </span>
-                <div class="harness-providers__filters">
-                  <label class="harness-providers__filter">
-                    <span class="harness-ai-visually-hidden">
-                      {{ 'harness.ai.providers.catalogFilterProvider' | translate }}
-                    </span>
-                    <select
-                      class="harness-ai-input"
-                      data-testid="catalog-provider-filter"
-                      (change)="onCatalogProviderFilter($event)"
-                    >
-                      <option value="">
-                        {{ 'harness.ai.providers.allProviders' | translate }}
-                      </option>
-                      @for (option of providers(); track option.id) {
-                        <option [value]="option.id">
-                          {{ option.label || option.id }}
-                        </option>
-                      }
-                    </select>
-                  </label>
-                  <label class="harness-providers__filter">
-                    <span class="harness-ai-visually-hidden">
-                      {{ 'harness.ai.providers.catalogFilterTag' | translate }}
-                    </span>
-                    <select
-                      class="harness-ai-input"
-                      data-testid="catalog-tag-filter"
-                      (change)="onCatalogTagFilter($event)"
-                    >
-                      <option value="">
-                        {{ 'harness.ai.providers.allTags' | translate }}
-                      </option>
-                      @for (tag of catalogTagOptions(); track tag) {
-                        <option [value]="tag">{{ tag }}</option>
-                      }
-                    </select>
-                  </label>
-                </div>
-              </header>
-              <div
-                class="harness-providers__table-wrap"
-                tabindex="0"
-                role="region"
-                [attr.aria-label]="'harness.ai.providers.catalogHint' | translate"
-              >
-                <table class="harness-providers__table">
-                  <thead>
-                    <tr>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.model' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.provider' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.context' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.inputPrice' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.outputPrice' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.latency' | translate }}
-                      </th>
-                      <th scope="col">
-                        {{ 'harness.ai.providers.tags' | translate }}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @if (!filteredCatalogRows().length) {
-                      <tr>
-                        <td colspan="7" class="harness-ai-muted">
-                          {{ 'harness.ai.providers.catalogFilterEmpty' | translate }}
-                        </td>
-                      </tr>
-                    }
-                    @for (row of filteredCatalogRows(); track row.key) {
-                      <tr [attr.data-testid]="'provider-model-' + row.key">
-                        <th scope="row">
-                          <code class="harness-ai-code">{{ row.model }}</code>
-                        </th>
-                        <td>
-                          <span class="harness-providers__provider-name">{{ row.providerLabel }}</span>
-                        </td>
-                        <td>{{ row.meta.context }}</td>
-                        <td>{{ row.meta.input }}</td>
-                        <td>{{ row.meta.output }}</td>
-                        <td>{{ row.meta.latency }}</td>
-                        <td>
-                          @if (row.meta.tags.length) {
-                            <ul class="harness-ai-chips" role="list">
-                              @for (tag of row.meta.tags; track tag) {
-                                <li class="harness-ai-chip">{{ tag }}</li>
-                              }
-                            </ul>
-                          } @else {
-                            <span class="harness-ai-muted">—</span>
-                          }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-
-          <aside
-            class="harness-providers__routing"
-            data-testid="providers-routing"
-            [attr.aria-labelledby]="routingHeadingId"
-          >
-            <header class="harness-providers__section-header">
-              <h3 class="harness-providers__section-title" [id]="routingHeadingId">
-                {{ 'harness.ai.providers.routingTitle' | translate }}
-              </h3>
-              <p class="harness-ai-muted">
-                {{ 'harness.ai.providers.routingHint' | translate }}
-              </p>
-            </header>
-
-            <div class="harness-ai-field">
-              <label class="harness-ai-field__label" for="routing-primary">
-                {{ 'harness.ai.providers.primaryModel' | translate }}
-              </label>
-              <select
-                id="routing-primary"
-                class="harness-ai-input"
-                data-testid="routing-primary"
-                [value]="effectivePrimary()"
-                (change)="onSelectChange(primaryOverride, $event)"
-              >
-                @for (option of modelOptions(); track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="harness-ai-field">
-              <label class="harness-ai-field__label" for="routing-cheap">
-                {{ 'harness.ai.providers.cheapModel' | translate }}
-              </label>
-              <select
-                id="routing-cheap"
-                class="harness-ai-input"
-                data-testid="routing-cheap"
-                [value]="effectiveCheap()"
-                (change)="onSelectChange(cheapOverride, $event)"
-              >
-                @for (option of modelOptions(); track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-              <p class="harness-ai-field__hint">
-                {{ 'harness.ai.providers.cheapHint' | translate }}
-              </p>
-            </div>
-
-            <div class="harness-ai-field">
-              <label class="harness-ai-field__label" for="routing-fallback">
-                {{ 'harness.ai.providers.fallbackChain' | translate }}
-              </label>
-              <input
-                id="routing-fallback"
-                class="harness-ai-input"
-                type="text"
-                data-testid="routing-fallback"
-                [value]="effectiveFallback()"
-                (input)="onFallbackInput($event)"
-              />
-              <p class="harness-ai-field__hint">
-                {{ 'harness.ai.providers.fallbackHint' | translate }}
-              </p>
-            </div>
-
-            <fieldset class="harness-providers__toggles">
-              <legend class="harness-ai-field__label">
-                {{ 'harness.ai.providers.triggers' | translate }}
-              </legend>
-              <label class="harness-providers__toggle">
-                <input
-                  type="checkbox"
-                  class="harness-ai-checkbox"
-                  data-testid="routing-retry"
-                  [checked]="retryOnRateLimit()"
-                  (change)="retryOnRateLimit.set($any($event.target).checked)"
-                />
-                <span>{{ 'harness.ai.providers.retryOnRateLimit' | translate }}</span>
-              </label>
-              <label class="harness-providers__toggle">
-                <input
-                  type="checkbox"
-                  class="harness-ai-checkbox"
-                  data-testid="routing-escalate"
-                  [checked]="escalateOnLowConfidence()"
-                  (change)="escalateOnLowConfidence.set($any($event.target).checked)"
-                />
-                <span>{{ 'harness.ai.providers.escalateOnLowConfidence' | translate }}</span>
-              </label>
-              <label class="harness-providers__toggle">
-                <input
-                  type="checkbox"
-                  class="harness-ai-checkbox"
-                  data-testid="routing-fallback-on-cap"
-                  [checked]="fallbackOnCap()"
-                  (change)="fallbackOnCap.set($any($event.target).checked)"
-                />
-                <span>{{ 'harness.ai.providers.fallbackOnCap' | translate }}</span>
-              </label>
-            </fieldset>
-
-            <div class="harness-ai-field">
-              <label class="harness-ai-field__label" for="routing-cap">
-                {{ 'harness.ai.providers.capPerTask' | translate }}
-              </label>
-              <input
-                id="routing-cap"
-                class="harness-ai-input"
-                type="number"
-                min="0"
-                step="0.01"
-                data-testid="routing-cap"
-                [value]="capPerTask()"
-                (input)="onCapInput($event)"
-              />
-            </div>
-
-            <p class="harness-providers__note">
-              {{ 'harness.ai.providers.routingNote' | translate }}
-            </p>
-
-            <button
-              type="button"
-              class="harness-ai-button harness-providers__add"
-              data-testid="providers-add"
-              (click)="addProvider.emit()"
-            >
-              {{ 'harness.ai.providers.addProvider' | translate }}
-            </button>
-
-            @if (providerManagement()) {
-              <ngx-decaf-harness-provider-manager
-                [records]="providerRecords()"
-                [defaultSelection]="providerDefault()"
-                [testResults]="providerTestResults()"
-                [busyId]="providerBusyId()"
-                [removal]="providerRemoval()"
-                [submitError]="providerSubmitError()"
-                [successMessage]="providerSubmitSuccess()"
-                (create)="providerCreate.emit($event)"
-                (update)="providerUpdate.emit($event)"
-                (removeRequest)="providerRemoveRequest.emit($event)"
-                (removeConfirm)="providerRemoveConfirm.emit($event)"
-                (removeCancel)="providerRemoveCancel.emit()"
-                (test)="providerTest.emit($event)"
-                (defaultSet)="providerDefaultSet.emit($event)"
-              ></ngx-decaf-harness-provider-manager>
-            }
-          </aside>
-        </div>
-      }
-    </section>
-  `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-      .harness-ai-page {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-4, 1rem);
-        padding: var(--dcf-alias-space-4, 1rem);
-        color: var(--dcf-alias-text-primary, CanvasText);
-      }
-      .harness-ai-page__header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        flex-wrap: wrap;
-      }
-      .harness-ai-page__heading {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-1, 0.25rem);
-      }
-      .harness-ai-page__title {
-        margin: 0;
-        font-size: 1.25rem;
-        font-weight: 650;
-        line-height: 1.25;
-      }
-      .harness-ai-page__subtitle {
-        margin: 0;
-        max-width: 60ch;
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-        font-size: 0.875rem;
-      }
-      .harness-ai-page__count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 2rem;
-        height: 2rem;
-        padding: 0 var(--dcf-alias-space-2, 0.5rem);
-        border-radius: 999px;
-        background: var(--dcf-alias-brand-soft, color-mix(in srgb, Highlight 16%, transparent));
-        color: var(--dcf-alias-brand-primary, CanvasText);
-        font-variant-numeric: tabular-nums;
-        font-weight: 600;
-      }
-      .harness-ai-page__actions {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        flex-wrap: wrap;
-        justify-content: flex-end;
-      }
-      .harness-providers__scope {
-        display: inline-flex;
-        align-items: center;
-        height: 1.75rem;
-        padding: 0 var(--dcf-alias-space-3, 0.75rem);
-        border-radius: 999px;
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        background: var(--dcf-alias-surface-elevated, Canvas);
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-        font-size: 0.75rem;
-        font-weight: 600;
-      }
-      .harness-providers__budget {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        height: 1.75rem;
-        padding: 0 var(--dcf-alias-space-3, 0.75rem);
-        border-radius: 999px;
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        background: var(--dcf-alias-surface-elevated, Canvas);
-        color: var(--dcf-alias-text-primary, CanvasText);
-        font-size: 0.75rem;
-        font-variant-numeric: tabular-nums;
-        font-weight: 600;
-        white-space: nowrap;
-      }
-      .harness-providers__budget[data-state='ok'] {
-        border-color: var(--dcf-alias-state-success-strong, #15803d);
-        color: var(--dcf-alias-state-success-strong, #15803d);
-      }
-      .harness-providers__budget[data-state='warning'] {
-        border-color: var(--dcf-alias-state-warning-strong, #92400e);
-        color: var(--dcf-alias-state-warning-strong, #92400e);
-      }
-      .harness-providers__budget[data-state='hard-stop'] {
-        border-color: var(--dcf-alias-state-danger-strong, #b91c1c);
-        color: var(--dcf-alias-state-danger-strong, #b91c1c);
-      }
-      .harness-providers__meters {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-      }
-      .harness-providers__meter {
-        display: flex;
-        align-items: center;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        font-size: 0.75rem;
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-      }
-      .harness-providers__meter-label {
-        min-width: 3.25rem;
-        font-weight: 600;
-      }
-      .harness-providers__meter-track {
-        flex: 1;
-        height: 0.375rem;
-        border-radius: 999px;
-        background: var(--dcf-alias-surface-sunken, color-mix(in srgb, CanvasText 10%, Canvas));
-        overflow: hidden;
-      }
-      .harness-providers__meter-fill {
-        display: block;
-        height: 100%;
-        border-radius: 999px;
-        background: var(--dcf-alias-brand-primary, Highlight);
-      }
-      .harness-providers__meter-fill[data-state='ok'] {
-        background: var(--dcf-alias-state-success-strong, #15803d);
-      }
-      .harness-providers__meter-fill[data-state='warning'] {
-        background: var(--dcf-alias-state-warning-strong, #92400e);
-      }
-      .harness-providers__meter-fill[data-state='hard-stop'] {
-        background: var(--dcf-alias-state-danger-strong, #b91c1c);
-      }
-      .harness-providers__meter-value {
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      .harness-providers__filters {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        flex-wrap: wrap;
-      }
-      .harness-providers__filter .harness-ai-input {
-        padding-block: 0.25rem;
-      }
-      .harness-ai-cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .harness-ai-card {
-        display: block;
-      }
-      .harness-ai-card > article {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        height: 100%;
-        padding: var(--dcf-alias-space-4, 1rem);
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: var(--dcf-alias-radius-lg, 0.875rem);
-        background: var(--dcf-alias-surface-elevated, Canvas);
-      }
-      .harness-ai-card__header {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        flex-wrap: wrap;
-      }
-      .harness-ai-card__title {
-        margin: 0;
-        font-size: 1rem;
-        font-weight: 650;
-      }
-      .harness-ai-card__id {
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-family: var(--dcf-alias-font-mono, ui-monospace, monospace);
-        font-size: 0.75rem;
-      }
-      .harness-ai-meta {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        margin: 0;
-      }
-      .harness-ai-meta__row {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        flex-wrap: wrap;
-      }
-      .harness-ai-meta__row > dt {
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-      .harness-ai-meta__row > dd {
-        margin: 0;
-        min-width: 0;
-        text-align: right;
-      }
-      .harness-ai-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--dcf-alias-space-1, 0.25rem);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        justify-content: flex-end;
-      }
-      .harness-ai-chip {
-        padding: 0.125rem 0.5rem;
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: 999px;
-        background: var(--dcf-alias-surface-layer-2, Canvas);
-        font-family: var(--dcf-alias-font-mono, ui-monospace, monospace);
-        font-size: 0.75rem;
-      }
-      .harness-ai-code {
-        font-family: var(--dcf-alias-font-mono, ui-monospace, monospace);
-        font-size: 0.8125rem;
-        word-break: break-word;
-      }
-      .harness-ai-muted {
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-size: 0.8125rem;
-      }
-      .harness-ai-settings {
-        border-top: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        padding-top: var(--dcf-alias-space-2, 0.5rem);
-      }
-      .harness-ai-settings__summary {
-        cursor: pointer;
-        font-size: 0.875rem;
-        font-weight: 600;
-      }
-      .harness-ai-settings__summary:focus-visible {
-        outline: 2px solid var(--dcf-alias-border-focus, Highlight);
-        outline-offset: 2px;
-      }
-      .harness-ai-settings__form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        padding-top: var(--dcf-alias-space-3, 0.75rem);
-      }
-      .harness-ai-fieldset {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-      .harness-ai-field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-1, 0.25rem);
-      }
-      .harness-ai-field__label {
-        display: inline-flex;
-        gap: var(--dcf-alias-space-1, 0.25rem);
-        font-size: 0.8125rem;
-        font-weight: 600;
-      }
-      .harness-ai-field__required {
-        color: var(--dcf-alias-state-danger, ActiveText);
-      }
-      .harness-ai-field__hint {
-        margin: 0;
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-size: 0.75rem;
-      }
-      .harness-ai-input {
-        width: 100%;
-        min-height: 2.25rem;
-        padding: 0 var(--dcf-alias-space-2, 0.5rem);
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: var(--dcf-alias-radius-sm, 0.375rem);
-        background: var(--dcf-alias-surface-layer-1, Canvas);
-        color: var(--dcf-alias-text-primary, CanvasText);
-        font: inherit;
-      }
-      .harness-ai-input:focus-visible,
-      .harness-ai-checkbox:focus-visible {
-        outline: 2px solid var(--dcf-alias-border-focus, Highlight);
-        outline-offset: 2px;
-      }
-      .harness-ai-checkbox {
-        width: 24px;
-        height: 24px;
-        min-width: 24px;
-        min-height: 24px;
-      }
-      .harness-ai-button {
-        align-self: flex-start;
-        min-height: 2.25rem;
-        padding: 0 var(--dcf-alias-space-3, 0.75rem);
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: var(--dcf-alias-radius-md, 0.625rem);
-        background: var(--dcf-alias-brand-soft, color-mix(in srgb, Highlight 16%, transparent));
-        color: var(--dcf-alias-brand-primary, CanvasText);
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .harness-ai-button:hover {
-        background: var(--dcf-alias-surface-interactive-hover, color-mix(in srgb, CanvasText 8%, transparent));
-      }
-      .harness-ai-button:focus-visible {
-        outline: 2px solid var(--dcf-alias-border-focus, Highlight);
-        outline-offset: 2px;
-      }
-      .harness-ai-empty {
-        margin: 0;
-        padding: var(--dcf-alias-space-4, 1rem);
-        border: 1px dashed var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: var(--dcf-alias-radius-lg, 0.875rem);
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-      }
-      .harness-ai-visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-      .harness-providers__body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-        gap: var(--dcf-alias-space-4, 1rem);
-        align-items: start;
-      }
-      .harness-providers__main {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-4, 1rem);
-        min-width: 0;
-      }
-      .harness-providers__catalog,
-      .harness-providers__routing {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-3, 0.75rem);
-        padding: var(--dcf-alias-space-4, 1rem);
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: var(--dcf-alias-radius-lg, 0.875rem);
-        background: var(--dcf-alias-surface-elevated, Canvas);
-      }
-      .harness-providers__section-header {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-1, 0.25rem);
-      }
-      .harness-providers__section-title {
-        margin: 0;
-        font-size: 0.95rem;
-        font-weight: 650;
-      }
-      .harness-providers__table-wrap {
-        overflow-x: auto;
-      }
-      .harness-providers__table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.8125rem;
-      }
-      .harness-providers__table th,
-      .harness-providers__table td {
-        padding: 0.5rem 0.625rem;
-        border-bottom: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 10%, transparent));
-        text-align: left;
-        vertical-align: middle;
-        white-space: nowrap;
-      }
-      .harness-providers__table thead th {
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-size: 0.6875rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-      .harness-providers__provider-name {
-        font-weight: 600;
-      }
-      .harness-providers__fingerprint {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        margin: 0;
-        color: var(--dcf-alias-text-tertiary, color-mix(in srgb, CanvasText 55%, Canvas));
-        font-size: 0.75rem;
-      }
-      .harness-providers__fingerprint-code {
-        font-family: var(--dcf-alias-font-mono, ui-monospace, monospace);
-        font-size: 0.8125rem;
-        word-break: break-word;
-      }
-      .harness-providers__toggles {
-        display: flex;
-        flex-direction: column;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-      .harness-providers__toggle {
-        display: flex;
-        align-items: center;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        font-size: 0.8125rem;
-      }
-      .harness-providers__note {
-        margin: 0;
-        padding: var(--dcf-alias-space-2, 0.5rem) var(--dcf-alias-space-3, 0.75rem);
-        border-radius: var(--dcf-alias-radius-md, 0.625rem);
-        background: var(--dcf-alias-brand-soft, color-mix(in srgb, Highlight 12%, transparent));
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-        font-size: 0.75rem;
-      }
-      .harness-providers__add {
-        align-self: stretch;
-        text-align: center;
-      }
-      .harness-ai-card__badges {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--dcf-alias-space-2, 0.5rem);
-        flex-wrap: wrap;
-      }
-      .harness-ai-badge {
-        padding: 0.0625rem 0.5rem;
-        border: 1px solid var(--dcf-alias-border-default, color-mix(in srgb, CanvasText 12%, transparent));
-        border-radius: 999px;
-        font-size: 0.6875rem;
-        font-weight: 650;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-      .harness-ai-badge[data-state='connected'] {
-        border-color: var(--dcf-alias-success-border, color-mix(in srgb, Highlight 45%, transparent));
-        background: var(--dcf-alias-success-soft, color-mix(in srgb, Highlight 14%, transparent));
-      }
-      .harness-ai-badge[data-state='unavailable'] {
-        border-color: var(--dcf-alias-danger-border, color-mix(in srgb, CanvasText 32%, transparent));
-        background: var(--dcf-alias-danger-soft, color-mix(in srgb, CanvasText 10%, transparent));
-      }
-      .harness-ai-badge[data-state='catalog'] {
-        color: var(--dcf-alias-text-secondary, color-mix(in srgb, CanvasText 78%, Canvas));
-      }
-      @media (max-width: 960px) {
-        .harness-providers__body {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .harness-ai-button {
-          transition: none;
-        }
-      }
-    `,
+  imports: [
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfPasswordFieldComponent,
+    DcfProgressComponent,
+    DcfSelectComponent,
+    DcfTranslatePipe,
+    HarnessProviderManagerComponent,
   ],
+  templateUrl: './harness-providers.page.html',
+  styleUrl: './harness-providers.page.scss',
 })
 export class HarnessProvidersPage {
+  /** Theme slots of the providers page. */
+  protected readonly theme: IHarnessProvidersTheme = harnessProvidersTheme;
   private readonly uid = `harness-providers-${nextProvidersId++}`;
   readonly headingId = `${this.uid}-title`;
+  /** Stable ids derived from the page uid for the catalog filters and routing controls. */
+  readonly catalogProviderFilterId = `${this.uid}-catalog-provider-filter`;
+  readonly catalogTagFilterId = `${this.uid}-catalog-tag-filter`;
+  readonly routingPrimaryId = `${this.uid}-routing-primary`;
+  readonly routingCheapId = `${this.uid}-routing-cheap`;
+  readonly routingFallbackId = `${this.uid}-routing-fallback`;
+  readonly triggersLabelId = `${this.uid}-triggers`;
+  readonly routingRetryId = `${this.uid}-routing-retry`;
+  readonly routingEscalateId = `${this.uid}-routing-escalate`;
+  readonly routingFallbackOnCapId = `${this.uid}-routing-fallback-on-cap`;
+  readonly routingCapId = `${this.uid}-routing-cap`;
+  /** Selected values of the dynamic provider setting selects, keyed by `<providerId>:<fieldKey>`. */
+  private readonly settingsValues = signal<Record<string, string>>({});
 
   /** Contribution catalog whose model-provider entries are rendered. */
   readonly catalog = input<HarnessContributionCatalogLike | null>(null);
@@ -1224,6 +249,26 @@ export class HarnessProvidersPage {
       }))
     )
   );
+
+  /** Routing select options built from every provider/model pair. */
+  readonly modelSelectOptions = computed(() =>
+    this.modelOptions().map((option) => ({ value: option.value, text: option.label }))
+  );
+
+  /** Catalog provider filter options: the "all" entry plus every provider. */
+  readonly catalogProviderOptions = computed(() => [
+    { value: '', text: 'harness.ai.providers.allProviders' },
+    ...this.providers().map((provider) => ({
+      value: provider.id,
+      text: provider.label || provider.id,
+    })),
+  ]);
+
+  /** Catalog tag filter options: the "all" entry plus every declared tag. */
+  readonly catalogTagSelectOptions = computed(() => [
+    { value: '', text: 'harness.ai.providers.allTags' },
+    ...this.catalogTagOptions().map((tag) => ({ value: tag, text: tag })),
+  ]);
 
   /** Local routing overrides; `null` falls back to the derived default. */
   readonly primaryOverride = signal<string | null>(null);
@@ -1387,25 +432,98 @@ export class HarnessProvidersPage {
     }
   }
 
-  onCatalogProviderFilter(event: Event): void {
-    this.catalogProviderFilter.set((event.target as HTMLSelectElement | null)?.value ?? '');
+  onCatalogProviderFilter(value: string): void {
+    this.catalogProviderFilter.set(value ?? '');
   }
 
-  onCatalogTagFilter(event: Event): void {
-    this.catalogTagFilter.set((event.target as HTMLSelectElement | null)?.value ?? '');
+  onCatalogTagFilter(value: string): void {
+    this.catalogTagFilter.set(value ?? '');
   }
 
-  onSelectChange(target: WritableSignal<string | null>, event: Event): void {
-    target.set((event.target as HTMLSelectElement | null)?.value ?? null);
+  onSelectChange(target: WritableSignal<string | null>, value: string): void {
+    target.set(value ?? null);
   }
 
-  onFallbackInput(event: Event): void {
-    this.fallbackOverride.set((event.target as HTMLInputElement | null)?.value ?? '');
+  onFallbackInput(event: unknown): void {
+    this.fallbackOverride.set(this.valueOf(event));
   }
 
-  onCapInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+  onCapInput(event: unknown): void {
+    const raw = this.valueOf(event);
     this.capPerTask.set(raw === '' ? '' : Number(raw));
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @returns {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
+  }
+
+  /**
+   * @description Build the accessible group label id of a provider settings group.
+   * @param {number} index - the provider's index in the rendered list.
+   * @returns {string} the group heading element id.
+   */
+  settingsGroupId(index: number): string {
+    return `${this.uid}-settings-${index}`;
+  }
+
+  /**
+   * @description Select options of one dynamic provider setting field.
+   * @param {HarnessProviderSettingField} field - the setting field.
+   * @returns {{ value: string; text: string }[]} one option per declared value.
+   */
+  settingOptions(field: HarnessProviderSettingField): Array<{ value: string; text: string }> {
+    return (field.options ?? []).map((option) => ({
+      value: option.value,
+      text: option.label || option.value,
+    }));
+  }
+
+  /**
+   * @description Current value of a provider setting select, falling back to the field default.
+   * @param {HarnessModelProvider} provider - the provider being configured.
+   * @param {HarnessProviderSettingField} field - the setting field.
+   * @returns {string} the selected or default value.
+   */
+  settingValue(provider: HarnessModelProvider, field: HarnessProviderSettingField): string {
+    const stored = this.settingsValues()[`${provider.id}:${field.key}`];
+    if (stored !== undefined) return stored;
+    const value = field.default;
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }
+
+  /**
+   * @description Record the chosen value of a provider setting select.
+   * @param {string} providerId - the provider id.
+   * @param {string} key - the setting field key.
+   * @param {string} value - the chosen option value.
+   * @returns {void}
+   */
+  setSettingValue(providerId: string, key: string, value: string): void {
+    this.settingsValues.update((current) => ({ ...current, [`${providerId}:${key}`]: value ?? '' }));
+  }
+
+  /**
+   * @description Progress palette matching a provider spend state.
+   * @param {HarnessProviderBudgetState} state - the budget state.
+   * @returns {{ rule: string; color: string }[]} a progress palette entry for that state.
+   */
+  spendPalette(state: HarnessProviderBudgetState): Array<{ rule: string; color: string }> {
+    const color =
+      state === 'hard-stop'
+        ? 'bg-error-500 dark:bg-error-400'
+        : state === 'warning'
+          ? 'bg-warning-500 dark:bg-warning-400'
+          : 'bg-success-500 dark:bg-success-400';
+    return [{ rule: '>=0', color }];
   }
 
   /**
@@ -1495,6 +613,10 @@ export class HarnessProvidersPage {
     const data = new FormData(form);
     const values: Record<string, string | number | boolean> = {};
     for (const field of provider.settings?.fields ?? []) {
+      if (field.type === 'select') {
+        values[field.key] = this.settingValue(provider, field);
+        continue;
+      }
       if (field.type === 'boolean') {
         values[field.key] = data.has(field.key);
         continue;

@@ -25,7 +25,7 @@ const HERE = __dirname;
 const TOKENS = resolve(HERE, '../theme/_tokens.scss');
 const CREDENTIALS = resolve(HERE, 'harness-scoped-credentials/theme.ts');
 const INTEGRATIONS = resolve(HERE, 'harness-scoped-integrations/theme.ts');
-const INTEGRATIONS_PAGE = resolve(HERE, '../integrations/harness-integrations.page.ts');
+const INTEGRATIONS_PAGE = resolve(HERE, '../integrations/theme.ts');
 
 function read(file: string): string {
   return readFileSync(file, 'utf8');
@@ -33,21 +33,6 @@ function read(file: string): string {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Returns the declaration block for the first selector that stands on its own
- * line. Anchoring to the line start keeps a grouped descendant rule such as
- * `.foo__form .foo__error { grid-column: 1 / -1; }` from shadowing the real
- * `.foo__error { color: ... }` rule.
- */
-function ruleBlock(source: string, selector: string): string {
-  const pattern = new RegExp(`^[ \\t]*${escapeRegExp(selector)}[ \\t]*\\{([^}]*)\\}`, 'm');
-  const match = pattern.exec(source);
-  if (!match) {
-    throw new Error(`Expected a style rule for selector "${selector}"`);
-  }
-  return match[1].replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -248,10 +233,11 @@ describe('scoped integrations bindings panel uses AA text', () => {
 describe('integrations bindings subtitle uses AA text', () => {
   const source = read(INTEGRATIONS_PAGE);
 
-  it('renders the bindings subtitle with text-secondary', () => {
-    const rule = ruleBlock(source, '.integrations__bindings-subtitle');
-    expect(rule).toContain('--dcf-alias-text-secondary');
-    assertAaTextRule(rule, '.integrations__bindings-subtitle');
+  it('renders the bindings subtitle with the AA-safe muted palette pairing', () => {
+    const slot = slotValue(source, 'bindingsSubtitle');
+    expect(slot).toContain('text-gray-500');
+    expect(slot).toContain('dark:text-gray-400');
+    assertAaTextRule(slot, 'bindingsSubtitle');
   });
 });
 

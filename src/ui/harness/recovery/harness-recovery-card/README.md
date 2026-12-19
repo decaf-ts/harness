@@ -100,7 +100,8 @@ remainder renders the `recovery-more` note ("+N more sessions need a decision").
   sequence), so several cards on one page keep distinct `aria-labelledby` targets.
 - **`view` is the only render gate.** `null`, an empty view and a view where `recoveryHasWork`
   is false all render nothing; do not add a placeholder.
-- **Every action is a native `<button type="button">`** and no-ops while `busy`; a host that
+- **Every action is an `ngx-decaf-button` (`type="button"`, `[unstyled]`)** whose focusable
+  inner `<button>` carries the `disabled` state and no-ops while `busy`; a host that
   shows its own spinner still owns the busy flag.
 - **No off-palette hex.** Colors come from the Tailwind palette utilities in `theme.ts`, each
   with its `dark:` counterpart.

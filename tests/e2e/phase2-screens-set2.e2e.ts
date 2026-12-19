@@ -2575,7 +2575,7 @@ test.describe("runner registry health, registration and assignment", () => {
       page.locator('[data-testid="runner-local-registration"]'),
     ).toHaveAttribute("data-state", "not-registered");
 
-    await page.locator('[data-testid="runner-local-register"]').click();
+    await page.locator('[data-testid="runner-local-register"] button').click();
     await expect(
       page.locator('[data-testid="runner-local-registration"]'),
     ).toHaveAttribute("data-state", "registered");
@@ -2583,7 +2583,7 @@ test.describe("runner registry health, registration and assignment", () => {
     await expect(
       page.locator('[data-testid="runner-docker-registration"]'),
     ).toHaveAttribute("data-state", "registered");
-    await page.locator('[data-testid="runner-docker-assign"]').click();
+    await page.locator('[data-testid="runner-docker-assign"] button').click();
     await expect(
       page.locator('[data-testid="runner-docker-assignment"]'),
     ).toHaveAttribute("data-state", "assigned");
@@ -3766,7 +3766,7 @@ test.describe("providers budget, spend meters and catalog filters (SAA-4137)", (
     await importButton.click();
 
     // Desktop (>960px) health badge must carry its border + uppercase surface;
-    // the SAA-3982 fix moved the `.harness-ai-badge` rules out of the
+    // the SAA-3982 fix moved the health badge rules out of the
     // `@media (max-width: 960px)` block that previously trapped them.
     const badge = page.locator(
       '[data-testid="provider-openai"] [data-testid="provider-health"]',
@@ -3809,9 +3809,9 @@ test.describe("providers budget, spend meters and catalog filters (SAA-4137)", (
     }
 
     // Provider filter narrows to openai's two models.
-    await page
-      .locator('[data-testid="catalog-provider-filter"]')
-      .selectOption("openai");
+    const providerFilter = page.locator('[data-testid="catalog-provider-filter"]');
+    await providerFilter.locator('[role="combobox"]').click();
+    await providerFilter.locator('[role="option"]').filter({ hasText: /^OpenAI$/ }).click();
     await expect(rows).toHaveCount(2);
     await expect(
       page.locator('[data-testid="provider-model-openai-gpt-4o"]'),
@@ -3821,12 +3821,11 @@ test.describe("providers budget, spend meters and catalog filters (SAA-4137)", (
     ).toHaveCount(0);
 
     // Reset provider, filter by the "reasoning" tag -> gpt-4o + claude-4-sonnet.
-    await page
-      .locator('[data-testid="catalog-provider-filter"]')
-      .selectOption("");
-    await page
-      .locator('[data-testid="catalog-tag-filter"]')
-      .selectOption("reasoning");
+    await providerFilter.locator('[role="combobox"]').click();
+    await providerFilter.locator('[role="option"]').first().click();
+    const tagFilter = page.locator('[data-testid="catalog-tag-filter"]');
+    await tagFilter.locator('[role="combobox"]').click();
+    await tagFilter.locator('[role="option"]').filter({ hasText: /^reasoning$/ }).click();
     await expect(rows).toHaveCount(2);
     await expect(
       page.locator('[data-testid="provider-model-openai-gpt-4o"]'),
@@ -3836,9 +3835,8 @@ test.describe("providers budget, spend meters and catalog filters (SAA-4137)", (
     ).toBeVisible();
 
     // deepseek + reasoning -> no rows, a single empty-state row.
-    await page
-      .locator('[data-testid="catalog-provider-filter"]')
-      .selectOption("deepseek");
+    await providerFilter.locator('[role="combobox"]').click();
+    await providerFilter.locator('[role="option"]').filter({ hasText: /^DeepSeek$/ }).click();
     await expect(rows).toHaveCount(0);
     const emptyRow = page.locator('[data-testid="providers-catalog"] tbody tr');
     await expect(emptyRow).toHaveCount(1);
@@ -3874,7 +3872,7 @@ for (const viewport of PROVIDERS_VIEWPORTS) {
         if (violation.id !== "color-contrast") return false;
         return violation.nodes.some((node) =>
           node.target.some((target) =>
-            /harness-providers__(budget|scope|meter)|harness-ai-badge/.test(
+            /providers-(budget|scope)|provider-(meters|health)/.test(
               target,
             ),
           ),
@@ -3992,7 +3990,7 @@ async function specRowValues(
   page: Page,
   id: string,
 ): Promise<Array<[string, string]>> {
-  const rows = page.locator(`[data-testid="runner-${id}-spec"] .harness-ai-spec__row`);
+  const rows = page.locator(`[data-testid="runner-${id}-spec"] [data-slot="spec-row"]`);
   await expect(rows).toHaveCount(4);
   return rows.evaluateAll((elements) =>
     elements.map((row) => [
@@ -4025,7 +4023,7 @@ test.describe("SAA-4181 runners spec rows and readiness", () => {
     // reflects the snapshot: healthy+registered -> pass, missing credential ->
     // fail, unregistered -> pending on the registration check.
     await expect(
-      page.locator('[data-testid="runners-test"] .harness-ai-test__row'),
+      page.locator('[data-testid="runners-test"] [data-slot="test-row"]'),
     ).toHaveCount(2);
     await expect(
       page.locator('[data-testid="runner-cli-ready-test"]'),
@@ -4035,7 +4033,7 @@ test.describe("SAA-4181 runners spec rows and readiness", () => {
     ).toHaveAttribute("data-state", "fail");
     async function checkStates(id: string): Promise<string[]> {
       return page
-        .locator(`[data-testid="runner-${id}-test"] .harness-ai-test__check`)
+        .locator(`[data-testid="runner-${id}-test"] [data-slot="test-check"]`)
         .evaluateAll((elements) =>
           elements.map(
             (check) => check.getAttribute("data-state") ?? "",
@@ -4274,7 +4272,7 @@ test.describe("SAA-4201 runner D1/D2 contrast recheck", () => {
     page,
   }) => {
     const failPill =
-      '[data-testid="runner-blocked-test"] .harness-ai-test__pill[data-state="fail"]';
+      '[data-testid="runner-blocked-test"] [data-slot="test-pill"][data-state="fail"]';
     const samples: Record<string, ContrastSample> = {};
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -4297,12 +4295,12 @@ test.describe("SAA-4201 runner D1/D2 contrast recheck", () => {
     }
   });
 
-  test(".harness-ai-test__check-label meets 4.5:1 in light (D2)", async ({
+  test("runner readiness check-label meets 4.5:1 in light (D2)", async ({
     page,
   }) => {
     await openRunnersForContrast(page);
     const label =
-      '[data-testid="runner-blocked-test"] .harness-ai-test__check-label';
+      '[data-testid="runner-blocked-test"] [data-slot="test-check-label"]';
     await expect(page.locator(label).first()).toBeVisible();
     const sample = await computedContrast(page, label);
 
@@ -4328,7 +4326,7 @@ test.describe("SAA-4201 runner D1/D2 contrast recheck", () => {
     );
     // The runner page is OnPush; refresh so change detection re-runs the
     // (impure) translate pipe against the freshly loaded pt bundle.
-    await page.locator('[data-testid="runners-refresh"]').click();
+    await page.locator('[data-testid="runners-refresh"] button').click();
 
     await expect(readiness).toContainText("Prontidão do executor");
     const ptText = await readiness.innerText();
@@ -4513,13 +4511,13 @@ test.describe("SAA-4218 usage contrast", () => {
     await openApp(page, "/usage");
 
     const selectors = [
-      ".ct-k",
-      ".ct-s",
-      ".ct-range",
-      ".ct-export__label",
-      ".ct-table th",
-      ".ct-chart__axis",
-      ".ct-stacked__label",
+      '[data-slot="kpi-label"]',
+      '[data-slot="kpi-sub"]',
+      '[data-slot="range"]',
+      '[data-slot="export-label"]',
+      '[data-testid="usage-cost-attribution"] th',
+      '[data-slot="chart-axis"]',
+      '[data-slot="stacked-label"]',
     ];
     const samples: ContrastSample[] = [];
     for (const selector of selectors) {

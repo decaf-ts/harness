@@ -6,6 +6,7 @@
   </header>
   @if (steps().length) {
     <table [class]="theme.table">
+      <caption class="sr-only">{{ 'harness.chat.plan.title' | translate }}</caption>
       <thead>
         <tr>
           <th scope="col" [class]="columnClass(theme.columnNumber)">#</th>
@@ -30,7 +31,7 @@
       </tbody>
     </table>
   } @else {
-    <p [class]="theme.empty" role="status" data-testid="chat-plan-empty">
+    <p [class]="theme.empty" role="status" aria-live="polite" data-testid="chat-plan-empty">
       {{ 'harness.chat.plan.empty' | translate }}
     </p>
   }

@@ -10,7 +10,14 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../../agent';
 import type { IHarnessRecoverableGroupTheme } from './theme';
@@ -29,10 +36,11 @@ import type { SessionAutoResumeItem } from '../harness-recovery.types';
  * `items` is empty, so an enabled-but-idle plugin leaves no heading, list, or
  * placeholder, and the host never mounts it while the plugin is disabled.
  *
- * Accessibility: each item is a native `<button type="button">` (Enter/Space,
- * keyboard-focusable, `:focus-visible` ring) with the full title as `title` and
- * an ellipsized visible title. The badge is decorative text on the button, so
- * screen readers announce the session title followed by "interrupted".
+ * Accessibility: each item renders through `ngx-decaf-button` (`[unstyled]`),
+ * whose focusable inner `<button type="button">` supports Enter/Space and shows
+ * a `:focus-visible` ring. `HarnessInnerAriaDirective` mirrors the full title as
+ * `title` on that inner button, and the badge is text inside it, so screen
+ * readers announce the session title followed by "interrupted".
  *
  * The component implements {@link IDecafComponent}, carries `@Dynamic()` so the
  * engine registry can render it by tag, and follows the media service's dark
@@ -53,7 +61,7 @@ import type { SessionAutoResumeItem } from '../harness-recovery.types';
   selector: 'ngx-decaf-harness-recoverable-group',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentTranslateFallbackPipe],
+  imports: [AgentTranslateFallbackPipe, DcfButtonComponent, HarnessInnerAriaDirective],
   templateUrl: './harness-recoverable-group.component.html',
   styleUrl: './harness-recoverable-group.component.scss',
 })

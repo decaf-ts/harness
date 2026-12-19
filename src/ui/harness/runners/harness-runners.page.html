@@ -1,0 +1,361 @@
+<section [class]="theme.root" [attr.aria-labelledby]="headingId">
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <h1 [class]="theme.title" [id]="headingId">
+        {{ 'harness.ai.runners.title' | translate }}
+      </h1>
+      <p [class]="theme.subtitle">
+        {{ 'harness.ai.runners.subtitle' | translate }}
+      </p>
+    </div>
+    <div [class]="theme.actions">
+      <span [class]="theme.count">
+        <span class="sr-only">
+          {{ 'harness.ai.runners.count' | translate }}
+        </span>
+        {{ cards().length }}
+      </span>
+      @if (showRefresh()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.quietButton"
+          data-testid="runners-refresh"
+          [disabled]="loading()"
+          (clickEvent)="requestRefresh()"
+        >
+          {{ (loading() ? 'harness.ai.runners.refreshing' : 'harness.ai.runners.refresh') | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </header>
+
+  <section [class]="theme.flow" data-testid="runners-routing-flow">
+    <div [class]="theme.flowHead">
+      <h2 [class]="theme.flowTitle">
+        {{ 'harness.ai.runners.routingTitle' | translate }}
+      </h2>
+      <span [class]="theme.flowHint">
+        {{ 'harness.ai.runners.routingHint' | translate }}
+      </span>
+    </div>
+    <ol [class]="theme.flowSteps" role="list">
+      @for (step of routingSteps; track step) {
+        <li [class]="theme.flowStep">
+          {{ step | translate }}
+        </li>
+      }
+    </ol>
+  </section>
+
+  @if (error()) {
+    <div [class]="theme.error" role="alert" aria-live="assertive" data-testid="runners-error">
+      <p [class]="theme.errorMessage">
+        {{ 'harness.ai.runners.error' | translate }}
+      </p>
+      <p [class]="theme.errorDetail">{{ error() }}</p>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="runners-error-retry"
+        [disabled]="loading()"
+        (clickEvent)="requestRefresh()"
+      >
+        {{ 'harness.ai.runners.retry' | translate }}
+      </ngx-decaf-button>
+    </div>
+  }
+
+  @if (loading() && cards().length === 0) {
+    <p [class]="theme.empty" role="status" aria-live="polite" data-testid="runners-loading">
+      {{ 'harness.ai.runners.loading' | translate }}
+    </p>
+  } @else if (cards().length === 0) {
+    @if (!error()) {
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="runners-empty" data-slot="empty">
+        {{ 'harness.ai.runners.empty' | translate }}
+      </p>
+    }
+  } @else {
+    <ul [class]="theme.cards" role="list" data-testid="runners-list" [attr.aria-busy]="loading()">
+      @for (card of cards(); track card.id; let index = $index) {
+        <li
+          [class]="theme.card"
+          data-slot="runner-card"
+          [attr.data-testid]="'runner-' + card.id"
+          [attr.aria-busy]="isPending(card.id)"
+        >
+          <article [class]="theme.cardArticle" [attr.aria-labelledby]="runnerHeadingId(index)">
+            <header [class]="theme.cardHeader">
+              <h3 [class]="theme.cardTitle" data-slot="runner-title" [id]="runnerHeadingId(index)">
+                {{ card.label }}
+              </h3>
+              <div [class]="theme.cardBadges">
+                @if (card.health; as health) {
+                  <span
+                    [class]="theme.badge + ' ' + theme.badgeTone[health.state]"
+                    [attr.data-state]="health.state"
+                    [attr.data-testid]="'runner-' + card.id + '-health-badge'"
+                  >
+                    {{ healthStateLabel(health.state) | translate }}
+                  </span>
+                }
+                @if (card.assignment; as assignment) {
+                  @if (assignment.assigned) {
+                    <span [class]="theme.badge + ' ' + theme.assignedBadge">
+                      {{ 'harness.ai.runners.assigned' | translate }}
+                    </span>
+                  }
+                }
+                <code [class]="theme.cardId" data-slot="runner-id">{{ card.id }}</code>
+              </div>
+            </header>
+
+            @if (card.description) {
+              <p [class]="theme.description" data-slot="runner-description">
+                {{ card.description }}
+              </p>
+            }
+
+            <dl [class]="theme.spec" [attr.data-testid]="'runner-' + card.id + '-spec'">
+              @for (row of specRows(card); track row.key) {
+                <div [class]="theme.specRow" data-slot="spec-row">
+                  <dt [class]="theme.specTerm">{{ row.labelKey | translate }}</dt>
+                  <dd [class]="theme.specValue">{{ row.valueKey | translate }}</dd>
+                </div>
+              }
+            </dl>
+
+            <div [class]="theme.block">
+              <h4 [class]="theme.blockTitle" data-slot="block-title">
+                {{ 'harness.ai.runners.capabilities' | translate }}
+              </h4>
+              @if (card.capabilities.length) {
+                <ul [class]="theme.chips" data-slot="chips" role="list">
+                  @for (capability of card.capabilities; track capability) {
+                    <li [class]="theme.chip" data-slot="chip">{{ capability }}</li>
+                  }
+                </ul>
+              } @else {
+                <p [class]="theme.muted" data-slot="muted">
+                  {{ 'harness.ai.runners.noCapabilities' | translate }}
+                </p>
+              }
+            </div>
+
+            @if (card.interactive) {
+              <dl [class]="theme.status">
+                @if (card.health; as health) {
+                  <div
+                    [class]="theme.statusRow"
+                    [attr.data-testid]="'runner-' + card.id + '-health'"
+                    [attr.data-state]="health.state"
+                  >
+                    <dt [class]="theme.statusTerm">{{ 'harness.ai.runners.health' | translate }}</dt>
+                    <dd [class]="theme.statusValue">
+                      <span [class]="theme.state + ' ' + theme.stateTone[health.state]" [attr.data-state]="health.state">
+                        {{ healthStateLabel(health.state) | translate }}
+                      </span>
+                      @if (health.reasons.length) {
+                        <ul [class]="theme.reasons" data-slot="reasons" role="list">
+                          @for (reason of health.reasons; track reason) {
+                            <li>{{ reason }}</li>
+                          }
+                        </ul>
+                      }
+                    </dd>
+                  </div>
+                }
+
+                @if (card.auth; as auth) {
+                  <div
+                    [class]="theme.statusRow"
+                    [attr.data-testid]="'runner-' + card.id + '-auth'"
+                    [attr.data-state]="auth.state"
+                  >
+                    <dt [class]="theme.statusTerm">
+                      {{ 'harness.ai.runners.credentials' | translate }}
+                    </dt>
+                    <dd [class]="theme.statusValue">
+                      <span [class]="theme.state + ' ' + theme.stateTone[auth.state]" [attr.data-state]="auth.state">
+                        {{ authStateLabel(auth.state) | translate }}
+                      </span>
+                      @if (auth.required.length) {
+                        <ul [class]="theme.chips" data-slot="chips" role="list">
+                          @for (requirement of auth.required; track requirement.provider + ':' + requirement.key) {
+                            <li
+                              [class]="
+                                theme.chip +
+                                ' ' +
+                                (isMissingCredential(requirement.key, auth.missing) ? theme.chipMissing : '')
+                              "
+                              data-slot="chip"
+                              [attr.data-missing]="
+                                isMissingCredential(requirement.key, auth.missing) ? 'true' : null
+                              "
+                              [attr.title]="
+                                (isMissingCredential(requirement.key, auth.missing)
+                                  ? 'harness.ai.runners.missingCredentials'
+                                  : 'harness.ai.runners.presentCredentials'
+                                ) | translate
+                              "
+                            >
+                              {{ requirement.key }}
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </dd>
+                  </div>
+                }
+
+                @if (card.registration; as registration) {
+                  <div
+                    [class]="theme.statusRow"
+                    [attr.data-testid]="'runner-' + card.id + '-registration'"
+                    [attr.data-state]="registration.registered ? 'registered' : 'not-registered'"
+                  >
+                    <dt [class]="theme.statusTerm">
+                      {{ 'harness.ai.runners.registration' | translate }}
+                    </dt>
+                    <dd [class]="theme.statusValue">
+                      <span [class]="theme.state">
+                        {{
+                          (registration.registered
+                            ? 'harness.ai.runners.registered'
+                            : 'harness.ai.runners.notRegistered'
+                          ) | translate
+                        }}
+                      </span>
+                      @if (registration.registeredAt) {
+                        <time [class]="theme.timestamp" [attr.datetime]="registration.registeredAt">
+                          {{ registration.registeredAt }}
+                        </time>
+                      }
+                    </dd>
+                  </div>
+                }
+
+                @if (card.assignment; as assignment) {
+                  <div
+                    [class]="theme.statusRow"
+                    [attr.data-testid]="'runner-' + card.id + '-assignment'"
+                    [attr.data-state]="assignment.assigned ? 'assigned' : 'not-assigned'"
+                  >
+                    <dt [class]="theme.statusTerm">
+                      {{ 'harness.ai.runners.assignment' | translate }}
+                    </dt>
+                    <dd [class]="theme.statusValue">
+                      <span [class]="theme.state">
+                        {{
+                          (assignment.assigned ? 'harness.ai.runners.assigned' : 'harness.ai.runners.notAssigned')
+                            | translate
+                        }}
+                      </span>
+                      @if (assignment.assignedAt) {
+                        <time [class]="theme.timestamp" [attr.datetime]="assignment.assignedAt">
+                          {{ assignment.assignedAt }}
+                        </time>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            }
+
+            <dl [class]="theme.status">
+              @if (card.order !== null) {
+                <div [class]="theme.statusRow" data-slot="meta-row">
+                  <dt [class]="theme.statusTerm">{{ 'harness.ai.runners.order' | translate }}</dt>
+                  <dd [class]="theme.statusValue">{{ card.order }}</dd>
+                </div>
+              }
+              @if (card.pluginId) {
+                <div [class]="theme.statusRow" data-slot="meta-row">
+                  <dt [class]="theme.statusTerm">{{ 'harness.ai.runners.plugin' | translate }}</dt>
+                  <dd [class]="theme.statusValue">
+                    <code [class]="theme.code">{{ card.pluginId }}</code>
+                  </dd>
+                </div>
+              }
+            </dl>
+
+            @if (card.interactive) {
+              <div [class]="theme.controls">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  [attr.data-testid]="'runner-' + card.id + '-register'"
+                  [disabled]="registerDisabled(card)"
+                  (clickEvent)="requestRegister(card.id)"
+                >
+                  {{ registerLabel(card) | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  [attr.data-testid]="'runner-' + card.id + '-assign'"
+                  [attr.data-assigned]="card.assignment?.assigned ? 'true' : 'false'"
+                  [disabled]="assignDisabled(card)"
+                  (clickEvent)="requestAssign(card)"
+                >
+                  {{ assignLabel(card) | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
+          </article>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (readiness().length) {
+    <section [class]="theme.test" data-testid="runners-test" [attr.aria-labelledby]="testHeadingId">
+      <div [class]="theme.testHead">
+        <h2 [class]="theme.testTitle" [id]="testHeadingId">
+          {{ 'harness.ai.runners.test.title' | translate }}
+        </h2>
+        <span [class]="theme.testHint">
+          {{ 'harness.ai.runners.test.hint' | translate }}
+        </span>
+      </div>
+      <ul [class]="theme.testRows" role="list">
+        @for (row of readiness(); track row.id) {
+          <li
+            [class]="theme.testRow"
+            data-slot="test-row"
+            [attr.data-testid]="'runner-' + row.id + '-test'"
+            [attr.data-state]="row.state"
+          >
+            <span [class]="theme.testName">{{ row.label }}</span>
+            <span [class]="theme.testChecks">
+              @for (check of row.checks; track check.key) {
+                <span [class]="theme.testCheck" data-slot="test-check" [attr.data-state]="check.state">
+                  <span [class]="theme.testCheckLabel" data-slot="test-check-label">
+                    {{ check.labelKey | translate }}
+                  </span>
+                  <span
+                    [class]="theme.testCheckValue + ' ' + theme.checkValueTone[check.state]"
+                    data-slot="test-check-value"
+                  >
+                    {{ check.valueKey | translate }}
+                  </span>
+                </span>
+              }
+            </span>
+            <span
+              [class]="theme.testPill + ' ' + theme.pillTone[row.state]"
+              data-slot="test-pill"
+              [attr.data-state]="row.state"
+            >
+              {{ row.stateKey | translate }}
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</section>

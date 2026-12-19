@@ -468,7 +468,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
     ).toHaveCount(0);
     await expect(health.first()).toContainText("Catalog · not configured");
     await expect(
-      page.locator('[data-testid="provider-manager"] .hpm__title')
+      page.locator('[data-testid="provider-manager"] [data-slot="manager-title"]')
     ).toHaveText("User-configured providers");
     await expect(page.locator('[data-testid="provider-empty"]')).toContainText(
       "No user-configured providers yet."
@@ -490,7 +490,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       page.locator('[data-testid="first-provider-screen"]')
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.locator('[data-testid="first-provider-manager"] .hpm__title')
+      page.locator('[data-testid="first-provider-manager"] [data-slot="manager-title"]')
     ).toHaveText("User-configured providers");
     await expect(
       page.locator(
@@ -582,16 +582,16 @@ test.describe("SAA-4622 clean first-open flow", () => {
 
     const form = page.locator('[data-testid="provider-form"]');
     await expect(form).toBeVisible();
-    const idInput = page.locator('[data-testid="provider-form-id"]');
-    const labelInput = page.locator('[data-testid="provider-form-label"]');
-    const baseUrlInput = page.locator('[data-testid="provider-form-base-url"]');
-    const modelsInput = page.locator('[data-testid="provider-form-models"]');
+    const idInput = page.locator('[data-testid="provider-form-id"] input');
+    const labelInput = page.locator('[data-testid="provider-form-label"] input');
+    const baseUrlInput = page.locator('[data-testid="provider-form-base-url"] input');
+    const modelsInput = page.locator('[data-testid="provider-form-models"] textarea');
     const defaultModelSelect = page.locator(
       '[data-testid="provider-form-default-model"]'
     );
-    const apiKeyInput = page.locator('[data-testid="provider-form-api-key"]');
+    const apiKeyInput = page.locator('[data-testid="provider-form-api-key"] input');
     const credentialInput = page.locator(
-      '[data-testid="provider-form-credential"]'
+      '[data-testid="provider-form-credential"] input'
     );
 
     await expect(idInput).toHaveValue("pdm.ai");
@@ -603,7 +603,15 @@ test.describe("SAA-4622 clean first-open flow", () => {
     await labelInput.fill("pdm.ai");
     await baseUrlInput.fill(HTTPS_BASE);
     await modelsInput.fill(MODEL);
-    await defaultModelSelect.selectOption(MODEL);
+    await defaultModelSelect.locator('[role="combobox"]').click();
+    await defaultModelSelect
+      .locator('[role="option"]')
+      .filter({
+        hasText: new RegExp(
+          `^${MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
+        ),
+      })
+      .click();
     await apiKeyInput.fill(SYNTHETIC_API_KEY);
     await expect(credentialInput).toHaveValue("");
 
@@ -616,9 +624,9 @@ test.describe("SAA-4622 clean first-open flow", () => {
 
     const postsBeforeValidation = providerPosts.length;
     await idInput.fill("Bad ID");
-    await page.locator('[data-testid="provider-form-save"]').click();
+    await page.locator('[data-testid="provider-form-save"] button').click();
     await expect(form).toBeVisible();
-    await expect(page.locator(".hpm__field-error").first()).toBeVisible();
+    await expect(page.locator('[data-slot="field-error"]').first()).toBeVisible();
     await expect(idInput).toHaveAttribute("aria-invalid", "true");
     await expect(baseUrlInput).toHaveValue(HTTPS_BASE);
     await expect(providerPosts).toHaveLength(postsBeforeValidation);
@@ -654,7 +662,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
       await route.continue();
     });
     const postsBeforeFailure = providerPosts.length;
-    await page.locator('[data-testid="provider-form-save"]').click();
+    await page.locator('[data-testid="provider-form-save"] button').click();
     const submitError = page.locator('[data-testid="provider-submit-error"]');
     await expect(submitError).toBeVisible({ timeout: 20_000 });
     await expect(submitError).toContainText(/simulated provider save failure/i);
@@ -671,7 +679,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
     );
     await page.unroute(`${API_BASE}/providers`);
 
-    await page.locator('[data-testid="provider-form-save"]').click();
+    await page.locator('[data-testid="provider-form-save"] button').click();
     const configuredNotice = page.locator(
       '[data-testid="chat-provider-configured"]'
     );
@@ -680,7 +688,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
     } catch (error: unknown) {
       await shot(page, "01b-first-provider-submit-failed.png");
       const visibleErrors = await page
-        .locator('.hpm__field-error, [role="alert"]')
+        .locator('[data-slot="field-error"], [role="alert"]')
         .allTextContents();
       throw new Error(
         `Provider setup did not redirect to the new-session chat. Visible errors: ${JSON.stringify(

@@ -76,6 +76,13 @@ function row(fixture: ComponentFixture<HarnessRecoveryCardComponent>, sessionId:
   return byTestId(fixture, `recovery-row-${sessionId}`);
 }
 
+function clickAction(fixture: ComponentFixture<HarnessRecoveryCardComponent>, testId: string): void {
+  const button = byTestId(fixture, testId)?.querySelector<HTMLButtonElement>('button');
+  expect(button, `button inside ${testId}`).not.toBeNull();
+  button!.click();
+  fixture.detectChanges();
+}
+
 function rowPart(target: HTMLElement, part: 'title' | 'meta' | 'error' | 'crash-note'): HTMLElement | null {
   return target.querySelector(`[data-testid="recovery-row-${part}"]`);
 }
@@ -358,8 +365,7 @@ describe('HarnessRecoveryCardComponent', () => {
 
     const acknowledged: string[] = [];
     fixture.componentInstance.acknowledgeRequested.subscribe((runId) => acknowledged.push(runId));
-    byTestId(fixture, 'recovery-ack-run-1')!.click();
-    fixture.detectChanges();
+    clickAction(fixture, 'recovery-ack-run-1');
 
     expect(acknowledged).toEqual(['run-1']);
     expectSlotRendered(fixture, harnessRecoveryCardTheme.earlier);
@@ -387,11 +393,11 @@ describe('HarnessRecoveryCardComponent', () => {
     fixture.componentInstance.dismissAllRequested.subscribe(() => dismissAll++);
     fixture.componentInstance.acknowledgeRequested.subscribe((id) => acknowledged.push(id));
 
-    byTestId(fixture, 'recovery-resume-s-1')!.click();
-    byTestId(fixture, 'recovery-dismiss-s-2')!.click();
-    byTestId(fixture, 'recovery-resume-all')!.click();
-    byTestId(fixture, 'recovery-dismiss-all')!.click();
-    byTestId(fixture, 'recovery-ack-run-1')!.click();
+    clickAction(fixture, 'recovery-resume-s-1');
+    clickAction(fixture, 'recovery-dismiss-s-2');
+    clickAction(fixture, 'recovery-resume-all');
+    clickAction(fixture, 'recovery-dismiss-all');
+    clickAction(fixture, 'recovery-ack-run-1');
 
     expect(resumes).toEqual(['s-1']);
     expect(dismisses).toEqual(['s-2']);
