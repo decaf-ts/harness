@@ -12,7 +12,7 @@
 // installed for-angular pipe returns the raw key as plain text (it does not
 // wrap it in a `.dcf-translation-key` element), so the overlay matches visible
 // text against the harness-owned key set rather than a wrapper selector. Keys
-// owned by for-angular's `agent.dsw.*` surface are intentionally excluded --
+// owned by for-angular's legacy `dsw` agent surface are intentionally excluded --
 // their components show fallback text in report mode by design.
 //
 // Completeness rule: SCENARIOS must list every page AND every distinct variant
@@ -156,7 +156,7 @@ const SCENARIOS: Scenario[] = [
       });
       await sendMessage(page, "Keep working on the harness status.");
       // The page renders the files-aware composer when the files surface is
-      // mounted and the DSW shell otherwise; both expose the running state on
+      // mounted and the agent shell otherwise; both expose the running state on
       // the underlying chat composer, so wait on that page-composer marker
       // instead of a wrapper-specific class.
       await page.waitForSelector(

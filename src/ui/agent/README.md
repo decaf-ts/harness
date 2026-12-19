@@ -189,7 +189,7 @@ reasoning specs are enabled individually with the completed message family check
 `@decaf-ts/as-graph` and `ng-diagram` are external optional peers and are not
 vendored.
 
-## Reference and skill rows, DSW shells
+## Reference and skill rows, agent shells
 
 - `ngx-decaf-chat-reference-text` renders user text with `@path`, `@folder/` and `/skill` chips
   (`parseReferenceTokens`, `hasReferenceTokens`); `ngx-decaf-chat-message` uses it for user text only.
@@ -197,5 +197,5 @@ vendored.
 - `DcfChatComposerComponent` accepts an `@path` picker from the host: `atFileEnabled`, outputs `atQuery`,
   `atNavigate`, `atPick`, `atDismiss`, and the methods `acceptAtFileReference`, `setDraft`,
   `removeAtFileToken`, `insertAtCursor`, `clearAtQuery`.
-- `ngx-decaf-dsw-sidebar`, `-session-header`, `-settings-drawer` and `-composer-shell` are layout shells
-  for the DSW harness; their stylesheets read `--dcf-alias-*` tokens supplied by the host application.
+- `ngx-decaf-agent-sidebar`, `-session-header`, `-settings-drawer` and `-composer-shell` are layout shells
+  for the agent harness; their utility class maps live in each component's `theme.ts`.

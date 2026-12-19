@@ -68,7 +68,7 @@ async function openChat(page: Page): Promise<void> {
     timeout: 30_000,
   });
   // The page composer is either the at-file composer (files plugin enabled) or
-  // the DSW shell fallback; both render the shared `[data-testid='chat-composer-input'] textarea`.
+  // the agent shell fallback; both render the shared `[data-testid='chat-composer-input'] textarea`.
   await expect(
     page.locator(".harness-chat-page__composer [data-testid='chat-composer-input'] textarea"),
   ).toBeVisible({ timeout: 30_000 });

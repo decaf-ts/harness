@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+/*
+ * Irreducible: the embedded `ngx-decaf-chat-composer` is a child component with its own
+ * theme utilities, so this shell cannot restyle its inner DOM from the host template.
+ * These rules flatten the child card inside this shell; the focus ring and send-button
+ * colours use the palette variables with their dark-palette pair.
+ */
+.dcf-agent-composer-shell [data-slot='editor'] ::ng-deep .dcf-chat-composer {
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 8px 16px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dcf-agent-composer-shell [data-slot='editor'] ::ng-deep .dcf-chat-composer:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dcf-agent-composer-shell
+  [data-slot='editor']
+  ::ng-deep
+  .dcf-chat-composer:has([data-testid='chat-composer-input'] textarea:focus-visible) {
+  border-color: var(--color-primary-600);
+  box-shadow: 0 0 0 2px var(--color-primary-600);
+}
+
+.dcf-agent-composer-shell [data-slot='editor'] ::ng-deep [data-action='send'] button {
+  background: var(--color-primary-600);
+  color: var(--color-white);
+}
+
+.dcf-agent-composer-shell
+  [data-slot='editor']
+  ::ng-deep
+  [data-action='send'] button:hover:not(:disabled) {
+  background: var(--color-primary-700);
+  color: var(--color-white);
+}
+
+:host-context(.dcf-palette-dark)
+  .dcf-agent-composer-shell
+  [data-slot='editor']
+  ::ng-deep
+  .dcf-chat-composer:has([data-testid='chat-composer-input'] textarea:focus-visible) {
+  border-color: var(--color-primary-300);
+  box-shadow: 0 0 0 2px var(--color-primary-300);
+}
+
+:host-context(.dcf-palette-dark)
+  .dcf-agent-composer-shell
+  [data-slot='editor']
+  ::ng-deep
+  [data-action='send'] button {
+  background: var(--color-primary-300);
+  color: var(--color-gray-950);
+}
+
+:host-context(.dcf-palette-dark)
+  .dcf-agent-composer-shell
+  [data-slot='editor']
+  ::ng-deep
+  [data-action='send'] button:hover:not(:disabled) {
+  background: var(--color-primary-200);
+  color: var(--color-gray-950);
+}

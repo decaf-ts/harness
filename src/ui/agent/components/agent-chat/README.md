@@ -40,7 +40,7 @@ Content marked `agentChatTrailing` is projected inside `ngx-decaf-chat-conversat
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `className` | `''` | Caller classes joined to the theme root slot in `elementClass`. |
-| `uid` | `''` | Unique component instance id; unlike the DSW shells it defaults to the empty string. |
+| `uid` | `''` | Unique component instance id; unlike the agent shells it defaults to the empty string. |
 | `locale` | `''` | Application locale (model input). |
 | `refreshing` | `false` | Refreshing state (model input). |
 | `enableDarkMode` | `true` | Follows the shared dark palette class through `NgxMediaService`. |
@@ -86,7 +86,7 @@ supplies the run transport, `AGENT_CHAT_HISTORY_SOURCE` the history entries and
 
 ## Gotchas
 
-- The `uid` input defaults to the empty string (`''`), unlike the DSW shells, which generate a
+- The `uid` input defaults to the empty string (`''`), unlike the agent shells, which generate a
   per-instance default. A host that needs a stable id for repeated elements must pass it.
 - Attachments are metadata only; do not expect the transport to receive file bytes.
 - Conversation state is not an input: to seed or replace a transcript, drive the injected service

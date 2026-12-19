@@ -1,0 +1,145 @@
+<nav
+  [ngClass]="elementClass()"
+  data-slot="root"
+  [attr.data-collapsed]="collapsed() ? 'true' : null"
+  [attr.aria-label]="
+    ariaLabelKey() || '' | translateFallback: ariaLabelFallback()
+  "
+>
+  <div [class]="theme.top" data-slot="top">
+    <div
+      [ngClass]="[theme.brand, collapsed() ? theme.brandCollapsed : '']"
+      data-slot="brand"
+    >
+      <span [class]="theme.brandSlot" data-slot="brand-slot">
+        <ng-content select="[agentSidebarBrand]" />
+      </span>
+      <span
+        [class]="collapsed() ? theme.hidden : theme.brandName"
+        data-slot="brand-name"
+      >
+        {{ titleKey() || '' | translateFallback: title() || titleFallback() }}
+      </span>
+    </div>
+
+    @if (collapsible()) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toggle"
+        [harnessInnerAria]="{ 'data-slot': 'toggle' }"
+        [ariaExpanded]="!collapsed()"
+        [ariaControls]="sessionsId()"
+        [ariaLabel]="toggleLabelKey() | translateFallback: toggleLabelFallback()"
+        [attr.title]="toggleLabelKey() | translateFallback: toggleLabelFallback()"
+        (clickEvent)="toggleCollapsed()"
+      >
+        <span
+          [class]="theme.toggleGlyph"
+          data-slot="toggle-glyph"
+          aria-hidden="true"
+        >
+          {{ collapsed() ? '›' : '‹' }}
+        </span>
+      </ngx-decaf-button>
+    }
+  </div>
+
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="collapsed() ? theme.newSessionCollapsed : theme.newSession"
+    [harnessInnerAria]="{ 'data-slot': 'new-session' }"
+    [disabled]="newSessionDisabled()"
+    [ariaLabel]="
+      newSessionLabelKey() | translateFallback: newSessionLabelFallback()
+    "
+    (clickEvent)="newSession.emit()"
+  >
+    <span
+      [class]="theme.newSessionGlyph"
+      data-slot="new-session-glyph"
+      aria-hidden="true"
+    >
+      +
+    </span>
+    <span
+      [class]="collapsed() ? theme.hidden : theme.newSessionLabel"
+      data-slot="new-session-label"
+    >
+      {{ newSessionLabelKey() | translateFallback: newSessionLabelFallback() }}
+    </span>
+  </ngx-decaf-button>
+
+  <div
+    [class]="collapsed() ? theme.hidden : theme.region"
+    data-slot="region"
+    [id]="sessionsId()"
+    role="region"
+    [attr.aria-label]="
+      sessionsLabelKey() | translateFallback: sessionsLabelFallback()
+    "
+  >
+    <ng-content select="[agentSidebarSessions]" />
+  </div>
+
+  @if (showPluginStatus()) {
+    <ul
+      [class]="collapsed() ? theme.pluginsCollapsed : theme.plugins"
+      data-slot="plugins"
+      [attr.aria-label]="
+        pluginsLabelKey() | translateFallback: pluginsLabelFallback()
+      "
+    >
+      @for (plugin of plugins(); track plugin.id) {
+        <li [class]="theme.plugin" data-slot="plugin">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="collapsed() ? theme.pluginButtonCollapsed : theme.pluginButton"
+            [harnessInnerAria]="{
+              'data-slot': 'plugin-button',
+              title: plugin.detail || plugin.label
+            }"
+            [ariaLabel]="
+              plugin.label +
+              ': ' +
+              (pluginStateKey(plugin.state)
+                | translateFallback: pluginStateFallback(plugin.state))
+            "
+            (clickEvent)="pluginOpen.emit(plugin)"
+          >
+            <span
+              [ngClass]="[theme.pluginDot, theme.pluginDotState[plugin.state]]"
+              data-slot="plugin-dot"
+              [attr.data-state]="plugin.state"
+              aria-hidden="true"
+            ></span>
+            <span
+              [class]="collapsed() ? theme.hidden : theme.pluginLabel"
+              data-slot="plugin-label"
+            >
+              {{ plugin.label }}
+            </span>
+            <span
+              [class]="collapsed() ? theme.hidden : theme.pluginState"
+              data-slot="plugin-state"
+            >
+              {{
+                pluginStateKey(plugin.state)
+                  | translateFallback: pluginStateFallback(plugin.state)
+              }}
+            </span>
+          </ngx-decaf-button>
+        </li>
+      }
+    </ul>
+  }
+
+  <div
+    [ngClass]="[theme.footer, collapsed() ? theme.footerCollapsed : '']"
+    data-slot="footer"
+  >
+    <ng-content select="[agentSidebarFooter]" />
+  </div>
+</nav>

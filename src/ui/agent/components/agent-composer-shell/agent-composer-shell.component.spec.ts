@@ -6,33 +6,33 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
-import { DcfDswComposerShellComponent } from './dsw-composer-shell.component';
-import { DswComposerSlotDirective } from './dsw-composer-slot.directive';
-import { dswComposerShellTheme } from './theme';
+import { DcfAgentComposerShellComponent } from './agent-composer-shell.component';
+import { AgentComposerSlotDirective } from './agent-composer-slot.directive';
+import { agentComposerShellTheme } from './theme';
 
 const TRANSLATIONS: Record<string, string> = {
-  'agent.dsw.composer.notice': 'Aviso do harness',
-  'agent.dsw.composer.permissions': 'Permissões',
+  'agent.composer.notice': 'Aviso do harness',
+  'agent.composer.permissions': 'Permissões',
 };
 
 @Component({
   standalone: true,
-  imports: [DcfDswComposerShellComponent, DswComposerSlotDirective],
+  imports: [DcfAgentComposerShellComponent, AgentComposerSlotDirective],
   template: `
-    <ngx-decaf-dsw-composer-shell>
-      <span dswComposerAccessory>Accessory slot</span>
-      <span dswComposerDock>Dock slot</span>
-      <span dswComposerTools>Tools slot</span>
-      <span dswComposerFooter>Footer slot</span>
-    </ngx-decaf-dsw-composer-shell>
+    <ngx-decaf-agent-composer-shell>
+      <span agentComposerAccessory>Accessory slot</span>
+      <span agentComposerDock>Dock slot</span>
+      <span agentComposerTools>Tools slot</span>
+      <span agentComposerFooter>Footer slot</span>
+    </ngx-decaf-agent-composer-shell>
   `,
 })
 class ComposerShellSlotsHostComponent {}
 
 @Component({
   standalone: true,
-  imports: [DcfDswComposerShellComponent],
-  template: `<ngx-decaf-dsw-composer-shell />`,
+  imports: [DcfAgentComposerShellComponent],
+  template: `<ngx-decaf-agent-composer-shell />`,
 })
 class ComposerShellEmptyHostComponent {}
 
@@ -53,8 +53,8 @@ function setupTranslations(translations: Record<string, string> = TRANSLATIONS):
   return translate;
 }
 
-function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfDswComposerShellComponent> {
-  const fixture = TestBed.createComponent(DcfDswComposerShellComponent);
+function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfAgentComposerShellComponent> {
+  const fixture = TestBed.createComponent(DcfAgentComposerShellComponent);
   for (const [key, value] of Object.entries(inputs)) {
     fixture.componentRef.setInput(key, value);
   }
@@ -62,7 +62,7 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfDswCom
   return fixture;
 }
 
-function element(fixture: ComponentFixture<DcfDswComposerShellComponent>): HTMLElement {
+function element(fixture: ComponentFixture<DcfAgentComposerShellComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -71,23 +71,30 @@ function normalize(value: string | null | undefined): string {
 }
 
 function query<T extends HTMLElement>(
-  fixture: ComponentFixture<DcfDswComposerShellComponent>,
+  fixture: ComponentFixture<DcfAgentComposerShellComponent>,
   selector: string
 ): T | null {
   return element(fixture).querySelector(selector) as T | null;
 }
 
-function composerOf(fixture: ComponentFixture<DcfDswComposerShellComponent>): DcfChatComposerComponent {
+function expectTokens(target: HTMLElement | null, classes: string): void {
+  expect(target).not.toBeNull();
+  for (const token of classes.split(/\s+/).filter(Boolean)) {
+    expect(target?.classList.contains(token)).toBe(true);
+  }
+}
+
+function composerOf(fixture: ComponentFixture<DcfAgentComposerShellComponent>): DcfChatComposerComponent {
   const debugElement = fixture.debugElement.query(By.directive(DcfChatComposerComponent));
   expect(debugElement).not.toBeNull();
   return debugElement.componentInstance as DcfChatComposerComponent;
 }
 
-describe('DcfDswComposerShellComponent', () => {
+describe('DcfAgentComposerShellComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [
-        DcfDswComposerShellComponent,
+        DcfAgentComposerShellComponent,
         DcfChatComposerComponent,
         ComposerShellSlotsHostComponent,
         ComposerShellEmptyHostComponent,
@@ -150,43 +157,69 @@ describe('DcfDswComposerShellComponent', () => {
     expect(slashQueries).toEqual(['help']);
   });
 
+  it('reflects the running state through data-running and the card theme slot', () => {
+    const idle = mount();
+    expect(query(idle, '[data-slot="root"]')?.getAttribute('data-running')).toBeNull();
+    expectTokens(query(idle, '[data-slot="card"]'), agentComposerShellTheme.card);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [
+        DcfAgentComposerShellComponent,
+        DcfChatComposerComponent,
+        ComposerShellSlotsHostComponent,
+        ComposerShellEmptyHostComponent,
+      ],
+      providers: [provideTranslateService(), provideRouter([]), MEDIA_SERVICE_PROVIDER],
+    });
+    setupTranslations();
+
+    const running = mount({ running: true });
+    expect(query(running, '[data-slot="root"]')?.getAttribute('data-running')).toBe('true');
+    expect(query(running, '[data-slot="editor"]')).not.toBeNull();
+  });
+
   it('renders the notice from a translated key', () => {
-    const fixture = mount({ noticeKey: 'agent.dsw.composer.notice' });
-    const notice = query(fixture, '.dcf-dsw-composer-shell__notice');
+    const fixture = mount({ noticeKey: 'agent.composer.notice' });
+    const notice = query(fixture, '[data-slot="notice"]');
 
     expect(notice).not.toBeNull();
     expect(notice?.getAttribute('role')).toBe('status');
+    expect(notice?.getAttribute('aria-live')).toBe('polite');
     expect(normalize(notice?.textContent)).toBe('Aviso do harness');
+    expectTokens(notice, agentComposerShellTheme.notice);
   });
 
   it('renders a literal notice when no key is supplied', () => {
     const fixture = mount({ notice: 'Heads up' });
 
-    expect(normalize(query(fixture, '.dcf-dsw-composer-shell__notice')?.textContent)).toBe('Heads up');
+    expect(normalize(query(fixture, '[data-slot="notice"]')?.textContent)).toBe('Heads up');
   });
 
   it('omits the notice when neither key nor literal is supplied', () => {
     const fixture = mount();
 
-    expect(query(fixture, '.dcf-dsw-composer-shell__notice')).toBeNull();
+    expect(query(fixture, '[data-slot="notice"]')).toBeNull();
   });
 
   it('renders the permissions trigger only when showPermissions is true', () => {
     const hidden = mount({ showPermissions: false });
-    expect(query(hidden, '.dcf-dsw-composer-shell__permissions')).toBeNull();
+    expect(query(hidden, '[data-slot="permissions"]')).toBeNull();
   });
 
   it('reflects permissionsActive through aria-pressed and emits permissionsOpen', () => {
     const inactive = mount({ showPermissions: true, permissionsActive: false });
-    const inactiveButton = query<HTMLButtonElement>(inactive, '.dcf-dsw-composer-shell__permissions');
+    const inactiveButton = query<HTMLButtonElement>(inactive, 'button[data-slot="permissions"]');
     expect(inactiveButton).not.toBeNull();
     expect(inactiveButton?.getAttribute('aria-pressed')).toBe('false');
     expect(normalize(inactiveButton?.textContent)).toBe('Permissões');
+    expectTokens(inactiveButton, agentComposerShellTheme.permissions);
+    expect(inactiveButton?.classList.contains('border-primary-600')).toBe(false);
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [
-        DcfDswComposerShellComponent,
+        DcfAgentComposerShellComponent,
         DcfChatComposerComponent,
         ComposerShellSlotsHostComponent,
         ComposerShellEmptyHostComponent,
@@ -198,9 +231,10 @@ describe('DcfDswComposerShellComponent', () => {
     const active = mount({ showPermissions: true, permissionsActive: true });
     const emitted: void[] = [];
     active.componentInstance.permissionsOpen.subscribe((value) => emitted.push(value));
-    const activeButton = query<HTMLButtonElement>(active, '.dcf-dsw-composer-shell__permissions');
+    const activeButton = query<HTMLButtonElement>(active, 'button[data-slot="permissions"]');
     expect(activeButton?.getAttribute('aria-pressed')).toBe('true');
-    expect(element(active).querySelector('.dcf-dsw-composer-shell__permissions--active')).not.toBeNull();
+    expectTokens(activeButton, agentComposerShellTheme.permissionsActive);
+    expect(activeButton?.classList.contains('border-gray-300')).toBe(false);
 
     activeButton?.click();
     expect(emitted).toHaveLength(1);
@@ -208,46 +242,45 @@ describe('DcfDswComposerShellComponent', () => {
 
   it('renders the tools row only when tools are projected or permissions are shown', () => {
     const empty = mount();
-    expect(query(empty, '.dcf-dsw-composer-shell__tools')).toBeNull();
+    expect(query(empty, '[data-slot="tools"]')).toBeNull();
   });
 
   it('renders projected tools in the tools row', () => {
     const fixture = TestBed.createComponent(ComposerShellSlotsHostComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const tools = host.querySelector('.dcf-dsw-composer-shell__tools');
+    const tools = host.querySelector('[data-slot="tools"]');
 
     expect(tools).not.toBeNull();
-    expect(normalize(tools?.querySelector('.dcf-dsw-composer-shell__tools-slot')?.textContent)).toContain('Tools slot');
+    expect(normalize(tools?.querySelector('[data-slot="tools-slot"]')?.textContent)).toContain('Tools slot');
   });
 
   it('renders the accessory, dock and footer only when projected', () => {
     const empty = TestBed.createComponent(ComposerShellEmptyHostComponent);
     empty.detectChanges();
     const emptyHost = empty.nativeElement as HTMLElement;
-    expect(emptyHost.querySelector('.dcf-dsw-composer-shell__accessory')).toBeNull();
-    expect(emptyHost.querySelector('.dcf-dsw-composer-shell__dock')).toBeNull();
-    expect(emptyHost.querySelector('.dcf-dsw-composer-shell__footer')).toBeNull();
+    expect(emptyHost.querySelector('[data-slot="accessory"]')).toBeNull();
+    expect(emptyHost.querySelector('[data-slot="dock"]')).toBeNull();
+    expect(emptyHost.querySelector('[data-slot="footer"]')).toBeNull();
 
     // Real template projection: no content flag is overridden, so the slot markers must be detected.
     const slots = TestBed.createComponent(ComposerShellSlotsHostComponent);
     slots.detectChanges();
     const host = slots.nativeElement as HTMLElement;
 
-    expect(normalize(host.querySelector('.dcf-dsw-composer-shell__accessory')?.textContent)).toContain(
-      'Accessory slot'
-    );
-    expect(normalize(host.querySelector('.dcf-dsw-composer-shell__dock')?.textContent)).toContain('Dock slot');
-    expect(normalize(host.querySelector('.dcf-dsw-composer-shell__footer')?.textContent)).toContain('Footer slot');
+    expect(normalize(host.querySelector('[data-slot="accessory"]')?.textContent)).toContain('Accessory slot');
+    expect(normalize(host.querySelector('[data-slot="dock"]')?.textContent)).toContain('Dock slot');
+    expect(normalize(host.querySelector('[data-slot="footer"]')?.textContent)).toContain('Footer slot');
   });
 
   it('proves the theme root slot, the elementClass join and the dark palette toggle', async () => {
     const fixture = mount({ className: 'caller-class' });
-    const root = element(fixture).querySelector(`.${dswComposerShellTheme.root}`) as HTMLElement | null;
+    const root = query(fixture, `[data-slot="root"].${agentComposerShellTheme.root.split(' ')[0]}`);
 
     expect(root).not.toBeNull();
     expect(root?.classList.contains('caller-class')).toBe(true);
-    expect(fixture.componentInstance.elementClass()).toContain(dswComposerShellTheme.root);
+    expectTokens(root, agentComposerShellTheme.root);
+    expect(fixture.componentInstance.elementClass()).toContain(agentComposerShellTheme.root);
 
     const media = TestBed.inject(NgxMediaService) as unknown as {
       isDarkModeSignal: { set(value: boolean): void };

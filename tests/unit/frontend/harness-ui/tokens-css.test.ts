@@ -808,10 +808,10 @@ describe("[C14] owner precondition and token rename state", () => {
       "status",
       "--porcelain",
       "src/ui/harness/styles",
-      "src/ui/agent/components/dsw-composer-shell",
-      "src/ui/agent/components/dsw-session-header",
-      "src/ui/agent/components/dsw-settings-drawer",
-      "src/ui/agent/components/dsw-sidebar",
+      "src/ui/agent/components/agent-composer-shell",
+      "src/ui/agent/components/agent-session-header",
+      "src/ui/agent/components/agent-settings-drawer",
+      "src/ui/agent/components/agent-sidebar",
     ]).trim();
     expect(status).toBe("");
   });

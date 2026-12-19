@@ -1,0 +1,73 @@
+<div
+  [class]="elementClass()"
+  data-slot="root"
+  [attr.data-running]="running() ? 'true' : null"
+>
+  @if (hasNotice()) {
+    <p
+      [class]="theme.notice"
+      data-slot="notice"
+      role="status" aria-live="polite"
+    >
+      {{ noticeKey() || '' | translateFallback: notice() }}
+    </p>
+  }
+
+  @if (hasDock()) {
+    <div [class]="theme.dock" data-slot="dock">
+      <ng-content select="[agentComposerDock]" />
+    </div>
+  }
+
+  <div [class]="theme.card" data-slot="card">
+    @if (hasAccessory()) {
+      <div [class]="theme.accessory" data-slot="accessory">
+        <ng-content select="[agentComposerAccessory]" />
+      </div>
+    }
+
+    <div [class]="theme.editor" data-slot="editor">
+      <ngx-decaf-chat-composer
+        [value]="value()"
+        [running]="running()"
+        [disabled]="disabled()"
+        [placeholder]="placeholder()"
+        [minRows]="minRows()"
+        [maxRows]="maxRows()"
+        (send)="send.emit($event)"
+        (stop)="stop.emit()"
+        (valueChange)="valueChange.emit($event)"
+        (slashQuery)="slashQuery.emit($event)"
+      />
+    </div>
+
+    @if (showsToolsRow()) {
+      <div [class]="theme.tools" data-slot="tools">
+        @if (showPermissions()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="permissionsActive() ? theme.permissionsActive : theme.permissions"
+            [harnessInnerAria]="{ 'data-slot': 'permissions' }"
+            [ariaPressed]="permissionsActive()"
+            (clickEvent)="permissionsOpen.emit()"
+          >
+            {{
+              permissionsLabelKey()
+                | translateFallback: permissionsLabelFallback()
+            }}
+          </ngx-decaf-button>
+        }
+        <div [class]="theme.toolsSlot" data-slot="tools-slot">
+          <ng-content select="[agentComposerTools]" />
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (hasFooter()) {
+    <div [class]="theme.footer" data-slot="footer">
+      <ng-content select="[agentComposerFooter]" />
+    </div>
+  }
+</div>

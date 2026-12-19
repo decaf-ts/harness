@@ -646,10 +646,10 @@ body.dark {
 }
 
 /* ==========================================================================
-   Component-level tokens: dsw sidebar
-   (src/agent/components/dsw-sidebar/dsw-sidebar.component.scss)
+   Component-level tokens: agent sidebar
+   (src/ui/agent/components/agent-sidebar/agent-sidebar.component.scss)
    ========================================================================== */
-ngx-decaf-dsw-sidebar {
+ngx-decaf-agent-sidebar {
   --dcf-sidebar-rail-width: 56px;
   --dcf-sidebar-width: 260px;
 }

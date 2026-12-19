@@ -1,0 +1,15 @@
+:host {
+  display: contents;
+}
+
+/*
+ * Irreducible: keyframes cannot be expressed as Tailwind utilities; the drawer variant
+ * references `agent-settings-drawer-in` from the theme map through an arbitrary animation
+ * utility. The panel variant omits the animation.
+ */
+@keyframes agent-settings-drawer-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}

@@ -1,0 +1,51 @@
+<header [class]="elementClass()" data-slot="root">
+  <div [class]="theme.leading" data-slot="leading">
+    <ng-content select="[agentSessionHeaderLeading]" />
+  </div>
+
+  <div [class]="theme.row" data-slot="row">
+    <div [class]="theme.titleCluster" data-slot="title-cluster">
+      <h1 [class]="theme.title" data-slot="title">
+        {{ titleKey() || '' | translateFallback: title() || titleFallback() }}
+      </h1>
+      @if (subtitle()) {
+        <p [class]="theme.subtitle" data-slot="subtitle">{{ subtitle() }}</p>
+      }
+    </div>
+
+    @if (showStatus()) {
+      <span
+        [class]="theme.status"
+        data-slot="status"
+        [attr.data-status]="status()"
+        role="status" aria-live="polite"
+      >
+        <span
+          [class]="theme.statusDot[status()]"
+          data-slot="status-dot"
+          aria-hidden="true"
+        ></span>
+        <span data-slot="status-label">
+          {{ statusLabelKey() | translateFallback: statusLabelFallback() }}
+        </span>
+      </span>
+    }
+
+    <div [class]="theme.actions" data-slot="actions">
+      <ng-content select="[agentSessionHeaderActions]" />
+      @if (showMenu()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.menu"
+          [harnessInnerAria]="{ 'data-slot': 'menu' }"
+          [ariaLabel]="menuLabelKey() | translateFallback: menuLabelFallback()"
+          [attr.title]="menuLabelKey() | translateFallback: menuLabelFallback()"
+          (clickEvent)="menu.emit()"
+        >
+          <span aria-hidden="true">⋯</span>
+        </ngx-decaf-button>
+      }
+    </div>
+  </div>
+</header>

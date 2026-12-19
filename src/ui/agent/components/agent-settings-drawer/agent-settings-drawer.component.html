@@ -1,7 +1,8 @@
 @if (open()) {
   @if (variant() === 'drawer') {
     <div
-      class="dcf-dsw-settings-drawer__scrim"
+      [class]="theme.scrim"
+      data-slot="scrim"
       aria-hidden="true"
       (click)="closeDrawer()"
     ></div>
@@ -9,40 +10,42 @@
 
   <aside
     [class]="elementClass()"
-    [class.dcf-dsw-settings-drawer--panel]="variant() === 'panel'"
+    data-slot="root"
+    [attr.data-variant]="variant()"
     role="dialog"
     aria-modal="true"
     [attr.aria-label]="titleKey() | translateFallback: titleFallback()"
   >
-    <header class="dcf-dsw-settings-drawer__header">
-      <h2 class="dcf-dsw-settings-drawer__title">
+    <header [class]="theme.header" data-slot="header">
+      <h2 [class]="theme.title" data-slot="title">
         {{ titleKey() | translateFallback: titleFallback() }}
       </h2>
-      <button
+      <ngx-decaf-button
         type="button"
         #closeButton
-        class="dcf-dsw-settings-drawer__close"
-        [attr.aria-label]="
-          closeLabelKey() | translateFallback: closeLabelFallback()
-        "
+        [unstyled]="true"
+        [className]="theme.close"
+        [harnessInnerAria]="{ 'data-slot': 'close' }"
+        [ariaLabel]="closeLabelKey() | translateFallback: closeLabelFallback()"
         [attr.title]="closeLabelKey() | translateFallback: closeLabelFallback()"
-        (click)="closeDrawer()"
+        (clickEvent)="closeDrawer()"
       >
         <span aria-hidden="true">×</span>
-      </button>
+      </ngx-decaf-button>
     </header>
 
-    <div class="dcf-dsw-settings-drawer__body">
+    <div [class]="theme.body" data-slot="body">
       @if (!hasModels()) {
         <p
-          class="dcf-dsw-settings-drawer__empty"
-          role="status"
+          [class]="theme.empty"
+          data-slot="empty"
+          role="status" aria-live="polite"
         >
           {{ emptyKey() | translateFallback: emptyFallback() }}
         </p>
       } @else {
         @for (model of renderables(); track $index) {
-          <section class="dcf-dsw-settings-drawer__card">
+          <section [class]="theme.card" data-slot="card">
             <ngx-decaf-renderer [model]="model" />
           </section>
         }

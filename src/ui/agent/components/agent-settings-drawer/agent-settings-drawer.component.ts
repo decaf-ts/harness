@@ -12,60 +12,73 @@ import {
   model,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { dswSettingsDrawerTheme } from './theme';
-import type { IDswSettingsDrawerTheme } from './theme';
+import { agentSettingsDrawerTheme } from './theme';
+import type { IAgentSettingsDrawerTheme } from './theme';
 import { Model } from '@decaf-ts/decorator-validation';
 import { DcfRendererComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 
-export type DswSettingsModel = string | Model | Type<Model>;
+/** Model accepted by the settings drawer renderer. */
+export type AgentSettingsModel = string | Model | Type<Model>;
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-dsw-settings-drawer',
-  templateUrl: './dsw-settings-drawer.component.html',
-  styleUrl: './dsw-settings-drawer.component.scss',
-  imports: [DcfRendererComponent, AgentTranslateFallbackPipe],
+  selector: 'ngx-decaf-agent-settings-drawer',
+  templateUrl: './agent-settings-drawer.component.html',
+  styleUrl: './agent-settings-drawer.component.scss',
+  imports: [DcfRendererComponent, DcfButtonComponent, AgentTranslateFallbackPipe, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onDocumentKeydown($event)',
   },
 })
-export class DcfDswSettingsDrawerComponent implements IDecafComponent {
-  protected readonly theme: IDswSettingsDrawerTheme = dswSettingsDrawerTheme;
+export class DcfAgentSettingsDrawerComponent implements IDecafComponent {
+  /** Tailwind class map of the drawer slots. */
+  readonly theme: IAgentSettingsDrawerTheme = agentSettingsDrawerTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
   /** Unique component instance id. */
-  readonly uid = input(`dcf-dsw-settings-drawer-${generateRandomValue()}`);
+  readonly uid = input(`dcf-agent-settings-drawer-${generateRandomValue()}`);
   /** Application locale. */
   readonly locale = model('');
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service dark palette. */
   readonly enableDarkMode = input(true);
-  /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${dswSettingsDrawerTheme.root} ${this.className()}`.trim());
+  /** Root theme classes joined with caller classes and the active variant classes. */
+  readonly elementClass = computed(
+    () =>
+      `${agentSettingsDrawerTheme.root} ${agentSettingsDrawerTheme.variant[this.variant()]} ${this.className()}`.trim()
+  );
 
   readonly open = input<boolean>(false);
-  readonly models = input<DswSettingsModel[]>([]);
+  readonly models = input<AgentSettingsModel[]>([]);
   readonly variant = input<'drawer' | 'panel'>('drawer');
-  readonly titleKey = input<string>('agent.dsw.settings.title');
+  readonly titleKey = input<string>('agent.settings.title');
   readonly titleFallback = input<string>('Settings');
-  readonly emptyKey = input<string>('agent.dsw.settings.empty');
+  readonly emptyKey = input<string>('agent.settings.empty');
   readonly emptyFallback = input<string>('No settings available');
-  readonly closeLabelKey = input<string>('agent.dsw.settings.close');
+  readonly closeLabelKey = input<string>('agent.settings.close');
   readonly closeLabelFallback = input<string>('Close settings');
 
   readonly openChange = output<boolean>();
   readonly dismiss = output<void>();
 
-  readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  /** Template ref to the close button host; focus moves to its inner button on open. */
+  readonly closeButton = viewChild<ElementRef<HTMLElement>>('closeButton');
 
   readonly renderables = computed<(string | Model)[]>(() => this.models().map((model) => this.toRenderable(model)));
   readonly hasModels = computed(() => this.renderables().length > 0);
@@ -77,7 +90,7 @@ export class DcfDswSettingsDrawerComponent implements IDecafComponent {
     });
     effect(() => {
       if (this.open() && this.closeButton()) {
-        this.closeButton()?.nativeElement.focus();
+        this.closeButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
       }
     });
   }
@@ -93,7 +106,7 @@ export class DcfDswSettingsDrawerComponent implements IDecafComponent {
     this.closeDrawer();
   }
 
-  private toRenderable(model: DswSettingsModel): string | Model {
+  private toRenderable(model: AgentSettingsModel): string | Model {
     if (typeof model === 'string') return model;
     if (model instanceof Model) return model;
     try {

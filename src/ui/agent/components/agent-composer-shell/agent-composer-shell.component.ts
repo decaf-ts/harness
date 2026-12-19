@@ -11,32 +11,40 @@ import {
   model,
   untracked,
 } from '@angular/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { dswComposerShellTheme } from './theme';
-import type { IDswComposerShellTheme } from './theme';
+import { agentComposerShellTheme } from './theme';
+import type { IAgentComposerShellTheme } from './theme';
 import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
 import { DcfChatComposerComponent } from '../chat-composer/chat-composer.component';
-import { DswComposerSlotDirective } from './dsw-composer-slot.directive';
+import { AgentComposerSlotDirective } from './agent-composer-slot.directive';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-dsw-composer-shell',
-  templateUrl: './dsw-composer-shell.component.html',
-  styleUrl: './dsw-composer-shell.component.scss',
-  imports: [DcfChatComposerComponent, AgentTranslateFallbackPipe],
+  selector: 'ngx-decaf-agent-composer-shell',
+  templateUrl: './agent-composer-shell.component.html',
+  styleUrl: './agent-composer-shell.component.scss',
+  imports: [DcfChatComposerComponent, DcfButtonComponent, AgentTranslateFallbackPipe, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfDswComposerShellComponent implements IDecafComponent {
-  protected readonly theme: IDswComposerShellTheme = dswComposerShellTheme;
+export class DcfAgentComposerShellComponent implements IDecafComponent {
+  /** Tailwind class map of the shell slots. */
+  readonly theme: IAgentComposerShellTheme = agentComposerShellTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
   /** Unique component instance id. */
-  readonly uid = input(`dcf-dsw-composer-shell-${generateRandomValue()}`);
+  readonly uid = input(`dcf-agent-composer-shell-${generateRandomValue()}`);
   /** Application locale. */
   readonly locale = model('');
   /** Whether the component is refreshing. */
@@ -44,7 +52,7 @@ export class DcfDswComposerShellComponent implements IDecafComponent {
   /** Whether the component follows the media service dark palette. */
   readonly enableDarkMode = input(true);
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${dswComposerShellTheme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() => `${agentComposerShellTheme.root} ${this.className()}`.trim());
 
   constructor() {
     effect(() => {
@@ -65,7 +73,7 @@ export class DcfDswComposerShellComponent implements IDecafComponent {
 
   readonly showPermissions = input<boolean>(false);
   readonly permissionsActive = input<boolean>(false);
-  readonly permissionsLabelKey = input<string>('agent.dsw.composer.permissions');
+  readonly permissionsLabelKey = input<string>('agent.composer.permissions');
   readonly permissionsLabelFallback = input<string>('Permissions');
 
   readonly send = output<string>();
@@ -75,11 +83,11 @@ export class DcfDswComposerShellComponent implements IDecafComponent {
   readonly permissionsOpen = output<void>();
 
   /** Marker-directive hosts projected into this shell, resolved before `<ng-content>` renders. */
-  private readonly slotElements = contentChildren(DswComposerSlotDirective, { read: ElementRef<HTMLElement> });
+  private readonly slotElements = contentChildren(AgentComposerSlotDirective, { read: ElementRef<HTMLElement> });
 
   /**
    * Returns the projected slot host carrying the given marker attribute.
-   * @param attribute Marker attribute name, e.g. `dswComposerDock`.
+   * @param attribute Marker attribute name, e.g. `agentComposerDock`.
    * @returns The matching slot host, or `undefined` when the marker is not projected.
    */
   private findSlot(attribute: string): ElementRef<HTMLElement> | undefined {
@@ -87,13 +95,13 @@ export class DcfDswComposerShellComponent implements IDecafComponent {
   }
 
   /** Projected accessory slot host, if any. */
-  readonly accessory = computed(() => this.findSlot('dswComposerAccessory'));
+  readonly accessory = computed(() => this.findSlot('agentComposerAccessory'));
   /** Projected dock slot host, if any. */
-  readonly dock = computed(() => this.findSlot('dswComposerDock'));
+  readonly dock = computed(() => this.findSlot('agentComposerDock'));
   /** Projected tools slot host, if any. */
-  readonly tools = computed(() => this.findSlot('dswComposerTools'));
+  readonly tools = computed(() => this.findSlot('agentComposerTools'));
   /** Projected footer slot host, if any. */
-  readonly footer = computed(() => this.findSlot('dswComposerFooter'));
+  readonly footer = computed(() => this.findSlot('agentComposerFooter'));
 
   readonly hasAccessory = computed(() => this.accessory() !== undefined);
   readonly hasDock = computed(() => this.dock() !== undefined);

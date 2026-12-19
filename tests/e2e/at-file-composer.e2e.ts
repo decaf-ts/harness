@@ -188,7 +188,7 @@ test.describe("at-file composer", () => {
     await expect(error.locator("span")).not.toHaveText(/^\s*$/);
   });
 
-  test("falls back to the DSW shell composer when the files plugin is not mounted", async ({
+  test("falls back to the agent shell composer when the files plugin is not mounted", async ({
     page,
   }) => {
     const api = await mockHarnessApi(page, { filesSettings: null });

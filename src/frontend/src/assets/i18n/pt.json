@@ -1666,36 +1666,34 @@
     }
   },
   "agent": {
-    "dsw": {
-      "sidebar": {
-        "newSession": "Nova sessão",
-        "sessions": "Sessões",
-        "plugins": "Estado das extensões",
-        "collapse": "Recolher barra lateral",
-        "expand": "Expandir barra lateral",
-        "plugin": {
-          "active": "Ativa",
-          "inactive": "Inativa",
-          "error": "Erro"
-        }
-      },
-      "session": {
-        "menu": "Ações da sessão",
-        "status": {
-          "idle": "Inativa",
-          "running": "Em execução",
-          "done": "Concluída",
-          "error": "Erro"
-        }
-      },
-      "composer": {
-        "permissions": "Permissões"
-      },
-      "settings": {
-        "title": "Configurações",
-        "empty": "Sem configurações disponíveis",
-        "close": "Fechar configurações"
+    "sidebar": {
+      "newSession": "Nova sessão",
+      "sessions": "Sessões",
+      "plugins": "Estado das extensões",
+      "collapse": "Recolher barra lateral",
+      "expand": "Expandir barra lateral",
+      "plugin": {
+        "active": "Ativa",
+        "inactive": "Inativa",
+        "error": "Erro"
       }
+    },
+    "session": {
+      "menu": "Ações da sessão",
+      "status": {
+        "idle": "Inativa",
+        "running": "Em execução",
+        "done": "Concluída",
+        "error": "Erro"
+      }
+    },
+    "composer": {
+      "permissions": "Permissões"
+    },
+    "settings": {
+      "title": "Configurações",
+      "empty": "Sem configurações disponíveis",
+      "close": "Fechar configurações"
     },
     "terminal": {
       "surface": {
