@@ -116,7 +116,10 @@ Data hooks: `data-genui-x-post`, `data-genui-linkedin-post`, `data-thread`, `dat
 `data-level`, `data-valid`, `data-device`, `data-truncated`, `data-url`,
 `data-genui-see-more`, `data-genui-device-switch`, `data-avatar` (`image`/`initials`) and
 the `data-slot` hooks `x-meta`, `x-media`, `x-quote`, `summary`, `li-text`, `li-media`,
-`fold-note`. Avatars and attachment images render through `ngx-decaf-image`.
+`fold-note`. Avatars and attachment images render through `ngx-decaf-image`. Avatars
+override the library rounding with `rounded-full!`; attachment media images clear the
+library `imageBase` rounding with `[theme]="{ imageBase: '' }"` so the grid tiles and the
+LinkedIn frame stay square (only the X media frame clips its corners).
 
 ## Gotchas
 

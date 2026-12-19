@@ -75,7 +75,10 @@ binds `aria-expanded`; events with an action do not bind `aria-expanded`.
 timeline views select complete view slots (`axisTimeline`, `rowTimeline`, `tickTimeline*`,
 `eventTimeline`, `tooltipTimeline`, ...) so no two competing utilities meet on one element.
 The component stylesheet keeps the host geometry, the event container-query rules and the
-dark palette mixin. Stable data hooks: `data-genui-schedule` and `data-view`
+dark palette mixin. The short-event container rule (`max-height: 35px`) hides only the
+labelled time line (`eventTime`); the standalone time line (`eventTimeOnly`) carries the
+`dcf-genui-schedule-time-only` hook and is hidden only by the narrow-block rule
+(`max-width: 6rem`). Stable data hooks: `data-genui-schedule` and `data-view`
 (`week`/`timeline`) on the figure; `data-genui-schedule-track` on tracks;
 `data-genui-schedule-event` on event controls; `data-slot` hooks for `schedule-title`,
 `schedule-heading`, `schedule-tick`, `schedule-row` and `schedule-empty`.

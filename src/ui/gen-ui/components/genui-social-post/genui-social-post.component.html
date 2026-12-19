@@ -62,6 +62,7 @@
                     <ngx-decaf-image
                       class="block h-full w-full [&>div]:h-full"
                       [class.row-span-2]="$first && images.length === 3"
+                      [theme]="{ imageBase: '' }"
                       [src]="src"
                       alt=""
                       [className]="(images.length === 1 ? theme.mediaImageSingle : theme.mediaImage) + ' ' + theme.mediaPlaceholder"
@@ -194,6 +195,7 @@
                 <ngx-decaf-image
                   class="block h-full w-full [&>div]:h-full"
                   [class.row-span-2]="$first && images.length === 3"
+                  [theme]="{ imageBase: '' }"
                   [src]="src"
                   alt=""
                   [className]="(images.length === 1 ? theme.mediaImageSingle : theme.mediaImage) + ' ' + theme.mediaPlaceholder"

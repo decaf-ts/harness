@@ -11,7 +11,8 @@
  * Tone fills and their inks live in full state strings ({@link GanttToneFill},
  * {@link GanttToneBar}) so every bar keeps >= 4.5:1 ink in both palettes; a model-supplied colour
  * overrides the fill through the `--event-color` custom property and the ink through `--bar-ink`,
- * both bound by `[ngStyle]`. Only the root keeps the non-BEM `dcf-genui-gantt` hook; the cell,
+ * both bound by `[ngStyle]`, and a non-literal model colour keeps the `--dcf-color-contrast-white`
+ * ink fallback in `barBodyCustom`. Only the root keeps the non-BEM `dcf-genui-gantt` hook; the cell,
  * bar and label hooks are the container-query and label-fitting hooks (the component stylesheet
  * keeps only the host geometry, those container queries and the dark palette mixin).
  */
@@ -77,17 +78,20 @@ export type GanttTone = 'accent' | 'success' | 'warning' | 'danger' | 'muted';
  * @property {string} weekend - Weekend band.
  * @property {string} guide - Vertical tick guide.
  * @property {string} nowLine - Vertical now marker line.
- * @property {string} bar - Task bar control geometry (container and label hooks).
+ * @property {string} bar - Task bar control geometry (container, label and focus hooks).
  * @property {string} barPartial - Hook class appended for a partial-progress bar.
  * @property {string} barLong - Hook class appended for a long tag bar.
  * @property {string} barInside - Hook class appended when progress fits inside.
  * @property {string} barBody - Task bar body layout, hover/focus filter and partial ring.
+ * @property {string} barBodyPartial - Hover/focus override appended to a partial-progress bar body
+ * (drops the brightening while keeping the partial ring).
  * @property {Readonly<Record<GanttTone, string>>} barBodyTones - Bar body fill and ink per tone.
- * @property {string} barBodyCustom - Bar body overrides for a model-supplied colour.
+ * @property {string} barBodyCustom - Bar body overrides for a model-supplied colour (the ink keeps
+ * a `--dcf-color-contrast-white` fallback when the model colour is not a hex literal).
  * @property {string} barProgress - Partial progress overlay layout.
  * @property {string} barInsideLabel - Bar label rendered inside the fill.
  * @property {string} barOutsideLabel - Bar label rendered beside narrow bars.
- * @property {string} milestone - Milestone control geometry.
+ * @property {string} milestone - Milestone control geometry (focus hooks).
  * @property {string} diamond - Milestone diamond marker.
  * @property {string} milestoneLabel - Milestone side label.
  * @property {string} tooltip - Detail popover (`role="tooltip"`).
@@ -159,6 +163,7 @@ export interface IGenuiGanttTheme {
   readonly barLong: string;
   readonly barInside: string;
   readonly barBody: string;
+  readonly barBodyPartial: string;
   readonly barBodyTones: Readonly<Record<GanttTone, string>>;
   readonly barBodyCustom: string;
   readonly barProgress: string;
@@ -266,11 +271,12 @@ export const genuiGanttTheme = {
     'pointer-events-none absolute inset-y-0 start-[var(--pos)] border-s border-s-gray-200 dark:border-s-white/10',
   nowLine:
     'pointer-events-none absolute inset-y-0 start-[var(--pos)] z-[1] border-s-[1.5px] border-s-secondary-light-500 opacity-70 dark:border-s-secondary-light-400',
-  bar: 'dcf-genui-gantt-bar absolute start-[var(--start)] top-1/2 z-[1] h-6 min-w-1.5 w-[var(--length)] -translate-y-1/2 cursor-pointer overflow-visible border-0 bg-transparent p-0',
+  bar: 'dcf-genui-gantt-bar group absolute start-[var(--start)] top-1/2 z-[1] h-6 min-w-1.5 w-[var(--length)] -translate-y-1/2 cursor-pointer overflow-visible border-0 bg-transparent p-0 focus-visible:rounded-[0.4rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
   barPartial: 'dcf-genui-gantt-partial',
   barLong: 'dcf-genui-gantt-long',
   barInside: 'dcf-genui-gantt-progress-inside',
   barBody: BAR_BODY_BASE,
+  barBodyPartial: 'group-hover:brightness-100! group-focus-visible:brightness-100!',
   barBodyTones: {
     accent:
       'bg-secondary-light-500 text-white group-data-[partial-progress]:bg-secondary-light-500/20 group-data-[partial-progress]:text-gray-900 group-data-[partial-progress]:ring-secondary-light-500/40 dark:bg-secondary-light-400 dark:text-gray-950 dark:group-data-[partial-progress]:bg-secondary-light-400/20 dark:group-data-[partial-progress]:text-white dark:group-data-[partial-progress]:ring-secondary-light-400/40',
@@ -284,7 +290,7 @@ export const genuiGanttTheme = {
       'bg-gray-600 text-white group-data-[partial-progress]:bg-gray-600/20 group-data-[partial-progress]:text-gray-900 group-data-[partial-progress]:ring-gray-600/40 dark:bg-gray-400 dark:text-gray-950 dark:group-data-[partial-progress]:bg-gray-400/20 dark:group-data-[partial-progress]:text-white dark:group-data-[partial-progress]:ring-gray-400/40',
   },
   barBodyCustom:
-    '[background:var(--event-color)] text-[color:var(--bar-ink)] group-data-[partial-progress]:[background:color-mix(in_srgb,var(--event-color)_20%,transparent)] group-data-[partial-progress]:text-gray-900 group-data-[partial-progress]:shadow-[inset_0_0_0_1px_var(--event-color)] dark:group-data-[partial-progress]:text-white',
+    '[background:var(--event-color)] text-[color:var(--bar-ink,var(--dcf-color-contrast-white))] group-data-[partial-progress]:[background:color-mix(in_srgb,var(--event-color)_20%,transparent)] group-data-[partial-progress]:text-gray-900 group-data-[partial-progress]:shadow-[inset_0_0_0_1px_var(--event-color)] dark:group-data-[partial-progress]:text-white',
   barProgress:
     'pointer-events-none absolute inset-y-0 start-0 w-[var(--progress)] shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--dcf-color-contrast-white)_22%,transparent)]',
   barInsideLabel:
@@ -292,7 +298,7 @@ export const genuiGanttTheme = {
   barOutsideLabel:
     'dcf-genui-gantt-outside pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs font-medium tabular-nums whitespace-nowrap text-gray-600 data-[side=end]:start-[calc(100%+7px)] data-[side=start]:end-[calc(100%+7px)] dark:text-gray-400',
   milestone:
-    'absolute start-[var(--start)] top-1/2 z-[1] flex h-[1.375rem] w-[1.375rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center overflow-visible border-0 bg-transparent p-0',
+    'group absolute start-[var(--start)] top-1/2 z-[1] flex h-[1.375rem] w-[1.375rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center overflow-visible border-0 bg-transparent p-0 focus-visible:rounded-[0.4rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400',
   diamond:
     'inline-block h-[11px] w-[11px] rotate-45 rounded-[2px] shadow-[0_0_0_2px_var(--dcf-color-contrast-white)] transition-transform duration-[120ms] ease-out group-hover:scale-[1.15] group-focus-visible:scale-[1.15] dark:shadow-[0_0_0_2px_var(--dcf-color-contrast-black)]',
   milestoneLabel:

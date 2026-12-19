@@ -280,6 +280,61 @@ describe("GenuiGanttComponent", () => {
     expect(qaPass.textContent).toContain("55%");
   });
 
+  it("keeps the group toggle host full-width and the focus-visible hooks on bar and milestone buttons", () => {
+    const fixture = mount(DATE_SPEC);
+    const toggle = toggleHost(fixture);
+    expect(toggle.classList.contains("w-full")).toBe(true);
+    expect(toggle.className).toContain("[&>div]:w-full");
+    expect(toggle.querySelector("button")?.className).toContain("w-full");
+
+    const barButton = barHost(fixture, "API freeze").querySelector(
+      "button"
+    ) as HTMLElement;
+    expect(hasSlot(barButton, genuiGanttTheme.bar)).toBe(true);
+    expect(barButton.classList.contains("group")).toBe(true);
+    expect(barButton.className).toContain("focus-visible:outline-2");
+
+    const milestoneButton = root(fixture).querySelector(
+      "[data-genui-gantt-milestone] button"
+    ) as HTMLElement;
+    expect(hasSlot(milestoneButton, genuiGanttTheme.milestone)).toBe(true);
+    expect(milestoneButton.classList.contains("group")).toBe(true);
+    expect(milestoneButton.className).toContain("focus-visible:outline-2");
+
+    const partialBody = barHost(fixture, "QA pass").querySelector(
+      '[data-slot="gantt-bar-body"]'
+    ) as HTMLElement;
+    expect(hasSlot(partialBody, genuiGanttTheme.barBodyPartial)).toBe(true);
+    expect(partialBody.className).toContain("group-hover:brightness-100!");
+
+    const fullBody = barHost(fixture, "API freeze").querySelector(
+      '[data-slot="gantt-bar-body"]'
+    ) as HTMLElement;
+    expect(hasSlot(fullBody, genuiGanttTheme.barBodyPartial)).toBe(false);
+  });
+
+  it("keeps the default white ink fallback for safe non-hex model colours", () => {
+    for (const color of ["rgb(0, 0, 0)", "var(--dcf-color-secondary)"]) {
+      const fixture = mountRaw({
+        type: "gantt",
+        axis: { start: "2026-11-01", end: "2026-11-08" },
+        rows: [{ label: "Ink", start: "2026-11-02", end: "2026-11-03", color }],
+      });
+      const host = root(fixture).querySelector(
+        "[data-genui-gantt-bar]"
+      ) as HTMLElement;
+      expect(cssVar(host, "--event-color")).toBe(color);
+      expect(cssVar(host, "--bar-ink")).toBe("");
+      const body = host.querySelector(
+        '[data-slot="gantt-bar-body"]'
+      ) as HTMLElement;
+      expect(hasSlot(body, genuiGanttTheme.barBodyCustom)).toBe(true);
+      expect(body.className).toContain(
+        "text-[color:var(--bar-ink,var(--dcf-color-contrast-white))]"
+      );
+    }
+  });
+
   it("collapses a group and reveals a summary bracket", () => {
     const fixture = mount({
       type: "gantt",

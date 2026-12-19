@@ -304,6 +304,38 @@ describe("GenuiSocialPostComponent", () => {
     });
   });
 
+  describe("media rounding", () => {
+    it("clears the library image radius on attachment media and keeps the avatar override", () => {
+      const fixture = mount({
+        type: "x-post",
+        author: {
+          name: "Alex Example",
+          avatar: "https://cdn.example/avatar.png",
+        },
+        posts: [
+          { text: "media", images: ["https://cdn.example/one.png"] },
+        ],
+      });
+      const media = root(fixture).querySelector(
+        '[data-slot="x-media"] img'
+      ) as HTMLImageElement;
+      expect(media).not.toBeNull();
+      expect(media.className).toContain("object-cover");
+      expect(media.className.split(/\s+/)).not.toContain("rounded-xl");
+      const avatar = root(fixture).querySelector(
+        '[data-avatar="image"] img'
+      ) as HTMLImageElement;
+      expect(avatar.className).toContain("rounded-full!");
+
+      const linkedIn = mount(LINKEDIN);
+      const liMedia = root(linkedIn).querySelector(
+        '[data-slot="li-media"] img'
+      ) as HTMLImageElement;
+      expect(liMedia).not.toBeNull();
+      expect(liMedia.className.split(/\s+/)).not.toContain("rounded-xl");
+    });
+  });
+
   describe("linkedin-post", () => {
     it("folds a long post on desktop and mobile, and toggles see more / show less", () => {
       const fixture = mount({

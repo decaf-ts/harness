@@ -65,7 +65,8 @@ export type ScheduleTone = 'accent' | 'success' | 'warning' | 'danger' | 'muted'
  * @property {string} eventContent - Event content grid inset inside the block.
  * @property {string} eventLabel - Event label line.
  * @property {string} eventTime - Event time line inside a grouped event.
- * @property {string} eventTimeOnly - Event time line of a standalone event.
+ * @property {string} eventTimeOnly - Event time line of a standalone event (carries the
+ * `dcf-genui-schedule-time-only` hook so the short-block container rule keeps it visible).
  * @property {string} eventHint - Event hint line.
  * @property {string} tooltip - Week event detail popover (`role="tooltip"`).
  * @property {string} tooltipTimeline - Timeline event detail popover.
@@ -198,7 +199,7 @@ export const genuiScheduleTheme = {
   eventTime:
     'dcf-genui-schedule-time truncate text-xs tabular-nums text-gray-600 dark:text-gray-300',
   eventTimeOnly:
-    'dcf-genui-schedule-time truncate text-xs tabular-nums text-gray-600 dark:text-gray-300',
+    'dcf-genui-schedule-time dcf-genui-schedule-time-only truncate text-xs tabular-nums text-gray-600 dark:text-gray-300',
   eventHint:
     'dcf-genui-schedule-hint truncate text-xs text-gray-600 dark:text-gray-300',
   tooltip: `${TOOLTIP_BASE} top-[var(--start)] start-[calc(0.5rem+4px)]`,

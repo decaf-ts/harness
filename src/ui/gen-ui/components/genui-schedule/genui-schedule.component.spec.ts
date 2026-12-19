@@ -189,6 +189,11 @@ describe("GenuiScheduleComponent", () => {
     const standalone = eventHost(fixture, "Standalone, 08:00–08:30");
     expect(cssVar(standalone, "--start")).toBe("0%");
     expect(cssVar(standalone, "--length")).toBe("12.5%");
+    expect(
+      standalone.querySelector(".dcf-genui-schedule-time-only")
+    ).not.toBeNull();
+    expect(lab.querySelector(".dcf-genui-schedule-time-only")).toBeNull();
+    expect(lab.querySelector(".dcf-genui-schedule-time")).not.toBeNull();
   });
 
   it("renders a timeline view against a single shared clock lane", () => {

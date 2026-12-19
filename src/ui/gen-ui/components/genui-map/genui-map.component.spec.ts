@@ -142,14 +142,14 @@ function expectSlotRendered(fixture: ComponentFixture<GenuiMapComponent>, slot: 
 
 function stylesheetText(): string {
   return readFileSync(
-    join(process.cwd(), 'src/gen-ui/components/genui-map/genui-map.component.scss'),
+    join(process.cwd(), 'src/ui/gen-ui/components/genui-map/genui-map.component.scss'),
     'utf8'
   );
 }
 
 function themeText(): string {
   return readFileSync(
-    join(process.cwd(), 'src/gen-ui/components/genui-map/theme.ts'),
+    join(process.cwd(), 'src/ui/gen-ui/components/genui-map/theme.ts'),
     'utf8'
   );
 }

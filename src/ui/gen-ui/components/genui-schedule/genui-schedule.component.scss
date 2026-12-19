@@ -35,7 +35,7 @@
 }
 
 @container genui-schedule-event (max-height: 35px) {
-  .dcf-genui-schedule-time {
+  .dcf-genui-schedule-time:not(.dcf-genui-schedule-time-only) {
     display: none;
   }
 }

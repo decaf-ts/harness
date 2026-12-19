@@ -60,8 +60,12 @@ container-query rules and compiles the entry's `_genui-palette.scss` dark mixin.
 - `progress` renders `data-partial-progress` plus a `barProgress` overlay below
   100 and a `✓` tag at 100. `canFitProgressInside` moves the label inside only
   when the filled segment is wide enough. Partial bars paint a tinted body with primary
-  ink and a ring in the tone colour; the container-query rules choose between the inside
-  and outside label.
+  ink and a ring in the tone colour; they do not brighten on hover or focus
+  (`barBodyPartial`), and the container-query rules choose between the inside and
+  outside label.
+- Task bar and milestone controls are focusable `ngx-decaf-button`s; the inner
+  focusable button carries the `group` hook and the accent focus-visible ring, and the
+  group toggle host fills the group heading (`w-full` on the host and its wrapper).
 - Hover or an actionless click opens the `role="tooltip"` popover with the task
   label, group, range, full duration, progress and hint. A task with an `action`
   fires `state.fire(action, { type: 'gantt', label, start, end, group? })` and
@@ -80,6 +84,8 @@ container-query rules and compiles the entry's `_genui-palette.scss` dark mixin.
 - `ink()` computes WCAG relative luminance over a literal hex fill and returns
   `var(--dcf-color-contrast-black)` above the `0.179` threshold or
   `var(--dcf-color-contrast-white)` below it for the model-colour override (`--bar-ink`).
+  Non-literal fills (tokens, functions) get no `--bar-ink` override and keep the
+  `var(--dcf-color-contrast-white)` fallback in `barBodyCustom`.
   Never reintroduce a hex ink here (palette rule).
 
 ## Theme and data hook contract (do not regress)

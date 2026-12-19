@@ -118,8 +118,8 @@ function eventEndPct(event: GenuiGanttEvent, axis: ResolvedAxis): number {
  * @description Pick the palette ink that stays readable on a task bar
  * @summary Computes the WCAG relative luminance of a literal `#rgb`/`#rrggbb`
  * fill and returns the library contrast token above the unchanged `0.179`
- * threshold. Non-literal fills (tokens, functions) get no ink override and keep
- * the stylesheet's `--bar-ink` default.
+ * threshold. Non-literal fills (tokens, functions) get no `--bar-ink` override and
+ * keep the `barBodyCustom` slot's `var(--dcf-color-contrast-white)` ink fallback.
  * @param {string|undefined} fill Task fill colour as supplied by the model.
  * @returns {string|undefined} `var(--dcf-color-contrast-black)`,
  * `var(--dcf-color-contrast-white)`, or `undefined` when the fill is not a hex.
@@ -596,13 +596,17 @@ export class GenuiGanttComponent implements IDecafComponent {
 
   /**
    * @description Build the bar body class string for a task's tone or colour
+   * @summary Picks the custom-colour or tone state block and, for a partial
+   * progress bar, appends {@link IGenuiGanttTheme.barBodyPartial} so a partial
+   * bar keeps its ring without brightening on hover or keyboard focus.
    * @param {TaskView} task Positioned task whose bar body is painted.
    * @returns {string} The complete class string for the bar body.
    */
   barBodyClass(task: TaskView): string {
     const event = task.event;
     const state = this.eventColor(event) !== null ? this.theme.barBodyCustom : this.theme.barBodyTones[this.toneOf(event)];
-    return `${this.theme.barBody} ${state}`;
+    const partial = this.partialProgress(event) ? ` ${this.theme.barBodyPartial}` : '';
+    return `${this.theme.barBody} ${state}${partial}`;
   }
 
   /**
