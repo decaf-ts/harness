@@ -7,11 +7,12 @@ touching the component internals.
 
 The agent-profile editor form of the harness studio (`src/harness-ui`, entry
 `@decaf-ts/for-angular/harness-ui`). It projects the bound `agent` into ten field signals and renders
-identity, persona, model and budget, tools, memory scope and handoff panels. It persists nothing: a
-submit emits `save` with a normalized `AgentProfileRequest`, the publish button emits `publish`. It
-renders through `harness-agent-editor.component.html` and the `harnessAgentEditorTheme` slots
-(`theme.ts`); it implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media
-service's dark palette.
+identity, persona, model and budget, tools, memory scope and handoff panels through the library
+controls (`ngx-decaf-input`, `ngx-decaf-text-area`, `ngx-decaf-label`, `ngx-decaf-button`). It
+persists nothing: a submit emits `save` with a normalized `AgentProfileRequest`, the publish button
+emits `publish`. It renders through `harness-agent-editor.component.html` and the
+`harnessAgentEditorTheme` slots (`theme.ts`); it implements `IDecafComponent`, carries `@Dynamic()`
+and OnPush, and follows the media service's dark palette.
 
 ## Consumer API
 
@@ -32,6 +33,8 @@ service's dark palette.
 | `initials` | Computed | Avatar text: `AI` when empty, two uppercase letters for one word, first letters of the first two words. |
 | `toolList` | Computed | Comma split, trimmed, empty entries filtered. |
 | `setting(key)` | - | Value of `agent.settings[key]`; `—` for an absent or blank value, `String(value)` otherwise. |
+| `fieldId(key)` | - | Uid-derived id linking each `ngx-decaf-label` to its library control. |
+| `valueOf(value)` | - | Reads the string value from a library field event detail (`{ value }`) or bare value. |
 | `onSubmit()` | - | Emits the normalized request (see below). |
 | `uid` | Generated | `IDecafComponent` instance id (`dcf-harness-agent-editor-<value>`). |
 | `locale`, `refreshing`, `className`, `elementClass`, `enableDarkMode` | `''`, `false`, `''`, computed, `true` | Shared `IDecafComponent` surface; `enableDarkMode` toggles `AngularEngineKeys.DARK_PALETTE_CLASS` from the media signal. |
@@ -62,11 +65,12 @@ variable chips are literal placeholder tokens, not translations.
 | --- | --- |
 | `agent-title` | Form title (`<h2>`, new or edit copy). |
 | `agent-revision` | Model/revision line; rendered only when an agent is bound. |
-| `agent-name-input`, `agent-description-input`, `agent-persona-input`, `agent-provider-input`, `agent-model-input`, `agent-cheap-model-input`, `agent-fallback-model-input`, `agent-tools-input`, `agent-memory-input`, `agent-handoff-input` | The ten editable controls. |
-| `agent-save`, `agent-publish` | The submit and publish buttons. |
+| `agent-name-input`, `agent-description-input`, `agent-persona-input`, `agent-provider-input`, `agent-model-input`, `agent-cheap-model-input`, `agent-fallback-model-input`, `agent-tools-input`, `agent-memory-input`, `agent-handoff-input` | The ten editable library controls (`ngx-decaf-input` / `ngx-decaf-text-area` hosts; the native input/textarea is inside). |
+| `agent-save`, `agent-publish` | The submit and publish `ngx-decaf-button` hosts (the native button is inside). |
 
-Accessibility structure: the tool list keeps `role="list"`, the memory scope keeps `role="group"`
-with a translated `aria-label`, and the decorative avatar, tool dot and toggle keep `aria-hidden`.
+Accessibility structure: every field has a `ngx-decaf-label` linked by a uid-derived id, the tool
+list keeps `role="list"`, the memory scope keeps `role="group"` with a translated `aria-label`, and
+the decorative avatar, tool dot and toggle keep `aria-hidden`.
 
 ## Gotchas
 
@@ -78,6 +82,10 @@ with a translated `aria-label`, and the decorative avatar, tool dot and toggle k
   `button` slot's `disabled:` utilities.
 - The editor and the layout stack below the `sm` breakpoint with Tailwind responsive utilities; do
   not reintroduce a media query in the component SCSS (host rule only).
+- The data-testids sit on the library component hosts, and the native control is rendered inside;
+  DOM and e2e reads must target the inner `input`/`textarea`/`button`.
+- Only the root keeps a non-BEM `dcf-harness-agent-editor` hook; the other theme slots are pure
+  Tailwind utilities.
 
 ## Spec
 

@@ -1,0 +1,972 @@
+<section
+  [class]="theme.root"
+  [attr.aria-labelledby]="headingId"
+  data-testid="studio-hierarchy-page"
+  [attr.aria-busy]="busy()"
+>
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <h1 [class]="theme.title" [id]="headingId">
+        {{ "harness.studio.hierarchy.title" | translate }}
+      </h1>
+      <p [class]="theme.subtitle">
+        {{ "harness.studio.hierarchy.subtitle" | translate }}
+      </p>
+    </div>
+    <nav
+      [class]="theme.actions"
+      [attr.aria-label]="'harness.studio.hierarchy.nav.label' | translate"
+    >
+      <a
+        [class]="theme.button + ' ' + theme.link"
+        routerLink="/studio/agents"
+        data-testid="hierarchy-back-to-agents"
+      >
+        {{ "harness.studio.hierarchy.agents" | translate }}
+      </a>
+      <a
+        [class]="theme.button + ' ' + theme.link"
+        routerLink="/studio/team-run"
+        data-testid="hierarchy-team-run-link"
+      >
+        {{ "harness.studio.hierarchy.teamRun" | translate }}
+      </a>
+    </nav>
+  </header>
+
+  @if (error()) {
+  <p
+    [class]="theme.alert"
+    role="alert" aria-live="assertive"
+    data-testid="hierarchy-error"
+  >
+    {{ error() }}
+  </p>
+  } @if (issues().length) {
+  <div
+    [class]="theme.issues"
+    role="alert" aria-live="assertive"
+    data-testid="hierarchy-issues"
+  >
+    <p [class]="theme.issuesTitle" role="heading" aria-level="2">
+      {{ "harness.studio.hierarchy.issues.title" | translate }}
+    </p>
+    <ul [class]="theme.issueList" role="list">
+      @for (issue of issues(); track issue.code + issue.message) {
+      <li [class]="theme.issue" [attr.data-issue-code]="issue.code">
+        <span [class]="theme.issueCode">{{ issue.code }}</span>
+        <span>{{ issue.message }}</span>
+      </li>
+      }
+    </ul>
+  </div>
+  } @if (message()) {
+  <p
+    [class]="theme.status"
+    role="status" aria-live="polite"
+    data-testid="hierarchy-status"
+  >
+    {{ message() ?? "" | translate }}
+  </p>
+  } @if (confirmDiscard()) {
+  <div
+    [class]="theme.confirm"
+    role="group"
+    [attr.aria-label]="'harness.studio.hierarchy.discard.aria' | translate"
+  >
+    <p [class]="theme.confirmText">
+      {{ "harness.studio.hierarchy.discard.prompt" | translate }}
+    </p>
+    <div [class]="theme.confirmActions">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonDanger"
+        data-testid="hierarchy-discard-confirm"
+        (clickEvent)="confirmDiscardAction()"
+      >
+        {{ "harness.studio.hierarchy.discard.confirm" | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="hierarchy-discard-cancel"
+        (clickEvent)="cancelDiscard()"
+      >
+        {{ "harness.studio.hierarchy.discard.cancel" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </div>
+  }
+
+  <div [class]="theme.body">
+    <aside [class]="theme.aside">
+      <div [class]="theme.asideHead">
+        <h2 [class]="theme.subtitleStrong">
+          {{ "harness.studio.hierarchy.list.title" | translate }}
+        </h2>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.buttonPrimary"
+          data-testid="hierarchy-new"
+          [disabled]="busy()"
+          (clickEvent)="requestNew()"
+        >
+          {{ "harness.studio.hierarchy.action.new" | translate }}
+        </ngx-decaf-button>
+      </div>
+
+      @if (!hierarchies().length) {
+      <div
+        [class]="theme.empty"
+        role="status" aria-live="polite"
+        data-testid="hierarchy-empty"
+      >
+        <p [class]="theme.emptyTitle">
+          {{ "harness.studio.hierarchy.empty.title" | translate }}
+        </p>
+        <p [class]="theme.emptyText">
+          {{ "harness.studio.hierarchy.empty.text" | translate }}
+        </p>
+      </div>
+      } @else {
+      <ul [class]="theme.list" role="list" data-testid="hierarchy-list">
+        @for (hierarchy of hierarchies(); track hierarchy.id) {
+        <li>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="isCurrent(hierarchy) ? theme.itemActive : theme.item"
+            data-testid="hierarchy-item"
+            [attr.data-hierarchy-id]="hierarchy.id"
+            [attr.data-state]="isCurrent(hierarchy) ? 'active' : 'inactive'"
+            [harnessInnerAria]="{ 'aria-current': isCurrent(hierarchy) ? 'true' : null }"
+            (clickEvent)="requestSelect(hierarchy)"
+          >
+            <span [class]="theme.itemName">{{ hierarchy.name }}</span>
+            <span [class]="theme.itemMeta">
+              {{ hierarchy.nodeCount }} {{ "harness.studio.hierarchy.list.nodes"
+              | translate }} · {{ "harness.studio.hierarchy.list.depth" |
+              translate }} {{ hierarchy.maxDepth }}
+            </span>
+          </ngx-decaf-button>
+        </li>
+        }
+      </ul>
+      }
+    </aside>
+
+    <div [class]="theme.editor">
+      @if (!agents().length) {
+      <p [class]="theme.emptyText" role="status" aria-live="polite">
+        {{ "harness.studio.hierarchy.noAgents" | translate }}
+      </p>
+      } @if (isNew()) {
+      <section [class]="theme.panel" data-testid="hierarchy-create-panel">
+        <h2 [class]="theme.panelTitle">
+          {{ "harness.studio.hierarchy.new.title" | translate }}
+        </h2>
+        <form
+          [class]="theme.form"
+          (submit)="$event.preventDefault(); createHierarchy()"
+        >
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('create-name')"
+              [label]="'harness.studio.hierarchy.field.name'"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
+              type="text"
+              [for]="fieldId('create-name')"
+              [name]="'name'"
+              [className]="theme.input"
+              data-testid="hierarchy-name"
+              [value]="name()"
+              (inputEvent)="name.set(valueOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('create-description')"
+              [label]="'harness.studio.hierarchy.field.description'"
+            ></ngx-decaf-label>
+            <ngx-decaf-text-area
+              [rows]="2"
+              [for]="fieldId('create-description')"
+              [name]="'description'"
+              [className]="theme.input"
+              data-testid="hierarchy-description"
+              [value]="description()"
+              (inputEvent)="description.set(valueOf($event))"
+            ></ngx-decaf-text-area>
+          </div>
+          <div [class]="theme.row">
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('create-root')"
+                [label]="'harness.studio.hierarchy.field.root'"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId('create-root')"
+                [name]="'root'"
+                [className]="theme.input"
+                data-testid="hierarchy-root"
+                [options]="agentOptions()"
+                [value]="rootAgentId()"
+                [translatable]="false"
+                [placeholder]="'harness.studio.hierarchy.field.rootPlaceholder' | translate"
+                (changeEvent)="rootAgentId.set(valueOf($event))"
+              ></ngx-decaf-select>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('create-max-depth')"
+                [label]="'harness.studio.hierarchy.field.maxDepth'"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="number"
+                min="1"
+                [for]="fieldId('create-max-depth')"
+                [name]="'maxDepth'"
+                [className]="theme.input"
+                data-testid="hierarchy-max-depth"
+                [value]="maxDepth()"
+                (inputEvent)="maxDepth.set(numberOf($event, 3))"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('create-max-nodes')"
+                [label]="'harness.studio.hierarchy.field.maxNodes'"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="number"
+                min="1"
+                [for]="fieldId('create-max-nodes')"
+                [name]="'maxNodes'"
+                [className]="theme.input"
+                data-testid="hierarchy-max-nodes"
+                [value]="maxNodes()"
+                (inputEvent)="maxNodes.set(numberOf($event, 32))"
+              ></ngx-decaf-input>
+            </div>
+          </div>
+          <div [class]="theme.formActions">
+            <ngx-decaf-button
+              type="submit"
+              [unstyled]="true"
+              [className]="theme.buttonPrimary"
+              data-testid="hierarchy-create"
+              [disabled]="!canCreate() || busy()"
+            >
+              {{ "harness.studio.hierarchy.action.create" | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button"
+              data-testid="hierarchy-create-cancel"
+              (clickEvent)="cancelNew()"
+            >
+              {{ "harness.studio.hierarchy.action.cancel" | translate }}
+            </ngx-decaf-button>
+          </div>
+        </form>
+      </section>
+      } @else if (selected(); as hierarchy) {
+      <section [class]="theme.panel" data-testid="hierarchy-metadata">
+        <div [class]="theme.panelHead">
+          <h2 [class]="theme.panelTitle" data-slot="metadata-title">
+            {{ hierarchy.name }}
+          </h2>
+          @if (dirty()) {
+          <span
+            [class]="theme.dirty"
+            data-testid="hierarchy-dirty"
+            role="status" aria-live="polite"
+          >
+            {{ "harness.studio.hierarchy.metadata.unsaved" | translate }}
+          </span>
+          }
+        </div>
+        <form
+          [class]="theme.form"
+          (submit)="$event.preventDefault(); saveMetadata()"
+        >
+          <div [class]="theme.row">
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('edit-name')"
+                [label]="'harness.studio.hierarchy.field.name'"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="text"
+                [for]="fieldId('edit-name')"
+                [name]="'editName'"
+                [className]="theme.input"
+                data-testid="hierarchy-name"
+                [value]="name()"
+                (inputEvent)="name.set(valueOf($event))"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('edit-root')"
+                [label]="'harness.studio.hierarchy.field.root'"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId('edit-root')"
+                [name]="'editRoot'"
+                [className]="theme.input"
+                data-testid="hierarchy-root"
+                [options]="agentOptions()"
+                [value]="rootAgentId()"
+                [translatable]="false"
+                [placeholder]="'harness.studio.hierarchy.field.root' | translate"
+                (changeEvent)="rootAgentId.set(valueOf($event))"
+              ></ngx-decaf-select>
+            </div>
+          </div>
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('edit-description')"
+              [label]="'harness.studio.hierarchy.field.description'"
+            ></ngx-decaf-label>
+            <ngx-decaf-text-area
+              [rows]="2"
+              [for]="fieldId('edit-description')"
+              [name]="'editDescription'"
+              [className]="theme.input"
+              data-testid="hierarchy-description"
+              [value]="description()"
+              (inputEvent)="description.set(valueOf($event))"
+            ></ngx-decaf-text-area>
+          </div>
+          <div [class]="theme.row">
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('edit-max-depth')"
+                [label]="'harness.studio.hierarchy.field.maxDepth'"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="number"
+                min="1"
+                [for]="fieldId('edit-max-depth')"
+                [name]="'editMaxDepth'"
+                [className]="theme.input"
+                data-testid="hierarchy-max-depth"
+                [value]="maxDepth()"
+                (inputEvent)="maxDepth.set(numberOf($event, 3))"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="theme.field">
+              <ngx-decaf-label
+                [for]="fieldId('edit-max-nodes')"
+                [label]="'harness.studio.hierarchy.field.maxNodes'"
+              ></ngx-decaf-label>
+              <ngx-decaf-input
+                type="number"
+                min="1"
+                [for]="fieldId('edit-max-nodes')"
+                [name]="'editMaxNodes'"
+                [className]="theme.input"
+                data-testid="hierarchy-max-nodes"
+                [value]="maxNodes()"
+                (inputEvent)="maxNodes.set(numberOf($event, 32))"
+              ></ngx-decaf-input>
+            </div>
+          </div>
+          <div [class]="theme.formActions">
+            <ngx-decaf-button
+              type="submit"
+              [unstyled]="true"
+              [className]="theme.buttonPrimary"
+              data-testid="hierarchy-save"
+              [disabled]="!dirty() || busy()"
+            >
+              {{ "harness.studio.hierarchy.action.save" | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.buttonDanger"
+              data-testid="hierarchy-delete"
+              [disabled]="busy()"
+              (clickEvent)="requestDeleteHierarchy()"
+            >
+              {{ "harness.studio.hierarchy.action.delete" | translate }}
+            </ngx-decaf-button>
+          </div>
+        </form>
+
+        @if (confirmDeleteHierarchy()) {
+        <div
+          [class]="theme.confirm"
+          role="group"
+          [attr.aria-label]="'harness.studio.hierarchy.delete.aria' | translate"
+        >
+          <p [class]="theme.confirmText">
+            {{ "harness.studio.hierarchy.delete.prompt" | translate: { name:
+            hierarchy.name } }}
+          </p>
+          <div [class]="theme.confirmActions">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.buttonDanger"
+              data-testid="hierarchy-delete-confirm"
+              [disabled]="busy()"
+              (clickEvent)="deleteHierarchy()"
+            >
+              {{ "harness.studio.hierarchy.delete.confirm" | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button"
+              data-testid="hierarchy-delete-cancel"
+              (clickEvent)="confirmDeleteHierarchy.set(false)"
+            >
+              {{ "harness.studio.hierarchy.action.cancel" | translate }}
+            </ngx-decaf-button>
+          </div>
+        </div>
+        }
+      </section>
+
+      <section [class]="theme.panel" data-testid="hierarchy-tree">
+        <div [class]="theme.panelHead">
+          <h2 [class]="theme.panelTitle">
+            {{ "harness.studio.hierarchy.tree.title" | translate }}
+          </h2>
+          <span [class]="theme.meta">
+            {{ hierarchy.nodeCount }} / {{ hierarchy.maxNodes }}
+          </span>
+        </div>
+
+        <div [class]="theme.add">
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('add-parent')"
+              [label]="'harness.studio.hierarchy.add.parent'"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="fieldId('add-parent')"
+              [name]="'addParent'"
+              [className]="theme.input"
+              data-testid="hierarchy-add-parent"
+              [options]="addParentOptions()"
+              [value]="addParentId() ?? ''"
+              [translatable]="false"
+              [placeholder]="'harness.studio.hierarchy.add.parent' | translate"
+              (changeEvent)="addParentId.set(valueOf($event) || undefined)"
+            ></ngx-decaf-select>
+          </div>
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('add-agent')"
+              [label]="'harness.studio.hierarchy.add.agent'"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="fieldId('add-agent')"
+              [name]="'addAgent'"
+              [className]="theme.input"
+              data-testid="hierarchy-add-agent"
+              [options]="addableAgentOptions()"
+              [value]="addAgentId()"
+              [translatable]="false"
+              [placeholder]="'harness.studio.hierarchy.add.agentPlaceholder' | translate"
+              (changeEvent)="addAgentId.set(valueOf($event))"
+            ></ngx-decaf-select>
+          </div>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.buttonPrimary"
+            data-testid="hierarchy-add-child"
+            [disabled]="!addAgentId() || busy()"
+            (clickEvent)="addChild()"
+          >
+            {{ "harness.studio.hierarchy.add.button" | translate }}
+          </ngx-decaf-button>
+        </div>
+
+        @if (!hierarchy.nodes.length) {
+        <p [class]="theme.emptyText" role="status" aria-live="polite">
+          {{ "harness.studio.hierarchy.tree.empty" | translate }}
+        </p>
+        } @else {
+        <p [class]="theme.graphHint" [id]="editGraphHintId">
+          {{ "harness.studio.hierarchy.resolved.hint" | translate }}
+        </p>
+        <div [class]="theme.graphLayout">
+          <div
+            [class]="theme.graphScroll"
+            data-slot="graphscroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'harness.studio.hierarchy.tree.label' | translate"
+            [attr.aria-describedby]="editGraphHintId"
+          >
+            <div
+              [class]="theme.graph"
+              data-testid="hierarchy-graph"
+              [ngStyle]="{ width: editGraph().width + 'px', height: editGraph().height + 'px' }"
+            >
+              <svg
+                [class]="theme.graphWires"
+                [attr.width]="editGraph().width"
+                [attr.height]="editGraph().height"
+                aria-hidden="true"
+                focusable="false"
+              >
+                @for (edge of editGraph().edges; track edge.id) {
+                <path
+                  [class]="theme.graphWire"
+                  data-testid="hierarchy-edge"
+                  [attr.data-from]="edge.from"
+                  [attr.data-to]="edge.to"
+                  [attr.d]="edge.path"
+                ></path>
+                }
+              </svg>
+              <ul
+                [class]="theme.graphNodes"
+                role="tree"
+                [attr.aria-label]="'harness.studio.hierarchy.tree.label' | translate"
+              >
+                @for (item of editGraph().nodes; track item.node.id) {
+                <li
+                  role="treeitem"
+                  [class]="editNodeClass(item)"
+                  [attr.aria-level]="item.depth + 1"
+                  [attr.aria-selected]="isEditSelected(item)"
+                  [attr.data-testid]="'hierarchy-node'"
+                  [attr.data-node-id]="item.node.id"
+                  [attr.data-depth]="item.depth"
+                  [attr.title]="nodeLabel(item.node)"
+                  [ngStyle]="{
+                          left: item.x + 'px',
+                          top: item.y + 'px',
+                          width: item.width + 'px',
+                          height: item.height + 'px'
+                        }"
+                  tabindex="0"
+                  (click)="selectEditNode(item.node)"
+                  (keydown.enter)="selectEditNode(item.node)"
+                  (keydown.space)="selectEditNode(item.node); $event.preventDefault()"
+                >
+                  <span [class]="theme.graphNodeHead">
+                    <span [class]="theme.graphNodeLabel"
+                      >{{ nodeLabel(item.node) }}</span
+                    >
+                    @if (!item.node.parentNodeId) {
+                    <span [class]="theme.badgeRoot">
+                      {{ "harness.studio.hierarchy.tree.root" | translate }}
+                    </span>
+                    } @if (item.node.instructions) {
+                    <span
+                      [class]="theme.badge"
+                      [attr.data-testid]="'hierarchy-node-has-instructions'"
+                      [attr.data-node-id]="item.node.id"
+                    >
+                      {{ "harness.studio.hierarchy.tree.instructionsBadge" |
+                      translate }}
+                    </span>
+                    }
+                  </span>
+                  <span [class]="theme.graphNodeMeta">
+                    {{ agentName(item.node.agentProfileId) }}
+                  </span>
+                  <span [class]="theme.graphNodeInstructions">
+                    {{ item.node.instructions ||
+                    ("harness.studio.hierarchy.resolved.noInstructions" |
+                    translate) }}
+                  </span>
+                </li>
+                }
+              </ul>
+            </div>
+          </div>
+          <aside
+            [class]="theme.detail"
+            role="region"
+            data-testid="hierarchy-node-panel"
+            [attr.aria-label]="'harness.studio.hierarchy.resolved.detail.label' | translate"
+          >
+            @if (selectedEditNode(); as detail) {
+            <h3 [class]="theme.detailTitle">{{ nodeLabel(detail) }}</h3>
+            <dl [class]="theme.detailList">
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.agent" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">
+                {{ agentName(detail.agentProfileId) }}
+              </dd>
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.depth" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.depth }}</dd>
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.instructions" |
+                translate }}
+              </dt>
+              <dd [class]="theme.detailValue">
+                {{ detail.instructions ||
+                ("harness.studio.hierarchy.resolved.noInstructions" | translate)
+                }}
+              </dd>
+            </dl>
+            <div [class]="theme.formActions">
+              @if (detail.parentNodeId) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-up"
+                [attr.data-node-id]="detail.id"
+                [disabled]="!canMove(detail, -1) || busy()"
+                [ariaLabel]="'harness.studio.hierarchy.tree.moveUp' | translate"
+                (clickEvent)="move(detail, -1)"
+              >
+                ↑
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-down"
+                [attr.data-node-id]="detail.id"
+                [disabled]="!canMove(detail, 1) || busy()"
+                [ariaLabel]="'harness.studio.hierarchy.tree.moveDown' | translate"
+                (clickEvent)="move(detail, 1)"
+              >
+                ↓
+              </ngx-decaf-button>
+              }
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.button + ' ' + theme.buttonSmall"
+                data-testid="hierarchy-node-instructions"
+                [attr.data-node-id]="detail.id"
+                (clickEvent)="toggleInstructions(detail)"
+              >
+                {{ "harness.studio.hierarchy.tree.instructions" | translate }}
+              </ngx-decaf-button>
+              @if (detail.parentNodeId) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.buttonDanger + ' ' + theme.buttonSmall"
+                data-testid="hierarchy-node-remove"
+                [attr.data-node-id]="detail.id"
+                [disabled]="busy()"
+                (clickEvent)="requestRemoveNode(detail.id)"
+              >
+                {{ "harness.studio.hierarchy.tree.remove" | translate }}
+              </ngx-decaf-button>
+              }
+            </div>
+
+            @if (pendingRemoveNodeId() === detail.id) {
+            <div
+              [class]="theme.confirm + ' ' + theme.confirmInline"
+              role="group"
+              [attr.aria-label]="'harness.studio.hierarchy.remove.aria' | translate"
+            >
+              <p [class]="theme.confirmText">
+                {{ "harness.studio.hierarchy.remove.prompt" | translate }}
+              </p>
+              <div [class]="theme.confirmActions">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.buttonDanger"
+                  data-testid="hierarchy-node-remove-confirm"
+                  [attr.data-node-id]="detail.id"
+                  [disabled]="busy()"
+                  (clickEvent)="removeNode(detail.id)"
+                >
+                  {{ "harness.studio.hierarchy.remove.confirm" | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  data-testid="hierarchy-node-remove-cancel"
+                  (clickEvent)="pendingRemoveNodeId.set(undefined)"
+                >
+                  {{ "harness.studio.hierarchy.action.cancel" | translate }}
+                </ngx-decaf-button>
+              </div>
+            </div>
+            } @if (editingNodeId() === detail.id) {
+            <form
+              [class]="theme.nodeEditor"
+              (submit)="$event.preventDefault(); saveNode(detail.id)"
+            >
+              <div [class]="theme.field">
+                <ngx-decaf-label
+                  [for]="fieldId('node-label-' + detail.id)"
+                  [label]="'harness.studio.hierarchy.field.label'"
+                ></ngx-decaf-label>
+                <ngx-decaf-input
+                  type="text"
+                  [for]="fieldId('node-label-' + detail.id)"
+                  [name]="'nodeLabel'"
+                  [className]="theme.input"
+                  [attr.data-testid]="'hierarchy-node-label-input'"
+                  [attr.data-node-id]="detail.id"
+                  [value]="labelDraft()"
+                  (inputEvent)="labelDraft.set(valueOf($event))"
+                ></ngx-decaf-input>
+              </div>
+              <div [class]="theme.field">
+                <ngx-decaf-label
+                  [for]="fieldId('node-instructions-' + detail.id)"
+                  [label]="'harness.studio.hierarchy.field.instructions'"
+                ></ngx-decaf-label>
+                <ngx-decaf-text-area
+                  [rows]="3"
+                  [for]="fieldId('node-instructions-' + detail.id)"
+                  [name]="'nodeInstructions'"
+                  [className]="theme.input"
+                  [attr.data-testid]="'hierarchy-node-instructions-input'"
+                  [attr.data-node-id]="detail.id"
+                  [value]="instructionsDraft()"
+                  (inputEvent)="instructionsDraft.set(valueOf($event))"
+                ></ngx-decaf-text-area>
+              </div>
+              <div [class]="theme.formActions">
+                <ngx-decaf-button
+                  type="submit"
+                  [unstyled]="true"
+                  [className]="theme.buttonPrimary"
+                  data-testid="hierarchy-node-save"
+                  [attr.data-node-id]="detail.id"
+                  [disabled]="busy()"
+                >
+                  {{ "harness.studio.hierarchy.action.save" | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.button"
+                  data-testid="hierarchy-node-editor-cancel"
+                  (clickEvent)="editingNodeId.set(undefined)"
+                >
+                  {{ "harness.studio.hierarchy.action.cancel" | translate }}
+                </ngx-decaf-button>
+              </div>
+            </form>
+            } } @else {
+            <p [class]="theme.emptyText">
+              {{ "harness.studio.hierarchy.resolved.detail.empty" | translate }}
+            </p>
+            }
+          </aside>
+        </div>
+        }
+      </section>
+
+      <section [class]="theme.panel" data-testid="hierarchy-resolved">
+        <div [class]="theme.panelHead">
+          <h2 [class]="theme.panelTitle">
+            {{ "harness.studio.hierarchy.resolved.title" | translate }}
+          </h2>
+          <div [class]="theme.panelActions">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button + ' ' + theme.buttonSmall"
+              data-testid="hierarchy-resolve"
+              [disabled]="resolving()"
+              (clickEvent)="resolveSelected()"
+            >
+              {{ "harness.studio.hierarchy.resolved.refresh" | translate }}
+            </ngx-decaf-button>
+            <a
+              [class]="theme.buttonPrimary + ' ' + theme.link"
+              [routerLink]="['/studio/team-run']"
+              [queryParams]="{ hierarchy: hierarchy.id }"
+              data-testid="hierarchy-run"
+            >
+              {{ "harness.studio.hierarchy.resolved.run" | translate }}
+            </a>
+          </div>
+        </div>
+        @if (resolvedError()) {
+        <p [class]="theme.alert" role="alert" aria-live="assertive">
+          {{ resolvedError() }}
+        </p>
+        } @else if (resolving()) {
+        <p [class]="theme.emptyText" role="status" aria-live="polite">
+          {{ "harness.studio.hierarchy.resolved.loading" | translate }}
+        </p>
+        } @else if (resolvedGraph().nodes.length) {
+        <p [class]="theme.graphHint" [id]="graphHintId">
+          {{ "harness.studio.hierarchy.resolved.hint" | translate }}
+        </p>
+        <div [class]="theme.graphLayout">
+          <div
+            [class]="theme.graphScroll"
+            data-slot="graphscroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'harness.studio.hierarchy.resolved.label' | translate"
+            [attr.aria-describedby]="graphHintId"
+          >
+            <div
+              [class]="theme.graph"
+              data-testid="hierarchy-resolved-graph"
+              [ngStyle]="{ width: resolvedGraph().width + 'px', height: resolvedGraph().height + 'px' }"
+            >
+              <svg
+                [class]="theme.graphWires"
+                [attr.width]="resolvedGraph().width"
+                [attr.height]="resolvedGraph().height"
+                aria-hidden="true"
+                focusable="false"
+              >
+                @for (edge of resolvedGraph().edges; track edge.id) {
+                <path
+                  [class]="theme.graphWire"
+                  data-testid="hierarchy-resolved-edge"
+                  [attr.data-from]="edge.from"
+                  [attr.data-to]="edge.to"
+                  [attr.d]="edge.path"
+                ></path>
+                }
+              </svg>
+              <ul
+                [class]="theme.graphNodes"
+                role="tree"
+                [attr.aria-label]="'harness.studio.hierarchy.resolved.label' | translate"
+              >
+                @for (item of resolvedGraph().nodes; track item.node.nodeId) {
+                <li
+                  role="treeitem"
+                  [class]="resolvedNodeClass(item)"
+                  [attr.aria-level]="item.depth + 1"
+                  [attr.aria-selected]="isResolvedSelected(item)"
+                  [attr.data-testid]="'hierarchy-resolved-node'"
+                  [attr.data-depth]="item.depth"
+                  [attr.data-node-id]="item.node.nodeId"
+                  [attr.title]="resolvedLabel(item.node)"
+                  [ngStyle]="{
+                          left: item.x + 'px',
+                          top: item.y + 'px',
+                          width: item.width + 'px',
+                          height: item.height + 'px'
+                        }"
+                  tabindex="0"
+                  (click)="selectResolvedNode(item)"
+                  (keydown.enter)="selectResolvedNode(item)"
+                  (keydown.space)="selectResolvedNode(item); $event.preventDefault()"
+                >
+                  <span [class]="theme.graphNodeHead">
+                    <span [class]="theme.graphNodeLabel"
+                      >{{ resolvedLabel(item.node) }}</span
+                    >
+                    @if (item.depth === 0) {
+                    <span [class]="theme.badgeRoot">
+                      {{ "harness.studio.hierarchy.tree.root" | translate }}
+                    </span>
+                    }
+                  </span>
+                  <span [class]="theme.graphNodeMeta">
+                    {{ item.node.name }} · {{ item.node.model }}
+                  </span>
+                  <span [class]="theme.graphNodeInstructions">
+                    {{ item.node.instructions ||
+                    ("harness.studio.hierarchy.resolved.noInstructions" |
+                    translate) }}
+                  </span>
+                </li>
+                }
+              </ul>
+            </div>
+          </div>
+          <aside
+            [class]="theme.detail"
+            role="region"
+            data-testid="hierarchy-resolved-detail"
+            [attr.aria-label]="'harness.studio.hierarchy.resolved.detail.label' | translate"
+          >
+            @if (selectedResolvedNode(); as detail) {
+            <h3 [class]="theme.detailTitle">{{ resolvedLabel(detail) }}</h3>
+            <dl [class]="theme.detailList">
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.agent" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.name }}</dd>
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.model" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.model }}</dd>
+              @if (detail.provider) {
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.provider" |
+                translate }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.provider }}</dd>
+              }
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.depth" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.depth }}</dd>
+              @if (detail.tools.length) {
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.tools" | translate
+                }}
+              </dt>
+              <dd [class]="theme.detailValue">{{ detail.tools.join(", ") }}</dd>
+              }
+              <dt [class]="theme.detailTerm">
+                {{ "harness.studio.hierarchy.resolved.detail.instructions" |
+                translate }}
+              </dt>
+              <dd [class]="theme.detailValue">
+                {{ detail.instructions ||
+                ("harness.studio.hierarchy.resolved.noInstructions" | translate)
+                }}
+              </dd>
+            </dl>
+            } @else {
+            <p [class]="theme.emptyText">
+              {{ "harness.studio.hierarchy.resolved.detail.empty" | translate }}
+            </p>
+            }
+          </aside>
+        </div>
+        } @else {
+        <p [class]="theme.emptyText" role="status" aria-live="polite">
+          {{ "harness.studio.hierarchy.resolved.empty" | translate }}
+        </p>
+        }
+      </section>
+      } @else if (!isNew()) {
+      <div
+        [class]="theme.empty"
+        role="status" aria-live="polite"
+        data-testid="hierarchy-no-selection"
+      >
+        <p [class]="theme.emptyTitle">
+          {{ "harness.studio.hierarchy.select.title" | translate }}
+        </p>
+        <p [class]="theme.emptyText">
+          {{ "harness.studio.hierarchy.select.text" | translate }}
+        </p>
+      </div>
+      }
+    </div>
+  </div>
+</section>

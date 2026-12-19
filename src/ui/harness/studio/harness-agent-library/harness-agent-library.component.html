@@ -12,17 +12,23 @@
       <a [class]="theme.button + ' ' + theme.link" routerLink="/studio/team-run" data-testid="studio-team-run-link">
         {{ 'harness.studio.agentic.title' | translate }}
       </a>
-      <button type="button" [class]="theme.button" data-testid="studio-agent-new" (click)="createNew()">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="studio-agent-new"
+        (clickEvent)="createNew()"
+      >
         {{ 'harness.studio.action.new' | translate }}
-      </button>
+      </ngx-decaf-button>
     </div>
   </header>
 
   @if (error()) {
-    <p [class]="theme.alert" role="alert">{{ error() }}</p>
+    <p [class]="theme.alert" role="alert" aria-live="assertive">{{ error() }}</p>
   }
   @if (message()) {
-    <p [class]="theme.status" role="status" data-testid="studio-agent-status">{{ message() }}</p>
+    <p [class]="theme.status" role="status" aria-live="polite" data-testid="studio-agent-status">{{ message() }}</p>
   }
 
   <div [class]="theme.studio">
@@ -30,32 +36,40 @@
       <div [class]="theme.listHead">
         <span [class]="theme.listTitle">{{ 'harness.studio.list.label' | translate }}</span>
       </div>
-      <input
-        [class]="theme.search"
+      <ngx-decaf-label
+        [for]="searchId()"
+        [label]="'harness.studio.list.filter'"
+        [className]="'sr-only'"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
         type="search"
+        [for]="searchId()"
+        [name]="'studio-agent-search'"
+        [className]="theme.search"
         data-testid="studio-agent-search"
-        [attr.placeholder]="'harness.studio.list.filter' | translate"
-        [attr.aria-label]="'harness.studio.list.filter' | translate"
+        data-slot="search"
+        [placeholder]="'harness.studio.list.filter' | translate"
         [value]="search()"
-        (input)="onSearch($event)"
-      />
+        (inputEvent)="onSearch($event)"
+      ></ngx-decaf-input>
       <div [class]="theme.group">{{ 'harness.studio.list.agents' | translate }} · {{ filteredAgents().length }}</div>
       @if (!filteredAgents().length) {
-        <p [class]="theme.empty" role="status">{{ 'harness.studio.list.empty' | translate }}</p>
+        <p [class]="theme.empty" role="status" aria-live="polite">{{ 'harness.studio.list.empty' | translate }}</p>
       }
       <ul role="list" class="m-0 flex list-none flex-col gap-1 p-0">
         @for (agent of filteredAgents(); track agent.id) {
           <li data-testid="studio-agent-row">
-            <button
+            <ngx-decaf-button
               type="button"
-              [class]="agent.id === selected()?.id ? theme.cardActive : theme.card"
+              [unstyled]="true"
+              [className]="agent.id === selected()?.id ? theme.cardActive : theme.card"
               [attr.data-testid]="'studio-agent-' + agent.id"
-              [attr.aria-pressed]="agent.id === selected()?.id"
-              (click)="select(agent)"
+              [ariaPressed]="agent.id === selected()?.id"
+              (clickEvent)="select(agent)"
             >
-              <span [class]="theme.avatar" aria-hidden="true">{{ initials(agent.name) }}</span>
+              <span [class]="theme.avatar" data-slot="avatar" aria-hidden="true">{{ initials(agent.name) }}</span>
               <span [class]="theme.cardBody">
-                <span [class]="theme.cardName">{{ agent.name }}</span>
+                <span [class]="theme.cardName" data-slot="card-name">{{ agent.name }}</span>
                 @if (agent.description) {
                   <span [class]="theme.cardRole">{{ agent.description }}</span>
                 }
@@ -65,6 +79,7 @@
               </span>
               <span
                 [class]="!agent.publishedRevision ? theme.cardPublishDraft : theme.cardPublish"
+                [attr.data-state]="agent.publishedRevision ? 'published' : 'draft'"
                 [attr.data-testid]="'studio-agent-publish-state-' + agent.id"
               >
                 @if (agent.publishedRevision) {
@@ -73,7 +88,7 @@
                   {{ 'harness.studio.editor.draft' | translate }}
                 }
               </span>
-            </button>
+            </ngx-decaf-button>
           </li>
         }
       </ul>
@@ -98,7 +113,7 @@
       }
     </div>
 
-    <aside [class]="theme.bench">
+    <aside [class]="theme.bench" data-slot="bench">
       <ngx-decaf-harness-agent-test-bench [agent]="selected()" />
     </aside>
   </div>

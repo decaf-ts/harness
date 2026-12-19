@@ -88,48 +88,48 @@ export interface IHarnessAgentEditorTheme {
 
 /** @description Tailwind classes consumed by the agent editor template. @const harnessAgentEditorTheme @type {IHarnessAgentEditorTheme} */
 export const harnessAgentEditorTheme = {
-  root: 'dcf-harness-agent-editor flex flex-col gap-3',
-  header: 'dcf-harness-agent-editor__header flex flex-wrap items-center gap-2.5',
+  root: "dcf-harness-agent-editor flex flex-col gap-3",
+  header: "flex flex-wrap items-center gap-2.5",
   avatar:
-    'dcf-harness-agent-editor__avatar grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] bg-primary-600 text-[0.85rem] font-bold text-white dark:bg-primary-500',
-  heading: 'dcf-harness-agent-editor__heading flex min-w-0 flex-col gap-px',
-  title: 'dcf-harness-agent-editor__title m-0 text-base font-bold text-gray-900 dark:text-white',
-  revision: 'dcf-harness-agent-editor__revision text-[0.72rem] text-gray-500 dark:text-gray-400',
-  spacer: 'dcf-harness-agent-editor__spacer flex-1',
-  pill: 'dcf-harness-agent-editor__pill inline-flex h-5 items-center rounded-full bg-gray-100 px-2 text-[0.65rem] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    "grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] bg-primary-600 text-[0.85rem] font-bold text-white dark:bg-primary-500",
+  heading: "flex min-w-0 flex-col gap-px",
+  title: "m-0 text-base font-bold text-gray-900 dark:text-white",
+  revision: "text-[0.72rem] text-gray-500 dark:text-gray-400",
+  spacer: "flex-1",
+  pill: "inline-flex h-5 items-center rounded-full bg-gray-100 px-2 text-[0.65rem] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-400",
   pillSuccess:
-    'dcf-harness-agent-editor__pill dcf-harness-agent-editor__pill--success inline-flex h-5 items-center rounded-full bg-success-50 px-2 text-[0.65rem] font-semibold text-success-700 dark:bg-success-500/10 dark:text-success-400',
-  grid: 'dcf-harness-agent-editor__grid grid grid-cols-1 gap-2.5 sm:grid-cols-2',
+    "inline-flex h-5 items-center rounded-full bg-success-50 px-2 text-[0.65rem] font-semibold text-success-700 dark:bg-success-500/10 dark:text-success-400",
+  grid: "grid grid-cols-1 gap-2.5 sm:grid-cols-2",
   panel:
-    'dcf-harness-agent-editor__panel flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  panelSpan: 'dcf-harness-agent-editor__panel-span sm:col-span-2',
+    "flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-3 dark:border-gray-700 dark:bg-white/[0.03]",
+  panelSpan: "sm:col-span-2",
   plabel:
-    'dcf-harness-agent-editor__plabel text-[0.625rem] font-bold tracking-[0.07em] text-gray-500 uppercase dark:text-gray-400',
-  row: 'dcf-harness-agent-editor__row grid grid-cols-1 gap-2 sm:grid-cols-2',
-  field: 'dcf-harness-agent-editor__field flex flex-col gap-1 text-[0.8125rem] text-gray-700 dark:text-gray-300',
+    "text-[0.625rem] font-bold tracking-[0.07em] text-gray-500 uppercase dark:text-gray-400",
+  row: "grid grid-cols-1 gap-2 sm:grid-cols-2",
+  field:
+    "flex flex-col gap-1 text-[0.8125rem] text-gray-700 dark:text-gray-300",
   input:
-    'dcf-harness-agent-editor__input min-h-8 rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20',
-  vars: 'dcf-harness-agent-editor__vars mt-1.5 flex flex-wrap gap-1',
-  var: 'dcf-harness-agent-editor__var rounded-[5px] border border-gray-300 px-1.5 py-px font-mono text-[0.62rem] text-gray-500 dark:border-gray-600 dark:text-gray-400',
-  kv: 'dcf-harness-agent-editor__kv flex items-center justify-between gap-2 py-[3px] text-xs text-gray-500 dark:text-gray-400',
-  kvValue: 'dcf-harness-agent-editor__kv-value font-semibold text-gray-900 dark:text-white',
-  mono: 'dcf-harness-agent-editor__mono font-mono',
-  toolList: 'dcf-harness-agent-editor__tool-list m-0 flex list-none flex-col gap-0.5 p-0',
-  toolRow:
-    'dcf-harness-agent-editor__tool-row flex items-center gap-2 py-1 text-xs text-gray-900 dark:text-white',
+    "min-h-8 rounded-lg border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20",
+  vars: "mt-1.5 flex flex-wrap gap-1",
+  var: "rounded-[5px] border border-gray-300 px-1.5 py-px font-mono text-[0.62rem] text-gray-500 dark:border-gray-600 dark:text-gray-400",
+  kv: "flex items-center justify-between gap-2 py-[3px] text-xs text-gray-500 dark:text-gray-400",
+  kvValue: "font-semibold text-gray-900 dark:text-white",
+  mono: "font-mono",
+  toolList: "m-0 flex list-none flex-col gap-0.5 p-0",
+  toolRow: "flex items-center gap-2 py-1 text-xs text-gray-900 dark:text-white",
   toolDot:
-    'dcf-harness-agent-editor__tool-dot grid h-4 w-4 place-items-center rounded-full bg-success-50 text-[0.55rem] text-success-700 dark:bg-success-500/10 dark:text-success-400',
+    "grid h-4 w-4 place-items-center rounded-full bg-success-50 text-[0.55rem] text-success-700 dark:bg-success-500/10 dark:text-success-400",
   toggle:
-    "dcf-harness-agent-editor__toggle relative h-[15px] w-[26px] flex-none rounded-full bg-primary-500 after:absolute after:top-0.5 after:right-0.5 after:h-[11px] after:w-[11px] after:rounded-full after:bg-white after:content-[''] dark:bg-primary-400",
-  muted: 'dcf-harness-agent-editor__muted m-0 text-xs text-gray-500 dark:text-gray-400',
-  scope: 'dcf-harness-agent-editor__scope flex rounded-lg bg-gray-100 p-0.5 dark:bg-white/10',
+    "relative h-[15px] w-[26px] flex-none rounded-full bg-primary-500 after:absolute after:top-0.5 after:right-0.5 after:h-[11px] after:w-[11px] after:rounded-full after:bg-white after:content-[''] dark:bg-primary-400",
+  muted: "m-0 text-xs text-gray-500 dark:text-gray-400",
+  scope: "flex rounded-lg bg-gray-100 p-0.5 dark:bg-white/10",
   scopeItem:
-    'dcf-harness-agent-editor__scope-item flex-1 rounded-md px-[3px] py-1 text-center text-[0.65rem] text-gray-500 dark:text-gray-400',
+    "flex-1 rounded-md px-[3px] py-1 text-center text-[0.65rem] text-gray-500 dark:text-gray-400",
   scopeItemActive:
-    'dcf-harness-agent-editor__scope-item dcf-harness-agent-editor__scope-item--active flex-1 rounded-md bg-white px-[3px] py-1 text-center text-[0.65rem] font-semibold text-gray-900 dark:bg-white/15 dark:text-white',
-  actions: 'dcf-harness-agent-editor__actions flex gap-2',
+    "flex-1 rounded-md bg-white px-[3px] py-1 text-center text-[0.65rem] font-semibold text-gray-900 dark:bg-white/15 dark:text-white",
+  actions: "flex gap-2",
   button:
-    'dcf-harness-agent-editor__button min-h-6 cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    "min-h-6 cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400",
   buttonPrimary:
-    'dcf-harness-agent-editor__button dcf-harness-agent-editor__button--primary min-h-6 cursor-pointer rounded-lg border border-transparent bg-primary-500 px-3 py-1.5 text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-primary-400 dark:text-gray-900 dark:hover:bg-primary-300 dark:focus-visible:outline-primary-400',
+    "min-h-6 cursor-pointer rounded-lg border border-transparent bg-primary-500 px-3 py-1.5 text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-primary-400 dark:text-gray-900 dark:hover:bg-primary-300 dark:focus-visible:outline-primary-400",
 } as const satisfies IHarnessAgentEditorTheme;

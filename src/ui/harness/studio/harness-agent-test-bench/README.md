@@ -30,6 +30,8 @@ service's dark palette. No outputs.
 | `busy` | `false` | Public signal; true while a call is in flight. |
 | `error` | `undefined` | Public signal; the mapped failure message. |
 | `result` | `undefined` | Public signal; the returned `AgentTestBenchResult`. |
+| `promptId` | Computed | Uid-derived id linking the `sr-only` prompt label to the `ngx-decaf-input`. |
+| `valueOf(value)` | - | Reads the string value from a library field event detail (`{ value }`) or bare value. |
 | `run()` | - | Returns early without an agent, sets `busy` and clears `error`, then calls `testAgent`; the subscription is tied to the component `DestroyRef`. |
 | `uid` | Generated | Unique `IDecafComponent` instance identifier (`dcf-harness-agent-test-bench-*`). |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
@@ -67,20 +69,22 @@ and `pt.json`:
 | `agent-test-result` | Result wrapper (absent before the first successful run). |
 | `agent-test-output` | Agent output bubble. |
 | `agent-test-meta` | Provider/model/cost/token meta line. |
-| `agent-test-input` | Native prompt input. |
-| `agent-test-run` | Native run button. |
-| `agent-test-error` | Error paragraph with `role="alert"`. |
+| `agent-test-input` | Prompt `ngx-decaf-input` host (inner `input`). |
+| `agent-test-run` | Run `ngx-decaf-button` host (inner `button`). |
+| `agent-test-error` | Error paragraph with `role="alert"` and `aria-live="assertive"`. |
 
-The spec and the Error story `play` select these hooks; the theme hook classes
-(`dcf-harness-agent-test-bench__*`) are styling only.
+The spec and the Error story `play` select these hooks; only the root keeps a non-BEM
+`dcf-harness-agent-test-bench` hook, the other theme slots are pure Tailwind utilities.
 
 ## Gotchas
 
 - **The dark palette comes from the media service, not from CSS alone.** Without the
   `IDecafComponent` effect the `dark:` utilities never match; the effect toggles
   `dcf-palette-dark` on the host (asserted by the spec).
-- **Keep the `role="alert"` on the error paragraph and the translated section `aria-label`.**
-  Both are part of the accessibility contract.
+- **Keep the `role="alert"` on the error paragraph, the `sr-only` prompt label and the translated
+  section `aria-label`.** All are part of the accessibility contract.
+- Data-testids sit on the library component hosts; e2e `fill`/click targets must use the inner
+  `input`/`textarea`/`button`.
 - **No off-palette hex.** Colours come from the Tailwind palette utilities in `theme.ts`, each with
   its `dark:` counterpart; the solid primary button keeps its fill in both palettes with white
   text.

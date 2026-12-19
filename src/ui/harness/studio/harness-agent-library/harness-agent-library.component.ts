@@ -14,7 +14,16 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { AngularEngineKeys, DcfTranslatePipe, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { HarnessUiApi } from '../../api/harness-api.service';
 import { harnessErrorMessage } from '../../api/errors';
@@ -41,11 +50,18 @@ import { harnessAgentLibraryTheme } from './theme';
   selector: 'ngx-decaf-harness-agent-library',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DcfTranslatePipe, HarnessAgentEditor, HarnessAgentTestBench],
+  imports: [
+    RouterLink,
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfTranslatePipe,
+    HarnessAgentEditor,
+    HarnessAgentTestBench,
+  ],
   templateUrl: './harness-agent-library.component.html',
   styleUrl: './harness-agent-library.component.scss',
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessAgentLibrary
 export class HarnessAgentLibrary implements IDecafComponent, OnInit {
   /** Theme slots of the library screen. */
   protected readonly theme: IHarnessAgentLibraryTheme = harnessAgentLibraryTheme;
@@ -73,6 +89,9 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
   readonly versions = signal<AgentProfileVersionView[]>([]);
   readonly search = signal('');
 
+  /** Stable id of the agent search input. */
+  readonly searchId = computed(() => `${this.uid()}-search`);
+
   readonly selectedId = computed(() => this.selected()?.id);
 
   readonly filteredAgents = computed(() => {
@@ -97,8 +116,26 @@ export class HarnessAgentLibrary implements IDecafComponent, OnInit {
     });
   }
 
-  onSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
+  /**
+   * @description Update the agent filter from the library search field.
+   * @param {unknown} value - the library input event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onSearch(value: unknown): void {
+    this.search.set(this.valueOf(value));
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
   }
 
   initials(label: string): string {

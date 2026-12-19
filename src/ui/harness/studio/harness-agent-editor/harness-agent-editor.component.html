@@ -27,44 +27,56 @@
     <section [class]="theme.panel + ' ' + theme.panelSpan">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.identity' | translate }}</div>
       <div [class]="theme.row">
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.name' | translate }}</span>
-          <input
-            [class]="theme.input"
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('name')"
+            [label]="'harness.studio.field.name'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="name()"
-            (ngModelChange)="name.set($event)"
-            name="name"
+            [for]="fieldId('name')"
+            [name]="'name'"
+            [className]="theme.input"
             data-testid="agent-name-input"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.description' | translate }}</span>
-          <input
-            [class]="theme.input"
+            [value]="name()"
+            (inputEvent)="name.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('description')"
+            [label]="'harness.studio.field.description'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="description()"
-            (ngModelChange)="description.set($event)"
-            name="description"
+            [for]="fieldId('description')"
+            [name]="'description'"
+            [className]="theme.input"
             data-testid="agent-description-input"
-          />
-        </label>
+            [value]="description()"
+            (inputEvent)="description.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
       </div>
     </section>
 
     <section [class]="theme.panel">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.persona' | translate }}</div>
-      <label [class]="theme.field">
-        <span>{{ 'harness.studio.field.persona' | translate }}</span>
-        <textarea
-          [class]="theme.input"
-          rows="4"
-          [ngModel]="persona()"
-          (ngModelChange)="persona.set($event)"
-          name="persona"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('persona')"
+          [label]="'harness.studio.field.persona'"
+        ></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="4"
+          [for]="fieldId('persona')"
+          [name]="'persona'"
+          [className]="theme.input"
           data-testid="agent-persona-input"
-        ></textarea>
-      </label>
+          [value]="persona()"
+          (inputEvent)="persona.set(valueOf($event))"
+        ></ngx-decaf-text-area>
+      </div>
       <div [class]="theme.vars">
         <span [class]="theme.var">{{ '{{project}}' }}</span>
         <span [class]="theme.var">{{ '{{workspace}}' }}</span>
@@ -75,52 +87,68 @@
     <section [class]="theme.panel">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.model' | translate }}</div>
       <div [class]="theme.row">
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.provider' | translate }}</span>
-          <input
-            [class]="theme.input"
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('provider')"
+            [label]="'harness.studio.field.provider'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="provider()"
-            (ngModelChange)="provider.set($event)"
-            name="provider"
+            [for]="fieldId('provider')"
+            [name]="'provider'"
+            [className]="theme.input"
             data-testid="agent-provider-input"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.model' | translate }}</span>
-          <input
-            [class]="theme.input"
+            [value]="provider()"
+            (inputEvent)="provider.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('model')"
+            [label]="'harness.studio.field.model'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="model()"
-            (ngModelChange)="model.set($event)"
-            name="model"
+            [for]="fieldId('model')"
+            [name]="'model'"
+            [className]="theme.input"
             data-testid="agent-model-input"
-          />
-        </label>
+            [value]="model()"
+            (inputEvent)="model.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
       </div>
       <div [class]="theme.row">
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.cheapModel' | translate }}</span>
-          <input
-            [class]="theme.input"
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('cheapModel')"
+            [label]="'harness.studio.field.cheapModel'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="cheapModel()"
-            (ngModelChange)="cheapModel.set($event)"
-            name="cheapModel"
+            [for]="fieldId('cheapModel')"
+            [name]="'cheapModel'"
+            [className]="theme.input"
             data-testid="agent-cheap-model-input"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span>{{ 'harness.studio.field.fallbackModel' | translate }}</span>
-          <input
-            [class]="theme.input"
+            [value]="cheapModel()"
+            (inputEvent)="cheapModel.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('fallbackModel')"
+            [label]="'harness.studio.field.fallbackModel'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
-            [ngModel]="fallbackModel()"
-            (ngModelChange)="fallbackModel.set($event)"
-            name="fallbackModel"
+            [for]="fieldId('fallbackModel')"
+            [name]="'fallbackModel'"
+            [className]="theme.input"
             data-testid="agent-fallback-model-input"
-          />
-        </label>
+            [value]="fallbackModel()"
+            (inputEvent)="fallbackModel.set(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
       </div>
       <div [class]="theme.kv">
         <span>{{ 'harness.studio.field.temperature' | translate }}</span>
@@ -138,17 +166,21 @@
 
     <section [class]="theme.panel">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.tools' | translate }}</div>
-      <label [class]="theme.field">
-        <span>{{ 'harness.studio.field.tools' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('tools')"
+          [label]="'harness.studio.field.tools'"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
-          [ngModel]="tools()"
-          (ngModelChange)="tools.set($event)"
-          name="tools"
+          [for]="fieldId('tools')"
+          [name]="'tools'"
+          [className]="theme.input"
           data-testid="agent-tools-input"
-        />
-      </label>
+          [value]="tools()"
+          (inputEvent)="tools.set(valueOf($event))"
+        ></ngx-decaf-input>
+      </div>
       <ul [class]="theme.toolList" role="list">
         @for (tool of toolList(); track tool) {
           <li [class]="theme.toolRow">
@@ -165,17 +197,21 @@
 
     <section [class]="theme.panel">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.memory' | translate }}</div>
-      <label [class]="theme.field">
-        <span>{{ 'harness.studio.field.memory' | translate }}</span>
-        <textarea
-          [class]="theme.input"
-          rows="2"
-          [ngModel]="memory()"
-          (ngModelChange)="memory.set($event)"
-          name="memory"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('memory')"
+          [label]="'harness.studio.field.memory'"
+        ></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="2"
+          [for]="fieldId('memory')"
+          [name]="'memory'"
+          [className]="theme.input"
           data-testid="agent-memory-input"
-        ></textarea>
-      </label>
+          [value]="memory()"
+          (inputEvent)="memory.set(valueOf($event))"
+        ></ngx-decaf-text-area>
+      </div>
       <div [class]="theme.scope" role="group" [attr.aria-label]="'harness.studio.panel.memory' | translate">
         <span [class]="theme.scopeItem">{{ 'harness.studio.memory.none' | translate }}</span>
         <span [class]="theme.scopeItemActive">{{ 'harness.studio.memory.session' | translate }}</span>
@@ -186,17 +222,21 @@
 
     <section [class]="theme.panel">
       <div [class]="theme.plabel">{{ 'harness.studio.panel.handoff' | translate }}</div>
-      <label [class]="theme.field">
-        <span>{{ 'harness.studio.field.handoff' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('handoff')"
+          [label]="'harness.studio.field.handoff'"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
-          [ngModel]="handoff()"
-          (ngModelChange)="handoff.set($event)"
-          name="handoff"
+          [for]="fieldId('handoff')"
+          [name]="'handoff'"
+          [className]="theme.input"
           data-testid="agent-handoff-input"
-        />
-      </label>
+          [value]="handoff()"
+          (inputEvent)="handoff.set(valueOf($event))"
+        ></ngx-decaf-input>
+      </div>
       <div [class]="theme.kv">
         <span>{{ 'harness.studio.handoff.reviews' | translate }}</span>
         <b [class]="theme.kvValue">{{ handoff() || '—' }}</b>
@@ -205,17 +245,23 @@
   </div>
 
   <div [class]="theme.actions">
-    <button type="submit" [class]="theme.buttonPrimary" data-testid="agent-save">
+    <ngx-decaf-button
+      type="submit"
+      [unstyled]="true"
+      [className]="theme.buttonPrimary"
+      data-testid="agent-save"
+    >
       {{ 'harness.studio.action.save' | translate }}
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
-      [class]="theme.button"
+      [unstyled]="true"
+      [className]="theme.button"
       data-testid="agent-publish"
       [disabled]="!agent()"
-      (click)="publish.emit()"
+      (clickEvent)="publish.emit()"
     >
       {{ 'harness.studio.action.publish' | translate }}
-    </button>
+    </ngx-decaf-button>
   </div>
 </form>

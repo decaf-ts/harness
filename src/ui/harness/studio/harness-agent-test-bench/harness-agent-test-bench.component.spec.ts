@@ -73,7 +73,7 @@ describe('HarnessAgentTestBench', () => {
 
     expect(run.disabled).toBe(true);
     expect(harnessRoot(fixture).querySelector('[data-testid="agent-test-result"]')).toBeNull();
-    expect(harnessRoot(fixture).querySelector('[data-testid="agent-test-run"]')).toBe(run);
+    expect(harnessRoot(fixture).querySelector('[data-testid="agent-test-run"] button')).toBe(run);
 
     await expectNoAxeViolations(harnessRoot(fixture));
   });

@@ -501,9 +501,9 @@ test.describe("Phase-2 residual controls R1–R3", () => {
 
     await expect(page.locator('[data-testid="studio-agents-page"]')).toBeVisible();
 
-    await page.fill('[data-testid="agent-name-input"]', "Reviewer");
-    await page.fill('[data-testid="agent-persona-input"]', "Be careful and precise.");
-    await page.fill('[data-testid="agent-model-input"]', "deepseek-chat");
+    await page.fill('[data-testid="agent-name-input"] input', "Reviewer");
+    await page.fill('[data-testid="agent-persona-input"] textarea', "Be careful and precise.");
+    await page.fill('[data-testid="agent-model-input"] input', "deepseek-chat");
     await page.locator('[data-testid="agent-save"]').click();
 
     const card = page.locator('[data-testid="studio-agent-agent-1"]');
@@ -512,7 +512,7 @@ test.describe("Phase-2 residual controls R1–R3", () => {
       page.locator('[data-testid="studio-agent-publish-state-agent-1"]'),
     ).toContainText(/draft/i);
 
-    await page.fill('[data-testid="agent-test-input"]', "say hello");
+    await page.fill('[data-testid="agent-test-input"] input', "say hello");
     await page.locator('[data-testid="agent-test-run"]').click();
     await expect(page.locator('[data-testid="agent-test-result"]')).toBeVisible();
     await expect(page.locator('[data-testid="agent-test-meta"]')).toContainText(

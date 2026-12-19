@@ -96,13 +96,13 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     await openApp(page, "/studio/agents");
     await page.locator(`[data-testid="studio-agent-${agentId}"]`).click();
 
-    await expect(page.locator('[data-testid="agent-name-input"]')).toHaveValue(
+    await expect(page.locator('[data-testid="agent-name-input"] input')).toHaveValue(
       "SAA-3803 root agent",
     );
-    await page.locator('[data-testid="agent-persona-input"]').fill("methodical tester");
-    await page.locator('[data-testid="agent-tools-input"]').fill("shell, read");
-    await page.locator('[data-testid="agent-memory-input"]').fill("project");
-    await page.locator('[data-testid="agent-handoff-input"]').fill("child agent");
+    await page.locator('[data-testid="agent-persona-input"] textarea').fill("methodical tester");
+    await page.locator('[data-testid="agent-tools-input"] input').fill("shell, read");
+    await page.locator('[data-testid="agent-memory-input"] textarea').fill("project");
+    await page.locator('[data-testid="agent-handoff-input"] input').fill("child agent");
     await capture(
       page,
       {
@@ -121,9 +121,9 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     await pointClientAtApi(page);
     await openApp(page, "/studio/agents");
     await page.locator(`[data-testid="studio-agent-${agentId}"]`).click();
-    await page.locator('[data-testid="agent-persona-input"]').fill("concise");
+    await page.locator('[data-testid="agent-persona-input"] textarea').fill("concise");
 
-    await page.locator('[data-testid="agent-test-input"]').fill("Reply with the single word OK.");
+    await page.locator('[data-testid="agent-test-input"] input').fill("Reply with the single word OK.");
     await page.locator('[data-testid="agent-test-run"]').click();
     await expect(page.locator('[data-testid="agent-test-result"]')).toBeVisible({
       timeout: 180_000,
@@ -134,9 +134,7 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
       `[data-testid="studio-agent-publish-state-${agentId}"]`,
     );
     await expect(publishState).toHaveText(/^\s*v\d+\s*$/, { timeout: 30_000 });
-    await expect(publishState).not.toHaveClass(
-      /harness-studio-agents__card-publish--draft/,
-    );
+    await expect(publishState).toHaveAttribute("data-state", "published");
     await expect(
       page.locator(`[data-testid="studio-agent-version-1"]`),
     ).toBeVisible();
@@ -597,10 +595,12 @@ test.describe("SAA-3803 studio/provider surfaces live", () => {
     await expect(
       page.locator('[data-testid="hierarchy-create-panel"]'),
     ).toBeVisible();
-    await page.locator('[data-testid="hierarchy-name"]').fill("SAA-3803 hierarchy");
+    await page.locator('[data-testid="hierarchy-name"] input').fill("SAA-3803 hierarchy");
     const root = page.locator('[data-testid="hierarchy-root"]');
-    const options = await root.locator("option").all();
-    if (options.length > 1) await root.selectOption({ index: 1 });
+    await root.locator('[role="combobox"]').click();
+    const options = root.locator('[role="option"]');
+    if ((await options.count()) > 1) await options.nth(1).click();
+    else await page.keyboard.press("Escape");
     await page.locator('[data-testid="hierarchy-create"]').click();
     await expect(page.locator('[data-testid="hierarchy-metadata"]')).toBeVisible({
       timeout: 30_000,

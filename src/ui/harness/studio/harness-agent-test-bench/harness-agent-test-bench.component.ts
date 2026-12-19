@@ -21,9 +21,11 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -51,11 +53,10 @@ import { harnessAgentTestBenchTheme } from './theme';
   selector: 'ngx-decaf-harness-agent-test-bench',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfInputFieldComponent, DcfLabelComponent, DcfTranslatePipe],
   templateUrl: './harness-agent-test-bench.component.html',
   styleUrl: './harness-agent-test-bench.component.scss',
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessAgentTestBench
 export class HarnessAgentTestBench implements IDecafComponent {
   /** Theme slots of the dry-run panel. */
   protected readonly theme: IHarnessAgentTestBenchTheme = harnessAgentTestBenchTheme;
@@ -81,6 +82,9 @@ export class HarnessAgentTestBench implements IDecafComponent {
   readonly error = signal<string | undefined>(undefined);
   readonly result = signal<AgentTestBenchResult | undefined>(undefined);
 
+  /** Stable id of the prompt input. */
+  readonly promptId = computed(() => `${this.uid()}-prompt`);
+
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
@@ -90,6 +94,19 @@ export class HarnessAgentTestBench implements IDecafComponent {
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
   }
 
   run(): void {

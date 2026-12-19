@@ -11,8 +11,17 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { AngularEngineKeys, DcfTranslatePipe, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfTextAreaComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentProfileRequest, AgentProfileView } from '../../api/types';
 import type { IHarnessAgentEditorTheme } from './theme';
@@ -33,11 +42,16 @@ import { harnessAgentEditorTheme } from './theme';
   selector: 'ngx-decaf-harness-agent-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+  ],
   templateUrl: './harness-agent-editor.component.html',
   styleUrl: './harness-agent-editor.component.scss',
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessAgentEditor
 export class HarnessAgentEditor implements IDecafComponent {
   /** Theme slots of the editor. */
   protected readonly theme: IHarnessAgentEditorTheme = harnessAgentEditorTheme;
@@ -89,6 +103,28 @@ export class HarnessAgentEditor implements IDecafComponent {
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /**
+   * @description Build a uid-derived control id.
+   * @param {string} key - stable suffix naming the control.
+   * @return {string} the unique control id.
+   */
+  fieldId(key: string): string {
+    return `${this.uid()}-${key}`;
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
+  }
 
   setting(key: string): string {
     const settings = this.agent()?.settings;

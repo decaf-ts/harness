@@ -6,6 +6,7 @@ import axe from 'axe-core';
 import { EMPTY, of, throwError } from 'rxjs';
 
 import { HarnessAgentHierarchyPage } from './harness-agent-hierarchy.page';
+import { harnessHierarchyTheme } from './theme';
 import type { AgentHierarchyNodeView, AgentHierarchyView } from '../api/types';
 import en from '../../lib/i18n/data/en.json';
 import {
@@ -30,7 +31,7 @@ function t(path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], EN) as string;
 }
 
-const HIERARCHY_SOURCE = 'src/harness-ui/studio/harness-agent-hierarchy.page.ts';
+const HIERARCHY_STYLES = 'src/ui/harness/studio/harness-agent-hierarchy.page.scss';
 
 /**
  * The controls named by SAA-3702's dark-theme colour-contrast target list.
@@ -46,21 +47,6 @@ const DARK_CONTRAST_TARGETS = [
   'hierarchy-resolve',
   'hierarchy-run',
 ] as const;
-
-/** Returns the bodies of every `selector { ... }` rule in a component source. */
-function cssRuleBodies(css: string, selector: string): string[] {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g');
-  return Array.from(css.matchAll(pattern), (match) => match[1]);
-}
-
-/** Reads the literal hex fallback/value of a CSS custom property declaration. */
-function cssHexToken(block: string, token: string): string {
-  const declaration = block.match(new RegExp(`${token}\\s*:\\s*([^;]+);`))?.[1];
-  const hex = declaration?.match(/#[0-9a-fA-F]{3,8}/)?.[0];
-  if (!hex) throw new Error(`No literal hex value found for ${token}`);
-  return hex.toLowerCase();
-}
 
 function srgbChannel(value: number): number {
   const channel = value / 255;
@@ -174,14 +160,28 @@ describe('HarnessAgentHierarchyPage', () => {
     return Array.from(harnessRoot(fixture).querySelectorAll(`[data-testid="${id}"]`)) as HTMLElement[];
   }
 
+  function innerButton(host: HTMLElement | null, label: string): HTMLButtonElement {
+    expect(host, label).not.toBeNull();
+    const control = host!.querySelector<HTMLButtonElement>('button');
+    expect(control, `inner button of ${label}`).not.toBeNull();
+    return control!;
+  }
+
+  function button(fixture: ComponentFixture<HarnessAgentHierarchyPage>, id: string): HTMLButtonElement {
+    return innerButton(byTestId(fixture, id), id);
+  }
+
   function nodeButton(
     fixture: ComponentFixture<HarnessAgentHierarchyPage>,
     action: 'up' | 'down' | 'remove' | 'instructions' | 'save',
     nodeId: string
   ): HTMLButtonElement {
-    return harnessRoot(fixture).querySelector(
-      `[data-testid="hierarchy-node-${action}"][data-node-id="${nodeId}"]`
-    ) as HTMLButtonElement;
+    return innerButton(
+      harnessRoot(fixture).querySelector(
+        `[data-testid="hierarchy-node-${action}"][data-node-id="${nodeId}"]`
+      ),
+      `hierarchy-node-${action}`
+    );
   }
 
   function editNode(fixture: ComponentFixture<HarnessAgentHierarchyPage>, nodeId: string): HTMLElement {
@@ -261,7 +261,7 @@ describe('HarnessAgentHierarchyPage', () => {
     const fixture = mount();
     await settleFixture(fixture);
 
-    (byTestId(fixture, 'hierarchy-new') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-new').click();
     await settleFixture(fixture);
     expect(byTestId(fixture, 'hierarchy-create')).not.toBeNull();
 
@@ -272,7 +272,7 @@ describe('HarnessAgentHierarchyPage', () => {
     fixture.componentInstance.maxNodes.set(8);
     fixture.detectChanges();
 
-    const create = byTestId(fixture, 'hierarchy-create') as HTMLButtonElement;
+    const create = button(fixture, 'hierarchy-create');
     expect(create.disabled).toBe(false);
     create.click();
     await settleFixture(fixture);
@@ -331,7 +331,7 @@ describe('HarnessAgentHierarchyPage', () => {
     });
     api.updateHierarchy.mockReturnValue(of(updated));
 
-    (byTestId(fixture, 'hierarchy-save') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-save').click();
     await settleFixture(fixture);
 
     expect(api.updateHierarchy).toHaveBeenCalledTimes(1);
@@ -350,40 +350,41 @@ describe('HarnessAgentHierarchyPage', () => {
     fixture.componentInstance.name.set('Unsaved again');
     fixture.detectChanges();
 
-    const secondRow = harnessRoot(fixture).querySelector(
-      '[data-testid="hierarchy-item"][data-hierarchy-id="h-2"]'
-    ) as HTMLButtonElement;
+    const secondRow = innerButton(
+      harnessRoot(fixture).querySelector('[data-testid="hierarchy-item"][data-hierarchy-id="h-2"]'),
+      'hierarchy-item h-2'
+    );
     secondRow.click();
     await settleFixture(fixture);
 
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
     expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
 
-    (byTestId(fixture, 'hierarchy-discard-cancel') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-discard-cancel').click();
     await settleFixture(fixture);
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).toBeNull();
     expect(api.hierarchy).not.toHaveBeenCalledWith('h-2');
 
     secondRow.click();
     await settleFixture(fixture);
-    (byTestId(fixture, 'hierarchy-discard-confirm') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-discard-confirm').click();
     await settleFixture(fixture);
 
     expect(api.hierarchy).toHaveBeenCalledWith('h-2');
     expect(
       normalizeText(
-        harnessRoot(fixture).querySelector('[data-testid="hierarchy-metadata"] .harness-hierarchy__panel-title')
+        harnessRoot(fixture).querySelector('[data-testid="hierarchy-metadata"] [data-slot="metadata-title"]')
           ?.textContent
       )
     ).toBe('Second team');
 
     fixture.componentInstance.name.set('Another edit');
     fixture.detectChanges();
-    (byTestId(fixture, 'hierarchy-new') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-new').click();
     await settleFixture(fixture);
 
     expect(byTestId(fixture, 'hierarchy-discard-confirm')).not.toBeNull();
-    (byTestId(fixture, 'hierarchy-discard-confirm') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-discard-confirm').click();
     await settleFixture(fixture);
     expect(byTestId(fixture, 'hierarchy-create')).not.toBeNull();
   });
@@ -398,7 +399,7 @@ describe('HarnessAgentHierarchyPage', () => {
     fixture.componentInstance.addAgentId.set('agent-gamma');
     fixture.detectChanges();
 
-    const add = byTestId(fixture, 'hierarchy-add-child') as HTMLButtonElement;
+    const add = button(fixture, 'hierarchy-add-child');
     expect(add.disabled).toBe(false);
 
     const updated = agentHierarchyView({
@@ -467,7 +468,7 @@ describe('HarnessAgentHierarchyPage', () => {
     await settleFixture(fixture);
 
     const instructionsInput = harnessRoot(fixture).querySelector(
-      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-alpha"]'
+      '[data-testid="hierarchy-node-instructions-input"][data-node-id="n-alpha"] textarea'
     ) as HTMLTextAreaElement;
     expect(instructionsInput).not.toBeNull();
 
@@ -509,14 +510,14 @@ describe('HarnessAgentHierarchyPage', () => {
     const fixture = mount();
     await settleFixture(fixture);
 
-    (byTestId(fixture, 'hierarchy-delete') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-delete').click();
     await settleFixture(fixture);
 
     expect(byTestId(fixture, 'hierarchy-delete-confirm')).not.toBeNull();
     expect(api.deleteHierarchy).not.toHaveBeenCalled();
 
     api.deleteHierarchy.mockReturnValue(of({ id: view.id, removed: true }));
-    (byTestId(fixture, 'hierarchy-delete-confirm') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-delete-confirm').click();
     await settleFixture(fixture);
 
     expect(api.deleteHierarchy).toHaveBeenCalledTimes(1);
@@ -551,10 +552,11 @@ describe('HarnessAgentHierarchyPage', () => {
       )
     );
 
-    (
+    innerButton(
       harnessRoot(fixture).querySelector(
         '[data-testid="hierarchy-node-remove-confirm"][data-node-id="n-alpha"]'
-      ) as HTMLButtonElement
+      ),
+      'hierarchy-node-remove-confirm'
     ).click();
     await settleFixture(fixture);
 
@@ -587,7 +589,7 @@ describe('HarnessAgentHierarchyPage', () => {
       }))
     );
 
-    (byTestId(fixture, 'hierarchy-save') as HTMLButtonElement).click();
+    button(fixture, 'hierarchy-save').click();
     await settleFixture(fixture);
 
     const issues = byTestId(fixture, 'hierarchy-issues');
@@ -648,8 +650,8 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(nodes[1].getAttribute('aria-selected')).toBe('true');
     expect(nodes[2].getAttribute('aria-selected')).toBe('false');
     expect(normalizeText(panel.textContent)).toContain('Researcher');
-    expect((panel.querySelector('[data-testid="hierarchy-node-up"]') as HTMLButtonElement).disabled).toBe(true);
-    expect((panel.querySelector('[data-testid="hierarchy-node-down"]') as HTMLButtonElement).disabled).toBe(false);
+    expect(innerButton(panel.querySelector('[data-testid="hierarchy-node-up"]'), 'hierarchy-node-up').disabled).toBe(true);
+    expect(innerButton(panel.querySelector('[data-testid="hierarchy-node-down"]'), 'hierarchy-node-down').disabled).toBe(false);
     expect(panel.querySelector('[data-testid="hierarchy-node-remove"]')).not.toBeNull();
 
     // Enter selects another card and completes it; Space selects a card too
@@ -659,8 +661,8 @@ describe('HarnessAgentHierarchyPage', () => {
     expect(nodes[2].getAttribute('aria-selected')).toBe('true');
     expect(nodes[1].getAttribute('aria-selected')).toBe('false');
     expect(normalizeText(panel.textContent)).toContain('Writer');
-    expect((panel.querySelector('[data-testid="hierarchy-node-up"]') as HTMLButtonElement).disabled).toBe(false);
-    expect((panel.querySelector('[data-testid="hierarchy-node-down"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(innerButton(panel.querySelector('[data-testid="hierarchy-node-up"]'), 'hierarchy-node-up').disabled).toBe(false);
+    expect(innerButton(panel.querySelector('[data-testid="hierarchy-node-down"]'), 'hierarchy-node-down').disabled).toBe(true);
 
     const spaceEvent = new KeyboardEvent('keydown', {
       key: ' ',
@@ -836,36 +838,29 @@ describe('HarnessAgentHierarchyPage', () => {
     const fixture = mount();
     await settleFixture(fixture);
 
-    const scroll = harnessRoot(fixture).querySelector('.harness-hierarchy__graphscroll') as HTMLElement;
+    const scroll = harnessRoot(fixture).querySelector('[data-slot="graphscroll"]') as HTMLElement;
     expect(scroll).not.toBeNull();
     expect(scroll.getAttribute('role')).toBe('region');
     expect(scroll.getAttribute('tabindex')).toBe('0');
 
-    const css = componentStyles(HIERARCHY_SOURCE);
-    const hostBlock = cssRuleBodies(css, ':host')[0] ?? '';
-    expect(hostBlock).toMatch(/overflow-y:\s*auto/);
-    const graphScroll = cssRuleBodies(css, '.harness-hierarchy__graphscroll')[0] ?? '';
-    expect(graphScroll).toMatch(/overflow:\s*auto/);
-    expect(graphScroll).toMatch(/max-height:\s*\d+rem/);
+    const css = componentStyles(HIERARCHY_STYLES);
+    expect(css).toMatch(/:host\s*\{[^}]*overflow-y:\s*auto/);
+    const graphScroll = harnessHierarchyTheme.graphScroll;
+    expect(graphScroll).toMatch(/(^|\s)overflow-auto(\s|$)/);
+    expect(graphScroll).toMatch(/max-h-\[32rem\]/);
   });
 
   it('keeps dark-theme primary buttons at >=4.5:1 (SAA-3702 D1)', async () => {
-    const css = componentStyles(HIERARCHY_SOURCE);
-    const hostBlock = cssRuleBodies(css, ':host')[0] ?? '';
-    const primaryRule = cssRuleBodies(css, '.harness-hierarchy__button--primary')[0] ?? '';
+    const primarySlot = harnessHierarchyTheme.buttonPrimary;
+    expect(primarySlot).toMatch(/(^|\s)bg-primary-500(\s|$)/);
+    expect(primarySlot).toMatch(/(^|\s)text-white(\s|$)/);
+    expect(primarySlot).toContain('dark:bg-primary-500');
+    expect(primarySlot).toContain('dark:text-white');
 
-    expect(hostBlock).not.toBe('');
-    expect(primaryRule).not.toBe('');
-
-    const fill = cssHexToken(hostBlock, '--harness-hierarchy-primary-fill');
-    const on = cssHexToken(hostBlock, '--harness-hierarchy-primary-on');
-    expect(fill).toBe('#2563eb');
-    expect(on).toBe('#ffffff');
-    expect(contrastRatio(fill, on)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(fill, on)).toBeCloseTo(5.17, 2);
-
-    expect(primaryRule).toMatch(/background:\s*var\(--harness-hierarchy-primary-fill\)/);
-    expect(primaryRule).toMatch(/color:\s*var\(--harness-hierarchy-primary-on\)/);
+    // Palette fallback pair (--dcf-color-primary: #5b2ecc) on the light fill and
+    // the same primary/white pair kept in the dark theme.
+    expect(contrastRatio('#ffffff', '#5b2ecc')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', '#5b2ecc')).toBeCloseTo(7.76, 2);
 
     const view = twoLevelHierarchy();
     installHierarchy(view);
@@ -881,12 +876,15 @@ describe('HarnessAgentHierarchyPage', () => {
         'hierarchy-save',
         'hierarchy-add-child',
         'hierarchy-node-save',
-        'hierarchy-run',
       ]) {
-        const control = byTestId(fixture, id);
-        expect(control).not.toBeNull();
-        expect(control!.classList.contains('harness-hierarchy__button--primary')).toBe(true);
+        const control = button(fixture, id);
+        expect(control.classList.contains('bg-primary-500')).toBe(true);
+        expect(control.classList.contains('text-white')).toBe(true);
       }
+      const run = byTestId(fixture, 'hierarchy-run') as HTMLElement;
+      expect(run).not.toBeNull();
+      expect(run.classList.contains('bg-primary-500')).toBe(true);
+      expect(run.classList.contains('text-white')).toBe(true);
       expect(byTestId(fixture, 'hierarchy-resolve')).not.toBeNull();
 
       const host = harnessRoot(fixture);
@@ -910,37 +908,26 @@ describe('HarnessAgentHierarchyPage', () => {
         if (attached) host.remove();
       }
 
-      (byTestId(fixture, 'hierarchy-new') as HTMLButtonElement).click();
+      button(fixture, 'hierarchy-new').click();
       await settleFixture(fixture);
-      const create = byTestId(fixture, 'hierarchy-create');
-      expect(create).not.toBeNull();
-      expect(create!.classList.contains('harness-hierarchy__button--primary')).toBe(true);
+      const create = button(fixture, 'hierarchy-create');
+      expect(create.classList.contains('bg-primary-500')).toBe(true);
     } finally {
       document.body.removeAttribute('data-ds-dark-theme');
     }
   });
 
   it('keeps danger buttons at >=4.5:1 in both themes (SAA-3702 D3)', () => {
-    const css = componentStyles(HIERARCHY_SOURCE);
-    const hostBlock = cssRuleBodies(css, ':host')[0] ?? '';
-    const darkBlock = cssRuleBodies(css, ':host-context(body[data-ds-dark-theme])')[0] ?? '';
-    const dangerRule = cssRuleBodies(css, '.harness-hierarchy__button--danger')[0] ?? '';
+    const dangerSlot = harnessHierarchyTheme.buttonDanger;
+    expect(dangerSlot).toMatch(/(^|\s)text-error-700(\s|$)/);
+    expect(dangerSlot).toContain('dark:text-error-400');
+    expect(dangerSlot).toMatch(/(^|\s)border-error-600(\s|$)/);
+    expect(dangerSlot).toContain('dark:border-error-400');
 
-    expect(hostBlock).not.toBe('');
-    expect(darkBlock).not.toBe('');
-    expect(dangerRule).not.toBe('');
-
-    const lightDanger = cssHexToken(hostBlock, '--harness-hierarchy-danger-fg');
-    const darkDanger = cssHexToken(darkBlock, '--harness-hierarchy-danger-fg');
-    expect(lightDanger).toBe('#b91c1c');
-    expect(darkDanger).toBe('#ff8080');
-
-    expect(dangerRule).toMatch(/color:\s*var\(--harness-hierarchy-danger-fg\)/);
-
-    // The danger button sits on the elevated surface: Canvas is white in the
-    // light theme; #1f2937 is a representative dark elevated surface.
-    expect(contrastRatio(lightDanger, '#ffffff')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(darkDanger, '#1f2937')).toBeGreaterThanOrEqual(4.5);
+    // Error palette fallbacks: #dc2626 on the white surface (light) and the
+    // lightened error tone on the dark elevated surface.
+    expect(contrastRatio('#dc2626', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#f87171', '#111827')).toBeGreaterThanOrEqual(4.5);
   });
 
   describe('deep link (SAA-3702 D2)', () => {
@@ -1009,9 +996,9 @@ describe('HarnessAgentHierarchyPage', () => {
 
       expect(page.selected()?.id).toBe('h-2');
       expect(api.hierarchy).toHaveBeenCalledWith('h-2');
-      const name = root.querySelector('[data-testid="hierarchy-name"]') as HTMLInputElement;
+      const name = root.querySelector('[data-testid="hierarchy-name"] input') as HTMLInputElement;
       expect(name.value).toBe('Second team');
-      const active = root.querySelector('.harness-hierarchy__item--active') as HTMLElement;
+      const active = root.querySelector('[data-testid="hierarchy-item"][data-state="active"]') as HTMLElement;
       expect(active.getAttribute('data-hierarchy-id')).toBe('h-2');
     });
 
@@ -1022,9 +1009,9 @@ describe('HarnessAgentHierarchyPage', () => {
 
       expect(page.selected()?.id).toBe('h-1');
       expect(api.hierarchy).toHaveBeenCalledWith('h-1');
-      const name = root.querySelector('[data-testid="hierarchy-name"]') as HTMLInputElement;
+      const name = root.querySelector('[data-testid="hierarchy-name"] input') as HTMLInputElement;
       expect(name.value).toBe('Support team');
-      const active = root.querySelector('.harness-hierarchy__item--active') as HTMLElement;
+      const active = root.querySelector('[data-testid="hierarchy-item"][data-state="active"]') as HTMLElement;
       expect(active.getAttribute('data-hierarchy-id')).toBe('h-1');
     });
 

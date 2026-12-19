@@ -423,15 +423,18 @@ test("builds a hierarchy, runs it with hierarchyId, and disappears when disabled
 
   await page.locator('[data-testid="hierarchy-new"]').click();
   await expect(page.locator('[data-testid="hierarchy-create"]')).toBeVisible();
-  await expect(
-    page.locator('[data-testid="hierarchy-root"] option[value="agent-root"]'),
-  ).toHaveCount(1);
+  const rootSelect = page.locator('[data-testid="hierarchy-root"]');
+  await rootSelect.locator('[role="combobox"]').click();
+  const rootOption = rootSelect
+    .locator('[role="option"]')
+    .filter({ hasText: /^Orchestrator$/ });
+  await expect(rootOption).toHaveCount(1);
 
   await page
-    .locator('[data-testid="hierarchy-name"]')
+    .locator('[data-testid="hierarchy-name"] input')
     .fill("Support team");
-  await page.locator('[data-testid="hierarchy-root"]').selectOption("agent-root");
-  await page.locator('[data-testid="hierarchy-max-depth"]').fill("3");
+  await rootOption.click();
+  await page.locator('[data-testid="hierarchy-max-depth"] input').fill("3");
 
   await page.locator('[data-testid="hierarchy-create"]').click();
 
@@ -443,9 +446,12 @@ test("builds a hierarchy, runs it with hierarchyId, and disappears when disabled
   await expect(page.locator('[data-testid="hierarchy-resolved-node"]')).toHaveCount(1);
   await screenshot(page, "hierarchy-created");
 
-  await page
-    .locator('[data-testid="hierarchy-add-agent"]')
-    .selectOption("agent-alpha");
+  const addAgent = page.locator('[data-testid="hierarchy-add-agent"]');
+  await addAgent.locator('[role="combobox"]').click();
+  await addAgent
+    .locator('[role="option"]')
+    .filter({ hasText: /^Researcher$/ })
+    .click();
   await page.locator('[data-testid="hierarchy-add-child"]').click();
 
   await expect(page.locator('[data-testid="hierarchy-node"]')).toHaveCount(2);
@@ -468,9 +474,9 @@ test("builds a hierarchy, runs it with hierarchyId, and disappears when disabled
     "Support team",
   );
 
-  const requestInput = page.locator('[data-testid="agentic-request"]');
+  const requestInput = page.locator('[data-testid="agentic-request"] textarea');
   await requestInput.fill("Summarise the repository status");
-  const runButton = page.locator('[data-testid="agentic-run"]');
+  const runButton = page.locator('[data-testid="agentic-run"] button');
   await expect(runButton).toBeEnabled();
   await runButton.click();
 

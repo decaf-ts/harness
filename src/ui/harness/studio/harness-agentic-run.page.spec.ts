@@ -83,10 +83,21 @@ describe('HarnessAgenticRunPage', () => {
     return harnessRoot(fixture).querySelector(`[data-testid="${id}"]`);
   }
 
+  function innerButton(host: HTMLElement | null, label: string): HTMLButtonElement {
+    expect(host, label).not.toBeNull();
+    const control = host!.querySelector<HTMLButtonElement>('button');
+    expect(control, `inner button of ${label}`).not.toBeNull();
+    return control!;
+  }
+
+  function button(fixture: ComponentFixture<HarnessAgenticRunPage>, id: string): HTMLButtonElement {
+    return innerButton(byTestId(fixture, id), id);
+  }
+
   function delegationButton(fixture: ComponentFixture<HarnessAgenticRunPage>, sessionId: string): HTMLButtonElement {
     const item = harnessRoot(fixture).querySelector(`[role="treeitem"][data-session-id="${sessionId}"]`) as HTMLElement;
-    const button = item.querySelector('[data-testid="agentic-delegation"]') as HTMLButtonElement;
-    return button;
+    const host = item.querySelector('[data-testid="agentic-delegation"]') as HTMLElement | null;
+    return innerButton(host, 'agentic-delegation');
   }
 
   it('renders the idle team-run surface', async () => {
@@ -108,7 +119,7 @@ describe('HarnessAgenticRunPage', () => {
     fixture.componentInstance.request.set('Summarise the repository');
     fixture.detectChanges();
 
-    const run = byTestId(fixture, 'agentic-run') as HTMLButtonElement;
+    const run = button(fixture, 'agentic-run');
     expect(run.disabled).toBe(false);
     run.click();
     await settleFixture(fixture);
@@ -149,7 +160,7 @@ describe('HarnessAgenticRunPage', () => {
       depth: item.getAttribute('data-depth'),
       agentId: item.getAttribute('data-agent-id'),
       level: item.getAttribute('aria-level'),
-      label: normalizeText(item.querySelector('.harness-agentic__node-label')?.textContent),
+      label: normalizeText(item.querySelector('[data-slot="node-label"]')?.textContent),
     }));
 
     expect(rows[0]).toMatchObject({
@@ -242,10 +253,10 @@ describe('HarnessAgenticRunPage', () => {
     const fixture = mount();
     fixture.componentInstance.request.set('Do the work');
     fixture.detectChanges();
-    (byTestId(fixture, 'agentic-run') as HTMLButtonElement).click();
+    button(fixture, 'agentic-run').click();
     await settleFixture(fixture);
 
-    const stop = byTestId(fixture, 'agentic-stop') as HTMLButtonElement;
+    const stop = button(fixture, 'agentic-stop');
     expect(stop.disabled).toBe(false);
     stop.click();
     await settleFixture(fixture);

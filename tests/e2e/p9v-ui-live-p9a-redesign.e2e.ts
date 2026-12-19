@@ -251,14 +251,14 @@ test.describe("SAA-3980 redesigned Phase-2 surfaces live", () => {
     await expect(page.locator('[data-testid="studio-agents-page"]')).toBeVisible({
       timeout: 60_000,
     });
-    const search = page.locator(".harness-studio-agents__search");
+    const search = page.locator('[data-testid="studio-agent-search"] input');
     await expect(search).toBeVisible();
     await search.fill(suffix);
 
     const card = page.locator(`[data-testid="studio-agent-${agentId}"]`);
     await expect(card).toBeVisible();
-    await expect(card.locator(".harness-studio-agents__avatar")).toBeVisible();
-    await expect(card.locator(".harness-studio-agents__card-name")).toContainText(
+    await expect(card.locator('[data-slot="avatar"]')).toBeVisible();
+    await expect(card.locator('[data-slot="card-name"]')).toContainText(
       `P9-A studio agent ${suffix}`,
     );
     await expect(
@@ -266,10 +266,10 @@ test.describe("SAA-3980 redesigned Phase-2 surfaces live", () => {
     ).toBeVisible();
 
     await card.click();
-    await expect(page.locator('[data-testid="agent-name-input"]')).toHaveValue(
+    await expect(page.locator('[data-testid="agent-name-input"] input')).toHaveValue(
       `P9-A studio agent ${suffix}`,
     );
-    const bench = page.locator(".harness-studio-agents__bench");
+    const bench = page.locator('[data-slot="bench"]');
     await expect(bench).toBeVisible();
     await expect(bench.locator('[data-testid="agent-test-input"]')).toBeVisible();
     await expect(bench.locator('[data-testid="agent-test-run"]')).toBeVisible();

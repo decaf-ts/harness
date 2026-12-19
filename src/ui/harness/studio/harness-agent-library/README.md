@@ -9,9 +9,11 @@ The Agent Studio screen of the harness (`src/harness-ui`, entry `@decaf-ts/for-a
 It loads agent profiles from `HarnessUiApi.agents`, lists them with a case-insensitive search
 filter, and hosts `HarnessAgentEditor` and `HarnessAgentTestBench` for the selected profile. The
 editor's save/publish requests are forwarded to the API; both leave the screen in a reloaded state.
-It renders through `harness-agent-library.component.html` and the `harnessAgentLibraryTheme` slots
-(`theme.ts`); it implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media
-service's dark palette.
+Controls render through the library components (`ngx-decaf-input`, `ngx-decaf-label`,
+`ngx-decaf-button`); the header links stay native anchors. It renders through
+`harness-agent-library.component.html` and the `harnessAgentLibraryTheme` slots (`theme.ts`); it
+implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark
+palette.
 
 ## Consumer API
 
@@ -29,7 +31,9 @@ No product inputs or outputs beyond the shared `IDecafComponent` surface.
 | `agents`, `selected`, `versions`, `search` | `[]`, `undefined`, `[]`, `''` | Loaded rows, the selected profile, the selected profile's versions and the filter text. |
 | `selectedId` | Computed | Id of the selected profile, if any. |
 | `filteredAgents` | Computed | Case-insensitive filter over name, description and model. |
-| `onSearch(event)` | - | Reads the filter input value into `search`. |
+| `searchId` | Computed | Uid-derived id linking the `ngx-decaf-label` to the search input. |
+| `onSearch(value)` | - | Reads a library input event detail (`{ value }`) or bare value into `search`. |
+| `valueOf(value)` | - | Reads the string value from a library field event detail or bare value. |
 | `initials(label)` | - | Avatar text: `–` fallback, two uppercase letters for one word, first letters of the first two words. |
 | `ngOnInit()`, `select(agent)`, `createNew()`, `save(request)`, `publish()` | - | Screen actions; `load` and `loadVersions` stay private. |
 
@@ -60,16 +64,20 @@ Every rendered string except the two hardcoded messages is a `harness.*` key res
 | --- | --- |
 | `studio-agents-page` | Root section, carries `aria-busy`. |
 | `studio-hierarchy-link`, `studio-team-run-link` | Header router links. |
-| `studio-agent-new` | New-profile action. |
-| `studio-agent-search` | Search filter input. |
+| `studio-agent-new` | New-profile `ngx-decaf-button` host. |
+| `studio-agent-search` | Search filter `ngx-decaf-input` host (inner `input`). |
 | `studio-agent-row` | Each agent list row. |
-| `studio-agent-<id>` | Each agent card button; selected cards expose `aria-pressed`. |
-| `studio-agent-publish-state-<id>` | Per-card published/draft badge. |
+| `studio-agent-<id>` | Each agent card `ngx-decaf-button` host; the inner button exposes `aria-pressed`. |
+| `studio-agent-publish-state-<id>` | Per-card published/draft badge (`data-state="published"` or `"draft"`). |
 | `studio-agent-status` | Saved/published message paragraph (`role="status"`). |
 | `studio-agent-versions`, `studio-agent-version-<revision>` | Versions section and rows. |
 
-Accessibility structure: the error keeps `role="alert"`, the message and empty states keep
-`role="status"`, both lists keep `role="list"`, and the list aside keeps its translated `aria-label`.
+Data-slot hooks for e2e/spec selectors: `search` (search host), `avatar` and `card-name` (agent
+cards) and `bench` (test-bench aside).
+
+Accessibility structure: the search input is named by a `sr-only` `ngx-decaf-label` linked by
+`searchId`; the error keeps `role="alert"`, the message and empty states keep `role="status"` with
+one `aria-live`, both lists keep `role="list"`, and the list aside keeps its translated `aria-label`.
 
 ## Gotchas
 
@@ -80,6 +88,10 @@ Accessibility structure: the error keeps `role="alert"`, the message and empty s
   layout rule.
 - `cardActive` and `cardPublishDraft` are complete class strings that repeat their base slot
   classes; binding only the variant slot drops the base layout.
+- Data-testids sit on the library component hosts; e2e `fill`/`toHaveValue` must target the inner
+  `input` (for example `[data-testid="studio-agent-search"] input`).
+- Only the root keeps a non-BEM `dcf-harness-agent-library` hook; the other theme slots are pure
+  Tailwind utilities.
 - The hosted `<ngx-decaf-harness-agent-test-bench>` still imports its component from the flat
   `../harness-agent-test-bench.component` path; the test-bench port moves it and updates that
   import line.
