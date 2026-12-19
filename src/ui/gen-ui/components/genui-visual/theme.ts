@@ -1,27 +1,22 @@
 /**
  * @module gen-ui/components/genui-visual/theme
- * @description Theme of the freeform GenUI visual renderer.
- * @summary Holds the class slots rendered by {@link GenuiVisualComponent}. The
- * slot values are the entry's published class hooks, kept byte for byte because
- * the gen-ui wiring spec and the story `play` functions query them. Colors are
- * not carried here: the component stylesheet resolves them through the
- * `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` token chain and compiles the
- * `_genui-palette.scss` dark mixin.
+ * @description Tailwind class slots of the freeform GenUI visual renderer.
+ * @summary Holds the class strings rendered by {@link GenuiVisualComponent}. Every slot is a plain
+ * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
+ * the same string. Colours come only from the library palette (`gray-*`, `white`): titles use
+ * `text-gray-900 dark:text-white`, and the alert surfaces take their fill and palette from
+ * `ngx-decaf-alert`. Only the root keeps the non-BEM `dcf-genui-visual` hook; structure and state
+ * are exposed through `data-slot` attributes.
  */
 
 /**
- * @description Class slots rendered by the freeform visual renderer.
- * @summary The five published hooks of the `visual` node: the figure root, its
- * heading, the sandboxed frame, the relayed error surface and the structured
- * rejection. They are stable selectors, not Tailwind utilities. The `error` and
- * `invalid` hooks are passed as the `className` of the library
- * `ngx-decaf-alert`, so they sit on the alert surface that also carries its
- * `role` and palette.
- * @property {string} root - Figure root hook of the card surface.
- * @property {string} title - Heading hook of the optional figcaption.
- * @property {string} frame - Sandboxed iframe hook.
- * @property {string} error - Child-reported error alert hook.
- * @property {string} invalid - Structured rejection alert hook.
+ * @description Tailwind class slots rendered by the freeform visual renderer.
+ * @summary The slots of the `visual` node: the figure root, its heading, the sandboxed frame and
+ * the spacing of the child-reported error alert.
+ * @property {string} root - Figure root hook and layout, joined with `className`.
+ * @property {string} title - Heading of the optional figcaption.
+ * @property {string} frame - Sandboxed iframe frame.
+ * @property {string} error - Spacing of the child-reported error alert host.
  * @interface IGenuiVisualTheme
  * @memberOf module:gen-ui/components/genui-visual/theme
  */
@@ -30,23 +25,21 @@ export interface IGenuiVisualTheme {
   readonly title: string;
   readonly frame: string;
   readonly error: string;
-  readonly invalid: string;
 }
 
 /**
  * @description Theme of the freeform visual renderer.
- * @summary `as const satisfies` keeps the class strings literal while the
- * compiler enforces that every slot of {@link IGenuiVisualTheme} is covered.
- * The values are the published `genui-visual*` hooks; the stylesheet owns the
- * look so the token-based dark palette keeps working.
+ * @summary `as const satisfies` keeps the class strings literal while the compiler enforces that
+ * every slot of {@link IGenuiVisualTheme} is covered. Only the root keeps the non-BEM
+ * `dcf-genui-visual` hook; the published `genui-visual*` hooks were converted into palette
+ * utilities and `data-slot` attributes, and the alert surfaces keep their library theme.
  * @const genuiVisualTheme
  * @type {IGenuiVisualTheme}
  * @memberOf module:gen-ui/components/genui-visual/theme
  */
 export const genuiVisualTheme = {
-  root: "genui-visual",
-  title: "genui-visual__title",
-  frame: "genui-visual__frame",
-  error: "genui-visual__error",
-  invalid: "genui-visual__invalid",
+  root: "dcf-genui-visual m-0 block",
+  title: "m-0 mb-2 font-semibold text-gray-900 dark:text-white",
+  frame: "block min-h-[120px] w-full border-0 bg-transparent [color-scheme:light_dark]",
+  error: "mt-2",
 } as const satisfies IGenuiVisualTheme;

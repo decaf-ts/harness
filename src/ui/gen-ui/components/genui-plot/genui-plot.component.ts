@@ -1,3 +1,4 @@
+import { NgStyle } from "@angular/common";
 import {
   Component,
   ElementRef,
@@ -62,10 +63,11 @@ const PALETTE = [
  * can be sampled. No external engine is required.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiPlotTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
+ * Tailwind class slots from {@link genuiPlotTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and the dark chart-4 custom-property exception and compiles the
  * `_genui-palette.scss` dark mixin, so the published package carries the dark
  * `--decaf-*` vocabulary with no extra consumer `styles` entry.
  * @class GenuiPlotComponent
@@ -79,11 +81,12 @@ const PALETTE = [
   selector: "ngx-decaf-genui-plot",
   templateUrl: "./genui-plot.component.html",
   styleUrl: "./genui-plot.component.scss",
+  imports: [NgStyle],
   standalone: true,
 })
 export class GenuiPlotComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the plot renderer. */
-  protected readonly theme: IGenuiPlotTheme = genuiPlotTheme;
+  /** Theme slots (Tailwind class strings) of the plot renderer. */
+  readonly theme: IGenuiPlotTheme = genuiPlotTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly mediaService = inject(NgxMediaService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

@@ -15,7 +15,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { IGenuiDiagramTheme } from "./theme";
+import type { GenuiDiagramPaint, IGenuiDiagramTheme } from "./theme";
 import { genuiDiagramTheme } from "./theme";
 import { layoutDiagram } from "../../diagram-layout";
 import { GenuiI18nService } from "../../i18n/genui-i18n";
@@ -28,46 +28,6 @@ import type {
 } from "../../types";
 
 /**
- * Category fills and strokes as palette token expressions. Every value resolves
- * through the entry token chain and ends in a `--dcf-color-*` token, so no
- * literal colour is carried here.
- */
-const TYPE_STYLE: Record<string, { fill: string; stroke: string }> = {
-  focal: {
-    fill: "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
-    stroke:
-      "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
-  },
-  backend: {
-    fill: "var(--dcf-color-secondary-tint)",
-    stroke:
-      "var(--dcf-g-accent, var(--decaf-accent-color, var(--dcf-color-secondary)))",
-  },
-  store: {
-    fill: "var(--dcf-color-success-tint)",
-    stroke:
-      "var(--dcf-alias-state-success-primary, var(--dcf-color-success-shade))",
-  },
-  external: {
-    fill: "var(--dcf-color-warning-tint)",
-    stroke:
-      "var(--dcf-alias-state-warn-primary, var(--dcf-color-warning-shade))",
-  },
-  input: {
-    fill: "var(--dcf-color-primary-tint)",
-    stroke: "var(--dcf-color-primary)",
-  },
-  optional: {
-    fill: "var(--dcf-color-gray-0)",
-    stroke: "var(--dcf-color-gray-5)",
-  },
-  security: {
-    fill: "var(--dcf-color-danger-tint)",
-    stroke: "var(--dcf-alias-state-error-primary, var(--dcf-color-danger))",
-  },
-};
-
-/**
  * @description Renders an SVG architecture diagram from nodes, edges, and zones
  * @summary Delegates geometry to {@link layoutDiagram}, which fits each node to
  * its text (CJK/full-width aware), preserves explicit geometry, auto-places
@@ -78,12 +38,13 @@ const TYPE_STYLE: Record<string, { fill: string; stroke: string }> = {
  * are no nodes.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiDiagramTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiDiagramTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiDiagramComponent
  * @example
  * ```html
@@ -98,8 +59,8 @@ const TYPE_STYLE: Record<string, { fill: string; stroke: string }> = {
   standalone: true,
 })
 export class GenuiDiagramComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the diagram renderer. */
-  protected readonly theme: IGenuiDiagramTheme = genuiDiagramTheme;
+  /** Theme slots (Tailwind class strings) of the diagram renderer. */
+  readonly theme: IGenuiDiagramTheme = genuiDiagramTheme;
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
@@ -200,11 +161,34 @@ export class GenuiDiagramComponent implements IDecafComponent {
   );
 
   /**
-   * @description Resolve the fill and stroke for a node category
+   * @description Resolve the fill and stroke class strings for a node category
+   * @summary Reads the palette utility classes from {@link genuiDiagramTheme.types};
+   * an unknown category resolves exactly like `backend`.
    * @param {string} type Node type (`focal`, `backend`, `store`, ...).
-   * @returns {{fill: string, stroke: string}} The palette entry, defaulting to `backend`.
+   * @returns {GenuiDiagramPaint} The palette utility classes, defaulting to `backend`.
    */
-  styleFor(type: string): { fill: string; stroke: string } {
-    return TYPE_STYLE[type] ?? TYPE_STYLE["backend"]!;
+  styleFor(type: string): GenuiDiagramPaint {
+    const key = type as keyof IGenuiDiagramTheme["types"];
+    return this.theme.types[key] ?? this.theme.types.backend;
+  }
+
+  /**
+   * @description Combine a node category's fill and stroke classes for one class binding
+   * @param {string} type Node type (`focal`, `backend`, `store`, ...).
+   * @returns {string} The fill and stroke utilities joined for the node box rectangle.
+   */
+  paintClass(type: string): string {
+    const paint = this.styleFor(type);
+    return `${paint.fill} ${paint.stroke}`;
+  }
+
+  /**
+   * @description Resolve the connector paint classes for an edge kind
+   * @param {string|undefined} kind Edge kind (`solid`, `dashed`, `accent`, `link`).
+   * @returns {string} The Connector paint utilities; unknown kinds fall back to `solid`.
+   */
+  edgeClass(kind: string | undefined): string {
+    const key = kind as keyof IGenuiDiagramTheme["edgeKinds"];
+    return this.theme.edgeKinds[key] ?? this.theme.edgeKinds.solid;
   }
 }

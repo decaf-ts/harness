@@ -72,11 +72,11 @@ describe('visual node wiring', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('ngx-decaf-genui-visual')).not.toBeNull();
-    const frame = host.querySelector('.genui-visual__frame') as HTMLIFrameElement | null;
+    const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();
     expect(frame?.getAttribute('sandbox')).toContain('allow-scripts');
     expect(innerDocument(frame!).querySelector('p')?.textContent).toBe('inline visual');
-    expect(host.querySelector('.genui-visual__title')?.textContent?.trim()).toBe('Inline visual');
+    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="title"]')?.textContent?.trim()).toBe('Inline visual');
   });
 
   it('renders a blank `visual` node as a rejection without an iframe', () => {
@@ -84,8 +84,8 @@ describe('visual node wiring', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('ngx-decaf-genui-visual')).not.toBeNull();
-    expect(host.querySelector('.genui-visual__frame')).toBeNull();
-    expect(host.querySelector('.genui-visual__invalid')?.getAttribute('role')).toBe('alert');
+    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]')).toBeNull();
+    expect(host.querySelector('ngx-decaf-genui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.getAttribute('role')).toBe('alert');
   });
 
   it('renders an oversized `visual` node as a rejection without an iframe', () => {
@@ -94,8 +94,8 @@ describe('visual node wiring', () => {
     });
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('.genui-visual__frame')).toBeNull();
-    expect(host.querySelector('.genui-visual__invalid')?.textContent).toContain(String(GENUI_LIMITS.maxCode));
+    expect(host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]')).toBeNull();
+    expect(host.querySelector('ngx-decaf-genui-visual ngx-decaf-alert[data-slot="invalid"] [role="alert"]')?.textContent).toContain(String(GENUI_LIMITS.maxCode));
   });
 
   it('renders a published panel visual through the panel/surface path', () => {
@@ -106,9 +106,9 @@ describe('visual node wiring', () => {
     const fixture = mountPanel();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('.genui-panel__title')?.textContent?.trim()).toBe('Visual panel');
+    expect(host.querySelector('ngx-decaf-genui-panel-dock [data-slot="title"]')?.textContent?.trim()).toBe('Visual panel');
     expect(host.querySelector('ngx-decaf-genui-block')).not.toBeNull();
-    const frame = host.querySelector('.genui-visual__frame') as HTMLIFrameElement | null;
+    const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();
     expect(innerDocument(frame!).querySelector('p')?.textContent).toBe('panel visual');
   });

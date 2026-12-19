@@ -42,13 +42,13 @@ function root(fixture: ComponentFixture<GenuiPlotComponent>): HTMLElement {
 function figure(
   fixture: ComponentFixture<GenuiPlotComponent>
 ): HTMLElement | null {
-  return root(fixture).querySelector(`figure.${genuiPlotTheme.root}`);
+  return root(fixture).querySelector(`figure[data-slot="root"]`);
 }
 
 function paragraph(
   fixture: ComponentFixture<GenuiPlotComponent>
 ): HTMLElement | null {
-  return root(fixture).querySelector(`p.${genuiPlotTheme.empty}`);
+  return root(fixture).querySelector(`p[data-slot="empty"]`);
 }
 
 function mount(node: GenuiPlot): ComponentFixture<GenuiPlotComponent> {
@@ -74,7 +74,7 @@ function stylesheetText(): string {
   return readFileSync(
     join(
       process.cwd(),
-      "src/gen-ui/components/genui-plot/genui-plot.component.scss"
+      "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss"
     ),
     "utf8"
   );
@@ -116,9 +116,7 @@ describe("GenuiPlotComponent", () => {
       expect(paragraph(fixture)?.textContent?.trim()).toBe(
         TestBed.inject(GenuiI18nService).t("plot.failed")
       );
-      expect(paragraph(fixture)?.classList.contains(genuiPlotTheme.empty)).toBe(
-        true
-      );
+      expectSlotRendered(fixture, genuiPlotTheme.empty, "empty");
     });
 
     it("renders the localized fallback when every expression fails to compile", () => {
@@ -144,7 +142,7 @@ describe("GenuiPlotComponent", () => {
       expect(svg?.getAttribute("viewBox")).toBe("0 0 100 60");
       expect(svg?.getAttribute("preserveAspectRatio")).toBe("none");
       expect(svg?.getAttribute("aria-label")).toBe("Waveforms");
-      const items = fig?.querySelectorAll(`ul.${genuiPlotTheme.legend} li`);
+      const items = fig?.querySelectorAll(`ul[data-slot="legend"] li`);
       expect(items).toHaveLength(3);
       expect(
         Array.from(items ?? []).map((item) => item.textContent?.trim())
@@ -162,7 +160,7 @@ describe("GenuiPlotComponent", () => {
       ).toBe("plot");
       expect(
         figure(fixture)
-          ?.querySelector(`ul.${genuiPlotTheme.legend} li`)
+          ?.querySelector(`ul[data-slot="legend"] li`)
           ?.textContent?.trim()
       ).toBe("x * 2");
     });
@@ -254,7 +252,7 @@ describe("GenuiPlotComponent", () => {
         /stroke[^;]*(#abcdef|rgb\(171,\s*205,\s*239\))/
       );
       const swatch = figure(fixture)?.querySelector(
-        `span.${genuiPlotTheme.swatch}`
+        `[data-slot="swatch"]`
       );
       expect((swatch?.getAttribute("style") ?? "").toLowerCase()).toMatch(
         /background[^;]*(#abcdef|rgb\(171,\s*205,\s*239\))/
@@ -297,7 +295,8 @@ describe("GenuiPlotComponent", () => {
       const scss = stylesheetText();
       expect(scss).toContain('@use "../genui-palette"');
       expect(scss).toContain("genui-palette.dark-palette");
-      expect(scss).toContain("height: 220px");
+      expect(genuiPlotTheme.chart).toContain("h-[220px]");
+      expect(scss).not.toMatch(/\.genui-/);
       const offPalette = (scss.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).filter(
         (hex) =>
           !["#fff", "#ffffff", "#000", "#000000"].includes(hex.toLowerCase())
@@ -314,8 +313,9 @@ describe("GenuiPlotComponent", () => {
       expect(scss.indexOf("genui-palette.dark-palette")).toBeLessThan(
         scss.indexOf(DARK_OVERRIDE)
       );
-      expect(scss.indexOf(DARK_OVERRIDE)).toBeLessThan(
-        scss.indexOf(".genui-plot svg")
+      expect(scss.indexOf(DARK_OVERRIDE)).toBeLessThan(scss.indexOf(":host {"));
+      expect(scss.indexOf(":host {")).toBeGreaterThan(
+        scss.indexOf("genui-palette.dark-palette")
       );
     });
   });
@@ -329,6 +329,9 @@ describe("GenuiPlotComponent", () => {
       expectSlotRendered(fixture, genuiPlotTheme.root, "root");
       expectSlotRendered(fixture, genuiPlotTheme.legend, "legend");
       expectSlotRendered(fixture, genuiPlotTheme.swatch, "swatch");
+      expectSlotRendered(fixture, genuiPlotTheme.title, "title");
+      expectSlotRendered(fixture, genuiPlotTheme.legendItem, "legendItem");
+      expectSlotRendered(fixture, genuiPlotTheme.chart, "chart");
     });
   });
 

@@ -20,13 +20,13 @@ import { GenuiI18nService } from '../../i18n/genui-i18n';
  * been relayed.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiActionProvenanceTheme}, implements
+ * Tailwind class slots from {@link genuiActionProvenanceTheme}, implements
  * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
  * render it by tag, and follows the media service's dark palette through
  * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The status label renders through
  * the library `ngx-decaf-badge`, whose theme supplies the fill and its dark
- * palette for each delivery status; the stylesheet compiles the
- * `_genui-palette.scss` dark mixin.
+ * palette for each delivery status; the stylesheet keeps only the host geometry
+ * and compiles the `_genui-palette.scss` dark mixin.
  * @class GenuiActionProvenanceComponent
  */
 @Dynamic()
@@ -38,8 +38,8 @@ import { GenuiI18nService } from '../../i18n/genui-i18n';
   standalone: true,
 })
 export class GenuiActionProvenanceComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the provenance renderer. */
-  protected readonly theme: IGenuiActionProvenanceTheme = genuiActionProvenanceTheme;
+  /** Theme slots (Tailwind class strings) of the provenance renderer. */
+  readonly theme: IGenuiActionProvenanceTheme = genuiActionProvenanceTheme;
   private readonly actions = inject(GenuiActionService);
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

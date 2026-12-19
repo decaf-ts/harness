@@ -8,7 +8,7 @@ import type { GenuiNode } from '../../types';
 import { GenuiDiagramComponent } from './genui-diagram.component';
 import { genuiDiagramTheme } from './theme';
 
-const STYLESHEET_PATH = 'src/gen-ui/components/genui-diagram/genui-diagram.component.scss';
+const STYLESHEET_PATH = 'src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss';
 
 let mediaDark: WritableSignal<boolean>;
 
@@ -90,17 +90,17 @@ describe('GenuiDiagramComponent', () => {
   it('renders the localized empty state with the variant attribute when there are no nodes', () => {
     const fixture = mount(EMPTY);
 
-    const figure = root(fixture).querySelector(`figure.${genuiDiagramTheme.root}`);
+    const figure = root(fixture).querySelector(`figure[data-slot="root"]`);
     expect(figure).not.toBeNull();
     expect(figure?.getAttribute('data-variant')).toBe('light');
-    expect(root(fixture).querySelector(`.${genuiDiagramTheme.empty}`)?.textContent?.trim()).toBe('Empty diagram');
+    expect(root(fixture).querySelector(`[data-slot="empty"]`)?.textContent?.trim()).toBe('Empty diagram');
     expect(root(fixture).querySelector('svg')).toBeNull();
   });
 
   it('renders the title, the variant attribute and the svg accessible name', () => {
     const fixture = mount(RELEASE);
 
-    expect(root(fixture).querySelector(`.${genuiDiagramTheme.title}`)?.textContent?.trim()).toBe('Release pipeline');
+    expect(root(fixture).querySelector(`[data-slot="title"]`)?.textContent?.trim()).toBe('Release pipeline');
     expect(root(fixture).querySelector('figure')?.getAttribute('data-variant')).toBe('light');
     const svg = root(fixture).querySelector('svg');
     expect(svg?.getAttribute('role')).toBe('img');
@@ -108,26 +108,26 @@ describe('GenuiDiagramComponent', () => {
 
     const untitled = mount({ type: 'diagram', nodes: [{ id: 'a', label: 'A' }] } as GenuiNode);
     expect(root(untitled).querySelector('svg')?.getAttribute('aria-label')).toBe('diagram');
-    expect(root(untitled).querySelector(`.${genuiDiagramTheme.title}`)).toBeNull();
+    expect(root(untitled).querySelector(`[data-slot="title"]`)).toBeNull();
   });
 
   it('renders the zones, the routed edges with their kinds and labels, and every node category', () => {
     const fixture = mount(RELEASE);
 
-    const zone = root(fixture).querySelector(`g.${genuiDiagramTheme.zone}`);
+    const zone = root(fixture).querySelector(`g[data-slot="zone"]`);
     expect(zone).not.toBeNull();
     expect(zone?.querySelector('rect')?.getAttribute('x')).toBe('120');
     expect(zone?.querySelector('text')?.textContent?.trim()).toBe('Cluster');
 
-    const edges = Array.from(root(fixture).querySelectorAll(`path.${genuiDiagramTheme.edge}`));
+    const edges = Array.from(root(fixture).querySelectorAll(`path[data-slot="edge"]`));
     expect(edges).toHaveLength(4);
     expect(edges.map((edge) => edge.getAttribute('data-kind'))).toEqual(['solid', 'accent', 'dashed', 'link']);
-    const labels = Array.from(root(fixture).querySelectorAll(`text.${genuiDiagramTheme.edgeLabel}`)).map((label) =>
+    const labels = Array.from(root(fixture).querySelectorAll(`text[data-slot="edge-label"]`)).map((label) =>
       label.textContent?.trim()
     );
     expect(labels).toEqual(['HTTPS', 'runs', 'notifies', 'writes']);
 
-    const nodes = Array.from(root(fixture).querySelectorAll(`g.${genuiDiagramTheme.node}`));
+    const nodes = Array.from(root(fixture).querySelectorAll(`g[data-slot="node"]`));
     expect(nodes.map((node) => node.getAttribute('data-type'))).toEqual([
       'input',
       'backend',
@@ -138,22 +138,25 @@ describe('GenuiDiagramComponent', () => {
       'security',
     ]);
     const engine = nodes[2] as HTMLElement;
-    expect(engine.querySelector(`.${genuiDiagramTheme.label}`)?.textContent?.trim()).toContain('Workflow engine');
-    expect(engine.querySelector(`.${genuiDiagramTheme.tag}`)?.textContent?.trim()).toBe('core');
-    expect(nodes[0]?.querySelector(`.${genuiDiagramTheme.sub}`)?.textContent?.trim()).toContain('Angular 21');
+    expect(engine.querySelector(`[data-slot="label"]`)?.textContent?.trim()).toContain('Workflow engine');
+    expect(engine.querySelector(`[data-slot="tag"]`)?.textContent?.trim()).toBe('core');
+    expect(nodes[0]?.querySelector(`[data-slot="sub"]`)?.textContent?.trim()).toContain('Angular 21');
   });
 
-  it('resolves every category through palette token expressions and defaults to backend', () => {
+  it('resolves every category through palette utility classes with dark pairs and defaults to backend', () => {
     const fixture = mount(RELEASE);
     const component = fixture.componentInstance;
     for (const type of ['focal', 'backend', 'store', 'external', 'input', 'optional', 'security']) {
       const style = component.styleFor(type);
-      expect(style.fill, `${type} fill`).toContain('--dcf-color-');
-      expect(style.stroke, `${type} stroke`).toContain('--dcf-color-');
-      expect(style.fill, `${type} fill carries a literal colour`).not.toMatch(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\(/iu);
-      expect(style.stroke, `${type} stroke carries a literal colour`).not.toMatch(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\(/iu);
+      expect(style.fill, `${type} fill`).toMatch(/^fill-/);
+      expect(style.stroke, `${type} stroke`).toMatch(/^stroke-/);
+      expect(style.fill, `${type} fill dark pair`).toContain('dark:fill-');
+      expect(style.stroke, `${type} stroke dark pair`).toContain('dark:stroke-');
+      expect(style.fill, `${type} fill carries a literal colour`).not.toMatch(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\(|var\(/iu);
+      expect(style.stroke, `${type} stroke carries a literal colour`).not.toMatch(/#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\(|var\(/iu);
     }
     expect(component.styleFor('unknown-category')).toEqual(component.styleFor('backend'));
+    expect(component.edgeClass('unknown-kind')).toBe(genuiDiagramTheme.edgeKinds.solid);
   });
 
   it('clamps nodes, edges and zones to the GENUI_LIMITS caps', () => {
@@ -180,8 +183,8 @@ describe('GenuiDiagramComponent', () => {
     expect(component.boxes()).toHaveLength(GENUI_LIMITS.maxDiagramNodes);
     expect(component.edges()).toHaveLength(GENUI_LIMITS.maxDiagramEdges);
     expect(component.zones()).toHaveLength(GENUI_LIMITS.maxDiagramZones);
-    expect(root(fixture).querySelectorAll(`g.${genuiDiagramTheme.node}`)).toHaveLength(GENUI_LIMITS.maxDiagramNodes);
-    expect(root(fixture).querySelectorAll(`g.${genuiDiagramTheme.zone}`)).toHaveLength(GENUI_LIMITS.maxDiagramZones);
+    expect(root(fixture).querySelectorAll(`g[data-slot="node"]`)).toHaveLength(GENUI_LIMITS.maxDiagramNodes);
+    expect(root(fixture).querySelectorAll(`g[data-slot="zone"]`)).toHaveLength(GENUI_LIMITS.maxDiagramZones);
   });
 
   it('keeps the public contract and renders every theme slot through the DOM', () => {
@@ -195,16 +198,30 @@ describe('GenuiDiagramComponent', () => {
     for (const slot of [
       'root',
       'title',
+      'canvas',
       'zone',
-      'edge',
+      'zoneLabel',
       'edgeLabel',
-      'node',
       'label',
+      'labelFocal',
       'sub',
       'tag',
+      'tagFocal',
     ] as const) {
       expectSlotRendered(fixture, genuiDiagramTheme[slot], slot);
     }
+    for (const kind of ['solid', 'dashed', 'accent', 'link'] as const) {
+      expectSlotRendered(fixture, genuiDiagramTheme.edgeKinds[kind], `edgeKinds.${kind}`);
+    }
+    for (const type of ['focal', 'backend', 'store', 'external', 'input', 'optional', 'security'] as const) {
+      const paint = genuiDiagramTheme.types[type];
+      expectSlotRendered(fixture, `${paint.fill} ${paint.stroke}`, `types.${type}`);
+    }
+    const withFocalSub = mount({
+      type: 'diagram',
+      nodes: [{ id: 'f', label: 'Focal', sub: 'sub line', type: 'focal' }],
+    } as GenuiNode);
+    expectSlotRendered(withFocalSub, genuiDiagramTheme.subFocal, 'subFocal');
     expectSlotRendered(mount(EMPTY), genuiDiagramTheme.empty, 'empty');
   });
 
@@ -217,7 +234,7 @@ describe('GenuiDiagramComponent', () => {
     expect(isSignal(component.elementClass)).toBe(true);
     expect(component.uid()).toMatch(/^dcf-genui-diagram-/);
 
-    const figure = root(fixture).querySelector(`figure.${genuiDiagramTheme.root}`) as HTMLElement;
+    const figure = root(fixture).querySelector(`figure[data-slot="root"]`) as HTMLElement;
     expect(figure.classList.contains('caller-class')).toBe(false);
     fixture.componentRef.setInput('className', 'caller-class');
     fixture.detectChanges();
@@ -237,6 +254,8 @@ describe('GenuiDiagramComponent', () => {
     const css = stylesheet();
     expect(css.trimStart().startsWith('@use "../genui-palette";')).toBe(true);
     expect(css).toContain('@include genui-palette.dark-palette;');
+    expect(css).not.toMatch(/\.genui-/);
+    expect(css).not.toContain('::ng-deep');
 
     const offPalette = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)]
       .map((match) => match[0].toLowerCase())

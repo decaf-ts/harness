@@ -12,9 +12,10 @@ wraps one repaired `GenuiSpec` in a titled section and renders its `items` as a
 `${sessionId}:${blockId}:${specId}` identity from `loadBlockState`, persists every snapshot through
 `saveBlockState`, filters password fields through `collectSecretIds`, and forwards actions to the
 host `action` output plus `GenuiActionService.relay`. A panel-scoped spec renders the localized
-`block.panelFallback` line instead of the tree. The component takes its class hooks from
+`block.panelFallback` line instead of the tree. The component takes its Tailwind class slots from
 `genuiBlockTheme` (`theme.ts`), implements `IDecafComponent`, carries `@Dynamic()` and follows the
-media service's dark palette; its stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+media service's dark palette; its stylesheet keeps only the host geometry and compiles the entry's
+`_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -56,37 +57,39 @@ media service's dark palette; its stylesheet compiles the entry's `_genui-palett
 - `dispatch(name, payload)` emits the request on `action` and calls
   `GenuiActionService.relay({ ...request, sessionId }, state.secretIds())`.
 - The title header renders only when `spec.title` is set; a `panel: true` spec renders the
-  `block.panelFallback` paragraph and no items; the items container keeps
-  `[style.gap.px]="spec().gap ?? 16"` (data-driven spacing, not static styling).
+  `block.panelFallback` paragraph and no items; the items container binds the data-driven gap through
+  `[ngStyle]="{ gap: (spec().gap ?? 16) + 'px' }"` (not `[style.*]`).
 - The template always ends with `<ngx-decaf-genui-action-provenance />`.
 
 ## Class and data hook contract (do not regress)
 
-| Hook                      | Element                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `genui-block`             | Section root, joined with `className`.                                                                                                     |
-| `genui-block__header`     | Optional title header.                                                                                                                     |
-| `genui-block__badge`      | Localized `panel.badge` label, rendered by the library `ngx-decaf-badge` (the hook sits on its host; the look comes from the badge theme). |
-| `genui-block__title`      | `spec.title` heading.                                                                                                                      |
-| `genui-block__items`      | Items container holding the node tree.                                                                                                     |
-| `genui-block__panel-hint` | `block.panelFallback` paragraph.                                                                                                           |
+The root keeps the non-BEM `dcf-genui-block` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the component spec, the gen-ui palette spec and the
-story `play` functions query them verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-block` + `data-slot="root"` | Section root, joined with `className`.      |
+| `header`          | `data-slot="header"`  | Optional title header with its accent rail.                  |
+| -                 | `data-slot="badge"`   | Localized `panel.badge` label (`ngx-decaf-badge` host).      |
+| `title`           | `data-slot="title"`   | `spec.title` heading.                                        |
+| `items`           | `data-slot="items"`   | Items container holding the node tree.                       |
+| `panelHint`       | `data-slot="panel-hint"` | `block.panelFallback` paragraph.                          |
 
 ## Gotchas
 
-- **Never rename the published class hooks.** They are the `theme.ts` slot values and the spec,
-  wiring and stories select on `genui-block*`.
-- **Colors live in the stylesheet, not in `theme.ts`.** The `.scss` resolves colors through
-  `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` and compiles `_genui-palette.scss`; a literal hex
-  outside pure white/black is a palette violation.
+- **Keep the root hook and `data-slot` attributes stable.** Specs and consumers select on
+  `dcf-genui-block` and the `data-slot` values.
+- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from the palette
+  tokens with its `dark:` pair; the stylesheet keeps only host geometry and compiles
+  `_genui-palette.scss` for the dark token vocabulary. A literal hex outside pure white/black is a
+  palette violation.
 - **The block surface radius is `--dcf-radius-md` (12px).** The old `--decaf-radius-lg`/14px was a
   token defined nowhere; the 2px difference is not visible.
 - **Secret password fields never persist, submit or reach provenance.** They are collected from the
   spec and forwarded to both state helpers and the relay; do not bypass `collectSecretIds`.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the stylesheet's palette mixin reacts to it.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
+  carries the dark `--decaf-*` vocabulary.
 - **No `ChangeDetectionStrategy` here.** The component is an existing one and the port policy keeps
   its change detection as delivered.
 

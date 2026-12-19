@@ -360,9 +360,9 @@ describe('GenuiBlockComponent', () => {
     const provenance = TestBed.inject(GenuiActionService).provenance();
     expect(provenance?.status).toBe('sent');
     expect(provenance?.name).toBe('approve');
-    expect(text(fixture, '.genui-provenance__name')).toBe('approve');
-    expect(el(fixture).querySelector('.genui-provenance')?.getAttribute('data-status')).toBe('sent');
-    expect(el(fixture).querySelector('.genui-provenance__json')?.textContent).toContain('"label": "Approve"');
+    expect(text(fixture, 'ngx-decaf-genui-action-provenance [data-slot="name"]')).toBe('approve');
+    expect(el(fixture).querySelector('ngx-decaf-genui-action-provenance [data-slot="root"]')?.getAttribute('data-status')).toBe('sent');
+    expect(el(fixture).querySelector('ngx-decaf-genui-action-provenance [data-slot="json"]')?.textContent).toContain('"label": "Approve"');
   });
 
   it('keeps a password input value out of localStorage, the submit payload and provenance', async () => {
@@ -421,34 +421,34 @@ describe('GenuiBlockComponent', () => {
   it('renders the title header with the localized Panel badge and the heading', () => {
     const fixture = mount({ title: 'Release overview', items: [] });
 
-    const header = el(fixture).querySelector(`.${genuiBlockTheme.header}`);
+    const header = el(fixture).querySelector(`[data-slot="header"]`);
     expect(header).not.toBeNull();
-    expect(text(fixture, `.${genuiBlockTheme.badge}`)).toBe('Panel');
-    expect(text(fixture, `.${genuiBlockTheme.title}`)).toBe('Release overview');
+    expect(text(fixture, `[data-slot="badge"]`)).toBe('Panel');
+    expect(text(fixture, `[data-slot="title"]`)).toBe('Release overview');
   });
 
   it('renders no header when the spec carries no title', () => {
     const fixture = mount({ items: [] });
 
-    expect(el(fixture).querySelector(`.${genuiBlockTheme.header}`)).toBeNull();
-    expect(el(fixture).querySelector(`.${genuiBlockTheme.badge}`)).toBeNull();
+    expect(el(fixture).querySelector(`[data-slot="header"]`)).toBeNull();
+    expect(el(fixture).querySelector(`[data-slot="badge"]`)).toBeNull();
   });
 
   it('renders the panel fallback instead of the items container', () => {
     const fixture = mount({ panel: true, items: [{ type: 'text', content: 'panel-only' }] });
 
-    expect(text(fixture, `.${genuiBlockTheme.panelHint}`)).toBe('This block is rendered in the session panel.');
-    expect(el(fixture).querySelector(`.${genuiBlockTheme.items}`)).toBeNull();
+    expect(text(fixture, `[data-slot="panel-hint"]`)).toBe('This block is rendered in the session panel.');
+    expect(el(fixture).querySelector(`[data-slot="items"]`)).toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-genui-node')).toBeNull();
   });
 
   it('applies the spec gap and falls back to 16px', () => {
     const custom = mount({ gap: 24, items: [] });
-    expect((el(custom).querySelector(`.${genuiBlockTheme.items}`) as HTMLElement).style.gap).toBe('24px');
+    expect((el(custom).querySelector(`[data-slot="items"]`) as HTMLElement).style.gap).toBe('24px');
     custom.destroy();
 
     const fallback = mount({ items: [] });
-    expect((el(fallback).querySelector(`.${genuiBlockTheme.items}`) as HTMLElement).style.gap).toBe('16px');
+    expect((el(fallback).querySelector(`[data-slot="items"]`) as HTMLElement).style.gap).toBe('16px');
   });
 
   it('binds every theme slot through the rendered DOM', () => {
@@ -456,7 +456,6 @@ describe('GenuiBlockComponent', () => {
 
     expectSlotRendered(headered, genuiBlockTheme.root);
     expectSlotRendered(headered, genuiBlockTheme.header);
-    expectSlotRendered(headered, genuiBlockTheme.badge);
     expectSlotRendered(headered, genuiBlockTheme.title);
     expectSlotRendered(headered, genuiBlockTheme.items);
     headered.destroy();
@@ -478,7 +477,7 @@ describe('GenuiBlockComponent', () => {
 
     fixture.componentRef.setInput('className', 'caller-class');
     fixture.detectChanges();
-    expect(el(fixture).querySelector(`.${genuiBlockTheme.root}`)?.classList.contains('caller-class')).toBe(true);
+    expect(el(fixture).querySelector(`[data-slot="root"]`)?.classList.contains('caller-class')).toBe(true);
 
     const host = el(fixture);
     expect(host.classList.contains('dcf-palette-dark')).toBe(false);

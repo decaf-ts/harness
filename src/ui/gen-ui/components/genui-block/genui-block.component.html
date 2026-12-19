@@ -1,23 +1,24 @@
 <section
   [class]="elementClass()"
+  data-slot="root"
   [attr.data-genui-block]="state.context().blockId"
   [attr.data-genui-spec]="state.context().specId"
 >
   @if (spec().title) {
-    <header [class]="theme.header">
+    <header [class]="theme.header" data-slot="header">
       <ngx-decaf-badge
-        [class]="theme.badge"
+        data-slot="badge"
         fill="light"
         size="small"
       >{{ t("panel.badge") }}</ngx-decaf-badge>
-      <h3 [class]="theme.title">{{ spec().title }}</h3>
+      <h3 [class]="theme.title" data-slot="title">{{ spec().title }}</h3>
     </header>
   }
 
   @if (spec().panel) {
-    <p [class]="theme.panelHint">{{ t("block.panelFallback") }}</p>
+    <p [class]="theme.panelHint" data-slot="panel-hint">{{ t("block.panelFallback") }}</p>
   } @else {
-    <div [class]="theme.items" [style.gap.px]="spec().gap ?? 16">
+    <div [class]="theme.items" data-slot="items" [ngStyle]="{ gap: (spec().gap ?? 16) + 'px' }">
       @for (item of spec().items; track $index) {
         <ngx-decaf-genui-node [node]="item" [state]="state" [depth]="0" />
       }

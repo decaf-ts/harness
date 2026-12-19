@@ -39,16 +39,22 @@ function alertOf(fixture: ComponentFixture<GenuiVisualComponent>): DcfAlertCompo
 /** Pins the alert inputs the component passes for a given state. */
 function expectAlertState(
   fixture: ComponentFixture<GenuiVisualComponent>,
-  hook: string,
+  slot: 'error' | 'invalid',
   color: 'danger' | 'warning'
 ): void {
   const alert = alertOf(fixture);
   expect(alert).not.toBeNull();
   expect(alert!.color()).toBe(color);
-  expect(alert!.className()).toBe(hook);
   expect(alert!.borders()).toBe(true);
   expect(alert!.closable()).toBe(false);
   expect(alert!.animated()).toBe(false);
+  const host = el(fixture).querySelector(`ngx-decaf-alert[data-slot="${slot}"]`);
+  expect(host, `alert host ${slot}`).not.toBeNull();
+  if (slot === 'error') {
+    for (const token of genuiVisualTheme.error.split(' ').filter(Boolean)) {
+      expect(host!.classList.contains(token), `error slot token ${token}`).toBe(true);
+    }
+  }
 }
 
 function srcdoc(element: HTMLIFrameElement): string {
@@ -134,25 +140,25 @@ describe('GenuiVisualComponent', () => {
       const fixture = mount(html);
 
       expect(frame(fixture)).toBeNull();
-      const rejection = el(fixture).querySelector(`.${genuiVisualTheme.invalid}`);
+      const rejection = el(fixture).querySelector(`ngx-decaf-alert[data-slot="invalid"] [role="alert"]`);
       expect(rejection).not.toBeNull();
       expect(rejection?.getAttribute('role')).toBe('alert');
       expect(rejection?.textContent).toContain(String(GENUI_LIMITS.maxCode));
-      expectAlertState(fixture, genuiVisualTheme.invalid, 'warning');
+      expectAlertState(fixture, 'invalid', 'warning');
     });
 
     it('rejects a fragment one character over the limit without mounting an iframe', () => {
       const fixture = mount('x'.repeat(GENUI_LIMITS.maxCode + 1));
 
       expect(frame(fixture)).toBeNull();
-      expect(el(fixture).querySelector(`.${genuiVisualTheme.invalid}`)).not.toBeNull();
-      expectAlertState(fixture, genuiVisualTheme.invalid, 'warning');
+      expect(el(fixture).querySelector(`ngx-decaf-alert[data-slot="invalid"] [role="alert"]`)).not.toBeNull();
+      expectAlertState(fixture, 'invalid', 'warning');
     });
 
     it('renders a fragment exactly at the limit', () => {
       const fixture = mount('x'.repeat(GENUI_LIMITS.maxCode));
 
-      expect(el(fixture).querySelector(`.${genuiVisualTheme.invalid}`)).toBeNull();
+      expect(el(fixture).querySelector(`ngx-decaf-alert[data-slot="invalid"] [role="alert"]`)).toBeNull();
       const element = frame(fixture);
       expect(element).not.toBeNull();
       expect(innerDocument(element!).body.textContent?.length).toBe(GENUI_LIMITS.maxCode);
@@ -162,7 +168,7 @@ describe('GenuiVisualComponent', () => {
       TestBed.inject(GenuiI18nService).setLocale('pt');
       const fixture = mount('');
 
-      expect(el(fixture).querySelector(`.${genuiVisualTheme.invalid}`)?.textContent).toContain('limite de');
+      expect(el(fixture).querySelector(`ngx-decaf-alert[data-slot="invalid"] [role="alert"]`)?.textContent).toContain('limite de');
     });
   });
 
@@ -179,15 +185,15 @@ describe('GenuiVisualComponent', () => {
       expect(sandbox).not.toContain('allow-popups');
       expect(innerDocument(element!).querySelector('h1')?.textContent).toBe('Hello visual');
 
-      const figure = el(fixture).querySelector(`figure.${genuiVisualTheme.root}`);
+      const figure = el(fixture).querySelector(`figure[data-slot="root"]`);
       expect(figure).not.toBeNull();
-      expect(figure?.querySelector(`.${genuiVisualTheme.frame}`)).toBe(element);
+      expect(figure?.querySelector(`[data-slot="frame"]`)).toBe(element);
     });
 
     it('renders the title as a figcaption and accessible iframe name', () => {
       const fixture = mount('<p>x</p>', 'Quarterly chart');
 
-      expect(el(fixture).querySelector(`.${genuiVisualTheme.title}`)?.textContent?.trim()).toBe(
+      expect(el(fixture).querySelector(`[data-slot="title"]`)?.textContent?.trim()).toBe(
         'Quarterly chart'
       );
       expect(frame(fixture)?.getAttribute('title')).toBe('Quarterly chart');
@@ -201,7 +207,7 @@ describe('GenuiVisualComponent', () => {
       expect(component.elementClass()).toContain(genuiVisualTheme.root);
       fixture.componentRef.setInput('className', 'caller-class');
       fixture.detectChanges();
-      const figure = el(fixture).querySelector(`.${genuiVisualTheme.root}`)!;
+      const figure = el(fixture).querySelector(`[data-slot="root"]`)!;
       expect(figure.classList.contains('caller-class')).toBe(true);
 
       const host = el(fixture);
@@ -280,10 +286,10 @@ describe('GenuiVisualComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.error()).toHaveLength(MAX_VISUAL_ERROR_LENGTH);
-      const alert = el(fixture).querySelector(`.${genuiVisualTheme.error}`);
+      const alert = el(fixture).querySelector(`ngx-decaf-alert[data-slot="error"] [role="alert"]`);
       expect(alert?.getAttribute('role')).toBe('alert');
       expect(alert?.textContent).toContain('boom');
-      expectAlertState(fixture, genuiVisualTheme.error, 'danger');
+      expectAlertState(fixture, 'error', 'danger');
     });
 
     it('ignores reports from a source that is not the child frame', () => {

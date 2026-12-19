@@ -12,10 +12,11 @@ It reads `GenuiActionService.provenance`, the audit record of the last relayed G
 inside a library `ngx-decaf-badge` and a `<details>` payload view. The payload summary is truncated
 to 157 characters plus `…` above 160 characters, and an unserializable payload falls back to the
 localized `block.noPayload` text. Nothing renders before the first action. The component takes its
-class hooks from `genuiActionProvenanceTheme` (`theme.ts`), implements `IDecafComponent`, carries
-`@Dynamic()` and follows the media service's dark palette; its stylesheet compiles the entry's
-`_genui-palette.scss` dark mixin, and the status fill (and its dark counterpart) comes from the
-badge theme through `badgeColor()`: `sent` → `success`, `pending` → `warning`, `failed` → `error`.
+Tailwind class slots from `genuiActionProvenanceTheme` (`theme.ts`), implements `IDecafComponent`,
+carries `@Dynamic()` and follows the media service's dark palette; its stylesheet keeps only the
+host geometry and compiles the entry's `_genui-palette.scss` dark mixin, and the status fill (and
+its dark counterpart) comes from the badge theme through `badgeColor()`: `sent` → `success`,
+`pending` → `warning`, `failed` → `error`.
 
 ## Consumer API
 
@@ -59,33 +60,33 @@ The component takes no data input: it is driven entirely by the shared `GenuiAct
 
 ## Class and data hook contract (do not regress)
 
-| Hook                        | Element                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| `genui-provenance`          | Status root, joined with `className`.                                                      |
-| `genui-provenance__dot`     | Status badge host (the library `ngx-decaf-badge`); the hook name is kept from the dot era. |
-| `genui-provenance__label`   | Localized action-name label.                                                               |
-| `genui-provenance__name`    | Action name code.                                                                          |
-| `genui-provenance__status`  | Localized status label.                                                                    |
-| `genui-provenance__details` | Payload `<details>` block.                                                                 |
-| `genui-provenance__json`    | Pretty-printed payload `<pre>`.                                                            |
-| `genui-provenance__empty`   | Localized empty-payload fallback.                                                          |
-| `genui-provenance__summary` | Truncated payload summary code.                                                            |
+The root keeps the non-BEM `dcf-genui-action-provenance` hook and palette utilities; every other
+element is selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the component spec, the block spec and the story
-`play` functions query them verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                             |
+| ----------------- | --------------------- | --------------------------------------------------- |
+| `root`            | `dcf-genui-action-provenance` + `data-slot="root"` | Status root, joined with `className`. |
+| -                 | `data-slot="label"`   | Localized action-name label.                        |
+| `name`            | `data-slot="name"`    | Action name code.                                   |
+| -                 | `data-slot="badge"`   | Status badge host (the library `ngx-decaf-badge`).  |
+| -                 | `data-slot="status"`  | Localized status label.                             |
+| `details`         | `data-slot="details"` | Payload `<details>` block.                          |
+| `json`            | `data-slot="json"`    | Pretty-printed payload `<pre>`.                     |
+| -                 | `data-slot="empty"`   | Localized empty-payload fallback.                   |
+| `summary`         | `data-slot="summary"` | Truncated payload summary code.                     |
 
 ## Gotchas
 
-- **Never rename the published class hooks.** They are the `theme.ts` slot values and the specs and
-  stories select on `genui-provenance*`.
-- **The status colour is the badge's.** `badgeColor()` feeds `ngx-decaf-badge`; do not repaint the
-  status through a stylesheet rule or add a status colour token to `_genui-palette.scss`, and do not
-  introduce an off-palette hex. The rest of the surface resolves `--dcf-g-*` → `--dcf-alias-*` →
-  `--decaf-*` tokens.
+- **Keep the root hook and `data-slot` attributes stable.** Specs and consumers select on
+  `dcf-genui-action-provenance` and the `data-slot` values.
+- **The status colour is the badge's.** `badgeColor()` feeds `ngx-decaf-badge`; the surface
+  colours are palette utilities in `theme.ts` with `dark:` pairs; do not repaint the status through a
+  stylesheet rule or introduce an off-palette hex.
 - **Do not add a class to the details `<summary>`.** The element is deliberately unclassed; the
   parent `<details>` hook is the stable selector.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; the stylesheet's palette mixin reacts to it.
+  `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
+  carries the dark `--decaf-*` vocabulary.
 - **No `ChangeDetectionStrategy` here.** The component is an existing one and the port policy keeps
   its change detection as delivered.
 

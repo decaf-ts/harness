@@ -70,7 +70,7 @@ describe('GenuiPanelDockComponent', () => {
   it('renders the empty state when the session has no panel', () => {
     const fixture = mount();
 
-    expect(el(fixture).querySelector('.genui-panel__empty')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
   });
 
@@ -81,7 +81,7 @@ describe('GenuiPanelDockComponent', () => {
     });
     const fixture = mount();
 
-    expect(el(fixture).querySelector('.genui-panel__title')?.textContent?.trim()).toBe('Session panel');
+    expect(el(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Session panel');
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('panel body');
   });
@@ -92,54 +92,63 @@ describe('GenuiPanelDockComponent', () => {
     let closed = 0;
     fixture.componentInstance.closed.subscribe(() => (closed += 1));
 
-    (el(fixture).querySelector('.genui-panel__close button') as HTMLButtonElement).click();
+    (el(fixture).querySelector('[data-slot="close"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(closed).toBe(1);
     expect(panels.forSession(CONTEXT.sessionId)).toBeNull();
-    expect(el(fixture).querySelector('.genui-panel__empty')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
   });
 
   describe('component contract', () => {
     // Independent expected values: a changed theme value must fail the DOM assertions below, not
     // only agree with itself through the constant.
-    const EXPECTED_HOOKS = {
-      root: 'genui-panel',
-      header: 'genui-panel__header',
-      badge: 'genui-panel__badge',
-      title: 'genui-panel__title',
-      close: 'genui-panel__close',
-      body: 'genui-panel__body',
-      empty: 'genui-panel__empty',
-    } as const;
-
     const SLOTS = [
-      ['root', 'aside'],
-      ['header', 'header'],
-      ['badge', 'ngx-decaf-badge'],
-      ['title', 'h3'],
-      ['close', 'ngx-decaf-button'],
-      ['body', 'div'],
-      ['empty', 'p'],
+      ['root', 'aside', 'dcf-genui-panel'],
+      ['header', 'header', null],
+      ['badge', 'ngx-decaf-badge', null],
+      ['title', 'h3', null],
+      ['close', 'ngx-decaf-button', null],
+      ['body', 'div', null],
+      ['empty', 'p', null],
     ] as const;
 
-    it('declares the published hook for every theme slot', () => {
-      expect(genuiPanelDockTheme).toEqual(EXPECTED_HOOKS);
+    it('declares only non-BEM utility slots with the root hook on the root', () => {
+      expect(Object.keys(genuiPanelDockTheme).sort()).toEqual([
+        'body',
+        'empty',
+        'header',
+        'root',
+        'title',
+      ]);
+      expect(genuiPanelDockTheme.root).toContain('dcf-genui-panel');
+      for (const [slot, value] of Object.entries(genuiPanelDockTheme)) {
+        expect(value, slot).not.toMatch(/__|--/);
+        expect(value, slot).not.toMatch(/^genui-panel/);
+      }
     });
 
-    it.each(SLOTS)('renders the %s slot with its literal hook', (slot, tag) => {
+    it.each(SLOTS)('renders the %s slot in the DOM at its data-slot hook', (slot, tag, hook) => {
       const fixture = mount();
-      const node = el(fixture).querySelector(`.${EXPECTED_HOOKS[slot]}`);
+      const node = el(fixture).querySelector(`[data-slot="${slot}"]`);
 
       expect(node).not.toBeNull();
-      expect(node?.classList.contains(EXPECTED_HOOKS[slot])).toBe(true);
       expect(node?.tagName.toLowerCase()).toBe(tag);
+      if (hook !== null) {
+        expect(node?.classList.contains(hook)).toBe(true);
+      }
+      if (slot === 'root' || slot === 'header' || slot === 'title' || slot === 'body') {
+        const classes = genuiPanelDockTheme[slot].split(' ').filter(Boolean);
+        for (const token of classes) {
+          expect(node?.classList.contains(token), `${slot}: ${token}`).toBe(true);
+        }
+      }
     });
 
     it('names the close control with the localized close label', () => {
       const fixture = mount();
 
-      expect(el(fixture).querySelector(`.${EXPECTED_HOOKS.close} button`)?.getAttribute('aria-label')).toBe(
+      expect(el(fixture).querySelector(`[data-slot="close"] button`)?.getAttribute('aria-label')).toBe(
         'Close panel'
       );
     });
@@ -147,11 +156,11 @@ describe('GenuiPanelDockComponent', () => {
     it('renders the body slot around the docked block when a panel is published', () => {
       panels.publish(CONTEXT.sessionId, { items: [{ type: 'text', content: 'panel body' }] });
       const fixture = mount();
-      const body = el(fixture).querySelector(`.${genuiPanelDockTheme.body}`);
+      const body = el(fixture).querySelector(`[data-slot="body"]`);
 
       expect(body).not.toBeNull();
       expect(body?.querySelector('ngx-decaf-genui-block')).not.toBeNull();
-      expect(el(fixture).querySelector(`.${genuiPanelDockTheme.empty}`)).toBeNull();
+      expect(el(fixture).querySelector(`[data-slot="empty"]`)).toBeNull();
     });
 
     it('exposes the IDecafComponent surface, a generated uid and the caller class merge', () => {
@@ -167,9 +176,9 @@ describe('GenuiPanelDockComponent', () => {
 
       fixture.componentRef.setInput('className', 'caller-class');
       fixture.detectChanges();
-      const root = el(fixture).querySelector(`.${genuiPanelDockTheme.root}`)!;
+      const root = el(fixture).querySelector(`[data-slot="root"]`)!;
       expect(root.classList.contains('caller-class')).toBe(true);
-      expect(root.classList.contains(genuiPanelDockTheme.root)).toBe(true);
+      expect(root.classList.contains('dcf-genui-panel')).toBe(true);
     });
 
     it('toggles the dark palette class from the media signal', () => {
@@ -200,8 +209,8 @@ describe('GenuiPanelDockComponent', () => {
       expect(component.badge).toBe('Painel');
       expect(component.closeLabel).toBe('Fechar painel');
       expect(component.emptyText).toBe('O painel está vazio.');
-      expect(el(fixture).querySelector(`.${genuiPanelDockTheme.badge}`)?.textContent?.trim()).toBe('Painel');
-      expect(el(fixture).querySelector(`.${genuiPanelDockTheme.empty}`)?.textContent?.trim()).toBe(
+      expect(el(fixture).querySelector(`[data-slot="badge"]`)?.textContent?.trim()).toBe('Painel');
+      expect(el(fixture).querySelector(`[data-slot="empty"]`)?.textContent?.trim()).toBe(
         'O painel está vazio.'
       );
     });

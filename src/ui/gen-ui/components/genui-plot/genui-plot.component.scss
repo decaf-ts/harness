@@ -2,6 +2,10 @@
 
 @include genui-palette.dark-palette;
 
+/* The dark-surface lift of the fourth default series ink is a custom-property
+ * value utilities cannot swap conditionally, so the R7 exception keeps this
+ * dark-block declaration: a host --dcf-g-chart-4/--dcf-alias-chart-4 override
+ * still wins first. */
 :host-context(.dcf-palette-dark) {
   --genui-plot-chart-4: color-mix(
     in srgb,
@@ -10,63 +14,7 @@
   );
 }
 
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts. */
 :host {
   display: block;
-}
-
-.genui-plot {
-  margin: 0;
-}
-
-.genui-plot svg {
-  width: 100%;
-  height: 220px;
-  overflow: visible;
-}
-
-.genui-plot figcaption {
-  margin: 0 0 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--dcf-g-text, var(--decaf-text-color, inherit));
-}
-
-/* The legend and the fallback live in this component's view, so the host node stylesheet
-   cannot reach them; they read the same muted/surface tokens as the other gen-ui surfaces.
-   The light palette defines no --decaf-muted-color/--decaf-surface-alt, so each chain ends in
-   a palette token: gray-6 text and a gray-1 surface. */
-.genui-legend {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  font-size: 0.75rem;
-  color: var(--dcf-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
-}
-
-.genui-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.genui-legend__swatch {
-  flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 2px;
-}
-
-.genui-empty {
-  margin: 0;
-  padding: 0.4rem 0.5rem;
-  border-radius: var(--dcf-radius-sm);
-  background: var(
-    --dcf-g-surface-alt,
-    var(--decaf-surface-alt, var(--dcf-color-gray-1))
-  );
-  color: var(--dcf-g-muted, var(--decaf-muted-color, var(--dcf-color-gray-6)));
-  font-size: 0.8rem;
 }

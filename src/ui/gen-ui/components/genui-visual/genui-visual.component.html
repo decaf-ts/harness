@@ -1,21 +1,23 @@
 @if (renderable()) {
-  <figure [class]="elementClass()">
+  <figure [class]="elementClass()" data-slot="root">
     @if (title(); as heading) {
-      <figcaption [class]="theme.title">{{ heading }}</figcaption>
+      <figcaption [class]="theme.title" data-slot="title">{{ heading }}</figcaption>
     }
     <iframe
       #frame
       [class]="theme.frame"
+      data-slot="frame"
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
       [title]="frameTitle()"
       [srcdoc]="document()"
-      [style.height.px]="height()"
+      [ngStyle]="frameStyle()"
       (load)="sendTheme()"
     ></iframe>
     @if (error(); as message) {
       <ngx-decaf-alert
-        [className]="theme.error"
+        [class]="theme.error"
+        data-slot="error"
         color="danger"
         [borders]="true"
         [message]="t('visual.error', { message })"
@@ -26,7 +28,7 @@
   </figure>
 } @else {
   <ngx-decaf-alert
-    [className]="theme.invalid"
+    data-slot="invalid"
     color="warning"
     [borders]="true"
     [message]="t('visual.invalid', { max: limit })"

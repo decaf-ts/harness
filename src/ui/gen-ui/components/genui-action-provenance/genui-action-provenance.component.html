@@ -1,28 +1,29 @@
 @if (provenance(); as current) {
   <div
     [class]="elementClass()"
-    role="status"
+    data-slot="root"
+    role="status" aria-live="polite"
     [attr.data-status]="current.status"
     [attr.aria-label]="title"
   >
-    <span [class]="theme.label">{{ actionLabel }}:</span>
-    <code [class]="theme.name">{{ current.name }}</code>
+    <span data-slot="label">{{ actionLabel }}:</span>
+    <code [class]="theme.name" data-slot="name">{{ current.name }}</code>
     <ngx-decaf-badge
-      [class]="theme.dot"
+      data-slot="badge"
       [color]="badgeColor()"
       fill="light"
       size="small"
-    ><span [class]="theme.status">{{ statusLabel() }}</span></ngx-decaf-badge>
-    <details [class]="theme.details">
+    ><span data-slot="status">{{ statusLabel() }}</span></ngx-decaf-badge>
+    <details [class]="theme.details" data-slot="details">
       <summary>{{ payloadLabel }}</summary>
       @if (details()) {
-        <pre [class]="theme.json">{{ details() }}</pre>
+        <pre [class]="theme.json" data-slot="json">{{ details() }}</pre>
       } @else {
-        <span [class]="theme.empty">{{ emptyLabel }}</span>
+        <span data-slot="empty">{{ emptyLabel }}</span>
       }
     </details>
     @if (summary()) {
-      <code [class]="theme.summary" aria-hidden="true">{{ summary() }}</code>
+      <code [class]="theme.summary" data-slot="summary" aria-hidden="true">{{ summary() }}</code>
     }
   </div>
 }

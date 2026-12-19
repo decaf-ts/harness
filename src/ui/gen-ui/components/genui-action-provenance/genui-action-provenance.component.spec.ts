@@ -77,7 +77,7 @@ describe('GenuiActionProvenanceComponent', () => {
   it('renders nothing before the first relayed action', () => {
     const fixture = mount();
 
-    expect(el(fixture).querySelector(`.${genuiActionProvenanceTheme.root}`)).toBeNull();
+    expect(el(fixture).querySelector(`[data-slot="root"]`)).toBeNull();
     expect(el(fixture).textContent?.trim()).toBe('');
   });
 
@@ -89,8 +89,8 @@ describe('GenuiActionProvenanceComponent', () => {
     setRecord({ status });
     const fixture = mount();
 
-    expect(el(fixture).querySelector(`.${genuiActionProvenanceTheme.root}`)?.getAttribute('data-status')).toBe(status);
-    expect(text(fixture, `.${genuiActionProvenanceTheme.status}`)).toBe(label);
+    expect(el(fixture).querySelector(`[data-slot="root"]`)?.getAttribute('data-status')).toBe(status);
+    expect(text(fixture, `[data-slot="status"]`)).toBe(label);
   });
 
   it.each([
@@ -102,7 +102,7 @@ describe('GenuiActionProvenanceComponent', () => {
     const fixture = mount();
 
     expect(el(fixture).querySelector('ngx-decaf-badge')).not.toBeNull();
-    expect(text(fixture, `.${genuiActionProvenanceTheme.status}`)).not.toBe('');
+    expect(text(fixture, `[data-slot="status"]`)).not.toBe('');
     expect(fixture.componentInstance.badgeColor()).toBe(color);
   });
 
@@ -110,9 +110,9 @@ describe('GenuiActionProvenanceComponent', () => {
     setRecord({ name: 'approve', payload: { label: 'Approve' } });
     const fixture = mount();
 
-    expect(text(fixture, `.${genuiActionProvenanceTheme.label}`)).toBe('Action:');
-    expect(text(fixture, `.${genuiActionProvenanceTheme.name}`)).toBe('approve');
-    expect(text(fixture, `.${genuiActionProvenanceTheme.json}`)).toBe('{\n  "label": "Approve"\n}');
+    expect(text(fixture, `[data-slot="label"]`)).toBe('Action:');
+    expect(text(fixture, `[data-slot="name"]`)).toBe('approve');
+    expect(text(fixture, `[data-slot="json"]`)).toBe('{\n  "label": "Approve"\n}');
   });
 
   it('truncates a long payload summary at 157 characters plus an ellipsis', () => {
@@ -121,7 +121,7 @@ describe('GenuiActionProvenanceComponent', () => {
     const full = JSON.stringify(record.payload);
     expect(full.length).toBeGreaterThan(160);
 
-    const summary = el(fixture).querySelector(`.${genuiActionProvenanceTheme.summary}`);
+    const summary = el(fixture).querySelector(`[data-slot="summary"]`);
     expect(summary?.textContent).toBe(`${full.slice(0, 157)}…`);
     expect(summary?.textContent).toHaveLength(158);
     expect(summary?.textContent?.endsWith('…')).toBe(true);
@@ -134,9 +134,9 @@ describe('GenuiActionProvenanceComponent', () => {
     setRecord({ payload });
     const fixture = mount();
 
-    expect(text(fixture, `.${genuiActionProvenanceTheme.empty}`)).toBe('No payload');
-    expect(el(fixture).querySelector(`.${genuiActionProvenanceTheme.json}`)).toBeNull();
-    expect(el(fixture).querySelector(`.${genuiActionProvenanceTheme.summary}`)).toBeNull();
+    expect(text(fixture, `[data-slot="empty"]`)).toBe('No payload');
+    expect(el(fixture).querySelector(`[data-slot="json"]`)).toBeNull();
+    expect(el(fixture).querySelector(`[data-slot="summary"]`)).toBeNull();
   });
 
   it('localizes the labels into Portuguese', () => {
@@ -144,12 +144,12 @@ describe('GenuiActionProvenanceComponent', () => {
     setRecord();
     const fixture = mount();
 
-    expect(el(fixture).querySelector(`.${genuiActionProvenanceTheme.root}`)?.getAttribute('aria-label')).toBe(
+    expect(el(fixture).querySelector(`[data-slot="root"]`)?.getAttribute('aria-label')).toBe(
       'Proveniência da ação GenUI'
     );
-    expect(text(fixture, `.${genuiActionProvenanceTheme.label}`)).toBe('Ação:');
-    expect(text(fixture, `.${genuiActionProvenanceTheme.status}`)).toBe('Enviado ao modelo');
-    expect(text(fixture, `details.${genuiActionProvenanceTheme.details} summary`)).toBe('Conteúdo');
+    expect(text(fixture, `[data-slot="label"]`)).toBe('Ação:');
+    expect(text(fixture, `[data-slot="status"]`)).toBe('Enviado ao modelo');
+    expect(text(fixture, `details[data-slot="details"] summary`)).toBe('Conteúdo');
   });
 
   it('binds every theme slot through the rendered DOM', () => {
@@ -157,8 +157,8 @@ describe('GenuiActionProvenanceComponent', () => {
     const fixture = mount();
 
     for (const [slot, classes] of Object.entries(genuiActionProvenanceTheme)) {
-      if (slot === 'empty') continue;
       expectSlotRendered(fixture, classes);
+      expect(el(fixture).querySelector(`[data-slot="${slot}"]`)).not.toBeNull();
     }
     fixture.destroy();
 
@@ -168,7 +168,7 @@ describe('GenuiActionProvenanceComponent', () => {
       current === null ? current : { ...current, payload: circular, name: 'circular' }
     );
     const empty = mount();
-    expectSlotRendered(empty, genuiActionProvenanceTheme.empty);
+    expect(empty.nativeElement.textContent).toContain('No payload');
   });
 
   it('honours the IDecafComponent surface, caller classes and the dark palette', () => {
@@ -186,7 +186,7 @@ describe('GenuiActionProvenanceComponent', () => {
     fixture.componentRef.setInput('className', 'caller-class');
     fixture.detectChanges();
     expect(
-      el(fixture).querySelector(`.${genuiActionProvenanceTheme.root}`)?.classList.contains('caller-class')
+      el(fixture).querySelector(`[data-slot="root"]`)?.classList.contains('caller-class')
     ).toBe(true);
 
     const host = el(fixture);

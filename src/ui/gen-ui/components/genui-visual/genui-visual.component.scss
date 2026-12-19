@@ -2,28 +2,9 @@
 
 @include genui-palette.dark-palette;
 
-.genui-visual {
+/* Host geometry only: the visuals live as Tailwind utilities in theme.ts, and the
+ * error and invalid surfaces are library alerts whose palette comes from the
+ * alert theme. */
+:host {
   display: block;
-  margin: 0;
-}
-
-.genui-visual__title {
-  margin: 0 0 0.5rem;
-  font-weight: 600;
-}
-
-.genui-visual__frame {
-  display: block;
-  width: 100%;
-  min-height: 120px;
-  border: 0;
-  background: transparent;
-  color-scheme: light dark;
-}
-
-/* The error and invalid surfaces are library alerts; only the separation from
-   the frame belongs here, since their palette comes from the alert theme. */
-figure > ngx-decaf-alert {
-  display: block;
-  margin-top: 0.5rem;
 }

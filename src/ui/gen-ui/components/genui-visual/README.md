@@ -11,9 +11,9 @@ local interaction. It is the only node that renders model-authored markup, and i
 inside an isolated browsing context: the fragment is composed into a nested `srcdoc` document
 (`buildVisualDocument`) and mounted through an iframe with `sandbox="allow-scripts"` — no
 `allow-same-origin`, `allow-forms` or `allow-popups`. The host DOM is never touched by the
-fragment. The component takes its class hooks from `genuiVisualTheme` (`theme.ts`), implements
+fragment. The component takes its Tailwind class slots from `genuiVisualTheme` (`theme.ts`), implements
 `IDecafComponent`, carries `@Dynamic()` and follows the media service's dark palette; its
-stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+stylesheet keeps only the host geometry and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -60,34 +60,32 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Class and data hook contract (do not regress)
 
-| Hook                    | Element                                                                                                                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `genui-visual`          | Figure root, joined with `className`.                                                                                                                                                         |
-| `genui-visual__title`   | Optional `figcaption`.                                                                                                                                                                        |
-| `genui-visual__frame`   | The sandboxed iframe.                                                                                                                                                                         |
-| `genui-visual__error`   | Child-reported error, rendered by the library `ngx-decaf-alert` (`danger`, permanent, unanimated); the hook is its `className`, so it sits on the alert surface that carries `role="alert"`.  |
-| `genui-visual__invalid` | Structured rejection, rendered by the library `ngx-decaf-alert` (`warning`, permanent, unanimated); the hook is its `className`, so it sits on the alert surface that carries `role="alert"`. |
+The root keeps the non-BEM `dcf-genui-visual` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the gen-ui wiring spec
-(`genui-visual-wiring.spec.ts`) and the story `play` functions query them verbatim.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-visual` + `data-slot="root"` | Figure root, joined with `className`.      |
+| `title`           | `data-slot="title"`   | Optional `figcaption`.                                        |
+| `frame`           | `data-slot="frame"`   | The sandboxed iframe.                                         |
+| `error`           | `data-slot="error"`   | Child-reported error alert host (`ngx-decaf-alert`, `danger`, permanent, unanimated).  |
+| -                 | `data-slot="invalid"` | Structured rejection alert host (`ngx-decaf-alert`, `warning`, permanent, unanimated). |
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers and specs select on
-  `genui-visual*`; renaming breaks the wiring spec and the stories.
-- **The alert surfaces are library components.** `error` and `invalid` bind `[className]` on
-  `ngx-decaf-alert`; renaming the hooks is forbidden, but their look (icon, border, palette, role)
-  belongs to the alert theme. Do not restyle them from this stylesheet: the hook class lands on the
-  alert's inner surface, which the component's scoped CSS cannot reach.
-- **Colors live in the stylesheet, not in `theme.ts`.** The slot values are the hook class names;
-  the `.scss` resolves colors through `--dcf-g-*` → `--decaf-*` / `--dcf-color-*` and compiles
-  `_genui-palette.scss`, which is what gives the published package its dark vocabulary. A literal
-  hex is a palette violation.
+- **Keep the root hook and `data-slot` attributes stable.** Consumers, the wiring spec and the
+  stories select on `dcf-genui-visual` and the `data-slot` values.
+- **The alert surfaces are library components.** Both alerts render through `ngx-decaf-alert`;
+  their icon, border, palette and `role="alert"` belong to the alert theme. The error alert host
+  carries the `mt-2` spacing slot; do not restyle the alert surface from this component.
+- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from palette
+  tokens with its `dark:` pair; the stylesheet keeps only host geometry and compiles
+  `_genui-palette.scss` for the dark token vocabulary. A literal hex is a palette violation.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
-  `dcf-palette-dark` on the host; `:host-context(.dcf-palette-dark)` in the stylesheet reacts to
-  it (asserted by the spec and the gen-ui palette contract spec).
-- **`[style.height.px]` is behavior, not styling.** It applies the clamped child height; do not
-  move it into a class.
+  `dcf-palette-dark`, which activates the utilities' `dark:` variants and the stylesheet's palette
+  mixin.
+- **The clamped child height is behavior, not styling.** It is applied through `[ngStyle]` on the
+  iframe; do not move it into a class.
 - **Security review of the sandbox/bridge is a merge gate.** Do not relax the sandbox flags, the
   CSP, the source/origin checks or the input bounds without an explicit decision.
 

@@ -9,9 +9,9 @@ The session panel dock of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 whose spec carries `panel: true` publishes that spec to `GenuiPanelService` instead of rendering it
 inline; the dock reads the published spec for its `context.sessionId` and renders it through
 `GenuiBlockComponent`, with a header (badge, title, close button) and a localized empty state. The
-component takes its class hooks from `genuiPanelDockTheme` (`theme.ts`), implements
+component takes its Tailwind class slots from `genuiPanelDockTheme` (`theme.ts`), implements
 `IDecafComponent`, carries `@Dynamic()` and follows the media service's dark palette; its
-stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+stylesheet keeps only the host geometry and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -50,7 +50,7 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
   `emptyText` paragraph instead, never an error.
 - **Title fallback:** the heading renders `spec()?.title ?? title`, so a spec without a title shows
   the localized `panel.title`.
-- **Close:** clicking the `type="button"` close button calls `close()`, which clears the session
+- **Close:** clicking the close button calls `close()`, which clears the session
   panel in `GenuiPanelService` and then emits `closed` exactly once. The dock persists nothing.
 - **Reactivity:** `spec` is a `computed` over the service signal, so a publish from a fence in any
   order re-renders the dock without a manual refresh.
@@ -59,21 +59,22 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Class hook contract (do not regress)
 
-| Slot     | Hook                  | Element                                                                             |
-| -------- | --------------------- | ----------------------------------------------------------------------------------- |
-| `root`   | `genui-panel`         | Root `aside`, joined with `className`.                                              |
-| `header` | `genui-panel__header` | Header row.                                                                         |
-| `badge`  | `genui-panel__badge`  | Panel badge, rendered by the library `ngx-decaf-badge` (the hook sits on its host). |
-| `title`  | `genui-panel__title`  | Title heading.                                                                      |
-| `close`  | `genui-panel__close`  | Close button.                                                                       |
-| `body`   | `genui-panel__body`   | Body container around the block or empty state.                                     |
-| `empty`  | `genui-panel__empty`  | Localized empty paragraph.                                                          |
+The root keeps the non-BEM `dcf-genui-panel` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the component spec, the entry wiring spec and the
-story `play` functions query them verbatim. Colors are not in `theme.ts`; the stylesheet resolves
-them through `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` → `--dcf-color-*`. The badge and the close
-button are library components (`ngx-decaf-badge`, `ngx-decaf-button`) and take their look from the
-library theme.
+| Slot (`theme.ts`) | Hook / data attribute | Element                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------- |
+| `root`            | `dcf-genui-panel` + `data-slot="root"` | Root `aside`, joined with `className`.     |
+| `header`          | `data-slot="header"`  | Header row with its bottom rule.                              |
+| -                 | `data-slot="badge"`   | Panel badge (`ngx-decaf-badge` host).                         |
+| `title`           | `data-slot="title"`   | Title heading.                                                |
+| -                 | `data-slot="close"`   | Close button (`ngx-decaf-button` host).                       |
+| `body`            | `data-slot="body"`    | Body container around the block or empty state.               |
+| `empty`           | `data-slot="empty"`   | Localized empty paragraph.                                    |
+
+The badge and close button take their look from their library themes; colours in `theme.ts` are
+palette utilities with `dark:` pairs, and the stylesheet keeps only host geometry plus the
+`_genui-palette.scss` mixin.
 
 ## Dark palette
 
@@ -85,8 +86,8 @@ vocabulary with no extra consumer `styles` entry. The `IDecafComponent` effect t
 
 ## Gotchas
 
-- **The root hook is `genui-panel`, not `genui-panel-dock`.** It is the selector the wiring spec and
-  the stories query; renaming it breaks them.
+- **The root hook is `dcf-genui-panel`, not `dcf-genui-panel-dock`.** Consumers select on the
+  root hook and the `data-slot` attributes.
 - **The dock reads the service signal through a computed.** A published panel renders reactively;
   do not snapshot the spec in a field or the panel goes stale.
 - **`close()` clears the session panel, it does not hide the dock.** After a close the dock stays
@@ -94,8 +95,9 @@ vocabulary with no extra consumer `styles` entry. The `IDecafComponent` effect t
   decides to unmount.
 - **A stale `context.sessionId` finds no panel.** That renders the localized empty state, never an
   error; `close()` on an empty session still emits `closed`.
-- **Colors live in the stylesheet, not in `theme.ts`.** A literal hex is a palette violation and the
-  palette contract spec will fail.
+- **Colors live as palette utilities in `theme.ts`.** Every colour utility comes from palette
+  tokens with its `dark:` pair; a literal hex is a palette violation and the palette contract spec
+  will fail.
 
 ## Spec
 

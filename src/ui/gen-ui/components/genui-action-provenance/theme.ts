@@ -1,63 +1,51 @@
 /**
  * @module gen-ui/components/genui-action-provenance/theme
- * @description Theme of the GenUI action provenance renderer.
- * @summary Holds the class slots rendered by
- * {@link GenuiActionProvenanceComponent}. The slot values are the entry's
- * published class hooks, kept byte for byte because the component spec and the
- * story `play` functions query them. Colors are not carried here: the component
- * stylesheet resolves them through the `--dcf-g-*` → `--dcf-alias-*` →
- * `--decaf-*` token chain, the status fill comes from `ngx-decaf-badge`, and the
- * stylesheet compiles the `_genui-palette.scss` dark mixin.
+ * @description Tailwind class slots of the GenUI action provenance renderer.
+ * @summary Holds the class strings rendered by {@link GenuiActionProvenanceComponent}. Every slot
+ * is a plain Tailwind class string; a class that changes between palettes carries its `dark:`
+ * counterpart in the same string. Colours come only from the library palette (`gray-*`, `white`,
+ * `secondary-light-*`): muted text uses the AA-safe `text-gray-600 dark:text-gray-400` pairing,
+ * surfaces use `bg-gray-50 dark:bg-white/[0.06]` and `bg-white dark:bg-white/[0.03]`. Only the
+ * root keeps the non-BEM `dcf-genui-action-provenance` hook; structure and state are exposed
+ * through `data-slot` and `data-status` attributes, and the status fill (and its dark counterpart)
+ * comes from `ngx-decaf-badge`.
  */
 
 /**
- * @description Class slots rendered by the GenUI action provenance renderer.
- * @summary The nine published hooks of the provenance surface: the status
- * root, the status dot, the action label, the action name, the status text, the
- * payload details block, its JSON pre, the empty-payload fallback and the
- * truncated payload summary. They are stable selectors, not Tailwind utilities.
- * @property {string} root - Status root hook, joined with caller classes.
- * @property {string} dot - Status badge host hook (library `ngx-decaf-badge`).
- * @property {string} label - Localized action-name label hook.
- * @property {string} name - Action name code hook.
- * @property {string} status - Localized status label hook.
- * @property {string} details - Payload `<details>` block hook.
- * @property {string} json - Pretty-printed payload `<pre>` hook.
- * @property {string} empty - Localized empty-payload fallback hook.
- * @property {string} summary - Truncated payload summary code hook.
+ * @description Tailwind class slots rendered by the provenance renderer.
+ * @summary The slots of the provenance surface: the status root, the action name code, the payload
+ * details block, its JSON pre and the truncated payload summary. Structure is exposed through
+ * `data-slot` attributes, so no other class hook is needed.
+ * @property {string} root - Status root hook and layout utilities, joined with caller classes.
+ * @property {string} name - Action name code emphasis.
+ * @property {string} details - Payload `<details>` block (full row).
+ * @property {string} json - Pretty-printed payload `<pre>` surface.
+ * @property {string} summary - Truncated payload summary code.
  * @interface IGenuiActionProvenanceTheme
  * @memberOf module:gen-ui/components/genui-action-provenance/theme
  */
 export interface IGenuiActionProvenanceTheme {
   readonly root: string;
-  readonly dot: string;
-  readonly label: string;
   readonly name: string;
-  readonly status: string;
   readonly details: string;
   readonly json: string;
-  readonly empty: string;
   readonly summary: string;
 }
 
 /**
  * @description Theme of the GenUI action provenance renderer.
- * @summary `as const satisfies` keeps the class strings literal while the
- * compiler enforces that every slot of {@link IGenuiActionProvenanceTheme} is
- * covered. The values are the published `genui-provenance*` hooks; the
- * stylesheet owns the look so the token-based dark palette keeps working.
+ * @summary `as const satisfies` keeps the class strings literal while the compiler enforces that
+ * every slot of {@link IGenuiActionProvenanceTheme} is covered. Only the root keeps the non-BEM
+ * `dcf-genui-action-provenance` hook; the published `genui-provenance*` hooks were converted into
+ * palette utilities and `data-slot` attributes.
  * @const genuiActionProvenanceTheme
  * @type {IGenuiActionProvenanceTheme}
  * @memberOf module:gen-ui/components/genui-action-provenance/theme
  */
 export const genuiActionProvenanceTheme = {
-  root: "genui-provenance",
-  dot: "genui-provenance__dot",
-  label: "genui-provenance__label",
-  name: "genui-provenance__name",
-  status: "genui-provenance__status",
-  details: "genui-provenance__details",
-  json: "genui-provenance__json",
-  empty: "genui-provenance__empty",
-  summary: "genui-provenance__summary",
+  root: "dcf-genui-action-provenance mt-2 flex flex-wrap items-center gap-2 rounded-md bg-gray-50 px-2 py-1 text-[0.8rem] text-gray-600 dark:bg-white/[0.06] dark:text-gray-400",
+  name: "font-semibold",
+  details: "basis-full",
+  json: "m-0 mt-1 max-h-40 overflow-auto rounded-md bg-white p-2 text-xs dark:bg-white/[0.03]",
+  summary: "min-w-0 basis-full truncate text-gray-600 dark:text-gray-400",
 } as const satisfies IGenuiActionProvenanceTheme;

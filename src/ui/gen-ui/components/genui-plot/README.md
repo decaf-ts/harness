@@ -9,9 +9,10 @@ The `plot` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular/ge
 A `plot` node carries math-expression series; the component samples each expression in a
 sandboxed evaluator (`sampleExpr`, no engine and no network), projects the samples into an SVG
 box and paints line/area paths and scatter circles with an explicit color or the default token
-palette. The component takes its class hooks from `genuiPlotTheme` (`theme.ts`), implements
+palette. The component takes its Tailwind class slots from `genuiPlotTheme` (`theme.ts`), implements
 `IDecafComponent`, carries `@Dynamic()` and follows the media service's dark palette; its
-stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or style is inline.
+stylesheet keeps only the host geometry and the dark chart-4 custom-property exception and
+compiles the entry's `_genui-palette.scss` dark mixin. No template or style is inline.
 
 ## Consumer API
 
@@ -48,8 +49,8 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin. No template or
 - `line` and `area` both render as open `fill="none"` SVG paths with `stroke-width="1.2"` and
   `vector-effect="non-scaling-stroke"`; `scatter` renders one `circle` (`r="0.7"`) per point.
   The area path stays open — do not fill it.
-- Series colors paint through style bindings (`[style.stroke]`, `[style.fill]`, and the swatch
-  `[style.background]`) so CSS `var()` token expressions resolve.
+- Series colors paint through `[ngStyle]` bindings on the svg elements and the swatch so CSS
+  `var()` token expressions resolve without `[style.*]` bindings.
 - An explicit `entry.color` always wins. Otherwise the six-entry default palette cycles by
   series index (index 6 wraps to index 0), each entry a `--dcf-g-chart-N` → `--dcf-alias-chart-N`
   → palette-token chain with these fallbacks: `--dcf-color-secondary` (index 0, also falling
@@ -71,33 +72,32 @@ the `figcaption`. Keep both bindings — the story play asserts the `Waveforms` 
 
 ## Class and data hook contract (do not regress)
 
-| Hook                   | Element                               |
-| ---------------------- | ------------------------------------- |
-| `genui-plot`           | Figure root, joined with `className`. |
-| `genui-empty`          | Localized fallback paragraph.         |
-| `genui-legend`         | Legend `ul`.                          |
-| `genui-legend__swatch` | Legend color `span`.                  |
+The root keeps the non-BEM `dcf-genui-plot` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
 
-The hooks are the published selector contract: the palette contract spec and the story `play`
-function query them verbatim. `theme.ts` holds class names only — never colours.
+| Slot (`theme.ts`) | Hook / data attribute | Element                               |
+| ----------------- | --------------------- | ------------------------------------- |
+| `root`            | `dcf-genui-plot` + `data-slot="root"` | Figure root, joined with `className`. |
+| `chart`           | `data-slot="chart"`   | Chart SVG sizing and overflow.         |
+| `title`           | `data-slot="title"`   | Optional figcaption title.             |
+| `empty`           | `data-slot="empty"`   | Localized fallback paragraph.          |
+| `legend`          | `data-slot="legend"`  | Legend `ul`.                           |
+| `legendItem`      | `data-slot="legend-item"` | Legend row.                       |
+| `swatch`          | `data-slot="swatch"`  | Legend color `span`.                   |
 
-The stylesheet owns the presentation inside the component's own view (Angular's view
-encapsulation, so the hosting `GenuiNodeComponent` stylesheet cannot reach it): the figure drops
-its default margin, the `figcaption` is the 0.85rem/600 title step in `--decaf-text-color`, the
-legend is a wrapping flex row of `inline-flex` items at 0.75rem in the muted step with a 0.6rem
-rounded swatch, and `genui-empty` is a muted 0.8rem status line at `--dcf-radius-sm`. The muted
-step and the status surface fall back to the palette tokens `--dcf-color-gray-6` and
-`--dcf-color-gray-1` in light, where `--decaf-muted-color` / `--decaf-surface-alt` are not
-defined.
+The component's presentation lives as palette utilities in `theme.ts` (muted step
+`text-gray-600 dark:text-gray-400`, surfaces `bg-gray-50 dark:bg-white/[0.06]`), so the hosting
+`GenuiNodeComponent` stylesheet cannot interfere. Series colours stay in the component's palette
+token chains and the stylesheet keeps only the dark chart-4 custom-property override plus the
+palette mixin.
 
 ## Gotchas
 
-- **Never rename the published class hooks.** Consumers, the contract gate and the story play
-  select on `genui-plot` / `genui-empty` / `genui-legend` / `genui-legend__swatch`.
-- **Colors live in the token chains, not in `theme.ts`.** A literal hex outside `#fff`/`#000` is a
-  palette violation. The contract gate scans the component `.ts`, `.html`, `.scss` and `theme.ts`
-  for one; the component spec scans only the stylesheet (plus the rendered series values, which
-  must match the documented chains).
+- **Keep the root hook and `data-slot` attributes stable.** Consumers and specs select on
+  `dcf-genui-plot` and the `data-slot` values.
+- **Layout colours live as palette utilities in `theme.ts`; series colours stay in the token
+  chains.** A literal hex in `theme.ts` is a palette violation; the component spec scans the
+  stylesheet for literals and asserts the rendered series values.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; the stylesheet must keep
   `@use "../genui-palette"` + `@include genui-palette.dark-palette` so the 12 dark `--decaf-*`

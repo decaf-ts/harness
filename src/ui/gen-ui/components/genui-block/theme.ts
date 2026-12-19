@@ -1,33 +1,31 @@
 /**
  * @module gen-ui/components/genui-block/theme
- * @description Theme of the GenUI block renderer.
- * @summary Holds the class slots rendered by {@link GenuiBlockComponent}. The
- * slot values are the entry's published class hooks, kept byte for byte because
- * the component spec, the story `play` functions and the gen-ui wiring query
- * them. The `badge` hook sits on the host of the library `ngx-decaf-badge`,
- * whose own theme supplies its look. Colors are not carried here: the component
- * stylesheet resolves them through the `--dcf-g-*` → `--dcf-alias-*` →
- * `--decaf-*` token chain and compiles the `_genui-palette.scss` dark mixin.
+ * @description Tailwind class slots of the GenUI block renderer.
+ * @summary Holds the class strings rendered by {@link GenuiBlockComponent}. Every slot is a plain
+ * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
+ * the same string. Colours come only from the library palette (`gray-*`, `white` and
+ * `secondary-light-*`): muted text uses the AA-safe `text-gray-600 dark:text-gray-400` pairing,
+ * surfaces use `bg-white dark:bg-white/[0.03]` and borders use `border-gray-200
+ * dark:border-gray-700`. Only the root keeps the non-BEM `dcf-genui-block` hook; structure is
+ * exposed through `data-slot` attributes, and the badge look comes from `ngx-decaf-badge`.
  */
 
 /**
- * @description Class slots rendered by the GenUI block renderer.
- * @summary The six published hooks of the block surface: the section root, its
- * optional title header and badge, the heading, the items container and the
- * panel fallback line. They are stable selectors, not Tailwind utilities.
- * @property {string} root - Section root hook, joined with caller classes.
- * @property {string} header - Optional title header hook.
- * @property {string} badge - Localized panel badge hook.
- * @property {string} title - Spec title heading hook.
- * @property {string} items - Items container hook holding the node tree.
- * @property {string} panelHint - Panel fallback paragraph hook.
+ * @description Tailwind class slots rendered by the block renderer.
+ * @summary The slots of the block surface: the section root, its optional title header, the
+ * heading, the items container and the panel fallback line. Structure is exposed through
+ * `data-slot` attributes.
+ * @property {string} root - Section root hook and surface/layout utilities, joined with caller classes.
+ * @property {string} header - Optional title header with its accent rail.
+ * @property {string} title - Spec title heading.
+ * @property {string} items - Items container holding the node tree.
+ * @property {string} panelHint - Panel fallback paragraph.
  * @interface IGenuiBlockTheme
  * @memberOf module:gen-ui/components/genui-block/theme
  */
 export interface IGenuiBlockTheme {
   readonly root: string;
   readonly header: string;
-  readonly badge: string;
   readonly title: string;
   readonly items: string;
   readonly panelHint: string;
@@ -35,19 +33,18 @@ export interface IGenuiBlockTheme {
 
 /**
  * @description Theme of the GenUI block renderer.
- * @summary `as const satisfies` keeps the class strings literal while the
- * compiler enforces that every slot of {@link IGenuiBlockTheme} is covered.
- * The values are the published `genui-block*` hooks; the stylesheet owns the
- * look so the token-based dark palette keeps working.
+ * @summary `as const satisfies` keeps the class strings literal while the compiler enforces that
+ * every slot of {@link IGenuiBlockTheme} is covered. Only the root keeps the non-BEM
+ * `dcf-genui-block` hook; the published `genui-block*` hooks were converted into palette utilities
+ * and `data-slot` attributes.
  * @const genuiBlockTheme
  * @type {IGenuiBlockTheme}
  * @memberOf module:gen-ui/components/genui-block/theme
  */
 export const genuiBlockTheme = {
-  root: "genui-block",
-  header: "genui-block__header",
-  badge: "genui-block__badge",
-  title: "genui-block__title",
-  items: "genui-block__items",
-  panelHint: "genui-block__panel-hint",
+  root: "dcf-genui-block flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-[0.85rem] text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white",
+  header: "flex items-center gap-2 border-s-2 border-s-secondary-light-500/45 ps-2 dark:border-s-secondary-light-400/45",
+  title: "m-0 text-[0.95rem] font-semibold",
+  items: "flex flex-col",
+  panelHint: "m-0 text-[0.85rem] text-gray-600 dark:text-gray-400",
 } as const satisfies IGenuiBlockTheme;

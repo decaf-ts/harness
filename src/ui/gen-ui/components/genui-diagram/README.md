@@ -9,9 +9,9 @@ The `diagram` renderer of the gen-ui entry (`src/gen-ui`, `@decaf-ts/for-angular
 It draws a validated `GenuiDiagram` node as an SVG architecture diagram: background zones,
 routed connectors with optional labels, and node boxes with fitted label lines, sub lines and a
 corner tag. Geometry is delegated to `layoutDiagram` (`src/gen-ui/diagram-layout.ts`). The
-component takes its class hooks from `genuiDiagramTheme` (`theme.ts`), implements
+component takes its Tailwind class slots from `genuiDiagramTheme` (`theme.ts`), implements
 `IDecafComponent`, carries `@Dynamic()` and follows the media service's dark palette; its
-stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
+stylesheet keeps only the host geometry and compiles the entry's `_genui-palette.scss` dark mixin.
 
 ## Consumer API
 
@@ -26,7 +26,8 @@ stylesheet compiles the entry's `_genui-palette.scss` dark mixin.
 | `title`                                        | `undefined`                     | Computed; the optional heading (figcaption) and the svg accessible name.                                                    |
 | `variant`                                      | `'light'`                       | Computed; the `data-variant` attribute value.                                                                               |
 | `layout`, `boxes`, `edges`, `viewBox`, `zones` | Computed                        | The `layoutDiagram` result, its boxes and routed edges, the viewBox string and the positioned zones.                        |
-| `styleFor(type)`                               | -                               | Public method; resolves `{ fill, stroke }` palette token expressions for a category, defaulting unknown types to `backend`. |
+| `styleFor(type)`                               | -                               | Public method; resolves `{ fill, stroke }` palette utility classes for a category, defaulting unknown types to `backend`. |
+| `paintClass(type)` / `edgeClass(kind)`         | -                               | Public helpers; join a category's fill/stroke classes or resolve the connector classes for an edge kind. |
 | `className`                                    | `''`                            | Caller classes appended to the root slot.                                                                                   |
 | `uid`                                          | `dcf-genui-diagram-<generated>` | `IDecafComponent` instance id.                                                                                              |
 | `locale`                                       | `''`                            | Shared `IDecafComponent` locale model.                                                                                      |
@@ -46,9 +47,10 @@ it only slices the payload, styles categories and renders the result.
 
 Seven categories: `focal` (accent), `backend` (tint + accent), `store` (success), `external`
 (warning), `input` (primary), `optional` (neutral) and `security` (danger). Every `styleFor`
-entry is a palette token expression (`--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` →
-`--dcf-color-*`); a type outside the map resolves exactly like `backend`. The focal label ink
-is the contrast-white token so it stays readable on the accent fill.
+entry is a pair of palette utility classes (`fill-*`/`stroke-*`) with `dark:` counterparts; a type
+outside the map resolves exactly like `backend`. Node fills stay light pastel tints in both
+palettes with dark ink; the focal node flips its label/sub/tag ink to the dark contrast step over
+the accent fill.
 
 ## Variant, limits and i18n
 
@@ -62,30 +64,30 @@ is the contrast-white token so it stays readable on the accent fill.
 
 ## Class and data hook contract (do not regress)
 
-| Slot (`theme.ts`)       | Hook                                       | Element                                                       |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `root`                  | `genui-diagram`                            | Figure root, joined with `className`; carries `data-variant`. |
-| `title`                 | `genui-diagram__title`                     | Optional `figcaption`.                                        |
-| `empty`                 | `genui-empty`                              | Localized empty-state paragraph.                              |
-| `zone`                  | `genui-diagram__zone`                      | Background zone group (`rect` + `text`).                      |
-| `edge` / `edgeLabel`    | `genui-diagram__edge` / `__edge-label`     | Routed connector (`data-kind`) and its label.                 |
-| `node`                  | `genui-diagram__node`                      | Node group (`data-type`).                                     |
-| `label` / `sub` / `tag` | `genui-diagram__label` / `__sub` / `__tag` | Fitted label lines, sub lines and corner tag.                 |
+The root keeps the non-BEM `dcf-genui-diagram` hook and palette utilities; every other element is
+selected through a stable `data-slot` attribute (no BEM/state class hooks).
+
+| Slot (`theme.ts`)  | Hook / data attribute      | Element                                                       |
+| ------------------ | -------------------------- | ------------------------------------------------------------- |
+| `root`             | `dcf-genui-diagram` + `data-slot="root"` | Figure root, joined with `className`; carries `data-variant`. |
+| `title`            | `data-slot="title"`        | Optional `figcaption`.                                        |
+| `empty`            | `data-slot="empty"`        | Localized empty-state paragraph.                              |
+| `canvas`           | `data-slot="canvas"`       | SVG canvas surface.                                           |
+| `zone` / `zoneLabel` | `data-slot="zone"`       | Background zone group (`rect` + `text`).                      |
+| `edgeKinds` / `edgeLabel` | `data-slot="edge"`  | Routed connector (`data-kind`) and its label (`data-slot="edge-label"`). |
+| `types` / `label*` / `sub*` / `tag*` | `data-slot="node"` | Node group (`data-type`) with label, sub and tag text.     |
 
 Data hooks: `data-variant` (figure), `data-kind` (edge), `data-type` (node). The svg carries
 `role="img"` with the title-based `aria-label`.
 
 ## Gotchas
 
-- **Never rename the published class hooks or the data attributes.** The component spec and the
-  story plays select on `genui-diagram*` / `genui-empty` / `data-variant` / `data-kind` /
-  `data-type` verbatim.
-- **Colors live in the stylesheet and in the `styleFor` token map, not in `theme.ts`.** `theme.ts`
-  carries class slots only; a literal hex in either place is a palette violation.
-- **The template keeps the literal hook class next to the theme binding.** The mechanical
-  contract gate greps the literal hook in the template; the theme binding is the runtime source.
-  Do not drop either one.
-- **`styleFor` stays public.** The template and the spec call it; `TYPE_STYLE` stays local.
+- **Keep the root hook and the data attributes stable.** Specs and consumers select on
+  `dcf-genui-diagram` and `data-slot` / `data-variant` / `data-kind` / `data-type`.
+- **Colors live as palette utilities in `theme.ts`.** `styleFor(type)` returns the fill/stroke
+  utility class strings with `dark:` pairs; a literal hex in the theme or component is a palette
+  violation. The stylesheet keeps only host geometry and compiles `_genui-palette.scss`.
+- **`styleFor`, `paintClass` and `edgeClass` stay public.** The template and the spec call them.
 - **The diagram is not part of `GenuiModule`.** It is exported by the entry point and imported
   directly by `GenuiNodeComponent`; adding it to the NgModule is an unrequested public API change.
 - **No `ChangeDetectionStrategy` is added** (program policy). The renderer does not fetch,

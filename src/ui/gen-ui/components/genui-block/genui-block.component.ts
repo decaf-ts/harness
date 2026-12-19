@@ -1,3 +1,4 @@
+import { NgStyle } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, output, untracked } from '@angular/core';
 import { AngularEngineKeys, DcfBadgeComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -28,12 +29,13 @@ import { GenuiNodeComponent } from '../genui-node/genui-node.component';
  * rehydrates state for the new key.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiBlockTheme}, implements {@link IDecafComponent},
+ * Tailwind class slots from {@link genuiBlockTheme}, implements {@link IDecafComponent},
  * carries `@Dynamic()` so the engine registry can render it by tag, and follows
  * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the host
+ * geometry and compiles the `_genui-palette.scss` dark mixin, so the published
+ * package carries the dark `--decaf-*` vocabulary with no extra consumer `styles`
+ * entry.
  * @class GenuiBlockComponent
  * @example
  * ```html
@@ -45,12 +47,12 @@ import { GenuiNodeComponent } from '../genui-node/genui-node.component';
   selector: 'ngx-decaf-genui-block',
   templateUrl: './genui-block.component.html',
   styleUrl: './genui-block.component.scss',
-  imports: [DcfBadgeComponent, GenuiNodeComponent, GenuiActionProvenanceComponent],
+  imports: [NgStyle, DcfBadgeComponent, GenuiNodeComponent, GenuiActionProvenanceComponent],
   standalone: true,
 })
 export class GenuiBlockComponent implements IDecafComponent {
-  /** Theme slots (published class hooks) of the block renderer. */
-  protected readonly theme: IGenuiBlockTheme = genuiBlockTheme;
+  /** Theme slots (Tailwind class strings) of the block renderer. */
+  readonly theme: IGenuiBlockTheme = genuiBlockTheme;
   private readonly actions = inject(GenuiActionService);
   private readonly i18n = inject(GenuiI18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

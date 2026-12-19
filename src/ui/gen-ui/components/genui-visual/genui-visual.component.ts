@@ -1,10 +1,9 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgStyle } from '@angular/common';
 import {
   Component,
   ElementRef,
   type OnDestroy,
   type OnInit,
-  SecurityContext,
   computed,
   effect,
   inject,
@@ -45,17 +44,18 @@ import {
  * and applies the child-reported height, surfaces child errors, and shows a
  * localized structured rejection for blank, non-string, or oversized input
  * without ever executing it. Both alert surfaces render through the library
- * `ngx-decaf-alert` (permanent and unanimated), so the `error` and `invalid`
- * hooks, their `role="alert"` and their palette live on the alert surface; the
- * component stylesheet only spaces them under the frame.
+ * `ngx-decaf-alert` (permanent and unanimated), so the `role="alert"` and the
+ * palette live on the alert surface; the `error` alert host is spaced under the
+ * frame by the theme slot and structure is exposed through `data-slot`.
  *
  * The component renders through an external template and stylesheet, takes its
- * class hooks from {@link genuiVisualTheme}, implements {@link IDecafComponent},
- * carries `@Dynamic()` so the engine registry can render it by tag, and follows
- * the media service's dark palette through
- * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet compiles the
- * `_genui-palette.scss` dark mixin, so the published package carries the dark
- * `--decaf-*` vocabulary with no extra consumer `styles` entry.
+ * Tailwind class slots from {@link genuiVisualTheme}, implements
+ * {@link IDecafComponent}, carries `@Dynamic()` so the engine registry can
+ * render it by tag, and follows the media service's dark palette through
+ * {@link AngularEngineKeys.DARK_PALETTE_CLASS}. The stylesheet keeps only the
+ * host geometry and compiles the `_genui-palette.scss` dark mixin, so the
+ * published package carries the dark `--decaf-*` vocabulary with no extra
+ * consumer `styles` entry.
  * @class GenuiVisualComponent
  * @example
  * ```html
@@ -100,12 +100,12 @@ import {
   selector: 'ngx-decaf-genui-visual',
   templateUrl: './genui-visual.component.html',
   styleUrl: './genui-visual.component.scss',
-  imports: [DcfAlertComponent],
+  imports: [NgStyle, DcfAlertComponent],
   standalone: true,
 })
 export class GenuiVisualComponent implements IDecafComponent, OnInit, OnDestroy {
-  /** Theme slots (published class hooks) of the visual renderer. */
-  protected readonly theme: IGenuiVisualTheme = genuiVisualTheme;
+  /** Theme slots (Tailwind class strings) of the visual renderer. */
+  readonly theme: IGenuiVisualTheme = genuiVisualTheme;
   private readonly doc = inject(DOCUMENT);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(GenuiI18nService);
@@ -138,6 +138,9 @@ export class GenuiVisualComponent implements IDecafComponent, OnInit, OnDestroy 
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+
+  /** Clamped child-reported height bound through `ngStyle`. */
+  readonly frameStyle = computed(() => ({ height: this.height() === null ? null : `${this.height()}px` }));
 
   /** @description Whether the fragment is safe to attempt to render. */
   readonly renderable = computed<boolean>(() => {
