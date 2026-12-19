@@ -319,6 +319,43 @@ describe('GenuiNodeComponent render contract', () => {
     expect(host.classList.contains('dcf-palette-dark')).toBe(false);
   });
 
+  it('lays out each step row with the stepsItem flex slot', () => {
+    const fixture = mountNode({
+      type: 'steps',
+      current: 1,
+      steps: [
+        { title: 'Prepare', desc: 'Collect inputs' },
+        { title: 'Review' },
+      ],
+    } as GenuiNode);
+
+    const items = Array.from(el(fixture).querySelectorAll('[data-testid="genui-steps"] li'));
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      for (const cls of genuiNodeTheme.stepsItem.split(' ')) {
+        expect(item.classList.contains(cls)).toBe(true);
+      }
+    }
+    expect(items.map((item) => item.getAttribute('data-state'))).toEqual(['done', 'current']);
+    expect(items[0].querySelector('[aria-hidden="true"]')?.classList.contains('rounded-full')).toBe(true);
+  });
+
+  it('renders the authored date-picker value when no field value is stored', () => {
+    const fixture = mountNode({ type: 'date-picker', id: 'due', value: '2026-12-18' } as GenuiNode);
+
+    const input = el(fixture).querySelector<HTMLInputElement>('[data-testid="genui-date"] input');
+    expect(input?.value).toBe('2026-12-18');
+  });
+
+  it('prefers the stored field value over the authored date-picker default', () => {
+    const state = new GenuiBlockState();
+    state.setField('due', '2026-12-31');
+    const fixture = mountNode({ type: 'date-picker', id: 'due', value: '2026-12-18' } as GenuiNode, state);
+
+    const input = el(fixture).querySelector<HTMLInputElement>('[data-testid="genui-date"] input');
+    expect(input?.value).toBe('2026-12-31');
+  });
+
   it('registers with the rendering engine under its tag', () => {
     expect(NgxRenderingEngine.components('ngx-decaf-genui-node').constructor).toBe(GenuiNodeComponent);
   });

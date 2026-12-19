@@ -365,7 +365,7 @@
         @case ("steps") {
           <ol [class]="theme.steps" data-testid="genui-steps">
             @for (step of n().steps; track $index) {
-              <li [attr.data-state]="stepState($index, n().current)">
+              <li [class]="theme.stepsItem" [attr.data-state]="stepState($index, n().current)">
                 <span [class]="stepDotClass(stepState($index, n().current))" aria-hidden="true"></span>
                 <div>
                   <span [class]="theme.stepsTitle" data-testid="genui-steps-title">{{ step.title }}</span>
@@ -775,7 +775,7 @@
                 type="date"
                 [for]="fieldId('date')"
                 [name]="dateKey(node(), '')"
-                [value]="fieldValue(dateKey(node(), ''))"
+                [value]="fieldValue(dateKey(node(), '')) || (n().value ?? '')"
                 [min]="n().min ?? ''"
                 [max]="n().max ?? ''"
                 data-testid="genui-date"

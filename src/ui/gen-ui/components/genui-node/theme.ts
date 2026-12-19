@@ -5,7 +5,10 @@
  * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
  * the same string. Colours come only from the library palette (`gray-*`, `white`, `primary-*`,
  * `secondary-light-*`, `success-*`, `warning-*` and `error-*`): muted text uses the AA-safe
- * `text-gray-500 dark:text-gray-400` pairing, surfaces use `bg-white dark:bg-white/[0.03]` and
+ * `text-gray-500 dark:text-gray-400` pairing on neutral surfaces, `text-gray-600 dark:text-gray-400`
+ * on the tinted hero panel and muted tone/icon slots (`heroSubtitle`, `textTones.muted`,
+ * `iconTones.muted`) and full-contrast inherited ink
+ * on tinted block cells (`blocksCellSub`); surfaces use `bg-white dark:bg-white/[0.03]` and
  * borders use `border-gray-200 dark:border-gray-700`. The keyed records paint the states the
  * renderer derives (text size/tone, card tone, block cell variant/tone, table cell type, step
  * state, quiz outcome and button tone); the modifier slots repeat their base classes so one
@@ -127,7 +130,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} blocksCells - Blocks cell group.
  * @property {string} blocksCell - One blocks cell layout.
  * @property {Readonly<Record<GenuiNodeBlockBg, string>>} blocksCellBg - Blocks cell background per variant/tone.
- * @property {string} blocksCellSub - Blocks cell subtext.
+ * @property {string} blocksCellSub - Blocks cell subtext in the inherited full-contrast ink.
  * @property {string} list - List reset and rhythm.
  * @property {string} tableWrap - Scrollable table wrapper.
  * @property {string} tableWrapProse - Scrollable table wrapper allowing wrapped cells.
@@ -154,6 +157,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} legendSwatch - Chart legend colour swatch.
  * @property {string} tabsPanel - Tab panel body column.
  * @property {string} steps - Steps list reset.
+ * @property {string} stepsItem - One step row (flex row, top aligned, gap between dot and text).
  * @property {string} stepsDot - Todo step dot.
  * @property {string} stepsDotDone - Done step dot.
  * @property {string} stepsDotCurrent - Current step dot.
@@ -317,6 +321,7 @@ export interface IGenuiNodeTheme {
   readonly legendSwatch: string;
   readonly tabsPanel: string;
   readonly steps: string;
+  readonly stepsItem: string;
   readonly stepsDot: string;
   readonly stepsDotDone: string;
   readonly stepsDotCurrent: string;
@@ -429,7 +434,7 @@ export const genuiNodeTheme = {
   },
   textMuted: 'text-gray-500 dark:text-gray-400',
   textTones: {
-    muted: 'text-gray-500 dark:text-gray-400',
+    muted: 'text-gray-600 dark:text-gray-400',
     danger: 'text-error-700 dark:text-error-400',
     success: 'text-success-700 dark:text-success-400',
     warning: 'text-warning-700 dark:text-warning-400',
@@ -476,7 +481,7 @@ export const genuiNodeTheme = {
     'text-[0.72rem] tracking-[0.08em] text-primary-700 uppercase dark:text-primary-300',
   heroValue: 'text-[2.4rem] leading-none font-bold',
   heroTitle: 'm-0 text-[1.05rem]',
-  heroSubtitle: 'm-0 text-gray-500 dark:text-gray-400',
+  heroSubtitle: 'm-0 text-gray-600 dark:text-gray-400',
   heroDelta: 'text-[0.8rem] text-success-700 dark:text-success-400',
   spark: 'h-6 w-full text-secondary-light-500 dark:text-secondary-light-400',
   sparkInline:
@@ -508,7 +513,7 @@ export const genuiNodeTheme = {
   icon: 'inline-flex items-center justify-center',
   iconTile: 'h-8 w-8 rounded-lg bg-gray-100 dark:bg-white/[0.06]',
   iconTones: {
-    muted: 'text-gray-500 dark:text-gray-400',
+    muted: 'text-gray-600 dark:text-gray-400',
     danger: 'text-error-700 dark:text-error-400',
     success: 'text-success-700 dark:text-success-400',
     warning: 'text-warning-700 dark:text-warning-400',
@@ -531,7 +536,7 @@ export const genuiNodeTheme = {
     warning: 'bg-warning-500/20 dark:bg-warning-500/20',
     danger: 'bg-error-500/20 dark:bg-error-500/20',
   },
-  blocksCellSub: 'text-[0.6rem] opacity-70',
+  blocksCellSub: 'text-[0.6rem]',
   list: 'm-0 flex list-disc flex-col gap-[0.2rem] pl-[1.2rem]',
   tableWrap: 'overflow-x-auto',
   tableWrapProse: 'overflow-x-auto [&_td]:whitespace-normal',
@@ -564,6 +569,7 @@ export const genuiNodeTheme = {
     'mr-1 inline-block h-[0.6rem] w-[0.6rem] rounded-sm bg-secondary-light-500 dark:bg-secondary-light-400',
   tabsPanel: 'flex flex-col gap-2',
   steps: 'm-0 flex list-none flex-col gap-[0.4rem] p-0',
+  stepsItem: 'flex items-start gap-2',
   stepsDot: 'mt-[0.3rem] h-[0.7rem] w-[0.7rem] rounded-full bg-gray-300 dark:bg-gray-600',
   stepsDotDone: 'mt-[0.3rem] h-[0.7rem] w-[0.7rem] rounded-full bg-success-500 dark:bg-success-400',
   stepsDotCurrent:

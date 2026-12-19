@@ -172,6 +172,29 @@ describe("batch B9 standards and native elements", () => {
     }
   });
 
+  it("keeps the steps row flex layout slot bound on every step item", () => {
+    const theme = read("src/ui/gen-ui/components/genui-node/theme.ts");
+    expect(theme).toMatch(/readonly stepsItem: string;/);
+    expect(theme).toMatch(/stepsItem:\s*'[^']*\bflex\b[^']*\bitems-start\b[^']*\bgap-2\b[^']*'/);
+    const html = read("src/ui/gen-ui/components/genui-node/genui-node.component.html");
+    expect(html).toMatch(/<li \[class\]="theme\.stepsItem" \[attr\.data-state\]=/);
+  });
+
+  it("keeps the authored date-picker default as the single-date fallback", () => {
+    const html = read("src/ui/gen-ui/components/genui-node/genui-node.component.html");
+    const single = /<ngx-decaf-input\b[^>]*data-testid="genui-date"[^>]*>/s.exec(html)?.[0] ?? "";
+    expect(single).toContain('[value]="fieldValue(dateKey(node(), \'\')) || (n().value ?? \'\')"');
+    expect(single).toContain("[name]=\"dateKey(node(), '')\"");
+  });
+
+  it("keeps the tinted-surface slots on AA-safe full-contrast ink", () => {
+    const theme = read("src/ui/gen-ui/components/genui-node/theme.ts");
+    expect(theme).toMatch(/heroSubtitle:\s*'[^']*\btext-gray-600\b[^']*\bdark:text-gray-400\b[^']*'/);
+    expect(theme).toMatch(/blocksCellSub:\s*'[^']*text-\[0\.6rem\][^']*'/);
+    expect(theme).not.toMatch(/blocksCellSub:\s*'[^']*opacity-70/);
+    expect(theme).not.toMatch(/iconTones:\s*\{[^}]*muted:\s*'text-gray-500/);
+  });
+
   it("keeps tests free of the removed B9 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b9-standards.test.ts";
     const files = [
