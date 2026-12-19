@@ -1,0 +1,255 @@
+<section [class]="theme.root" data-testid="eval-run-page">
+  <aside [class]="theme.cases" data-testid="eval-run-cases">
+    <header [class]="theme.casesHead">
+      <div [class]="theme.casesTitle">
+        <span>{{ 'harness.evals.cases' | translate }}</span>
+        <code>{{ run()?.id || '—' }}</code>
+      </div>
+      <div [class]="theme.casesCounts">
+        <span
+          [class]="theme.pill + ' ' + theme.gateTone['pass']"
+          data-slot="pill"
+          data-state="pass"
+          >{{ run()?.passedCases ?? 0 }} {{ 'harness.evals.pass' | translate }}</span
+        >
+        <span
+          [class]="theme.pill + ' ' + theme.gateTone['fail']"
+          data-slot="pill"
+          data-state="fail"
+          >{{ run()?.failedCases ?? 0 }} {{ 'harness.evals.fail' | translate }}</span
+        >
+      </div>
+    </header>
+    <div [class]="theme.casesScroll" role="list">
+      @for (result of results(); track result.id) {
+        <div role="listitem">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="isActive(result) ? theme.caseActive : theme.case"
+            [attr.data-testid]="'eval-case-' + result.caseId"
+            [attr.data-state]="isActive(result) ? 'active' : 'inactive'"
+            [harnessInnerAria]="{ 'aria-current': isActive(result) ? 'true' : null }"
+            (clickEvent)="selectCase.emit(result.caseId)"
+          >
+            <span
+              [class]="result.passed ? theme.caseIconPass : theme.caseIconFail"
+              data-slot="case-status"
+              [attr.data-state]="result.passed ? 'pass' : 'fail'"
+            >
+              {{ result.passed ? '✓' : '✕' }}
+            </span>
+            <span [class]="theme.caseBody">
+              <span [class]="theme.caseId" data-slot="case-id">{{ result.caseId }}</span>
+              <span [class]="theme.caseName">{{ summary(result.input) }}</span>
+            </span>
+            <span [class]="theme.caseScore">{{ result.score.toFixed(2) }}</span>
+          </ngx-decaf-button>
+        </div>
+      } @empty {
+        <p [class]="theme.empty" role="status" aria-live="polite" data-testid="eval-run-empty">
+          {{ 'harness.evals.noResults' | translate }}
+        </p>
+      }
+    </div>
+  </aside>
+
+  <div [class]="theme.main">
+    @if (error()) {
+      <p [class]="theme.emptyFail" role="alert" aria-live="assertive" data-testid="eval-run-error">{{ error() }}</p>
+    }
+    @if (loading()) {
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="eval-run-loading">
+        {{ 'harness.evals.loading' | translate }}
+      </p>
+    }
+    <header [class]="theme.top">
+      <span [class]="theme.crumb" data-slot="crumb"
+        >{{ 'harness.evals.title' | translate }} / {{ suite()?.title || '—' }} /
+        {{ 'harness.evals.run' | translate }} /</span
+      >
+      <h1 [class]="theme.topTitle">{{ run()?.id || '—' }}</h1>
+      <span
+        [class]="
+          theme.pill +
+          ' ' +
+          (run()?.status === 'passed'
+            ? theme.gateTone['pass']
+            : run()?.status === 'failed'
+              ? theme.gateTone['fail']
+              : '')
+        "
+        data-slot="pill"
+        [attr.data-state]="run()?.status === 'passed' ? 'pass' : run()?.status === 'failed' ? 'fail' : 'none'"
+      >
+        {{ run()?.status || 'queued' }}
+      </span>
+      <span [class]="theme.topSpacer"></span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="eval-run-stop"
+        (clickEvent)="stop.emit()"
+      >
+        {{ 'harness.evals.stop' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="eval-run-rerun"
+        (clickEvent)="rerunFailed.emit()"
+      >
+        {{ 'harness.evals.rerunFailed' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="eval-run-results"
+        (clickEvent)="openResults.emit()"
+      >
+        {{ 'harness.evals.openResults' | translate }}
+      </ngx-decaf-button>
+    </header>
+
+    <div [class]="theme.bar" data-testid="eval-run-bar">
+      <span [class]="theme.barLabel">{{ run()?.totalCases ?? 0 }} {{ 'harness.evals.cases' | translate }}</span>
+      <span
+        [class]="theme.barTrack"
+        role="progressbar"
+        [attr.aria-label]="
+          ('harness.evals.passRate' | translate) + ' ' + (run()?.passedCases ?? 0) + '/' + (run()?.totalCases ?? 0)
+        "
+        [attr.aria-valuenow]="pctNum(run()?.passRate)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <span [class]="theme.barFill" [ngStyle]="{ width: pctNum(run()?.passRate) + '%' }"></span>
+      </span>
+      <span [class]="theme.barLabel">{{ run()?.passedCases ?? 0 }} / {{ run()?.totalCases ?? 0 }}</span>
+      <span [class]="theme.pill">{{ run()?.model || '—' }}</span>
+    </div>
+
+    <div
+      [class]="theme.body"
+      role="region"
+      tabindex="0"
+      data-slot="trace-body"
+      [attr.aria-label]="'harness.evals.runTrace' | translate"
+    >
+      @if (active(); as result) {
+        <article [class]="theme.card" data-testid="eval-case-trace">
+          <header [class]="theme.cardHead">
+            <h2 [class]="theme.cardTitle">{{ result.caseId }} · {{ summary(result.input) }}</h2>
+            <span
+              [class]="theme.pill + ' ' + (result.passed ? theme.gateTone['pass'] : theme.gateTone['fail'])"
+              data-slot="pill"
+              [attr.data-state]="result.passed ? 'pass' : 'fail'"
+            >
+              {{ result.passed ? ('harness.evals.pass' | translate) : ('harness.evals.fail' | translate) }} ·
+              {{ result.score.toFixed(2) }}
+            </span>
+          </header>
+          <div [class]="theme.cardBody">
+            <section [class]="theme.panel">
+              <h3 [class]="theme.panelHead">
+                <span [class]="theme.tagInput">INPUT</span> {{ 'harness.evals.caseInput' | translate }}
+              </h3>
+              <pre [class]="theme.code" data-slot="code" data-state="neutral">{{ result.input }}</pre>
+            </section>
+            <section [class]="theme.panel">
+              <h3 [class]="theme.panelHead">
+                <span [class]="theme.tagModel">MODEL</span> {{ 'harness.evals.modelOutput' | translate }}
+              </h3>
+              <pre
+                [class]="!result.passed ? theme.codeFail : theme.code"
+                data-slot="code"
+                [attr.data-state]="result.passed ? 'pass' : 'fail'"
+                >{{ result.output || '—' }}</pre
+              >
+              <p [class]="theme.help" data-slot="help">
+                {{ 'harness.evals.groundTruth' | translate }}: <code>{{ result.expected || '—' }}</code>
+              </p>
+            </section>
+            <section [class]="theme.panel">
+              <h3 [class]="theme.panelHead">
+                <span [class]="theme.tagGraders">GRADERS</span> {{ 'harness.evals.scoring' | translate }}
+              </h3>
+              @for (score of result.graderScores; track score.graderId) {
+                <div [class]="theme.grade">
+                  <span [class]="theme.pill">{{ score.kind }}</span>
+                  <span [class]="theme.gradeReason" data-slot="grade-reason">{{
+                    score.reason || score.graderId
+                  }}</span>
+                  <span
+                    [class]="theme.gradeScore + ' ' + (score.passed ? theme.gateTone['pass'] : theme.gateTone['fail'])"
+                    data-slot="grade-score"
+                    [attr.data-state]="score.passed ? 'pass' : 'fail'"
+                    >{{ score.score.toFixed(2) }}</span
+                  >
+                </div>
+              }
+              <div [class]="theme.grade + ' ' + theme.gradeTotal">
+                <b>{{ 'harness.evals.weightedScore' | translate }}</b>
+                <span
+                  [class]="theme.gradeScore + ' ' + (result.passed ? theme.gateTone['pass'] : theme.gateTone['fail'])"
+                  data-slot="grade-score"
+                  [attr.data-state]="result.passed ? 'pass' : 'fail'"
+                  >{{ result.score.toFixed(2) }}</span
+                >
+              </div>
+              @if (result.reason) {
+                <p [class]="theme.help" data-slot="help">{{ result.reason }}</p>
+              }
+            </section>
+          </div>
+        </article>
+      } @else {
+        <p [class]="theme.empty" role="status" aria-live="polite">
+          {{ 'harness.evals.selectCase' | translate }}
+        </p>
+      }
+
+      <section [class]="theme.card" data-testid="eval-run-trace">
+        <header [class]="theme.cardHead">
+          <h2 [class]="theme.cardTitle">{{ 'harness.evals.runTrace' | translate }}</h2>
+        </header>
+        <table [class]="theme.table">
+          <caption class="sr-only">{{ 'harness.evals.runTrace' | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                {{ 'harness.evals.case' | translate }}
+              </th>
+              <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                {{ 'harness.evals.status' | translate }}
+              </th>
+              <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                {{ 'harness.evals.score' | translate }}
+              </th>
+              <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                {{ 'harness.evals.duration' | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (result of results(); track result.id) {
+              <tr>
+                <td [class]="theme.tableCell">
+                  <code>{{ result.caseId }}</code>
+                </td>
+                <td [class]="theme.tableCell">
+                  {{ result.passed ? ('harness.evals.pass' | translate) : ('harness.evals.fail' | translate) }}
+                </td>
+                <td [class]="theme.tableCell + ' ' + theme.num">{{ result.score.toFixed(2) }}</td>
+                <td [class]="theme.tableCell + ' ' + theme.num">{{ result.durationMs }} ms</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</section>

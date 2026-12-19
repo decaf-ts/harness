@@ -4850,7 +4850,7 @@ test.describe("SAA-4218 evals family", () => {
 //   C1 every `--dcf-alias-text-tertiary` -> `text-secondary`
 //   C2/C4 pass/warn/fail text -> `state-*-strong`
 //   C3 primary buttons + active chip -> `text-inverse` on brand fill
-//   C5 `.er-body` / `.pe-right` -> role=region tabindex=0 focusable scroll
+//   C5 trace body / prompt workspace -> role=region tabindex=0 focusable scroll
 // Verification only; no product source is modified.
 // ---------------------------------------------------------------------------
 
@@ -4891,54 +4891,57 @@ interface ContrastTarget {
 // C3 = primary buttons / active chip (inverse text on brand fill).
 const SAA_4225_TARGETS: Record<string, ContrastTarget[]> = {
   evals: [
-    { token: "C1", selector: ".ev-crumb" },
-    { token: "C1", selector: ".ev-tile__k" },
-    { token: "C1", selector: ".ev-tile__s" },
-    { token: "C1", selector: ".ev-table th" },
-    { token: "C1", selector: ".ev-item__meta" },
-    { token: "C2", selector: ".ev-item__rate.is-fail" },
-    { token: "C2", selector: ".ev-pill.is-fail" },
-    { token: "C3", selector: ".ev-btn--primary" },
+    { token: "C1", selector: '[data-slot="crumb"]' },
+    { token: "C1", selector: '[data-slot="tile-label"]' },
+    { token: "C1", selector: '[data-slot="tile-sub"]' },
+    { token: "C1", selector: '[data-slot="table-head"]' },
+    { token: "C1", selector: '[data-slot="item-meta"]' },
+    { token: "C2", selector: '[data-slot="suite-rate"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="fail"]' },
+    { token: "C3", selector: '[data-testid="evals-new-run"] button' },
   ],
   run: [
-    { token: "C1", selector: ".er-crumb" },
-    { token: "C1", selector: ".er-table th" },
-    { token: "C1", selector: ".er-case__id" },
-    { token: "C1", selector: ".er-help" },
-    { token: "C1", selector: ".er-grade__reason" },
-    { token: "C2", selector: ".er-pill.is-fail" },
-    { token: "C2", selector: ".er-case__i.is-pass" },
-    { token: "C2", selector: ".er-case__i.is-fail" },
-    { token: "C2", selector: ".er-grade__s.is-pass" },
-    { token: "C3", selector: ".er-btn--primary" },
+    { token: "C1", selector: '[data-slot="crumb"]' },
+    { token: "C1", selector: '[data-slot="table-head"]' },
+    { token: "C1", selector: '[data-slot="case-id"]' },
+    { token: "C1", selector: '[data-slot="help"]' },
+    { token: "C1", selector: '[data-slot="grade-reason"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="case-status"][data-state="pass"]' },
+    { token: "C2", selector: '[data-slot="case-status"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="grade-score"][data-state="pass"]' },
+    { token: "C3", selector: '[data-testid="eval-run-results"] button' },
   ],
   results: [
-    { token: "C1", selector: ".rs-crumb" },
-    { token: "C1", selector: ".rs-table th" },
-    { token: "C1", selector: ".rs-tile__k" },
-    { token: "C1", selector: ".rs-tile__s" },
-    { token: "C1", selector: ".rs-muted" },
-    { token: "C2", selector: ".rs-tile__v.is-pass" },
-    { token: "C2", selector: ".rs-tile__v.is-fail" },
-    { token: "C2", selector: ".rs-pill.is-warn" },
-    { token: "C2", selector: ".rs-mono.is-fail" },
-    { token: "C2", selector: ".rs-num.is-fail" },
-    { token: "C3", selector: ".rs-btn--primary" },
+    { token: "C1", selector: '[data-slot="crumb"]' },
+    { token: "C1", selector: '[data-slot="table-head"]' },
+    { token: "C1", selector: '[data-slot="tile-label"]' },
+    { token: "C1", selector: '[data-slot="tile-sub"]' },
+    { token: "C1", selector: '[data-slot="muted"]' },
+    { token: "C2", selector: '[data-slot="tile-value"][data-state="pass"]' },
+    { token: "C2", selector: '[data-slot="tile-value"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="warn"]' },
+    { token: "C2", selector: '[data-slot="mono"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="num"][data-state="fail"]' },
+    { token: "C3", selector: '[data-testid="eval-results-promote"] button' },
   ],
   prompt: [
-    { token: "C1", selector: ".pe-crumb" },
-    { token: "C1", selector: ".pe-label" },
-    { token: "C1", selector: ".pe-table th" },
-    { token: "C1", selector: ".pe-muted" },
-    { token: "C1", selector: ".pe-tile__k" },
-    { token: "C1", selector: ".pe-tile__s" },
-    { token: "C2", selector: ".pe-tile__v.is-pass" },
-    { token: "C2", selector: ".pe-pill.is-pass" },
-    { token: "C2", selector: ".pe-pill.is-warn" },
-    { token: "C2", selector: ".pe-pill.is-fail" },
-    { token: "C2", selector: ".pe-reg__d" },
-    { token: "C3", selector: ".pe-btn--primary" },
-    { token: "C3", selector: ".pe-chip.is-active" },
+    { token: "C1", selector: '[data-slot="crumb"]' },
+    { token: "C1", selector: '[data-slot="label"]' },
+    { token: "C1", selector: '[data-slot="table-head"]' },
+    { token: "C1", selector: '[data-slot="muted"]' },
+    { token: "C1", selector: '[data-slot="tile-label"]' },
+    { token: "C1", selector: '[data-slot="tile-sub"]' },
+    { token: "C2", selector: '[data-slot="tile-value"][data-state="pass"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="pass"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="warn"]' },
+    { token: "C2", selector: '[data-slot="pill"][data-state="fail"]' },
+    { token: "C2", selector: '[data-slot="regression-delta"]' },
+    { token: "C3", selector: '[data-testid="prompt-eval-run"] button' },
+    {
+      token: "C3",
+      selector: '[data-testid^="prompt-model-"][data-state="active"] button',
+    },
   ],
 };
 
@@ -5027,7 +5030,7 @@ test.describe("SAA-4225 evals family contrast", () => {
 
 test.describe("SAA-4225 evals scroll-region keyboard", () => {
   for (const viewport of SAA_4218_VIEWPORTS) {
-    test(`.er-body and .pe-right tabbable, focus ring, scroll (${viewport.name})`, async ({
+    test(`trace body and prompt workspace tabbable, focus ring, scroll (${viewport.name})`, async ({
       page,
     }) => {
       await page.setViewportSize({
@@ -5038,13 +5041,14 @@ test.describe("SAA-4225 evals scroll-region keyboard", () => {
       const seeded = await seedEvalSuite(page, api);
 
       await openApp(page, `/evals/runs/${seeded.runId}`);
-      await expect(page.locator(".er-body")).toHaveAttribute("role", "region");
-      await expect(page.locator(".er-body")).toHaveAttribute("tabindex", "0");
-      await expect(page.locator(".er-body")).toHaveAttribute("aria-label", /.+/);
-      const erOutline = await tabToSelector(page, ".er-body", 250);
+      const traceBody = '[data-slot="trace-body"]';
+      await expect(page.locator(traceBody)).toHaveAttribute("role", "region");
+      await expect(page.locator(traceBody)).toHaveAttribute("tabindex", "0");
+      await expect(page.locator(traceBody)).toHaveAttribute("aria-label", /.+/);
+      const erOutline = await tabToSelector(page, traceBody, 250);
       expect(erOutline, `er-body outline ${erOutline}`).toMatch(/solid/);
       expect(erOutline).not.toMatch(/none|0px/);
-      const erScroll = await scrollRegion4225(page, ".er-body");
+      const erScroll = await scrollRegion4225(page, traceBody);
 
       await openApp(
         page,
@@ -5054,13 +5058,14 @@ test.describe("SAA-4225 evals scroll-region keyboard", () => {
       await expect(
         page.locator('[data-testid="prompt-result-B-gpt-5-mini"]'),
       ).toBeVisible();
-      await expect(page.locator(".pe-right")).toHaveAttribute("role", "region");
-      await expect(page.locator(".pe-right")).toHaveAttribute("tabindex", "0");
-      await expect(page.locator(".pe-right")).toHaveAttribute("aria-label", /.+/);
-      const peOutline = await tabToSelector(page, ".pe-right", 250);
+      const promptWorkspace = '[data-slot="workspace"]';
+      await expect(page.locator(promptWorkspace)).toHaveAttribute("role", "region");
+      await expect(page.locator(promptWorkspace)).toHaveAttribute("tabindex", "0");
+      await expect(page.locator(promptWorkspace)).toHaveAttribute("aria-label", /.+/);
+      const peOutline = await tabToSelector(page, promptWorkspace, 250);
       expect(peOutline, `pe-right outline ${peOutline}`).toMatch(/solid/);
       expect(peOutline).not.toMatch(/none|0px/);
-      const peScroll = await scrollRegion4225(page, ".pe-right");
+      const peScroll = await scrollRegion4225(page, promptWorkspace);
 
       await record4225(`keyboard-${viewport.name}.json`, {
         erOutline,
@@ -5158,13 +5163,10 @@ test.describe("SAA-4225 evals axe", () => {
 
 // ---------------------------------------------------------------------------
 // SAA-4242 (P9-A, parent SAA-3982) — scoped re-verify of the single C4 fail-
-// badge contrast defect (F1) from SAA-4225/SAA-4226. The failing-case badge
-// `.er-case__i.is-fail` used `state-danger-soft`, which resolves to the
-// saturated `error-secondary` fill in both themes (2.96:1 light / 1.66:1 dark).
-// The fix pairs a pale `color-mix(... 14%, surface-canvas)` tint with
-// `state-danger-strong` text (also applied to `.er-code.is-fail`,
-// `.pe-diff .pe-del` and `.pe-reg`). Frozen client: index 06fdc642…, main
-// dc72fda4…, built 2026-12-12T21:21Z, eval chunk chunk-AWESPCII.js.
+// badge contrast defect (F1) from SAA-4225/SAA-4226. The failing-case status
+// disc used a saturated danger fill in both themes (2.96:1 light / 1.66:1 dark).
+// The fix pairs a pale tint with the strong danger text (also applied to the
+// failing model output block, the removed diff line and the regression delta).
 // Verification only; no product source is modified and the SAA-4225 tests are
 // left untouched so their pass proves the fix, not a test edit.
 // ---------------------------------------------------------------------------
@@ -5215,35 +5217,51 @@ test.describe("SAA-4242 fail-badge contrast re-verify", () => {
         const seeded = await seedEvalSuite(page, api);
 
         await openApp(page, `/evals/runs/${seeded.runId}`);
-        await expect(page.locator(".er-case__i.is-fail").first()).toBeVisible();
-        await expect(page.locator(".er-case__i.is-pass").first()).toBeVisible();
+        await expect(
+          page.locator('[data-slot="case-status"][data-state="fail"]').first(),
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-slot="case-status"][data-state="pass"]').first(),
+        ).toBeVisible();
 
-        const badgeFail = await computedContrast(page, ".er-case__i.is-fail");
-        const badgePass = await computedContrast(page, ".er-case__i.is-pass");
-        const pillFail = await computedContrast(page, ".er-pill.is-fail");
+        const badgeFail = await computedContrast(
+          page,
+          '[data-slot="case-status"][data-state="fail"]',
+        );
+        const badgePass = await computedContrast(
+          page,
+          '[data-slot="case-status"][data-state="pass"]',
+        );
+        const pillFail = await computedContrast(
+          page,
+          '[data-slot="pill"][data-state="fail"]',
+        );
 
-        // Best-effort `.er-code.is-fail` (the other "same pairing" instance).
-        // The seeded run cannot make the failing case active: `selectCase`
-        // emits the caseId while `activeId` is matched against result id, so
-        // selecting any case but the first falls back to `results[0]` — a
-        // pre-existing selection seam, out of scope for this contrast
-        // re-verify. Record whether the rule rendered rather than failing on a
-        // selector that only appears with a non-first case active.
+        // Best-effort failing model output block (the other "same pairing"
+        // instance). The seeded run cannot make the failing case active:
+        // `selectCase` emits the caseId while `activeId` is matched against
+        // result id, so selecting any case but the first falls back to
+        // `results[0]` — a pre-existing selection seam, out of scope for this
+        // contrast re-verify. Record whether the rule rendered rather than
+        // failing on a selector that only appears with a non-first case active.
         await page
-          .locator(".er-case", { has: page.locator(".er-case__i.is-fail") })
+          .locator('[data-testid^="eval-case-"]', {
+            has: page.locator('[data-slot="case-status"][data-state="fail"]'),
+          })
           .first()
           .click();
         await page.waitForTimeout(150);
-        const erCodeFailRendered = (await page.locator(".er-code.is-fail").count()) > 0;
+        const codeFailSelector = '[data-slot="code"][data-state="fail"]';
+        const erCodeFailRendered = (await page.locator(codeFailSelector).count()) > 0;
         const codeFail = erCodeFailRendered
-          ? await computedContrast(page, ".er-code.is-fail")
+          ? await computedContrast(page, codeFailSelector)
           : null;
 
         await capture4242(page, `run-${viewport.name}-${scheme}`);
 
         // Prompt screen: the seeded fixture carries regressions but no
-        // diffRemoved/diffAdded, so `.pe-diff .pe-del` is not exercised; record
-        // that plainly and still measure the rendered `.pe-reg__d`.
+        // diffRemoved/diffAdded, so the removed diff line is not exercised;
+        // record that plainly and still measure the rendered regression delta.
         await openApp(
           page,
           `/evals/prompt?suiteId=${seeded.suiteId}&prompt=Classify%20the%20ticket`,
@@ -5252,15 +5270,17 @@ test.describe("SAA-4242 fail-badge contrast re-verify", () => {
         await expect(
           page.locator('[data-testid="prompt-result-B-gpt-5-mini"]'),
         ).toBeVisible();
-        const regCount = await page.locator(".pe-reg").count();
-        const diffCount = await page.locator(".pe-diff").count();
+        const regCount = await page.locator('[data-slot="regression-row"]').count();
+        const diffCount = await page.locator('[data-slot="diff"]').count();
         const regDetail =
-          regCount > 0 ? await computedContrast(page, ".pe-reg__d") : null;
+          regCount > 0
+            ? await computedContrast(page, '[data-slot="regression-delta"]')
+            : null;
         const diff =
           diffCount > 0
             ? {
-                del: await computedContrast(page, ".pe-diff .pe-del"),
-                add: await computedContrast(page, ".pe-diff .pe-add"),
+                del: await computedContrast(page, '[data-slot="diff-del"]'),
+                add: await computedContrast(page, '[data-slot="diff-add"]'),
               }
             : null;
 
@@ -5305,17 +5325,17 @@ test.describe("SAA-4242 fail-badge contrast re-verify", () => {
         if (regDetail) {
           expect(
             regDetail.ratio,
-            `pe-reg__d: ${regDetail.ratio}`,
+            `regression delta: ${regDetail.ratio}`,
           ).toBeGreaterThanOrEqual(4.5);
         }
         if (diff) {
           expect(
             diff.del.ratio,
-            `pe-del: ${diff.del.ratio}`,
+            `diff del: ${diff.del.ratio}`,
           ).toBeGreaterThanOrEqual(4.5);
           expect(
             diff.add.ratio,
-            `pe-add: ${diff.add.ratio}`,
+            `diff add: ${diff.add.ratio}`,
           ).toBeGreaterThanOrEqual(4.5);
         }
       });
@@ -5327,11 +5347,10 @@ test.describe("SAA-4242 fail-badge contrast re-verify", () => {
 // SAA-4255 (P9-A, parent SAA-3982) — re-verify the eval case-selection fix on
 // the final frozen Phase-2 client. The prior Tester child SAA-4242 flagged that
 // selecting any case but the first fell back to `results[0]`: `selectCase`
-// emitted `result.caseId` while the trace pane and `is-active` were matched on
-// `result.id`. The fix matches `result.id === id || result.caseId === id` in
-// both `active` and `isActive`. Verification only; no product source is
-// modified. Frozen client: index 06fdc642…, main dfcb55d1…,
-// built 2026-12-12T21:51:38Z, eval chunk chunk-DL3V5EIM.js.
+// emitted `result.caseId` while the trace pane and the active state were
+// matched on `result.id`. The fix matches `result.id === id || result.caseId === id`
+// in both `active` and `isActive`. Verification only; no product source is
+// modified.
 // ---------------------------------------------------------------------------
 
 const SAA_4255_EVIDENCE_DIR = resolve(
@@ -5367,15 +5386,17 @@ async function capture4255(page: Page, name: string): Promise<void> {
 
 async function activeCaseIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    Array.from(document.querySelectorAll(".er-case.is-active")).map(
-      (element) => element.getAttribute("data-testid") ?? "",
-    ),
+    Array.from(
+      document.querySelectorAll(
+        '[data-testid^="eval-case-"][data-state="active"]',
+      ),
+    ).map((element) => element.getAttribute("data-testid") ?? ""),
   );
 }
 
 test.describe("SAA-4255 eval case selection fix", () => {
   for (const viewport of SAA_4255_VIEWPORTS) {
-    test(`second case activates its own trace and is-active, back restores — ${viewport.name}`, async ({
+    test(`second case activates its own trace and active state, back restores — ${viewport.name}`, async ({
       page,
     }) => {
       await page.setViewportSize({
@@ -5394,10 +5415,10 @@ test.describe("SAA-4255 eval case selection fix", () => {
       await expect(trace).toContainText("Where is my refund?");
       await expect(
         page.locator('[data-testid="eval-case-case-1"]'),
-      ).toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "active");
       await expect(
         page.locator('[data-testid="eval-case-case-2"]'),
-      ).not.toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "inactive");
       const initial = {
         active: await activeCaseIds(page),
         trace: await trace.innerText(),
@@ -5410,13 +5431,15 @@ test.describe("SAA-4255 eval case selection fix", () => {
       await expect(trace).toContainText("billing");
       await expect(
         page.locator('[data-testid="eval-case-case-2"]'),
-      ).toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "active");
       await expect(
         page.locator('[data-testid="eval-case-case-1"]'),
-      ).not.toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "inactive");
       // The failing output <pre> (previously unreachable via selection) now
       // renders because the second, failing case is actually active.
-      await expect(page.locator(".er-code.is-fail")).toHaveCount(1);
+      await expect(
+        page.locator('[data-slot="code"][data-state="fail"]'),
+      ).toHaveCount(1);
       const second = {
         active: await activeCaseIds(page),
         trace: await trace.innerText(),
@@ -5429,10 +5452,10 @@ test.describe("SAA-4255 eval case selection fix", () => {
       await expect(trace).toContainText("Where is my refund?");
       await expect(
         page.locator('[data-testid="eval-case-case-1"]'),
-      ).toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "active");
       await expect(
         page.locator('[data-testid="eval-case-case-2"]'),
-      ).not.toHaveClass(/is-active/);
+      ).toHaveAttribute("data-state", "inactive");
       const restored = {
         active: await activeCaseIds(page),
         trace: await trace.innerText(),
@@ -5469,13 +5492,23 @@ test.describe("SAA-4255 fail/pass badge contrast on the new chunk", () => {
         const seeded = await seedEvalSuite(page, api);
 
         await openApp(page, `/evals/runs/${seeded.runId}`);
-        await expect(page.locator(".er-case__i.is-fail").first()).toBeVisible();
-        await expect(page.locator(".er-case__i.is-pass").first()).toBeVisible();
-        const badgeFail = await computedContrast(page, ".er-case__i.is-fail");
-        const badgePass = await computedContrast(page, ".er-case__i.is-pass");
+        await expect(
+          page.locator('[data-slot="case-status"][data-state="fail"]').first(),
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-slot="case-status"][data-state="pass"]').first(),
+        ).toBeVisible();
+        const badgeFail = await computedContrast(
+          page,
+          '[data-slot="case-status"][data-state="fail"]',
+        );
+        const badgePass = await computedContrast(
+          page,
+          '[data-slot="case-status"][data-state="pass"]',
+        );
 
-        // `.pe-reg__d` is measured only when the seeded prompt comparison
-        // actually renders a regression row.
+        // The regression delta is measured only when the seeded prompt
+        // comparison actually renders a regression row.
         await openApp(
           page,
           `/evals/prompt?suiteId=${seeded.suiteId}&prompt=Classify%20the%20ticket`,
@@ -5484,9 +5517,11 @@ test.describe("SAA-4255 fail/pass badge contrast on the new chunk", () => {
         await expect(
           page.locator('[data-testid="prompt-result-B-gpt-5-mini"]'),
         ).toBeVisible();
-        const regCount = await page.locator(".pe-reg").count();
+        const regCount = await page.locator('[data-slot="regression-row"]').count();
         const regDetail =
-          regCount > 0 ? await computedContrast(page, ".pe-reg__d") : null;
+          regCount > 0
+            ? await computedContrast(page, '[data-slot="regression-delta"]')
+            : null;
 
         await record4255(`contrast-${viewport.name}-${scheme}.json`, {
           viewport,

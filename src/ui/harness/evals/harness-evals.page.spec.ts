@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import { HarnessEvalsPage, type EvalSuiteView } from '@harness/ui';
+import { HarnessEvalsPage } from '@harness/ui';
 import en from '../../lib/i18n/data/en.json';
 import { evalRun, evalSuite } from './eval-fixtures';
 
@@ -34,6 +34,14 @@ function byTestId<T extends HTMLElement = HTMLElement>(
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function innerButton(fixture: ComponentFixture<HarnessEvalsPage>, testId: string): HTMLButtonElement {
+  const host = byTestId(fixture, testId);
+  expect(host, testId).not.toBeNull();
+  const control = host!.querySelector<HTMLButtonElement>('button');
+  expect(control, `inner button of ${testId}`).not.toBeNull();
+  return control!;
 }
 
 const SUITE_ONE = evalSuite({
@@ -103,8 +111,8 @@ describe('HarnessEvalsPage', () => {
 
     const selectedSuite = byTestId(fixture, 'evals-suite-suite-support');
     expect(selectedSuite?.getAttribute('data-target-kind')).toBe('agent');
-    expect(selectedSuite?.classList.contains('is-active')).toBe(true);
-    expect(byTestId(fixture, 'evals-suite-suite-billing')?.classList.contains('is-active')).toBe(false);
+    expect(selectedSuite?.getAttribute('data-state')).toBe('active');
+    expect(byTestId(fixture, 'evals-suite-suite-billing')?.getAttribute('data-state')).toBe('inactive');
 
     expect(byTestId(fixture, 'evals-tile-pass')?.textContent).toContain('75%');
     expect(byTestId(fixture, 'evals-tile-pass')?.textContent).toContain('3 / 4');
@@ -135,7 +143,7 @@ describe('HarnessEvalsPage', () => {
     const changes: string[] = [];
     fixture.componentInstance.searchChange.subscribe((value) => changes.push(value));
 
-    const search = byTestId<HTMLInputElement>(fixture, 'evals-search');
+    const search = byTestId(fixture, 'evals-search')?.querySelector<HTMLInputElement>('input');
     expect(search).not.toBeNull();
     search!.value = 'billing';
     search!.dispatchEvent(new Event('input'));
@@ -155,9 +163,9 @@ describe('HarnessEvalsPage', () => {
     fixture.componentInstance.newRun.subscribe((id) => newRuns.push(id));
     fixture.componentInstance.duplicateSuite.subscribe((id) => duplicates.push(id));
 
-    byTestId<HTMLButtonElement>(fixture, 'evals-suite-suite-billing')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'evals-new-run')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'evals-duplicate')?.click();
+    innerButton(fixture, 'evals-suite-suite-billing').click();
+    innerButton(fixture, 'evals-new-run').click();
+    innerButton(fixture, 'evals-duplicate').click();
 
     expect(selected).toEqual(['suite-billing']);
     expect(newRuns).toEqual(['suite-support']);
@@ -176,16 +184,18 @@ describe('HarnessEvalsPage', () => {
     expect(opened).toEqual(['run-1', 'run-1']);
   });
 
-  it('switches tabs and renders the non-overview panel', () => {
+  it('switches tabs and renders the non-overview panel', async () => {
     const fixture = populated();
 
-    byTestId<HTMLButtonElement>(fixture, 'evals-tab-cases')?.click();
+    innerButton(fixture, 'evals-tab-cases').click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(byTestId(fixture, 'evals-panel-cases')).not.toBeNull();
     expect(byTestId(fixture, 'evals-tiles')).toBeNull();
-    expect(byTestId(fixture, 'evals-tab-cases')?.getAttribute('aria-selected')).toBe('true');
-    expect(byTestId(fixture, 'evals-tab-overview')?.getAttribute('aria-selected')).toBe('false');
+    expect(innerButton(fixture, 'evals-tab-cases').getAttribute('role')).toBe('tab');
+    expect(innerButton(fixture, 'evals-tab-cases').getAttribute('aria-selected')).toBe('true');
+    expect(innerButton(fixture, 'evals-tab-overview').getAttribute('aria-selected')).toBe('false');
   });
 
   it('shows the no-runs empty state when the selected suite has no runs', () => {

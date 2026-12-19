@@ -1,0 +1,264 @@
+<section [class]="theme.root" data-testid="evals-page">
+  <aside [class]="theme.list" data-testid="evals-suite-list">
+    <div [class]="theme.listHead">
+      <h2 [class]="theme.listTitle">{{ 'harness.evals.title' | translate }}</h2>
+      <ngx-decaf-label
+        [for]="searchId"
+        [label]="'harness.evals.search'"
+        [className]="'sr-only'"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
+        type="search"
+        [for]="searchId"
+        [name]="'search'"
+        [className]="theme.search"
+        data-testid="evals-search"
+        [value]="query()"
+        [placeholder]="'harness.evals.search' | translate"
+        (inputEvent)="onSearch($event)"
+      ></ngx-decaf-input>
+    </div>
+    <div [class]="theme.listScroll" role="list">
+      @for (suite of filteredSuites(); track suite.id) {
+        <div role="listitem">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="suite.id === selected()?.id ? theme.itemActive : theme.item"
+            [attr.data-testid]="'evals-suite-' + suite.id"
+            [attr.data-target-kind]="suite.targetKind"
+            [attr.data-state]="suite.id === selected()?.id ? 'active' : 'inactive'"
+            (clickEvent)="selectSuite.emit(suite.id)"
+          >
+            <span [class]="theme.itemRow">
+              <span [class]="theme.itemGlyph" aria-hidden="true">⚗</span>
+              <span [class]="theme.itemName">{{ suite.title }}</span>
+              <span
+                [class]="theme.itemRate + ' ' + gateClass(runFor(suite.id)?.gate)"
+                data-slot="suite-rate"
+                [attr.data-state]="runFor(suite.id)?.gate || 'none'"
+              >
+                {{ pct(runFor(suite.id)?.passRate) }}
+              </span>
+            </span>
+            <span [class]="theme.itemMeta" data-slot="item-meta">
+              <span>{{ suite.targetKind }}</span>
+              <span aria-hidden="true">·</span>
+              <span>{{ suite.datasetRevision }}</span>
+              <span aria-hidden="true">·</span>
+              <span>{{ relative(suite.updatedAt) }}</span>
+            </span>
+          </ngx-decaf-button>
+        </div>
+      } @empty {
+        <p [class]="theme.empty" role="status" aria-live="polite" data-testid="evals-empty">
+          {{ 'harness.evals.empty' | translate }}
+        </p>
+      }
+    </div>
+  </aside>
+
+  <div [class]="theme.main">
+    @if (error()) {
+      <p [class]="theme.emptyFail" role="alert" aria-live="assertive" data-testid="evals-error">{{ error() }}</p>
+    }
+    @if (loading()) {
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="evals-loading">
+        {{ 'harness.evals.loading' | translate }}
+      </p>
+    }
+    @if (selected(); as suite) {
+      <header [class]="theme.top">
+        <span [class]="theme.crumb" data-slot="crumb">{{ 'harness.evals.title' | translate }} /</span>
+        <h1 [class]="theme.topTitle">{{ suite.title }}</h1>
+        <span
+          [class]="theme.pill + ' ' + gateClass(latest()?.gate)"
+          data-slot="pill"
+          [attr.data-state]="latest()?.gate || 'pending'"
+        >
+          {{ latest()?.gate || 'pending' | translate }}
+        </span>
+        <span [class]="theme.topSpacer"></span>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          data-testid="evals-duplicate"
+          (clickEvent)="duplicateSuite.emit(suite.id)"
+        >
+          {{ 'harness.evals.duplicate' | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.buttonPrimary"
+          data-testid="evals-new-run"
+          (clickEvent)="newRun.emit(suite.id)"
+        >
+          {{ 'harness.evals.newRun' | translate }}
+        </ngx-decaf-button>
+      </header>
+
+      <div [class]="theme.body">
+        <nav [class]="theme.tabs" role="tablist" data-testid="evals-tabs">
+          @for (tab of tabs; track tab) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="activeTab() === tab ? theme.tabActive : theme.tab"
+              [attr.data-testid]="'evals-tab-' + tab"
+              [attr.data-state]="activeTab() === tab ? 'active' : 'inactive'"
+              [harnessInnerAria]="{ role: 'tab', 'aria-selected': activeTab() === tab }"
+              (clickEvent)="activeTab.set(tab)"
+            >
+              {{ 'harness.evals.tab.' + tab | translate }}
+            </ngx-decaf-button>
+          }
+        </nav>
+
+        @if (activeTab() === 'overview') {
+          <div [class]="theme.tiles" data-testid="evals-tiles">
+            <article [class]="theme.tile" data-testid="evals-tile-pass">
+              <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.passRate' | translate }}</p>
+              <p
+                [class]="theme.tileV + ' ' + theme.gateTone['pass']"
+                data-slot="tile-value"
+                data-state="pass"
+              >
+                {{ pct(latest()?.passRate) }}
+              </p>
+              <p [class]="theme.tileS" data-slot="tile-sub">
+                {{ latest()?.passedCases ?? 0 }} / {{ latest()?.totalCases ?? 0 }}
+              </p>
+            </article>
+            <article [class]="theme.tile" data-testid="evals-tile-score">
+              <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.avgScore' | translate }}</p>
+              <p [class]="theme.tileV" data-slot="tile-value">{{ (latest()?.weightedScore ?? 0).toFixed(2) }}</p>
+              <p [class]="theme.tileS" data-slot="tile-sub">{{ suite.graders.length }} graders</p>
+            </article>
+            <article [class]="theme.tile" data-testid="evals-tile-gate">
+              <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.regressionGate' | translate }}</p>
+              <p
+                [class]="theme.tileV + ' ' + gateClass(latest()?.gate)"
+                data-slot="tile-value"
+                [attr.data-state]="latest()?.gate || 'pending'"
+              >
+                {{ latest()?.gate || 'pending' | translate }}
+              </p>
+              <p [class]="theme.tileS" data-slot="tile-sub">±{{ (suite.regressionThreshold * 100).toFixed(0) }}%</p>
+            </article>
+            <article [class]="theme.tile" data-testid="evals-tile-cases">
+              <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.cases' | translate }}</p>
+              <p [class]="theme.tileV" data-slot="tile-value">{{ latest()?.totalCases ?? 0 }}</p>
+              <p [class]="theme.tileS" data-slot="tile-sub">{{ suite.datasetRevision }}</p>
+            </article>
+          </div>
+
+          <section [class]="theme.card" data-testid="evals-definition">
+            <header [class]="theme.cardHead">
+              <h2 [class]="theme.cardTitle">{{ 'harness.evals.definition' | translate }}</h2>
+              <span [class]="theme.tag">{{ suite.targetKind }}</span>
+            </header>
+            <table [class]="theme.table">
+              <caption class="sr-only">{{ 'harness.evals.definition' | translate }}</caption>
+              <tbody>
+                <tr>
+                  <th scope="row" [class]="theme.rowHeader">{{ 'harness.evals.target' | translate }}</th>
+                  <td [class]="theme.tableCell">{{ suite.targetId || '—' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" [class]="theme.rowHeader">{{ 'harness.evals.dataset' | translate }}</th>
+                  <td [class]="theme.tableCell">{{ suite.datasetId }} · {{ suite.datasetRevision }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" [class]="theme.rowHeader">{{ 'harness.evals.graders' | translate }}</th>
+                  <td [class]="theme.tableCell">{{ graderList(suite) }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" [class]="theme.rowHeader">{{ 'harness.evals.gatePolicy' | translate }}</th>
+                  <td [class]="theme.tableCell">{{ suite.gatePolicy }} · {{ suite.regressionThreshold }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" [class]="theme.rowHeader">{{ 'harness.evals.schedule' | translate }}</th>
+                  <td [class]="theme.tableCell">{{ suite.schedule || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section [class]="theme.card" data-testid="evals-recent-runs">
+            <header [class]="theme.cardHead">
+              <h2 [class]="theme.cardTitle">{{ 'harness.evals.recentRuns' | translate }}</h2>
+            </header>
+            @if (runs().length) {
+              <table [class]="theme.table">
+                <caption class="sr-only">{{ 'harness.evals.recentRuns' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.run' | translate }}
+                    </th>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.model' | translate }}
+                    </th>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.dataset' | translate }}
+                    </th>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.score' | translate }}
+                    </th>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.passRate' | translate }}
+                    </th>
+                    <th scope="col" [class]="theme.gridHead" data-slot="table-head">
+                      {{ 'harness.evals.when' | translate }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (run of runs(); track run.id) {
+                    <tr
+                      [class]="theme.runRow"
+                      tabindex="0"
+                      [attr.data-testid]="'evals-run-' + run.id"
+                      (click)="openRun.emit(run.id)"
+                      (keydown.enter)="openRun.emit(run.id)"
+                    >
+                      <td [class]="theme.tableCell">
+                        <code>{{ run.id }}</code>
+                      </td>
+                      <td [class]="theme.tableCell">{{ run.model || '—' }}</td>
+                      <td [class]="theme.tableCell">{{ run.datasetRevision }}</td>
+                      <td [class]="theme.tableCell + ' ' + theme.num">{{ run.weightedScore.toFixed(2) }}</td>
+                      <td [class]="theme.tableCell">
+                        <span
+                          [class]="theme.pill + ' ' + gateClass(run.gate)"
+                          data-slot="pill"
+                          [attr.data-state]="run.gate"
+                        >
+                          {{ pct(run.passRate) }}
+                        </span>
+                      </td>
+                      <td [class]="theme.tableCell + ' ' + theme.dim">{{ relative(run.startedAt) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p [class]="theme.empty" data-testid="evals-no-runs">{{ 'harness.evals.noRuns' | translate }}</p>
+            }
+          </section>
+        } @else {
+          <section [class]="theme.cardPanel" [attr.data-testid]="'evals-panel-' + activeTab()">
+            <h2 [class]="theme.cardTitle">{{ 'harness.evals.tab.' + activeTab() | translate }}</h2>
+            <p [class]="theme.muted">{{ 'harness.evals.tabHint.' + activeTab() | translate }}</p>
+          </section>
+        }
+      </div>
+    } @else {
+      <div [class]="theme.emptyFull" role="status" aria-live="polite" data-testid="evals-no-selection">
+        {{ 'harness.evals.selectSuite' | translate }}
+      </div>
+    }
+  </div>
+</section>

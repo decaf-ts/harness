@@ -36,6 +36,14 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function innerButton(fixture: ComponentFixture<HarnessEvalResultsPage>, testId: string): HTMLButtonElement {
+  const host = byTestId(fixture, testId);
+  expect(host, testId).not.toBeNull();
+  const control = host!.querySelector<HTMLButtonElement>('button');
+  expect(control, `inner button of ${testId}`).not.toBeNull();
+  return control!;
+}
+
 const SUITE = evalSuite({ id: 'suite-support', title: 'Support triage' });
 const RUN = evalRun({
   id: 'run-1',
@@ -139,13 +147,13 @@ describe('HarnessEvalResultsPage', () => {
     expect(byTestId(fixture, 'eval-results-gate')?.textContent).toContain('FAIL');
     expect(byTestId(fixture, 'eval-results-cost')?.textContent).toContain('gpt-5-mini');
 
-    expect(byTestId(fixture, 'eval-compare-run-0')?.classList.contains('is-best')).toBe(true);
-    expect(byTestId(fixture, 'eval-compare-run-1')?.classList.contains('is-best')).toBe(false);
+    expect(byTestId(fixture, 'eval-compare-run-0')?.getAttribute('data-state')).toBe('best');
+    expect(byTestId(fixture, 'eval-compare-run-1')?.getAttribute('data-state')).toBe('default');
     expect(normalize(byTestId(fixture, 'eval-compare-run-1')?.textContent)).toContain('-40%');
     expect(byTestId(fixture, 'eval-results-comparison')?.textContent).not.toContain('harness.evals.noComparison');
 
     const trend = byTestId(fixture, 'eval-results-trend');
-    expect(trend?.querySelectorAll('.rs-chart__col')).toHaveLength(2);
+    expect(trend?.querySelectorAll('[data-slot="trend-column"]')).toHaveLength(2);
     expect(trend?.textContent).not.toContain('harness.evals.noTrend');
 
     const distribution = byTestId(fixture, 'eval-results-distribution');
@@ -181,8 +189,8 @@ describe('HarnessEvalResultsPage', () => {
     fixture.componentInstance.exportReport.subscribe(() => (exported += 1));
     fixture.componentInstance.promote.subscribe(() => (promoted += 1));
 
-    byTestId<HTMLButtonElement>(fixture, 'eval-results-export')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'eval-results-promote')?.click();
+    innerButton(fixture, 'eval-results-export').click();
+    innerButton(fixture, 'eval-results-promote').click();
 
     expect(exported).toBe(1);
     expect(promoted).toBe(1);

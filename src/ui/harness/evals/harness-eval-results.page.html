@@ -1,0 +1,268 @@
+<section [class]="theme.root" data-testid="eval-results-page">
+  <header [class]="theme.top">
+    <span [class]="theme.crumb" data-slot="crumb"
+      >{{ 'harness.evals.title' | translate }} / {{ suite()?.title || '—' }} /
+      {{ 'harness.evals.results' | translate }} /</span
+    >
+    <h1 [class]="theme.topTitle">{{ run()?.id || '—' }}</h1>
+    <span
+      [class]="theme.pill + ' ' + statusTone(run()?.status)"
+      data-slot="pill"
+      [attr.data-state]="statusState(run()?.status)"
+      >{{ run()?.status || '—' }}</span
+    >
+    <span [class]="theme.topSpacer"></span>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.button"
+      data-testid="eval-results-export"
+      (clickEvent)="exportReport.emit()"
+    >
+      {{ 'harness.evals.export' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.buttonPrimary"
+      data-testid="eval-results-promote"
+      (clickEvent)="promote.emit()"
+    >
+      {{ 'harness.evals.promote' | translate }}
+    </ngx-decaf-button>
+  </header>
+
+  <div [class]="theme.body">
+    @if (error()) {
+      <p [class]="theme.emptyFail" role="alert" aria-live="assertive" data-testid="eval-results-error">
+        {{ error() }}
+      </p>
+    }
+    @if (loading()) {
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="eval-results-loading">
+        {{ 'harness.evals.loading' | translate }}
+      </p>
+    }
+    <div [class]="theme.tiles" data-testid="eval-results-tiles">
+      <article [class]="theme.tile" data-testid="eval-results-pass">
+        <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.passRate' | translate }}</p>
+        <p
+          [class]="theme.tileV + ' ' + theme.gateTone['pass']"
+          data-slot="tile-value"
+          data-state="pass"
+        >
+          {{ pct(run()?.passRate) }}
+        </p>
+        <p [class]="theme.tileS" data-slot="tile-sub">
+          {{ run()?.passedCases ?? 0 }} / {{ run()?.totalCases ?? 0 }}
+        </p>
+      </article>
+      <article [class]="theme.tile" data-testid="eval-results-score">
+        <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.weightedScore' | translate }}</p>
+        <p [class]="theme.tileV" data-slot="tile-value">{{ (run()?.weightedScore ?? 0).toFixed(2) }}</p>
+        <p [class]="theme.tileS" data-slot="tile-sub">Δ {{ (run()?.deltaVsBaseline ?? 0).toFixed(2) }}</p>
+      </article>
+      <article [class]="theme.tile" data-testid="eval-results-gate">
+        <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.regressionGate' | translate }}</p>
+        <p
+          [class]="theme.tileV + ' ' + gateTone(run()?.gate)"
+          data-slot="tile-value"
+          [attr.data-state]="run()?.gate || 'none'"
+        >
+          {{ gateLabel(run()?.gate) }}
+        </p>
+        <p [class]="theme.tileS" data-slot="tile-sub">{{ 'harness.evals.gateNoDrop' | translate }}</p>
+      </article>
+      <article [class]="theme.tile" data-testid="eval-results-cost">
+        <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.costPerRun' | translate }}</p>
+        <p [class]="theme.tileV" data-slot="tile-value">{{ money(bestRow()?.costUsd) }}</p>
+        <p [class]="theme.tileS" data-slot="tile-sub">{{ bestRow()?.model || '—' }}</p>
+      </article>
+    </div>
+
+    <section [class]="theme.card" data-testid="eval-results-comparison">
+      <header [class]="theme.cardHead">
+        <h2 [class]="theme.cardTitle">{{ 'harness.evals.comparison' | translate }}</h2>
+        <span [class]="theme.muted" data-slot="muted">{{ 'harness.evals.sameDataset' | translate }}</span>
+      </header>
+      <table [class]="theme.table">
+        <caption class="sr-only">{{ 'harness.evals.comparison' | translate }}</caption>
+        <thead>
+          <tr>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.variant' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.runner' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.passRate' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.score' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.costPerRun' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.p50' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.delta' | translate }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of comparison(); track row.id) {
+            <tr
+              [class]="row.best ? theme.bestRow : theme.runRow"
+              [attr.data-testid]="'eval-compare-' + row.id"
+              [attr.data-state]="row.best ? 'best' : 'default'"
+            >
+              <td [class]="theme.tableCell + ' ' + theme.strong">{{ row.label }}</td>
+              <td [class]="theme.tableCell">{{ row.runner || '—' }}</td>
+              <td [class]="theme.tableCell">
+                <span
+                  [class]="theme.pill + ' ' + passTone(row.pass)"
+                  data-slot="pill"
+                  [attr.data-state]="passState(row.pass)"
+                  >{{ pct(row.pass) }}</span
+                >
+              </td>
+              <td [class]="theme.tableCell + ' ' + theme.num">{{ row.score.toFixed(2) }}</td>
+              <td [class]="theme.tableCell + ' ' + theme.num">{{ money(row.costUsd) }}</td>
+              <td [class]="theme.tableCell + ' ' + theme.num">
+                {{ row.p50Ms !== undefined ? (row.p50Ms / 1000).toFixed(1) + 's' : '—' }}
+              </td>
+              <td
+                [class]="theme.tableCell + ' ' + theme.num + ' ' + deltaTone(row.delta ?? 0)"
+                data-slot="num"
+              >
+                {{ row.delta === undefined ? '—' : (row.delta > 0 ? '+' : '') + pct(row.delta) }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" [class]="theme.empty">{{ 'harness.evals.noComparison' | translate }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <div [class]="theme.grid">
+      <section [class]="theme.card" data-testid="eval-results-trend">
+        <header [class]="theme.cardHead">
+          <h2 [class]="theme.cardTitle">{{ 'harness.evals.trend' | translate }}</h2>
+        </header>
+        <div [class]="theme.chart" role="img" [attr.aria-label]="'harness.evals.trend' | translate">
+          @for (point of trend(); track point.id) {
+            <div [class]="theme.chartCol" data-slot="trend-column">
+              <span
+                [class]="point.pass ? theme.chartBarPass : theme.chartBar"
+                [ngStyle]="{ height: point.height + '%' }"
+              ></span>
+              <span [class]="theme.chartLabel">{{ point.value.toFixed(2) }}</span>
+            </div>
+          } @empty {
+            <p [class]="theme.empty">{{ 'harness.evals.noTrend' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <section [class]="theme.card" data-testid="eval-results-distribution">
+        <header [class]="theme.cardHead">
+          <h2 [class]="theme.cardTitle">{{ 'harness.evals.distribution' | translate }}</h2>
+        </header>
+        <div [class]="theme.cardBody + ' ' + theme.stack">
+          @for (bucket of distribution(); track bucket.label) {
+            <div [class]="theme.dist">
+              <span [class]="theme.distLabel">{{ bucket.label }}</span>
+              <span [class]="theme.distBar"
+                ><span
+                  [class]="theme.distFill + ' ' + barTone(bucket.tone)"
+                  [ngStyle]="{ width: bucket.width + '%' }"
+                ></span
+              ></span>
+              <span [class]="theme.distN">{{ bucket.count }}</span>
+            </div>
+          }
+          <div [class]="theme.divider"></div>
+          <p [class]="theme.section">{{ 'harness.evals.failuresByGrader' | translate }}</p>
+          @for (bucket of graderFailures(); track bucket.label) {
+            <div [class]="theme.dist">
+              <span [class]="theme.distLabel">{{ bucket.label }}</span>
+              <span [class]="theme.distBar"
+                ><span
+                  [class]="theme.distFill + ' ' + barTone(bucket.tone)"
+                  [ngStyle]="{ width: bucket.width + '%' }"
+                ></span
+              ></span>
+              <span [class]="theme.distN">{{ bucket.count }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <section [class]="theme.card" data-testid="eval-results-failing">
+      <header [class]="theme.cardHead">
+        <h2 [class]="theme.cardTitle">{{ 'harness.evals.failingCases' | translate }}</h2>
+        <span [class]="theme.muted" data-slot="muted">{{ failing().length }} / {{ results().length }}</span>
+      </header>
+      <table [class]="theme.table">
+        <caption class="sr-only">{{ 'harness.evals.failingCases' | translate }}</caption>
+        <thead>
+          <tr>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.case' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.expected' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.actual' | translate }}
+            </th>
+            <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+              {{ 'harness.evals.score' | translate }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (result of failing(); track result.id) {
+            <tr
+              [class]="theme.runRow"
+              [attr.data-testid]="'eval-failing-' + result.caseId"
+              (click)="openCase.emit(result.caseId)"
+            >
+              <td [class]="theme.tableCell">
+                <b>{{ result.caseId }}</b>
+              </td>
+              <td [class]="theme.tableCell + ' ' + theme.mono" data-slot="mono">
+                {{ result.expected || '—' }}
+              </td>
+              <td
+                [class]="theme.tableCell + ' ' + theme.mono + ' ' + theme.gateTone['fail']"
+                data-slot="mono"
+                data-state="fail"
+              >
+                {{ result.output || '—' }}
+              </td>
+              <td
+                [class]="theme.tableCell + ' ' + theme.num + ' ' + theme.gateTone['fail']"
+                data-slot="num"
+                data-state="fail"
+              >
+                {{ result.score.toFixed(2) }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" [class]="theme.empty">{{ 'harness.evals.noFailures' | translate }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  </div>
+</section>

@@ -40,6 +40,22 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function innerButton(fixture: ComponentFixture<HarnessPromptEvalPage>, testId: string): HTMLButtonElement {
+  const host = byTestId(fixture, testId);
+  expect(host, testId).not.toBeNull();
+  const control = host!.querySelector<HTMLButtonElement>('button');
+  expect(control, `inner button of ${testId}`).not.toBeNull();
+  return control!;
+}
+
+function innerTextArea(fixture: ComponentFixture<HarnessPromptEvalPage>, testId: string): HTMLTextAreaElement {
+  const host = byTestId(fixture, testId);
+  expect(host, testId).not.toBeNull();
+  const control = host!.querySelector<HTMLTextAreaElement>('textarea');
+  expect(control, `inner textarea of ${testId}`).not.toBeNull();
+  return control!;
+}
+
 const VARIANTS: EvalVariantInput[] = [
   { id: 'A', label: 'A · baseline', prompt: 'Classify the ticket.' },
   { id: 'B', label: 'B · few-shot + rules', prompt: 'Classify with rules.' },
@@ -100,18 +116,20 @@ describe('HarnessPromptEvalPage', () => {
     expect(byTestId(fixture, 'prompt-eval-rail')).not.toBeNull();
     expect(byTestId(fixture, 'prompt-eval-entry')?.textContent).toContain('Opened from the workflow');
     expect(byTestId(fixture, 'prompt-variant-A')).not.toBeNull();
-    expect(byTestId<HTMLTextAreaElement>(fixture, 'prompt-variant-input-A')?.value).toBe('Classify the ticket.');
-    expect(byTestId<HTMLTextAreaElement>(fixture, 'prompt-variant-input-B')?.value).toBe('Classify with rules.');
+    expect(innerTextArea(fixture, 'prompt-variant-input-A').value).toBe('Classify the ticket.');
+    expect(innerTextArea(fixture, 'prompt-variant-input-B').value).toBe('Classify with rules.');
+    const variantLabel = root(fixture).querySelector('label[for="' + fixture.componentInstance.variantFieldId('A') + '"]');
+    expect(variantLabel?.textContent).toContain('Variant A · baseline');
 
-    expect(byTestId(fixture, 'prompt-model-gpt-5-mini')?.getAttribute('aria-pressed')).toBe('true');
-    expect(byTestId(fixture, 'prompt-model-haiku-4.5')?.getAttribute('aria-pressed')).toBe('false');
+    expect(innerButton(fixture, 'prompt-model-gpt-5-mini').getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'prompt-model-haiku-4.5').getAttribute('aria-pressed')).toBe('false');
 
     expect(byTestId(fixture, 'prompt-eval-leading')?.textContent).toContain('85%');
     expect(byTestId(fixture, 'prompt-eval-baseline')?.textContent).toContain('60%');
     expect(byTestId(fixture, 'prompt-eval-delta')?.textContent).toContain('+25%');
 
     expect(byTestId(fixture, 'prompt-result-A-gpt-5-mini')).not.toBeNull();
-    expect(byTestId(fixture, 'prompt-result-B-gpt-5-mini')?.classList.contains('is-best')).toBe(true);
+    expect(byTestId(fixture, 'prompt-result-B-gpt-5-mini')?.getAttribute('data-state')).toBe('best');
     expect(normalize(byTestId(fixture, 'prompt-result-A-gpt-5-mini')?.textContent)).toContain('control');
     expect(normalize(byTestId(fixture, 'prompt-result-B-gpt-5-mini')?.textContent)).toContain('adopt');
   });
@@ -157,13 +175,13 @@ describe('HarnessPromptEvalPage', () => {
     fixture.componentInstance.saveAsSuite.subscribe(() => (saved += 1));
     fixture.componentInstance.variantChange.subscribe((change) => changes.push(change));
 
-    byTestId<HTMLButtonElement>(fixture, 'prompt-eval-run')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'prompt-eval-add-variant')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'prompt-eval-save')?.click();
+    innerButton(fixture, 'prompt-eval-run').click();
+    innerButton(fixture, 'prompt-eval-add-variant').click();
+    innerButton(fixture, 'prompt-eval-save').click();
 
-    const input = byTestId<HTMLTextAreaElement>(fixture, 'prompt-variant-input-B');
-    input!.value = 'Classify with more rules.';
-    input!.dispatchEvent(new Event('input'));
+    const input = innerTextArea(fixture, 'prompt-variant-input-B');
+    input.value = 'Classify with more rules.';
+    input.dispatchEvent(new Event('input'));
 
     expect(ran).toBe(1);
     expect(added).toBe(1);
@@ -176,21 +194,22 @@ describe('HarnessPromptEvalPage', () => {
     const promoted: string[] = [];
     fixture.componentInstance.promote.subscribe((id) => promoted.push(id));
 
-    byTestId<HTMLButtonElement>(fixture, 'prompt-model-haiku-4.5')?.click();
+    innerButton(fixture, 'prompt-model-haiku-4.5').click();
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedModels()).toEqual(['gpt-5-mini', 'haiku-4.5']);
-    expect(byTestId(fixture, 'prompt-model-haiku-4.5')?.getAttribute('aria-pressed')).toBe('true');
+    expect(innerButton(fixture, 'prompt-model-haiku-4.5').getAttribute('aria-pressed')).toBe('true');
+    expect(byTestId(fixture, 'prompt-model-haiku-4.5')?.getAttribute('data-state')).toBe('active');
 
-    byTestId<HTMLButtonElement>(fixture, 'prompt-eval-promote')?.click();
+    innerButton(fixture, 'prompt-eval-promote').click();
     expect(promoted).toEqual(['B']);
   });
 
   it('disables the run button and shows the running label', () => {
     const fixture = mount({ variants: VARIANTS, running: true });
 
-    const run = byTestId<HTMLButtonElement>(fixture, 'prompt-eval-run');
-    expect(run?.disabled).toBe(true);
-    expect(normalize(run?.textContent)).toContain('Running…');
+    const run = innerButton(fixture, 'prompt-eval-run');
+    expect(run.disabled).toBe(true);
+    expect(normalize(run.textContent)).toContain('Running…');
   });
 
   it('renders the error input as an alert', () => {

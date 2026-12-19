@@ -1,0 +1,326 @@
+<section [class]="theme.root" data-testid="prompt-eval-page">
+  <header [class]="theme.top">
+    <span [class]="theme.crumb" data-slot="crumb"
+      >{{ 'harness.evals.title' | translate }} / {{ 'harness.evals.promptTitle' | translate }} /</span
+    >
+    <h1 [class]="theme.topTitle">{{ title() }}</h1>
+    <span [class]="theme.pillBrand" data-slot="pill" data-state="brand">{{ 'harness.evals.playground' | translate }}</span>
+    <span [class]="theme.topSpacer"></span>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.button"
+      data-testid="prompt-eval-save"
+      (clickEvent)="saveAsSuite.emit()"
+    >
+      {{ 'harness.evals.saveAsSuite' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.buttonPrimary"
+      data-testid="prompt-eval-run"
+      [disabled]="running()"
+      (clickEvent)="runComparison.emit()"
+    >
+      {{ running() ? ('harness.evals.running' | translate) : ('harness.evals.runComparison' | translate) }}
+    </ngx-decaf-button>
+  </header>
+
+  <div [class]="theme.grid">
+    <aside [class]="theme.left" data-testid="prompt-eval-rail">
+      <div [class]="theme.leftBody">
+        @if (entryLabel()) {
+          <p [class]="theme.entry" data-testid="prompt-eval-entry">⤶ {{ entryLabel() }}</p>
+        }
+
+        <div [class]="theme.field">
+          <p [class]="theme.label" data-slot="label">{{ 'harness.evals.basePrompt' | translate }}</p>
+          <pre [class]="theme.prompt">{{ basePrompt() }}</pre>
+        </div>
+
+        <div [class]="theme.field">
+          <p [class]="theme.label" data-slot="label">{{ 'harness.evals.variants' | translate }}</p>
+          @for (variant of variants(); track variant.id) {
+            <div
+              [class]="variant.id !== variants()[0]?.id ? theme.variantAlt : theme.variant"
+              [attr.data-testid]="'prompt-variant-' + variant.id"
+            >
+              <div [class]="theme.variantRow">
+                <span [class]="theme.variantBadge">{{ variant.label }}</span>
+                @if (variant.label !== variant.id && !variant.label.includes(variant.id)) {
+                  <span [class]="theme.variantName">{{ variant.id }}</span>
+                }
+              </div>
+              <ngx-decaf-label [for]="variantFieldId(variant.id)" [className]="'sr-only'">
+                {{ 'harness.evals.variant' | translate }} {{ variant.label }}
+              </ngx-decaf-label>
+              <ngx-decaf-text-area
+                [rows]="3"
+                [for]="variantFieldId(variant.id)"
+                [name]="'variant-' + variant.id"
+                [className]="theme.variantInput"
+                [attr.data-testid]="'prompt-variant-input-' + variant.id"
+                [value]="variant.prompt"
+                (inputEvent)="onVariantInput(variant.id, $event)"
+              ></ngx-decaf-text-area>
+            </div>
+          }
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.buttonGhost"
+            data-testid="prompt-eval-add-variant"
+            (clickEvent)="addVariant.emit()"
+          >
+            ＋ {{ 'harness.evals.addVariant' | translate }}
+          </ngx-decaf-button>
+        </div>
+
+        <div [class]="theme.field">
+          <p [class]="theme.label" data-slot="label">{{ 'harness.evals.models' | translate }}</p>
+          <div [class]="theme.chips">
+            @for (id of modelIds(); track id) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="selectedModels().includes(id) ? theme.chipActive : theme.chip"
+                [attr.data-testid]="'prompt-model-' + id"
+                [attr.data-state]="selectedModels().includes(id) ? 'active' : 'inactive'"
+                [ariaPressed]="selectedModels().includes(id)"
+                (clickEvent)="toggleModel(id)"
+              >
+                {{ id }}
+              </ngx-decaf-button>
+            }
+          </div>
+        </div>
+
+        <div [class]="theme.field">
+          <p [class]="theme.label" data-slot="label">{{ 'harness.evals.dataset' | translate }}</p>
+          <p [class]="theme.value">{{ datasetLabel() }}</p>
+        </div>
+
+        <div [class]="theme.field">
+          <p [class]="theme.label" data-slot="label">{{ 'harness.evals.graders' | translate }}</p>
+          <p [class]="theme.value">{{ gradersLabel() }}</p>
+        </div>
+      </div>
+    </aside>
+
+    <div
+      [class]="theme.right"
+      role="region"
+      tabindex="0"
+      data-slot="workspace"
+      [attr.aria-label]="'harness.evals.promptWorkspace' | translate"
+    >
+      <div [class]="theme.body">
+        @if (error()) {
+          <p [class]="theme.error" role="alert" aria-live="assertive">{{ error() }}</p>
+        }
+
+        <div [class]="theme.tiles" data-testid="prompt-eval-tiles">
+          <article [class]="theme.tile" data-testid="prompt-eval-leading">
+            <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.leadingVariant' | translate }}</p>
+            <p
+              [class]="theme.tileV + ' ' + theme.gateTone['pass']"
+              data-slot="tile-value"
+              data-state="pass"
+            >
+              {{ pct(leader()?.pass) }}
+            </p>
+            <p [class]="theme.tileS" data-slot="tile-sub">
+              {{ leader()?.variantId || '—' }} · {{ leader()?.modelId || '—' }}
+            </p>
+          </article>
+          <article [class]="theme.tile" data-testid="prompt-eval-baseline">
+            <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.baseline' | translate }}</p>
+            <p [class]="theme.tileV" data-slot="tile-value">{{ pct(baseline()?.pass) }}</p>
+            <p [class]="theme.tileS" data-slot="tile-sub">{{ baseline()?.variantId || '—' }}</p>
+          </article>
+          <article [class]="theme.tile" data-testid="prompt-eval-delta">
+            <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.costDelta' | translate }}</p>
+            <p [class]="theme.tileV" data-slot="tile-value">{{ deltaLabel() }}</p>
+            <p [class]="theme.tileS" data-slot="tile-sub">{{ 'harness.evals.vsBaseline' | translate }}</p>
+          </article>
+        </div>
+
+        <section [class]="theme.card" data-testid="prompt-eval-comparison">
+          <header [class]="theme.cardHead">
+            <h2 [class]="theme.cardTitle">{{ 'harness.evals.aVsB' | translate }}</h2>
+            <span [class]="theme.muted" data-slot="muted">{{ 'harness.evals.sideBySide' | translate }}</span>
+          </header>
+          <table [class]="theme.table">
+            <caption class="sr-only">{{ 'harness.evals.aVsB' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.variant' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.model' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.passRate' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.score' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.delta' | translate }}
+                </th>
+                <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
+                  {{ 'harness.evals.verdict' | translate }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (result of results(); track result.variantId + (result.modelId || '')) {
+                <tr
+                  [class]="isLeader(result) ? theme.bestRow : theme.runRow"
+                  [attr.data-testid]="'prompt-result-' + result.variantId + '-' + (result.modelId || 'default')"
+                  [attr.data-state]="isLeader(result) ? 'best' : 'default'"
+                >
+                  <td [class]="theme.tableCell + ' ' + theme.strong">{{ labelOf(result.variantId) }}</td>
+                  <td [class]="theme.tableCell + ' ' + theme.mono">{{ result.modelId || '—' }}</td>
+                  <td [class]="theme.tableCell">
+                    <span
+                      [class]="
+                        theme.pill +
+                        ' ' +
+                        (result.pass >= 0.9
+                          ? theme.gateTone['pass']
+                          : result.pass >= 0.75
+                            ? theme.gateTone['warn']
+                            : theme.gateTone['fail'])
+                      "
+                      data-slot="pill"
+                      [attr.data-state]="result.pass >= 0.9 ? 'pass' : result.pass >= 0.75 ? 'warn' : 'fail'"
+                      >{{ pct(result.pass) }}</span
+                    >
+                  </td>
+                  <td [class]="theme.tableCell + ' ' + theme.num">{{ result.score.toFixed(2) }}</td>
+                  <td
+                    [class]="
+                      theme.tableCell +
+                      ' ' +
+                      theme.num +
+                      ' ' +
+                      (result.deltaVsBaseline > 0
+                        ? theme.gateTone['pass']
+                        : result.deltaVsBaseline < 0
+                          ? theme.gateTone['fail']
+                          : '')
+                    "
+                  >
+                    {{
+                      result.deltaVsBaseline === 0
+                        ? 'control'
+                        : (result.deltaVsBaseline > 0 ? '+' : '') + pct(result.deltaVsBaseline)
+                    }}
+                  </td>
+                  <td [class]="theme.tableCell">
+                    @if (isLeader(result)) {
+                      <span
+                        [class]="theme.pill + ' ' + theme.gateTone['pass']"
+                        data-slot="pill"
+                        data-state="pass"
+                        >{{ 'harness.evals.adopt' | translate }}</span
+                      >
+                    } @else if (result.deltaVsBaseline === 0) {
+                      <span [class]="theme.pill" data-slot="pill" data-state="control">{{
+                        'harness.evals.control' | translate
+                      }}</span>
+                    } @else {
+                      <span [class]="theme.pill" data-slot="pill" data-state="candidate">{{
+                        'harness.evals.candidate' | translate
+                      }}</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" [class]="theme.empty">{{ 'harness.evals.runHint' | translate }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        @if (caseDetail(); as detail) {
+          <div [class]="theme.grid2">
+            <section [class]="theme.card" data-testid="prompt-eval-case">
+              <header [class]="theme.cardHead">
+                <h2 [class]="theme.cardTitle">{{ 'harness.evals.case' | translate }} · {{ detail.caseId }}</h2>
+                <span
+                  [class]="theme.pill + ' ' + (detail.fixed ? theme.gateTone['pass'] : theme.gateTone['fail'])"
+                  data-slot="pill"
+                  [attr.data-state]="detail.fixed ? 'pass' : 'fail'"
+                  >{{
+                    detail.fixed ? ('harness.evals.fixed' | translate) : ('harness.evals.stillFailing' | translate)
+                  }}</span
+                >
+              </header>
+              <div [class]="theme.cardBody + ' ' + theme.stack">
+                @if (detail.diffRemoved || detail.diffAdded) {
+                  <pre [class]="theme.diff" data-slot="diff"><span [class]="theme.diffDel" data-slot="diff-del">- {{ detail.diffRemoved }}</span>
+<span [class]="theme.diffAdd" data-slot="diff-add">+ {{ detail.diffAdded }}</span></pre>
+                }
+                <div [class]="theme.outputs">
+                  <div>
+                    <p [class]="theme.label" data-slot="label">{{ 'harness.evals.aOutput' | translate }}</p>
+                    <pre [class]="theme.outFail">{{ detail.baselineOutput || '—' }}</pre>
+                  </div>
+                  <div>
+                    <p [class]="theme.label" data-slot="label">{{ 'harness.evals.bOutput' | translate }}</p>
+                    <pre [class]="detail.fixed ? theme.outPass : theme.outFail">{{
+                      detail.variantOutput || '—'
+                    }}</pre>
+                  </div>
+                </div>
+                <p [class]="theme.muted" data-slot="muted">
+                  {{ 'harness.evals.groundTruth' | translate }}: <code>{{ detail.expected || '—' }}</code>
+                </p>
+              </div>
+            </section>
+
+            <section [class]="theme.card" data-testid="prompt-eval-regressions">
+              <header [class]="theme.cardHead">
+                <h2 [class]="theme.cardTitle">{{ 'harness.evals.whereRegressed' | translate }}</h2>
+                <span
+                  [class]="theme.pill + ' ' + theme.gateTone['fail']"
+                  data-slot="pill"
+                  data-state="fail"
+                  >{{ detail.regressions.length }}</span
+                >
+              </header>
+              <div [class]="theme.cardBody">
+                @for (regression of detail.regressions; track regression.caseId) {
+                  <div [class]="theme.reg" data-slot="regression-row">
+                    <b>{{ regression.caseId }}</b>
+                    <span [class]="theme.regDelta" data-slot="regression-delta">{{ regression.delta.toFixed(2) }}</span>
+                    <span [class]="theme.regReason">{{ regression.reason }}</span>
+                  </div>
+                } @empty {
+                  <p [class]="theme.empty">{{ 'harness.evals.noRegressions' | translate }}</p>
+                }
+                <div [class]="theme.actions">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.button"
+                    data-testid="prompt-eval-promote"
+                    (clickEvent)="promote.emit(leader()?.variantId || '')"
+                  >
+                    {{ 'harness.evals.promoteTarget' | translate }}
+                  </ngx-decaf-button>
+                </div>
+              </div>
+            </section>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>

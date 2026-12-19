@@ -36,6 +36,14 @@ function normalize(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function innerButton(fixture: ComponentFixture<HarnessEvalRunPage>, testId: string): HTMLButtonElement {
+  const host = byTestId(fixture, testId);
+  expect(host, testId).not.toBeNull();
+  const control = host!.querySelector<HTMLButtonElement>('button');
+  expect(control, `inner button of ${testId}`).not.toBeNull();
+  return control!;
+}
+
 const SUITE = evalSuite({ id: 'suite-support', title: 'Support triage' });
 const RUN = evalRun({
   id: 'run-1',
@@ -131,10 +139,11 @@ describe('HarnessEvalRunPage', () => {
     expect(trace?.textContent).toContain('billing');
   });
 
-  it('activates the clicked case via its emitted caseId (regression: second case)', () => {
+  it('activates the clicked case via its emitted caseId (regression: second case)', async () => {
     const fixture = populated();
     // Seed the host's default selection: `activeId = results[0].id` (id path).
     fixture.componentRef.setInput('activeId', 'result-1');
+    await fixture.whenStable();
     fixture.detectChanges();
     // Mirror the harness host: forward the emitted caseId straight into activeId.
     fixture.componentInstance.selectCase.subscribe((id) => {
@@ -142,22 +151,28 @@ describe('HarnessEvalRunPage', () => {
       fixture.detectChanges();
     });
 
-    const first = byTestId<HTMLButtonElement>(fixture, 'eval-case-case-a');
-    const second = byTestId<HTMLButtonElement>(fixture, 'eval-case-case-b');
+    const first = byTestId(fixture, 'eval-case-case-a');
+    const second = byTestId(fixture, 'eval-case-case-b');
 
-    expect(first?.classList.contains('is-active')).toBe(true);
-    expect(second?.classList.contains('is-active')).toBe(false);
+    expect(first?.getAttribute('data-state')).toBe('active');
+    expect(second?.getAttribute('data-state')).toBe('inactive');
+    expect(innerButton(fixture, 'eval-case-case-a').getAttribute('aria-current')).toBe('true');
+    expect(innerButton(fixture, 'eval-case-case-b').getAttribute('aria-current')).toBeNull();
     expect(byTestId(fixture, 'eval-case-trace')?.textContent).toContain('case-a');
 
-    second?.click();
+    innerButton(fixture, 'eval-case-case-b').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(byTestId(fixture, 'eval-case-trace')?.textContent).toContain('case-b');
-    expect(second?.classList.contains('is-active')).toBe(true);
-    expect(first?.classList.contains('is-active')).toBe(false);
+    expect(second?.getAttribute('data-state')).toBe('active');
+    expect(first?.getAttribute('data-state')).toBe('inactive');
 
-    first?.click();
+    innerButton(fixture, 'eval-case-case-a').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(byTestId(fixture, 'eval-case-trace')?.textContent).toContain('case-a');
-    expect(first?.classList.contains('is-active')).toBe(true);
-    expect(second?.classList.contains('is-active')).toBe(false);
+    expect(first?.getAttribute('data-state')).toBe('active');
+    expect(second?.getAttribute('data-state')).toBe('inactive');
   });
 
   it('emits selectCase when a case is chosen', () => {
@@ -165,7 +180,7 @@ describe('HarnessEvalRunPage', () => {
     const selected: string[] = [];
     fixture.componentInstance.selectCase.subscribe((id) => selected.push(id));
 
-    byTestId<HTMLButtonElement>(fixture, 'eval-case-case-b')?.click();
+    innerButton(fixture, 'eval-case-case-b').click();
 
     expect(selected).toEqual(['case-b']);
   });
@@ -179,9 +194,9 @@ describe('HarnessEvalRunPage', () => {
     fixture.componentInstance.rerunFailed.subscribe(() => (rerun += 1));
     fixture.componentInstance.openResults.subscribe(() => (results += 1));
 
-    byTestId<HTMLButtonElement>(fixture, 'eval-run-stop')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'eval-run-rerun')?.click();
-    byTestId<HTMLButtonElement>(fixture, 'eval-run-results')?.click();
+    innerButton(fixture, 'eval-run-stop').click();
+    innerButton(fixture, 'eval-run-rerun').click();
+    innerButton(fixture, 'eval-run-results').click();
 
     expect(stopped).toBe(1);
     expect(rerun).toBe(1);
