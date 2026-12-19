@@ -41,7 +41,7 @@ The title uses the trimmed title, then preview. Duplicate previews are hidden. U
 
 ## Accessible interactions
 
-The row and its actions use `ngx-decaf-button`; the icon, loading indicator, and labels use the root library icon, spinner, and translation pipe. The active state is exposed as `aria-current="true"` on the row element (absent when inactive); the row button carries no `aria-pressed`. Delete actions have translated accessible names and are disabled during deletion. The confirmation is an `alertdialog` with explicit confirm and cancel actions.
+The row and its actions use `ngx-decaf-button`; the icon, loading indicator, and labels use the root library icon, spinner, and translation pipe. The active state is exposed as `aria-current="true"` and `data-state="active"` on the row element (`data-state` is `default` or `confirming` otherwise); the row button carries no `aria-pressed`. Delete actions have translated accessible names and are disabled during deletion. The confirmation is an `alertdialog` with explicit confirm and cancel actions.
 
 Every catalog string is under `component.agent.history_item` in both English and Portuguese. The translated defaults are visible in the template, so application catalogs can replace them and inputs can override the row data.
 

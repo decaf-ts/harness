@@ -1,22 +1,24 @@
 <section
   [class]="elementClass()"
+  [attr.data-variant]="resolvedVariant()"
+  [attr.data-animated]="animated() ? 'true' : null"
   role="note"
   [attr.aria-label]="title() || ('component.agent.greeting.title' | translate)"
 >
   @if (resolvedVariant() === 'info') {
-    <span [class]="theme.iconContainer" aria-hidden="true">
+    <span [class]="theme.iconContainer" data-slot="icon" aria-hidden="true">
       <ngx-decaf-icon [name]="icon()" [size]="iconSize()" [className]="theme.icon" />
     </span>
   }
 
-  <h2 [class]="resolvedVariant() === 'info' ? theme.titleInfo : theme.title">
+  <h2 [class]="resolvedVariant() === 'info' ? theme.titleInfo : theme.title" data-slot="title">
     {{ title() || ('component.agent.greeting.title' | translate) }}
   </h2>
-  <p [class]="theme.message">
+  <p [class]="theme.message" data-slot="message">
     {{ message() || ('component.agent.greeting.message' | translate) }}
   </p>
 
-  <div [class]="theme.content[resolvedVariant()]">
+  <div [class]="theme.content[resolvedVariant()]" data-slot="content">
     <ng-content />
   </div>
 
@@ -26,6 +28,7 @@
       [href]="linkHref() ?? undefined"
       [unstyled]="true"
       [className]="theme.link"
+      [harnessInnerAria]="{ 'data-slot': 'link' }"
       [label]="linkLabel() || 'component.agent.greeting.link'"
       (clickEvent)="handleLinkClick($event)"
     />

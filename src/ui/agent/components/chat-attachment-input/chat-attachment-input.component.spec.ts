@@ -33,7 +33,7 @@ function fileInputOf(fixture: ComponentFixture<DcfChatAttachmentInputComponent>)
 }
 
 function triggerOf(fixture: ComponentFixture<DcfChatAttachmentInputComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('button.chat-attachment-input__trigger') as HTMLButtonElement;
+  return element(fixture).querySelector('button[data-slot="trigger"]') as HTMLButtonElement;
 }
 
 function makeFile(name: string, type: string, size?: number): File {

@@ -25,6 +25,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import type { AgentChatHistoryEntry, AgentChatHistoryVisibility } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatHistoryItemTheme } from './theme';
 import type { IChatHistoryItemTheme } from './theme';
 
@@ -41,13 +42,14 @@ import type { IChatHistoryItemTheme } from './theme';
     DcfIconComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: './chat-history-item.component.html',
   styleUrl: './chat-history-item.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatHistoryItemComponent implements IDecafComponent {
-  protected readonly theme: IChatHistoryItemTheme = chatHistoryItemTheme;
+  readonly theme: IChatHistoryItemTheme = chatHistoryItemTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly media = inject(NgxMediaService);
   readonly entry = input.required<AgentChatHistoryEntry>();

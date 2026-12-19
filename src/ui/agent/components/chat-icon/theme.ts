@@ -79,5 +79,5 @@ export interface IChatIconTheme {
 
 export const chatIconTheme = {
   root: 'dcf-chat-icon inline-flex shrink-0 items-center justify-center',
-  loader: 'dcf-chat-icon--loader animate-spin motion-reduce:animate-none',
+  loader: 'animate-spin motion-reduce:animate-none',
 } as const satisfies IChatIconTheme;

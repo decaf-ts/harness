@@ -87,7 +87,7 @@ function element(fixture: ComponentFixture<DcfChatConversationComponent>): HTMLE
 }
 
 function transcriptOf(fixture: ComponentFixture<DcfChatConversationComponent>): HTMLElement {
-  return element(fixture).querySelector('.dcf-chat-conversation__transcript') as HTMLElement;
+  return element(fixture).querySelector('[data-slot="transcript"]') as HTMLElement;
 }
 
 /**
@@ -133,8 +133,8 @@ describe('DcfChatConversationComponent', () => {
   it('renders the default empty message when there are no messages', () => {
     const fixture = mount();
 
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty')).not.toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty-message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="empty-message"]')?.textContent?.trim()).toBe(
       'Start the conversation by sending a message.'
     );
   });
@@ -144,7 +144,7 @@ describe('DcfChatConversationComponent', () => {
     fixture.componentRef.setInput('emptyMessage', 'Nothing here yet');
     fixture.detectChanges();
 
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty-message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="empty-message"]')?.textContent?.trim()).toBe(
       'Nothing here yet'
     );
   });
@@ -154,8 +154,8 @@ describe('DcfChatConversationComponent', () => {
     fixture.componentRef.setInput('showEmptyMessage', false);
     fixture.detectChanges();
 
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty')).not.toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty-message')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="empty-message"]')).toBeNull();
   });
 
   it('projects a custom empty slot and hides the empty state once messages exist', () => {
@@ -169,7 +169,7 @@ describe('DcfChatConversationComponent', () => {
     fixture.componentRef.setInput('messages', [message('m-1')]);
     fixture.detectChanges(false);
 
-    expect(fixture.nativeElement.querySelector('.dcf-chat-conversation__empty')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-slot="empty"]')).toBeNull();
   });
 
   it('autoscrolls the transcript when messages arrive', () => {
@@ -222,7 +222,7 @@ describe('DcfChatConversationComponent', () => {
     transcript.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
 
-    const button = element(fixture).querySelector('.dcf-chat-conversation__scroll') as HTMLButtonElement;
+    const button = element(fixture).querySelector('[data-slot="scroll"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Scroll to the newest message');
 
@@ -230,7 +230,7 @@ describe('DcfChatConversationComponent', () => {
     fixture.detectChanges();
 
     expect(scrollTop).toBe(1000);
-    expect(element(fixture).querySelector('.dcf-chat-conversation__scroll')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="scroll"]')).toBeNull();
   });
 
   it('emits a markdown transcript with the configured filename and title', () => {
@@ -298,8 +298,8 @@ describe('DcfChatConversationComponent', () => {
     fixture.componentRef.setInput('downloadEnabled', false);
     fixture.detectChanges();
 
-    expect(element(fixture).querySelector('.dcf-chat-conversation__toolbar')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-conversation__download')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="toolbar"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="download"]')).toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
@@ -382,18 +382,18 @@ describe('DcfChatConversationComponent', () => {
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const fixture = mount();
     expect(element(fixture).querySelector('section')?.getAttribute('aria-label')).toBe('Conversation');
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty-message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="empty-message"]')?.textContent?.trim()).toBe(
       'Start the conversation by sending a message.'
     );
     fixture.componentRef.setInput('emptyMessage', 'Caller message');
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-conversation__empty-message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="empty-message"]')?.textContent?.trim()).toBe(
       'Caller message'
     );
     fixture.componentInstance.scrolledUp.set(true);
     fixture.detectChanges();
     expect(
-      (element(fixture).querySelector('.dcf-chat-conversation__scroll') as HTMLButtonElement).getAttribute('aria-label')
+      (element(fixture).querySelector('[data-slot="scroll"]') as HTMLButtonElement).getAttribute('aria-label')
     ).toBe('Scroll to the newest message');
   });
 

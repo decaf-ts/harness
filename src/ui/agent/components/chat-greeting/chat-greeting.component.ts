@@ -31,6 +31,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { ChatGreetingVariant } from './theme';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatGreetingTheme } from './theme';
 import type { IChatGreetingTheme } from './theme';
 
@@ -42,13 +43,13 @@ import type { IChatGreetingTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-greeting',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, HarnessInnerAriaDirective],
   templateUrl: './chat-greeting.component.html',
   styleUrl: './chat-greeting.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatGreetingComponent implements IDecafComponent {
-  protected readonly theme: IChatGreetingTheme = chatGreetingTheme;
+  readonly theme: IChatGreetingTheme = chatGreetingTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 

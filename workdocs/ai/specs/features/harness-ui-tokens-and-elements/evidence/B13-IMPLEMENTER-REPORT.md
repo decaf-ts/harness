@@ -55,19 +55,17 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
     suspended status backgrounds that stayed light tints in dark (`dark:bg-*-tint`) became
     dark-surface tints (`dark:bg-success-500/10`, `dark:bg-danger/10`, `dark:bg-warning/10`) with
     dark borders; icon/id `text-gray-500` on tinted surfaces -> `text-gray-600 dark:text-gray-400`.
-  - `chat-header`: badge `bg-primary-600 text-white` (dark 2.11:1) -> `dark:bg-primary-400
-    dark:text-gray-950` (16.38:1 dark, 17.95:1 light).
-  - B14 follow-ups applied in the B14 commit: `chat-artifact-diff` number `text-gray-500` on
-    `red-50` (4.43:1) -> `text-gray-600`; `chat-history-item` preview/meta/delete
-    `text-gray-500` on `primary-50`/`gray-100` (3.86/4.39:1) -> `text-gray-600`.
+  - `chat-artifact-diff`: line number `text-gray-500` on `red-50` (4.43:1) -> `text-gray-600
+    dark:text-gray-400`. `chat-header` and `chat-history-item` belong to the B14 row and are
+    reported in `B14-IMPLEMENTER-REPORT.md`.
 - **Tests and docs:** `b13-standards.test.ts` (7 tests: `theme.ts` present, `@Dynamic()`/
   `ngx-decaf-*`/`templateUrl`/`styleUrl` + files exist, zero BEM/state/legacy-prefix/inline
   styles/unexpected native elements/colour literals/`prefers-color-scheme`, `data-testid` count
   never below `11ac144`, uid-derived ids, single `aria-live` per tag and no text opacity, tests
   and specs free of removed B13 hooks across `tests/e2e`, `tests/parity`, `tests/unit` and
   `src/ui/**/*.spec.ts`). READMEs updated where behaviour changed
-  (`chat-history-item` `data-state`; skeleton gradient notes in B14 commit). JSDoc summaries of
-  `agent-chat` theme updated (root hook only).
+  (`chat-artifact-skeleton/README.md` gradient note; `chat-history-item/README.md` belongs to B14).
+  JSDoc summaries of `agent-chat` theme updated (root hook only).
 
 ### Reference Map
 

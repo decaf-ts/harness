@@ -23,6 +23,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatCodeBlockTheme } from './theme';
 import type { IChatCodeBlockTheme } from './theme';
 
@@ -280,12 +281,12 @@ export function tokenizeAgentChatCode(code: string, language: string | null, hig
   selector: 'ngx-decaf-chat-code-block',
   templateUrl: './chat-code-block.component.html',
   styleUrl: './chat-code-block.component.scss',
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfChatIconComponent],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfChatIconComponent, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatCodeBlockComponent implements IDecafComponent {
-  protected readonly theme: IChatCodeBlockTheme = chatCodeBlockTheme;
+  readonly theme: IChatCodeBlockTheme = chatCodeBlockTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Source code rendered by the block. */

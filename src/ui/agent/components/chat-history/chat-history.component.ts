@@ -31,6 +31,7 @@ import type { Observable, Subscription } from 'rxjs';
 import { AGENT_CHAT_HISTORY_SOURCE } from '../../tokens/agent-chat.tokens';
 import type { AgentChatHistoryEntry, AgentChatHistorySource } from '../../types';
 import { DcfChatHistoryItemComponent } from '../chat-history-item/chat-history-item.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatHistoryTheme } from './theme';
 import type { IChatHistoryTheme } from './theme';
 
@@ -48,12 +49,13 @@ import type { IChatHistoryTheme } from './theme';
     DcfSpinnerComponent,
     DcfTranslatePipe,
     DcfChatHistoryItemComponent,
+    HarnessInnerAriaDirective,
   ],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatHistoryComponent implements IDecafComponent, OnInit {
-  protected readonly theme: IChatHistoryTheme = chatHistoryTheme;
+  readonly theme: IChatHistoryTheme = chatHistoryTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Directly supplied entries; `null` delegates to a stream or the injected source. */

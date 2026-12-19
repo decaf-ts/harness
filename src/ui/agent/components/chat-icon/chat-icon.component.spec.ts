@@ -142,14 +142,11 @@ describe('DcfChatIconComponent', () => {
   });
   it('adds the spin class for the loader icon only', () => {
     const fixture = mount({ name: 'loader' });
-    expect(fixture.nativeElement.querySelector('.dcf-chat-icon')?.classList.contains('dcf-chat-icon--loader')).toBe(
-      true
-    );
+    const loaderClass = chatIconTheme.loader.split(/\s+/)[0];
+    expect(fixture.nativeElement.querySelector('.dcf-chat-icon')?.classList.contains(loaderClass)).toBe(true);
     fixture.componentRef.setInput('name', 'bot');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.dcf-chat-icon')?.classList.contains('dcf-chat-icon--loader')).toBe(
-      false
-    );
+    expect(fixture.nativeElement.querySelector('.dcf-chat-icon')?.classList.contains(loaderClass)).toBe(false);
   });
   it('falls back to the info glyph for an unknown name', () => {
     const svg = mount({ name: 'not-a-glyph' }).nativeElement.querySelector('svg') as SVGElement;

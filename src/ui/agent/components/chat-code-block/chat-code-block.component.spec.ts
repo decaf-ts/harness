@@ -72,7 +72,7 @@ function element(fixture: ComponentFixture<DcfChatCodeBlockComponent>): HTMLElem
 }
 
 function headerTitle(fixture: ComponentFixture<DcfChatCodeBlockComponent>): string {
-  return element(fixture).querySelector('.dcf-chat-code-block__title')?.textContent?.trim() ?? '';
+  return element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim() ?? '';
 }
 
 /**
@@ -151,15 +151,15 @@ describe('DcfChatCodeBlockComponent', () => {
   it('hides the header when showHeader is false', () => {
     const fixture = mount({ code: 'const x = 1;', showHeader: false });
 
-    expect(element(fixture).querySelector('.dcf-chat-code-block__header')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-code-block__code')?.textContent).toContain('const x = 1;');
+    expect(element(fixture).querySelector('[data-slot="header"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="code"]')?.textContent).toContain('const x = 1;');
   });
 
   it('hides the copy button when copyable is false', () => {
     const fixture = mount({ code: 'const x = 1;', copyable: false });
 
-    expect(element(fixture).querySelector('.dcf-chat-code-block__copy')).toBeNull();
-    expect(element(fixture).querySelector('.dcf-chat-code-block__header')).not.toBeNull();
+    expect(element(fixture).querySelector('[data-slot="copy"]')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="header"]')).not.toBeNull();
   });
 
   it('tokenizes TypeScript keywords, numbers, literals, strings, comments, and punctuation', () => {
@@ -178,10 +178,10 @@ describe('DcfChatCodeBlockComponent', () => {
     );
 
     const html = element(fixture);
-    expect(html.querySelector('.dcf-chat-code-block__token--keyword')?.textContent).toBe('const');
-    expect(html.querySelector('.dcf-chat-code-block__token--comment')?.textContent).toBe('// note');
-    expect(html.querySelector('.dcf-chat-code-block__token--literal')?.textContent).toBe('true');
-    expect(html.querySelector('.dcf-chat-code-block__token--punctuation')?.textContent).toBe('=');
+    expect(html.querySelector('[data-token="keyword"]')?.textContent).toBe('const');
+    expect(html.querySelector('[data-token="comment"]')?.textContent).toBe('// note');
+    expect(html.querySelector('[data-token="literal"]')?.textContent).toBe('true');
+    expect(html.querySelector('[data-token="punctuation"]')?.textContent).toBe('=');
   });
 
   it('tokenizes Python keywords, hash comments, and strings', () => {
@@ -207,7 +207,7 @@ describe('DcfChatCodeBlockComponent', () => {
     });
 
     expect(fixture.componentInstance.tokens()).toEqual([{ text: TYPESCRIPT, type: 'plain' }]);
-    expect(element(fixture).querySelectorAll('.dcf-chat-code-block__token--plain')).toHaveLength(1);
+    expect(element(fixture).querySelectorAll('[data-token="plain"]')).toHaveLength(1);
   });
 
   it('handles escaped and unterminated strings in the tokenizer', () => {
@@ -222,7 +222,7 @@ describe('DcfChatCodeBlockComponent', () => {
     const emitted: string[] = [];
     fixture.componentInstance.copy.subscribe((code) => emitted.push(code));
 
-    const button = element(fixture).querySelector('button.dcf-chat-code-block__copy') as HTMLButtonElement;
+    const button = element(fixture).querySelector('[data-slot="copy"]') as HTMLButtonElement;
     button.click();
     await Promise.resolve();
     await Promise.resolve();
@@ -275,7 +275,7 @@ describe('DcfChatCodeBlockComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     expect(resolvedUtilityValue('rounded-lg', 'border-radius')).toBe('.5rem');
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');
-    const button = element(mount({ code: 'x' })).querySelector('button.dcf-chat-code-block__copy')!;
+    const button = element(mount({ code: 'x' })).querySelector('[data-slot="copy"]')!;
     expect(button.className.match(/rounded-md/g)).toHaveLength(1);
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
@@ -289,11 +289,11 @@ describe('DcfChatCodeBlockComponent', () => {
   });
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const host = element(mount({ code: 'x', title: 'Example code' }));
-    expect(host.querySelector('.dcf-chat-code-block__title')?.textContent).toContain('Example code');
-    expect(host.querySelector('button.dcf-chat-code-block__copy')?.getAttribute('aria-label')).toBe('Copy code');
+    expect(host.querySelector('[data-slot="title"]')?.textContent).toContain('Example code');
+    expect(host.querySelector('[data-slot="copy"]')?.getAttribute('aria-label')).toBe('Copy code');
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
-    const button = element(mount({ code: 'x' })).querySelector('button.dcf-chat-code-block__copy')!;
+    const button = element(mount({ code: 'x' })).querySelector('[data-slot="copy"]')!;
     expect(button.className).toContain('min-h-11');
     expect(button.className).toContain('min-w-[24px]');
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');

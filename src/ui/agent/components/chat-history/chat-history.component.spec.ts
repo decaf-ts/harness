@@ -151,7 +151,7 @@ function element(fixture: ComponentFixture<DcfChatHistoryComponent>): HTMLElemen
 }
 
 function list(fixture: ComponentFixture<DcfChatHistoryComponent>): HTMLElement {
-  return element(fixture).querySelector('.dcf-chat-history__list') as HTMLElement;
+  return element(fixture).querySelector('[data-slot="list"]') as HTMLElement;
 }
 
 function items(fixture: ComponentFixture<DcfChatHistoryComponent>): HTMLElement[] {
@@ -159,15 +159,15 @@ function items(fixture: ComponentFixture<DcfChatHistoryComponent>): HTMLElement[
 }
 
 function loadMoreButton(fixture: ComponentFixture<DcfChatHistoryComponent>): HTMLButtonElement | null {
-  return element(fixture).querySelector('.dcf-chat-history__load-more') as HTMLButtonElement | null;
+  return element(fixture).querySelector('[data-slot="load-more"]') as HTMLButtonElement | null;
 }
 
 function mainButtonOf(item: HTMLElement): HTMLButtonElement {
-  return item.querySelector('.dcf-chat-history-item__main') as HTMLButtonElement;
+  return item.querySelector('[data-slot="main"]') as HTMLButtonElement;
 }
 
 function deleteButtonOf(item: HTMLElement): HTMLButtonElement {
-  return item.querySelector('.dcf-chat-history-item__delete') as HTMLButtonElement;
+  return item.querySelector('[data-slot="delete"]') as HTMLButtonElement;
 }
 
 function watch<T>(
@@ -192,18 +192,18 @@ describe('DcfChatHistoryComponent', () => {
     it('renders the title, accessible label, and new-chat action fallbacks', () => {
       const fixture = mount({ entries: ENTRIES });
 
-      expect(element(fixture).querySelector('.dcf-chat-history__title')?.textContent?.trim()).toBe('Chat history');
+      expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Chat history');
       const nav = element(fixture).querySelector('nav.dcf-chat-history') as HTMLElement;
       expect(nav).not.toBeNull();
       expect(nav.getAttribute('aria-label')).toBe('Chat history');
       expect(nav.hasAttribute('role')).toBe(false);
-      expect(element(fixture).querySelector('.dcf-chat-history__new')?.textContent).toContain('New chat');
+      expect(element(fixture).querySelector('[data-slot="new-chat"]')?.textContent).toContain('New chat');
     });
 
     it('renders a custom title on the heading and navigation label', () => {
       const fixture = mount({ entries: ENTRIES, title: 'Recent threads' });
 
-      expect(element(fixture).querySelector('.dcf-chat-history__title')?.textContent?.trim()).toBe('Recent threads');
+      expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Recent threads');
       expect(element(fixture).querySelector('.dcf-chat-history')?.getAttribute('aria-label')).toBe('Recent threads');
     });
 
@@ -225,7 +225,7 @@ describe('DcfChatHistoryComponent', () => {
       fixture.componentRef.setInput('loading', true);
       fixture.detectChanges();
       assertListItems();
-      expect(element(fixture).querySelector('.dcf-chat-history__list > .dcf-chat-history__skeleton-row')?.tagName).toBe(
+      expect(element(fixture).querySelector('[data-slot="list"] > [data-slot="skeleton-row"]')?.tagName).toBe(
         'LI'
       );
 
@@ -233,7 +233,7 @@ describe('DcfChatHistoryComponent', () => {
       fixture.componentRef.setInput('entries', []);
       fixture.detectChanges();
       const emptyList = assertListItems();
-      expect(emptyList.querySelector(':scope > .dcf-chat-history__empty')?.tagName).toBe('LI');
+      expect(emptyList.querySelector(':scope > [data-slot="empty"]')?.tagName).toBe('LI');
     });
 
     it('renders one item per visible entry and marks the active conversation', () => {
@@ -241,7 +241,7 @@ describe('DcfChatHistoryComponent', () => {
       const rendered = items(fixture);
 
       expect(rendered).toHaveLength(5);
-      expect(element(fixture).querySelectorAll('.dcf-chat-history-item--active')).toHaveLength(1);
+      expect(element(fixture).querySelectorAll('[data-active="true"]')).toHaveLength(1);
       const activeRow = rendered[1].querySelector('.dcf-chat-history-item') as HTMLElement;
       expect(activeRow.getAttribute('aria-current')).toBe('true');
       const inactiveRow = rendered[0].querySelector('.dcf-chat-history-item') as HTMLElement;
@@ -253,9 +253,9 @@ describe('DcfChatHistoryComponent', () => {
       const fixture = mount({ entries: ENTRIES, variant: 'panel' });
 
       const aside = element(fixture).querySelector('.dcf-chat-history') as HTMLElement;
-      expect(aside.classList.contains('dcf-chat-history--panel')).toBe(true);
-      expect(element(fixture).querySelector('.dcf-chat-history__close')).toBeNull();
-      expect(element(fixture).querySelector('.dcf-chat-history__backdrop')).toBeNull();
+      expect(aside.getAttribute('data-variant')).toBe('panel');
+      expect(element(fixture).querySelector('[data-slot="close"]')).toBeNull();
+      expect(element(fixture).querySelector('[data-slot="backdrop"]')).toBeNull();
       expect(aside.getAttribute('aria-hidden')).toBeNull();
       expect(aside.hasAttribute('inert')).toBe(false);
     });
@@ -264,22 +264,22 @@ describe('DcfChatHistoryComponent', () => {
       const fixture = mount({ entries: ENTRIES, variant: 'drawer', open: false });
 
       const aside = element(fixture).querySelector('.dcf-chat-history') as HTMLElement;
-      expect(aside.classList.contains('dcf-chat-history--drawer')).toBe(true);
-      expect(aside.classList.contains('dcf-chat-history--closed')).toBe(true);
+      expect(aside.getAttribute('data-variant')).toBe('drawer');
+      expect(aside.getAttribute('data-open')).toBe('false');
       expect(aside.getAttribute('aria-hidden')).toBe('true');
       expect(aside.hasAttribute('inert')).toBe(true);
-      expect(element(fixture).querySelector('.dcf-chat-history__backdrop')).toBeNull();
+      expect(element(fixture).querySelector('[data-slot="backdrop"]')).toBeNull();
     });
 
     it('renders an open drawer with backdrop and close action', () => {
       const fixture = mount({ entries: ENTRIES, variant: 'drawer', open: true });
 
       const aside = element(fixture).querySelector('.dcf-chat-history') as HTMLElement;
-      expect(aside.classList.contains('dcf-chat-history--open')).toBe(true);
+      expect(aside.getAttribute('data-open')).toBe('true');
       expect(aside.getAttribute('aria-hidden')).toBeNull();
       expect(aside.hasAttribute('inert')).toBe(false);
-      expect(element(fixture).querySelector('.dcf-chat-history__backdrop')).not.toBeNull();
-      expect(element(fixture).querySelector('.dcf-chat-history__close')).not.toBeNull();
+      expect(element(fixture).querySelector('[data-slot="backdrop"]')).not.toBeNull();
+      expect(element(fixture).querySelector('[data-slot="close"]')).not.toBeNull();
     });
   });
 
@@ -287,16 +287,16 @@ describe('DcfChatHistoryComponent', () => {
     it('renders skeleton rows while loading and marks the list busy', () => {
       const fixture = mount({ entries: ENTRIES, loading: true });
 
-      expect(element(fixture).querySelectorAll('.dcf-chat-history__skeleton-row')).toHaveLength(4);
+      expect(element(fixture).querySelectorAll('[data-slot="skeleton-row"]')).toHaveLength(4);
       expect(list(fixture).getAttribute('aria-busy')).toBe('true');
-      expect(element(fixture).querySelector('.dcf-chat-history__status')?.textContent?.trim()).toBe('Loading chats…');
+      expect(element(fixture).querySelector('[data-slot="status"]')?.textContent?.trim()).toBe('Loading chats…');
       expect(items(fixture)).toHaveLength(0);
     });
 
     it('honours the skeletonRows input', () => {
       const fixture = mount({ entries: ENTRIES, loading: true, skeletonRows: 2 });
 
-      expect(element(fixture).querySelectorAll('.dcf-chat-history__skeleton-row')).toHaveLength(2);
+      expect(element(fixture).querySelectorAll('[data-slot="skeleton-row"]')).toHaveLength(2);
     });
 
     it('renders the empty state with a new-chat action', () => {
@@ -348,7 +348,7 @@ describe('DcfChatHistoryComponent', () => {
       const newChat = watch<void>(fixture, 'newChat');
       const openChange = watch<boolean>(fixture, 'openChange');
 
-      (element(fixture).querySelector('.dcf-chat-history__new') as HTMLButtonElement).click();
+      (element(fixture).querySelector('[data-slot="new-chat"]') as HTMLButtonElement).click();
 
       expect(newChat).toHaveLength(1);
       expect(openChange).toHaveLength(0);
@@ -370,9 +370,9 @@ describe('DcfChatHistoryComponent', () => {
       const newChat = watch<void>(fixture, 'newChat');
       const openChange = watch<boolean>(fixture, 'openChange');
 
-      (element(fixture).querySelector('.dcf-chat-history__new') as HTMLButtonElement).click();
-      (element(fixture).querySelector('.dcf-chat-history__close') as HTMLButtonElement).click();
-      (element(fixture).querySelector('.dcf-chat-history__backdrop') as HTMLElement).click();
+      (element(fixture).querySelector('[data-slot="new-chat"]') as HTMLButtonElement).click();
+      (element(fixture).querySelector('[data-slot="close"]') as HTMLButtonElement).click();
+      (element(fixture).querySelector('[data-slot="backdrop"]') as HTMLElement).click();
 
       expect(newChat).toHaveLength(1);
       expect(openChange).toEqual([false, false, false]);
@@ -409,7 +409,7 @@ describe('DcfChatHistoryComponent', () => {
       const fixture = mount({ entries$: stream });
 
       expect(list(fixture).getAttribute('aria-busy')).toBe('true');
-      expect(element(fixture).querySelectorAll('.dcf-chat-history__skeleton-row').length).toBeGreaterThan(0);
+      expect(element(fixture).querySelectorAll('[data-slot="skeleton-row"]').length).toBeGreaterThan(0);
 
       stream.next([ENTRIES[0], ENTRIES[1]]);
       await flush();
@@ -417,7 +417,7 @@ describe('DcfChatHistoryComponent', () => {
 
       expect(items(fixture)).toHaveLength(2);
       expect(list(fixture).getAttribute('aria-busy')).toBe('false');
-      expect(element(fixture).querySelectorAll('.dcf-chat-history__skeleton-row')).toHaveLength(0);
+      expect(element(fixture).querySelectorAll('[data-slot="skeleton-row"]')).toHaveLength(0);
     });
 
     it('falls back to routes$ when entries$ is absent', () => {
@@ -444,7 +444,7 @@ describe('DcfChatHistoryComponent', () => {
       tick(fixture);
 
       expect(list(fixture).getAttribute('aria-busy')).toBe('false');
-      expect(element(fixture).querySelectorAll('.dcf-chat-history__skeleton-row')).toHaveLength(0);
+      expect(element(fixture).querySelectorAll('[data-slot="skeleton-row"]')).toHaveLength(0);
       expect(element(fixture).querySelector('ngx-decaf-empty-state')).not.toBeNull();
     });
   });
@@ -589,10 +589,10 @@ describe('DcfChatHistoryComponent', () => {
     const drawer = mount({ entries: ENTRIES, variant: 'drawer', open: false }).nativeElement.querySelector(
       'nav'
     ) as HTMLElement;
-    expect(panel.classList.contains('dcf-chat-history--panel')).toBe(true);
-    expect(panel.classList.contains('dcf-chat-history--drawer')).toBe(false);
-    expect(drawer.classList.contains('dcf-chat-history--closed')).toBe(true);
-    expect(drawer.classList.contains('dcf-chat-history--open')).toBe(false);
+    expect(panel.getAttribute('data-variant')).toBe('panel');
+    expect(panel.getAttribute('data-open')).toBeNull();
+    expect(drawer.getAttribute('data-variant')).toBe('drawer');
+    expect(drawer.getAttribute('data-open')).toBe('false');
     expect(core).toContain('.focus-visible\\:outline-2');
   });
 
@@ -625,7 +625,7 @@ describe('DcfChatHistoryComponent', () => {
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const fixture = mount({ entries: ENTRIES, activeId: 'c1', variant: 'drawer', open: true });
     expect(fixture.nativeElement.querySelector('nav')?.getAttribute('aria-label')).toBe('Chat history');
-    const button = fixture.nativeElement.querySelector('.dcf-chat-history__new') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector('[data-slot="new-chat"]') as HTMLButtonElement;
     expect(button.getAttribute('aria-label')).toBe('New chat');
     fixture.componentRef.setInput('title', 'Recent threads');
     fixture.detectChanges();

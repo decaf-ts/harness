@@ -10,7 +10,8 @@ import type { AgentChatCodeTokenType } from './chat-code-block.component';
 
 /**
  * @description Class map describing the visual contract of the chat code block.
- * @summary Every slot is a plain Tailwind class string with a stable `dcf-` hook. Palette-dependent
+ * @summary Every slot is a plain Tailwind class string; only the root carries the stable
+ * `dcf-chat-code-block` hook. Palette-dependent
  * surfaces carry their `dark:` counterparts in the same string, so light and dark never drift
  * apart. Syntax token colours use the documented palette scales on the permanent
  * `bg-neutral-950` code surface.
@@ -48,20 +49,20 @@ export interface IChatCodeBlockTheme {
 export const chatCodeBlockTheme = {
   root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 dark:border-neutral-600 dark:bg-neutral-950',
   header:
-    'dcf-chat-code-block__header flex min-h-10 items-center gap-2 border-b border-neutral-700 bg-neutral-900 px-3 py-1 text-neutral-300 dark:border-neutral-600 dark:bg-neutral-900',
+    'flex min-h-10 items-center gap-2 border-b border-neutral-700 bg-neutral-900 px-3 py-1 text-neutral-300 dark:border-neutral-600 dark:bg-neutral-900',
   title:
-    'dcf-chat-code-block__title min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-neutral-100',
-  copy: 'dcf-chat-code-block__copy ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-neutral-600 bg-transparent px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 motion-reduce:transition-none forced-colors:border-[ButtonText]',
-  pre: 'dcf-chat-code-block__pre m-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400',
-  code: 'dcf-chat-code-block__code whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
-  token: 'dcf-chat-code-block__token',
+    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-neutral-100',
+  copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-neutral-600 bg-transparent px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400',
+  code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
+  token: '',
   tokens: {
-    plain: 'dcf-chat-code-block__token--plain text-neutral-100',
-    comment: 'dcf-chat-code-block__token--comment italic text-gray-400',
-    string: 'dcf-chat-code-block__token--string text-success-300',
-    number: 'dcf-chat-code-block__token--number text-warning-300',
-    keyword: 'dcf-chat-code-block__token--keyword font-semibold text-primary-300',
-    literal: 'dcf-chat-code-block__token--literal text-secondary-light-300',
-    punctuation: 'dcf-chat-code-block__token--punctuation text-gray-300',
+    plain: 'text-neutral-100',
+    comment: 'italic text-gray-400',
+    string: 'text-success-300',
+    number: 'text-warning-300',
+    keyword: 'font-semibold text-primary-300',
+    literal: 'text-secondary-light-300',
+    punctuation: 'text-gray-300',
   },
 } as const satisfies IChatCodeBlockTheme;

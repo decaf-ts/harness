@@ -25,6 +25,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentChatTranscriptMarkdown } from '../../services/agentTranscriptMarkdown';
 import type { AgentChatMessageView, AgentChatTranscriptDownload } from '../../types';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
 
@@ -34,12 +35,12 @@ import type { IChatConversationTheme } from './theme';
   selector: 'ngx-decaf-chat-conversation',
   templateUrl: './chat-conversation.component.html',
   styleUrl: './chat-conversation.component.scss',
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe, HarnessInnerAriaDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatConversationComponent implements IDecafComponent, AfterViewChecked {
-  protected readonly theme: IChatConversationTheme = chatConversationTheme;
+  readonly theme: IChatConversationTheme = chatConversationTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Messages rendered in the transcript. */

@@ -35,22 +35,22 @@ export interface IChatGreetingTheme {
 export const chatGreetingTheme = {
   root: 'dcf-chat-greeting min-w-0 text-gray-700 dark:text-gray-300',
   variant: {
-    greeting: 'dcf-chat-greeting--greeting flex flex-col items-center justify-center gap-2 p-6 text-center',
-    info: 'dcf-chat-greeting--info flex flex-col items-start justify-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-left dark:border-gray-700 dark:bg-gray-900 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+    greeting: 'flex flex-col items-center justify-center gap-2 p-6 text-center',
+    info: 'flex flex-col items-start justify-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-left dark:border-gray-700 dark:bg-gray-900 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   },
   animated:
-    'dcf-chat-greeting--animated animate-[dcf-chat-greeting-enter_320ms_ease-out_both] motion-reduce:animate-none',
+    'animate-[dcf-chat-greeting-enter_320ms_ease-out_both] motion-reduce:animate-none',
   iconContainer:
-    'dcf-chat-greeting__icon inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-400 dark:bg-primary-500/10 dark:text-primary-400 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
-  icon: 'dcf-chat-greeting__icon-glyph block',
-  title: 'dcf-chat-greeting__title m-0 text-lg font-semibold text-gray-900 dark:text-white',
+    'inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-400 dark:bg-primary-500/10 dark:text-primary-400 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+  icon: 'block',
+  title: 'm-0 text-lg font-semibold text-gray-900 dark:text-white',
   titleInfo:
-    'dcf-chat-greeting__title dcf-chat-greeting__title--info m-0 text-base font-semibold text-gray-900 dark:text-white',
-  message: 'dcf-chat-greeting__message m-0 max-w-xl text-sm leading-6 text-gray-500 dark:text-gray-400',
+    'm-0 text-base font-semibold text-gray-900 dark:text-white',
+  message: 'm-0 max-w-xl text-sm leading-6 text-gray-500 dark:text-gray-400',
   content: {
-    greeting: 'dcf-chat-greeting__content flex min-w-0 flex-col items-center gap-2',
-    info: 'dcf-chat-greeting__content flex min-w-0 flex-col items-start gap-2',
+    greeting: 'flex min-w-0 flex-col items-center gap-2',
+    info: 'flex min-w-0 flex-col items-start gap-2',
   },
-  link: 'dcf-chat-greeting__link dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded px-2 text-sm font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-700 focus-visible:outline-offset-2 dark:text-primary-300 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
-  linkIcon: 'dcf-chat-greeting__link-icon h-4 w-4 -rotate-90',
+  link: 'dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded px-2 text-sm font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-700 focus-visible:outline-offset-2 dark:text-primary-300 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
+  linkIcon: 'h-4 w-4 -rotate-90',
 } as const satisfies IChatGreetingTheme;

@@ -21,6 +21,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatHeaderTheme } from './theme';
 import type { IChatHeaderTheme } from './theme';
 
@@ -29,13 +30,13 @@ import type { IChatHeaderTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-header',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, AgentTranslateFallbackPipe],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, AgentTranslateFallbackPipe, HarnessInnerAriaDirective],
   templateUrl: './chat-header.component.html',
   styleUrl: './chat-header.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatHeaderComponent implements IDecafComponent {
-  protected readonly theme: IChatHeaderTheme = chatHeaderTheme;
+  readonly theme: IChatHeaderTheme = chatHeaderTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   readonly titleKey = input('component.agent.header.title');

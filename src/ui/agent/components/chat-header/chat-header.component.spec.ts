@@ -55,7 +55,7 @@ function normalize(value: string | null | undefined): string {
 }
 
 function actions(fixture: ComponentFixture<DcfChatHeaderComponent>): HTMLButtonElement[] {
-  return Array.from(element(fixture).querySelectorAll('.dcf-chat-header__action')) as HTMLButtonElement[];
+  return Array.from(element(fixture).querySelectorAll('[data-slot="action"]')) as HTMLButtonElement[];
 }
 
 function action(fixture: ComponentFixture<DcfChatHeaderComponent>, label: string): HTMLButtonElement {
@@ -90,7 +90,7 @@ describe('DcfChatHeaderComponent', () => {
   it('renders the h2 title from the fallback when the key is missing', () => {
     const fixture = mount();
 
-    const title = element(fixture).querySelector('.dcf-chat-header__title');
+    const title = element(fixture).querySelector('[data-slot="title"]');
     expect(title?.tagName).toBe('H2');
     expect(title?.textContent?.trim()).toBe('Agent chat');
   });
@@ -102,7 +102,7 @@ describe('DcfChatHeaderComponent', () => {
       titleFallback: 'Custom chat',
     });
 
-    expect(element(fixture).querySelector('.dcf-chat-header__title')?.textContent?.trim()).toBe('Assistente');
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Assistente');
   });
 
   it('renders a custom fallback when the key is missing', () => {
@@ -111,30 +111,30 @@ describe('DcfChatHeaderComponent', () => {
       titleFallback: 'Support chat',
     });
 
-    expect(element(fixture).querySelector('.dcf-chat-header__title')?.textContent?.trim()).toBe('Support chat');
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Support chat');
   });
 
   it('renders no namespace chips when the namespace list is empty', () => {
     const fixture = mount({ namespaces: [] });
 
-    expect(element(fixture).querySelector('.dcf-chat-header__namespaces')).toBeNull();
-    expect(element(fixture).querySelectorAll('.dcf-chat-header__namespace-chip')).toHaveLength(0);
+    expect(element(fixture).querySelector('[data-slot="namespaces"]')).toBeNull();
+    expect(element(fixture).querySelectorAll('[data-slot="namespace-chip"]')).toHaveLength(0);
   });
 
   it('renders one chip per namespace with the namespaces label', () => {
     const fixture = mount({
       namespaces: ['tenant:acme', 'role:analyst'],
     });
-    const region = element(fixture).querySelector('.dcf-chat-header__namespaces') as HTMLElement;
+    const region = element(fixture).querySelector('[data-slot="namespaces"]') as HTMLElement;
 
     expect(region).not.toBeNull();
     expect(region.getAttribute('role')).toBe('note');
     expect(region.getAttribute('aria-label')).toBe('Required namespaces');
-    expect(normalize(element(fixture).querySelector('.dcf-chat-header__namespaces-label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="namespaces-label"]')?.textContent)).toBe(
       'Namespaces'
     );
     expect(
-      Array.from(element(fixture).querySelectorAll('.dcf-chat-header__namespace-chip')).map((chip) =>
+      Array.from(element(fixture).querySelectorAll('[data-slot="namespace-chip"]')).map((chip) =>
         chip.textContent?.trim()
       )
     ).toEqual(['tenant:acme', 'role:analyst']);
@@ -144,10 +144,10 @@ describe('DcfChatHeaderComponent', () => {
     translate.dictionary['component.agent.header.namespaces'] = 'Namespaces necessários';
     const fixture = mount({ namespaces: ['ns-a'] });
 
-    expect(normalize(element(fixture).querySelector('.dcf-chat-header__namespaces-label')?.textContent)).toBe(
+    expect(normalize(element(fixture).querySelector('[data-slot="namespaces-label"]')?.textContent)).toBe(
       'Namespaces necessários'
     );
-    expect(element(fixture).querySelector('.dcf-chat-header__namespaces')?.getAttribute('aria-label')).toBe(
+    expect(element(fixture).querySelector('[data-slot="namespaces"]')?.getAttribute('aria-label')).toBe(
       'Required namespaces'
     );
   });
@@ -252,12 +252,12 @@ describe('DcfChatHeaderComponent', () => {
   it('renders the knowledge badge only when a selection exists', () => {
     const fixture = mount({ selectedKnowledgeCount: 0 });
 
-    expect(element(fixture).querySelector('.dcf-chat-header__badge')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="badge"]')).toBeNull();
 
     fixture.componentRef.setInput('selectedKnowledgeCount', 3);
     fixture.detectChanges();
 
-    expect(element(fixture).querySelector('.dcf-chat-header__badge')?.textContent?.trim()).toBe('3');
+    expect(element(fixture).querySelector('[data-slot="badge"]')?.textContent?.trim()).toBe('3');
   });
 
   it('emits historyToggle when the history action is clicked', () => {
@@ -374,7 +374,7 @@ describe('DcfChatHeaderComponent', () => {
     fixture.componentRef.setInput('titleFallback', 'Caller title');
     fixture.componentRef.setInput('titleKey', 'missing.key');
     fixture.detectChanges();
-    expect(element(fixture).querySelector('.dcf-chat-header__title')?.textContent?.trim()).toBe('Caller title');
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Caller title');
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {

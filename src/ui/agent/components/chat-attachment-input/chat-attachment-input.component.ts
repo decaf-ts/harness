@@ -25,6 +25,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatAttachmentRejection } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { chatAttachmentInputTheme } from './theme';
 import type { IChatAttachmentInputTheme } from './theme';
 
@@ -37,11 +38,11 @@ const DEFAULT_ACCEPT = ['image/*', 'text/*'];
   standalone: true,
   templateUrl: './chat-attachment-input.component.html',
   styleUrl: './chat-attachment-input.component.scss',
-  imports: [CommonModule, DcfButtonComponent, DcfFileInputComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfFileInputComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatAttachmentInputComponent implements IDecafComponent {
-  protected readonly theme: IChatAttachmentInputTheme = chatAttachmentInputTheme;
+  readonly theme: IChatAttachmentInputTheme = chatAttachmentInputTheme;
   readonly uid = input<string>(generateRandomValue());
   readonly locale = model<string>('en');
   readonly refreshing = model(false);

@@ -90,20 +90,20 @@ function articleOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>): HTML
 }
 
 function mainOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('.dcf-chat-history-item__main') as HTMLButtonElement;
+  return element(fixture).querySelector('[data-slot="main"]') as HTMLButtonElement;
 }
 
 function deleteOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>): HTMLButtonElement {
-  return element(fixture).querySelector('.dcf-chat-history-item__delete') as HTMLButtonElement;
+  return element(fixture).querySelector('[data-slot="delete"]') as HTMLButtonElement;
 }
 
 function confirmOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>): HTMLElement | null {
-  return element(fixture).querySelector('.dcf-chat-history-item__confirm');
+  return element(fixture).querySelector('[data-slot="confirm"]');
 }
 
 function confirmButtonOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>, label: string): HTMLButtonElement {
   const buttons = Array.from(
-    element(fixture).querySelectorAll('.dcf-chat-history-item__confirm-delete, .dcf-chat-history-item__cancel')
+    element(fixture).querySelectorAll('[data-slot="confirm-delete"], [data-slot="cancel"]')
   ) as HTMLButtonElement[];
   const button = buttons.find((candidate) => candidate.textContent?.trim() === label);
   return button as HTMLButtonElement;
@@ -137,40 +137,40 @@ describe('DcfChatHistoryItemComponent', () => {
     it('renders the title, preview, time, count, and visibility', () => {
       const fixture = mount();
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__title')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe(
         'Quarterly revenue review'
       );
-      expect(element(fixture).querySelector('.dcf-chat-history-item__preview')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-slot="preview"]')?.textContent?.trim()).toBe(
         'How did EMEA perform last quarter?'
       );
 
-      const time = element(fixture).querySelector('time.dcf-chat-history-item__time');
+      const time = element(fixture).querySelector('time[data-slot="time"]');
       expect(time?.getAttribute('datetime')).toBe(ENTRY.updatedAt);
       expect(time?.textContent?.trim().length).toBeGreaterThan(0);
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__count')?.textContent).toContain('6 messages');
+      expect(element(fixture).querySelector('[data-slot="count"]')?.textContent).toContain('6 messages');
 
-      const visibility = element(fixture).querySelector('.dcf-chat-history-item__visibility') as HTMLElement;
+      const visibility = element(fixture).querySelector('[data-slot="visibility"]') as HTMLElement;
       expect(visibility.getAttribute('data-visibility')).toBe('private');
       expect(visibility.textContent).toContain('Private');
-      expect(visibility.querySelector('.dcf-chat-history-item__visibility-dot')).not.toBeNull();
+      expect(visibility.querySelector('[data-slot="visibility-dot"]')).not.toBeNull();
       expect(visibility.getAttribute('title')).toBeNull();
     });
 
     it('falls back to the preview when the title is blank', () => {
       const fixture = mount({ entry: { ...ENTRY, title: '' } });
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__title')?.textContent?.trim()).toBe(ENTRY.preview);
-      expect(element(fixture).querySelector('.dcf-chat-history-item__preview')).toBeNull();
+      expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe(ENTRY.preview);
+      expect(element(fixture).querySelector('[data-slot="preview"]')).toBeNull();
     });
 
     it('falls back to the untitled label when title and preview are blank', () => {
       const fixture = mount({ entry: { ...ENTRY, title: '', preview: '' } });
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__title')?.textContent?.trim()).toBe(
+      expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe(
         'Untitled chat'
       );
-      expect(element(fixture).querySelector('.dcf-chat-history-item__preview')).toBeNull();
+      expect(element(fixture).querySelector('[data-slot="preview"]')).toBeNull();
     });
 
     it('hides the preview when it duplicates the title', () => {
@@ -178,14 +178,14 @@ describe('DcfChatHistoryItemComponent', () => {
         entry: { ...ENTRY, title: 'Same text', preview: 'Same text' },
       });
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__preview')).toBeNull();
+      expect(element(fixture).querySelector('[data-slot="preview"]')).toBeNull();
     });
 
     it('pluralizes the message count', () => {
       const fixture = mount({ entry: { ...ENTRY, messageCount: 1 } });
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__count')?.textContent).toContain('1 message');
-      expect(element(fixture).querySelector('.dcf-chat-history-item__count')?.textContent).not.toContain('messages');
+      expect(element(fixture).querySelector('[data-slot="count"]')?.textContent).toContain('1 message');
+      expect(element(fixture).querySelector('[data-slot="count"]')?.textContent).not.toContain('messages');
     });
 
     it('marks shared visibility and lists the shared names in the title', () => {
@@ -196,7 +196,7 @@ describe('DcfChatHistoryItemComponent', () => {
           sharedWith: ['ada@example.com', 'linus@example.com'],
         },
       });
-      const visibility = element(fixture).querySelector('.dcf-chat-history-item__visibility') as HTMLElement;
+      const visibility = element(fixture).querySelector('[data-slot="visibility"]') as HTMLElement;
 
       expect(visibility.getAttribute('data-visibility')).toBe('shared');
       expect(visibility.textContent).toContain('Shared');
@@ -206,13 +206,13 @@ describe('DcfChatHistoryItemComponent', () => {
     it('renders public visibility', () => {
       const fixture = mount({ entry: { ...ENTRY, visibility: 'public' } });
 
-      expect(element(fixture).querySelector('.dcf-chat-history-item__visibility')?.textContent).toContain('Public');
+      expect(element(fixture).querySelector('[data-slot="visibility"]')?.textContent).toContain('Public');
     });
 
     it('applies the active class and aria-current when active', () => {
       const fixture = mount({ active: true });
 
-      expect(articleOf(fixture).classList.contains('dcf-chat-history-item--active')).toBe(true);
+      expect(articleOf(fixture).getAttribute('data-state')).toBe('active');
       expect(articleOf(fixture).getAttribute('aria-current')).toBe('true');
       expect(mainOf(fixture).hasAttribute('aria-pressed')).toBe(false);
       expect(mainOf(fixture).hasAttribute('aria-label')).toBe(false);
@@ -223,7 +223,7 @@ describe('DcfChatHistoryItemComponent', () => {
     it('omits active chrome when inactive', () => {
       const fixture = mount({ active: false });
 
-      expect(articleOf(fixture).classList.contains('dcf-chat-history-item--active')).toBe(false);
+      expect(articleOf(fixture).getAttribute('data-state')).toBe('default');
       expect(articleOf(fixture).getAttribute('aria-current')).toBeNull();
     });
   });

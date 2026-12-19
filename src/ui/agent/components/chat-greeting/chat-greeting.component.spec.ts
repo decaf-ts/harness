@@ -114,22 +114,22 @@ describe('DcfChatGreetingComponent', () => {
     const section = element(fixture).querySelector('.dcf-chat-greeting') as HTMLElement;
 
     expect(section).not.toBeNull();
-    expect(section.classList.contains('dcf-chat-greeting--info')).toBe(false);
+    expect(section.getAttribute('data-variant')).toBe('greeting');
     expect(section.getAttribute('role')).toBe('note');
     expect(section.getAttribute('aria-label')).toBe('How can I help?');
-    expect(element(fixture).querySelector('.dcf-chat-greeting__title')?.textContent?.trim()).toBe('How can I help?');
-    expect(element(fixture).querySelector('.dcf-chat-greeting__message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('How can I help?');
+    expect(element(fixture).querySelector('[data-slot="message"]')?.textContent?.trim()).toBe(
       'Ask a question, attach a file, or pick a suggestion to get started.'
     );
-    expect(element(fixture).querySelector('.dcf-chat-greeting__icon')).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="icon"]')).toBeNull();
   });
 
   it('renders the info variant with the configured icon', () => {
     const fixture = mount({ variant: 'info', icon: 'box', iconSize: 30 });
     const section = element(fixture).querySelector('.dcf-chat-greeting') as HTMLElement;
 
-    expect(section.classList.contains('dcf-chat-greeting--info')).toBe(true);
-    const icon = element(fixture).querySelector('.dcf-chat-greeting__icon');
+    expect(section.getAttribute('data-variant')).toBe('info');
+    const icon = element(fixture).querySelector('[data-slot="icon"]');
     expect(icon).not.toBeNull();
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
 
@@ -148,10 +148,10 @@ describe('DcfChatGreetingComponent', () => {
     const section = element(fixture).querySelector('.dcf-chat-greeting') as HTMLElement;
 
     expect(section.getAttribute('aria-label')).toBe('Ask about shipments');
-    expect(element(fixture).querySelector('.dcf-chat-greeting__title')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe(
       'Ask about shipments'
     );
-    expect(element(fixture).querySelector('.dcf-chat-greeting__message')?.textContent?.trim()).toBe(
+    expect(element(fixture).querySelector('[data-slot="message"]')?.textContent?.trim()).toBe(
       'Attach an order export.'
     );
   });
@@ -167,13 +167,13 @@ describe('DcfChatGreetingComponent', () => {
 
   it('renders a link only when linkHref is provided and emits linkClick', () => {
     const withoutLink = mount();
-    expect(element(withoutLink).querySelector('a.dcf-chat-greeting__link')).toBeNull();
+    expect(element(withoutLink).querySelector('a[data-slot="link"]')).toBeNull();
 
     const fixture = mount({
       linkHref: 'https://example.test/help',
       linkLabel: 'Open help',
     });
-    const link = element(fixture).querySelector('a.dcf-chat-greeting__link') as HTMLAnchorElement;
+    const link = element(fixture).querySelector('a[data-slot="link"]') as HTMLAnchorElement;
 
     expect(link).not.toBeNull();
     expect(link.getAttribute('href')).toBe('https://example.test/help');
@@ -189,17 +189,18 @@ describe('DcfChatGreetingComponent', () => {
 
   it('falls back to the default link label', () => {
     const fixture = mount({ linkHref: 'https://example.test/help' });
-    expect(element(fixture).querySelector('a.dcf-chat-greeting__link')?.textContent?.trim()).toBe('Learn more');
+    expect(element(fixture).querySelector('a[data-slot="link"]')?.textContent?.trim()).toBe('Learn more');
   });
 
-  it('toggles the animated class', () => {
+  it('toggles the animated state', () => {
     const animated = mount({ animated: true });
-    expect(element(animated).querySelector('.dcf-chat-greeting')?.classList).toContain('dcf-chat-greeting--animated');
+    expect(element(animated).querySelector('[data-animated="true"]')).not.toBeNull();
+    expect(element(animated).querySelector('.dcf-chat-greeting')?.classList).toContain(
+      chatGreetingTheme.animated.split(/\s+/)[0]
+    );
 
     const staticFixture = mount({ animated: false });
-    expect(element(staticFixture).querySelector('.dcf-chat-greeting')?.classList).not.toContain(
-      'dcf-chat-greeting--animated'
-    );
+    expect(element(staticFixture).querySelector('[data-animated]')).toBeNull();
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
@@ -290,7 +291,7 @@ describe('DcfChatGreetingComponent', () => {
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const translated = mount({ linkHref: '/help' });
     expect(element(translated).querySelector('.dcf-chat-greeting')?.getAttribute('aria-label')).toBe('How can I help?');
-    expect(element(translated).querySelector('a.dcf-chat-greeting__link')?.textContent).toContain('Learn more');
+    expect(element(translated).querySelector('a[data-slot="link"]')?.textContent).toContain('Learn more');
     const supplied = mount({
       title: 'Shipment help',
       message: 'Attach a report.',
@@ -298,16 +299,16 @@ describe('DcfChatGreetingComponent', () => {
       linkLabel: 'Open help',
     });
     expect(element(supplied).querySelector('.dcf-chat-greeting')?.getAttribute('aria-label')).toBe('Shipment help');
-    expect(element(supplied).querySelector('.dcf-chat-greeting__title')?.textContent?.trim()).toBe('Shipment help');
-    expect(element(supplied).querySelector('.dcf-chat-greeting__message')?.textContent?.trim()).toBe(
+    expect(element(supplied).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Shipment help');
+    expect(element(supplied).querySelector('[data-slot="message"]')?.textContent?.trim()).toBe(
       'Attach a report.'
     );
-    expect(element(supplied).querySelector('a.dcf-chat-greeting__link')?.textContent).toContain('Open help');
+    expect(element(supplied).querySelector('a[data-slot="link"]')?.textContent).toContain('Open help');
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     const fixture = mount({ linkHref: '/help' });
-    const link = element(fixture).querySelector('a.dcf-chat-greeting__link') as HTMLAnchorElement;
+    const link = element(fixture).querySelector('a[data-slot="link"]') as HTMLAnchorElement;
     expect(link.classList.contains('focus-visible:outline-2')).toBe(true);
     expect(link.classList.contains('min-h-11')).toBe(true);
     expect(link.classList.contains('min-w-[24px]')).toBe(true);
