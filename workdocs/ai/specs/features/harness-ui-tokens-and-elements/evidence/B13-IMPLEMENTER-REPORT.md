@@ -125,13 +125,20 @@ folder, `REPORT.md`, shared stylesheet, `angular.json`, or upstream file was edi
   `success-700` `#ffffff/#075925` 8.48 and dark `#ffffff/#257c45` 5.20 PASS; pending chip
   `#3f0f08/#fff1d6` 14.68 PASS; approved chip `#075925/#d9f8f3` 7.54 PASS; rejected chip
   `#b91c1c/#fee2e2` 5.30 PASS; danger error dark `#fee2e2/#271d29` PASS; success/danger/warning
-  dark status backgrounds `#d1d5dc/#162c31`, `#d1d5dc/#18202b` PASS; header badge `#030712/#e7e8e9`
-  16.38 PASS and light `#ffffff/#171717` 17.95 PASS; diff active mode `#ffffff/#171717` light /
-  `#030712/#e7e8e9` dark PASS; diff number `#4a5565/#fef2f2` PASS (6.9); history-item preview/meta
+  dark status backgrounds `#d1d5dc/#162c31`, `#d1d5dc/#18202b` PASS; diff active mode light
+  `#ffffff/#171717` PASS; diff number `#4a5565/#fef2f2` PASS (6.9); history-item preview/meta
   `#4a5565/#e6e6e6` 6.04 and `#4a5565/#f3f4f6` 6.87 PASS; console/code-block dark surfaces
   (`#99a1af/#460809` 6.20, `#99a1af/#461901` 5.76, `#99a1af/#030712` 7.73, token colour pairs
   against `#0a0a0a` >=9.5) PASS. Same-pair grep over the batch for `text-gray-500` shows only
   neutral (white/gray-50/gray-900) or intentionally dark (console/code-block) surfaces.
+  **Correction after review round 1:** the earlier `#030712/#e7e8e9` 16.38 claim used the dark
+  `--dcf-harness-color-primary` (`#e7e8e9`), not the resolved `--color-primary-400` (`#5a5a5a`,
+  which is identical in both palettes). The dark `primary-400` pairs actually failed AA
+  (`#030712/#5a5a5a` 2.92 text; `#5a5a5a/#101828` 2.57 UI; `#5a5a5a/#1e2939` 2.13 UI;
+  `#5a5a5a/#171717` 2.60 UI; `#5a5a5a/#0a0a0a` 2.87 UI) and were fixed in
+  `evidence/B13-FIX1-IMPLEMENTER-REPORT.md` with `primary-300` (`#868686`):
+  `#030712/#868686` 5.53 text, `#868686/#101828` 4.87 UI, `#868686/#1e2939` 4.03 UI,
+  `#868686/#171717` 4.92 UI, `#868686/#0a0a0a` 5.44 UI.
 
 ### Accessibility audit (B13 row)
 

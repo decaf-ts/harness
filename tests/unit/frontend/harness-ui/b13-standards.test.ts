@@ -172,6 +172,31 @@ describe("batch B13 standards", () => {
     expect(consoleTheme).not.toMatch(/level:\s*'[^']*\bopacity-/);
   });
 
+  it("keeps dark accents on the AA-safe primary-300 step and variant slots non-duplicated", () => {
+    for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
+      expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
+    }
+    expect(read("src/ui/agent/components/chat-artifact-diff/theme.ts")).toContain(
+      "dark:bg-primary-300 dark:text-gray-950"
+    );
+    expect(read("src/ui/agent/components/chat-artifact-toolbar/theme.ts")).toContain(
+      "dark:border-primary-300"
+    );
+    expect(
+      read("src/ui/agent/components/chat-artifact-console/theme.ts").match(/focus-visible:outline-primary-300/g) ?? []
+    ).toHaveLength(2);
+    const skeleton = read("src/ui/agent/components/chat-artifact-skeleton/theme.ts");
+    expect(skeleton).toContain("full: 'flex min-h-48 gap-2");
+    expect(skeleton).toContain("inline: 'flex gap-2'");
+    expect(skeleton).toMatch(/variant:\s*\{\s*full: 'flex-col',\s*inline: 'items-center',?\s*\}/);
+    expect(read("src/ui/agent/components/chat-artifact-skeleton/chat-artifact-skeleton.component.html")).toContain(
+      'data-variant'
+    );
+    expect(read("src/ui/agent/components/chat-artifact-diff/theme.ts")).toMatch(
+      /sideCell:\s*'grid min-h-6 grid-cols-/
+    );
+  });
+
   it("keeps tests and component specs free of the removed B13 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b13-standards.test.ts";
     const files = [

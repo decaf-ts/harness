@@ -48,12 +48,19 @@ function element(fixture: ComponentFixture<DcfChatArtifactSkeletonComponent>): H
 }
 function expectSlotRendered(root: HTMLElement, classes: string, slot: string): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
+  expect(tokens.length, `${slot} has tokens`).toBeGreaterThan(0);
   expect(
     Array.from(root.querySelectorAll<HTMLElement>('*')).some((node) =>
       tokens.every((token) => node.classList.contains(token))
     ),
     `${slot} slot`
   ).toBe(true);
+}
+function expectSlotOn(node: Element | null, classes: string, slot: string): void {
+  expect(node, `${slot} element`).not.toBeNull();
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  expect(tokens.length, `${slot} has tokens`).toBeGreaterThan(0);
+  for (const token of tokens) expect(node?.classList.contains(token), `${slot}: ${token}`).toBe(true);
 }
 
 describe('DcfChatArtifactSkeletonComponent', () => {
@@ -74,22 +81,21 @@ describe('DcfChatArtifactSkeletonComponent', () => {
     const root = element(full);
     for (const key of ['root', 'full', 'header', 'body', 'bar', 'badge', 'title', 'action', 'line', 'label'] as const)
       expectSlotRendered(root, chatArtifactSkeletonTheme[key], key);
-    expectSlotRendered(root, chatArtifactSkeletonTheme.variant.full, 'variant.full');
-    expectSlotRendered(
-      element(mount({ variant: 'inline' })),
-      chatArtifactSkeletonTheme.variant.inline,
-      'variant.inline'
-    );
-    expectSlotRendered(
-      element(mount({ variant: 'unknown' })),
-      chatArtifactSkeletonTheme.variant.full,
-      'variant fallback'
-    );
+    const fullRoot = root.querySelector('[data-slot="full"]');
+    expect(fullRoot?.getAttribute('data-variant')).toBe('full');
+    expectSlotOn(fullRoot, chatArtifactSkeletonTheme.variant.full, 'variant.full');
+    const inlineRoot = element(mount({ variant: 'inline' })).querySelector('[data-slot="inline"]');
+    expect(inlineRoot?.getAttribute('data-variant')).toBe('inline');
+    expectSlotOn(inlineRoot, chatArtifactSkeletonTheme.variant.inline, 'variant.inline');
+    const fallbackRoot = element(mount({ variant: 'unknown' })).querySelector('[data-slot="full"]');
+    expect(fallbackRoot?.getAttribute('data-variant')).toBe('full');
+    expectSlotOn(fallbackRoot, chatArtifactSkeletonTheme.variant.full, 'variant fallback');
     expectSlotRendered(element(mount({ variant: 'inline' })), chatArtifactSkeletonTheme.inlineBar, 'inlineBar');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const fixture = mount({ variant: 'inline' });
     const status = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
+    expect(status.getAttribute('data-variant')).toBe('inline');
     expect(status.classList.contains(chatArtifactSkeletonTheme.variant.inline)).toBe(true);
     expect(status.classList.contains(chatArtifactSkeletonTheme.variant.full)).toBe(false);
     const flexRule = coreCss.match(/\.flex\{([^}]+)\}/)?.[1];

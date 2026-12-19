@@ -44,7 +44,7 @@ export const chatArtifactDiffTheme = {
   mode: 'dcf-touch-target min-h-11 min-w-11 rounded-md px-2 text-xs focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   modeState: {
     active:
-      'bg-primary-600 text-white dark:bg-primary-400 dark:text-gray-950 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]',
+      'bg-primary-600 text-white dark:bg-primary-300 dark:text-gray-950 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]',
     inactive:
       'bg-transparent text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 forced-colors:text-[CanvasText] forced-colors:hover:bg-[Highlight] forced-colors:hover:text-[HighlightText]',
   },
@@ -71,7 +71,7 @@ export const chatArtifactDiffTheme = {
     'grid grid-cols-2 gap-2 px-2 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 forced-colors:text-[CanvasText]',
   sideRow: 'grid grid-cols-2 gap-2',
   sideCell:
-    'grid min-h-6 min-w-0 grid-cols-[3rem_minmax(0,1fr)] gap-2 whitespace-pre-wrap break-words px-2 py-0.5',
+    'grid min-h-6 grid-cols-[3rem_minmax(0,1fr)] gap-2 whitespace-pre-wrap break-words px-2 py-0.5',
   sideCellPrevious: 'min-w-0',
   sideCellCurrent: 'min-w-0',
   sideCellEmpty: 'bg-gray-50 dark:bg-gray-950 forced-colors:bg-[Canvas]',

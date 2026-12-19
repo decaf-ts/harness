@@ -212,22 +212,33 @@ describe('DcfChatApprovalComponent', () => {
       expect(componentRoot.className).toContain(chatApprovalTheme.status[status]);
       expect(componentRoot.innerHTML).toContain(chatApprovalTheme.statusChip[status]);
     }
-    for (const key of [
-      'header',
-      'heading',
-      'title',
-      'tool',
-      'chip',
-      'run',
-      'runId',
-      'payload',
-      'json',
-      'actions',
-    ] as const)
-      expect(root(mount({ payload: PAYLOAD, toolName: 'refundOrder' })).outerHTML).toContain(
-        chatApprovalTheme[key].split(' ')[0]
-      );
-    expect(root(mount()).innerHTML).toContain(chatApprovalTheme.emptyPayload);
+    const slots = [
+      ['header', 'header'],
+      ['heading', 'heading'],
+      ['title', 'title'],
+      ['tool', 'tool'],
+      ['chip', 'chip'],
+      ['run', 'run'],
+      ['runId', 'run-id'],
+      ['payload', 'payload'],
+      ['json', 'json'],
+      ['actions', 'actions'],
+    ] as const;
+    const approvalRoot = root(mount({ payload: PAYLOAD, toolName: 'refundOrder' }));
+    for (const [key, slot] of slots) {
+      const node = approvalRoot.querySelector(`[data-slot="${slot}"]`) as HTMLElement | null;
+      expect(node, `${key} slot [${slot}]`).not.toBeNull();
+      const tokens = chatApprovalTheme[key].split(/\s+/).filter(Boolean);
+      expect(tokens.length, `${key} has tokens`).toBeGreaterThan(0);
+      for (const token of tokens)
+        expect(node?.classList.contains(token), `${key}: ${token}`).toBe(true);
+    }
+    const emptyNode = root(mount()).querySelector('[data-slot="empty-payload"]') as HTMLElement | null;
+    expect(emptyNode).not.toBeNull();
+    const emptyTokens = chatApprovalTheme.emptyPayload.split(/\s+/).filter(Boolean);
+    expect(emptyTokens.length, 'emptyPayload has tokens').toBeGreaterThan(0);
+    for (const token of emptyTokens)
+      expect(emptyNode?.classList.contains(token), `emptyPayload: ${token}`).toBe(true);
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');

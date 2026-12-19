@@ -341,7 +341,7 @@ describe('DcfAgentChatComponent', () => {
   it('renders the empty transcript state before any message', () => {
     fixture = mount(transport);
 
-    expect(element().querySelector('[data-slot="empty"]')).not.toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]')).not.toBeNull();
     expect(element().querySelectorAll('[data-slot="message"]')).toHaveLength(0);
     expect(element().querySelector('[data-slot="typing"]')).toBeNull();
   });
@@ -349,17 +349,18 @@ describe('DcfAgentChatComponent', () => {
   it('renders the projected chat-greeting in the empty conversation slot until a message exists', async () => {
     fixture = mount(transport);
 
-    const empty = element().querySelector('[data-slot="empty"]') as HTMLElement;
+    const empty = element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]') as HTMLElement;
     expect(empty).not.toBeNull();
     const greeting = empty.querySelector('ngx-decaf-chat-greeting') as HTMLElement;
     expect(greeting).not.toBeNull();
-    expect(greeting.closest('[data-slot="empty"]')).toBe(empty);
-    expect(greeting.querySelector('ngx-decaf-chat-greeting')).not.toBeNull();
+    expect(greeting.closest('ngx-decaf-chat-conversation [data-slot="empty"]')).toBe(empty);
+    expect(greeting.querySelector('.dcf-chat-greeting')).not.toBeNull();
+    expect(greeting.querySelector('[data-slot="title"]')).not.toBeNull();
 
     await sendAndStream(fixture, transport, 'hello');
     await complete(fixture, transport);
 
-    expect(element().querySelector('[data-slot="empty"]')).toBeNull();
+    expect(element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]')).toBeNull();
     expect(element().querySelector('ngx-decaf-chat-greeting')).toBeNull();
   });
 

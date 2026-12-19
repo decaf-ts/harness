@@ -1,10 +1,10 @@
 @if (resolvedVariant() === 'inline') {
-  <div [ngClass]="[elementClass(), theme.variant[resolvedVariant()], theme.inline]" role="status" aria-live="polite" aria-busy="true" data-slot="inline" [attr.aria-label]="effectiveLabel()">
+  <div [ngClass]="[elementClass(), theme.variant[resolvedVariant()], theme.inline]" role="status" aria-live="polite" aria-busy="true" data-slot="inline" [attr.data-variant]="resolvedVariant()" [attr.aria-label]="effectiveLabel()">
     <span [ngClass]="[theme.bar, theme.inlineBar]" data-slot="bar" aria-hidden="true"></span>
     <span [ngClass]="theme.label" data-slot="label">{{ effectiveLabel() }}</span>
   </div>
 } @else {
-  <div [ngClass]="[elementClass(), theme.variant[resolvedVariant()], theme.full]" role="status" aria-live="polite" aria-busy="true" data-slot="full" [attr.aria-label]="effectiveLabel()">
+  <div [ngClass]="[elementClass(), theme.variant[resolvedVariant()], theme.full]" role="status" aria-live="polite" aria-busy="true" data-slot="full" [attr.data-variant]="resolvedVariant()" [attr.aria-label]="effectiveLabel()">
     <div [ngClass]="theme.header" data-slot="header" aria-hidden="true">
       <span [ngClass]="[theme.bar, theme.badge]" data-slot="badge"></span>
       <span [ngClass]="[theme.bar, theme.title]" data-slot="title"></span>

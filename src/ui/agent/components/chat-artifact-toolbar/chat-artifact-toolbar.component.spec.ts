@@ -67,6 +67,7 @@ function nativeButtons(fixture: ComponentFixture<DcfChatArtifactToolbarComponent
 }
 function expectSlot(root: HTMLElement, classes: string, name: string): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
+  expect(tokens.length, `${name} has tokens`).toBeGreaterThan(0);
   expect(
     Array.from(root.querySelectorAll<HTMLElement>('*')).some((el) =>
       tokens.every((token) => el.classList.contains(token))
@@ -97,7 +98,9 @@ describe('DcfChatArtifactToolbarComponent', () => {
     expectSlot(root, chatArtifactToolbarTheme.toolState.active, 'toolState.active');
     expectSlot(root, chatArtifactToolbarTheme.toolState.inactive, 'toolState.inactive');
     expectSlot(root, chatArtifactToolbarTheme.icon, 'icon');
-    expectSlot(root, chatArtifactToolbarTheme.label, 'label');
+    const labels = Array.from(root.querySelectorAll('[data-slot="label"]'));
+    expect(labels).toHaveLength(4);
+    expect(labels[0]?.textContent?.trim()).toBe('text');
     for (const kind of ['text', 'code', 'image', 'sheet'] as const)
       expect(chatArtifactToolbarTheme.kindIcons[kind]).toBeTruthy();
     expect(root.querySelector('ngx-decaf-icon use[href$="#tabler-photo"]')).toBeTruthy();

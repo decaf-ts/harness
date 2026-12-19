@@ -183,10 +183,15 @@ describe('DcfChatAgentStepComponent', () => {
   it('renders every theme slot and every union key with its fallback', () => {
     for (const status of ['running', 'success', 'failed', 'suspended', 'waiting'] as const) {
       const fixture = mount({ status, stepInput: {}, stepOutput: null, error: 'Step failed.' });
-      const html = root(fixture).outerHTML;
       expect(root(fixture).className).toContain(chatAgentStepTheme.status[status]);
-      for (const slot of ['header', 'icon', 'heading', 'name', 'chip', 'panes', 'pane', 'summary', 'json'] as const)
-        expect(html).toContain(chatAgentStepTheme[slot].split(' ')[0]);
+      for (const slot of ['header', 'icon', 'heading', 'name', 'chip', 'panes', 'pane', 'summary', 'json'] as const) {
+        const node = root(fixture).querySelector(`[data-slot="${slot}"]`) as HTMLElement | null;
+        expect(node, `${status} slot [${slot}]`).not.toBeNull();
+        const tokens = chatAgentStepTheme[slot].split(/\s+/).filter(Boolean);
+        expect(tokens.length, `${status} ${slot} has tokens`).toBeGreaterThan(0);
+        for (const token of tokens)
+          expect(node?.classList.contains(token), `${status} ${slot}: ${token}`).toBe(true);
+      }
     }
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {

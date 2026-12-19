@@ -60,6 +60,7 @@ function element(fixture: ComponentFixture<DcfChatArtifactDiffComponent>): HTMLE
 }
 function expectSlot(root: HTMLElement, classes: string, slot: string): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
+  expect(tokens.length, `${slot} has tokens`).toBeGreaterThan(0);
   expect(
     Array.from(root.querySelectorAll<HTMLElement>('*')).some((node) =>
       tokens.every((token) => node.classList.contains(token))
@@ -113,10 +114,22 @@ describe('DcfChatArtifactDiffComponent', () => {
       'sideHeader',
       'sideRow',
       'sideCell',
-      'sideCellPrevious',
-      'sideCellCurrent',
     ] as const)
       expectSlot(root, chatArtifactDiffTheme[key], key);
+    const previous = root.querySelector('[data-side="previous"]') as HTMLElement | null;
+    const current = root.querySelector('[data-side="current"]') as HTMLElement | null;
+    expect(previous).not.toBeNull();
+    expect(current).not.toBeNull();
+    expect(chatArtifactDiffTheme.sideCellPrevious.split(/\s+/).filter(Boolean).length).toBeGreaterThan(0);
+    expect(chatArtifactDiffTheme.sideCellCurrent.split(/\s+/).filter(Boolean).length).toBeGreaterThan(0);
+    for (const token of `${chatArtifactDiffTheme.sideCell} ${chatArtifactDiffTheme.sideCellPrevious}`
+      .split(/\s+/)
+      .filter(Boolean))
+      expect(previous?.classList.contains(token), `previous: ${token}`).toBe(true);
+    for (const token of `${chatArtifactDiffTheme.sideCell} ${chatArtifactDiffTheme.sideCellCurrent}`
+      .split(/\s+/)
+      .filter(Boolean))
+      expect(current?.classList.contains(token), `current: ${token}`).toBe(true);
     expectSlot(root, chatArtifactDiffTheme.sideCellEmpty, 'sideCellEmpty');
     for (const kind of ['equal', 'changed', 'removed', 'added'] as const) {
       expect(root.querySelector(`[data-kind="${kind}"]`)).toBeTruthy();
