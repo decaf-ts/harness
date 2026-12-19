@@ -7,7 +7,7 @@ in place of the two direct `@decaf-ts/for-angular` entries
 
 ## Layering
 
-`variables.css` starts with three imports, in order:
+`variables.css` starts with four imports, in order:
 
 1. `@import url("@decaf-ts/for-angular/assets/main.no-core.scss");` — the
    for-angular base tokens and globals load first.
@@ -17,6 +17,8 @@ in place of the two direct `@decaf-ts/for-angular` entries
    `@tailwindcss/postcss`.)
 3. `@import "./tokens.css";` — the harness value catalogue loads after the
    for-angular sheets.
+4. `@import "./menu.css";` — the sidebar/menu overrides load last so they win
+   by source order.
 
 After the imports, `variables.css` overrides each mapped for-angular variable
 by its for-angular name with `var(--dcf-harness-<slug>)` (in every block where
@@ -32,6 +34,33 @@ The mapping between for-angular variable names and harness tokens (and the
 naming rules N1–N5) lives in
 `workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md`
 at the spec evidence.
+
+## Menu overrides
+
+`menu.css` makes the library `ngx-decaf-imenu` sidebar take the user
+suggestion's look: panel surface, divider and widths (240px expanded, 48px
+rail, 288px mobile drawer); header brand typography, actions, pin and collapse
+control; nav scroll area and list rhythm; 32px menu items with 10px inline
+padding, 8px gap and 14px medium text; 14px item/chevron icons at 1.5 stroke;
+active, hover and keyboard-focus states; section rows; nested-list divider;
+footer rows and controls with 36px icon targets; and the collapsed rail
+geometry (36px square buttons, 16px icons, 4px gaps).
+
+Every selector is scoped under `ngx-decaf-imenu` or its `ion-menu.dcf-imenu`
+child. Rules are plain CSS: no new class hooks, no raw colours (only
+`--dcf-harness-*` tokens, which already carry the light/dark values and the
+`.dcf-palette-dark` switch), and no `prefers-color-scheme`. Add a rule by
+targeting an existing library class or attribute under `ngx-decaf-imenu`,
+prefer the lowest specificity that wins, and use a `--dcf-harness-*` token
+(add one in `tokens.css` only when no existing token carries the value). The
+only `!important` declarations are the SVG width/height overrides required by
+the library icon's inline styles and the language toggle's `!w-10`/`!h-10`
+icon-mode utilities; the file header documents them.
+
+The app-level menu rules in `src/frontend/src/global.scss` stay in place and
+are referenced, not duplicated, here: `.dcf-menu-nav` scrollbar gutter, the
+width-only panel transition (including `[data-menu-instant]`), and the footer
+divider removal on `ngx-decaf-imenu .dcf-menu-footer`.
 
 ## How the for-angular names were derived
 

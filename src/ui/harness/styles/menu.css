@@ -1,0 +1,443 @@
+/**
+ * Harness menu overrides for the library ngx-decaf-imenu sidebar.
+ *
+ * Values come from the user suggestion's sidebar/menu CSS. Every rule is
+ * scoped under ngx-decaf-imenu so nothing else in the app is affected, and
+ * every colour/typography/size value reads an existing --dcf-harness-* token
+ * (light on :root, dark on .dcf-palette-dark in tokens.css).
+ *
+ * !important justification: the library icon component writes inline
+ * width/height styles on its SVG, and the language toggle's icon mode uses
+ * !w-10/!h-10 utilities. Only those width/height declarations below carry
+ * !important; no colour, spacing or state declaration does.
+ *
+ * The app-level rules in src/frontend/src/global.scss (menu scrollbar gutter,
+ * width-only panel transition, footer divider removal) remain there and are
+ * referenced in README.md instead of being duplicated here.
+ */
+
+/* Panel surface, divider and expanded width. */
+ngx-decaf-imenu .dcf-menu-panel {
+  width: var(--dcf-harness-size-sidebar-default);
+  background-color: var(--dcf-harness-color-bg-sidebar);
+  color: var(--dcf-harness-sidebar-foreground);
+  border-right: 1px solid var(--dcf-harness-sidebar-border);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu {
+  --width: var(--dcf-harness-size-sidebar-default);
+}
+
+/* Collapsed icon rail width. */
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-panel {
+  width: var(--dcf-harness-size-sidebar-icon);
+}
+
+/* Hover-expanded or pinned rail uses the expanded width. */
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .group:hover .dcf-menu-panel,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .group:focus-within .dcf-menu-panel,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-fixed .dcf-menu-panel {
+  width: var(--dcf-harness-size-sidebar-default);
+}
+
+/* Keep the split-pane content margin in step with the rail width. */
+@media (min-width: 1200px) {
+  ion-split-pane:has(ngx-decaf-imenu > ion-menu.dcf-collapsed) > .split-pane-main {
+    margin-left: var(--dcf-harness-size-sidebar-icon);
+  }
+}
+
+/* Mobile drawer uses the suggestion's mobile sidebar width. */
+@media (max-width: 1199.98px) {
+  ngx-decaf-imenu ion-menu.dcf-imenu {
+    --width: var(--dcf-harness-size-sidebar-mobile);
+  }
+}
+
+/* Header: brand row, no bottom divider. */
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header {
+  min-height: 0;
+  padding: var(--dcf-harness-alias-space-2) var(--dcf-harness-margin-small) 0;
+  gap: 0;
+  border-bottom-width: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-header-brand {
+  padding: 0 var(--dcf-harness-space-0_5);
+  justify-content: flex-start;
+}
+
+ngx-decaf-imenu .dcf-menu-header .dcf-logo-title {
+  color: var(--dcf-harness-sidebar-foreground);
+  font-size: var(--dcf-harness-text-base);
+  font-weight: var(--dcf-harness-font-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: var(--dcf-harness-tracking-tight-lg);
+}
+
+ngx-decaf-imenu .dcf-menu-header .dcf-logo-subtitle {
+  color: var(--dcf-harness-fg-muted);
+  line-height: var(--dcf-harness-leading-normal);
+}
+
+/* Header actions, pin and collapse control: 36px square icon buttons. */
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--dcf-harness-size-control-board);
+  height: var(--dcf-harness-size-control-board);
+  gap: 0;
+  padding: 0;
+  border-radius: var(--dcf-harness-radius);
+  background-color: transparent;
+  color: var(--dcf-harness-fg-muted);
+  transition: none;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:hover {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-collapse-button .dcf-menu-collapse-label {
+  display: none;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-base) !important;
+  height: var(--dcf-harness-size-icon-base) !important;
+  stroke-width: 1.5;
+}
+
+/* Scroll area: plain list with no visible scrollbar, 8px side inset. */
+ngx-decaf-imenu .dcf-menu-nav {
+  padding: var(--dcf-harness-margin-small) var(--dcf-harness-padding-xsmall);
+  scrollbar-width: none;
+}
+
+ngx-decaf-imenu .dcf-menu-nav::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-nav > div {
+  left: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-nav ngx-decaf-menu-list > ul {
+  gap: var(--dcf-harness-space-0_5);
+}
+
+ngx-decaf-imenu .dcf-menu-nav ngx-decaf-menu-list ngx-decaf-menu-list > ul {
+  margin-left: var(--dcf-harness-space-3_5);
+  padding-left: var(--dcf-harness-space-2_5);
+  border-left: 1px solid var(--dcf-harness-sidebar-border);
+  gap: var(--dcf-harness-alias-space-1);
+}
+
+/* Menu items: 32px row, 10px inline padding, 8px gap, 14px medium text. */
+ngx-decaf-imenu .dcf-menu-leaf-link,
+ngx-decaf-imenu .dcf-menu-dropdown-button {
+  min-height: var(--dcf-harness-size-control-form);
+  height: var(--dcf-harness-size-control-form);
+  padding: 0 var(--dcf-harness-space-2_5);
+  gap: var(--dcf-harness-alias-space-2);
+  border-radius: var(--dcf-harness-radius);
+  background-color: transparent;
+  color: var(--dcf-harness-fg-muted);
+  font-size: var(--dcf-harness-text-sm);
+  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-weight: var(--dcf-harness-font-weight-medium);
+  letter-spacing: normal;
+  transition: none;
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link:hover,
+ngx-decaf-imenu .dcf-menu-dropdown-button:hover {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-active,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-active,
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-active:hover,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-active:hover {
+  background-color: var(--dcf-harness-interactive-active);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-child-active,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-child-active {
+  background-color: var(--dcf-harness-sidebar-accent);
+  color: var(--dcf-harness-sidebar-accent-foreground);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-child-inactive:hover,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-child-inactive:hover {
+  background-color: var(--dcf-harness-sidebar-accent);
+  color: var(--dcf-harness-sidebar-accent-foreground);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-dropdown-button ngx-decaf-icon {
+  color: var(--dcf-harness-fg-muted);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link:hover ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-dropdown-button:hover ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-active ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-active ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-leaf-link.menu-item-child-active ngx-decaf-icon,
+ngx-decaf-imenu .dcf-menu-dropdown-button.menu-item-child-active ngx-decaf-icon {
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-leaf-link ngx-decaf-icon svg.tabler-icon,
+ngx-decaf-imenu .dcf-menu-dropdown-button ngx-decaf-icon svg.tabler-icon,
+ngx-decaf-imenu .dcf-menu-chevron svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-md) !important;
+  height: var(--dcf-harness-size-icon-md) !important;
+  stroke-width: 1.5;
+}
+
+/* Section rows: same 32px rhythm and muted 14px medium label, not uppercase. */
+ngx-decaf-imenu .dcf-menu-separator-section {
+  margin-top: var(--dcf-harness-alias-space-2);
+}
+
+ngx-decaf-imenu .dcf-menu-separator-section:first-child {
+  margin-top: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-separator-button,
+ngx-decaf-imenu .dcf-menu-separator-heading {
+  min-height: var(--dcf-harness-size-control-form);
+  height: var(--dcf-harness-size-control-form);
+  padding: 0 var(--dcf-harness-space-2_5);
+  gap: var(--dcf-harness-alias-space-2);
+  border-radius: var(--dcf-harness-radius-md);
+  color: var(--dcf-harness-fg-muted);
+  font-size: var(--dcf-harness-text-sm);
+  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-weight: var(--dcf-harness-font-weight-medium);
+  text-transform: none;
+  letter-spacing: normal;
+  transition: none;
+}
+
+ngx-decaf-imenu .dcf-menu-separator-button:hover {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-separator-button ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-md) !important;
+  height: var(--dcf-harness-size-icon-md) !important;
+  stroke-width: 1.5;
+}
+
+ngx-decaf-imenu .dcf-menu-separator-collapsed {
+  padding: var(--dcf-harness-alias-space-2) 0;
+  color: var(--dcf-harness-fg-muted);
+}
+
+ngx-decaf-imenu .dcf-menu-separator-collapsed ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-base) !important;
+  height: var(--dcf-harness-size-icon-base) !important;
+  stroke-width: 1.5;
+}
+
+/* Keyboard focus: visible foreground outline plus the row wash. */
+ngx-decaf-imenu .dcf-menu-leaf-link:focus-visible,
+ngx-decaf-imenu .dcf-menu-dropdown-button:focus-visible,
+ngx-decaf-imenu .dcf-menu-separator-button:focus-visible,
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:focus-visible,
+ngx-decaf-imenu .dcf-menu-footer button:focus-visible {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+  outline: 2px solid var(--dcf-harness-fg);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* Collapsed rail: 48px panel, 36px square items, 16px icons, 4px gaps. */
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header {
+  padding: var(--dcf-harness-alias-space-2) var(--dcf-harness-space-1_5) 0;
+  align-items: center;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header-brand {
+  width: 100%;
+  padding: 0;
+  justify-content: center;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header button {
+  margin-inline: auto;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-nav {
+  padding: var(--dcf-harness-alias-space-2) var(--dcf-harness-space-1_5);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-nav ngx-decaf-menu-list > ul {
+  gap: var(--dcf-harness-alias-space-1);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-nav ngx-decaf-menu-list ngx-decaf-menu-list > ul {
+  padding-left: 0;
+  border-left-width: 0;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-leaf-link,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-dropdown-button {
+  width: var(--dcf-harness-size-control-board);
+  min-height: var(--dcf-harness-size-control-board);
+  height: var(--dcf-harness-size-control-board);
+  margin-inline: auto;
+  gap: 0;
+  padding: 0;
+  justify-content: center;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-leaf-link ngx-decaf-icon svg.tabler-icon,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-dropdown-button ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-base) !important;
+  height: var(--dcf-harness-size-icon-base) !important;
+}
+
+/* Footer: no extra top padding, sidebar surface, 36px action rows. */
+ngx-decaf-imenu .dcf-menu-footer {
+  padding: 0 var(--dcf-harness-padding-xsmall) var(--dcf-harness-padding-xsmall);
+  scrollbar-width: none;
+}
+
+ngx-decaf-imenu .dcf-menu-footer::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-footer-items {
+  left: 0;
+}
+
+ngx-decaf-imenu .dcf-menu-footer-items .dcf-menu-leaf-link,
+ngx-decaf-imenu .dcf-menu-footer-items .dcf-menu-dropdown-button {
+  min-height: var(--dcf-harness-size-control-board);
+  height: var(--dcf-harness-size-control-board);
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] {
+  padding: 0;
+  gap: var(--dcf-harness-space-0_5);
+  background-color: transparent;
+  color: var(--dcf-harness-fg-muted);
+  font-size: var(--dcf-harness-text-sm);
+  line-height: var(--dcf-harness-text-theme-sm--line-height);
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] > ngx-decaf-button {
+  display: flex;
+  width: 100%;
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] > ngx-decaf-button button,
+ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: var(--dcf-harness-size-control-board);
+  min-height: 0;
+  gap: var(--dcf-harness-alias-space-2);
+  padding: 0 var(--dcf-harness-space-2_5);
+  border-radius: var(--dcf-harness-radius);
+  background-color: transparent;
+  color: var(--dcf-harness-fg-muted);
+  font-size: var(--dcf-harness-text-sm);
+  line-height: var(--dcf-harness-text-theme-sm--line-height);
+  font-weight: var(--dcf-harness-font-weight-medium);
+  letter-spacing: var(--dcf-harness-tracking-tight);
+  transition: none;
+}
+
+ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button {
+  justify-content: space-between;
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="toolbar"] > ngx-decaf-button button:hover,
+ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button:hover {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="group"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--dcf-harness-size-control-board);
+  height: var(--dcf-harness-size-control-board);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--dcf-harness-radius);
+  background-color: transparent;
+  color: var(--dcf-harness-fg-muted);
+  transition: none;
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="group"] button:hover {
+  background-color: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-footer [role="group"] button[aria-pressed="true"] {
+  background-color: var(--dcf-harness-interactive-active);
+  color: var(--dcf-harness-fg);
+}
+
+ngx-decaf-imenu .dcf-menu-footer ngx-decaf-button button ngx-decaf-icon svg.tabler-icon,
+ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-md) !important;
+  height: var(--dcf-harness-size-icon-md) !important;
+  stroke-width: 1.5;
+}
+
+/* Collapsed footer: centered 36px icon controls, 4px gaps. */
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer {
+  padding: 0 var(--dcf-harness-space-1_5) var(--dcf-harness-padding-xsmall);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer [role="toolbar"] {
+  align-items: center;
+  gap: var(--dcf-harness-alias-space-1);
+  padding-top: var(--dcf-harness-space-1_5);
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer [role="toolbar"] > ngx-decaf-button {
+  width: auto;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer [role="toolbar"] > ngx-decaf-button button,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer [role="group"] button,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-lang-toggle-button button {
+  width: var(--dcf-harness-size-control-board);
+  min-width: 0;
+  min-height: 0;
+  height: var(--dcf-harness-size-control-board);
+  padding: 0;
+  justify-content: center;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-lang-toggle-button button {
+  width: var(--dcf-harness-size-control-board) !important;
+  height: var(--dcf-harness-size-control-board) !important;
+}
+
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-button button ngx-decaf-icon svg.tabler-icon,
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-lang-toggle-button button ngx-decaf-icon svg.tabler-icon {
+  width: var(--dcf-harness-size-icon-base) !important;
+  height: var(--dcf-harness-size-icon-base) !important;
+}

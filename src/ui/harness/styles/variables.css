@@ -14,6 +14,7 @@
 @import url("@decaf-ts/for-angular/assets/main.no-core.scss");
 @import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");
 @import "./tokens.css";
+@import "./menu.css";
 /* ==========================================================================
    Palette: Tailwind and for-angular theme tokens behind the utilities our
    components use (src/tailwind.theme.css, node_modules/tailwindcss/theme.css)
