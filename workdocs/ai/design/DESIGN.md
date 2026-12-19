@@ -245,7 +245,7 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
 | `scrim` | `color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)` | `color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)` | Modal/backdrop scrim (`--dcf-harness-alias-surface-scrim`). |
 
-Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`. The full token catalogue is `src/ui/harness/styles/tokens.css`.
+Status hues also exist for session/workflow states (`--dcf-harness-color-status-*`): in-review `#d97706` / `#f59e0b`, merged `#9333ea` / `#c084fc`, validating `#9b4871` / `#e58bb5`, exited `#9d0006` / `#fb4934`, needs-you `#b03626` / `#ff8f76` (`--dcf-harness-color-status-needs-you`, mirrored by `--dcf-harness-bridge-status-needs-you`; contrast >= 4.5:1 on the composer panels and active rows in both palettes). The full token catalogue is `src/ui/harness/styles/tokens.css`.
 
 ## Typography
 

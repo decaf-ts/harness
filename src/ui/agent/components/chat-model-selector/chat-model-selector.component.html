@@ -41,7 +41,7 @@
             />
           }
         } @else if (mark.kind === 'icon') {
-          <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
+          <ngx-decaf-icon [name]="mark.name" [size]="16" aria-hidden="true" />
         }
       }
       <span [class]="resolvedTheme().panelTriggerName">
@@ -59,17 +59,20 @@
         [attr.aria-label]="'harness.workspace.composer.model' | translate"
         (keydown)="onPanelKeydown($event)"
       >
-        <ngx-decaf-input
-          type="search"
-          size="small"
-          [className]="resolvedTheme().searchField"
-          name="model-search"
-          [label]="'harness.workspace.composer.search'"
-          [placeholder]="searchPlaceholder() | translate"
-          [value]="search()"
-          data-role="search"
-          (inputEvent)="onSearchInput($event.value)"
-        />
+        <div [class]="resolvedTheme().panelSearchWrap">
+          <span [class]="resolvedTheme().panelSearchGlyph" aria-hidden="true"></span>
+          <ngx-decaf-input
+            type="search"
+            size="small"
+            [className]="resolvedTheme().panelSearchField"
+            name="model-search"
+            [label]="''"
+            [placeholder]="searchPlaceholder() | translate"
+            [value]="search()"
+            data-role="search"
+            (inputEvent)="onSearchInput($event.value)"
+          />
+        </div>
         <div [class]="resolvedTheme().panelTray">
           <div
             [class]="resolvedTheme().panelTrayScroll"
@@ -114,7 +117,7 @@
                       />
                     }
                   } @else if (mark.kind === 'icon') {
-                    <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
+                    <ngx-decaf-icon [name]="mark.name" [size]="16" aria-hidden="true" />
                   }
                 }
               </button>

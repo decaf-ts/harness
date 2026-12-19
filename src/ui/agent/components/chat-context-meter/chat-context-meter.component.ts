@@ -34,6 +34,7 @@ function trimDecimal(value: number): string {
   standalone: true,
   imports: [CommonModule, DcfTranslatePipe],
   templateUrl: './chat-context-meter.component.html',
+  styleUrl: './chat-context-meter.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatContextMeterComponent implements IDecafComponent {

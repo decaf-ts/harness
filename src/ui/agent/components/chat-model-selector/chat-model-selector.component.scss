@@ -1,4 +1,10 @@
 :host {
-  display: inline-block;
+  display: inline-flex;
   position: relative;
+}
+
+/* The library button wrapper is a block around an inline-flex button; zero line-height
+   keeps the host exactly the button height instead of a baseline-expanded line box. */
+ngx-decaf-button {
+  line-height: 0;
 }

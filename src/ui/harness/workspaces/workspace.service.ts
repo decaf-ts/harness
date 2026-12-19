@@ -606,7 +606,13 @@ export class WorkspaceService {
 
   private applyContextReading(sessionId: string, events: unknown[]): void {
     try {
-      const { pressure } = projectSessionEvents(events as never, { sessionId });
+      const model =
+        this.activeSession()?.model ??
+        this.sessions().find((session) => session.sessionId === sessionId)?.model;
+      const { pressure } = projectSessionEvents(events as never, {
+        sessionId,
+        ...(model ? { model } : {}),
+      });
       const contextWindow = typeof pressure.contextWindow === 'number' ? pressure.contextWindow : 0;
       if (contextWindow <= 0) {
         this.contextReading.set(null);

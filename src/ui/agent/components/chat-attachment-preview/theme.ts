@@ -45,9 +45,9 @@ export const chatAttachmentPreviewTheme = {
   pillList: 'm-0 flex flex-wrap items-center gap-1.5 p-0',
   pillItem:
     'flex h-[26px] max-w-full items-center gap-1.5 rounded-[8px] bg-[var(--dcf-harness-interactive-hover)] py-px pl-px pr-1 text-[var(--dcf-harness-fg-muted)]',
-  pillThumb: 'size-6 rounded-md object-cover',
+  pillThumb: 'size-6 rounded-[6px] object-cover',
   pillFallback:
-    'flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg-muted)]',
+    'flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg-muted)]',
   pillFallbackGlyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/file.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
   pillName:

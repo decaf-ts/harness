@@ -40,8 +40,8 @@ export const harnessWorkspaceChatTheme = {
 export const harnessWorkspaceComposerTheme: Partial<IChatComposerTheme> = {
   root: 'dcf-chat-composer flex w-full flex-col gap-[6px] rounded-[var(--dcf-harness-radius-chat-composer)] p-3 transition-colors',
   input:
-    'min-h-[72px] max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-base leading-relaxed text-[var(--dcf-harness-fg)] shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed',
-  actions: 'flex h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1',
+    'block min-h-[72px] max-h-36 w-full resize-none border-0! rounded-none! bg-transparent! p-0! text-base! leading-relaxed text-[var(--dcf-harness-fg)] shadow-none! ring-0! outline-none! focus:border-0! focus:shadow-none! focus:ring-0! focus:outline-none! focus-visible:border-0! focus-visible:shadow-none! focus-visible:ring-0! focus-visible:outline-none! disabled:border-0! disabled:shadow-none! disabled:ring-0! disabled:outline-none! disabled:cursor-not-allowed',
+  actions: 'flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1',
   start: 'flex min-w-0 items-center gap-0.5',
   end: 'flex min-w-0 items-center justify-end gap-1.5',
   send:
