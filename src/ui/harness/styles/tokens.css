@@ -10,7 +10,7 @@
  *
  * The name mapping (for-angular name -> harness token) lives in
  * workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md;
- * `src/ui/harness/styles/README.md` explains the layering. `--ao-window-zoom` is
+ * `src/ui/harness/styles/README.md` explains the layering. `--dcf-window-zoom` is
  * an external runtime variable set by the desktop shell, kept with a fallback.
  */
 :root {
@@ -698,21 +698,21 @@
   --dcf-harness-size-table-head: 40px;
   --dcf-harness-size-textarea-min: 112px;
   --dcf-harness-size-titlebar-cluster-left: calc(
-    84px / var(--ao-window-zoom, 1)
+    84px / var(--dcf-window-zoom, 1)
   );
   --dcf-harness-size-titlebar-cluster-left-linux: 6px;
   --dcf-harness-size-titlebar-cluster-left-linux-panel: calc(16px + 10px);
   --dcf-harness-size-titlebar-cluster-width: calc(3 * 28px + 2 * 4px);
   --dcf-harness-size-titlebar-content-gap: 12px;
   --dcf-harness-size-titlebar-content-offset: calc(
-    calc(84px / var(--ao-window-zoom, 1)) + calc(3 * 28px + 2 * 4px) + 12px
+    calc(84px / var(--dcf-window-zoom, 1)) + calc(3 * 28px + 2 * 4px) + 12px
   );
   --dcf-harness-size-titlebar-content-offset-linux: calc(
     calc(16px + 10px) + calc(3 * 28px + 2 * 4px) + 12px
   );
   --dcf-harness-size-titlebar-content-offset-mac-panel: calc(
     calc(
-        calc(84px / var(--ao-window-zoom, 1)) + calc(3 * 28px + 2 * 4px) + 12px
+        calc(84px / var(--dcf-window-zoom, 1)) + calc(3 * 28px + 2 * 4px) + 12px
       ) -
       6px - 1px
   );
