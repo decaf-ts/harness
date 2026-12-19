@@ -1,0 +1,135 @@
+# Reviewer evidence at head — slice S1 — 2026-12-18
+
+Head under review: `73ef8b0` (`DECAF-895 refactor(ui-harness): wire the harness token layer`)
+Branch: `spec/harness-ui-tokens-and-elements`
+Worktree: `/home/demerson/development/pdm/harness/.claude/worktrees/harness-ui-s1`
+Base for the slice: `db960b8` (spec base `11ac144`); `git status --porcelain` clean.
+
+## Commands run at head
+
+### Typecheck (library/server)
+
+$ ./node_modules/.bin/tsc -p tsconfig.json --noEmit
+(no output)
+TSC_EXIT=0
+
+### Angular build (real gate)
+
+$ (cd src/frontend && ../../node_modules/.bin/ng build --configuration development)
+❯ Building...
+✔ Building...
+Application bundle generation failed. [7.813 seconds] - 2026-12-18T22:35:59.764Z
+
+WARNING NG8107 ../ui/harness/evals/harness-prompt-eval.page.ts:143:57 (pre-existing)
+WARNING NG8107 ../ui/harness/evals/harness-prompt-eval.page.ts:144:53 (pre-existing)
+
+ERROR TS2322: Type 'Model<false>' is not assignable to type 'string | Model<false> | undefined'.
+  Type 'Model<false>' is missing the following properties from type 'Model<false>': isTransient, segregate
+  src/app/components/main/main.component.html:22:13 [model]="m"
+  Error occurs in the template of component MainComponent (src/app/components/main/main.component.ts:53)
+
+ERROR TS2344: Type 'ShellModel' does not satisfy the constraint 'Model<false>'.
+  Type 'ShellModel' is missing the following properties from type 'Model<false>': isTransient, segregate
+  src/app/components/shell/root-shell.component.ts:139:58
+
+ERROR TS2322: Type 'string | Model<false>' is not assignable to type 'string | Model<false> | undefined'.
+  Type 'Model<false>' is missing the following properties from type 'Model<false>': isTransient, segregate
+  ../ui/agent/components/dsw-settings-drawer/dsw-settings-drawer.component.html:46:33
+  Error occurs in the template of component DcfDswSettingsDrawerComponent
+
+NGBUILD_EXIT=1
+dist/client2/browser exists but is empty (no styles.css emitted).
+
+Environment finding — cause:
+- node_modules/@decaf-ts/for-angular (root and src/frontend/node_modules are symlinks) -> /home/demerson/development/pdm/decaf/for-angular/dist/lib
+- node -e createRequire('/home/demerson/development/pdm/decaf/for-angular/dist/lib/x.js').resolve('@decaf-ts/core')
+  -> /home/demerson/development/pdm/decaf/decaf-ts/for-angular/node_modules/@decaf-ts/core/lib/cjs/index.cjs (version 1.1.0)
+- harness copy: node_modules/@decaf-ts/core/package.json -> version 1.1.2
+- for-angular nested @decaf-ts/decorator-validation 1.26.1 vs harness 1.26.2
+- diff node_modules/@decaf-ts/core/lib/types/index.d.mts vs for-angular nested copy:
+  VERSION 1.1.2 -> 1.1.0, COMMIT 20967f7 -> 268f6cc
+The two resolved copies of @decaf-ts/core/decorator-validation give incompatible `Model<false>`
+types (the harness copy has the isTransient/segregate declarations, the copy resolved through the
+for-angular symlink does not). Not caused by any S1-changed file (S1 touched no TS/HTML app file).
+
+### Scoped eslint (new tests)
+
+$ ./node_modules/.bin/eslint tests/unit/frontend/harness-ui --no-error-on-unmatched-pattern
+(no output)
+ESLINT_EXIT=0
+
+### Run ui (checks.md proof group)
+
+$ NODE_OPTIONS="--experimental-vm-modules" ./node_modules/.bin/jest \
+    --testPathPatterns="tests/unit/frontend/harness-ui" --runInBand --verbose
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 37 passed, 39 total
+
+Failures (both caused by the missing build output above):
+- [C1] angular.json styles and compiled cascade order > "compiles for-angular primaries, then
+  harness tokens, then mapped overrides in order":
+  ENOENT: no such file or directory, open '.../dist/client2/browser/styles.css'
+  (tokens-css.test.ts:557)
+- [C10] no Tailwind @theme edits and compiled utility intact > "keeps the compiled
+  .bg-primary-500 utility reading var(--dcf-color-primary":
+  ENOENT: no such file or directory, open '.../dist/client2/browser/styles.css'
+  (tokens-css.test.ts:737)
+
+All other 37 tests pass: [C1] angular.json test, [C2]-[C9], [C10] no-@theme test, [C11]-[C14],
+[C25]-[C30].
+
+### Angular app typecheck (red at base)
+
+$ (cd src/frontend && ../../node_modules/.bin/tsc -p tsconfig.app.json --noEmit)
+TSC_APP_EXIT=2
+250 errors: 249 TS6059 (pre-existing rootDir errors) + 1 TS2344 (the Model<false> symlink clash).
+
+### Primitives group (unchanged, retired)
+
+$ git diff --name-only 11ac144..HEAD -- tests/unit/frontend/primitives src/frontend/tsconfig.json
+(empty)
+$ NODE_OPTIONS="--experimental-vm-modules" ./node_modules/.bin/jest \
+    --testPathPatterns="tests/unit/frontend/primitives" --runInBand
+Test Suites: 1 passed, 1 total
+Tests:       8 passed, 8 total
+
+### Accessibility scanner (global accessibility-audit skill)
+
+$ python3 /home/demerson/development/saaskit/utils/ai/skills/accessibility-audit/scripts/a11y_scanner.py src/ui --format text
+By severity: CRITICAL 9, SERIOUS 381, MODERATE 105 (495 issues, identical to planner baseline)
+EXIT=1 (issues found)
+
+$ python3 /home/demerson/development/saaskit/utils/ai/skills/accessibility-audit/scripts/a11y_scanner.py src/ui/harness/styles --format text
+By category: landmarks : 6
+[SERIOUS] landmark-no-main       src/ui/harness/styles/tokens.css:1
+[SERIOUS] landmark-no-skip-link src/ui/harness/styles/tokens.css:1
+[SERIOUS] landmark-no-main       src/ui/harness/styles/variables.css:1
+[SERIOUS] landmark-no-skip-link src/ui/harness/styles/variables.css:1
+[MODERATE] landmark-no-nav      src/ui/harness/styles/tokens.css:1
+[MODERATE] landmark-no-nav      src/ui/harness/styles/variables.css:1
+EXIT=1
+Triage: all 6 are document-structure rules (main/skip-link/nav landmarks) applied to plain CSS
+token sheets scanned as HTML pages; not applicable to CSS. Zero real Critical/Serious issues.
+
+### Contrast checker (global accessibility-audit skill)
+
+$ python3 .../contrast_checker.py <fg rgb> <bg rgb>  (8 converted light/dark pairs)
+text-primary on background:   light rgb(18, 18, 18) on rgb(250, 250, 250) = 18.01 PASS AA Normal Text
+                              dark  rgb(244, 245, 246) on rgb(24, 24, 25) = 16.25 PASS
+text-secondary on background: light rgb(93, 93, 93) on rgb(250, 250, 250) = 6.26 PASS
+                              dark  rgb(164, 165, 166) on rgb(24, 24, 25) = 7.14 PASS
+on-accent on primary:         light rgb(245, 245, 245) on rgb(31, 31, 31) = 15.08 PASS
+                              dark  rgb(24, 24, 25) on rgb(221, 222, 223) = 13.15 PASS
+on-danger on danger:          light rgb(245, 245, 245) on rgb(157, 0, 6) = 7.90 PASS
+                              dark  rgb(24, 24, 25) on rgb(251, 73, 52) = 5.15 PASS
+
+Independent recomputation from tokens.css harness values for all 14 AC 7 pairs (10 harness pairs
++ 4 state-*-strong color-mix pairs) in light and dark: all >= 4.5:1.
+Smallest: on-danger on danger dark 5.15; secondary/tertiary on card dark 6.45; warning-strong light 9.58.
+
+### Live scenario
+
+Not run. The repository's dev server recipe targets the owner's port 4210 (never touched per task
+note), and the Angular build required to serve/compile the app fails on the for-angular symlink
+dependency clash recorded above. S1 changes the token layer only (no template/screen files);
+no review-head-*.png produced.

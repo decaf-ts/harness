@@ -1546,3 +1546,49 @@ Commit: one batch commit `DECAF-895 refactor(ui-harness): batch B6 native elemen
 - implementer B6: input: not available, output: not available (harness exposes no token usage).
 
 STATUS: DONE
+
+## Orchestrator token log (all delegated runs)
+
+Source: runner `session-usage.py` per run (models DeepSeek-V4.1-Flash family; the per-role "not available" lines above are superseded by these figures). Early runs (S1, B1-B5) were recorded in the lines above; B11 reviewer round 1 was not logged.
+
+```text
+B6 implementer: in 1836665 out 121938 cache 65256889; B6 reviewer r1: in 908333 out 127831 cache 18438094; B6 reviewer r2: in 732498 out 50332 cache 7279327; B6 fix r2: in 654164 out 22303 cache 4485135
+B7 implementer: in 1376867 out 108960 cache 34206717; B7 reviewer r1: in 1182979 out 123942 cache 35146926
+B9 implementer: in 1643767 out 145046 cache 34710801; B9 reviewer r1: in 1237559 out 111971 cache 18123087
+B9 fix r1: in 455283 out 23239 cache 4196865
+B6 reviewer r3: in 356047 output=28998 cache_read=1613173
+B7 fix r1: in 563997 out 37294 cache 4968285
+B7 reviewer r2: in 386269 output=31730 cache_read=3095140
+B9 reviewer r2: in 477818 output=53595 cache_read=5870757
+B9 fix r2: in 442634 output=16993 cache_read=1935570
+B8 implementer: in 1172071 output=76459 cache_read=16636051
+B9 reviewer r3: in 452772 output=12417 cache_read=1674387
+B8 reviewer r1: in 1009205 output=86336 cache_read=10652094
+B10 implementer: in 1683455 output=196136 cache_read=38171808
+B8 fix r1: in 357007 output=9983 cache_read=1423700
+B8 reviewer r2: in 459106 output=13445 cache_read=1682843
+B15 implementer: in 1084712 output=125186 cache_read=32662542
+B10 reviewer r1: in 1266826 output=95509 cache_read=18266503
+B10 fix r1: in 502458 output=41907 cache_read=5838367
+B15 reviewer r1: in 1194551 output=100526 cache_read=18033867
+B13+B14 implementer: in 1248650 output=130470 cache_read=49236698
+B10 reviewer r2: in 852028 output=41860 cache_read=5165811
+B15 fix r1: in 731209 output=40868 cache_read=8102444
+lane-b13r in 956678 output=93270 cache_read=31900739
+lane-b15r2 in 843639 output=75723 cache_read=11410508
+B12+B16 implementer: in 858513 output=94075 cache_read=26035441
+B13+B14 fix r1: in 796561 output=64317 cache_read=8953958
+B12+B16 reviewer r1: in 1048627 output=94118 cache_read=20181689
+B13+B14 reviewer r2: in 641156 output=70446 cache_read=10398226
+B17+B18 implementer: in 1119874 output=142469 cache_read=45726644
+B12+B16 fix r1: in 971602 output=68322 cache_read=11793380
+B17+B18 reviewer r1: in 1212322 output=60969 cache_read=19564113
+B12+B16 reviewer r2: in 682266 output=64815 cache_read=10732697
+B11 implementer: in 1175850 output=136502 cache_read=37133853
+B17 fix r1: in 328772 output=11548 cache_read=2268824
+B17 reviewer r2: in 384477 output=11451 cache_read=1365240
+b11-fix1 implementer: DeepSeek-V4.1-Flash messages=22 input=177392 output=16235 cache_read=2570636 wall=70s
+b11-review2 reviewer: DeepSeek-V4.1-Flash messages=10 input=222777 output=6272 cache_read=678264 wall=78s
+```
+
+Note F1: commit a3e58c5 (B8) also holds the B10 genui-map files, swept in by a parallel commit; left as is (history attribution only).
