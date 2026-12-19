@@ -260,8 +260,7 @@ export class SessionsController {
   /**
    * @description Enqueue a user message
    * @param {string} id - the session id.
-   * @param {Object} body - the user input (`content`, `message`, or `input`).
-   * the user input.
+   * @param {Object} body - the user input (`content`, `message`, or `input`) and optional attachment metadata.
    * @return {Promise<EnqueuedMessage>} the enqueue receipt.
    * @method
    * @memberOf SessionsController
@@ -269,7 +268,13 @@ export class SessionsController {
   @Post(":id/messages")
   send(
     @Param("id") id: string,
-    @Body() body: { content?: string; message?: string; input?: string } = {}
+    @Body()
+    body: {
+      content?: string;
+      message?: string;
+      input?: string;
+      attachments?: unknown[];
+    } = {}
   ): Promise<EnqueuedMessage> {
     const content = body?.content ?? body?.message ?? body?.input;
     if (typeof content !== "string") {
@@ -279,6 +284,6 @@ export class SessionsController {
         400
       );
     }
-    return this.sessions.sendMessage(id, content, this.context);
+    return this.sessions.sendMessage(id, content, body?.attachments, this.context);
   }
 }
