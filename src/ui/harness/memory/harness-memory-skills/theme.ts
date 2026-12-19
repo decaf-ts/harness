@@ -114,72 +114,72 @@ export interface IHarnessMemorySkillsTheme {
  * @description Theme of the memory-skill management surface.
  * @summary `as const satisfies` keeps the class strings literal while the
  * compiler enforces that every slot of {@link IHarnessMemorySkillsTheme} and
- * every badge-state key is covered. The `hms__*` hook classes ride along with
- * the slots as stable selectors for consumers and existing specs.
+ * every badge-state key is covered. Slots carry only Tailwind utilities; the root
+ * keeps the non-BEM `dcf-harness-memory-skills` hook.
  * @const harnessMemorySkillsTheme
  * @type {IHarnessMemorySkillsTheme}
  * @memberOf module:harness-ui/memory/harness-memory-skills/theme
  */
 export const harnessMemorySkillsTheme = {
-  root: 'hms flex flex-col gap-3 text-gray-900 dark:text-white',
-  header: 'hms__header flex flex-wrap items-start justify-between gap-2',
-  heading: 'hms__heading flex flex-col gap-1',
-  title: 'hms__title m-0 text-[0.95rem] font-semibold text-gray-900 dark:text-white',
-  hint: 'hms__hint m-0 text-xs text-gray-500 dark:text-gray-400',
-  actions: 'hms__actions inline-flex flex-wrap items-center gap-2',
+  root: 'dcf-harness-memory-skills flex flex-col gap-3 text-gray-900 dark:text-white',
+  header: 'flex flex-wrap items-start justify-between gap-2',
+  heading: 'flex flex-col gap-1',
+  title: 'm-0 text-[0.95rem] font-semibold text-gray-900 dark:text-white',
+  hint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
+  actions: 'inline-flex flex-wrap items-center gap-2',
   button:
-    'hms__button min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   buttonPrimary:
-    'hms__button--primary bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/20',
+    'bg-primary-50 text-primary-700 hover:bg-primary-100 disabled:bg-gray-50 disabled:text-gray-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/20 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
   buttonDanger:
-    'hms__button--danger text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10',
+    'text-error-600 hover:bg-error-50 disabled:bg-gray-50 disabled:text-gray-500 dark:text-error-400 dark:hover:bg-error-500/10 dark:disabled:bg-white/[0.02] dark:disabled:text-gray-400',
   error:
-    'hms__error m-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400',
+    'm-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400',
   panel:
-    'hms__panel flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  panelTitle: 'hms__panel-title m-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white',
-  field: 'hms__field flex flex-col gap-1',
-  fieldset: 'hms__fieldset m-0 flex flex-col gap-1 border-0 p-0',
-  label: 'hms__label text-xs font-semibold text-gray-900 dark:text-white',
+    'flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  panelTitle: 'm-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white',
+  field: 'flex flex-col gap-1',
+  fieldset: 'm-0 flex flex-col gap-1 border-0 p-0',
+  label: 'text-xs font-semibold text-gray-900 dark:text-white',
   input:
-    'hms__input min-h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20',
+    'min-h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-300/20',
   inputInvalid:
-    'hms__input hms__input--invalid min-h-9 w-full rounded-md border border-error-500 bg-white px-2 text-sm text-gray-900 focus:border-error-500 focus:ring-3 focus:ring-error-500/20 focus:outline-hidden dark:border-error-400 dark:bg-gray-900 dark:text-white dark:focus:border-error-300 dark:focus:ring-error-400/20',
-  fieldHint: 'hms__field-hint m-0 text-xs text-gray-500 dark:text-gray-400',
-  fieldError: 'hms__field-error m-0 text-xs text-error-600 dark:text-error-400',
+    'min-h-9 w-full rounded-md border border-error-500 bg-white px-2 text-sm text-gray-900 focus:border-error-500 focus:ring-3 focus:ring-error-500/20 focus:outline-hidden dark:border-error-400 dark:bg-gray-900 dark:text-white dark:focus:border-error-300 dark:focus:ring-error-400/20',
+  fieldHint: 'm-0 text-xs text-gray-500 dark:text-gray-400',
+  fieldError: 'm-0 text-xs text-error-600 dark:text-error-400',
   toggle:
-    'hms__toggle inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-400',
-  dedupe: 'hms__dedupe flex flex-col gap-1',
+    'inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary-500 dark:text-white dark:focus-within:outline-primary-400',
+  dedupe: 'flex flex-col gap-1',
   listInline:
-    'hms__list-inline m-0 inline-flex list-none flex-wrap gap-1 p-0 [&_li]:rounded-full [&_li]:border [&_li]:border-gray-200 [&_li]:px-1.5 dark:[&_li]:border-gray-700',
-  code: 'hms__code font-mono text-xs break-words',
-  codeAfter: 'hms__code--after text-success-700 dark:text-success-400',
+    'm-0 inline-flex list-none flex-wrap gap-1 p-0 [&_li]:rounded-full [&_li]:border [&_li]:border-gray-200 [&_li]:px-1.5 dark:[&_li]:border-gray-700',
+  code: 'font-mono text-xs break-words',
+  codeAfter: 'text-success-700 dark:text-success-400',
   preview:
-    'hms__preview flex max-h-88 flex-col gap-2 overflow-auto rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-white/[0.04]',
-  previewHeader: 'hms__preview-header flex flex-col gap-1',
-  blockers: 'hms__blockers m-0 pl-[1.1rem] text-xs text-error-600 dark:text-error-400',
+    'flex max-h-88 flex-col gap-2 overflow-auto rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-white/[0.04]',
+  previewHeader: 'flex flex-col gap-1',
+  blockers: 'm-0 pl-[1.1rem] text-xs text-error-600 dark:text-error-400',
   facts:
-    'hms__facts m-0 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[0.8125rem] [&_dd]:m-0 [&_dt]:font-semibold',
-  ledger: 'hms__ledger m-0 flex list-none flex-col gap-2 p-0',
+    'm-0 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[0.8125rem] [&_dd]:m-0 [&_dt]:font-semibold',
+  ledger: 'm-0 flex list-none flex-col gap-2 p-0',
   ledgerRow:
-    'hms__ledger-row flex flex-wrap items-center gap-2 rounded-md border border-gray-200 p-2 dark:border-gray-700',
-  ledgerName: 'hms__ledger-name font-semibold',
+    'flex flex-wrap items-center gap-2 rounded-md border border-gray-200 p-2 dark:border-gray-700',
+  ledgerName: 'font-semibold',
   badge:
-    'hms__badge inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase dark:border-gray-700',
+    'inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase dark:border-gray-700',
   badgeState: {
     changed:
-      'hms__badge--changed border-success-300 bg-success-50 text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400',
-    unchanged: 'hms__badge--unchanged text-gray-600 dark:text-gray-300',
-    readOnly: 'hms__badge--read-only text-gray-500 dark:text-gray-400',
-    optOut: 'hms__badge--opt-out text-gray-500 dark:text-gray-400',
+      'border-success-300 bg-success-50 text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400',
+    unchanged: 'text-gray-600 dark:text-gray-300',
+    readOnly: 'text-gray-500 dark:text-gray-400',
+    optOut: 'text-gray-500 dark:text-gray-400',
   },
   table:
-    'hms__table w-full border-collapse text-[0.8125rem] [&_td]:border-b [&_td]:border-gray-200 [&_td]:p-2 [&_td]:text-start [&_td]:align-top [&_th]:border-b [&_th]:border-gray-200 [&_th]:p-2 [&_th]:text-start [&_th]:align-top dark:[&_td]:border-gray-700 dark:[&_th]:border-gray-700',
-  tableCompact: 'hms__table--compact text-xs',
-  skillName: 'hms__skill-name flex items-center gap-1 font-semibold',
-  muted: 'hms__muted m-0 text-xs text-gray-500 dark:text-gray-400',
+    'w-full border-collapse text-[0.8125rem] [&_td]:border-b [&_td]:border-gray-200 [&_td]:p-2 [&_td]:text-start [&_td]:align-top [&_th]:border-b [&_th]:border-gray-200 [&_th]:p-2 [&_th]:text-start [&_th]:align-top dark:[&_td]:border-gray-700 dark:[&_th]:border-gray-700',
+  tableCompact: 'text-xs',
+  skillName: 'flex items-center gap-1 font-semibold',
+  muted: 'm-0 text-xs text-gray-500 dark:text-gray-400',
   empty:
-    'hms__empty m-0 rounded-lg border border-dashed border-gray-300 p-3 text-[0.8125rem] text-gray-600 dark:border-gray-600 dark:text-gray-300',
+    'm-0 rounded-lg border border-dashed border-gray-300 p-3 text-[0.8125rem] text-gray-600 dark:border-gray-600 dark:text-gray-300',
   visuallyHidden:
-    'hms__visually-hidden absolute m-[-1px] h-px w-px overflow-hidden border-0 p-0 whitespace-nowrap [clip:rect(0,0,0,0)]',
+    'absolute m-[-1px] h-px w-px overflow-hidden border-0 p-0 whitespace-nowrap [clip:rect(0,0,0,0)]',
 } as const satisfies IHarnessMemorySkillsTheme;

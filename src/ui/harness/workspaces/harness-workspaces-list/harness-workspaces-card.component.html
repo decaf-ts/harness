@@ -6,8 +6,8 @@
     [className]="theme.card + ' ' + className()"
     [animate.enter]="theme.cardEnter"
   >
-    <div [class]="theme.cardBody" data-testid="workspaces-list-card" [attr.data-workspace-id]="ws.workspaceId">
-      <div [class]="theme.cardHead">
+    <div [class]="theme.cardBody" data-slot="card-body" data-testid="workspaces-list-card" [attr.data-workspace-id]="ws.workspaceId">
+      <div [class]="theme.cardHead" data-slot="card-head">
         <ngx-decaf-card-title
           [ariaLevel]="'3'"
           [className]="theme.cardTitle"
@@ -37,16 +37,16 @@
         />
       </div>
 
-      <div [class]="theme.cardMeta">
+      <div [class]="theme.cardMeta" data-slot="card-meta">
         <ngx-decaf-badge [size]="'small'" [shape]="'rounded'" [fill]="'light'" [color]="'light'">
           {{ 'harness.workspaces.list.kind.code' | translate }}
         </ngx-decaf-badge>
-        <span [class]="theme.cardDate">{{ formatUpdated(ws.updatedAt) }}</span>
+        <span [class]="theme.cardDate" data-slot="card-date">{{ formatUpdated(ws.updatedAt) }}</span>
       </div>
 
-      <code [class]="theme.cardPath" [attr.title]="ws.path">{{ ws.path }}</code>
+      <code [class]="theme.cardPath" data-slot="card-path" [attr.title]="ws.path">{{ ws.path }}</code>
 
-      <div [class]="theme.cardFooter">
+      <div [class]="theme.cardFooter" data-slot="card-footer">
         <ngx-decaf-button
           type="button"
           size="small"
@@ -62,7 +62,6 @@
           size="small"
           fill="solid"
           color="primary"
-          [className]="theme.startButton"
           [attr.data-testid]="'workspaces-list-start-' + ws.workspaceId"
           (clickEvent)="handleStart()"
         >

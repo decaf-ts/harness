@@ -78,8 +78,9 @@ App-catalog keys under `harness.workspaces.list.*`: `searchPlaceholder`, `loadin
   `children` click handlers (the built-in CRUD icons only navigate routes). The handlers read
   the raw record from the 5th handler argument and dispatch start/delete.
 - **Forced overrides stay in the component SCSS**: the responsive card grid targets the
-  library `ion-list` inside `.dcfh-workspaces-list__grid`; Tailwind utilities cannot reach
-  that internal element.
+  library `ion-list` inside the non-BEM `.dcf-harness-workspaces-grid` hook; Tailwind
+  utilities cannot reach that internal element. The card entrance keyframes
+  `dcf-harness-workspaces-enter` live in the component SCSS for the same reason.
 - **Palette only**: theme slots are literal Tailwind class strings with `dark:` pairs; the
   app Tailwind `@source` includes `../../ui/harness/**/*.{html,ts}` so the classes compile.
 

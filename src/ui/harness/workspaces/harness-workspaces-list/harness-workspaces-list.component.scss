@@ -10,13 +10,15 @@
   width: 100%;
 }
 
-/* Forced override: the list renderer owns the ion-list; cards need a responsive grid. */
+/* Forced override: the list renderer owns the ion-list and its card host; Tailwind
+   utilities cannot reach that library inner element, so the non-BEM grid hook
+   (dcf-harness-workspaces-grid) scopes a responsive three-column card grid. */
 :host ::ng-deep ngx-decaf-harness-workspace-card {
   display: block;
   height: 100%;
 }
 
-:host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+:host ::ng-deep .dcf-harness-workspaces-grid .dcf-list-rows > ion-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
@@ -24,18 +26,36 @@
 }
 
 @media (min-width: 640px) {
-  :host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+  :host ::ng-deep .dcf-harness-workspaces-grid .dcf-list-rows > ion-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
-  :host ::ng-deep .dcfh-workspaces-list__grid .dcf-list-rows > ion-list {
+  :host ::ng-deep .dcf-harness-workspaces-grid .dcf-list-rows > ion-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-/* Stagger the card entrance up to the 12-item page size; later cards enter without delay. */
+/* Irreducible keyframes: utilities cannot declare @keyframes; the card enter slot uses this
+   animation name. Stagger the entrance up to the 12-item page size; later cards enter without
+   delay. */
+@keyframes dcf-harness-workspaces-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host ::ng-deep ngx-decaf-renderer ngx-decaf-harness-workspace-card ngx-decaf-card {
+    animation: none;
+  }
+}
 @for $i from 2 through 12 {
   :host ::ng-deep ngx-decaf-renderer:nth-child(#{$i}) ngx-decaf-harness-workspace-card ngx-decaf-card {
     animation-delay: (($i - 1) * 20ms);

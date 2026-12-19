@@ -71,10 +71,11 @@ export function readWorkspaceFavorites(): Set<string> {
     DcfButtonComponent,
   ],
   templateUrl: './harness-workspaces-card.component.html',
+  styleUrl: './harness-workspaces-card.component.scss',
 })
 export class HarnessWorkspaceCardComponent implements IDecafComponent {
   /** Theme slots shared with the list component. */
-  protected readonly theme: IHarnessWorkspacesListTheme = harnessWorkspacesListTheme;
+  readonly theme: IHarnessWorkspacesListTheme = harnessWorkspacesListTheme;
 
   /** Mapped item passed by the list renderer. */
   readonly item = input<WorkspaceView | undefined>(undefined);

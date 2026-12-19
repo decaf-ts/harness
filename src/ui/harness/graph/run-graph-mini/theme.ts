@@ -47,16 +47,16 @@ export interface IHarnessRunGraphMiniTheme {
 /** @description Tailwind classes consumed by the miniature template. @const harnessRunGraphMiniTheme @type {IHarnessRunGraphMiniTheme} */
 export const harnessRunGraphMiniTheme = {
   root: 'dcf-harness-run-graph-mini flex flex-col gap-2 text-gray-900 dark:text-white',
-  title: 'dcf-harness-run-graph-mini__title m-0 text-[0.9rem] font-semibold',
-  state: 'dcf-harness-run-graph-mini__state m-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  stateError: 'dcf-harness-run-graph-mini__state-error m-0 text-[0.82rem] text-error-600 dark:text-error-400',
+  title: 'm-0 text-[0.9rem] font-semibold',
+  state: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
+  stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-400',
   viewport:
-    'dcf-harness-run-graph-mini__viewport max-h-[220px] overflow-auto rounded-[0.625rem] border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
-  svg: 'dcf-harness-run-graph-mini__svg block h-auto w-full',
-  edge: 'dcf-harness-run-graph-mini__edge fill-none stroke-gray-400 stroke-[1.5] dark:stroke-gray-500',
-  edgeDepends: 'dcf-harness-run-graph-mini__edge-depends fill-none stroke-gray-500 stroke-[1.5] dark:stroke-gray-400',
+    'max-h-[220px] overflow-auto rounded-[0.625rem] border border-gray-200 bg-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
+  svg: 'block h-auto w-full',
+  edge: 'fill-none stroke-gray-600 stroke-[1.5] dark:stroke-gray-300',
+  edgeDepends: 'fill-none stroke-gray-500 stroke-[1.5] dark:stroke-gray-400',
   node:
-    'dcf-harness-run-graph-mini__node [&>rect]:fill-white [&>rect]:stroke-gray-300 [&>rect]:stroke-[1.25] dark:[&>rect]:fill-gray-900 dark:[&>rect]:stroke-gray-600',
-  nodeTitle: 'dcf-harness-run-graph-mini__node-title fill-gray-900 text-[11px] dark:fill-white',
-  nodeStatus: 'dcf-harness-run-graph-mini__node-status fill-gray-500 text-[10px] dark:fill-gray-400',
+    '[&>rect]:fill-white [&>rect]:stroke-gray-500 [&>rect]:stroke-[1.25] dark:[&>rect]:fill-gray-900 dark:[&>rect]:stroke-gray-400',
+  nodeTitle: 'fill-gray-900 text-[11px] dark:fill-white',
+  nodeStatus: 'fill-gray-500 text-[10px] dark:fill-gray-400',
 } as const satisfies IHarnessRunGraphMiniTheme;

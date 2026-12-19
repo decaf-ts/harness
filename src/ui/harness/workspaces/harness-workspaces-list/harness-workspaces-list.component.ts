@@ -97,7 +97,7 @@ const PAGE_SIZE = 12;
 })
 export class HarnessWorkspacesList implements IDecafComponent {
   /** Theme slots of the workspaces list. */
-  protected readonly theme: IHarnessWorkspacesListTheme = harnessWorkspacesListTheme;
+  readonly theme: IHarnessWorkspacesListTheme = harnessWorkspacesListTheme;
   /** Keeps the card item component evaluated so its dynamic tag stays registered. */
   static readonly ngxProviders = [HarnessWorkspaceCardComponent];
 

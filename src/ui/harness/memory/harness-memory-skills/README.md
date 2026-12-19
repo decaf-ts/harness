@@ -112,15 +112,15 @@ The opt-out badge keeps `data-state="opt-out"`; preview badges keep
   33-test spec. Changing them changes every consumer; this component only renders and
   emits.
 - **No off-palette hex.** Colors come from the Tailwind palette utilities in `theme.ts`,
-  each with its `dark:` counterpart. The `hms__*` hook classes are carried by the slots;
-  do not drop them when editing the theme.
+  each with its `dark:` counterpart. Only the root keeps a non-BEM `dcf-harness-memory-skills`
+  hook; slot elements use theme utilities and `data-testid` hooks, not class hooks.
 - **Keep the native controls.** The inputs, selects, table and buttons (labels,
   `aria-invalid`, `aria-describedby`, table caption, button `title`) are the accessibility
   contract; do not swap them for library primitives.
 - **The `uid` input feeds the ARIA ids.** A caller-supplied `uid` keeps
   `headingId`/`fieldId`/`fieldHintId` consistent; never derive ids from the skill name.
-- **The `hms__*` classes are spec selectors** for the slot contract; the spec reads every
-  class from the theme constant, never hardcodes one.
+- **The spec reads every slot class from the theme constant**, never hardcodes one;
+  `data-testid` attributes are the DOM contract.
 
 ## Spec
 

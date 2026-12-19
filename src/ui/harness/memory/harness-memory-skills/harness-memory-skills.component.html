@@ -38,7 +38,7 @@
     </header>
 
     @if (error(); as message) {
-      <p [class]="theme.error" role="alert" data-testid="memory-skills-error">
+      <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="memory-skills-error">
         {{ 'harness.memory.skills.error' | translate: { message: message } }}
       </p>
     }
@@ -67,7 +67,7 @@
             {{ 'harness.memory.skills.root.hint' | translate }}
           </p>
           @if (rootInvalid()) {
-            <p [class]="theme.fieldError" role="alert" data-testid="memory-field-error">
+            <p [class]="theme.fieldError" role="alert" aria-live="assertive" data-testid="memory-field-error">
               {{ 'harness.memory.skills.root.invalid' | translate }}
             </p>
           }
@@ -139,7 +139,7 @@
             {{ 'harness.memory.skills.rename.hint' | translate }}
           </p>
           @if (invalidName()) {
-            <p [class]="theme.fieldError" role="alert" data-testid="memory-field-error">
+            <p [class]="theme.fieldError" role="alert" aria-live="assertive" data-testid="memory-field-error">
               {{ 'harness.memory.skills.blocker.invalid-name' | translate }}
             </p>
           }
@@ -345,7 +345,7 @@
 
     @if (panel() === 'none') {
       @if (!skills().length) {
-        <p [class]="theme.empty" role="status" data-testid="memory-skills-empty">
+        <p [class]="theme.empty" role="status" aria-live="polite" data-testid="memory-skills-empty">
           {{ 'harness.memory.skills.empty' | translate }}
         </p>
       } @else {
@@ -448,6 +448,9 @@
           </p>
         } @else {
           <table [class]="theme.table + ' ' + theme.tableCompact">
+            <caption [class]="theme.visuallyHidden">
+              {{ 'harness.memory.skills.tableCaption' | translate }}
+            </caption>
             <thead>
               <tr>
                 <th scope="col">{{ 'harness.memory.skills.preview.before' | translate }}</th>
@@ -491,7 +494,7 @@
           </table>
         }
         @if (preview.blockedReasons.length) {
-          <p [class]="theme.fieldError" role="alert" data-testid="memory-preview-blocked">
+          <p [class]="theme.fieldError" role="alert" aria-live="assertive" data-testid="memory-preview-blocked">
             @for (reason of preview.blockedReasons; track reason) {
               {{ 'harness.memory.skills.blocker.' + reason | translate }}
             }
