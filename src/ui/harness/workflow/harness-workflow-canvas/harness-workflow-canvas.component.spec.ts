@@ -145,6 +145,45 @@ describe('HarnessWorkflowCanvas', () => {
     return mountHarness(HarnessWorkflowCanvas, {});
   }
 
+  function nameInput(fixture: ComponentFixture<HarnessWorkflowCanvas>): HTMLInputElement {
+    return harnessRoot(fixture).querySelector('[data-testid="workflow-name-input"] input') as HTMLInputElement;
+  }
+
+  function combobox(fixture: ComponentFixture<HarnessWorkflowCanvas>, testId: string): HTMLElement {
+    const host = harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
+    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, `combobox inside ${testId}`).not.toBeNull();
+    return control as HTMLElement;
+  }
+
+  function optionLabels(fixture: ComponentFixture<HarnessWorkflowCanvas>, testId: string): string[] {
+    const control = combobox(fixture, testId);
+    control.click();
+    fixture.detectChanges();
+    const labels = Array.from(
+      harnessRoot(fixture).querySelectorAll<HTMLElement>(`[data-testid="${testId}"] [role="option"]`)
+    ).map((option) => normalizeText(option.textContent));
+    control.click();
+    fixture.detectChanges();
+    return labels;
+  }
+
+  function chooseOption(
+    fixture: ComponentFixture<HarnessWorkflowCanvas>,
+    testId: string,
+    text: string
+  ): void {
+    const control = combobox(fixture, testId);
+    control.click();
+    fixture.detectChanges();
+    const option = Array.from(
+      harnessRoot(fixture).querySelectorAll<HTMLElement>(`[data-testid="${testId}"] [role="option"]`)
+    ).find((candidate) => normalizeText(candidate.textContent) === text);
+    expect(option, `option ${text} in ${testId}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+  }
+
   async function selectFirst(fixture: ComponentFixture<HarnessWorkflowCanvas>): Promise<void> {
     fixture.componentInstance.select(workflowBody());
     await settleFixture(fixture);
@@ -186,9 +225,7 @@ describe('HarnessWorkflowCanvas', () => {
 
     expect(fixture.componentInstance.selected()?.id).toBe('wf-1');
     expect(fixture.componentInstance.doc().nodes).toHaveLength(4);
-    expect((harnessRoot(fixture).querySelector('[data-testid="workflow-name-input"]') as HTMLInputElement).value).toBe(
-      'Release gate'
-    );
+    expect(nameInput(fixture).value).toBe('Release gate');
   });
 
   it('auto-selects the first saved workflow when no route or last-used id exists (SAA-4568)', async () => {
@@ -201,9 +238,7 @@ describe('HarnessWorkflowCanvas', () => {
 
     expect(fixture.componentInstance.selected()?.id).toBe('wf-1');
     expect(fixture.componentInstance.doc().nodes).toHaveLength(4);
-    expect((harnessRoot(fixture).querySelector('[data-testid="workflow-name-input"]') as HTMLInputElement).value).toBe(
-      'Release gate'
-    );
+    expect(nameInput(fixture).value).toBe('Release gate');
     expect(window.localStorage.getItem(LAST_WORKFLOW_KEY)).toBe('wf-1');
     expect(api.workflowRuns).toHaveBeenCalledWith('wf-1');
   });
@@ -218,9 +253,7 @@ describe('HarnessWorkflowCanvas', () => {
     await settleFixture(fixture);
 
     expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
-    expect((harnessRoot(fixture).querySelector('[data-testid="workflow-name-input"]') as HTMLInputElement).value).toBe(
-      'Second flow'
-    );
+    expect(nameInput(fixture).value).toBe('Second flow');
     expect(api.workflowRuns).toHaveBeenCalledWith('wf-2');
   });
 
@@ -373,12 +406,12 @@ describe('HarnessWorkflowCanvas', () => {
     const toolbar = root.querySelector('[data-testid="workflow-canvas-toolbar"]') as HTMLElement;
     expect(toolbar).not.toBeNull();
 
-    const kindSelect = root.querySelector('[data-testid="workflow-add-block-kind"]') as HTMLSelectElement;
-    expect(kindSelect).not.toBeNull();
-    expect(kindSelect.options).toHaveLength(fixture.componentInstance.palette.length);
+    expect(combobox(fixture, 'workflow-add-block-kind')).not.toBeNull();
+    expect(optionLabels(fixture, 'workflow-add-block-kind')).toHaveLength(
+      fixture.componentInstance.palette.length
+    );
 
-    kindSelect.value = 'notify';
-    kindSelect.dispatchEvent(new Event('change'));
+    chooseOption(fixture, 'workflow-add-block-kind', 'harness.workflow.palette.notify.label');
     await settleFixture(fixture);
     expect(fixture.componentInstance.addBlockKind()).toBe('notify');
 
@@ -408,11 +441,9 @@ describe('HarnessWorkflowCanvas', () => {
     const root = harnessRoot(fixture);
     const ids = fixture.componentInstance.doc().nodes.map((node) => node.id);
 
-    const select = root.querySelector('[data-testid="workflow-select-node"]') as HTMLSelectElement;
-    expect(select).not.toBeNull();
-
-    select.value = ids[1];
-    select.dispatchEvent(new Event('change'));
+    expect(combobox(fixture, 'workflow-select-node')).not.toBeNull();
+    const node = fixture.componentInstance.doc().nodes[1];
+    chooseOption(fixture, 'workflow-select-node', `${node.label || node.kind} · ${node.id}`);
     await settleFixture(fixture);
 
     expect(fixture.componentInstance.selectedNodeId()).toBe(ids[1]);

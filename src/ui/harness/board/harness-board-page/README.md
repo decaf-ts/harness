@@ -14,7 +14,9 @@ The board hosts the already-ported kanban entry (`ngx-decaf-kanban-board` with t
 (`theme.ts`); the component implements `IDecafComponent`, carries `@Dynamic()` and
 OnPush, and follows the media service's dark palette. The server owns transition
 validation, so a rejected move surfaces as the `moveRejected` alert and the board
-reloads.
+reloads. Every action button is an unstyled `ngx-decaf-button` (`(clickEvent)`), the drawer
+agent/workflow pickers are `ngx-decaf-select` controls labelled by linked `ngx-decaf-label`
+elements with uid-derived ids, and the status/alert regions carry one explicit `aria-live`.
 
 ## Consumer API
 
@@ -52,6 +54,8 @@ navigates through the router instead (see below).
 | `kanbanConfig` | Computed | Kanban id/title/status/columns config. |
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
 | `nextActions` | Computed | `NEXT_ACTIONS` transitions of the selected status. |
+| `agentSelectOptions` | Computed | Drawer agent select options: `chooseAgent` placeholder plus each agent profile. |
+| `workflowSelectOptions` | Computed | Drawer workflow select options: `chooseWorkflow` placeholder plus each workflow. |
 | `uid` | Generated | `dcf-harness-board-page-<random>` instance id. |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
 | `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
@@ -63,7 +67,7 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 `childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`, `formatTime`, `isRunning`,
 `statusLabel`, `statusTone`, `statusGlyph`, `drawerChildren`, `costForTask`,
 `tokenSummary`, `activityFor`, `reload`, `load`, `routeLabel`, `routeKind`,
-`onAgentPick`, `onWorkflowPick`, `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`,
+`fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`, `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`,
 `openSession`, `clearRoute`, `newTask`, `intake`, `transition`, `onMoved`,
 `onMoveRejected`.
 
@@ -116,7 +120,8 @@ selectors of the story plays and the demo page spec.
   selection when a spec needs both.
 - **Do not rename the `on*` handlers.** `onAgentPick`, `onWorkflowPick`, `onMoved` and
   `onMoveRejected` are the upstream contract names, even though new methods use the
-  `handle*` prefix.
+  `handle*` prefix. `onAgentPick` and `onWorkflowPick` accept the library select event
+  detail (`{ value }`) or a bare value and normalize it through `valueOf`.
 - **Tone slots never stack over a neutral base colour (do not regress).** `priorityTone`,
   `sourceTone`, `pillTone`, `nodeTone` and `nodeIcon` entries are complete class sets and the
   template picks one (`tone || base`); `routeTone`/`tlTone` carry only the colour over a base
@@ -124,7 +129,9 @@ selectors of the story plays and the demo page spec.
   the winner to the compiled Tailwind order and the neutral base wins in both palettes (B1 review
   finding, 2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
-  carries its `dark:` counterpart in `theme.ts`.
+  carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
+  `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is
+  near-white; keep that pair on every primary fill.
 
 ## Spec
 

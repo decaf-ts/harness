@@ -20,11 +20,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgStyle } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -106,7 +110,15 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   selector: 'ngx-decaf-harness-board-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe, DcfKanbanBoardComponent, DcfKanbanCardDirective],
+  imports: [
+    DcfButtonComponent,
+    DcfKanbanBoardComponent,
+    DcfKanbanCardDirective,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTranslatePipe,
+    NgStyle,
+  ],
   templateUrl: './harness-board-page.component.html',
   styleUrl: './harness-board-page.component.scss',
 })
@@ -197,6 +209,18 @@ export class HarnessBoardPage implements IDecafComponent {
     return task ? (NEXT_ACTIONS[task.status] ?? []) : [];
   });
 
+  /** Options of the drawer agent select: the placeholder entry plus one per agent profile. */
+  readonly agentSelectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: 'harness.board.drawer.chooseAgent' },
+    ...this.agentProfiles().map((agent) => ({ value: agent.id, text: agent.name })),
+  ]);
+
+  /** Options of the drawer workflow select: the placeholder entry plus one per workflow. */
+  readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: 'harness.board.drawer.chooseWorkflow' },
+    ...this.workflows().map((workflow) => ({ value: workflow.id, text: workflow.name })),
+  ]);
+
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
@@ -224,6 +248,30 @@ export class HarnessBoardPage implements IDecafComponent {
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
+  }
+
+  /**
+   * @description Build a uid-derived control id.
+   * @param {string} key - stable suffix naming the control.
+   * @return {string} the unique control id.
+   */
+  fieldId(key: string): string {
+    return `${this.uid()}-${key}`;
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value &&
+      typeof value === 'object' &&
+      'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
   }
 
   /**
@@ -553,12 +601,22 @@ export class HarnessBoardPage implements IDecafComponent {
     return null;
   }
 
-  onAgentPick(event: Event): void {
-    this.routingAgentId.set((event.target as HTMLSelectElement).value);
+  /**
+   * @description Record the agent chosen in the drawer agent select.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onAgentPick(value: unknown): void {
+    this.routingAgentId.set(this.valueOf(value));
   }
 
-  onWorkflowPick(event: Event): void {
-    this.routingWorkflowId.set((event.target as HTMLSelectElement).value);
+  /**
+   * @description Record the workflow chosen in the drawer workflow select.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onWorkflowPick(value: unknown): void {
+    this.routingWorkflowId.set(this.valueOf(value));
   }
 
   /** Route the task to the selected agent and start (or reuse) its run. */

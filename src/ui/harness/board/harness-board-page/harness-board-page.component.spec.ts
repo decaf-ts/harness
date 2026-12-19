@@ -477,11 +477,44 @@ describe('HarnessBoardPage', () => {
   }
 
   function drawerButton(root: HTMLElement, testId: string): HTMLButtonElement | null {
-    return root.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement | null;
+    return root.querySelector(`[data-testid="${testId}"] button`) as HTMLButtonElement | null;
   }
 
-  function drawerSelect(root: HTMLElement, testId: string): HTMLSelectElement | null {
-    return root.querySelector(`[data-testid="${testId}"]`) as HTMLSelectElement | null;
+  function drawerCombobox(root: HTMLElement, testId: string): HTMLElement | null {
+    return root.querySelector(`[data-testid="${testId}"] [role="combobox"]`) as HTMLElement | null;
+  }
+
+  function drawerOptionLabels(
+    fixture: ComponentFixture<HarnessBoardPage>,
+    root: HTMLElement,
+    testId: string
+  ): string[] {
+    const combobox = drawerCombobox(root, testId)!;
+    combobox.click();
+    fixture.detectChanges();
+    const labels = Array.from(
+      root.querySelectorAll<HTMLElement>(`[data-testid="${testId}"] [role="option"]`)
+    ).map((option) => normalizeText(option.textContent));
+    combobox.click();
+    fixture.detectChanges();
+    return labels;
+  }
+
+  function pickDrawerOption(
+    fixture: ComponentFixture<HarnessBoardPage>,
+    root: HTMLElement,
+    testId: string,
+    label: string
+  ): void {
+    const combobox = drawerCombobox(root, testId)!;
+    combobox.click();
+    fixture.detectChanges();
+    const option = Array.from(
+      root.querySelectorAll<HTMLElement>(`[data-testid="${testId}"] [role="option"]`)
+    ).find((candidate) => normalizeText(candidate.textContent) === label);
+    expect(option, `option ${label}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
   }
 
   it('populates the agent and workflow pickers and gates the run buttons on a selection', () => {
@@ -490,31 +523,25 @@ describe('HarnessBoardPage', () => {
 
     const { fixture, root } = mountRoutedTask();
 
-    const agentSelect = drawerSelect(root, 'board-drawer-agent-select');
-    expect(agentSelect).not.toBeNull();
-    expect(Array.from(agentSelect!.options).map((option) => option.textContent?.trim())).toEqual([
+    expect(drawerOptionLabels(fixture, root, 'board-drawer-agent-select')).toEqual([
       'harness.board.drawer.chooseAgent',
       'Routing Reviewer',
     ]);
     const agentRun = drawerButton(root, 'board-route-agent');
     expect(agentRun?.disabled).toBe(true);
 
-    agentSelect!.value = 'agent-1';
-    agentSelect!.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-agent-select', 'Routing Reviewer');
     fixture.detectChanges();
     expect(agentRun?.disabled).toBe(false);
 
-    const workflowSelect = drawerSelect(root, 'board-drawer-workflow-select');
-    expect(workflowSelect).not.toBeNull();
-    expect(Array.from(workflowSelect!.options).map((option) => option.textContent?.trim())).toEqual([
+    expect(drawerOptionLabels(fixture, root, 'board-drawer-workflow-select')).toEqual([
       'harness.board.drawer.chooseWorkflow',
       'Routing Notify',
     ]);
     const workflowRun = drawerButton(root, 'board-route-workflow');
     expect(workflowRun?.disabled).toBe(true);
 
-    workflowSelect!.value = 'wf-1';
-    workflowSelect!.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-workflow-select', 'Routing Notify');
     fixture.detectChanges();
     expect(workflowRun?.disabled).toBe(false);
   });
@@ -533,9 +560,7 @@ describe('HarnessBoardPage', () => {
     );
 
     const { task, fixture, root } = mountRoutedTask();
-    const agentSelect = drawerSelect(root, 'board-drawer-agent-select')!;
-    agentSelect.value = 'agent-1';
-    agentSelect.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-agent-select', 'Routing Reviewer');
     fixture.detectChanges();
 
     drawerButton(root, 'board-route-agent')!.click();
@@ -569,9 +594,7 @@ describe('HarnessBoardPage', () => {
     );
 
     const { task, fixture, root } = mountRoutedTask();
-    const workflowSelect = drawerSelect(root, 'board-drawer-workflow-select')!;
-    workflowSelect.value = 'wf-1';
-    workflowSelect.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-workflow-select', 'Routing Notify');
     fixture.detectChanges();
 
     drawerButton(root, 'board-route-workflow')!.click();
@@ -592,9 +615,7 @@ describe('HarnessBoardPage', () => {
     api.routeTask.mockReturnValue(throwError(() => ({ status: 422, error: 'unknown-agent' })));
 
     const { fixture, root } = mountRoutedTask();
-    const agentSelect = drawerSelect(root, 'board-drawer-agent-select')!;
-    agentSelect.value = 'agent-1';
-    agentSelect.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-agent-select', 'Routing Reviewer');
     fixture.detectChanges();
 
     drawerButton(root, 'board-route-agent')!.click();
@@ -628,9 +649,7 @@ describe('HarnessBoardPage', () => {
     );
 
     const { fixture, root } = mountRoutedTask();
-    const agentSelect = drawerSelect(root, 'board-drawer-agent-select')!;
-    agentSelect.value = 'agent-1';
-    agentSelect.dispatchEvent(new Event('change'));
+    pickDrawerOption(fixture, root, 'board-drawer-agent-select', 'Routing Reviewer');
     fixture.detectChanges();
 
     drawerButton(root, 'board-route-agent')!.click();

@@ -12,14 +12,16 @@
   <ul [class]="theme.list" role="list">
     @for (entry of palette; track entry.kind) {
       <li>
-        <button
+        <ngx-decaf-button
           type="button"
-          [class]="theme.itemClass[entry.class]"
+          class="w-full"
+          [unstyled]="true"
+          [className]="theme.itemClass[entry.class]"
           [attr.data-testid]="'block-palette-item-' + entry.kind"
           [attr.data-block-kind]="entry.kind"
           [attr.data-block-class]="entry.class"
-          [attr.aria-label]="('harness.workflow.palette.add' | translate) + ' ' + (entry.labelKey | translate)"
-          (click)="add.emit(entry.kind)"
+          [ariaLabel]="('harness.workflow.palette.add' | translate) + ' ' + (entry.labelKey | translate)"
+          (clickEvent)="add.emit(entry.kind)"
         >
           <span [class]="theme.label">
             <span [class]="theme.plus" aria-hidden="true">+</span>
@@ -31,7 +33,7 @@
           <span [class]="theme.blockClass">
             {{ 'harness.workflow.class.' + entry.class | translate }}
           </span>
-        </button>
+        </ngx-decaf-button>
       </li>
     }
   </ul>

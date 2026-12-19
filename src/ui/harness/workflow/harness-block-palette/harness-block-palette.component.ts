@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -46,7 +47,7 @@ import { harnessBlockPaletteTheme } from './theme';
   selector: 'ngx-decaf-harness-block-palette',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfTranslatePipe],
   templateUrl: './harness-block-palette.component.html',
   styleUrl: './harness-block-palette.component.scss',
 })

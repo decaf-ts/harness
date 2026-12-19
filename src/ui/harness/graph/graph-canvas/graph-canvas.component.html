@@ -2,64 +2,72 @@
   <header [class]="theme.header">
     <h1 [class]="theme.title">{{ 'harness.graph.title' | translate }}</h1>
     <div [class]="theme.actions">
-      <button
+      <ngx-decaf-button
         type="button"
-        [ngClass]="theme.button"
+        [unstyled]="true"
+        [className]="theme.button"
         data-testid="graph-canvas-validate"
         [disabled]="loading() || !layout()"
-        (click)="validate()"
+        (clickEvent)="validate()"
       >
         {{ 'harness.graph.validate' | translate }}
-      </button>
-      <button
+      </ngx-decaf-button>
+      <ngx-decaf-button
         type="button"
-        [ngClass]="theme.buttonGhost"
+        [unstyled]="true"
+        [className]="theme.buttonGhost"
         data-testid="graph-canvas-reload"
         [disabled]="loading()"
-        (click)="reload()"
+        (clickEvent)="reload()"
       >
         {{ 'harness.common.retry' | translate }}
-      </button>
+      </ngx-decaf-button>
       @if (!error() && !loading() && layout()?.nodes?.length) {
-        <button
+        <ngx-decaf-button
           type="button"
-          [ngClass]="theme.buttonGhost"
+          [unstyled]="true"
+          [className]="theme.buttonGhost"
           data-testid="graph-canvas-help-toggle"
-          [attr.aria-expanded]="helpOpen()"
-          aria-controls="dcf-harness-graph-help-visible"
-          (click)="toggleHelp()"
+          [ariaExpanded]="helpOpen()"
+          [ariaControls]="helpVisibleId()"
+          (clickEvent)="toggleHelp()"
         >
           {{ 'harness.graph.helpToggle' | translate }}
-        </button>
+        </ngx-decaf-button>
       }
     </div>
   </header>
 
   <p [class]="theme.srOnly" aria-live="polite">{{ announcement() }}</p>
-  <p [class]="theme.srOnly" id="dcf-harness-graph-help" data-testid="graph-canvas-help">
+  <p [class]="theme.srOnly" [id]="helpId()" data-testid="graph-canvas-help">
     {{ 'harness.graph.help' | translate }}
   </p>
 
   @if (error()) {
-    <div [ngClass]="theme.banner" role="alert" data-testid="graph-canvas-alert">
+    <div [ngClass]="theme.banner" role="alert" aria-live="assertive" data-testid="graph-canvas-alert">
       <p>{{ error() }}</p>
-      <button type="button" [ngClass]="theme.button" (click)="reload()">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        (clickEvent)="reload()"
+      >
         {{ 'harness.common.retry' | translate }}
-      </button>
+      </ngx-decaf-button>
     </div>
   } @else if (loading()) {
-    <p [class]="theme.state" role="status" data-testid="graph-canvas-state">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
       {{ 'harness.graph.loading' | translate }}
     </p>
   } @else if (layout(); as canvas) {
     @if (!canvas.nodes.length) {
-      <p [class]="theme.state" role="status" data-testid="graph-canvas-state">
+      <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
         {{ 'harness.graph.empty' | translate }}
       </p>
     } @else {
       @if (cycle(); as report) {
         @if (report.hasCycle) {
-          <div [ngClass]="theme.banner" role="alert" data-testid="graph-canvas-cycle">
+          <div [ngClass]="theme.banner" role="alert" aria-live="assertive" data-testid="graph-canvas-cycle">
             <strong>{{ 'harness.graph.cycle' | translate }}</strong>
             <span>{{ report.cycle.join(' → ') }}</span>
           </div>
@@ -74,11 +82,11 @@
           [attr.aria-label]="'harness.graph.legend.title' | translate"
         >
           <span [class]="theme.legendItem">
-            <span [ngClass]="theme.legendLine" aria-hidden="true"></span>
+            <span [ngClass]="theme.legendLine" data-slot="legend-line" aria-hidden="true"></span>
             {{ 'harness.graph.legend.decomposes' | translate }}
           </span>
           <span [class]="theme.legendItem">
-            <span [ngClass]="theme.legendLineDashed" aria-hidden="true"></span>
+            <span [ngClass]="theme.legendLineDashed" data-slot="legend-line-dashed" aria-hidden="true"></span>
             {{ 'harness.graph.legend.depends' | translate }}
           </span>
         </div>
@@ -88,35 +96,38 @@
           data-testid="graph-canvas-zoom"
           [attr.aria-label]="'harness.graph.zoom.group' | translate"
         >
-          <button
+          <ngx-decaf-button
             type="button"
-            [ngClass]="theme.zoomButton"
+            [unstyled]="true"
+            [className]="theme.zoomButton"
             data-testid="graph-canvas-zoom-out"
             [disabled]="!canZoomOut()"
-            [attr.aria-label]="'harness.graph.zoom.out' | translate"
-            (click)="zoomOut()"
+            [ariaLabel]="'harness.graph.zoom.out'"
+            (clickEvent)="zoomOut()"
           >
             −
-          </button>
-          <button
+          </ngx-decaf-button>
+          <ngx-decaf-button
             type="button"
-            [ngClass]="theme.zoomValue"
+            [unstyled]="true"
+            [className]="theme.zoomValue"
             data-testid="graph-canvas-zoom-reset"
-            [attr.aria-label]="'harness.graph.zoom.reset' | translate"
-            (click)="resetZoom()"
+            [ariaLabel]="'harness.graph.zoom.reset'"
+            (clickEvent)="resetZoom()"
           >
             {{ zoomLabel() }}
-          </button>
-          <button
+          </ngx-decaf-button>
+          <ngx-decaf-button
             type="button"
-            [ngClass]="theme.zoomButton"
+            [unstyled]="true"
+            [className]="theme.zoomButton"
             data-testid="graph-canvas-zoom-in"
             [disabled]="!canZoomIn()"
-            [attr.aria-label]="'harness.graph.zoom.in' | translate"
-            (click)="zoomIn()"
+            [ariaLabel]="'harness.graph.zoom.in'"
+            (clickEvent)="zoomIn()"
           >
             +
-          </button>
+          </ngx-decaf-button>
         </div>
       </div>
 
@@ -132,7 +143,7 @@
       }
 
       @if (helpOpen()) {
-        <p [ngClass]="theme.help" id="dcf-harness-graph-help-visible">
+        <p [ngClass]="theme.help" [id]="helpVisibleId()">
           {{ 'harness.graph.help' | translate }}
         </p>
       }
@@ -145,22 +156,21 @@
           role="region"
           data-testid="graph-canvas-viewport"
           [attr.aria-label]="'harness.graph.canvas' | translate"
-          aria-describedby="dcf-harness-graph-help"
-          [style.height.px]="height()"
+          [attr.aria-describedby]="helpId()"
+          [ngStyle]="{ height: height() + 'px' }"
           (keydown)="onViewportKey($event)"
         >
           <svg
             [ngClass]="theme.svg"
             data-testid="graph-canvas-svg"
             [attr.viewBox]="'0 0 ' + canvas.width + ' ' + canvas.height"
-            [style.width.px]="scaledWidth()"
-            [style.height.px]="scaledHeight()"
+            [ngStyle]="{ width: scaledWidth() + 'px', height: scaledHeight() + 'px' }"
             role="group"
             [attr.aria-label]="'harness.graph.canvas' | translate"
           >
             <defs>
               <marker
-                id="dcf-harness-graph-arrow"
+                [attr.id]="markerId()"
                 viewBox="0 0 10 10"
                 refX="9"
                 refY="5"
@@ -178,7 +188,7 @@
                   [ngClass]="theme.edge"
                   [attr.d]="edge.path"
                   [attr.stroke-dasharray]="edge.kind === 'depends' ? '6 5' : null"
-                  [attr.marker-end]="arrowMarkerRef"
+                  [attr.marker-end]="arrowMarkerRef()"
                 />
               }
             </g>
@@ -214,6 +224,9 @@
                           ? theme.nodeFocused
                           : theme.nodeBox[node.status]
                     "
+                    [attr.data-state]="
+                      pickedId() === node.id ? 'picked' : focusedId() === node.id ? 'focused' : null
+                    "
                     [attr.x]="node.x"
                     [attr.y]="node.y"
                     [attr.width]="node.width"
@@ -242,15 +255,16 @@
           >
             <div [class]="theme.inspectorHead">
               <h2 [class]="theme.inspectorTitle">{{ picked.title }}</h2>
-              <button
+              <ngx-decaf-button
                 type="button"
-                [ngClass]="theme.inspectorClose"
+                [unstyled]="true"
+                [className]="theme.inspectorClose"
                 data-testid="graph-canvas-inspector-close"
-                [attr.aria-label]="'harness.graph.inspector.close' | translate"
-                (click)="release()"
+                [ariaLabel]="'harness.graph.inspector.close'"
+                (clickEvent)="release()"
               >
                 ×
-              </button>
+              </ngx-decaf-button>
             </div>
             <dl [class]="theme.inspectorMeta">
               <div>
@@ -287,9 +301,14 @@
             @if (relations().parent; as parent) {
               <section [class]="theme.inspectorGroup">
                 <h3 [class]="theme.inspectorGroupTitle">{{ 'harness.graph.inspector.parent' | translate }}</h3>
-                <button type="button" [ngClass]="theme.inspectorLink" (click)="focusById(parent.id)">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.inspectorLink"
+                  (clickEvent)="focusById(parent.id)"
+                >
                   {{ parent.title }}
-                </button>
+                </ngx-decaf-button>
               </section>
             }
 
@@ -299,9 +318,14 @@
                 <ul [class]="theme.inspectorList">
                   @for (item of relations().dependsOn; track item.id) {
                     <li [class]="theme.inspectorListItem">
-                      <button type="button" [ngClass]="theme.inspectorLink" (click)="focusById(item.id)">
+                      <ngx-decaf-button
+                        type="button"
+                        [unstyled]="true"
+                        [className]="theme.inspectorLink"
+                        (clickEvent)="focusById(item.id)"
+                      >
                         {{ item.title }}
-                      </button>
+                      </ngx-decaf-button>
                       <span [class]="theme.inspectorState">
                         {{ 'harness.graph.status.' + item.status | translate }}
                       </span>
@@ -317,9 +341,14 @@
                 <ul [class]="theme.inspectorList">
                   @for (item of relations().dependents; track item.id) {
                     <li [class]="theme.inspectorListItem">
-                      <button type="button" [ngClass]="theme.inspectorLink" (click)="focusById(item.id)">
+                      <ngx-decaf-button
+                        type="button"
+                        [unstyled]="true"
+                        [className]="theme.inspectorLink"
+                        (clickEvent)="focusById(item.id)"
+                      >
                         {{ item.title }}
-                      </button>
+                      </ngx-decaf-button>
                       <span [class]="theme.inspectorState">
                         {{ 'harness.graph.status.' + item.status | translate }}
                       </span>
@@ -335,9 +364,14 @@
                 <ul [class]="theme.inspectorList">
                   @for (item of relations().children; track item.id) {
                     <li [class]="theme.inspectorListItem">
-                      <button type="button" [ngClass]="theme.inspectorLink" (click)="focusById(item.id)">
+                      <ngx-decaf-button
+                        type="button"
+                        [unstyled]="true"
+                        [className]="theme.inspectorLink"
+                        (clickEvent)="focusById(item.id)"
+                      >
                         {{ item.title }}
-                      </button>
+                      </ngx-decaf-button>
                       <span [class]="theme.inspectorState">
                         {{ 'harness.graph.status.' + item.status | translate }}
                       </span>
@@ -353,7 +387,7 @@
       </div>
     }
   } @else {
-    <p [class]="theme.state" role="status" data-testid="graph-canvas-state">
+    <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
       {{ 'harness.graph.empty' | translate }}
     </p>
   }

@@ -1,7 +1,7 @@
 /**
  * @module harness-ui/workflow/harness-block-inspector/harness-block-inspector.component.spec
  * @summary Unit and contract coverage for {@link HarnessBlockInspector}: the empty state, the
- * label patch, the llm/agent fields, the routing summary, the execution fieldset and config
+ * label patch, the llm/agent fields, the routing summary, the execution group and config
  * merge, the comma parsing, the kind-specific fields, the `remove` output, the 25 data-testids,
  * every `theme.ts` slot, the `IDecafComponent` surface and the dark palette reaction.
  */
@@ -88,7 +88,7 @@ describe('HarnessBlockInspector', () => {
     expect(normalizeText(root.querySelector('[data-testid="inspector-kind"]')?.textContent)).toBe('command');
     expect(normalizeText(root.querySelector('[data-testid="inspector-id"]')?.textContent)).toBe('cmd-1');
 
-    const label = root.querySelector('[data-testid="inspector-label-input"]') as HTMLInputElement;
+    const label = root.querySelector('[data-testid="inspector-label-input"] input') as HTMLInputElement;
     label.value = 'Deploy';
     label.dispatchEvent(new Event('input'));
 
@@ -108,7 +108,7 @@ describe('HarnessBlockInspector', () => {
     fixture.detectChanges();
     const root = harnessRoot(fixture);
 
-    const prompt = root.querySelector('[data-testid="inspector-prompt-input"]') as HTMLTextAreaElement;
+    const prompt = root.querySelector('[data-testid="inspector-prompt-input"] textarea') as HTMLTextAreaElement;
     expect(prompt).toBeTruthy();
     expect(prompt.value).toBe('Say hi');
     expect(
@@ -116,7 +116,7 @@ describe('HarnessBlockInspector', () => {
     ).toHaveLength(2);
   });
 
-  it('renders the execution & governance fieldset and patches config', async () => {
+  it('renders the execution & governance group and patches config', async () => {
     const fixture = mount({
       id: 'llm-exec',
       kind: 'llm',
@@ -134,15 +134,18 @@ describe('HarnessBlockInspector', () => {
     const root = harnessRoot(fixture);
 
     // The execution plane has its own testids, so the prompt/model input set stays
-    // untouched (label + model only) even though the fieldset adds six more fields.
+    // untouched (label + model only) even though the group adds six more fields.
     expect(
       root.querySelectorAll('[data-testid="inspector-label-input"], [data-testid="inspector-model-input"]')
     ).toHaveLength(2);
-    const legend = root.querySelector('[data-testid="inspector-exec"] legend') as HTMLElement;
+    const exec = root.querySelector('[data-testid="inspector-exec"]') as HTMLElement;
+    const legendId = exec.getAttribute('aria-labelledby');
+    const legend = legendId ? root.querySelector(`[id="${legendId}"]`) : null;
     expect(legend).toBeTruthy();
+    expect(exec.getAttribute('role')).toBe('group');
 
     const execInputs = Array.from(
-      root.querySelectorAll('input[data-testid^="inspector-exec-"]')
+      root.querySelectorAll('[data-testid^="inspector-exec-"] input')
     ) as HTMLInputElement[];
     expect(execInputs).toHaveLength(6);
     expect(execInputs.map((input) => input.value)).toEqual(['512', 'json', '5', 'search, calc', 'cli', 'reviewer']);
@@ -189,14 +192,19 @@ describe('HarnessBlockInspector', () => {
     ]);
     await settleFixture(fixture);
     const root = harnessRoot(fixture);
-    const select = root.querySelector('[data-testid="inspector-agent-select"]') as HTMLSelectElement;
+    const host = root.querySelector('[data-testid="inspector-agent-select"]') as HTMLElement;
+    const combobox = host.querySelector('[role="combobox"]') as HTMLElement;
+    expect(normalizeText(combobox.textContent)).toBe('Reviewer');
 
-    expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
-      'harness.workflow.inspector.pickAgent',
-      'Reviewer',
-      'Builder',
-    ]);
-    expect(select.value).toBe('a1');
+    combobox.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+        normalizeText(option.textContent)
+      )
+    ).toEqual(['harness.workflow.inspector.pickAgent', 'Reviewer', 'Builder']);
+    combobox.click();
+    fixture.detectChanges();
   });
 
   it('renders kind-specific fields and parses human options', async () => {
@@ -207,13 +215,13 @@ describe('HarnessBlockInspector', () => {
     });
     await settleFixture(branch);
     expect(
-      (harnessRoot(branch).querySelector('[data-testid="inspector-condition-input"]') as HTMLInputElement).value
+      (harnessRoot(branch).querySelector('[data-testid="inspector-condition-input"] input') as HTMLInputElement).value
     ).toBe("input == 'yes'");
 
     const notify = mount({ id: 'notify-1', kind: 'notify', message: 'done' });
     await settleFixture(notify);
     expect(
-      (harnessRoot(notify).querySelector('[data-testid="inspector-message-input"]') as HTMLInputElement).value
+      (harnessRoot(notify).querySelector('[data-testid="inspector-message-input"] input') as HTMLInputElement).value
     ).toBe('done');
 
     const fixture = mount({
@@ -225,7 +233,7 @@ describe('HarnessBlockInspector', () => {
     const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
     fixture.componentInstance.change.subscribe((event) => patches.push(event));
 
-    const input = harnessRoot(fixture).querySelector('[data-testid="inspector-options-input"]') as HTMLInputElement;
+    const input = harnessRoot(fixture).querySelector('[data-testid="inspector-options-input"] input') as HTMLInputElement;
     expect(input.value).toBe('approve, reject');
     input.value = 'approve, reject, escalate';
     input.dispatchEvent(new Event('input'));
@@ -244,7 +252,7 @@ describe('HarnessBlockInspector', () => {
     const removed: string[] = [];
     fixture.componentInstance.remove.subscribe((id) => removed.push(id));
 
-    (harnessRoot(fixture).querySelector('[data-testid="inspector-remove"]') as HTMLButtonElement).click();
+    (harnessRoot(fixture).querySelector('[data-testid="inspector-remove"] button') as HTMLButtonElement).click();
 
     expect(removed).toEqual(['cmd-9']);
   });

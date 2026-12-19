@@ -24,11 +24,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgStyle } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -47,6 +51,7 @@ import {
   type WorkflowRunView,
   type WorkflowView,
 } from '../../api/types';
+import { HarnessInnerAriaDirective } from '../../shell/harness-rail/harness-inner-aria.directive';
 import { HarnessBlockInspector } from '../harness-block-inspector/harness-block-inspector.component';
 import { HarnessBlockPalette } from '../harness-block-palette/harness-block-palette.component';
 import { defaultDocument, deriveBlockMix, newBlock } from '../block-mix';
@@ -99,7 +104,17 @@ const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
   selector: 'ngx-decaf-harness-workflow-canvas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DcfTranslatePipe, HarnessBlockPalette, HarnessBlockInspector],
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+    NgStyle,
+    HarnessBlockPalette,
+    HarnessBlockInspector,
+  ],
   templateUrl: './harness-workflow-canvas.component.html',
   styleUrl: './harness-workflow-canvas.component.scss',
 })
@@ -158,6 +173,32 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
   readonly addBlockKind = signal<BlockKind>('llm');
   /** Palette entries available for adding blocks. */
   readonly palette = BLOCK_PALETTE;
+  /** Options of the add-block kind select, one per palette entry. */
+  readonly addBlockOptions = computed<{ value: string; text: string }[]>(() =>
+    this.palette.map((entry) => ({ value: entry.kind, text: entry.labelKey }))
+  );
+  /** Options of the select-node toolbar select: the empty entry plus every document node. */
+  readonly nodeSelectOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: 'harness.workflow.toolbar.noSelection' },
+    ...this.doc().nodes.map((node) => ({
+      value: node.id,
+      text: `${node.label || node.kind} · ${node.id}`,
+    })),
+  ]);
+  /** Options of the edge source select: the empty entry plus every document node id. */
+  readonly edgeFromOptions = computed<{ value: string; text: string }[]>(() =>
+    this.edgeNodeOptions('harness.workflow.edges.from')
+  );
+  /** Options of the edge target select: the empty entry plus every document node id. */
+  readonly edgeToOptions = computed<{ value: string; text: string }[]>(() =>
+    this.edgeNodeOptions('harness.workflow.edges.to')
+  );
+  /** Options of the edge branch select: always, `true`, or `false`. */
+  readonly edgeBranchOptions: { value: string; text: string }[] = [
+    { value: '', text: 'harness.workflow.edges.always' },
+    { value: 'true', text: 'true' },
+    { value: 'false', text: 'false' },
+  ];
   /** Latest validation result for the document. */
   readonly validation = signal<WorkflowValidationResponse | undefined>(undefined);
   /** Latest persisted run view for the open run. */
@@ -578,6 +619,65 @@ export class HarnessWorkflowCanvas implements IDecafComponent, OnInit, OnDestroy
       ...(kind === 'trigger' && !document.entry ? { entry: block.id } : {}),
     }));
     this.selectedNodeId.set(block.id);
+  }
+
+  /**
+   * @description Build a uid-derived control id.
+   * @param {string} key - stable suffix naming the control.
+   * @return {string} the unique control id.
+   */
+  fieldId(key: string): string {
+    return `${this.uid()}-${key}`;
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value &&
+      typeof value === 'object' &&
+      'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
+  }
+
+  /**
+   * @description Record the block kind chosen in the toolbar dropdown.
+   * @summary Ignores values that do not match a palette entry.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  setAddBlockKind(value: unknown): void {
+    const raw = this.valueOf(value);
+    const match = this.palette.find((entry) => entry.kind === raw);
+    if (match) this.addBlockKind.set(match.kind);
+  }
+
+  /**
+   * @description Record the branch chosen in the edge form.
+   * @summary Any value other than `"true"` or `"false"` resets the branch to always.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  setEdgeBranch(value: unknown): void {
+    const raw = this.valueOf(value);
+    this.edgeBranch.set(raw === 'true' || raw === 'false' ? raw : '');
+  }
+
+  /**
+   * @description Build the node options of an edge-form select.
+   * @param {string} placeholder - translation key of the empty placeholder option.
+   * @return {Array<{ value: string; text: string }>} the empty option plus one per node id.
+   */
+  private edgeNodeOptions(placeholder: string): { value: string; text: string }[] {
+    return [
+      { value: '', text: placeholder },
+      ...this.doc().nodes.map((node) => ({ value: node.id, text: node.id })),
+    ];
   }
 
   /**

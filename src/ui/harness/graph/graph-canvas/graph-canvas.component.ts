@@ -9,7 +9,7 @@
  * carries `@Dynamic()`. The `graph-canvas*` data-testids and the
  * `data-graph-*` attributes are the verification contract.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule, NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +28,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -40,8 +41,6 @@ import { layoutGraph, subtreeOf, type GraphLayoutNode } from '../graph-layout';
 import type { CycleReport, TaskGraphView } from '../../api/types';
 import type { IHarnessGraphCanvasTheme } from './theme';
 import { harnessGraphCanvasTheme } from './theme';
-
-const ARROW_MARKER_ID = 'dcf-harness-graph-arrow';
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.5;
@@ -64,8 +63,9 @@ const MAX_SCALE = 3;
  *
  * Every visual class comes from {@link harnessGraphCanvasTheme}; the host
  * palette follows {@link NgxMediaService} through `enableDarkMode`. The
- * `graph-canvas*` data-testids, the kept `data-graph-*` attributes and the
- * `dcf-harness-graph-*` ids are the verification contract.
+ * `graph-canvas*` data-testids, the kept `data-graph-*` attributes, the
+ * uid-derived marker/help ids and the `data-slot`/`data-state` hooks are the
+ * verification contract.
  * @class GraphCanvas
  * @category Harness UI
  */
@@ -74,7 +74,7 @@ const MAX_SCALE = 3;
   selector: 'ngx-decaf-graph-canvas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, NgStyle],
   templateUrl: './graph-canvas.component.html',
   styleUrl: './graph-canvas.component.scss',
 })
@@ -103,8 +103,14 @@ export class GraphCanvas implements IDecafComponent {
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
+  /** Uid-derived id of the edge arrowhead marker. */
+  readonly markerId = computed(() => `${this.uid()}-arrow`);
   /** Marker reference of the edge arrowhead, assembled so the fragment never reads as a colour literal. */
-  protected readonly arrowMarkerRef = `url(#${ARROW_MARKER_ID})`;
+  protected readonly arrowMarkerRef = computed(() => `url(#${this.markerId()})`);
+  /** Uid-derived id of the sr-only keyboard help paragraph. */
+  readonly helpId = computed(() => `${this.uid()}-help`);
+  /** Uid-derived id of the visible help toggle paragraph. */
+  readonly helpVisibleId = computed(() => `${this.uid()}-help-visible`);
 
   private resizeObserver: ResizeObserver | null = null;
   private observedElement: HTMLElement | null = null;

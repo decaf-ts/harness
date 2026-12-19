@@ -10,8 +10,9 @@ Block palette of the harness workflow editor (`src/harness-ui`, entry
 block class and emits the chosen `BlockKind`; it fetches nothing, persists nothing and holds no
 state beyond the shared `IDecafComponent` surface and the media-driven dark class. Styling comes
 from `harnessBlockPaletteTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
-`@Dynamic()` and OnPush, and follows the media service's dark palette. It keeps its own native
-`<button type="button">` items; no library primitive replaces them.
+`@Dynamic()` and OnPush, and follows the media service's dark palette. Each item renders through
+an unstyled `ngx-decaf-button` (`(clickEvent)` emits the block kind) whose accessible name comes
+from the `ariaLabel` input, so the inner native button owns the name.
 
 ## Consumer API
 

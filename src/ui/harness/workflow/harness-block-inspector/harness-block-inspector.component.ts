@@ -2,7 +2,7 @@
  * @module harness-ui/workflow/harness-block-inspector/harness-block-inspector.component
  * @description Kind-specific editor of one workflow block.
  * @summary Renders the editors a workflow block needs (prompt/model plus the routing summary and
- * the execution fieldset for `llm`/`agent`, the agent picker for `agent`, and the command,
+ * the execution group for `llm`/`agent`, the agent picker for `agent`, and the command,
  * condition, human options and notify message fields) and emits patch and remove events. Renders
  * through an external template and the {@link harnessBlockInspectorTheme} slots: every visual
  * class comes from `theme.ts`, and the host palette follows {@link NgxMediaService}. It
@@ -20,9 +20,13 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
+  DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -48,7 +52,14 @@ import { harnessBlockInspectorTheme } from './theme';
   selector: 'ngx-decaf-harness-block-inspector',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfTextAreaComponent,
+    DcfTranslatePipe,
+  ],
   templateUrl: './harness-block-inspector.component.html',
   styleUrl: './harness-block-inspector.component.scss',
 })
@@ -105,6 +116,12 @@ export class HarnessBlockInspector implements IDecafComponent {
     };
   });
 
+  /** Options of the agent select: the unselected placeholder plus one entry per agent profile. */
+  readonly agentOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: '', text: 'harness.workflow.inspector.pickAgent' },
+    ...this.agents().map((agent) => ({ value: agent.id, text: agent.name })),
+  ]);
+
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
@@ -114,6 +131,30 @@ export class HarnessBlockInspector implements IDecafComponent {
       const isDark = enabled && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
+  }
+
+  /**
+   * @description Build a uid-derived control id.
+   * @param {string} key - stable suffix naming the control.
+   * @return {string} the unique control id.
+   */
+  fieldId(key: string): string {
+    return `${this.uid()}-${key}`;
+  }
+
+  /**
+   * @description Read a string value from a library field event detail or bare value.
+   * @param {unknown} value - the event detail (`{ value }`) or bare value.
+   * @return {string} the normalized string value.
+   */
+  valueOf(value: unknown): string {
+    const raw =
+      value &&
+      typeof value === 'object' &&
+      'value' in (value as Record<string, unknown>)
+        ? (value as { value?: unknown }).value
+        : value;
+    return raw === null || raw === undefined ? '' : String(raw);
   }
 
   patch(patch: Partial<WorkflowBlock>): void {

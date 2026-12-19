@@ -136,90 +136,90 @@ export interface IHarnessGraphCanvasTheme {
  */
 export const harnessGraphCanvasTheme = {
   root: 'dcf-harness-graph-canvas flex flex-col gap-3 p-3 text-gray-900 max-[480px]:p-2 dark:text-white',
-  header: 'dcf-harness-graph-canvas__header flex flex-wrap items-center justify-between gap-2',
-  title: 'dcf-harness-graph-canvas__title m-0 text-xl font-semibold',
-  actions: 'dcf-harness-graph-canvas__actions flex flex-wrap gap-2',
+  header: 'flex flex-wrap items-center justify-between gap-2',
+  title: 'm-0 text-xl font-semibold',
+  actions: 'flex flex-wrap gap-2',
   button:
-    'dcf-harness-graph-canvas__button inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   buttonGhost:
-    'dcf-harness-graph-canvas__button dcf-harness-graph-canvas__button--ghost inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-transparent px-3 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
-  srOnly: 'dcf-harness-graph-canvas__sr sr-only',
+    'inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-transparent px-3 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+  srOnly: 'sr-only',
   banner:
-    'dcf-harness-graph-canvas__banner flex flex-wrap items-center gap-2 rounded-[10px] border border-error-500 bg-error-50 px-3 py-2 text-gray-900 dark:border-error-400 dark:bg-error-500/10 dark:text-white',
-  toolbar: 'dcf-harness-graph-canvas__toolbar flex flex-wrap items-center justify-between gap-2',
-  legend: 'dcf-harness-graph-canvas__legend flex flex-wrap gap-3 text-[0.78rem] text-gray-500 dark:text-gray-400',
-  legendItem: 'dcf-harness-graph-canvas__legend-item inline-flex items-center gap-1',
+    'flex flex-wrap items-center gap-2 rounded-[10px] border border-error-500 bg-error-50 px-3 py-2 text-gray-900 dark:border-error-400 dark:bg-error-500/10 dark:text-white',
+  toolbar: 'flex flex-wrap items-center justify-between gap-2',
+  legend: 'flex flex-wrap gap-3 text-[0.78rem] text-gray-500 dark:text-gray-400',
+  legendItem: 'inline-flex items-center gap-1',
   legendLine:
-    'dcf-harness-graph-canvas__legend-line inline-block h-0 w-7 border-t-2 border-solid border-gray-400 dark:border-gray-500',
+    'inline-block h-0 w-7 border-t-2 border-solid border-gray-400 dark:border-gray-500',
   legendLineDashed:
-    'dcf-harness-graph-canvas__legend-line dcf-harness-graph-canvas__legend-line--dashed inline-block h-0 w-7 border-t-2 border-dashed border-gray-400 dark:border-gray-500',
-  zoom: 'dcf-harness-graph-canvas__zoom inline-flex items-center gap-1',
+    'inline-block h-0 w-7 border-t-2 border-dashed border-gray-400 dark:border-gray-500',
+  zoom: 'inline-flex items-center gap-1',
   zoomButton:
-    'dcf-harness-graph-canvas__zoom-button inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   zoomValue:
-    'dcf-harness-graph-canvas__zoom-button dcf-harness-graph-canvas__zoom-button--value inline-flex min-h-9 min-w-14 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 tabular-nums transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+    'inline-flex min-h-9 min-w-14 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 tabular-nums transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
   focusTitle:
-    'dcf-harness-graph-canvas__focus-title m-0 flex flex-wrap items-baseline gap-2 rounded-[10px] border border-gray-200 border-l-[3px] border-l-primary-500 bg-white px-3 py-2 text-[0.85rem] dark:border-gray-700 dark:border-l-primary-400 dark:bg-white/[0.03]',
+    'm-0 flex flex-wrap items-baseline gap-2 rounded-[10px] border border-gray-200 border-l-[3px] border-l-primary-500 bg-white px-3 py-2 text-[0.85rem] dark:border-gray-700 dark:border-l-primary-400 dark:bg-white/[0.03]',
   focusLabel:
-    'dcf-harness-graph-canvas__focus-label text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  help: 'dcf-harness-graph-canvas__help m-0 rounded-[10px] bg-gray-50 px-3 py-2 text-[0.8rem] text-gray-500 dark:bg-white/[0.03] dark:text-gray-400',
-  stage: 'dcf-harness-graph-canvas__stage grid grid-cols-[minmax(0,1fr)] items-stretch gap-3',
+    'text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  help: 'm-0 rounded-[10px] bg-gray-50 px-3 py-2 text-[0.8rem] text-gray-500 dark:bg-white/[0.03] dark:text-gray-400',
+  stage: 'grid grid-cols-[minmax(0,1fr)] items-stretch gap-3',
   stageInspector:
-    'dcf-harness-graph-canvas__stage dcf-harness-graph-canvas__stage--inspector grid grid-cols-[minmax(0,1fr)_minmax(240px,320px)] items-stretch gap-3 max-[900px]:grid-cols-[minmax(0,1fr)]',
+    'grid grid-cols-[minmax(0,1fr)_minmax(240px,320px)] items-stretch gap-3 max-[900px]:grid-cols-[minmax(0,1fr)]',
   viewport:
-    'dcf-harness-graph-canvas__viewport flex overflow-auto rounded-[10px] border border-gray-200 bg-white scroll-p-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
-  svg: 'dcf-harness-graph-canvas__svg m-auto block flex-none',
-  edge: 'dcf-harness-graph-canvas__edge fill-none stroke-2 stroke-gray-400 dark:stroke-gray-500',
-  arrow: 'dcf-harness-graph-canvas__arrow stroke-none fill-gray-500 dark:fill-gray-400',
-  node: 'dcf-harness-graph-canvas__node cursor-pointer outline-none',
-  nodeAccent: 'dcf-harness-graph-canvas__node-accent fill-transparent',
+    'flex overflow-auto rounded-[10px] border border-gray-200 bg-white scroll-p-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
+  svg: 'm-auto block flex-none',
+  edge: 'fill-none stroke-2 stroke-gray-400 dark:stroke-gray-500',
+  arrow: 'stroke-none fill-gray-500 dark:fill-gray-400',
+  node: 'cursor-pointer outline-none',
+  nodeAccent: 'fill-transparent',
   nodeFocused:
-    'dcf-harness-graph-canvas__node-box dcf-harness-graph-canvas__node-box--focused fill-white stroke-[2.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
+    'fill-white stroke-[2.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
   nodePicked:
-    'dcf-harness-graph-canvas__node-box dcf-harness-graph-canvas__node-box--picked fill-primary-50 stroke-[1.5] stroke-primary-500 transition-colors dark:fill-primary-500/10 dark:stroke-primary-400',
-  nodeTitle: 'dcf-harness-graph-canvas__node-title fill-gray-900 text-[13px] font-semibold dark:fill-white',
-  nodeStatus: 'dcf-harness-graph-canvas__node-status fill-gray-500 text-[11px] dark:fill-gray-400',
+    'fill-primary-50 stroke-[1.5] stroke-primary-500 transition-colors dark:fill-primary-500/10 dark:stroke-primary-400',
+  nodeTitle: 'fill-gray-900 text-[13px] font-semibold dark:fill-white',
+  nodeStatus: 'fill-gray-500 text-[11px] dark:fill-gray-400',
   inspector:
-    'dcf-harness-graph-canvas__inspector flex max-h-full flex-col gap-3 overflow-auto rounded-[10px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
-  inspectorHead: 'dcf-harness-graph-canvas__inspector-head flex items-start justify-between gap-2',
-  inspectorTitle: 'dcf-harness-graph-canvas__inspector-title m-0 text-base leading-[1.3] font-semibold',
+    'flex max-h-full flex-col gap-3 overflow-auto rounded-[10px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  inspectorHead: 'flex items-start justify-between gap-2',
+  inspectorTitle: 'm-0 text-base leading-[1.3] font-semibold',
   inspectorClose:
-    'dcf-harness-graph-canvas__inspector-close h-8 w-8 flex-none cursor-pointer rounded-[10px] border border-gray-200 bg-transparent text-[1.1rem] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
-  inspectorMeta: 'dcf-harness-graph-canvas__inspector-meta m-0 grid grid-cols-2 gap-2',
+    'h-8 w-8 flex-none cursor-pointer rounded-[10px] border border-gray-200 bg-transparent text-[1.1rem] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
+  inspectorMeta: 'm-0 grid grid-cols-2 gap-2',
   inspectorMetaTerm:
-    'dcf-harness-graph-canvas__inspector-meta-term m-0 text-[0.68rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  inspectorMetaValue: 'dcf-harness-graph-canvas__inspector-meta-value m-0 text-[0.85rem] font-semibold',
+    'm-0 text-[0.68rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  inspectorMetaValue: 'm-0 text-[0.85rem] font-semibold',
   inspectorPriorityCritical:
-    'dcf-harness-graph-canvas__inspector-meta-value dcf-harness-graph-canvas__inspector-meta-value--critical text-error-600 dark:text-error-400',
-  inspectorGroup: 'dcf-harness-graph-canvas__inspector-group flex flex-col gap-1',
+    'text-error-600 dark:text-error-400',
+  inspectorGroup: 'flex flex-col gap-1',
   inspectorGroupTitle:
-    'dcf-harness-graph-canvas__inspector-group-title m-0 text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
-  inspectorList: 'dcf-harness-graph-canvas__inspector-list m-0 flex list-none flex-col gap-1 p-0',
-  inspectorListItem: 'dcf-harness-graph-canvas__inspector-list-item flex items-baseline justify-between gap-2',
+    'm-0 text-[0.7rem] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
+  inspectorList: 'm-0 flex list-none flex-col gap-1 p-0',
+  inspectorListItem: 'flex items-baseline justify-between gap-2',
   inspectorLink:
-    'dcf-harness-graph-canvas__inspector-link cursor-pointer border-0 bg-transparent p-0 text-left text-[0.82rem] text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:focus-visible:outline-primary-400',
-  inspectorState: 'dcf-harness-graph-canvas__inspector-state flex-none text-[0.7rem] text-gray-500 dark:text-gray-400',
+    'cursor-pointer border-0 bg-transparent p-0 text-left text-[0.82rem] text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:focus-visible:outline-primary-400',
+  inspectorState: 'flex-none text-[0.7rem] text-gray-500 dark:text-gray-400',
   inspectorId:
-    'dcf-harness-graph-canvas__inspector-id mt-auto font-mono text-[0.68rem] break-all text-gray-500 dark:text-gray-400',
-  state: 'dcf-harness-graph-canvas__state m-0 p-4 text-center opacity-90',
+    'mt-auto font-mono text-[0.68rem] break-all text-gray-500 dark:text-gray-400',
+  state: 'm-0 p-4 text-center opacity-90',
   nodeBox: {
     backlog:
-      'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-gray-300 transition-colors dark:fill-white/[0.03] dark:stroke-gray-600',
-    todo: 'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-gray-400 transition-colors dark:fill-white/[0.03] dark:stroke-gray-500',
+      'fill-white stroke-[1.5] stroke-gray-300 transition-colors dark:fill-white/[0.03] dark:stroke-gray-600',
+    todo: 'fill-white stroke-[1.5] stroke-gray-400 transition-colors dark:fill-white/[0.03] dark:stroke-gray-500',
     in_progress:
-      'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
+      'fill-white stroke-[1.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
     in_review:
-      'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-warning-500 transition-colors dark:fill-white/[0.03] dark:stroke-warning-400',
-    done: 'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-success-500 transition-colors dark:fill-white/[0.03] dark:stroke-success-400',
+      'fill-white stroke-[1.5] stroke-warning-500 transition-colors dark:fill-white/[0.03] dark:stroke-warning-400',
+    done: 'fill-white stroke-[1.5] stroke-success-500 transition-colors dark:fill-white/[0.03] dark:stroke-success-400',
     blocked:
-      'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-error-500 transition-colors dark:fill-white/[0.03] dark:stroke-error-400',
+      'fill-white stroke-[1.5] stroke-error-500 transition-colors dark:fill-white/[0.03] dark:stroke-error-400',
     cancelled:
-      'dcf-harness-graph-canvas__node-box fill-white stroke-[1.5] stroke-gray-300 transition-colors dark:fill-white/[0.03] dark:stroke-gray-600',
+      'fill-white stroke-[1.5] stroke-gray-300 transition-colors dark:fill-white/[0.03] dark:stroke-gray-600',
   },
   priorityAccent: {
-    low: 'dcf-harness-graph-canvas__node-accent fill-gray-500 dark:fill-gray-400',
-    medium: 'dcf-harness-graph-canvas__node-accent fill-primary-500 dark:fill-primary-400',
-    high: 'dcf-harness-graph-canvas__node-accent fill-warning-500 dark:fill-warning-400',
-    critical: 'dcf-harness-graph-canvas__node-accent fill-error-500 dark:fill-error-400',
+    low: 'fill-gray-500 dark:fill-gray-400',
+    medium: 'fill-primary-500 dark:fill-primary-400',
+    high: 'fill-warning-500 dark:fill-warning-400',
+    critical: 'fill-error-500 dark:fill-error-400',
   },
 } as const satisfies IHarnessGraphCanvasTheme;

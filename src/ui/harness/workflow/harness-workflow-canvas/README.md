@@ -10,7 +10,10 @@ The workflow editor canvas of the harness workspace (`src/harness-ui`, entry
 `WorkflowDocument` through the block palette, the stage, the edge editor and the block inspector,
 and drives validate/save/publish/run/resume against `HarnessUiApi`. Styling comes from
 `harnessWorkflowCanvasTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
-`@Dynamic()` and OnPush, and follows the media service's dark palette.
+`@Dynamic()` and OnPush, and follows the media service's dark palette. Action buttons and chips
+are unstyled `ngx-decaf-button` hosts (`(clickEvent)`), the name/run fields are `ngx-decaf-input`
+with linked `ngx-decaf-label` elements, the toolbar and edge pickers are `ngx-decaf-select`
+controls with uid-derived ids, and runtime stage geometry uses `ngStyle`.
 
 ## Consumer API
 
@@ -32,12 +35,14 @@ agents from `HarnessUiApi` and auto-selects the workflow to edit. It carries onl
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from `NgxMediaService.isDarkModeSignal()`. |
 
 Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`, `doc`, `name`,
-`selectedNodeId`, `addBlockKind`, `palette`, `validation`, `run`, `live`, `runs`, `runInput`,
+`selectedNodeId`, `addBlockKind`, `palette`, `addBlockOptions`, `nodeSelectOptions`,
+`edgeFromOptions`, `edgeToOptions`, `edgeBranchOptions`, `validation`, `run`, `live`, `runs`, `runInput`,
 `starting`, `cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computeds: `mix`,
 `selectedNode`, `stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`,
 `canCancel`, `elapsedMs`. Public methods: `ngOnInit`, `ngOnDestroy`, `select`, `reloadRuns`,
 `openRun`, `formatTime`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`, `newWorkflow`,
-`addBlock`, `addSelectedBlock`, `selectNodeById`, `patchBlock`, `removeBlock`, `addEdge`,
+`addBlock`, `addSelectedBlock`, `fieldId`, `valueOf`, `setAddBlockKind`, `setEdgeBranch`,
+`selectNodeById`, `patchBlock`, `removeBlock`, `addEdge`,
 `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`, `resume`.
 
 ## Auto-selection order
@@ -96,8 +101,16 @@ Query node cards with `li[data-testid^="workflow-node-"]`: the selected badge ca
 - **Do not regress the stage accessibility contract.** The stage region keeps `role="region"` and
   `tabindex="0"`; nodes are `li[role="button"]` with `aria-pressed` and Enter/Space activation; the
   node list is `role="presentation"` (interactive `li` children would fail axe
-  `aria-required-children` under `role="list"`); the error paragraph is `role="alert"`, the live
-  indicator `role="status"`, the gate `role="group"` and the page `aria-busy`.
+  `aria-required-children` under `role="list"`); the error paragraph is `role="alert"` with
+  `aria-live="assertive"`, the live indicator `role="status"` with `aria-live="polite"`, the gate
+  `role="group"` and the page `aria-busy`. Headings run `h1` (page) -> `h2` (edges, run) -> `h3`
+  (recorded runs, logs). The per-block cost table stays native (flagged: rich per-row active state
+  and status pills do not fit the model-driven `ngx-decaf-table`) with a sr-only caption and
+  column `scope`.
+- **Library controls own the inner native element.** The toolbar/edge `ngx-decaf-select` hosts
+  expose the comboboxes and options; the name/run `ngx-decaf-input` hosts expose the inner inputs;
+  `workflow-run-start` carries `aria-busy` on the inner button through `harnessInnerAria`. Only
+  the root keeps a non-BEM `dcf-harness-workflow-canvas` hook.
 - **The document is cloned before editing** (`clone()`), so palette, inspector and edge edits never
   mutate the selected workflow row in place.
 - **An empty branch omits `branch`** from the appended edge; `removeBlock` also removes every edge

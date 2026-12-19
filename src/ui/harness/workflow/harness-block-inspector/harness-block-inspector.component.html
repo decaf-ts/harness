@@ -3,7 +3,7 @@
     {{ 'harness.workflow.inspector.title' | translate }}
   </h2>
   @if (!block()) {
-    <p [class]="theme.empty" role="status" data-testid="inspector-empty">
+    <p [class]="theme.empty" role="status" aria-live="polite" data-testid="inspector-empty">
       {{ 'harness.workflow.inspector.empty' | translate }}
     </p>
   } @else {
@@ -12,38 +12,56 @@
       <code [class]="theme.id" data-testid="inspector-id">{{ block()!.id }}</code>
     </div>
 
-    <label [class]="theme.field">
-      <span [class]="theme.label">{{ 'harness.workflow.inspector.label' | translate }}</span>
-      <input
-        [class]="theme.input"
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="fieldId('label')"
+        [label]="'harness.workflow.inspector.label'"
+        [className]="theme.label"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
         type="text"
+        [for]="fieldId('label')"
+        [name]="'label'"
+        [className]="theme.input"
         data-testid="inspector-label-input"
-        [ngModel]="block()!.label ?? ''"
-        (ngModelChange)="patch({ label: $event })"
-      />
-    </label>
+        [value]="block()!.label ?? ''"
+        (inputEvent)="patch({ label: valueOf($event) })"
+      ></ngx-decaf-input>
+    </div>
 
     @if (block()!.kind === 'llm' || block()!.kind === 'agent') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.prompt' | translate }}</span>
-        <textarea
-          [class]="theme.input"
-          rows="4"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('prompt')"
+          [label]="'harness.workflow.inspector.prompt'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="4"
+          [for]="fieldId('prompt')"
+          [name]="'prompt'"
+          [className]="theme.input"
           data-testid="inspector-prompt-input"
-          [ngModel]="block()!.prompt ?? ''"
-          (ngModelChange)="patch({ prompt: $event })"
-        ></textarea>
-      </label>
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.model' | translate }}</span>
-        <input
-          [class]="theme.input"
+          [value]="block()!.prompt ?? ''"
+          (inputEvent)="patch({ prompt: valueOf($event) })"
+        ></ngx-decaf-text-area>
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('model')"
+          [label]="'harness.workflow.inspector.model'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
+          [for]="fieldId('model')"
+          [name]="'model'"
+          [className]="theme.input"
           data-testid="inspector-model-input"
-          [ngModel]="block()!.model ?? ''"
-          (ngModelChange)="patch({ model: $event })"
-        />
-      </label>
+          [value]="block()!.model ?? ''"
+          (inputEvent)="patch({ model: valueOf($event) })"
+        ></ngx-decaf-input>
+      </div>
       <div [class]="theme.field">
         <span [class]="theme.label">{{ 'harness.workflow.inspector.routing.label' | translate }}</span>
         <dl [class]="theme.routes" data-testid="inspector-routes">
@@ -80,142 +98,213 @@
         </dl>
       </div>
 
-      <fieldset [class]="theme.exec" data-testid="inspector-exec">
-        <legend [class]="theme.execLegend">{{ 'harness.workflow.inspector.exec.label' | translate }}</legend>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.maxOut' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+      <div [class]="theme.exec" role="group" [attr.aria-labelledby]="fieldId('exec')" data-testid="inspector-exec">
+        <span [class]="theme.execLegend" [id]="fieldId('exec')">{{
+          'harness.workflow.inspector.exec.label' | translate
+        }}</span>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-max-out')"
+            [label]="'harness.workflow.inspector.exec.maxOut'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-max-out')"
+            [name]="'exec-max-out'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-max-out"
-            [ngModel]="exec().maxOut"
-            (ngModelChange)="patchConfig({ maxOutputTokens: $event })"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.exit' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+            [value]="exec().maxOut"
+            (inputEvent)="patchConfig({ maxOutputTokens: valueOf($event) })"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-exit')"
+            [label]="'harness.workflow.inspector.exec.exit'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-exit')"
+            [name]="'exec-exit'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-exit"
-            [ngModel]="exec().exit"
-            (ngModelChange)="patchConfig({ exit: $event })"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.cap' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+            [value]="exec().exit"
+            (inputEvent)="patchConfig({ exit: valueOf($event) })"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-cap')"
+            [label]="'harness.workflow.inspector.exec.cap'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-cap')"
+            [name]="'exec-cap'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-cap"
-            [ngModel]="exec().cap"
-            (ngModelChange)="patchConfig({ cap: $event })"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.tools' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+            [value]="exec().cap"
+            (inputEvent)="patchConfig({ cap: valueOf($event) })"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-tools')"
+            [label]="'harness.workflow.inspector.exec.tools'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-tools')"
+            [name]="'exec-tools'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-tools"
-            [ngModel]="exec().tools"
-            (ngModelChange)="patchTools($event)"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.runner' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+            [value]="exec().tools"
+            (inputEvent)="patchTools(valueOf($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-runner')"
+            [label]="'harness.workflow.inspector.exec.runner'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-runner')"
+            [name]="'exec-runner'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-runner"
-            [ngModel]="exec().runner"
-            (ngModelChange)="patchConfig({ runner: $event })"
-          />
-        </label>
-        <label [class]="theme.field">
-          <span [class]="theme.label">{{ 'harness.workflow.inspector.exec.persona' | translate }}</span>
-          <input
-            [class]="theme.execInput"
+            [value]="exec().runner"
+            (inputEvent)="patchConfig({ runner: valueOf($event) })"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('exec-persona')"
+            [label]="'harness.workflow.inspector.exec.persona'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
             type="text"
+            [for]="fieldId('exec-persona')"
+            [name]="'exec-persona'"
+            [className]="theme.execInput"
             data-testid="inspector-exec-persona"
-            [ngModel]="exec().persona"
-            (ngModelChange)="patchConfig({ persona: $event })"
-          />
-        </label>
-      </fieldset>
+            [value]="exec().persona"
+            (inputEvent)="patchConfig({ persona: valueOf($event) })"
+          ></ngx-decaf-input>
+        </div>
+      </div>
     }
 
     @if (block()!.kind === 'agent') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.agent' | translate }}</span>
-        <select
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('agent')"
+          [label]="'harness.workflow.inspector.agent'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="fieldId('agent')"
+          [name]="'agent'"
+          [className]="theme.input"
           data-testid="inspector-agent-select"
-          [ngModel]="block()!.agentId ?? ''"
-          (ngModelChange)="patch({ agentId: $event })"
-        >
-          <option value="">{{ 'harness.workflow.inspector.pickAgent' | translate }}</option>
-          @for (agent of agents(); track agent.id) {
-            <option [value]="agent.id">{{ agent.name }}</option>
-          }
-        </select>
-      </label>
+          [options]="agentOptions()"
+          [value]="block()!.agentId ?? ''"
+          [placeholder]="'harness.workflow.inspector.agent'"
+          (changeEvent)="patch({ agentId: valueOf($event) })"
+        ></ngx-decaf-select>
+      </div>
     }
 
     @if (block()!.kind === 'command') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.command' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('command')"
+          [label]="'harness.workflow.inspector.command'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
+          [for]="fieldId('command')"
+          [name]="'command'"
+          [className]="theme.input"
           data-testid="inspector-command-input"
-          [ngModel]="block()!.command ?? ''"
-          (ngModelChange)="patch({ command: $event })"
-        />
-      </label>
+          [value]="block()!.command ?? ''"
+          (inputEvent)="patch({ command: valueOf($event) })"
+        ></ngx-decaf-input>
+      </div>
     }
 
     @if (block()!.kind === 'branch') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.condition' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('condition')"
+          [label]="'harness.workflow.inspector.condition'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
+          [for]="fieldId('condition')"
+          [name]="'condition'"
+          [className]="theme.input"
           data-testid="inspector-condition-input"
-          [ngModel]="block()!.condition ?? ''"
-          (ngModelChange)="patch({ condition: $event })"
-        />
-      </label>
+          [value]="block()!.condition ?? ''"
+          (inputEvent)="patch({ condition: valueOf($event) })"
+        ></ngx-decaf-input>
+      </div>
     }
 
     @if (block()!.kind === 'human') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.options' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('options')"
+          [label]="'harness.workflow.inspector.options'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
+          [for]="fieldId('options')"
+          [name]="'options'"
+          [className]="theme.input"
           data-testid="inspector-options-input"
-          [ngModel]="(block()!.options ?? []).join(', ')"
-          (ngModelChange)="patchOptions($event)"
-        />
-      </label>
+          [value]="(block()!.options ?? []).join(', ')"
+          (inputEvent)="patchOptions(valueOf($event))"
+        ></ngx-decaf-input>
+      </div>
     }
 
     @if (block()!.kind === 'notify') {
-      <label [class]="theme.field">
-        <span [class]="theme.label">{{ 'harness.workflow.inspector.message' | translate }}</span>
-        <input
-          [class]="theme.input"
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('message')"
+          [label]="'harness.workflow.inspector.message'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
           type="text"
+          [for]="fieldId('message')"
+          [name]="'message'"
+          [className]="theme.input"
           data-testid="inspector-message-input"
-          [ngModel]="block()!.message ?? ''"
-          (ngModelChange)="patch({ message: $event })"
-        />
-      </label>
+          [value]="block()!.message ?? ''"
+          (inputEvent)="patch({ message: valueOf($event) })"
+        ></ngx-decaf-input>
+      </div>
     }
 
-    <button type="button" [class]="theme.remove" data-testid="inspector-remove" (click)="remove.emit(block()!.id)">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.remove"
+      data-testid="inspector-remove"
+      (clickEvent)="remove.emit(block()!.id)"
+    >
       {{ 'harness.workflow.inspector.remove' | translate }}
-    </button>
+    </ngx-decaf-button>
   }
 </section>

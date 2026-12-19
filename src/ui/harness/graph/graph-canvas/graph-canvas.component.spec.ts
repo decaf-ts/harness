@@ -126,6 +126,10 @@ function byTestId(fixture: ComponentFixture<GraphCanvas>, testId: string): Eleme
   return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
 }
 
+function innerButton(fixture: ComponentFixture<GraphCanvas>, testId: string): HTMLButtonElement | null {
+  return (byTestId(fixture, testId)?.querySelector('button') as HTMLButtonElement | null) ?? null;
+}
+
 function nodeIds(fixture: ComponentFixture<GraphCanvas>): string[] {
   return Array.from(harnessRoot(fixture).querySelectorAll('[data-graph-node]')).map(
     (node) => node.getAttribute('data-graph-node') ?? ''
@@ -262,7 +266,7 @@ describe('GraphCanvas', () => {
 
     const fixture = mount();
     const root = harnessRoot(fixture);
-    const validate = byTestId(fixture, 'graph-canvas-validate') as HTMLButtonElement;
+    const validate = innerButton(fixture, 'graph-canvas-validate') as HTMLButtonElement;
 
     expect(fixture.componentInstance.loading()).toBe(true);
     expect(byTestId(fixture, 'graph-canvas')?.getAttribute('aria-busy')).toBe('true');
@@ -319,12 +323,13 @@ describe('GraphCanvas', () => {
   it('draws directed edges with an arrow marker, kind-specific dashes, and a text legend', () => {
     const fixture = mount({ graph: DIRECTED_GRAPH });
 
-    expect(harnessRoot(fixture).querySelector('defs marker#dcf-harness-graph-arrow')).not.toBeNull();
+    const markerId = fixture.componentInstance.markerId();
+    expect(harnessRoot(fixture).querySelector(`defs marker#${markerId}`)).not.toBeNull();
 
     const edges = edgePaths(fixture);
     expect(edges).toHaveLength(2);
     for (const edge of edges) {
-      expect(edge.getAttribute('marker-end')).toBe('url(#dcf-harness-graph-arrow)');
+      expect(edge.getAttribute('marker-end')).toBe(`url(#${markerId})`);
     }
 
     const solid = edges.filter((edge) => edge.getAttribute('stroke-dasharray') === null);
@@ -337,11 +342,13 @@ describe('GraphCanvas', () => {
     expect(legend.getAttribute('aria-label')).toBe('harness.graph.legend.title');
     expect(normalizeText(legend.textContent)).toContain('harness.graph.legend.decomposes');
     expect(normalizeText(legend.textContent)).toContain('harness.graph.legend.depends');
-    expectTokens(legend.querySelector('[class*="legend-line"]'), harnessGraphCanvasTheme.legendLine, 'legendLine');
     expectTokens(
-      Array.from(legend.querySelectorAll('span')).find((item) =>
-        item.classList.contains('dcf-harness-graph-canvas__legend-line--dashed')
-      ) ?? null,
+      legend.querySelector('[data-slot="legend-line"]'),
+      harnessGraphCanvasTheme.legendLine,
+      'legendLine'
+    );
+    expectTokens(
+      legend.querySelector('[data-slot="legend-line-dashed"]'),
       harnessGraphCanvasTheme.legendLineDashed,
       'legendLineDashed'
     );
@@ -389,31 +396,33 @@ describe('GraphCanvas', () => {
     const fixture = mount({ graph: DIRECTED_GRAPH });
     const root = harnessRoot(fixture);
     const viewport = byTestId(fixture, 'graph-canvas-viewport') as HTMLElement;
-    const help = root.querySelector('[id="dcf-harness-graph-help"]') as HTMLElement;
+    const helpId = fixture.componentInstance.helpId();
+    const visibleId = fixture.componentInstance.helpVisibleId();
+    const help = root.querySelector(`[id="${helpId}"]`) as HTMLElement;
 
     expect(help).not.toBeNull();
     expect(byTestId(fixture, 'graph-canvas-help')?.classList.contains('sr-only')).toBe(true);
-    expect(viewport.getAttribute('aria-describedby')).toBe('dcf-harness-graph-help');
-    expect(root.querySelector('[id="dcf-harness-graph-help-visible"]')).toBeNull();
+    expect(viewport.getAttribute('aria-describedby')).toBe(helpId);
+    expect(root.querySelector(`[id="${visibleId}"]`)).toBeNull();
 
-    const toggle = byTestId(fixture, 'graph-canvas-help-toggle') as HTMLButtonElement;
+    const toggle = innerButton(fixture, 'graph-canvas-help-toggle') as HTMLButtonElement;
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
     toggle.click();
     fixture.detectChanges();
 
-    const visible = root.querySelector('[id="dcf-harness-graph-help-visible"]') as HTMLElement | null;
+    const visible = root.querySelector(`[id="${visibleId}"]`) as HTMLElement | null;
     expect(visible).not.toBeNull();
     expect(normalizeText(visible?.textContent)).toBe('harness.graph.help');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(root.querySelectorAll('[id="dcf-harness-graph-help"]').length).toBe(1);
+    expect(root.querySelectorAll(`[id="${helpId}"]`).length).toBe(1);
     expect(help.classList.contains('sr-only')).toBe(true);
 
     toggle.click();
     fixture.detectChanges();
 
-    expect(root.querySelector('[id="dcf-harness-graph-help-visible"]')).toBeNull();
+    expect(root.querySelector(`[id="${visibleId}"]`)).toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -565,10 +574,9 @@ describe('GraphCanvas', () => {
 
     alpha.dispatchEvent(new Event('focus'));
     fixture.detectChanges();
-    expect(alpha.classList.contains('dcf-harness-graph-canvas__node-box--focused')).toBe(false);
-    expect(
-      alpha.querySelector('rect[rx="10"]')?.classList.contains('dcf-harness-graph-canvas__node-box--focused')
-    ).toBe(true);
+    const box = alpha.querySelector('rect[rx="10"]') as SVGRectElement;
+    expect(box.getAttribute('data-state')).toBe('focused');
+    expectTokens(box, harnessGraphCanvasTheme.nodeFocused, 'nodeFocused');
 
     const pick = keydown(alpha, ' ');
     fixture.detectChanges();
@@ -641,7 +649,7 @@ describe('GraphCanvas', () => {
     populated.detectChanges();
     for (const slot of INSPECTOR_SLOTS) check(populated, slot);
 
-    (byTestId(populated, 'graph-canvas-help-toggle') as HTMLButtonElement).click();
+    (innerButton(populated, 'graph-canvas-help-toggle') as HTMLButtonElement).click();
     populated.detectChanges();
     check(populated, 'help');
 

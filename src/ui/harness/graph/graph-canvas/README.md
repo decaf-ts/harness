@@ -54,10 +54,15 @@ announcement.
 `graph-canvas-zoom-in`, `graph-canvas-inspector` and
 `graph-canvas-inspector-close`. The node hooks stay as attributes:
 `data-graph-node` (node id), `data-status` (`TaskStatus`) and `data-priority`
-(`TaskPriority` or `none`). The project-authored ids carry the `dcf-` prefix:
-`dcf-harness-graph-arrow` (marker referenced by `marker-end`),
-`dcf-harness-graph-help` (viewport `aria-describedby`) and
-`dcf-harness-graph-help-visible` (help toggle `aria-controls`).
+(`TaskPriority` or `none`). The legend lines expose `data-slot="legend-line"` /
+`data-slot="legend-line-dashed"` and the node box exposes `data-state="picked"` or
+`data-state="focused"`. Every action button and relation link is an unstyled
+`ngx-decaf-button` host (`(clickEvent)`), so the inner native button owns
+`aria-label`, `disabled` and `aria-expanded`. The project-authored ids derive from
+`uid`: `markerId()` (`<uid>-arrow`, marker referenced by `marker-end`),
+`helpId()` (`<uid>-help`, viewport `aria-describedby`) and `helpVisibleId()`
+(`<uid>-help-visible`, help toggle `aria-controls`). Runtime geometry (viewport
+and SVG size) uses `ngStyle` bindings.
 
 ## Keyboard map
 
