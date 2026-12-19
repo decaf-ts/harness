@@ -19,7 +19,8 @@
  * @description Tailwind class slots rendered by the harness board page.
  * @summary Colours come from the palette (`gray-*`, `white`, `primary-*`, `success-*`,
  * `warning-*`, `error-*` and `secondary-light-*` for the violet/info tone); the muted pairing is
- * `text-gray-500 dark:text-gray-400`, surfaces are `bg-white dark:bg-white/[0.03]` over the
+ * `text-gray-500 dark:text-gray-400`, with `text-gray-600` on `bg-gray-100` for the neutral pills
+ * and status glyph that need light-mode AA, surfaces are `bg-white dark:bg-white/[0.03]` over the
  * `bg-gray-50 dark:bg-gray-950` page ground, and borders are `border-gray-200
  * dark:border-gray-700`. The kanban column widths stay on the `board` slot as
  * `[&_ngx-decaf-kanban-column]` arbitrary variants at the exact 641 px breakpoint.
