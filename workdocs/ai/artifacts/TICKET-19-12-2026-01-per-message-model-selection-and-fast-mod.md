@@ -4,7 +4,7 @@ session: unknown
 date: 2026-12-19
 ---
 
-# TICKET: per-message model selection and fast mode end to end
+# TICKET: feature - per-message model, effort and fast mode selection on the server
 
 ## Found while
 
@@ -19,10 +19,12 @@ The Fast mode row in the model selector ships **disabled by default and hidden**
 done. The orchestrator dispatches that small change separately. This ticket is the work that lets
 the row come back.
 
-## 1. Blocking part (slice S1): the server drops the per-message selection
+## 1. Prerequisite (slice S1): per-message selection is not implemented on the server
 
-`POST /sessions/:id/messages` ignores `provider`, `model`, `reasoningEffort` and `fastMode`. The client
-sends them; the server never reads them. Model, effort and fast in the composer are UI-only today.
+Per-message model, effort and fast selection was never implemented on the server. The composer
+selectors were built as UI-only in the chat pixel-parity delivery. The client already sends
+`provider`, `model`, `reasoningEffort` and `fastMode`; `POST /sessions/:id/messages` does not accept
+them yet, so the turn runs on the session's stored model. This is a missing feature, not a defect.
 
 Evidence:
 
@@ -79,8 +81,8 @@ Evidence:
 | toggle source | model fast tier read from the Codex app-server `serviceTiers`; an ACP config option whose id or name matches `fast`; a `-fast` model id variant | Codex catalogue `service_tiers` id `priority` or `additional_speed_tiers` `fast` | `fastModels` on the provider descriptor, auto-detected from `/models` |
 | stored | per conversation, in memory; terminal launch options stored with the session | per session, in-memory map | one global UI signal, in memory |
 | default | off | standard | off |
-| wire | app-server `serviceTier` = the model's tier id or `priority`; explicit `null` to leave a sticky thread tier; terminal CLI `-c service_tier=` | Responses `service_tier: "priority"`, omitted otherwise | none (dropped at the controller) |
-| unsupported | toggle hidden; no error path | re-gated per request on model support; silently standard | toggle hidden; server ignores anyway |
+| wire | app-server `serviceTier` = the model's tier id or `priority`; explicit `null` to leave a sticky thread tier; terminal CLI `-c service_tier=` | Responses `service_tier: "priority"`, omitted otherwise | none (per-message selection not implemented on the server) |
+| unsupported | toggle hidden; no error path | re-gated per request on model support; silently standard | toggle hidden; no server support yet |
 | other families | only through ACP options or model id variants | none | n/a (one Chat Completions client) |
 | cost | usage events carry the served tier; the price catalogue has `#fast` rows | none | none |
 | carry-over | a provider switch re-applies fast; a restart resets to standard | a model switch keeps the choice, gated per model; a restart resets | a model switch keeps it if supported; a reload resets |
@@ -94,7 +96,7 @@ Evidence:
 4. **Fast as a model id variant** (`-fast`) instead of a request field.
 5. **Per-session scope.** Ours is one global UI signal, so switching sessions carries fast over silently.
 
-## Suggested fix
+## Suggested implementation
 
 1. **Plumb the selection (S1).**
    - Accept `provider`, `model`, `reasoningEffort` and `fastMode` on `POST /sessions/:id/messages`.
@@ -118,7 +120,7 @@ Evidence:
 
 ### Slices and regression tests
 
-- **S1 selection plumbing (blocking).**
+- **S1 per-message selection (prerequisite feature).**
   - Files: `src/server/controllers/sessions.controller.ts`, `src/server/services/SessionsApiService.ts`,
     `src/core/agent/AgentLoopService.ts`.
   - Tests:
@@ -150,7 +152,7 @@ change).
 
 ## Owner questions
 
-- **Q1 (answered).** Fix the dropped selection as part of this ticket (S1), before fast mode. The
+- **Q1 (answered).** Implement per-message selection as part of this ticket (S1), before fast mode. The
   owner answered by asking for this ticket.
 - **Q2 (undecided).** Should fast persist across reload and server restart in session `settings`, or
   reset to standard like both other harnesses?
