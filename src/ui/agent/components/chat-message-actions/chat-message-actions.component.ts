@@ -22,6 +22,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
@@ -51,7 +52,12 @@ const LAST_ORDER = Number.MAX_SAFE_INTEGER;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatMessageActionsComponent implements IDecafComponent {
-  readonly theme: IChatMessageActionsTheme = chatMessageActionsTheme;
+  /** Optional theme override merged over {@link chatMessageActionsTheme}. */
+  readonly theme = input<Partial<IChatMessageActionsTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatMessageActionsTheme>(() =>
+    mergeTheme<IChatMessageActionsTheme>(chatMessageActionsTheme, this.theme())
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Id of the message the actions apply to. */
@@ -74,6 +80,8 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canDelete = input<boolean | null>(null);
   /** Marks the action bar persistent (`data-persistent="true"` on the root). */
   readonly persistent = input<boolean>(false);
+  /** Optional translation key overriding the copy action accessible name; defaults to the generic copy key. */
+  readonly copyLabelKey = input<string | null>(null);
   /** Contributed `message-action` actions rendered in an overflow menu. */
   readonly messageActions = input<AgentChatMessageAction[]>([]);
   readonly className = input('');
@@ -110,7 +118,7 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   /** Effective delete capability. */
   readonly canDeleteNow = computed(() => this.canDelete() ?? true);
   readonly elementClass = computed(
-    () => `${chatMessageActionsTheme.root} ${this.className()}`.trim()
+    () => `${this.resolvedTheme().root} ${this.className()}`.trim()
   );
   /** Contributed actions that apply to this message role, in display order. */
   readonly visibleMessageActions = computed<AgentChatMessageAction[]>(() =>
@@ -196,6 +204,11 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
       actionId: action.id,
       action,
     });
+  }
+
+  /** Translation key of the copy action accessible name. */
+  copyLabel(): string {
+    return this.copyLabelKey() ?? 'component.agent.messageActions.copy';
   }
 
   /** Translation key for an action label (title, then label, then id). */

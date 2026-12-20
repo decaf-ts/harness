@@ -1,4 +1,10 @@
-import type { IChatAttachmentInputTheme, IChatComposerTheme } from '@harness/agent';
+import type {
+  IChatAttachmentInputTheme,
+  IChatComposerTheme,
+  IChatConversationTheme,
+  IChatMessageActionsTheme,
+  IChatMessageTheme,
+} from '@harness/agent';
 
 /**
  * @module harness-ui/workspaces/harness-workspace-chat/theme
@@ -13,6 +19,13 @@ export interface IHarnessWorkspaceChatTheme {
   readonly error: string;
   readonly conversation: string;
   readonly messageColumn: string;
+  readonly userTurn: string;
+  readonly assistantTurn: string;
+  readonly userActions: string;
+  readonly assistantActions: string;
+  readonly timestamp: string;
+  readonly timestampAssistant: string;
+  readonly empty: string;
   readonly composer: string;
   readonly composerCard: string;
   readonly selectors: string;
@@ -25,7 +38,17 @@ export const harnessWorkspaceChatTheme = {
     'rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400',
   conversation: 'min-h-0 flex-1',
   messageColumn:
-    'mx-auto flex w-full max-w-[calc(clamp(680px,64cqw,880px)_+_2.5rem)] min-w-0 flex-col gap-2 px-5',
+    'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
+  userTurn: 'group/message flex min-w-0 flex-col items-end gap-1',
+  assistantTurn: 'group/message flex min-w-0 flex-col items-start gap-1',
+  userActions:
+    'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none',
+  assistantActions: '-ml-1.5 flex h-7 items-center gap-0.5',
+  timestamp:
+    'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-75 whitespace-nowrap',
+  timestampAssistant:
+    'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none whitespace-nowrap',
+  empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: 'flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
   selectors: 'flex min-w-0 items-center gap-0.5',
@@ -63,4 +86,46 @@ export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputT
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   glyph:
     'inline-block size-3.5 bg-current [mask-image:url(/assets/harness/icons/plus.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]',
+};
+
+
+/** Conversation theme override for the reference transcript surface (transparent, no toolbar chrome). */
+export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> = {
+  root: 'dcf-chat-conversation relative grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] bg-transparent text-[var(--dcf-harness-fg)]',
+  transcript:
+    'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 scroll-smooth motion-reduce:scroll-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
+};
+
+/** Message theme override: user bubble and plain assistant text over the full column. */
+export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
+  root: 'dcf-chat-message flex w-full min-w-0 items-start',
+  body: 'flex w-full min-w-0 flex-col text-[var(--dcf-harness-fg)]',
+  state: {
+    user: 'justify-end',
+    assistant: '',
+    system: '',
+    error: '',
+    pending: '',
+    active: '',
+  },
+  bodyState: {
+    user:
+      'flex w-fit min-w-0 max-w-[min(78%,560px)] flex-col rounded-[10px] bg-[var(--dcf-harness-bg-2)] px-3 py-2.5 text-[var(--dcf-harness-fg)]',
+    system: 'flex w-full min-w-0 flex-col text-[var(--dcf-harness-fg)]',
+    error: 'flex w-full min-w-0 flex-col text-[var(--dcf-harness-fg)]',
+    pending: '',
+  },
+  content: 'flex min-w-0 flex-col',
+  text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
+  textUser: 'm-0 whitespace-pre-wrap break-words text-sm leading-[1.55] text-[var(--dcf-harness-fg)]',
+};
+
+/** Message actions theme override: 28 px ghost copy button matching the reference hover row. */
+export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsTheme> = {
+  root: 'dcf-chat-message-actions flex items-center gap-2',
+  action:
+    'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  state: {
+    active: 'text-[var(--dcf-harness-color-success)]',
+  },
 };

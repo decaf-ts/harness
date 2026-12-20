@@ -21,6 +21,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentChatTranscriptMarkdown } from '../../services/agentTranscriptMarkdown';
@@ -40,7 +41,12 @@ import type { IChatConversationTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatConversationComponent implements IDecafComponent, AfterViewChecked {
-  readonly theme: IChatConversationTheme = chatConversationTheme;
+  /** Optional theme override merged over {@link chatConversationTheme}. */
+  readonly theme = input<Partial<IChatConversationTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatConversationTheme>(() =>
+    mergeTheme<IChatConversationTheme>(chatConversationTheme, this.theme())
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Messages rendered in the transcript. */
@@ -78,7 +84,7 @@ export class DcfChatConversationComponent implements IDecafComponent, AfterViewC
   readonly scrolledUp = signal(false);
   /** Whether the transcript should render its empty state. */
   readonly isEmpty = computed(() => this.messages().length === 0 && !this.running());
-  readonly elementClass = computed(() => `${chatConversationTheme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
 
   private scrollPending = false;
 

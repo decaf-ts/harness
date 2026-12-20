@@ -10,8 +10,8 @@ import {
   model,
   untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { AngularEngineKeys, Dynamic, NgxMediaService, NgxTranslateService, generateRandomValue, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
   GenuiBlockComponent,
@@ -40,6 +40,61 @@ import { DcfChatSkillRowComponent } from '../chat-skill-row/chat-skill-row.compo
 import { chatMessageTheme } from './theme';
 import type { IChatMessageTheme } from './theme';
 
+/** Options accepted by {@link formatMessageTimestamp}. */
+export interface FormatMessageTimestampOptions {
+  /** Reference instant used to classify the timestamp as today or yesterday; defaults to now. */
+  now?: Date;
+  /** BCP 47 locale tag used for the date and 24-hour time format. */
+  locale?: string;
+  /** Localized word shown before the time for a yesterday timestamp; defaults to `Yesterday`. */
+  yesterday?: string;
+}
+
+/** Formats one instant as `HH:MM`, `Yesterday · HH:MM` or a localized date and time. */
+function clockTime(date: Date, locale: string | undefined): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+/**
+ * Formats a message timestamp for display in the conversation body.
+ *
+ * @param value - ISO timestamp string, or a missing value.
+ * @param [options] - Clock, locale and translated yesterday label overrides.
+ * @returns `HH:MM` for today, `Yesterday · HH:MM` for yesterday, the localized date and time
+ * for older instants, or `''` when the value is missing or unparsable.
+ */
+export function formatMessageTimestamp(
+  value: string | null | undefined,
+  options: FormatMessageTimestampOptions = {}
+): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = options.now ?? new Date();
+  const sameDay = (left: Date, right: Date): boolean =>
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate();
+  if (sameDay(date, now)) return clockTime(date, options.locale);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) {
+    return `${options.yesterday ?? 'Yesterday'} · ${clockTime(date, options.locale)}`;
+  }
+  return new Intl.DateTimeFormat(options.locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
 /** Single chat message: role avatar/label, text content, nested message parts (text, attachments, tools, reasoning, code), and an optional action list. */
 @Dynamic()
 @Component({
@@ -61,10 +116,16 @@ import type { IChatMessageTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatMessageComponent implements IDecafComponent {
-  /** Theme class slots consumed by the template. */
-  readonly theme: IChatMessageTheme = chatMessageTheme;
+  /** Optional theme override merged over {@link chatMessageTheme}. */
+  readonly theme = input<Partial<IChatMessageTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatMessageTheme>(() =>
+    mergeTheme<IChatMessageTheme>(chatMessageTheme, this.theme())
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly translateService = inject(TranslateService, { optional: true });
+  private readonly translate = inject(NgxTranslateService, { optional: true });
   /** Author role driving the avatar and default styling. */
   readonly role = input<AgentChatRole>('assistant');
   /** Plain text content of the message. */
@@ -81,6 +142,10 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly streaming = input<boolean>(false);
   /** Whether the message is queued and not yet rendered as final. */
   readonly pending = input<boolean>(false);
+  /** Whether the role/avatar header row is rendered; defaults to the original layout. */
+  readonly showMeta = input<boolean>(true);
+  /** Whether inline reasoning parts are omitted; defaults to rendering them. */
+  readonly hideReasoning = input<boolean>(false);
   /** Avatar display mode. */
   readonly avatar = input<'default' | 'none'>('default');
   /** Explicit avatar icon override. */
@@ -102,7 +167,7 @@ export class DcfChatMessageComponent implements IDecafComponent {
 
   /** Whether structured parts are present. */
   readonly hasParts = computed(() => this.parts().length > 0);
-  readonly elementClass = computed(() => `${chatMessageTheme.root} ${this.className()}`);
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`);
   /** Whether the standalone attachment list is shown (no attachment part present). */
   readonly showsAttachmentList = computed(
     () => this.attachments().length > 0 && !this.parts().some((part) => part.kind === 'attachment')
@@ -122,6 +187,26 @@ export class DcfChatMessageComponent implements IDecafComponent {
         return 'x';
     }
   });
+
+  /**
+   * @description Format one message timestamp for the conversation body
+   * @summary Delegates to {@link formatMessageTimestamp}, using the active translation for
+   * the yesterday word and the current locale for the date format.
+   * @param {string | null | undefined} value ISO timestamp or a missing value.
+   * @param {Date} [now] Reference instant; defaults to the current time.
+   * @returns {string} The display string, or `''` when missing or unparsable.
+   */
+  formatTimestamp(value: string | null | undefined, now: Date = new Date()): string {
+    const yesterdayKey = 'component.agent.message.yesterday';
+    const translated = this.translate?.instant(yesterdayKey);
+    const yesterday = translated && translated !== yesterdayKey ? translated : undefined;
+    const current = this.translateService as { currentLang?: string } | null;
+    return formatMessageTimestamp(value, {
+      now,
+      locale: this.locale() || current?.currentLang || undefined,
+      ...(yesterday ? { yesterday } : {}),
+    });
+  }
 
   /** Narrows a message part to its text shape for the template. */
   asText(part: AgentChatMessagePart): AgentChatTextPart {

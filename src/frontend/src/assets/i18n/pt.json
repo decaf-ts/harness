@@ -1930,5 +1930,23 @@
     },
     "backendUnavailable": "Visualizador do navegador indisponível",
     "backendUnavailableHint": "O servidor do harness não tem um backend de navegador em execução. Ative o plugin de navegador com seu backend Chromium para ver páginas aqui."
+  },
+  "component": {
+    "agent": {
+      "message": {
+        "copy_user": "Copiar mensagem",
+        "copy_assistant": "Copiar mensagem como markdown",
+        "copied": "Copiado",
+        "yesterday": "Ontem"
+      },
+      "messageActions": {
+        "label": "Ações da mensagem",
+        "copy": "Copiar mensagem",
+        "voteUp": "Boa resposta",
+        "voteDown": "Resposta ruim",
+        "edit": "Editar mensagem",
+        "delete": "Excluir mensagem"
+      }
+    }
   }
 }

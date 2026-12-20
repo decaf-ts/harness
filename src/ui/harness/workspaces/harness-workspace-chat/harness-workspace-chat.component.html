@@ -4,21 +4,63 @@
   }
   <ngx-decaf-chat-conversation
     [className]="theme.conversation"
+    [theme]="conversationTheme"
     [messages]="messages()"
     [running]="running()"
   >
     <div [class]="theme.messageColumn">
       @for (message of messages(); track message.id) {
-        <ngx-decaf-chat-message
-          [role]="message.role"
-          [content]="message.content"
-          [createdAt]="message.createdAt"
-          [attachments]="message.attachments"
-          [parts]="message.parts ?? []"
-          [actions]="message.actions ?? []"
-          [streaming]="message.streaming ?? false"
-          [pending]="message.pending ?? false"
-        />
+        <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role">
+          <ngx-decaf-chat-message
+            [theme]="messageTheme"
+            [role]="message.role"
+            [content]="message.content"
+            [createdAt]="message.createdAt"
+            [attachments]="message.attachments"
+            [parts]="message.parts ?? []"
+            [actions]="message.actions ?? []"
+            [streaming]="message.streaming ?? false"
+            [pending]="message.pending ?? false"
+            [avatar]="'none'"
+            [showMeta]="false"
+            [hideReasoning]="true"
+          />
+          <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
+            @if (message.role !== 'user') {
+              <ngx-decaf-chat-message-actions
+                [theme]="messageActionsTheme"
+                [messageId]="message.id"
+                [role]="message.role"
+                [copyText]="message.content"
+                [running]="running()"
+                [canVote]="false"
+                [canEdit]="false"
+                [canDelete]="false"
+                [canCopy]="true"
+                [persistent]="true"
+                [copyLabelKey]="'component.agent.message.copy_assistant'"
+              />
+            }
+            @if (timestampOf(message.createdAt); as stamp) {
+              <span [class]="message.role === 'user' ? theme.timestamp : theme.timestampAssistant">{{ stamp }}</span>
+            }
+            @if (message.role === 'user') {
+              <ngx-decaf-chat-message-actions
+                [theme]="messageActionsTheme"
+                [messageId]="message.id"
+                [role]="message.role"
+                [copyText]="message.content"
+                [running]="running()"
+                [canVote]="false"
+                [canEdit]="false"
+                [canDelete]="false"
+                [canCopy]="true"
+                [persistent]="true"
+                [copyLabelKey]="'component.agent.message.copy_user'"
+              />
+            }
+          </div>
+        </div>
       }
       @if (showThinking()) {
         <ngx-decaf-chat-thinking-message />

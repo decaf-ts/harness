@@ -2025,5 +2025,23 @@
     },
     "backendUnavailable": "Browser viewer unavailable",
     "backendUnavailableHint": "The harness server has no browser backend running. Enable the browser plugin with its Chromium backend to view pages here."
+  },
+  "component": {
+    "agent": {
+      "message": {
+        "copy_user": "Copy message",
+        "copy_assistant": "Copy message as markdown",
+        "copied": "Copied",
+        "yesterday": "Yesterday"
+      },
+      "messageActions": {
+        "label": "Message actions",
+        "copy": "Copy message",
+        "voteUp": "Good response",
+        "voteDown": "Bad response",
+        "edit": "Edit message",
+        "delete": "Delete message"
+      }
+    }
   }
 }

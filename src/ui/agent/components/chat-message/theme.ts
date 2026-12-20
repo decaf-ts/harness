@@ -27,6 +27,7 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../types';
  * @property {string} streaming - Streaming label classes (success accent).
  * @property {string} content - Content stack classes.
  * @property {string} text - Text paragraph classes (preserved whitespace).
+ * @property {string} textUser - Extra user-role text paragraph classes; empty keeps `text` (preserved whitespace).
  * @property {string} textStreaming - Extra text paragraph classes while the part streams.
  * @property {string} caret - Streaming caret classes (pulse, reduced motion respected).
  * @property {string} part - Nested part card classes (dashed border, secondary text).
@@ -70,6 +71,7 @@ export interface IChatMessageTheme {
   readonly streaming: string;
   readonly content: string;
   readonly text: string;
+  readonly textUser: string;
   readonly textStreaming: string;
   readonly caret: string;
   readonly part: string;
@@ -116,6 +118,7 @@ export const chatMessageTheme = {
   streaming: 'text-[0.66rem] text-success-700 dark:text-success-400',
   content: 'flex min-w-0 flex-col gap-1',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-6',
+  textUser: '',
   textStreaming: 'text-neutral-900 dark:text-neutral-100',
   caret:
     'inline-block h-4 w-2 animate-pulse rounded-sm bg-primary-600 motion-reduce:animate-none dark:bg-gray-200',

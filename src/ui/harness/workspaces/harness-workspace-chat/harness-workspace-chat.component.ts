@@ -32,12 +32,15 @@ import {
   DcfChatComposerComponent,
   DcfChatContextMeterComponent,
   DcfChatConversationComponent,
+  DcfChatMessageActionsComponent,
   DcfChatMessageComponent,
   DcfChatMicButtonComponent,
   DcfChatModelSelectorComponent,
   DcfChatThinkingMessageComponent,
+  formatMessageTimestamp,
 } from "@harness/agent";
-import { DcfTranslatePipe } from "@decaf-ts/for-angular";
+import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import type { AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
 import {
   MAX_CANDIDATES,
@@ -56,6 +59,9 @@ import {
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceChatTheme,
   harnessWorkspaceComposerTheme,
+  harnessWorkspaceConversationTheme,
+  harnessWorkspaceMessageActionsTheme,
+  harnessWorkspaceMessageTheme,
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
@@ -65,6 +71,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
   standalone: true,
   imports: [
     DcfChatConversationComponent,
+    DcfChatMessageActionsComponent,
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
@@ -83,6 +90,12 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
 export class HarnessWorkspaceChatComponent implements OnInit {
   /** Tailwind class slots of the component. */
   readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
+  /** Conversation theme override carrying the transparent reference transcript surface. */
+  protected readonly conversationTheme = harnessWorkspaceConversationTheme;
+  /** Message theme override carrying the user bubble and plain assistant text. */
+  protected readonly messageTheme = harnessWorkspaceMessageTheme;
+  /** Message actions theme override carrying the 28 px ghost copy button. */
+  protected readonly messageActionsTheme = harnessWorkspaceMessageActionsTheme;
   /** Composer theme override carrying the harness card look. */
   protected readonly composerTheme = harnessWorkspaceComposerTheme;
   /** Attachment-input theme override for the 28 px ghost-circle attach button. */
@@ -94,6 +107,8 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);
+  private readonly translateService = inject(TranslateService, { optional: true });
+  private readonly translate = inject(NgxTranslateService, { optional: true });
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly router = inject(Router);
@@ -215,6 +230,24 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Stops the active run. */
   async handleStop(): Promise<void> {
     await this.chat.cancel();
+  }
+
+  /**
+   * @description Format one message timestamp for the conversation hover row
+   * @summary Shares {@link formatMessageTimestamp} with the message component, using the
+   * active translation for the yesterday word and the current locale.
+   * @param {string | null | undefined} value ISO timestamp or a missing value.
+   * @returns {string} The display string, or `''` when missing or unparsable.
+   */
+  protected timestampOf(value: string | null | undefined): string {
+    const yesterdayKey = 'component.agent.message.yesterday';
+    const translated = this.translate?.instant(yesterdayKey);
+    const yesterday = translated && translated !== yesterdayKey ? translated : undefined;
+    const current = this.translateService as { currentLang?: string } | null;
+    return formatMessageTimestamp(value, {
+      locale: current?.currentLang || undefined,
+      ...(yesterday ? { yesterday } : {}),
+    });
   }
 
   /** Tracks the active `@` query and lazily loads the workspace index. */

@@ -1,27 +1,28 @@
+@let t = resolvedTheme();
 <div [class]="elementClass()" role="toolbar" [attr.data-persistent]="persistent() ? 'true' : null" [attr.aria-label]="'component.agent.messageActions.label' | translate">
   @if (canCopyNow()) {
-    <ngx-decaf-button data-action="copy" [unstyled]="true" [className]="theme.action + ' ' + (copied() ? theme.state.active : '')" [aria-label]="'component.agent.messageActions.copy' | translate" [attr.title]="'component.agent.messageActions.copy' | translate" [disabled]="running()" (clickEvent)="copyMessage()">
+    <ngx-decaf-button data-action="copy" [unstyled]="true" [attr.data-copied]="copied() ? 'true' : null" [className]="t.action + ' ' + (copied() ? t.state.active : '')" [aria-label]="copyLabel() | translate" [attr.title]="copyLabel() | translate" [disabled]="running()" (clickEvent)="copyMessage()">
       <ngx-decaf-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="15" />
     </ngx-decaf-button>
   }
   @if (canVoteNow()) {
-    <ngx-decaf-button data-action="vote-up" [unstyled]="true" [className]="theme.action + ' ' + (activeVote() === 'up' ? theme.state.active : '')" [aria-label]="'component.agent.messageActions.voteUp' | translate" [attr.title]="'component.agent.messageActions.voteUp' | translate" [ariaPressed]="activeVote() === 'up'" [disabled]="running()" (clickEvent)="toggleVote('up')"><ngx-decaf-chat-icon name="vote-up" [size]="15" /></ngx-decaf-button>
-    <ngx-decaf-button data-action="vote-down" [unstyled]="true" [className]="theme.action + ' ' + (activeVote() === 'down' ? theme.state.active : '')" [aria-label]="'component.agent.messageActions.voteDown' | translate" [attr.title]="'component.agent.messageActions.voteDown' | translate" [ariaPressed]="activeVote() === 'down'" [disabled]="running()" (clickEvent)="toggleVote('down')"><ngx-decaf-chat-icon name="vote-down" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="vote-up" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'up' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteUp' | translate" [attr.title]="'component.agent.messageActions.voteUp' | translate" [ariaPressed]="activeVote() === 'up'" [disabled]="running()" (clickEvent)="toggleVote('up')"><ngx-decaf-chat-icon name="vote-up" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="vote-down" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'down' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteDown' | translate" [attr.title]="'component.agent.messageActions.voteDown' | translate" [ariaPressed]="activeVote() === 'down'" [disabled]="running()" (clickEvent)="toggleVote('down')"><ngx-decaf-chat-icon name="vote-down" [size]="15" /></ngx-decaf-button>
   }
   @if (canEditNow()) {
-    <ngx-decaf-button data-action="edit" [unstyled]="true" [className]="theme.action" [aria-label]="'component.agent.messageActions.edit' | translate" [attr.title]="'component.agent.messageActions.edit' | translate" [disabled]="running()" (clickEvent)="editMessage()"><ngx-decaf-chat-icon name="pencil" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="edit" [unstyled]="true" [className]="t.action" [aria-label]="'component.agent.messageActions.edit' | translate" [attr.title]="'component.agent.messageActions.edit' | translate" [disabled]="running()" (clickEvent)="editMessage()"><ngx-decaf-chat-icon name="pencil" [size]="15" /></ngx-decaf-button>
   }
   @if (canDeleteNow()) {
-    <ngx-decaf-button data-action="delete" [unstyled]="true" [className]="theme.action + ' ' + theme.danger" [aria-label]="'component.agent.messageActions.delete' | translate" [attr.title]="'component.agent.messageActions.delete' | translate" [disabled]="running()" (clickEvent)="removeMessage()"><ngx-decaf-chat-icon name="trash" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="delete" [unstyled]="true" [className]="t.action + ' ' + t.danger" [aria-label]="'component.agent.messageActions.delete' | translate" [attr.title]="'component.agent.messageActions.delete' | translate" [disabled]="running()" (clickEvent)="removeMessage()"><ngx-decaf-chat-icon name="trash" [size]="15" /></ngx-decaf-button>
   }
 
   @if (visibleMessageActions().length) {
-    <div [ngClass]="theme.overflow" data-testid="chat-message-actions-overflow">
+    <div [ngClass]="t.overflow" data-testid="chat-message-actions-overflow">
       <ngx-decaf-button
         #moreButton
         type="button"
         [unstyled]="true"
-        [className]="theme.action"
+        [className]="t.action"
         [ariaLabel]="'component.agent.messageActions.more' | translate"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="menuOpen()"
@@ -33,13 +34,13 @@
       </ngx-decaf-button>
 
       @if (menuOpen()) {
-        <div [ngClass]="theme.backdrop" aria-hidden="true" data-testid="chat-message-actions-backdrop" (click)="closeMenu()"></div>
-        <div [ngClass]="theme.menu" role="menu" tabindex="-1" data-testid="chat-message-actions-menu" [attr.aria-label]="'component.agent.messageActions.more' | translate" (keydown.escape)="closeMenu()">
+        <div [ngClass]="t.backdrop" aria-hidden="true" data-testid="chat-message-actions-backdrop" (click)="closeMenu()"></div>
+        <div [ngClass]="t.menu" role="menu" tabindex="-1" data-testid="chat-message-actions-menu" [attr.aria-label]="'component.agent.messageActions.more' | translate" (keydown.escape)="closeMenu()">
           @for (action of visibleMessageActions(); track action.id) {
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
-              [className]="theme.menuItem + ' ' + (action.data.destructive ? theme.menuItemDanger : '')"
+              [className]="t.menuItem + ' ' + (action.data.destructive ? t.menuItemDanger : '')"
               [harnessInnerAria]="{
                 role: 'menuitem',
                 'data-action': 'message-action-' + action.id,
@@ -50,7 +51,7 @@
               @if (action.data.icon) {
                 <ngx-decaf-chat-icon [name]="action.data.icon" [size]="15" />
               }
-              <span [ngClass]="theme.menuLabel">{{ actionLabelKey(action) | translateFallback: actionLabelFallback(action) }}</span>
+              <span [ngClass]="t.menuLabel">{{ actionLabelKey(action) | translateFallback: actionLabelFallback(action) }}</span>
             </ngx-decaf-button>
           }
         </div>
