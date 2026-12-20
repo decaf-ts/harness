@@ -28,6 +28,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly assistantTurn: string;
   readonly userActions: string;
   readonly assistantActions: string;
+  readonly assistantActionsVisible: string;
   readonly timestamp: string;
   readonly timestampAssistant: string;
   readonly queuedBubble: string;
@@ -56,6 +57,8 @@ export const harnessWorkspaceChatTheme = {
     'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
   assistantActions:
     '-ml-1.5 flex h-7 items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
+  assistantActionsVisible:
+    '-ml-1.5 flex h-7 items-center gap-0.5 transition-opacity duration-150 ease-out motion-reduce:transition-none motion-reduce:duration-0!',
   timestamp:
     'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-75 whitespace-nowrap',
   timestampAssistant:

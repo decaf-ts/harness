@@ -54,7 +54,7 @@ The composer owns the rounded card and bottom action row. Project an attachment 
 
 - Enter sends a non-empty draft. Shift+Enter inserts a line break, and IME composition Enter is ignored.
 - Sending trims the emitted value. The draft clears and regains focus according to the corresponding inputs.
-- While running, the send action becomes stop. The text area can remain editable by setting `disabledWhileRunning` to `false`. With `queueWhileRunning`, Enter on a non-empty draft emits `send` and clears the field while the turn keeps running; Enter on an empty draft does nothing.
+- While running, the send action becomes stop. The text area can remain editable by setting `disabledWhileRunning` to `false`. With `queueWhileRunning`, Enter on a non-empty draft emits `send` and clears the field while the turn keeps running; Enter on an empty draft does nothing. The Stop button always calls `requestStop()` and emits `stop` (never queues), even when a draft is present; the draft stays in the field.
 - Slash input emits its query until whitespace is entered. `acceptSlashCommand` inserts a command and focuses the field.
 - The textarea grows to `maxRows`, then scrolls internally.
 - Caller classes are appended to the root theme slot. `enableDarkMode` follows the media service palette when enabled.

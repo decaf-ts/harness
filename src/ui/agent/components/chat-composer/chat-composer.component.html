@@ -49,7 +49,7 @@
           [aria-label]="stopLabel() | translate"
           [attr.title]="stopLabel() | translate"
           data-action="stop"
-          (clickEvent)="submit()"
+          (clickEvent)="requestStop()"
         >
           @if (resolvedTheme().stopGlyph) {
             <span [class]="resolvedTheme().stopGlyph" aria-hidden="true"></span>

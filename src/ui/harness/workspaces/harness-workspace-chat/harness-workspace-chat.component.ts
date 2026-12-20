@@ -149,6 +149,14 @@ export class HarnessWorkspaceChatComponent implements OnInit {
     const messages = this.messages();
     return messages.length > 0 && messages[messages.length - 1].role === "error";
   });
+  /** Id of the last assistant message (copy actions are visible at rest on it). */
+  protected readonly lastAssistantId = computed<string | null>(() => {
+    const messages = this.messages();
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].role === "assistant") return messages[index].id;
+    }
+    return null;
+  });
   /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
   protected readonly showThinking = computed(() => {
     if (!this.running()) return false;
@@ -301,6 +309,21 @@ export class HarnessWorkspaceChatComponent implements OnInit {
       });
       return;
     }
+  }
+
+  /**
+   * @description Action-row classes for one transcript message
+   * @summary User rows and older assistant turns reveal on hover/focus; the last
+   * assistant turn shows its copy action at rest and hides it only while streaming
+   * (the timestamp stays hover/focus-only through its own slot).
+   * @param {AgentChatMessageView} message Transcript entry.
+   * @returns {string} Tailwind classes for the action row.
+   */
+  protected actionRowClass(message: AgentChatMessageView): string {
+    if (message.role === "user") return this.theme.userActions;
+    return message.id === this.lastAssistantId() && !this.isStreamingMessage(message)
+      ? this.theme.assistantActionsVisible
+      : this.theme.assistantActions;
   }
 
   /**

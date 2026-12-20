@@ -42,11 +42,11 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-fixed .dcf-menu-panel {
 
 /* Keep the split-pane content margin in step with the rail width. */
 @media (min-width: 1200px) {
-  ion-split-pane ngx-decaf-imenu > ion-menu.dcf-imenu {
+  ngx-decaf-imenu > ion-menu.dcf-imenu {
     width: var(--dcf-harness-size-sidebar-default);
   }
 
-  ion-split-pane ngx-decaf-imenu > ion-menu.dcf-imenu.dcf-collapsed {
+  ngx-decaf-imenu > ion-menu.dcf-imenu.dcf-collapsed {
     width: var(--dcf-harness-size-sidebar-icon);
   }
 

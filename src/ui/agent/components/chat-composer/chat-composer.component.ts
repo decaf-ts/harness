@@ -165,6 +165,12 @@ export class DcfChatComposerComponent implements IDecafComponent {
     this.submit();
   }
 
+  /** Stop button handler: always requests cancellation, never queues a draft. */
+  requestStop(): void {
+    if (this.disabled()) return;
+    if (this.canStop()) this.stop.emit();
+  }
+
   submit(): void {
     if (this.disabled()) return;
     if (this.running()) {
@@ -173,7 +179,7 @@ export class DcfChatComposerComponent implements IDecafComponent {
         this.emitDraft();
         return;
       }
-      if (this.canStop()) this.stop.emit();
+      this.requestStop();
       return;
     }
     if (!this.canSend()) return;

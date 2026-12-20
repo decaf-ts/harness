@@ -63,7 +63,7 @@
             [groupTools]="true"
             [toolTheme]="toolTheme"
           />
-          <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
+          <div [class]="actionRowClass(message)" data-slot="message-actions">
             @if (message.role !== 'user') {
               <ngx-decaf-chat-message-actions
                 [theme]="messageActionsTheme"

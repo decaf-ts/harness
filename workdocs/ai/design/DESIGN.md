@@ -326,9 +326,10 @@ their `theme` inputs (AD-003) using only `--dcf-harness-*` tokens so light and d
 palette: the user message is a right-aligned `10px` raised bubble sized to its text up to `max-width:
 min(78%, 560px)` (padding `10px 12px`, 14 px / 1.55; short words never wrap per character), the
 assistant message is plain 14 px / 22.12 px text over the full 768 px column, and the transcript
-has no outer card, download toolbar or inline reasoning. Hover/focus action rows for both roles
-reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` / localized timestamp by
-opacity only (150 ms ease-out, zero movement; reduced motion collapses the duration to `0s`).
+has no outer card, download toolbar or inline reasoning. User action rows reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` / localized
+timestamp by opacity only (150 ms ease-out, zero movement; reduced motion collapses the duration to
+`0s`). Assistant rows keep the copy button visible at rest on the last turn (hidden while streaming
+and hover/focus-only on older turns), while the timestamp stays hover/focus-only in every row.
 
 Markdown assistant text renders through `ngx-decaf-chat-markdown` and `parseChatMarkdown` (no HTML
 injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
@@ -343,14 +344,15 @@ Markdown paragraphs render without template whitespace (no leading space; inline
 tight against following punctuation), and a streaming assistant answer shows its caret inline
 after the last text instead of on a new line; stopping/cancelling a turn clears the caret. Tool
 rows parse JSON-string arguments from durable tool calls, show each target (path/command) and a
-failed label instead of edit counts when the call failed or was denied. A running turn without
+failed label instead of edit counts when the call failed or was denied. Code block header titles
+and edit diff path/counts use the mono code stack at 12 px like the other code surfaces. A running turn without
 assistant text shows the compact inline `Thinking` row, an empty session shows the centred
 `max-w-2xl` greeting heading, and scrolling more than 48 px above the bottom shows a centred 28×28
 round "Jump to latest" button 12 px above the chat region bottom in its own stacked seat below
 the transcript viewport, so it never covers text. The per-turn timer and approval dock are
 separate slices and remain out of this body pass.
 
-While a turn runs the composer stays editable: Enter with a draft queues it as a dashed, transparent user bubble (`w-fit max-w-[min(78%,560px)]`) that flushes as a normal user turn when the chat goes idle; the queue is cleared on session/workspace switch. A failed turn renders an in-turn error block (768 px column, alert-circle title in the danger token, mono 12 px message on the raised fill, ghost 28 px Retry that resends the last user message) and the top banner stays hidden. Live tool rows settle from `tool/call`/`tool/result` with per-step reasoning/text ids; composer and sidebar controls show solid 2 px focus outlines, the hidden file input is not a tab stop, and `/files/settings` is only requested when the Files plugin is enabled. The workspace top tab strip spans the region with flush tabs capped at `--dcf-harness-size-shell-tab-max` (180 px) and ellipsis, scrolling the active tab into view.
+While a turn runs the composer stays editable: Enter with a draft queues it as a dashed, transparent user bubble (`w-fit max-w-[min(78%,560px)]`) that flushes as a normal user turn when the chat goes idle; the Stop button always cancels the turn without queueing and leaves any draft in place; the queue is cleared on session/workspace switch. A failed turn renders an in-turn error block (768 px column, alert-circle title in the danger token, mono 12 px message on the raised fill, ghost 28 px Retry that resends the last user message) and the top banner stays hidden. Live tool rows settle from `tool/call`/`tool/result` with per-step reasoning/text ids; composer and sidebar controls show solid 2 px focus outlines, the hidden file input is not a tab stop, and `/files/settings` is only requested when the Files plugin is enabled. The workspace top tab strip spans the region with flush tabs capped at `--dcf-harness-size-shell-tab-max` (180 px) and ellipsis, scrolling the active tab into view on tab changes and window resize.
 
 ### Menu/sidebar
 

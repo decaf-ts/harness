@@ -10,6 +10,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -77,6 +78,7 @@ export class HarnessWorkspaceTopbarComponent {
   private readonly page = inject(WorkspaceService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService, { optional: true });
 
   /** Open session tabs as library tab items. */
@@ -107,6 +109,12 @@ export class HarnessWorkspaceTopbarComponent {
   }
 
   constructor() {
+    afterNextRender(() => {
+      if (typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(() => this.scrollSelectedTab());
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    }, { injector: this.injector });
     effect(() => {
       this.activeIndex();
       this.tabItems();
@@ -122,11 +130,16 @@ export class HarnessWorkspaceTopbarComponent {
             ? this.translate?.instant(item.title) ?? item.title
             : item.title;
         });
-        const selected = this.host.nativeElement.querySelector<HTMLElement>(
-          '[role="tab"][aria-selected="true"]'
-        );
-        selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        this.scrollSelectedTab();
       }, { injector: this.injector });
     });
+  }
+
+  /** Scrolls the selected tab into the tablist viewport. */
+  private scrollSelectedTab(): void {
+    const selected = this.host.nativeElement.querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"]'
+    );
+    selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }

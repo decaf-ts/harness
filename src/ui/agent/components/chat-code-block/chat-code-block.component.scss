@@ -1,5 +1,6 @@
 /* Component styling is expressed in theme.ts Tailwind slots; the code surface font must win over the app-wide universal font rule. */
 pre,
-code {
+code,
+[data-slot='title'] {
   font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
