@@ -20,6 +20,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
@@ -286,7 +287,12 @@ export function tokenizeAgentChatCode(code: string, language: string | null, hig
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatCodeBlockComponent implements IDecafComponent {
-  readonly theme: IChatCodeBlockTheme = chatCodeBlockTheme;
+  /** Optional theme override merged over {@link chatCodeBlockTheme}. */
+  readonly theme = input<Partial<IChatCodeBlockTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatCodeBlockTheme>(() =>
+    mergeTheme<IChatCodeBlockTheme>(chatCodeBlockTheme, this.theme())
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   /** Source code rendered by the block. */
@@ -303,18 +309,28 @@ export class DcfChatCodeBlockComponent implements IDecafComponent {
   readonly highlight = input<boolean>(true);
   /** Whether the block header is rendered. */
   readonly showHeader = input<boolean>(true);
+  /** Opt-in: renders the wrap and copy controls inside a separate revealable header actions group. */
+  readonly revealActions = input<boolean>(false);
+  /** Opt-in: offers a wrap toggle control in the header actions. */
+  readonly wrapToggle = input<boolean>(false);
   readonly className = input('');
   readonly uid = input(`dcf-chat-code-block-${generateRandomValue()}`);
   readonly locale = model('');
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  readonly elementClass = computed(() => `${chatCodeBlockTheme.root} ${this.className()}`);
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`);
 
   /** Emits the copied source code. */
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly copy = output<string>();
   /** Whether the copy confirmation is currently shown. */
   readonly copied = signal(false);
+  /** Whether long code lines wrap instead of scrolling horizontally. */
+  readonly wrap = signal(false);
+  /** Pre classes combining the theme slot with the wrap modifier when wrapping is on. */
+  readonly preClass = computed(() =>
+    `${this.resolvedTheme().pre} ${this.wrap() ? this.resolvedTheme().preWrap : ''}`.trim()
+  );
 
   /** Highlighted tokens for the current code and language. */
   readonly tokens = computed(() => tokenizeAgentChatCode(this.code(), this.language(), this.highlight()));
@@ -330,6 +346,11 @@ export class DcfChatCodeBlockComponent implements IDecafComponent {
     this.destroyRef.onDestroy(() => {
       if (this.copiedTimer) clearTimeout(this.copiedTimer);
     });
+  }
+
+  /** Toggles line wrapping of the code region. */
+  toggleWrap(): void {
+    this.wrap.update((value) => !value);
   }
 
   /** Copies the source code and emits the copy event. */

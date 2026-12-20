@@ -51,7 +51,11 @@
     <div [ngClass]="t.content" data-slot="content">
       <ng-content select="[chatMessageContent]" />
       @if (!hasParts() && content()) {
-        <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">{{ content() }}</p>
+        @if (renderMarkdown() && role() !== 'user') {
+          <ngx-decaf-chat-markdown [text]="content()" [streaming]="streaming()" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
+        } @else {
+          <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">{{ content() }}</p>
+        }
       }
       @for (part of parts(); track trackPart($index, part)) {
         @switch (part.kind) {
@@ -65,6 +69,8 @@
               <div [ngClass]="[t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 <ngx-decaf-genui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
+            } @else if (renderMarkdown()) {
+              <ngx-decaf-chat-markdown [text]="text.text" [streaming]="text.streaming ?? false" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
             } @else {
               <p [ngClass]="[role() === 'user' && t.textUser ? t.textUser : t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 {{ text.text }}

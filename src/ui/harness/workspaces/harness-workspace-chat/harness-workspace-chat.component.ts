@@ -59,7 +59,9 @@ import {
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceChatTheme,
   harnessWorkspaceComposerTheme,
+  harnessWorkspaceCodeBlockTheme,
   harnessWorkspaceConversationTheme,
+  harnessWorkspaceMarkdownTheme,
   harnessWorkspaceMessageActionsTheme,
   harnessWorkspaceMessageTheme,
 } from "./theme";
@@ -94,6 +96,10 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly conversationTheme = harnessWorkspaceConversationTheme;
   /** Message theme override carrying the user bubble and plain assistant text. */
   protected readonly messageTheme = harnessWorkspaceMessageTheme;
+  /** Markdown theme override carrying the reference typography and block measures. */
+  protected readonly markdownTheme = harnessWorkspaceMarkdownTheme;
+  /** Code-block theme override carrying the reference card and token colours. */
+  protected readonly codeBlockTheme = harnessWorkspaceCodeBlockTheme;
   /** Message actions theme override carrying the 28 px ghost copy button. */
   protected readonly messageActionsTheme = harnessWorkspaceMessageActionsTheme;
   /** Composer theme override carrying the harness card look. */

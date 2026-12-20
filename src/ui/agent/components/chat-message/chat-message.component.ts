@@ -32,6 +32,9 @@ import type {
   AgentChatToolPart,
 } from '../../types';
 import { DcfChatCodeBlockComponent } from '../chat-code-block/chat-code-block.component';
+import type { IChatCodeBlockTheme } from '../chat-code-block/theme';
+import { DcfChatMarkdownComponent } from '../chat-markdown/chat-markdown.component';
+import type { IChatMarkdownTheme } from '../chat-markdown/theme';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatReasoningComponent } from '../chat-reasoning/chat-reasoning.component';
 import { DcfChatReferenceTextComponent } from '../chat-reference-text/chat-reference-text.component';
@@ -105,6 +108,7 @@ export function formatMessageTimestamp(
     DcfChatIconComponent,
     DcfChatReasoningComponent,
     DcfChatCodeBlockComponent,
+    DcfChatMarkdownComponent,
     DcfChatReferenceTextComponent,
     DcfChatSkillRowComponent,
     GenuiFenceComponent,
@@ -146,6 +150,12 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly showMeta = input<boolean>(true);
   /** Whether inline reasoning parts are omitted; defaults to rendering them. */
   readonly hideReasoning = input<boolean>(false);
+  /** Whether text content is rendered through the shared markdown renderer; defaults to plain text. */
+  readonly renderMarkdown = input<boolean>(false);
+  /** Optional markdown theme forwarded to the renderer when `renderMarkdown` is on. */
+  readonly markdownTheme = input<Partial<IChatMarkdownTheme>>();
+  /** Optional code-block theme forwarded through the markdown renderer. */
+  readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
   /** Avatar display mode. */
   readonly avatar = input<'default' | 'none'>('default');
   /** Explicit avatar icon override. */

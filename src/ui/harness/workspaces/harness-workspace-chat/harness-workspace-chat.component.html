@@ -24,6 +24,9 @@
             [avatar]="'none'"
             [showMeta]="false"
             [hideReasoning]="true"
+            [renderMarkdown]="true"
+            [markdownTheme]="markdownTheme"
+            [codeBlockTheme]="codeBlockTheme"
           />
           <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
             @if (message.role !== 'user') {

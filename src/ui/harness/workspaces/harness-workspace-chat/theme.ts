@@ -1,7 +1,9 @@
 import type {
   IChatAttachmentInputTheme,
+  IChatCodeBlockTheme,
   IChatComposerTheme,
   IChatConversationTheme,
+  IChatMarkdownTheme,
   IChatMessageActionsTheme,
   IChatMessageTheme,
 } from '@harness/agent';
@@ -127,5 +129,63 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
     'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
     active: 'text-[var(--dcf-harness-color-success)]',
+  },
+};
+
+
+/** Markdown theme override matching the reference conversation typography and block measures. */
+export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
+  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
+  paragraph: 'my-2 break-words whitespace-pre-wrap',
+  heading: 'font-semibold text-[var(--dcf-harness-fg)]',
+  heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
+  heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
+  heading3: 'mt-3 mb-1 text-sm leading-[22.12px]',
+  quote:
+    'my-2.5 border-l border-[var(--dcf-harness-color-border)] pl-3 text-[var(--dcf-harness-fg-muted)]',
+  list: 'my-2 flex min-w-0 flex-col gap-1',
+  listOrdered: 'list-decimal pl-4',
+  listUnordered: 'list-disc pl-4',
+  listItem: 'break-words',
+  nestedList: 'mt-1',
+  tableWrap:
+    'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
+  table: 'w-full border-collapse text-xs leading-4',
+  tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
+  tableHead:
+    'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
+  tableCell:
+    'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
+  inlineCode:
+    'rounded-[4px] bg-[var(--dcf-harness-bg-1)] px-[5px] py-[2px] font-mono text-xs leading-4 text-[var(--dcf-harness-color-text-markdown-code)]',
+  strong: 'font-semibold',
+  em: 'italic',
+  link: 'cursor-pointer text-[var(--dcf-harness-color-text-markdown-link)] underline underline-offset-2 hover:text-[var(--dcf-harness-color-text-markdown-link-hover)]',
+  hr: 'my-2 border-0 border-t border-[var(--dcf-harness-color-border)]',
+};
+
+/** Code-block theme override matching the reference card, header controls and token colours. */
+export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
+  root: 'dcf-chat-code-block group/code m-0 my-[10px] min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-fg)]',
+  header: 'flex min-h-[38px] items-center gap-2 px-3 py-1.5',
+  title:
+    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
+  actions:
+    'ml-auto flex items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/code:opacity-100 group-focus-within/code:opacity-100 motion-reduce:transition-none',
+  copy: 'inline-flex h-7 min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-0 bg-transparent px-2.5 text-xs leading-4 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  wrap: 'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  wrapActive: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
+  pre: 'm-0 max-h-96 overflow-auto px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
+  preWrap: 'whitespace-pre-wrap break-words',
+  code: 'whitespace-pre font-mono text-[length:var(--dcf-harness-font-size-base)] leading-[22.12px] [tab-size:2] text-[var(--dcf-harness-fg)]',
+  token: '',
+  tokens: {
+    plain: 'text-[var(--dcf-harness-fg)]',
+    comment: 'italic text-[var(--dcf-harness-code-comment)]',
+    string: 'text-[var(--dcf-harness-code-string)]',
+    number: 'text-[var(--dcf-harness-code-number)]',
+    keyword: 'text-[var(--dcf-harness-code-keyword)]',
+    literal: 'text-[var(--dcf-harness-code-type)]',
+    punctuation: 'text-[var(--dcf-harness-fg-muted)]',
   },
 };

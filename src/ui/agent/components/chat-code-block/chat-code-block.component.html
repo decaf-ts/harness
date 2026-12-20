@@ -1,14 +1,29 @@
+@let t = resolvedTheme();
 <figure [class]="elementClass()" [attr.data-language]="language()">
   @if (showHeader()) {
-    <figcaption [class]="theme.header" data-slot="header">
-      <span [class]="theme.title" data-slot="title">{{ title() || filename() || language() || ('component.agent.codeBlock.label' | translate) }}</span>
-      @if (copyable()) {
-        <ngx-decaf-button [unstyled]="true" [className]="theme.copy" [harnessInnerAria]="{ 'data-slot': 'copy' }" [aria-label]="(copied() ? 'component.agent.codeBlock.copied' : 'component.agent.codeBlock.copy') | translate" (clickEvent)="copyCode()">
+    <figcaption [class]="t.header" data-slot="header">
+      <span [class]="t.title" data-slot="title">{{ title() || filename() || language() || ('component.agent.codeBlock.label' | translate) }}</span>
+      @if (revealActions()) {
+        <div [class]="t.actions" data-slot="actions">
+          @if (wrapToggle()) {
+            <ngx-decaf-button type="button" [unstyled]="true" [className]="t.wrap + ' ' + (wrap() ? t.wrapActive : '')" [harnessInnerAria]="{ 'data-slot': 'wrap' }" [ariaLabel]="'component.agent.code_block.wrap' | translate" [attr.title]="'component.agent.code_block.wrap' | translate" [ariaPressed]="wrap()" (clickEvent)="toggleWrap()">
+              <ngx-decaf-chat-icon name="wrap" [size]="14" />
+            </ngx-decaf-button>
+          }
+          @if (copyable()) {
+            <ngx-decaf-button [unstyled]="true" [className]="t.copy" [harnessInnerAria]="{ 'data-slot': 'copy' }" [aria-label]="(copied() ? 'component.agent.code_block.copied' : 'component.agent.code_block.copy') | translate" (clickEvent)="copyCode()">
+              <ngx-decaf-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="14" />
+              <span>{{ (copied() ? 'component.agent.code_block.copied' : 'component.agent.code_block.copy') | translate }}</span>
+            </ngx-decaf-button>
+          }
+        </div>
+      } @else if (copyable()) {
+        <ngx-decaf-button [unstyled]="true" [className]="t.copy" [harnessInnerAria]="{ 'data-slot': 'copy' }" [aria-label]="(copied() ? 'component.agent.codeBlock.copied' : 'component.agent.codeBlock.copy') | translate" (clickEvent)="copyCode()">
           <ngx-decaf-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="14" />
           <span>{{ (copied() ? 'component.agent.codeBlock.copied' : 'component.agent.codeBlock.copy') | translate }}</span>
         </ngx-decaf-button>
       }
     </figcaption>
   }
-  <pre [class]="theme.pre" data-slot="pre" tabindex="0"><code [class]="theme.code" data-slot="code">@for (token of tokens(); track $index) {<span [class]="theme.token + ' ' + theme.tokens[token.type]" [attr.data-token]="token.type">{{ token.text }}</span>}</code></pre>
+  <pre [class]="preClass()" data-slot="pre" tabindex="0"><code [class]="t.code" data-slot="code">@for (token of tokens(); track $index) {<span [class]="t.token + ' ' + t.tokens[token.type]" [attr.data-token]="token.type">{{ token.text }}</span>}</code></pre>
 </figure>

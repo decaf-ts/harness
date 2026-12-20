@@ -2041,6 +2041,16 @@
         "voteDown": "Bad response",
         "edit": "Edit message",
         "delete": "Delete message"
+      },
+      "codeBlock": {
+        "label": "Code",
+        "copy": "Copy",
+        "copied": "Copied"
+      },
+      "code_block": {
+        "copy": "Copy",
+        "copied": "Copied",
+        "wrap": "Wrap lines"
       }
     }
   }

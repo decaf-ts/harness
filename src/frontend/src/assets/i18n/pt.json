@@ -1946,6 +1946,16 @@
         "voteDown": "Resposta ruim",
         "edit": "Editar mensagem",
         "delete": "Excluir mensagem"
+      },
+      "codeBlock": {
+        "label": "Código",
+        "copy": "Copiar",
+        "copied": "Copiado"
+      },
+      "code_block": {
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "wrap": "Quebrar linhas"
       }
     }
   }

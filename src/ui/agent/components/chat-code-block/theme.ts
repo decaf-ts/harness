@@ -19,6 +19,10 @@ import type { AgentChatCodeTokenType } from './chat-code-block.component';
  * @property {string} header - Header row classes shown when `showHeader` is true.
  * @property {string} title - Header title classes (single-line ellipsis).
  * @property {string} copy - Copy button classes applied through the button `className` input.
+ * @property {string} actions - Header actions wrapper classes (wrap and copy controls).
+ * @property {string} wrap - Wrap toggle button classes applied through the button `className` input.
+ * @property {string} wrapActive - Extra wrap toggle classes while wrapping is on.
+ * @property {string} preWrap - Extra pre classes while wrapping is on.
  * @property {string} pre - Scrollable code region classes (keyboard focusable).
  * @property {string} code - Code element classes (monospace, preserved whitespace).
  * @property {string} token - Base token span classes shared by every token type.
@@ -32,6 +36,10 @@ export interface IChatCodeBlockTheme {
   readonly header: string;
   readonly title: string;
   readonly copy: string;
+  readonly actions: string;
+  readonly wrap: string;
+  readonly wrapActive: string;
+  readonly preWrap: string;
   readonly pre: string;
   readonly code: string;
   readonly token: string;
@@ -53,6 +61,10 @@ export const chatCodeBlockTheme = {
   title:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-neutral-100',
   copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-neutral-600 bg-transparent px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-300 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  actions: 'ml-auto flex items-center gap-0.5',
+  wrap: '',
+  wrapActive: '',
+  preWrap: 'whitespace-pre-wrap break-words',
   pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-300',
   code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
   token: '',
