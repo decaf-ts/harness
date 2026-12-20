@@ -14,6 +14,7 @@
  * `success-*`); muted text uses `text-gray-500 dark:text-gray-400`. The root carries only the
  * non-BEM `dcf-harness-sessions-list` hook; tests select through roles and `data-testid`s.
  * @property {string} root - Root hook and column layout.
+ * @property {string} hostFull - Full-width host class for row and control buttons.
  * @property {string} header - Project header row base (34 px, padding, gap, radius).
  * @property {string} headerFixed - Fixed header addition (non-foldable cursor).
  * @property {string} folder - Leading 16 px folder icon slot.
@@ -71,6 +72,7 @@
  */
 export interface IHarnessWorkspaceSessionsListTheme {
   readonly root: string;
+  readonly hostFull: string;
   readonly header: string;
   readonly headerFixed: string;
   readonly folder: string;
@@ -135,6 +137,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
  */
 export const harnessWorkspaceSessionsListTheme = {
   root: 'dcf-harness-sessions-list flex min-h-0 w-full flex-col text-gray-900 dark:text-white',
+  hostFull: 'flex w-full min-w-0 [&>div]:flex [&>div]:w-full [&>div]:min-w-0',
   header: 'flex h-[34px] items-center gap-[6px] rounded-lg px-2 text-gray-900 select-none dark:text-white',
   headerFixed: 'cursor-default',
   folder: 'flex size-4 shrink-0 items-center justify-center text-gray-600 dark:text-gray-300',
@@ -142,27 +145,27 @@ export const harnessWorkspaceSessionsListTheme = {
   workspaceSelector: 'relative flex min-w-0 flex-1 items-center gap-[6px]',
   workspaceTriggerHost: 'flex min-w-0 flex-1 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1',
   workspaceTrigger:
-    'flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm leading-5 text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   selectorChevron: 'flex size-[14px] shrink-0 items-center justify-center text-gray-500 dark:text-gray-400',
   workspaceMenu:
     'absolute left-0 right-0 top-full z-40 mt-1 flex max-h-72 flex-col gap-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800',
   workspaceItem:
-    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-gray-800 outline-none hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700',
+    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs font-semibold text-gray-800 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700',
   workspaceItemActive:
-    'flex w-full items-center justify-between gap-2 rounded-md bg-gray-100 px-2 py-2 text-left text-xs font-semibold text-gray-900 outline-none focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:bg-gray-700 dark:text-white',
+    'flex w-full items-center justify-between gap-2 rounded-md bg-gray-100 px-2 py-2 text-left text-xs font-semibold text-gray-900 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:bg-gray-700 dark:text-white',
   workspaceItemLabel: 'truncate',
   headerActions: 'flex shrink-0 items-center gap-1',
   orchestrationButton:
-    'inline-flex h-7 items-center rounded-md border border-gray-300/70 bg-transparent px-[10px] text-xs leading-[18px] font-medium text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'inline-flex h-7 items-center rounded-md border border-gray-300/70 bg-transparent px-[10px] text-xs leading-[18px] font-medium text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   iconButton:
-    'inline-flex size-7 items-center justify-center rounded-full text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'inline-flex size-7 items-center justify-center rounded-full text-gray-600 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   iconButtonCompact:
-    'inline-flex size-6 items-center justify-center rounded text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'inline-flex size-6 items-center justify-center rounded text-gray-500 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   searchButton:
-    'inline-flex size-5 items-center justify-center rounded text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'inline-flex size-5 items-center justify-center rounded text-gray-500 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   sectionHeader: 'mt-2',
   sectionHeaderButton:
-    'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[18px] font-medium text-gray-600 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[18px] font-medium text-gray-600 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   sectionChevron: 'flex size-[14px] shrink-0 items-center justify-center',
   sectionTitle: 'min-w-0 flex-1 truncate',
   emptySection: 'm-0 py-1.5 pr-3 pl-7 text-xs leading-[18px] text-gray-500 dark:text-gray-400',
@@ -170,16 +173,16 @@ export const harnessWorkspaceSessionsListTheme = {
   list: 'flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto pb-4 [scrollbar-gutter:stable]',
   group: 'flex flex-col gap-[2px] pb-1',
   groupHeader:
-    'group flex h-[34px] w-full items-center gap-[6px] rounded-lg px-2 text-gray-900 outline-none dark:text-white',
+    'group flex h-[34px] w-full items-center gap-[6px] rounded-lg px-2 text-gray-900 outline-hidden dark:text-white',
   groupToggle:
-    'flex min-w-0 flex-1 cursor-pointer items-center gap-[6px] rounded-md bg-transparent p-0 text-left text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex min-w-0 flex-1 cursor-pointer items-center gap-[6px] rounded-md bg-transparent p-0 text-left text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   groupTitle: 'min-w-0 flex-1 truncate text-sm leading-5',
   groupChevron: 'flex size-[14px] shrink-0 items-center justify-center transition-transform duration-150',
   groupActions: 'flex shrink-0 items-center gap-1',
   sessionRow:
-    'flex h-8 w-full cursor-pointer items-center rounded-lg px-2 text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex h-8 w-full cursor-pointer items-center rounded-lg px-2 text-left text-sm leading-5 text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   sessionRowSelected:
-    'flex h-8 w-full cursor-pointer items-center rounded-lg bg-gray-100 px-2 text-left text-sm leading-5 text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex h-8 w-full cursor-pointer items-center rounded-lg bg-gray-100 px-2 text-left text-sm leading-5 text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   sessionStatusSlot: 'flex h-5 w-4 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400',
   statusDot: 'inline-block size-1.5 rounded-full bg-current',
   statusDotWarning: 'text-warning-500 dark:text-warning-400',
@@ -189,16 +192,16 @@ export const harnessWorkspaceSessionsListTheme = {
   sessionTitle: 'ml-1 mr-1.5 min-w-0 flex-1 truncate',
   sessionTime: 'shrink-0 text-xs leading-5 text-gray-500 dark:text-gray-400',
   overflowButton:
-    'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[18px] text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'flex h-7 w-full items-center rounded-lg bg-transparent pr-3 pl-7 text-left text-xs leading-[18px] text-gray-500 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   searchBox: 'mx-1 mt-0.5 mb-1.5 flex items-center gap-1',
   searchInput:
     'h-7 min-w-0 flex-1 rounded-md border-[0.5px] border-gray-300/70 bg-white px-2 text-[13px] leading-5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-white/20 dark:bg-gray-700 dark:text-white dark:focus:border-primary-300 dark:focus:ring-primary-400/20',
   searchClear:
-    'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-gray-500 outline-hidden hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:outline-primary-400',
   searchResultRow:
-    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   searchResultSelected:
-    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-gray-100 px-2 py-1 text-left outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-white/[0.08] dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
+    'flex min-h-12 w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-gray-100 px-2 py-1 text-left outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-white/[0.08] dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',
   searchResultHeading: 'flex items-center gap-1',
   searchResultTitle: 'min-w-0 flex-1 truncate text-sm leading-5 text-gray-900 dark:text-white',
   searchResultMeta: 'ml-5 text-xs leading-[17px] text-gray-500 dark:text-gray-400',

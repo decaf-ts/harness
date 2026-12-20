@@ -223,6 +223,7 @@
         "micDisabled": "Voice input (coming soon)",
         "send": "Send",
         "stop": "Stop",
+        "queued": "Queued message",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
         "removeFavourite": "Remove from favourites"
@@ -252,6 +253,13 @@
         "error_title": "The turn failed",
         "error_unknown": "The turn ended without a result.",
         "retry": "Retry"
+      },
+      "chat": {
+        "error": {
+          "title": "The agent ran into a problem",
+          "retry": "Retry",
+          "interrupted": "The turn was interrupted before it finished."
+        }
       }
     },
     "ai": {

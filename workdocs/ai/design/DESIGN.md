@@ -350,9 +350,11 @@ round "Jump to latest" button 12 px above the chat region bottom in its own stac
 the transcript viewport, so it never covers text. The per-turn timer and approval dock are
 separate slices and remain out of this body pass.
 
+While a turn runs the composer stays editable: Enter with a draft queues it as a dashed, transparent user bubble (`w-fit max-w-[min(78%,560px)]`) that flushes as a normal user turn when the chat goes idle; the queue is cleared on session/workspace switch. A failed turn renders an in-turn error block (768 px column, alert-circle title in the danger token, mono 12 px message on the raised fill, ghost 28 px Retry that resends the last user message) and the top banner stays hidden. Live tool rows settle from `tool/call`/`tool/result` with per-step reasoning/text ids; composer and sidebar controls show solid 2 px focus outlines, the hidden file input is not a tab stop, and `/files/settings` is only requested when the Files plugin is enabled. The workspace top tab strip spans the region with flush tabs capped at `--dcf-harness-size-shell-tab-max` (180 px) and ellipsis, scrolling the active tab into view.
+
 ### Menu/sidebar
 
-The `ngx-decaf-imenu` sidebar is styled by `src/ui/harness/styles/menu.css` under the rules in Layout. Item states: default muted; hover `--dcf-harness-interactive-hover` with foreground; active `--dcf-harness-interactive-active` with foreground; child-active `--dcf-harness-sidebar-accent`; keyboard focus `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px` plus the hover wash. Footer controls are `36px` icon targets; `[aria-pressed="true"]` uses the active wash.
+The `ngx-decaf-imenu` sidebar is styled by `src/ui/harness/styles/menu.css` under the rules in Layout. From 1200 px the `ion-menu` box itself follows the 240 px default and 48 px collapsed width tokens (the shell grid reserves the same 48 px when collapsed), and the 36 px header-button/icon rules apply only to the brand-row buttons, not to the projected sessions list (rows stretch to the list width through the `hostFull` slot). Item states: default muted; hover `--dcf-harness-interactive-hover` with foreground; active `--dcf-harness-interactive-active` with foreground; child-active `--dcf-harness-sidebar-accent`; keyboard focus `outline: 2px solid var(--dcf-harness-fg)` with `outline-offset: -2px` plus the hover wash. Footer controls are `36px` icon targets; `[aria-pressed="true"]` uses the active wash.
 
 ### Buttons
 

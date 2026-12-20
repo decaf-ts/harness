@@ -137,6 +137,7 @@
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
+              [class]="theme.hostFull"
               [className]="theme.sectionHeaderButton"
               [ariaExpanded]="!foldedPinned()"
               data-testid="sessions-list-pinned-toggle"
@@ -170,6 +171,7 @@
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
+              [class]="theme.hostFull"
               [className]="theme.sectionHeaderButton"
               [ariaExpanded]="!foldedSessions()"
               data-testid="sessions-list-sessions-toggle"
@@ -201,6 +203,7 @@
                 <ngx-decaf-button
                   type="button"
                   [unstyled]="true"
+                  [class]="theme.hostFull"
                   [className]="theme.overflowButton"
                   [ariaExpanded]="isGroupExpanded(group)"
                   data-testid="sessions-list-overflow"
@@ -342,6 +345,7 @@
                     <ngx-decaf-button
                       type="button"
                       [unstyled]="true"
+                      [class]="theme.hostFull"
                       [className]="theme.overflowButton"
                       [ariaExpanded]="isGroupExpanded(group)"
                       [attr.data-testid]="'sessions-list-group-overflow-' + groupKey(group)"
@@ -417,6 +421,7 @@
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
+            [class]="theme.hostFull"
             [className]="row.sessionId === activeSessionId() ? theme.searchResultSelected : theme.searchResultRow"
             [harnessInnerAria]="{
               role: 'listitem',
@@ -460,6 +465,7 @@
   <ngx-decaf-button
     type="button"
     [unstyled]="true"
+    [class]="theme.hostFull"
     [className]="row.sessionId === activeSessionId() ? theme.sessionRowSelected : theme.sessionRow"
     [harnessInnerAria]="{
       role: 'listitem',

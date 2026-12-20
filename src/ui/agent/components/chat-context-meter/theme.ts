@@ -15,7 +15,7 @@ export interface IChatContextMeterTheme {
 
 export const chatContextMeterTheme = {
   root: 'dcf-chat-context-meter group relative inline-flex shrink-0',
-  box: 'inline-flex size-7 shrink-0 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  box: 'inline-flex size-7 shrink-0 items-center justify-center rounded-full outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   ring: 'size-5 -rotate-90',
   normal: 'text-[var(--dcf-harness-color-brand-logo)]',
   warn: 'text-[var(--dcf-harness-color-status-in-review)]',

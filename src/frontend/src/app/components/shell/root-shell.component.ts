@@ -92,7 +92,7 @@ const PERSIST_DEBOUNCE_MS = 250;
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
  * below) in its `slot="end"` projection. When a page left part replaces the route menu
  * (`menuHeader`), the menu header row renders the icon-only logo, the extensible actions area
- * (`app-shell-menu-actions`) and the collapse/pin button; the 64px rail stacks the same pieces.
+ * (`app-shell-menu-actions`) and the collapse/pin button; the 48px rail stacks the same pieces.
  * The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
  * Each region renders only when the caller projects content into its slot (the projecting
@@ -176,7 +176,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   override get elementClass() {
     const shellMargin =
       this.menuService.visible() && !this.menuService.fixed()
-        ? 'min-[1200px]:ml-16'
+        ? 'min-[1200px]:ml-12'
         : libraryShellTheme.shellFull;
     return [libraryShellTheme.shell, shellMargin, rootShellTheme.root, this.className()]
       .filter(Boolean)
@@ -219,7 +219,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   protected readonly menuReady = signal(this.shellRouter.navigated);
 
   /**
-   * @description Whether the sidebar renders in its 64px collapsed rail state.
+   * @description Whether the sidebar renders in its 48px collapsed rail state.
    * @summary Drives the Workspace menu header row: stacked icon logo, actions and pin in the
    * rail, one row when expanded or pinned.
    * @type {Signal<boolean>}

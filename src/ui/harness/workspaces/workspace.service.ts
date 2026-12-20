@@ -37,6 +37,13 @@ export interface WorkspaceTab {
   title: string;
 }
 
+/** One user message queued while a turn is running. */
+export interface WorkspaceQueuedMessage {
+  id: string;
+  text: string;
+  attachments: AgentChatStagedAttachment[];
+}
+
 /** Approval mode choices offered by the composer selector. */
 export type WorkspaceApprovalMode = 'agent' | 'edits' | 'auto' | 'full';
 
@@ -219,6 +226,8 @@ export class WorkspaceService {
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
+  /** Messages queued while a turn is running, flushed one by one when it goes idle. */
+  readonly queued = signal<WorkspaceQueuedMessage[]>([]);
 
   // FUTURE SPLIT -> WorkspaceChatSettingsService: composer model/effort/approval settings
   /** Models offered by the composer selector. */
@@ -270,6 +279,7 @@ export class WorkspaceService {
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
   private transcriptSeq = 0;
+  private queuedSequence = 0;
   private wasRunning = false;
   private workspacesLoaded = false;
   private redirectingUnknown = false;
@@ -292,6 +302,7 @@ export class WorkspaceService {
             this.syncTabTitles();
             return this.refreshContextReading();
           });
+          this.flushQueued();
         }
         this.wasRunning = running;
       });
@@ -388,6 +399,7 @@ export class WorkspaceService {
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
+    this.queued.set([]);
     this.contextReading.set(null);
     await this.navigateToRoute(workspaceId, null);
   }
@@ -400,14 +412,36 @@ export class WorkspaceService {
     this.activeSessionId.set(sessionId);
     this.addTab({ sessionId, title: '' });
     this.chat.reset();
+    this.queued.set([]);
     this.contextReading.set(null);
     this.chat.configure({ sessionId });
     await this.navigateToRoute(workspaceId, null);
   }
 
-  /** Sends the chat message together with the curated model selection. */
+  /** Sends the chat message, or queues it while a turn is running. */
   async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
+    if (this.chat.running()) {
+      this.queued.update((current) => [
+        ...current,
+        {
+          id: `queued:${++this.queuedSequence}`,
+          text: message,
+          attachments,
+        },
+      ]);
+      return;
+    }
     await this.chat.send(message, attachments, [], this.modelSelection());
+  }
+
+  /** Starts the next queued message once the chat is idle. */
+  private flushQueued(): void {
+    if (this.chat.running()) return;
+    const current = this.queued();
+    const [next, ...rest] = current;
+    if (!next) return;
+    this.queued.set(rest);
+    void this.chat.send(next.text, next.attachments, [], this.modelSelection());
   }
 
   private async openSessionInternal(
@@ -425,6 +459,7 @@ export class WorkspaceService {
     this.addTab({ sessionId, title: resolvedTitle });
     if (changed) {
       this.chat.reset();
+      this.queued.set([]);
       this.chat.configure({ sessionId });
       await this.loadTranscript(sessionId);
     }
@@ -520,6 +555,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(workspaceId);
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.queued.set([]);
       this.contextReading.set(null);
     }
     if (sessionId) {
@@ -529,6 +565,7 @@ export class WorkspaceService {
     } else if (this.activeSessionId()) {
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.queued.set([]);
       this.contextReading.set(null);
     }
   }
@@ -543,6 +580,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(null);
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.queued.set([]);
       await this.router.navigateByUrl('/home');
     } finally {
       this.redirectingUnknown = false;

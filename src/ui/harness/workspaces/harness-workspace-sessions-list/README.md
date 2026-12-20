@@ -16,7 +16,7 @@ self-loads `workspaces` and `sessions` through `HarnessUiApi`, hides archived se
 workspace activity (`running`/`waiting`) onto row status, and keeps all interaction state
 local (section/group fold, 5-row overflow, search box, selector menu; nothing is persisted).
 The "Orquestração" pill is hidden unless `showOrchestration` is true. Styling comes from
-`harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root
+`harnessWorkspaceSessionsListTheme` (`theme.ts` with the non-BEM `dcf-harness-sessions-list` root, plus the `hostFull` slot bound on the session rows, section toggles, overflow and search-result button hosts so they stretch to the list width
 hook and Tailwind utilities
 plus `dark:` pairs); the component implements `IDecafComponent`, carries `@Dynamic()` and
 OnPush, and follows the media service's dark palette.

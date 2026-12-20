@@ -1,6 +1,8 @@
 <section [class]="theme.root" data-testid="workspace-chat">
   @if (error(); as message) {
-    <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
+    @if (!lastMessageIsError()) {
+      <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
+    }
   }
   <ngx-decaf-chat-conversation
     [className]="theme.conversation"
@@ -21,6 +23,26 @@
     <div [class]="theme.messageColumn">
       @for (message of messages(); track message.id) {
         @if (shouldRenderMessage(message)) {
+        @if (message.role === 'error') {
+          <div [class]="theme.errorBlock" role="alert" data-testid="workspace-error-turn">
+            <div [class]="theme.errorTitleRow">
+              <ngx-decaf-chat-icon name="alert-circle" [size]="16" />
+              <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
+            </div>
+            <pre [class]="theme.errorMessage" data-slot="error-message">{{ errorText(message.content) }}</pre>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.errorRetry"
+              [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
+              data-testid="workspace-error-retry"
+              (clickEvent)="retryFailedTurn()"
+            >
+              <ngx-decaf-chat-icon name="refresh" [size]="14" />
+              <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
+            </ngx-decaf-button>
+          </div>
+        } @else {
         <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role">
           <ngx-decaf-chat-message
             [theme]="messageTheme"
@@ -78,6 +100,10 @@
           </div>
         </div>
         }
+        }
+      }
+      @for (entry of page.queued(); track entry.id) {
+        <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">{{ entry.text }}</div>
       }
       @if (showThinking()) {
         <ngx-decaf-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />
@@ -114,6 +140,7 @@
       [running]="running()"
       [hasAttachments]="attachments().length > 0"
       [labelOutOfFlow]="true"
+      [queueWhileRunning]="true"
       [atFileEnabled]="atFileEnabled()"
       (valueChange)="handleDraftChange($event)"
       (send)="handleSend($event)"

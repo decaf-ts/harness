@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -42,7 +43,7 @@ const DEFAULT_ACCEPT = ['image/*', 'text/*'];
   imports: [CommonModule, DcfButtonComponent, DcfFileInputComponent, DcfTranslatePipe, DcfChatIconComponent, HarnessInnerAriaDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfChatAttachmentInputComponent implements IDecafComponent {
+export class DcfChatAttachmentInputComponent implements IDecafComponent, AfterViewInit {
   readonly theme = input<Partial<IChatAttachmentInputTheme>>();
   protected readonly resolvedTheme = computed<IChatAttachmentInputTheme>(() =>
     mergeTheme<IChatAttachmentInputTheme>(chatAttachmentInputTheme, this.theme())
@@ -84,6 +85,14 @@ export class DcfChatAttachmentInputComponent implements IDecafComponent {
       const dark = this.enableDarkMode() && this.media.isDarkModeSignal();
       untracked(() => this.media.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
+  }
+
+  /** Keeps the library's hidden native file input out of the tab order. */
+  ngAfterViewInit(): void {
+    const input = this.host.nativeElement.querySelector<HTMLInputElement>(
+      'input[type="file"]'
+    );
+    if (input) input.tabIndex = -1;
   }
 
   openPicker(event: Event): void {

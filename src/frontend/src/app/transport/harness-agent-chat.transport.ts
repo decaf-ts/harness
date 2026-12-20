@@ -144,12 +144,12 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       "EventStreamClosedError",
       502,
     );
-    this.finish(runId, active);
     this.consume(active, {
       envelopes: [active.folder.failureEnvelope(error.message)],
       terminal: null,
     });
     active.handlers.onError(error);
+    this.finish(runId, active);
   }
 
   private finish(runId: string, active: ActiveHarnessRun): void {

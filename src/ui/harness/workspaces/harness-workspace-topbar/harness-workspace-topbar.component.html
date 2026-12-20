@@ -1,8 +1,10 @@
 <div [class]="theme.root" data-testid="workspace-topbar">
   <div [class]="theme.tabsRow">
     <ngx-decaf-tab
+      class="flex min-w-0 flex-1"
       [items]="tabItems()"
       [activeIndex]="activeIndex()"
+      [theme]="tabTheme"
       [className]="theme.tabHost"
       (tabChangeEvent)="handleTabChange($event)"
     />

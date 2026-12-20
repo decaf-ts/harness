@@ -3,11 +3,26 @@ import type { HarnessSessionEvent } from "./workspace-api";
 
 type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];
 
+/** Extracts the failure message carried by a failed `turn/end` event payload. */
+function transcriptErrorMessage(payload: Record<string, any>): string {
+  const error = payload["error"];
+  if (typeof error === "string" && error.length > 0) return error;
+  if (error && typeof error === "object") {
+    const message = (error as Record<string, unknown>)["message"];
+    if (typeof message === "string" && message.length > 0) return message;
+  }
+  const message = payload["message"];
+  if (typeof message === "string" && message.length > 0) return message;
+  return "harness.workspace.turn.error_unknown";
+}
+
 /**
  * @description Project a durable session log into chat transcript messages
  * @summary Keeps user and assistant messages in log order and attaches each tool
- * result to the call that requested it. `pending` is `true` while the last turn
- * has no `turn/end`.
+ * result to the call that requested it. A `turn/end` with status `error` or
+ * `failed` appends a `data-error` assistant row; a `turn/start` that replaces an
+ * unfinished turn appends the same row with the interrupted message key.
+ * `pending` is `true` while the last turn has no `turn/end`.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
  * @function sessionTranscript
@@ -20,13 +35,43 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
   const messages: Array<Record<string, any>> = [];
   const tools = new Map<string, Record<string, any>>();
   let pending = false;
+  const pushError = (id: string, message: string, ts: number): void => {
+    messages.push({
+      id,
+      role: "assistant",
+      parts: [{ type: "data-error", data: { message } }],
+      metadata: { createdAt: new Date(ts).toISOString() },
+    });
+  };
 
   for (const event of events) {
     const payload = event.payload ?? {};
-    if (event.type === "turn/start") pending = true;
-    if (event.type === "turn/end") pending = false;
+    if (event.type === "turn/start") {
+      if (pending) {
+        pushError(
+          `${event.id}:interrupted`,
+          "harness.workspace.chat.error.interrupted",
+          event.ts
+        );
+      }
+      pending = true;
+      continue;
+    }
+    if (event.type === "turn/end") {
+      pending = false;
+      const status = payload["status"];
+      if (status === "error" || status === "failed") {
+        pushError(
+          `${event.id}:error`,
+          transcriptErrorMessage(payload),
+          event.ts
+        );
+      }
+      continue;
+    }
     if (event.type === "tool/result") {
-      const part = tools.get(payload["call"]?.id);
+      const callId = payload["call"]?.id ?? payload["result"]?.callId;
+      const part = tools.get(callId);
       if (!part) continue;
       const { content, isError } = payload["result"] ?? {};
       part["state"] = isError ? "output-error" : "output-available";

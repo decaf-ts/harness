@@ -33,6 +33,7 @@ The composer owns the rounded card and bottom action row. Project an attachment 
 | `running` | `boolean` | `false` | Show stop action and disable sending. |
 | `disabled` | `boolean` | `false` | Disable text input and actions. |
 | `disabledWhileRunning` | `boolean` | `true` | Lock the text field while a response runs. |
+| `queueWhileRunning` | `boolean` | `false` | Keep the input enabled while running; Enter with a draft emits `send` for queueing instead of stopping. |
 | `clearOnSend` | `boolean` | `true` | Clear the draft after emitting a prompt. |
 | `refocusOnSend` | `boolean` | `true` | Focus the text area after sending. |
 | `placeholder` | `string \| null` | translated default | Override the placeholder. |
@@ -53,7 +54,7 @@ The composer owns the rounded card and bottom action row. Project an attachment 
 
 - Enter sends a non-empty draft. Shift+Enter inserts a line break, and IME composition Enter is ignored.
 - Sending trims the emitted value. The draft clears and regains focus according to the corresponding inputs.
-- While running, the send action becomes stop. The text area can remain editable by setting `disabledWhileRunning` to `false`.
+- While running, the send action becomes stop. The text area can remain editable by setting `disabledWhileRunning` to `false`. With `queueWhileRunning`, Enter on a non-empty draft emits `send` and clears the field while the turn keeps running; Enter on an empty draft does nothing.
 - Slash input emits its query until whitespace is entered. `acceptSlashCommand` inserts a command and focuses the field.
 - The textarea grows to `maxRows`, then scrolls internally.
 - Caller classes are appended to the root theme slot. `enableDarkMode` follows the media service palette when enabled.

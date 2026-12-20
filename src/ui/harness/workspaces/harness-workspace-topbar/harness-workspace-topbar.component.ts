@@ -10,10 +10,14 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
 } from "@angular/core";
-import { TranslatePipe } from "@ngx-translate/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
@@ -45,13 +49,35 @@ interface IWorkspaceTabItem {
     DcfTabComponent,
   ],
   templateUrl: "./harness-workspace-topbar.component.html",
+  styleUrl: "./harness-workspace-topbar.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceTopbarComponent {
   /** Tailwind class slots of the component. */
   readonly theme: IHarnessWorkspaceTopbarTheme = harnessWorkspaceTopbarTheme;
+  /** Library tab theme override: capped, truncating tab buttons. */
+  protected readonly tabTheme = {
+    tab: (position: "top" | "left", mode: "default" | "toggle" | "button"): string => {
+      const shape =
+        mode === "toggle"
+          ? "rounded-md px-4 py-2"
+          : mode === "button"
+            ? "rounded-lg border px-4 py-2"
+            : position === "left"
+              ? "border-r-2 px-4 py-3"
+              : "border-b-2 px-4 py-3";
+      const focus =
+        mode === "default"
+          ? "focus-visible:border-gray-900 dark:focus-visible:border-white"
+          : "focus-visible:inset-ring-2 focus-visible:inset-ring-primary-500";
+      return `inline-flex shrink-0 items-center justify-center gap-2 text-sm font-medium transition-colors focus-visible:outline-none ${focus} ${shape} max-w-[var(--dcf-harness-size-shell-tab-max)] min-w-0 [&>span]:truncate`;
+    },
+  };
 
   private readonly page = inject(WorkspaceService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly translate = inject(TranslateService, { optional: true });
 
   /** Open session tabs as library tab items. */
   protected readonly tabItems = computed<IWorkspaceTabItem[]>(() =>
@@ -78,5 +104,29 @@ export class HarnessWorkspaceTopbarComponent {
   /** Starts a new session. */
   protected handleNewSession(): void {
     void this.page.newSession();
+  }
+
+  constructor() {
+    effect(() => {
+      this.activeIndex();
+      this.tabItems();
+      afterNextRender(() => {
+        const tabs = Array.from(
+          this.host.nativeElement.querySelectorAll<HTMLElement>('[role="tab"]')
+        );
+        const labels = this.tabItems();
+        tabs.forEach((tab, index) => {
+          const item = labels[index];
+          if (!item) return;
+          tab.title = item.title.startsWith("harness.")
+            ? this.translate?.instant(item.title) ?? item.title
+            : item.title;
+        });
+        const selected = this.host.nativeElement.querySelector<HTMLElement>(
+          '[role="tab"][aria-selected="true"]'
+        );
+        selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }, { injector: this.injector });
+    });
   }
 }

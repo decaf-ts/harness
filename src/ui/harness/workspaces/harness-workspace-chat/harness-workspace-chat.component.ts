@@ -24,10 +24,11 @@ import {
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, Dynamic } from "@decaf-ts/for-angular";
 import {
   AgentChatService,
   DcfChatAttachmentInputComponent,
+  DcfChatIconComponent,
   DcfChatAttachmentPreviewComponent,
   DcfChatComposerComponent,
   DcfChatContextMeterComponent,
@@ -82,6 +83,8 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
+    DcfChatIconComponent,
+    DcfButtonComponent,
     DcfChatAttachmentInputComponent,
     DcfChatAttachmentPreviewComponent,
     DcfChatContextMeterComponent,
@@ -92,6 +95,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     HarnessWorkspaceApprovalSelectorComponent,
   ],
   templateUrl: "./harness-workspace-chat.component.html",
+  styleUrl: "./harness-workspace-chat.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarnessWorkspaceChatComponent implements OnInit {
@@ -140,6 +144,11 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly running = this.chat.running;
   /** Last surfaced error, or `null`. */
   protected readonly error = this.chat.error;
+  /** Whether the last transcript message is an error row (hides the top banner). */
+  protected readonly lastMessageIsError = computed(() => {
+    const messages = this.messages();
+    return messages.length > 0 && messages[messages.length - 1].role === "error";
+  });
   /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
   protected readonly showThinking = computed(() => {
     if (!this.running()) return false;
@@ -261,6 +270,37 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Stops the active run. */
   async handleStop(): Promise<void> {
     await this.chat.cancel();
+  }
+
+  /**
+   * @description Translate a known error message key, or return the raw text unchanged
+   * @summary Turn-level failures carry plain provider text; interrupted-turn rows carry a
+   * translation key, which is resolved here for the error block.
+   * @param {string} content Raw error message or known key.
+   * @returns {string} Display text.
+   */
+  protected errorText(content: string): string {
+    if (!content.startsWith("harness.")) return content;
+    const translated = this.translate?.instant(content);
+    return translated && translated !== content ? translated : content;
+  }
+
+  /**
+   * @description Retry the failed turn by resending the last user message
+   * @summary Drops the failed turn through {@link AgentChatService.editMessage}, which
+   * re-sends the last user prompt through the transport.
+   * @returns Nothing.
+   */
+  protected retryFailedTurn(): void {
+    const messages = this.messages();
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      if (message.role !== "user") continue;
+      void this.chat.editMessage(message.id, message.content).catch((error: unknown) => {
+        this.chat.error.set(error instanceof Error ? error.message : String(error));
+      });
+      return;
+    }
   }
 
   /**
@@ -421,12 +461,15 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Resolves plugin availability and the files settings enabled flag. */
   private async loadAtFileAvailability(): Promise<void> {
     try {
-      const [pluginEnabled, settings] = await Promise.all([
-        this.api.isPluginEnabled("files"),
-        this.api.filesSettings({ quiet: true }).catch(() => null),
-      ]);
-      const enabled =
-        pluginEnabled && settings !== null && settings.enabled !== false;
+      const pluginEnabled = await this.api.isPluginEnabled("files");
+      if (!pluginEnabled) {
+        this.atFileEnabled.set(false);
+        this.atQuery.set(null);
+        this.atActiveIndex.set(0);
+        return;
+      }
+      const settings = await this.api.filesSettings({ quiet: true }).catch(() => null);
+      const enabled = settings !== null && settings.enabled !== false;
       this.ignorePastedMentions.set(settings?.ignorePastedMentions !== false);
       this.atFileEnabled.set(enabled);
       if (!enabled) {

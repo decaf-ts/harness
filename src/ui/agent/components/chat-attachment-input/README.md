@@ -49,6 +49,7 @@ The file picker is rendered through the library `DcfFileInputComponent`; its nat
 - Pasted files are accepted inside the host. Set `globalPaste` to include paste events elsewhere in the document.
 - A window overlay appears while files are dragged and accepts a drop. Nested drag events keep it visible until the final leave.
 - The file input is cleared after selection so the same file can be selected again.
+- The library's hidden native file input is kept out of the tab order (`tabIndex=-1`); the Attach trigger is the focus stop that opens the picker.
 - Disabled components ignore selection, paste, and drop events.
 - Caller `className` values are appended to the root theme classes. `enableDarkMode` controls the shared dark palette class.
 

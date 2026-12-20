@@ -1,6 +1,7 @@
 /** @module agent/components/chat-icon/theme */
 
 export const AGENT_CHAT_ICON_NAMES = [
+  'alert-circle',
   'attachment',
   'arrow-up',
   'bolt',
@@ -44,6 +45,7 @@ export type AgentChatIconName = (typeof AGENT_CHAT_ICON_NAMES)[number];
 
 /** Names in the root icon sprite that preserve each chat glyph's meaning. */
 export const chatIconGlyphs = {
+  'alert-circle': 'alert-circle',
   attachment: 'paperclip',
   'arrow-up': 'arrow-up',
   bolt: 'bolt',

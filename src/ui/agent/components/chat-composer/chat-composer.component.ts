@@ -46,6 +46,12 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly running = input(false);
   readonly disabled = input(false);
   readonly disabledWhileRunning = input(true);
+  /**
+   * Opt-in: keeps the input enabled and queues drafts while a run is active.
+   * Enter with a non-empty draft emits `send` and clears the field instead of
+   * cancelling the turn; an empty draft does nothing and Stop stays the button.
+   */
+  readonly queueWhileRunning = input(false);
   readonly clearOnSend = input(true);
   readonly refocusOnSend = input(true);
   readonly placeholder = input<string | null>('component.agent.composer.promptPlaceholder');
@@ -95,9 +101,14 @@ export class DcfChatComposerComponent implements IDecafComponent {
   /** Active `@path` token span, when the composer is showing a query. */
   private atToken: { start: number; end: number } | null = null;
   readonly textareaId = computed(() => `${this.uid()}-textarea`);
-  readonly inputDisabled = computed(() => this.disabled() || (this.running() && this.disabledWhileRunning()));
+  readonly inputDisabled = computed(
+    () => this.disabled() || (!this.queueWhileRunning() && this.running() && this.disabledWhileRunning())
+  );
   readonly canSend = computed(
-    () => !this.disabled() && !this.running() && (this.draft().trim().length > 0 || this.hasAttachments())
+    () =>
+      !this.disabled() &&
+      (this.queueWhileRunning() || !this.running()) &&
+      (this.draft().trim().length > 0 || this.hasAttachments())
   );
   readonly canStop = computed(() => this.running() && !this.disabled());
   readonly hintKey = computed(() =>
@@ -157,10 +168,19 @@ export class DcfChatComposerComponent implements IDecafComponent {
   submit(): void {
     if (this.disabled()) return;
     if (this.running()) {
+      if (this.queueWhileRunning()) {
+        if (this.draft().trim().length === 0) return;
+        this.emitDraft();
+        return;
+      }
       if (this.canStop()) this.stop.emit();
       return;
     }
     if (!this.canSend()) return;
+    this.emitDraft();
+  }
+
+  private emitDraft(): void {
     this.send.emit(this.draft().trim());
     if (!this.clearOnSend()) return;
     this.draft.set('');

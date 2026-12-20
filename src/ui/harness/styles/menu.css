@@ -42,6 +42,14 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-fixed .dcf-menu-panel {
 
 /* Keep the split-pane content margin in step with the rail width. */
 @media (min-width: 1200px) {
+  ion-split-pane ngx-decaf-imenu > ion-menu.dcf-imenu {
+    width: var(--dcf-harness-size-sidebar-default);
+  }
+
+  ion-split-pane ngx-decaf-imenu > ion-menu.dcf-imenu.dcf-collapsed {
+    width: var(--dcf-harness-size-sidebar-icon);
+  }
+
   ion-split-pane:has(ngx-decaf-imenu > ion-menu.dcf-collapsed) > .split-pane-main {
     margin-left: var(--dcf-harness-size-sidebar-icon);
   }
@@ -81,7 +89,7 @@ ngx-decaf-imenu .dcf-menu-header .dcf-logo-subtitle {
 }
 
 /* Header actions, pin and collapse control: 36px square icon buttons. */
-ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button {
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:not([data-testid="sessions-list"] button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -95,7 +103,7 @@ ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button {
   transition: none;
 }
 
-ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:hover {
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:not([data-testid="sessions-list"] button):hover {
   background-color: var(--dcf-harness-interactive-hover);
   color: var(--dcf-harness-fg);
 }
@@ -104,7 +112,7 @@ ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-collapse-button .dcf-menu-collapse-
   display: none;
 }
 
-ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button ngx-decaf-icon svg.tabler-icon {
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:not([data-testid="sessions-list"] button) ngx-decaf-icon svg.tabler-icon {
   width: var(--dcf-harness-size-icon-base) !important;
   height: var(--dcf-harness-size-icon-base) !important;
   stroke-width: 1.5;
@@ -252,7 +260,7 @@ ngx-decaf-imenu .dcf-menu-separator-collapsed ngx-decaf-icon svg.tabler-icon {
 ngx-decaf-imenu .dcf-menu-leaf-link:focus-visible,
 ngx-decaf-imenu .dcf-menu-dropdown-button:focus-visible,
 ngx-decaf-imenu .dcf-menu-separator-button:focus-visible,
-ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:focus-visible,
+ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header button:not([data-testid="sessions-list"] button):focus-visible,
 ngx-decaf-imenu .dcf-menu-footer button:focus-visible {
   background-color: var(--dcf-harness-interactive-hover);
   color: var(--dcf-harness-fg);
@@ -273,7 +281,7 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header-brand {
   justify-content: center;
 }
 
-ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header button {
+ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header button:not([data-testid="sessions-list"] button) {
   margin-inline: auto;
 }
 

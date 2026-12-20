@@ -1,0 +1,4 @@
+/* The error payload is a code surface; beat the app-wide universal font rule. */
+[data-slot='error-message'] {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

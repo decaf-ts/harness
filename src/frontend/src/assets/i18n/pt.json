@@ -223,6 +223,7 @@
         "micDisabled": "Entrada de voz (em breve)",
         "send": "Enviar",
         "stop": "Parar",
+        "queued": "Mensagem na fila",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",
         "removeFavourite": "Remover dos favoritos"
@@ -252,6 +253,13 @@
         "error_title": "O turno falhou",
         "error_unknown": "O turno terminou sem resultado.",
         "retry": "Tentar novamente"
+      },
+      "chat": {
+        "error": {
+          "title": "O agente encontrou um problema",
+          "retry": "Tentar novamente",
+          "interrupted": "O turno foi interrompido antes de terminar."
+        }
       }
     },
     "ai": {

@@ -63,13 +63,13 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @property {string} root - Shell root: full-viewport grid, page surface and the tracks.
  * @property {string} backdrop - Narrow drawer dismiss layer.
  * @property {string} menuHeaderStack - Menu header column: brand row above a page left part.
- * @property {string} menuHeaderStackRail - Menu header column in the 64px rail, filling the library header inner width without horizontal overflow.
+ * @property {string} menuHeaderStackRail - Menu header column in the 48px rail, filling the library header inner width without horizontal overflow.
  * @property {string} menuHeaderRow - Brand row: icon logo, actions area and pin button in one row.
- * @property {string} menuHeaderRowRail - Brand row in the 64px rail: icon logo above the actions and the pin button, no overlap.
+ * @property {string} menuHeaderRowRail - Brand row in the 48px rail: icon logo above the actions and the pin button, no overlap.
  * @property {string} menuActions - Expanded actions area between the icon logo and the pin button.
  * @property {string} menuActionsRail - Collapsed rail actions area stacked between the icon logo and the pin button.
  * @property {string} menuPinButton - Collapse/pin button, same look as the library imenu button; no colour transition, so the palette swaps with the sidebar in the same frame.
- * @property {string} menuPinButtonRail - Collapse/pin button in the 64px rail, sized to fit the inner rail width without overflow.
+ * @property {string} menuPinButtonRail - Collapse/pin button in the 48px rail, sized to fit the inner rail width without overflow.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
  */
