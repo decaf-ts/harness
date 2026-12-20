@@ -1,0 +1,4 @@
+/* Code surfaces must win over the app-wide universal font rule. */
+code {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

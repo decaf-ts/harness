@@ -206,7 +206,7 @@ export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
   wrapActive: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
   pre: 'm-0 max-h-96 overflow-auto px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
   preWrap: 'whitespace-pre-wrap break-words',
-  code: 'whitespace-pre font-mono text-[length:var(--dcf-harness-font-size-base)] leading-[22.12px] [tab-size:2] text-[var(--dcf-harness-fg)]',
+  code: 'whitespace-pre font-mono text-xs leading-[22.12px] [tab-size:2] text-[var(--dcf-harness-fg)]',
   token: '',
   tokens: {
     plain: 'text-[var(--dcf-harness-fg)]',

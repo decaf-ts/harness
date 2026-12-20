@@ -39,6 +39,7 @@ import type { IChatMarkdownTheme } from './theme';
   standalone: true,
   imports: [CommonModule, DcfChatCodeBlockComponent],
   templateUrl: './chat-markdown.component.html',
+  styleUrl: './chat-markdown.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatMarkdownComponent implements IDecafComponent {

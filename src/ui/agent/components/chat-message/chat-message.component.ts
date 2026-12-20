@@ -414,20 +414,28 @@ export class DcfChatMessageComponent implements IDecafComponent {
 
   /**
    * @description Whether a tool group is expanded
+   * @summary Groups with a queued, running or failed tool stay open so the live or
+   * failed row remains visible; a user toggle is kept for settled groups.
    * @param key - Group key from {@link renderedParts}.
+   * @param parts - Grouped tool parts.
    * @returns `true` when the group list is shown.
    */
-  isGroupOpen(key: string): boolean {
+  isGroupOpen(key: string, parts: AgentChatToolPart[] = []): boolean {
+    if (parts.some((part) => part.status === 'queued' || part.status === 'running' || part.status === 'failed')) {
+      return true;
+    }
     return this.openGroups()[key] === true;
   }
 
   /**
    * @description Toggle a tool group between folded and expanded
    * @param key - Group key from {@link renderedParts}.
+   * @param parts - Grouped tool parts.
    * @returns Nothing.
    */
-  toggleGroup(key: string): void {
-    this.openGroups.update((current) => ({ ...current, [key]: !current[key] }));
+  toggleGroup(key: string, parts: AgentChatToolPart[] = []): void {
+    const open = this.isGroupOpen(key, parts);
+    this.openGroups.update((current) => ({ ...current, [key]: !open }));
   }
 
   /**

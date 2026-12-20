@@ -68,18 +68,18 @@
               [className]="t.toolGroupButton"
               [harnessInnerAria]="{ 'data-slot': 'tool-group-trigger' }"
               [ariaLabel]="groupSummary(group)"
-              [ariaExpanded]="isGroupOpen(row.key)"
+              [ariaExpanded]="isGroupOpen(row.key, group)"
               [ariaControls]="row.key + '-list'"
-              (clickEvent)="toggleGroup(row.key)"
+              (clickEvent)="toggleGroup(row.key, group)"
             >
               <span [class]="t.toolGroupLabel" data-slot="tool-group-label">{{ groupSummary(group) }}</span>
               <ngx-decaf-chat-icon
                 name="chevron-right"
                 [size]="14"
-                [className]="t.toolGroupChevron + ' ' + (isGroupOpen(row.key) ? t.toolGroupChevronOpen : '')"
+                [className]="t.toolGroupChevron + ' ' + (isGroupOpen(row.key, group) ? t.toolGroupChevronOpen : '')"
               />
             </ngx-decaf-button>
-            @if (isGroupOpen(row.key)) {
+            @if (isGroupOpen(row.key, group)) {
               <div [class]="t.toolGroupList" [id]="row.key + '-list'" data-slot="tool-group-list">
                 @for (tool of group; track tool.id) {
                   <ngx-decaf-chat-tool
@@ -108,7 +108,7 @@
               <div [ngClass]="[t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 <ngx-decaf-genui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
-            } @else if (renderMarkdown()) {
+            } @else if (renderMarkdown() && role() !== 'user') {
               <ngx-decaf-chat-markdown [text]="text.text" [streaming]="text.streaming ?? false" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
             } @else {
               <p [ngClass]="[role() === 'user' && t.textUser ? t.textUser : t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">

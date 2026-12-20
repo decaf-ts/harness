@@ -160,8 +160,8 @@ export const chatMessageTheme = {
     'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-neutral-400 dark:focus-visible:outline-primary-300',
   toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
   toolGroupChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center opacity-0 transition-[opacity,transform] duration-150 group-hover/toolgroup:opacity-100 group-focus-within/toolgroup:opacity-100 motion-reduce:transition-none',
-  toolGroupChevronOpen: 'rotate-90 opacity-100',
+    'inline-flex size-4 shrink-0 items-center justify-center transition-[opacity,transform] duration-150 motion-reduce:transition-none',
+  toolGroupChevronOpen: '[transform:rotate(90deg)]',
   toolGroupList: 'min-w-0',
   state: {
     user: 'flex-row-reverse',

@@ -92,8 +92,8 @@ export const chatToolTheme = {
   rowTarget: 'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-gray-500 dark:text-gray-400',
   rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-gray-500 dark:text-gray-400',
   rowChevron:
-    'inline-flex size-4 shrink-0 items-center justify-center text-gray-500 opacity-0 transition-[opacity,transform] duration-150 group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none dark:text-gray-400',
-  rowChevronOpen: 'rotate-90 opacity-100',
+    'inline-flex size-4 shrink-0 items-center justify-center text-gray-500 transition-[opacity,transform] duration-150 motion-reduce:transition-none dark:text-gray-400',
+  rowChevronOpen: '[transform:rotate(90deg)]',
   rowBody: 'min-w-0 pl-0 pt-1',
   bodyCard:
     'my-1 min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800',
@@ -109,7 +109,7 @@ export const chatToolTheme = {
   diffPath: 'min-w-0 truncate font-mono text-xs text-gray-700 dark:text-gray-200',
   diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
   diffCountAdd: 'text-success-700 dark:text-success-400',
-  diffCountRemove: 'text-error-700 dark:text-error-400',
+  diffCountRemove: 'text-error-700 dark:text-error-300',
   diffLine: 'px-3 py-0.5 font-mono text-xs leading-5 whitespace-pre-wrap',
   diffAdd: 'bg-success-50 text-success-900 dark:bg-success-500/15 dark:text-success-200',
   diffRemove: 'bg-error-50 text-error-900 dark:bg-error-500/15 dark:text-error-200',

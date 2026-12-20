@@ -1,1 +1,7 @@
-/* Component styling is expressed in theme.ts Tailwind slots. */
+/* Component styling is expressed in theme.ts Tailwind slots; the code surfaces must win over the app-wide universal font rule. */
+pre,
+code,
+[data-slot='command'],
+[data-slot='diff'] > div {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
