@@ -112,7 +112,9 @@
           "edits": "File edits apply without asking",
           "auto": "Approves routine actions and asks about risky ones",
           "full": "Never asks before acting"
-        }
+        },
+        "allow_once": "Allow once",
+        "deny": "Deny"
       },
       "inspector": {
         "title": "Session info",
@@ -245,6 +247,11 @@
       },
       "greeting": {
         "title": "What do you want to work on?"
+      },
+      "turn": {
+        "error_title": "The turn failed",
+        "error_unknown": "The turn ended without a result.",
+        "retry": "Retry"
       }
     },
     "ai": {
@@ -2078,6 +2085,34 @@
       },
       "conversation": {
         "jump_to_latest": "Jump to latest"
+      },
+      "chat_telemetry": {
+        "turn": {
+          "working": "Working for {seconds}s",
+          "completed": "Completed in {duration}",
+          "stopped": "Stopped",
+          "failed": "Failed",
+          "announce_working": "Working",
+          "announce_completed": "Completed",
+          "announce_stopped": "Stopped",
+          "announce_failed": "Failed",
+          "panel": "Turn details",
+          "entry": {
+            "input": "Input",
+            "system": "System prompt",
+            "context": "Context injection",
+            "skills": "Skill catalog",
+            "reasoning": "Thinking",
+            "tool": "Tool",
+            "usage": "Usage"
+          },
+          "usage": {
+            "input": "Input tokens",
+            "output": "Output tokens",
+            "cache_read": "Cache read",
+            "cache_write": "Cache write"
+          }
+        }
       }
     }
   }

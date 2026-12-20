@@ -45,14 +45,14 @@ export const harnessWorkspaceChatTheme = {
   messageColumn:
     'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
   userTurn: 'group/message flex min-w-0 flex-col items-end gap-1',
-  assistantTurn: 'group/message flex min-w-0 flex-col items-start gap-1',
+  assistantTurn: 'group/message flex min-w-0 flex-col gap-1',
   userActions:
-    'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none',
+    'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
   assistantActions: '-ml-1.5 flex h-7 items-center gap-0.5',
   timestamp:
     'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-75 whitespace-nowrap',
   timestampAssistant:
-    'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none whitespace-nowrap',
+    'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: 'flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
@@ -98,7 +98,7 @@ export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputT
 export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> = {
   root: 'dcf-chat-conversation relative grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] bg-transparent text-[var(--dcf-harness-fg)]',
   transcript:
-    'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 scroll-smooth motion-reduce:scroll-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
+    'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
   scroll:
     'absolute bottom-3 left-1/2 z-10 inline-flex size-7 min-h-0 min-w-0 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
@@ -147,7 +147,7 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
   toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
   toolGroupChevron:
     'inline-flex size-4 shrink-0 items-center justify-center opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/toolgroup:opacity-100 group-focus-within/toolgroup:opacity-100 motion-reduce:transition-none',
-  toolGroupChevronOpen: 'rotate-90 opacity-100',
+  toolGroupChevronOpen: '[transform:rotate(90deg)] opacity-100',
   toolGroupList: 'flex min-w-0 flex-col',
 };
 
@@ -155,7 +155,7 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
 export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsTheme> = {
   root: 'dcf-chat-message-actions flex items-center gap-2',
   action:
-    'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
     active: 'text-[var(--dcf-harness-color-success)]',
   },
@@ -200,9 +200,9 @@ export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
   title:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   actions:
-    'ml-auto flex items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/code:opacity-100 group-focus-within/code:opacity-100 motion-reduce:transition-none',
-  copy: 'inline-flex h-7 min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-0 bg-transparent px-2.5 text-xs leading-4 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none forced-colors:border-[ButtonText]',
-  wrap: 'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'ml-auto flex items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/code:opacity-100 group-focus-within/code:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
+  copy: 'inline-flex h-7 min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-[8px] border-0 bg-transparent px-2.5 text-xs leading-4 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
+  wrap: 'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] transition-colors motion-reduce:transition-none motion-reduce:duration-0! forced-colors:border-[ButtonText]',
   wrapActive: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
   pre: 'm-0 max-h-96 overflow-auto px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
   preWrap: 'whitespace-pre-wrap break-words',
@@ -232,7 +232,7 @@ export const harnessWorkspaceToolTheme: Partial<IChatToolTheme> = {
   rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-[var(--dcf-harness-fg-muted)]',
   rowChevron:
     'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none',
-  rowChevronOpen: 'rotate-90 opacity-100',
+  rowChevronOpen: '[transform:rotate(90deg)] opacity-100',
   rowBody: 'min-w-0 pl-0 pt-1',
   bodyCard:
     'my-1 min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)]',

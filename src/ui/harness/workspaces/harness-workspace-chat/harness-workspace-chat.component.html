@@ -11,14 +11,16 @@
     [showEmptyMessage]="false"
     [scrollLabel]="'component.agent.conversation.jump_to_latest'"
   >
-    <ngx-decaf-chat-greeting
-      chatConversationEmpty
-      [theme]="greetingTheme"
-      [title]="'harness.workspace.greeting.title' | translate"
-      [showMessage]="false"
-    />
+    <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
+      <ngx-decaf-chat-greeting
+        [theme]="greetingTheme"
+        [title]="'harness.workspace.greeting.title' | translate"
+        [showMessage]="false"
+      />
+    </div>
     <div [class]="theme.messageColumn">
       @for (message of messages(); track message.id) {
+        @if (shouldRenderMessage(message)) {
         <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role">
           <ngx-decaf-chat-message
             [theme]="messageTheme"
@@ -75,6 +77,7 @@
             }
           </div>
         </div>
+        }
       }
       @if (showThinking()) {
         <ngx-decaf-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />

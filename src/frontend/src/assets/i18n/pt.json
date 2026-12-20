@@ -112,7 +112,9 @@
           "edits": "Aplica edições de arquivo sem perguntar",
           "auto": "Aprova ações rotineiras e pergunta sobre as arriscadas",
           "full": "Nunca pergunta antes de agir"
-        }
+        },
+        "allow_once": "Permitir uma vez",
+        "deny": "Negar"
       },
       "inspector": {
         "title": "Informação da sessão",
@@ -245,6 +247,11 @@
       },
       "greeting": {
         "title": "No que você quer trabalhar?"
+      },
+      "turn": {
+        "error_title": "O turno falhou",
+        "error_unknown": "O turno terminou sem resultado.",
+        "retry": "Tentar novamente"
       }
     },
     "ai": {
@@ -1983,6 +1990,34 @@
       },
       "conversation": {
         "jump_to_latest": "Ir para o fim"
+      },
+      "chat_telemetry": {
+        "turn": {
+          "working": "Trabalhando há {seconds}s",
+          "completed": "Concluído em {duration}",
+          "stopped": "Interrompido",
+          "failed": "Falhou",
+          "announce_working": "Trabalhando",
+          "announce_completed": "Concluído",
+          "announce_stopped": "Interrompido",
+          "announce_failed": "Falhou",
+          "panel": "Detalhes do turno",
+          "entry": {
+            "input": "Entrada",
+            "system": "Prompt do sistema",
+            "context": "Injeção de contexto",
+            "skills": "Catálogo de skills",
+            "reasoning": "Raciocínio",
+            "tool": "Ferramenta",
+            "usage": "Uso"
+          },
+          "usage": {
+            "input": "Tokens de entrada",
+            "output": "Tokens de saída",
+            "cache_read": "Leitura de cache",
+            "cache_write": "Escrita de cache"
+          }
+        }
       }
     }
   }

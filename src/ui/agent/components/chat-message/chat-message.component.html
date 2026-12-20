@@ -63,6 +63,7 @@
           <div [class]="t.toolGroup" data-slot="tool-group">
             <ngx-decaf-button
               type="button"
+              class="flex w-full [&>div]:w-full"
               [unstyled]="true"
               [className]="t.toolGroupButton"
               [harnessInnerAria]="{ 'data-slot': 'tool-group-trigger' }"
@@ -73,7 +74,7 @@
             >
               <span [class]="t.toolGroupLabel" data-slot="tool-group-label">{{ groupSummary(group) }}</span>
               <ngx-decaf-chat-icon
-                name="chevron-down"
+                name="chevron-right"
                 [size]="14"
                 [className]="t.toolGroupChevron + ' ' + (isGroupOpen(row.key) ? t.toolGroupChevronOpen : '')"
               />

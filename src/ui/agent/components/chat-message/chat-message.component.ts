@@ -46,6 +46,7 @@ import { DcfChatMarkdownComponent } from '../chat-markdown/chat-markdown.compone
 import { DcfChatToolComponent, chatToolEditPath, chatToolKind } from '../chat-tool/chat-tool.component';
 import type { IChatToolTheme } from '../chat-tool/theme';
 import type { IChatMarkdownTheme } from '../chat-markdown/theme';
+import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatReasoningComponent } from '../chat-reasoning/chat-reasoning.component';
 import { DcfChatReferenceTextComponent } from '../chat-reference-text/chat-reference-text.component';
@@ -133,6 +134,7 @@ export type ChatMessageRenderRow =
     GenuiBlockComponent,
     CommonModule,
     TranslatePipe,
+    HarnessInnerAriaDirective,
   ],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,

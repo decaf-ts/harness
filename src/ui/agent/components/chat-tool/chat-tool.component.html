@@ -3,6 +3,7 @@
   <section [ngClass]="rowKind() === 'subagent' ? t.subagentRow : t.row" data-slot="root" [attr.data-state]="resolvedState()" [attr.data-tone]="tone()" [attr.data-status]="rowStatus()" [attr.data-kind]="rowKind()">
     <ngx-decaf-button
       type="button"
+      class="flex w-full [&>div]:w-full"
       [unstyled]="true"
       [className]="t.rowButton + (rowKind() === 'subagent' ? ' h-[22px]' : '')"
       [harnessInnerAria]="{ 'data-slot': 'trigger' }"
@@ -42,7 +43,7 @@
         }
       }
       <ngx-decaf-chat-icon
-        name="chevron-down"
+        name="chevron-right"
         [size]="14"
         [className]="t.rowChevron + ' ' + (expanded() ? t.rowChevronOpen : '')"
       />

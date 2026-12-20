@@ -42,7 +42,7 @@ import {
 } from "@harness/agent";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
+import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -140,12 +140,26 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly running = this.chat.running;
   /** Last surfaced error, or `null`. */
   protected readonly error = this.chat.error;
-  /** Thinking placeholder shows while no assistant message is streaming yet. */
-  protected readonly showThinking = computed(
-    () =>
-      this.running() &&
-      !this.messages().some((message) => message.streaming === true)
-  );
+  /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
+  protected readonly showThinking = computed(() => {
+    if (!this.running()) return false;
+    const messages = this.messages();
+    let start = 0;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].role === "user") {
+        start = index + 1;
+        break;
+      }
+    }
+    return !messages.slice(start).some(
+      (message) =>
+        message.role === "assistant" &&
+        (((message.content ?? "").trim().length > 0) ||
+          (message.parts ?? []).some(
+            (part) => part.kind === "text" && part.text.trim().length > 0
+          ))
+    );
+  });
   /** Composer draft text. */
   protected readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
@@ -247,6 +261,24 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Stops the active run. */
   async handleStop(): Promise<void> {
     await this.chat.cancel();
+  }
+
+  /**
+   * @description Whether a transcript entry has visible content to render
+   * @summary Assistant messages that carry only hidden reasoning (or no content at all)
+   * are omitted until visible text or tool parts arrive.
+   * @param {AgentChatMessageView} message Transcript entry.
+   * @returns {boolean} `true` when the entry should render.
+   */
+  protected shouldRenderMessage(message: AgentChatMessageView): boolean {
+    if (message.role !== "assistant") return true;
+    const parts = message.parts ?? [];
+    if (parts.length === 0) return (message.content ?? "").trim().length > 0;
+    return parts.some((part) =>
+      part.kind === "text"
+        ? part.text.trim().length > 0
+        : part.kind !== "reasoning"
+    );
   }
 
   /**

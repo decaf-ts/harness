@@ -29,7 +29,7 @@
 
   <ng-template #listTpl let-list>
     @if (list.ordered) {
-      <ol [class]="[t.list, t.listOrdered]" data-slot="ol" [attr.start]="list.start">
+      <ol [ngClass]="[t.list, t.listOrdered]" data-slot="ol" [attr.start]="list.start">
         @for (item of list.items; track $index) {
           <li [class]="t.listItem" data-slot="li">
             <ng-container [ngTemplateOutlet]="inlineTpl" [ngTemplateOutletContext]="{ $implicit: item.inline }"></ng-container>
@@ -42,7 +42,7 @@
         }
       </ol>
     } @else {
-      <ul [class]="[t.list, t.listUnordered]" data-slot="ul">
+      <ul [ngClass]="[t.list, t.listUnordered]" data-slot="ul">
         @for (item of list.items; track $index) {
           <li [class]="t.listItem" data-slot="li">
             <ng-container [ngTemplateOutlet]="inlineTpl" [ngTemplateOutletContext]="{ $implicit: item.inline }"></ng-container>
