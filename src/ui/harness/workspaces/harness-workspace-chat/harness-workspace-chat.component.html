@@ -49,6 +49,7 @@
             [role]="message.role"
             [content]="message.content"
             [createdAt]="message.createdAt"
+            [timestampMode]="'hover'"
             [attachments]="message.attachments"
             [parts]="message.parts ?? []"
             [actions]="message.actions ?? []"
@@ -63,10 +64,11 @@
             [groupTools]="true"
             [toolTheme]="toolTheme"
           />
-          <div [class]="actionRowClass(message)" data-slot="message-actions">
+          <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
             @if (message.role !== 'user') {
               <ngx-decaf-chat-message-actions
                 [theme]="messageActionsTheme"
+                [actionsMode]="messageActionsMode(message)"
                 [messageId]="message.id"
                 [role]="message.role"
                 [copyText]="message.content"
@@ -85,6 +87,7 @@
             @if (message.role === 'user') {
               <ngx-decaf-chat-message-actions
                 [theme]="messageActionsTheme"
+                [actionsMode]="'hover'"
                 [messageId]="message.id"
                 [role]="message.role"
                 [copyText]="message.content"

@@ -39,6 +39,7 @@ import type {
   AgentChatRole,
   AgentChatTextPart,
   AgentChatToolPart,
+  AgentChatVisibilityMode,
 } from '../../types';
 import { DcfChatCodeBlockComponent } from '../chat-code-block/chat-code-block.component';
 import type { IChatCodeBlockTheme } from '../chat-code-block/theme';
@@ -156,6 +157,8 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly content = input<string>('');
   /** ISO timestamp rendered under the message. */
   readonly createdAt = input<string | null>(null);
+  /** Visibility mode of the meta timestamp: `always` (default), `hover`/focus, or `never`. */
+  readonly timestampMode = input<AgentChatVisibilityMode>('always');
   /** Attachments attached directly to the message. */
   readonly attachments = input<AgentChatAttachment[]>([]);
   /** Structured parts rendered in order inside the message. */
@@ -280,6 +283,18 @@ export class DcfChatMessageComponent implements IDecafComponent {
       locale: this.locale() || current?.currentLang || undefined,
       ...(yesterday ? { yesterday } : {}),
     });
+  }
+
+  /** Visibility classes for the meta timestamp timed by {@link timestampMode}. */
+  timestampModeClass(): string {
+    switch (this.timestampMode()) {
+      case 'hover':
+        return 'opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 hover:opacity-100 motion-reduce:transition-none';
+      case 'never':
+        return 'hidden';
+      default:
+        return '';
+    }
   }
 
   /** Narrows a message part to its text shape for the template. */

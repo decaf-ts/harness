@@ -63,7 +63,7 @@
             <div [class]="t.bodyCard">
               <div [class]="t.diffHeader">
                 <span [class]="t.diffPath" data-slot="path">{{ diff().path }}</span>
-                <span [class]="t.diffCounts">
+                <span [class]="t.diffCounts" data-slot="counts">
                   <span [class]="t.diffCountAdd">+{{ diff().addedCount }}</span>
                   <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
                 </span>

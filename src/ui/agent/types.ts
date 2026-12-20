@@ -20,6 +20,9 @@ import type { Observable } from 'rxjs';
 /** Role a {@link AgentChatMessageView} plays in the transcript. */
 export type AgentChatRole = 'user' | 'assistant' | 'system' | 'error';
 
+/** Visibility mode of message chrome: always shown, hover/focus revealed, or never shown. */
+export type AgentChatVisibilityMode = 'hover' | 'always' | 'never';
+
 /**
  * @description Confirmation a host shows before running a contributed message action.
  * @summary Copies the `message-action` confirmation copy (`title`, optional

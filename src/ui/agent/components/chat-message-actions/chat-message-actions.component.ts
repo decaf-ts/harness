@@ -32,6 +32,7 @@ import type {
   AgentChatMessageVoteChange,
   AgentChatRole,
   AgentChatVote,
+  AgentChatVisibilityMode,
 } from '../../types';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
@@ -78,6 +79,8 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canEdit = input<boolean | null>(null);
   /** Capability override for deleting. */
   readonly canDelete = input<boolean | null>(null);
+  /** Visibility mode of the action bar: `always` (default), `hover`/focus, or `never`. */
+  readonly actionsMode = input<AgentChatVisibilityMode>('always');
   /** Marks the action bar persistent (`data-persistent="true"` on the root). */
   readonly persistent = input<boolean>(false);
   /** Optional translation key overriding the copy action accessible name; defaults to the generic copy key. */
@@ -117,9 +120,11 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canEditNow = computed(() => this.canEdit() ?? this.role() === 'user');
   /** Effective delete capability. */
   readonly canDeleteNow = computed(() => this.canDelete() ?? true);
-  readonly elementClass = computed(
-    () => `${this.resolvedTheme().root} ${this.className()}`.trim()
-  );
+  readonly elementClass = computed(() => {
+    const base = `${this.resolvedTheme().root} ${this.className()}`.trim();
+    const visibility = this.resolvedTheme().visibility[this.actionsMode()] ?? '';
+    return visibility ? `${base} ${visibility}` : base;
+  });
   /** Contributed actions that apply to this message role, in display order. */
   readonly visibleMessageActions = computed<AgentChatMessageAction[]>(() =>
     [...this.messageActions()]

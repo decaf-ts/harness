@@ -38,7 +38,7 @@
         {{ roleLabel() || (("component.agent.message.role." + role()) | translate) }}
       </span>
       @if (createdAt()) {
-        <time [ngClass]="t.time" data-slot="time" [attr.datetime]="createdAt()">{{ createdAt() }}</time>
+        <time [ngClass]="[t.time, timestampModeClass()]" data-slot="time" [attr.datetime]="createdAt()">{{ createdAt() }}</time>
       }
       @if (streaming()) {
         <span [ngClass]="t.streaming" data-slot="streaming">

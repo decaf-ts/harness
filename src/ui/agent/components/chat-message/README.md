@@ -24,6 +24,7 @@ chat surface uses for every transcript entry.
 | `role` | `assistant` | Selects role style and translated role name. |
 | `content` | `''` | Plain text body when there are no structured parts. |
 | `createdAt` | `null` | ISO timestamp shown in a `<time>` element. |
+| `timestampMode` | `always` | Meta timestamp visibility: `always`, `hover` (hover/focus reveal), or `never`. |
 | `attachments`, `parts`, `actions` | `[]` | Attachments, ordered typed parts, and action labels. |
 | `streaming`, `pending` | `false` | Busy state, streaming label and caret. |
 | `avatar` | `default` | Shows or omits the decorative role avatar. |
@@ -41,7 +42,7 @@ delegate to their agent components. Attachments display their name, MIME type an
 messages use `role="alert"`; expandable tool details retain native disclosure semantics and have a
 visible keyboard focus indicator.
 
-The message article sets `aria-busy` while pending or streaming. Avatar art is hidden from
+The meta timestamp visibility is configurable through `timestampMode` (`always` keeps the original output; `hover` hides it at rest and reveals it on `group/message` hover or focus-within; `never` hides it). The message article sets `aria-busy` while pending or streaming. Avatar art is hidden from
 assistive technology, and the body can receive projected avatar and content slots. Theme tokens are
 in `theme.ts`; every presentation class is a palette utility with its `dark:` pair.
 

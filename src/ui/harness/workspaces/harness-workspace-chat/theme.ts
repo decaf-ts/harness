@@ -28,7 +28,6 @@ export interface IHarnessWorkspaceChatTheme {
   readonly assistantTurn: string;
   readonly userActions: string;
   readonly assistantActions: string;
-  readonly assistantActionsVisible: string;
   readonly timestamp: string;
   readonly timestampAssistant: string;
   readonly queuedBubble: string;
@@ -53,14 +52,10 @@ export const harnessWorkspaceChatTheme = {
     'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
   userTurn: 'group/message flex min-w-0 flex-col gap-1',
   assistantTurn: 'group/message flex min-w-0 flex-col gap-1',
-  userActions:
-    'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
-  assistantActions:
-    '-ml-1.5 flex h-7 items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
-  assistantActionsVisible:
-    '-ml-1.5 flex h-7 items-center gap-0.5 transition-opacity duration-150 ease-out motion-reduce:transition-none motion-reduce:duration-0!',
+  userActions: 'flex h-7 items-center justify-end gap-2',
+  assistantActions: '-ml-1.5 flex h-7 items-center gap-0.5',
   timestamp:
-    'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-75 whitespace-nowrap',
+    'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   timestampAssistant:
     'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   queuedBubble:
@@ -178,6 +173,12 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
     'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
     active: 'text-[var(--dcf-harness-color-success)]',
+  },
+  visibility: {
+    always: '',
+    hover:
+      'opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
+    never: 'opacity-0 invisible pointer-events-none',
   },
 };
 

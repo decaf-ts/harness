@@ -26,6 +26,7 @@
 | `vote` | `null` | Initial `up` or `down` vote. |
 | `canCopy`, `canVote`, `canEdit`, `canDelete` | `null` | Optional capability overrides. |
 | `persistent` | `false` | Marks the action bar persistent (`data-persistent="true"` on the root). |
+| `actionsMode` | `always` | Action bar visibility: `always`, `hover` (hover/focus reveal), or `never`. |
 | `copy`, `voteChange`, `edit`, `deleteMessage` | — | Emit copied text, vote changes, or message ids. |
 
 The component uses `role="toolbar"`; each button has a translated accessible name mirrored as a `title` tooltip, and pressed state where applicable. The overflow trigger and menu items carry their ARIA role, `aria-expanded`/`aria-haspopup` and `data-action` on the inner native button through `HarnessInnerAriaDirective`; destructive menu items also expose `data-destructive`. Keyboard focus and target size come from the theme classes in `theme.ts`. Clipboard failures still emit the copy event. A temporary copied state resets after two seconds, and its timer is cleared on destroy.
@@ -45,7 +46,7 @@ The component reports intent only. Its consumer decides whether an edit or delet
 
 ## Theme and copy label overrides
 
-`theme` accepts a partial `IChatMessageActionsTheme` merged by `mergeTheme`. `copyLabelKey`
+`theme` accepts a partial `IChatMessageActionsTheme` merged by `mergeTheme`; the `visibility` map holds one class string per `actionsMode` value (`always`, `hover`, `never`) and `actionsMode` selects it. The default `always` output is unchanged, while `hover` adds opacity-0 until `group/message` hover/focus-within (plus self hover/focus-within) and `never` hides the bar. `copyLabelKey`
 overrides the copy action's translated accessible name (for example
 `component.agent.message.copy_user` or `component.agent.message.copy_assistant`). The copy control
 exposes `data-copied="true"` while its two-second copied state is active; clipboard rejection still

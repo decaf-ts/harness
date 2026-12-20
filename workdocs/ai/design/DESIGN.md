@@ -328,8 +328,13 @@ min(78%, 560px)` (padding `10px 12px`, 14 px / 1.55; short words never wrap per 
 assistant message is plain 14 px / 22.12 px text over the full 768 px column, and the transcript
 has no outer card, download toolbar or inline reasoning. User action rows reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` / localized
 timestamp by opacity only (150 ms ease-out, zero movement; reduced motion collapses the duration to
-`0s`). Assistant rows keep the copy button visible at rest on the last turn (hidden while streaming
-and hover/focus-only on older turns), while the timestamp stays hover/focus-only in every row.
+`0s`). Assistant action buttons stay visible at rest on every completed turn in the muted quiet style
+(hidden while that message is streaming), while the timestamp stays hover/focus-only in every row;
+the user row (copy + timestamp) is hover/focus-only. Both shared components expose visibility
+inputs: `timestampMode` on `ngx-decaf-chat-message` and `actionsMode` on
+`ngx-decaf-chat-message-actions` (`always` | `hover` | `never`, defaults `always` keep the original
+output); the workspace chat passes assistant `always`, user `hover`, streaming `never` and timestamp
+`hover` explicitly.
 
 Markdown assistant text renders through `ngx-decaf-chat-markdown` and `parseChatMarkdown` (no HTML
 injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,

@@ -43,7 +43,7 @@ import {
 } from "@harness/agent";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment } from "@harness/agent";
+import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode } from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -148,14 +148,6 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly lastMessageIsError = computed(() => {
     const messages = this.messages();
     return messages.length > 0 && messages[messages.length - 1].role === "error";
-  });
-  /** Id of the last assistant message (copy actions are visible at rest on it). */
-  protected readonly lastAssistantId = computed<string | null>(() => {
-    const messages = this.messages();
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      if (messages[index].role === "assistant") return messages[index].id;
-    }
-    return null;
   });
   /** Thinking placeholder shows while a turn runs and no assistant text has streamed yet. */
   protected readonly showThinking = computed(() => {
@@ -312,18 +304,15 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   }
 
   /**
-   * @description Action-row classes for one transcript message
-   * @summary User rows and older assistant turns reveal on hover/focus; the last
-   * assistant turn shows its copy action at rest and hides it only while streaming
-   * (the timestamp stays hover/focus-only through its own slot).
+   * @description Visibility mode of the action buttons for one transcript message
+   * @summary User rows reveal on hover/focus; assistant rows stay visible at rest
+   * on every completed turn and are hidden while that message streams.
    * @param {AgentChatMessageView} message Transcript entry.
-   * @returns {string} Tailwind classes for the action row.
+   * @returns {AgentChatVisibilityMode} `hover`, `always`, or `never`.
    */
-  protected actionRowClass(message: AgentChatMessageView): string {
-    if (message.role === "user") return this.theme.userActions;
-    return message.id === this.lastAssistantId() && !this.isStreamingMessage(message)
-      ? this.theme.assistantActionsVisible
-      : this.theme.assistantActions;
+  protected messageActionsMode(message: AgentChatMessageView): AgentChatVisibilityMode {
+    if (message.role === "user") return "hover";
+    return this.isStreamingMessage(message) ? "never" : "always";
   }
 
   /**
