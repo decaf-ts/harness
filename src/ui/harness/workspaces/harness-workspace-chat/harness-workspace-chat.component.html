@@ -27,6 +27,8 @@
             [renderMarkdown]="true"
             [markdownTheme]="markdownTheme"
             [codeBlockTheme]="codeBlockTheme"
+            [groupTools]="true"
+            [toolTheme]="toolTheme"
           />
           <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
             @if (message.role !== 'user') {

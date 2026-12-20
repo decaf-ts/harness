@@ -57,7 +57,45 @@
           <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">{{ content() }}</p>
         }
       }
-      @for (part of parts(); track trackPart($index, part)) {
+      @for (row of renderedParts(); track row.key) {
+        @if (isToolGroup(row)) {
+          @let group = asGroupParts(row);
+          <div [class]="t.toolGroup" data-slot="tool-group">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="t.toolGroupButton"
+              [harnessInnerAria]="{ 'data-slot': 'tool-group-trigger' }"
+              [ariaLabel]="groupSummary(group)"
+              [ariaExpanded]="isGroupOpen(row.key)"
+              [ariaControls]="row.key + '-list'"
+              (clickEvent)="toggleGroup(row.key)"
+            >
+              <span [class]="t.toolGroupLabel" data-slot="tool-group-label">{{ groupSummary(group) }}</span>
+              <ngx-decaf-chat-icon
+                name="chevron-down"
+                [size]="14"
+                [className]="t.toolGroupChevron + ' ' + (isGroupOpen(row.key) ? t.toolGroupChevronOpen : '')"
+              />
+            </ngx-decaf-button>
+            @if (isGroupOpen(row.key)) {
+              <div [class]="t.toolGroupList" [id]="row.key + '-list'" data-slot="tool-group-list">
+                @for (tool of group; track tool.id) {
+                  <ngx-decaf-chat-tool
+                    variant="row"
+                    [theme]="toolTheme()"
+                    [name]="tool.name"
+                    [state]="toolPartState(tool)"
+                    [toolInput]="tool.input"
+                    [toolOutput]="tool.output"
+                    [error]="tool.error ?? null"
+                  />
+                }
+              </div>
+            }
+          </div>
+        } @else {
+        @let part = asPart(row);
         @switch (part.kind) {
           @case ("text") {
             @let text = asText(part);
@@ -89,10 +127,20 @@
           }
           @case ("tool") {
             @let tool = asTool(part);
-            @if (isSkill(tool)) {
+            @if (isSkill(tool) && !groupTools()) {
               <ngx-decaf-chat-skill-row
                 [name]="tool.name"
                 [status]="tool.status"
+                [toolInput]="tool.input"
+                [toolOutput]="tool.output"
+                [error]="tool.error ?? null"
+              />
+            } @else if (groupTools()) {
+              <ngx-decaf-chat-tool
+                variant="row"
+                [theme]="toolTheme()"
+                [name]="tool.name"
+                [state]="toolPartState(tool)"
                 [toolInput]="tool.input"
                 [toolOutput]="tool.output"
                 [error]="tool.error ?? null"
@@ -159,6 +207,7 @@
               [title]="code.title ?? null"
             />
           }
+        }
         }
       }
       @if (streaming()) {

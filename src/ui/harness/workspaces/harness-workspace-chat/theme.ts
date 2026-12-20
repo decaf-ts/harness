@@ -6,6 +6,7 @@ import type {
   IChatMarkdownTheme,
   IChatMessageActionsTheme,
   IChatMessageTheme,
+  IChatToolTheme,
 } from '@harness/agent';
 
 /**
@@ -120,6 +121,14 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
   content: 'flex min-w-0 flex-col',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
   textUser: 'm-0 whitespace-pre-wrap break-words text-sm leading-[1.55] text-[var(--dcf-harness-fg)]',
+  toolGroup: 'group/toolgroup flex min-w-0 flex-col',
+  toolGroupButton:
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-[6px] border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm leading-4 text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
+  toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
+  toolGroupChevron:
+    'inline-flex size-4 shrink-0 items-center justify-center opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/toolgroup:opacity-100 group-focus-within/toolgroup:opacity-100 motion-reduce:transition-none',
+  toolGroupChevronOpen: 'rotate-90 opacity-100',
+  toolGroupList: 'flex min-w-0 flex-col',
 };
 
 /** Message actions theme override: 28 px ghost copy button matching the reference hover row. */
@@ -188,4 +197,45 @@ export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
     literal: 'text-[var(--dcf-harness-code-type)]',
     punctuation: 'text-[var(--dcf-harness-fg-muted)]',
   },
+};
+
+
+/** Tool-row theme override matching the reference inline rows and expanded bodies. */
+export const harnessWorkspaceToolTheme: Partial<IChatToolTheme> = {
+  row: 'group/activity flex min-w-0 flex-col',
+  rowButton:
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-[6px] border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
+  rowIcon: 'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
+  rowLabel: 'shrink-0 whitespace-nowrap text-sm leading-4 text-[var(--dcf-harness-fg)]',
+  rowTarget:
+    'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-[var(--dcf-harness-fg-muted)]',
+  rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-[var(--dcf-harness-fg-muted)]',
+  rowChevron:
+    'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none',
+  rowChevronOpen: 'rotate-90 opacity-100',
+  rowBody: 'min-w-0 pl-0 pt-1',
+  bodyCard:
+    'my-1 min-w-0 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)]',
+  bodyHeader:
+    'border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5 font-mono text-xs leading-5 text-[var(--dcf-harness-fg)]',
+  bodyCode:
+    'm-0 max-h-80 overflow-auto px-3 py-2 font-mono text-xs leading-5 whitespace-pre-wrap text-[var(--dcf-harness-fg)]',
+  bodyLabel: 'mt-2 mb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
+  bodyJson:
+    'm-0 max-h-80 overflow-auto rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] px-3 py-2 font-mono text-xs leading-5 text-[var(--dcf-harness-fg)]',
+  diffHeader:
+    'flex items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5',
+  diffPath: 'min-w-0 truncate font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
+  diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
+  diffCountAdd: 'text-[var(--dcf-harness-color-success)]',
+  diffCountRemove: 'text-[var(--dcf-harness-color-danger)]',
+  diffLine: 'px-3 font-mono text-xs leading-5 whitespace-pre',
+  diffAdd: 'bg-[var(--dcf-harness-alias-code-diff-added)] text-[var(--dcf-harness-fg)]',
+  diffRemove: 'bg-[var(--dcf-harness-alias-code-diff-deleted)] text-[var(--dcf-harness-fg)]',
+  subagentRow: 'group/activity flex min-w-0 flex-col',
+  subagentIcon: 'inline-flex size-5 shrink-0 items-center justify-center text-[var(--dcf-harness-color-warning)]',
+  subagentName: 'shrink-0 whitespace-nowrap text-sm leading-4 text-[var(--dcf-harness-fg)]',
+  subagentTask:
+    'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-[var(--dcf-harness-fg-muted)]',
+  subagentStatus: 'ml-auto shrink-0 whitespace-nowrap text-xs leading-4 text-[var(--dcf-harness-fg-muted)]',
 };

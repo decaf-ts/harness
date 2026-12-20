@@ -18,6 +18,33 @@ export interface IChatToolTheme {
   readonly state: Readonly<Record<AgentChatToolCallState, string>>;
   readonly tone: Readonly<Record<AgentChatToolCallState, string>>;
   readonly statusIcon: Readonly<Record<AgentChatToolCallState, string>>;
+  readonly row: string;
+  readonly rowButton: string;
+  readonly rowIcon: string;
+  readonly rowLabel: string;
+  readonly rowTarget: string;
+  readonly rowRunning: string;
+  readonly rowChevron: string;
+  readonly rowChevronOpen: string;
+  readonly rowBody: string;
+  readonly bodyCard: string;
+  readonly bodyHeader: string;
+  readonly bodyCode: string;
+  readonly bodyLabel: string;
+  readonly bodyJson: string;
+  readonly diffHeader: string;
+  readonly diffPath: string;
+  readonly diffCounts: string;
+  readonly diffCountAdd: string;
+  readonly diffCountRemove: string;
+  readonly diffLine: string;
+  readonly diffAdd: string;
+  readonly diffRemove: string;
+  readonly subagentRow: string;
+  readonly subagentIcon: string;
+  readonly subagentName: string;
+  readonly subagentTask: string;
+  readonly subagentStatus: string;
 }
 
 /** Tailwind theme for the tool-call card. */
@@ -57,4 +84,38 @@ export const chatToolTheme = {
     'output-error': 'x',
     'output-denied': 'x',
   },
+  row: 'group/activity flex min-w-0 flex-col',
+  rowButton:
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-gray-100 dark:focus-visible:outline-primary-300',
+  rowIcon: 'inline-flex size-4 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400',
+  rowLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
+  rowTarget: 'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-gray-500 dark:text-gray-400',
+  rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-gray-500 dark:text-gray-400',
+  rowChevron:
+    'inline-flex size-4 shrink-0 items-center justify-center text-gray-500 opacity-0 transition-[opacity,transform] duration-150 group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none dark:text-gray-400',
+  rowChevronOpen: 'rotate-90 opacity-100',
+  rowBody: 'min-w-0 pl-0 pt-1',
+  bodyCard:
+    'my-1 min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800',
+  bodyHeader:
+    'border-b border-gray-200 px-3 py-1.5 font-mono text-xs text-gray-700 dark:border-gray-700 dark:text-gray-200',
+  bodyCode:
+    'm-0 max-h-80 overflow-auto px-3 py-2 font-mono text-xs leading-5 whitespace-pre-wrap text-gray-700 dark:text-gray-200',
+  bodyLabel: 'mt-1 mb-1 text-xs font-medium text-gray-500 dark:text-gray-400',
+  bodyJson:
+    'm-0 max-h-80 overflow-auto rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-xs leading-5 text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200',
+  diffHeader:
+    'flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-1.5 dark:border-gray-700',
+  diffPath: 'min-w-0 truncate font-mono text-xs text-gray-700 dark:text-gray-200',
+  diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
+  diffCountAdd: 'text-success-700 dark:text-success-400',
+  diffCountRemove: 'text-error-700 dark:text-error-400',
+  diffLine: 'px-3 py-0.5 font-mono text-xs leading-5 whitespace-pre-wrap',
+  diffAdd: 'bg-success-50 text-success-900 dark:bg-success-500/15 dark:text-success-200',
+  diffRemove: 'bg-error-50 text-error-900 dark:bg-error-500/15 dark:text-error-200',
+  subagentRow: 'group/activity flex min-w-0 flex-col',
+  subagentIcon: 'inline-flex size-5 shrink-0 items-center justify-center',
+  subagentName: 'shrink-0 whitespace-nowrap text-sm leading-4',
+  subagentTask: 'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-gray-500 dark:text-gray-400',
+  subagentStatus: 'ml-auto shrink-0 whitespace-nowrap text-xs text-gray-500 dark:text-gray-400',
 } as const satisfies IChatToolTheme;

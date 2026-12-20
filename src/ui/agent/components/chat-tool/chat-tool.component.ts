@@ -19,26 +19,220 @@ import {
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatToolCallState } from '../../types';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
+import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatToolTheme } from './theme';
+import type { IChatToolTheme } from './theme';
 
 let chatToolSequence = 0;
+
+/** Row presentation kind of a tool call in the conversation body. */
+export type ChatToolRowKind = 'shell' | 'edit' | 'read' | 'search' | 'subagent' | 'generic';
+
+/** Added and removed lines extracted from an edit tool call. */
+export interface ChatToolDiff {
+  /** File path the edit targets, or an empty string when unknown. */
+  path: string;
+  /** Added lines, without the leading marker. */
+  added: string[];
+  /** Removed lines, without the leading marker. */
+  removed: string[];
+  /** Number of added lines. */
+  addedCount: number;
+  /** Number of removed lines. */
+  removedCount: number;
+}
+
+const SHELL_TOOL_NAMES = new Set(['shell', 'bash_persistent', 'pty']);
+const EDIT_TOOL_NAMES = new Set(['fs_write', 'fs_edit', 'str_replace', 'apply_patch']);
+const READ_TOOL_NAMES = new Set(['fs_read', 'fs_meta', 'fs_list']);
+const SEARCH_TOOL_NAMES = new Set(['grep', 'glob', 'web_search']);
+const SUBAGENT_TOOL_NAMES = new Set(['subagent_spawn', 'subagent_fork', 'pstack_subagent']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function stringField(record: Record<string, unknown>, key: string): string {
+  const value = record[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function splitDiffLines(value: unknown): string[] {
+  if (typeof value !== 'string' || value.length === 0) return [];
+  const lines = value.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+/**
+ * Classifies a tool name into the row presentation kind.
+ *
+ * @param name - Tool name from the message part.
+ * @returns The row kind used for the icon, label and expanded body.
+ */
+export function chatToolKind(name: string): ChatToolRowKind {
+  const value = (name ?? '').toLowerCase();
+  if (SHELL_TOOL_NAMES.has(value)) return 'shell';
+  if (EDIT_TOOL_NAMES.has(value)) return 'edit';
+  if (READ_TOOL_NAMES.has(value)) return 'read';
+  if (SEARCH_TOOL_NAMES.has(value)) return 'search';
+  if (SUBAGENT_TOOL_NAMES.has(value) || value.startsWith('subagent_')) return 'subagent';
+  return 'generic';
+}
+
+/**
+ * Extracts the primary target shown after the tool label.
+ *
+ * @param name - Tool name.
+ * @param input - Tool arguments.
+ * @returns The command, path, query or prompt, or an empty string.
+ */
+export function chatToolTarget(name: string, input: unknown): string {
+  const record = isRecord(input) ? input : {};
+  switch (chatToolKind(name)) {
+    case 'shell': {
+      const argv = Array.isArray(record['argv']) ? record['argv'].filter((item): item is string => typeof item === 'string') : [];
+      return argv.length ? argv.join(' ') : stringField(record, 'command') || stringField(record, 'action');
+    }
+    case 'edit':
+    case 'read':
+      return stringField(record, 'path');
+    case 'search':
+      return (
+        stringField(record, 'query') ||
+        stringField(record, 'pattern') ||
+        stringField(record, 'path') ||
+        stringField(record, 'url')
+      );
+    case 'subagent':
+      return stringField(record, 'prompt') || stringField(record, 'label');
+    default: {
+      for (const value of Object.values(record)) {
+        if (typeof value === 'string' && value.length > 0) return value;
+      }
+      return '';
+    }
+  }
+}
+
+/**
+ * Extracts the file path of an edit tool call.
+ *
+ * @param name - Tool name.
+ * @param input - Tool arguments.
+ * @returns The targeted path, or an empty string for non-edit calls.
+ */
+export function chatToolEditPath(name: string, input: unknown): string {
+  if (chatToolKind(name) !== 'edit') return '';
+  return chatToolDiff(name, input).path;
+}
+
+/**
+ * Builds the added and removed lines of an edit tool call.
+ *
+ * @param name - Tool name.
+ * @param input - Tool arguments.
+ * @returns The diff data shown in the row body and counted in the tool group summary.
+ */
+export function chatToolDiff(name: string, input: unknown): ChatToolDiff {
+  const record = isRecord(input) ? input : {};
+  const lower = (name ?? '').toLowerCase();
+  let path = stringField(record, 'path');
+  let added: string[] = [];
+  let removed: string[] = [];
+  if (lower === 'fs_write') {
+    added = splitDiffLines(record['content']);
+  } else if (lower === 'fs_edit') {
+    removed = splitDiffLines(record['old_string']);
+    added = splitDiffLines(record['new_string']);
+  } else if (lower === 'str_replace') {
+    removed = splitDiffLines(record['old_str']);
+    added = splitDiffLines(record['new_str']);
+  } else if (lower === 'apply_patch') {
+    const patch = typeof record['input'] === 'string' ? record['input'] : '';
+    for (const line of splitDiffLines(patch)) {
+      if (line.startsWith('*** Update File:') || line.startsWith('*** Add File:')) {
+        path = line.slice(line.indexOf(':') + 1).trim();
+        continue;
+      }
+      if (line.startsWith('+++ ')) {
+        path = line.slice(4).trim().replace(/^b\//, '');
+        continue;
+      }
+      if (line.startsWith('--- ') || line.startsWith('*** ')) continue;
+      if (line.startsWith('+')) added.push(line.slice(1));
+      else if (line.startsWith('-')) removed.push(line.slice(1));
+    }
+  }
+  return {
+    path,
+    added,
+    removed,
+    addedCount: added.length,
+    removedCount: removed.length,
+  };
+}
+
+/**
+ * Formats a tool payload for the row body: parses JSON strings when possible.
+ *
+ * @param value - Tool arguments, output or error.
+ * @returns Pretty-printed JSON, raw text or an empty string.
+ */
+export function formatToolValue(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        return JSON.stringify(JSON.parse(trimmed), null, 2);
+      } catch {
+        return value;
+      }
+    }
+    return value;
+  }
+  try {
+    return JSON.stringify(value, null, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function outputText(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
 
 /** Collapsible tool-call card showing the tool name, lifecycle state, and input/output/error payloads. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-tool',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, TranslatePipe, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './chat-tool.component.html',
   styleUrl: './chat-tool.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatToolComponent implements IDecafComponent {
-  readonly theme = chatToolTheme;
+  /** Optional theme override merged over {@link chatToolTheme}. */
+  readonly theme = input<Partial<IChatToolTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatToolTheme>(() =>
+    mergeTheme<IChatToolTheme>(chatToolTheme, this.theme())
+  );
+  /** Presentation mode: the original collapsible card or the conversation-body row. */
+  readonly variant = input<'card' | 'row'>('card');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   readonly name = input('');
@@ -61,7 +255,7 @@ export class DcfChatToolComponent implements IDecafComponent {
   readonly hasOutput = computed(() => this.toolOutput() !== undefined);
   readonly busy = computed(() => this.state() === 'input-streaming');
   readonly resolvedState = computed<AgentChatToolCallState>(() =>
-    this.theme.state[this.state()] ? this.state() : 'input-available'
+    this.resolvedTheme().state[this.state()] ? this.state() : 'input-available'
   );
   readonly tone = computed(() => {
     switch (this.resolvedState()) {
@@ -75,11 +269,85 @@ export class DcfChatToolComponent implements IDecafComponent {
         return 'pending';
     }
   });
-  readonly toneClass = computed(() => this.theme.tone[this.resolvedState()]);
-  readonly statusIcon = computed(() => this.theme.statusIcon[this.resolvedState()]);
+  readonly toneClass = computed(() => this.resolvedTheme().tone[this.resolvedState()]);
+  readonly statusIcon = computed(() => this.resolvedTheme().statusIcon[this.resolvedState()]);
   readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.theme.state[this.resolvedState()]} ${this.className()}`.trim()
+    `${this.resolvedTheme().root} ${this.resolvedTheme().state[this.resolvedState()]} ${this.className()}`.trim()
   );
+  /** Row presentation kind of the tool name. */
+  readonly rowKind = computed<ChatToolRowKind>(() => chatToolKind(this.name()));
+  /** Row lifecycle status derived from the card state. */
+  readonly rowStatus = computed<'running' | 'succeeded' | 'failed'>(() => {
+    const state = this.resolvedState();
+    if (state === 'output-available') return 'succeeded';
+    if (state === 'output-error' || state === 'output-denied') return 'failed';
+    return 'running';
+  });
+  /** Icon name shown by the row: a spinner while running, otherwise the kind glyph. */
+  readonly rowIconName = computed<string>(() => {
+    if (this.rowStatus() === 'running') return 'loader';
+    switch (this.rowKind()) {
+      case 'shell':
+        return 'terminal';
+      case 'edit':
+        return 'file-edit';
+      case 'read':
+        return 'file';
+      case 'search':
+        return 'search';
+      case 'subagent':
+        return 'bot';
+      default:
+        return 'tool';
+    }
+  });
+  /** Translation key of the row label, or `null` when the raw tool name is shown. */
+  readonly rowLabelKey = computed<string | null>(() => {
+    switch (this.rowKind()) {
+      case 'shell':
+        return 'harness.workspace.tools.label.shell';
+      case 'edit':
+        return 'harness.workspace.tools.label.edit';
+      case 'read':
+        return 'harness.workspace.tools.label.read';
+      case 'search':
+        return 'harness.workspace.tools.label.search';
+      default:
+        return null;
+    }
+  });
+  /** Primary target text shown after the row label. */
+  readonly rowTarget = computed<string>(() => chatToolTarget(this.name(), this.toolInput()));
+  /** Command text shown in an expanded shell row. */
+  readonly commandText = computed<string>(() => {
+    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    const argv = Array.isArray(record['argv']) ? record['argv'].filter((item): item is string => typeof item === 'string') : [];
+    return argv.length ? argv.join(' ') : stringField(record, 'command') || stringField(record, 'action');
+  });
+  /** Tool output rendered in the row body. */
+  readonly outputText = computed<string>(() => outputText(this.toolOutput()));
+  /** Diff lines of an edit tool row. */
+  readonly diff = computed<ChatToolDiff>(() => chatToolDiff(this.name(), this.toolInput()));
+  /** JSON-formatted arguments for the generic and subagent row bodies. */
+  readonly argumentsText = computed<string>(() => formatToolValue(this.toolInput()));
+  /** JSON-formatted result (or error) for the generic and subagent row bodies. */
+  readonly resultText = computed<string>(() => formatToolValue(this.toolOutput() ?? this.error() ?? undefined));
+  /** Agent name shown by a subagent row. */
+  readonly subagentName = computed<string>(() => {
+    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    return stringField(record, 'label') || this.name();
+  });
+  /** Task brief shown by a subagent row. */
+  readonly subagentTask = computed<string>(() => {
+    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    return stringField(record, 'prompt');
+  });
+  /** Translation key of the subagent row status. */
+  readonly subagentStatusKey = computed<string>(() => {
+    if (this.rowStatus() === 'succeeded') return 'harness.workspace.tools.status.done';
+    if (this.rowStatus() === 'failed') return 'harness.workspace.tools.status.failed';
+    return 'harness.workspace.tools.running';
+  });
 
   constructor() {
     chatToolSequence++;

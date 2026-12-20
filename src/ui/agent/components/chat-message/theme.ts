@@ -48,6 +48,12 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../types';
  * (replaces `role`, so the two text colours never compete).
  * @property {string} metaUser - Extra meta row classes for the user role.
  * @property {string} listsUser - Extra list classes for the user role.
+ * @property {string} toolGroup - Tool group wrapper classes (hover group included).
+ * @property {string} toolGroupButton - Tool group summary trigger classes.
+ * @property {string} toolGroupLabel - Tool group summary text classes.
+ * @property {string} toolGroupChevron - Tool group chevron classes.
+ * @property {string} toolGroupChevronOpen - Extra chevron classes while the group is open.
+ * @property {string} toolGroupList - Tool group list container classes.
  * @property {Readonly<Record<AgentChatRole | 'pending' | 'active', string>>} state - Article
  * state classes: only `user` carries a layout utility (`flex-row-reverse`); the other role and
  * busy states carry no extra utility and are exposed through the `data-role`, `data-pending`
@@ -90,6 +96,12 @@ export interface IChatMessageTheme {
   readonly rolePending: string;
   readonly metaUser: string;
   readonly listsUser: string;
+  readonly toolGroup: string;
+  readonly toolGroupButton: string;
+  readonly toolGroupLabel: string;
+  readonly toolGroupChevron: string;
+  readonly toolGroupChevronOpen: string;
+  readonly toolGroupList: string;
   readonly state: Readonly<Record<AgentChatRole | 'pending' | 'active', string>>;
   readonly bodyState: Readonly<Record<'user' | 'system' | 'error' | 'pending', string>>;
   readonly toolState: Readonly<Record<Exclude<AgentChatToolPartStatus, 'queued'>, string>>;
@@ -143,6 +155,14 @@ export const chatMessageTheme = {
     'text-[0.68rem] uppercase tracking-widest text-neutral-900 dark:text-neutral-100',
   metaUser: 'justify-end',
   listsUser: 'justify-end',
+  toolGroup: 'group/toolgroup flex min-w-0 flex-col',
+  toolGroupButton:
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-neutral-400 dark:focus-visible:outline-primary-300',
+  toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
+  toolGroupChevron:
+    'inline-flex size-4 shrink-0 items-center justify-center opacity-0 transition-[opacity,transform] duration-150 group-hover/toolgroup:opacity-100 group-focus-within/toolgroup:opacity-100 motion-reduce:transition-none',
+  toolGroupChevronOpen: 'rotate-90 opacity-100',
+  toolGroupList: 'min-w-0',
   state: {
     user: 'flex-row-reverse',
     assistant: '',

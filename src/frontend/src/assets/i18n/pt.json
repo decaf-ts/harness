@@ -224,6 +224,24 @@
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",
         "removeFavourite": "Remover dos favoritos"
+      },
+      "tools": {
+        "ran": "Executou {count} chamadas de ferramenta",
+        "files_changed": "{count} arquivos alterados",
+        "files_changed_one": "{count} arquivo alterado",
+        "running": "Executando",
+        "arguments": "Argumentos",
+        "result": "Resultado",
+        "label": {
+          "shell": "Executou",
+          "edit": "Editou",
+          "read": "Leu",
+          "search": "Pesquisou"
+        },
+        "status": {
+          "done": "Concluído",
+          "failed": "Falhou"
+        }
       }
     },
     "ai": {

@@ -64,6 +64,7 @@ import {
   harnessWorkspaceMarkdownTheme,
   harnessWorkspaceMessageActionsTheme,
   harnessWorkspaceMessageTheme,
+  harnessWorkspaceToolTheme,
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
@@ -100,6 +101,8 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly markdownTheme = harnessWorkspaceMarkdownTheme;
   /** Code-block theme override carrying the reference card and token colours. */
   protected readonly codeBlockTheme = harnessWorkspaceCodeBlockTheme;
+  /** Tool-row theme override carrying the reference row and expanded body classes. */
+  protected readonly toolTheme = harnessWorkspaceToolTheme;
   /** Message actions theme override carrying the 28 px ghost copy button. */
   protected readonly messageActionsTheme = harnessWorkspaceMessageActionsTheme;
   /** Composer theme override carrying the harness card look. */

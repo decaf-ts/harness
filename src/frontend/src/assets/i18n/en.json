@@ -224,6 +224,24 @@
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
         "removeFavourite": "Remove from favourites"
+      },
+      "tools": {
+        "ran": "Ran {count} tool calls",
+        "files_changed": "{count} files changed",
+        "files_changed_one": "{count} file changed",
+        "running": "Running",
+        "arguments": "Arguments",
+        "result": "Result",
+        "label": {
+          "shell": "Ran",
+          "edit": "Edited",
+          "read": "Read",
+          "search": "Searched"
+        },
+        "status": {
+          "done": "Done",
+          "failed": "Failed"
+        }
       }
     },
     "ai": {

@@ -1,10 +1,100 @@
+@let t = resolvedTheme();
+@if (variant() === 'row') {
+  <section [ngClass]="rowKind() === 'subagent' ? t.subagentRow : t.row" data-slot="root" [attr.data-state]="resolvedState()" [attr.data-tone]="tone()" [attr.data-status]="rowStatus()" [attr.data-kind]="rowKind()">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="t.rowButton + (rowKind() === 'subagent' ? ' h-[22px]' : '')"
+      [harnessInnerAria]="{ 'data-slot': 'trigger' }"
+      [ariaLabel]="name() + (rowTarget() ? ' ' + rowTarget() : '')"
+      [ariaExpanded]="expanded()"
+      [ariaControls]="contentId()"
+      (clickEvent)="handleToggle()"
+    >
+      <span [class]="rowKind() === 'subagent' ? t.subagentIcon : t.rowIcon" data-slot="icon" aria-hidden="true">
+        <ngx-decaf-chat-icon [name]="rowIconName()" [size]="14" />
+      </span>
+      @if (rowKind() === 'subagent') {
+        <span [class]="t.subagentName" data-slot="label">{{ subagentName() }}</span>
+        @if (subagentTask()) {
+          <span [class]="t.subagentTask" data-slot="target">{{ subagentTask() }}</span>
+        }
+        <span [class]="t.subagentStatus" data-slot="status">{{ subagentStatusKey() | translate }}</span>
+      } @else {
+        <span [class]="t.rowLabel" data-slot="label">
+          @if (rowLabelKey(); as labelKey) {
+            {{ labelKey | translate }}
+          } @else {
+            {{ name() }}
+          }
+        </span>
+        @if (rowTarget()) {
+          <span [class]="t.rowTarget" data-slot="target">{{ rowTarget() }}</span>
+        }
+        @if (rowKind() === 'edit') {
+          <span [class]="t.diffCounts" data-slot="counts">
+            <span [class]="t.diffCountAdd">+{{ diff().addedCount }}</span>
+            <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
+          </span>
+        }
+        @if (rowStatus() === 'running') {
+          <span [class]="t.rowRunning" data-slot="running">{{ 'harness.workspace.tools.running' | translate }}</span>
+        }
+      }
+      <ngx-decaf-chat-icon
+        name="chevron-down"
+        [size]="14"
+        [className]="t.rowChevron + ' ' + (expanded() ? t.rowChevronOpen : '')"
+      />
+    </ngx-decaf-button>
+    @if (expanded()) {
+      <div [class]="t.rowBody" data-slot="content" [id]="contentId()">
+        @switch (rowKind()) {
+          @case ('shell') {
+            <div [class]="t.bodyCard">
+              <div [class]="t.bodyHeader" data-slot="command">{{ commandText() }}</div>
+              <pre [class]="t.bodyCode" data-slot="output" data-pane="output" tabindex="0">{{ outputText() || error() || '' }}</pre>
+            </div>
+          }
+          @case ('edit') {
+            <div [class]="t.bodyCard">
+              <div [class]="t.diffHeader">
+                <span [class]="t.diffPath" data-slot="path">{{ diff().path }}</span>
+                <span [class]="t.diffCounts">
+                  <span [class]="t.diffCountAdd">+{{ diff().addedCount }}</span>
+                  <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
+                </span>
+              </div>
+              <div data-slot="diff">
+                @for (line of diff().removed; track $index) {
+                  <div [class]="t.diffLine + ' ' + t.diffRemove" data-diff="removed">- {{ line }}</div>
+                }
+                @for (line of diff().added; track $index) {
+                  <div [class]="t.diffLine + ' ' + t.diffAdd" data-diff="added">+ {{ line }}</div>
+                }
+              </div>
+            </div>
+          }
+          @default {
+            <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
+            <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0">{{ argumentsText() }}</pre>
+            @if (resultText()) {
+              <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
+              <pre [class]="t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ resultText() }}</pre>
+            }
+          }
+        }
+      </div>
+    }
+  </section>
+} @else {
 <section [ngClass]="elementClass()" data-slot="root" [attr.data-state]="resolvedState()" [attr.data-tone]="tone()">
-  <header [ngClass]="theme.header" data-slot="header">
-    <span [ngClass]="theme.icon" data-slot="icon" aria-hidden="true"><ngx-decaf-icon name="box" [size]="16" /></span>
-    <div [ngClass]="theme.heading" data-slot="heading"><span [ngClass]="theme.name" data-slot="name">{{ title() || name() }}</span>@if (title() && name()) { <span [ngClass]="theme.toolName" data-slot="tool-name">{{ name() }}</span> }</div>
-    <span [ngClass]="[theme.status, toneClass()]" data-slot="status" [attr.data-tone]="tone()" [attr.data-busy]="busy() ? 'true' : null"><ngx-decaf-icon [name]="statusIcon()" [size]="13" />{{ ('component.agent.chat_tool.state.' + resolvedState()) | translate }}</span>
+  <header [ngClass]="t.header" data-slot="header">
+    <span [ngClass]="t.icon" data-slot="icon" aria-hidden="true"><ngx-decaf-icon name="box" [size]="16" /></span>
+    <div [ngClass]="t.heading" data-slot="heading"><span [ngClass]="t.name" data-slot="name">{{ title() || name() }}</span>@if (title() && name()) { <span [ngClass]="t.toolName" data-slot="tool-name">{{ name() }}</span> }</div>
+    <span [ngClass]="[t.status, toneClass()]" data-slot="status" [attr.data-tone]="tone()" [attr.data-busy]="busy() ? 'true' : null"><ngx-decaf-icon [name]="statusIcon()" [size]="13" />{{ ('component.agent.chat_tool.state.' + resolvedState()) | translate }}</span>
     @if (hasInput() || hasOutput() || error()) {
-      <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.trigger"
+      <ngx-decaf-button type="button" [unstyled]="true" [className]="t.trigger"
         [harnessInnerAria]="{ 'data-slot': 'trigger' }"
         [ariaLabel]="('component.agent.chat_tool.' + (expanded() ? 'hide_details' : 'show_details')) | translate"
         [ariaExpanded]="expanded()" [ariaControls]="contentId()" (clickEvent)="handleToggle()">
@@ -13,11 +103,12 @@
       </ngx-decaf-button>
     }
   </header>
-  @if (error()) { <p [ngClass]="theme.error" data-slot="error" role="alert" aria-live="assertive">{{ error() }}</p> }
+  @if (error()) { <p [ngClass]="t.error" data-slot="error" role="alert" aria-live="assertive">{{ error() }}</p> }
   @if (expanded()) {
-    <div [ngClass]="theme.content" data-slot="content" [id]="contentId()">
-      @if (hasInput()) { <div [ngClass]="theme.pane" data-slot="pane"><h4 [ngClass]="theme.paneTitle" data-slot="pane-title">{{ 'component.agent.chat_tool.input' | translate }}</h4><pre [ngClass]="theme.json" data-slot="json" data-pane="input" tabindex="0">{{ stringify(toolInput()) }}</pre></div> }
-      @if (hasOutput()) { <div [ngClass]="theme.pane" data-slot="pane"><h4 [ngClass]="theme.paneTitle" data-slot="pane-title">{{ 'component.agent.chat_tool.output' | translate }}</h4><pre [ngClass]="theme.json" data-slot="json" data-pane="output" tabindex="0">{{ stringify(toolOutput()) }}</pre></div> }
+    <div [ngClass]="t.content" data-slot="content" [id]="contentId()">
+      @if (hasInput()) { <div [ngClass]="t.pane" data-slot="pane"><h4 [ngClass]="t.paneTitle" data-slot="pane-title">{{ 'component.agent.chat_tool.input' | translate }}</h4><pre [ngClass]="t.json" data-slot="json" data-pane="input" tabindex="0">{{ stringify(toolInput()) }}</pre></div> }
+      @if (hasOutput()) { <div [ngClass]="t.pane" data-slot="pane"><h4 [ngClass]="t.paneTitle" data-slot="pane-title">{{ 'component.agent.chat_tool.output' | translate }}</h4><pre [ngClass]="t.json" data-slot="json" data-pane="output" tabindex="0">{{ stringify(toolOutput()) }}</pre></div> }
     </div>
   }
 </section>
+}

@@ -8,10 +8,19 @@ import {
   inject,
   input,
   model,
+  signal,
   untracked,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, NgxTranslateService, generateRandomValue, mergeTheme } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  NgxTranslateService,
+  generateRandomValue,
+  mergeTheme,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
   GenuiBlockComponent,
@@ -34,6 +43,8 @@ import type {
 import { DcfChatCodeBlockComponent } from '../chat-code-block/chat-code-block.component';
 import type { IChatCodeBlockTheme } from '../chat-code-block/theme';
 import { DcfChatMarkdownComponent } from '../chat-markdown/chat-markdown.component';
+import { DcfChatToolComponent, chatToolEditPath, chatToolKind } from '../chat-tool/chat-tool.component';
+import type { IChatToolTheme } from '../chat-tool/theme';
 import type { IChatMarkdownTheme } from '../chat-markdown/theme';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatReasoningComponent } from '../chat-reasoning/chat-reasoning.component';
@@ -98,6 +109,11 @@ export function formatMessageTimestamp(
   }).format(date);
 }
 
+/** One rendered entry of a message: a part or a folded tool group. */
+export type ChatMessageRenderRow =
+  | { kind: 'part'; part: AgentChatMessagePart; key: string }
+  | { kind: 'toolGroup'; parts: AgentChatToolPart[]; key: string };
+
 /** Single chat message: role avatar/label, text content, nested message parts (text, attachments, tools, reasoning, code), and an optional action list. */
 @Dynamic()
 @Component({
@@ -109,6 +125,8 @@ export function formatMessageTimestamp(
     DcfChatReasoningComponent,
     DcfChatCodeBlockComponent,
     DcfChatMarkdownComponent,
+    DcfChatToolComponent,
+    DcfButtonComponent,
     DcfChatReferenceTextComponent,
     DcfChatSkillRowComponent,
     GenuiFenceComponent,
@@ -156,6 +174,10 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly markdownTheme = input<Partial<IChatMarkdownTheme>>();
   /** Optional code-block theme forwarded through the markdown renderer. */
   readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
+  /** Opt-in: folds consecutive tool parts into a summary row and renders each tool as a row. */
+  readonly groupTools = input<boolean>(false);
+  /** Optional tool-row theme forwarded to the tool row components. */
+  readonly toolTheme = input<Partial<IChatToolTheme>>();
   /** Avatar display mode. */
   readonly avatar = input<'default' | 'none'>('default');
   /** Explicit avatar icon override. */
@@ -177,6 +199,46 @@ export class DcfChatMessageComponent implements IDecafComponent {
 
   /** Whether structured parts are present. */
   readonly hasParts = computed(() => this.parts().length > 0);
+  /** Open state of each folded tool group, keyed by the group key. */
+  readonly openGroups = signal<Record<string, boolean>>({});
+  /** Parts with consecutive tool calls folded when `groupTools` is on. */
+  readonly renderedParts = computed<Array<ChatMessageRenderRow>>(() => {
+    const parts = this.parts();
+    if (!this.groupTools()) {
+      return parts.map((part, index) => ({
+        kind: 'part' as const,
+        part,
+        key: `${index}:${part.id}`,
+      }));
+    }
+    const rows: ChatMessageRenderRow[] = [];
+    let index = 0;
+    while (index < parts.length) {
+      const part = parts[index];
+      if (part.kind === 'tool') {
+        const group: AgentChatToolPart[] = [];
+        let cursor = index;
+        while (cursor < parts.length && parts[cursor].kind === 'tool') {
+          group.push(parts[cursor] as AgentChatToolPart);
+          cursor += 1;
+        }
+        if (group.length === 1) {
+          rows.push({ kind: 'part', part, key: `${index}:${part.id}` });
+        } else {
+          rows.push({
+            kind: 'toolGroup',
+            parts: group,
+            key: `group:${group[0].id}`,
+          });
+        }
+        index = cursor;
+        continue;
+      }
+      rows.push({ kind: 'part', part, key: `${index}:${part.id}` });
+      index += 1;
+    }
+    return rows;
+  });
   readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`);
   /** Whether the standalone attachment list is shown (no attachment part present). */
   readonly showsAttachmentList = computed(
@@ -308,6 +370,93 @@ export class DcfChatMessageComponent implements IDecafComponent {
     if (!('presentationMeta' in meta)) return null;
     const spec = (meta as { presentationMeta?: unknown }).presentationMeta;
     return isGenuiSpec(spec) ? spec : null;
+  }
+
+  /**
+   * @description Whether a rendered row is a folded tool group
+   * @param row - Row from {@link renderedParts}.
+   * @returns `true` for a folded tool group.
+   */
+  isToolGroup(row: ChatMessageRenderRow): boolean {
+    return row.kind === 'toolGroup';
+  }
+
+  /**
+   * @description Extract the tool parts of a folded tool group row
+   * @param row - Row from {@link renderedParts}.
+   * @returns The grouped tool parts, or an empty array for a part row.
+   */
+  asGroupParts(row: ChatMessageRenderRow): AgentChatToolPart[] {
+    return row.kind === 'toolGroup' ? row.parts : [];
+  }
+
+  /**
+   * @description Extract the message part of a part row
+   * @param row - Row from {@link renderedParts}.
+   * @returns The part, or the first grouped part for a defensive fallback.
+   */
+  asPart(row: ChatMessageRenderRow): AgentChatMessagePart {
+    return row.kind === 'part' ? row.part : row.parts[0];
+  }
+
+  /**
+   * @description Map a decaf tool status to the tool component's state vocabulary
+   * @param tool - Tool part.
+   * @returns The matching `AgentChatToolCallState`.
+   */
+  toolPartState(tool: AgentChatToolPart): 'input-available' | 'output-available' | 'output-error' {
+    if (tool.status === 'succeeded') return 'output-available';
+    if (tool.status === 'failed') return 'output-error';
+    return 'input-available';
+  }
+
+  /**
+   * @description Whether a tool group is expanded
+   * @param key - Group key from {@link renderedParts}.
+   * @returns `true` when the group list is shown.
+   */
+  isGroupOpen(key: string): boolean {
+    return this.openGroups()[key] === true;
+  }
+
+  /**
+   * @description Toggle a tool group between folded and expanded
+   * @param key - Group key from {@link renderedParts}.
+   * @returns Nothing.
+   */
+  toggleGroup(key: string): void {
+    this.openGroups.update((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  /**
+   * @description Summary text of a folded tool group
+   * @summary Renders the translated "Ran N tool calls" label plus the changed-file count when
+   * at least one edit call succeeded in the group.
+   * @param parts - Grouped tool parts.
+   * @returns The visible and accessible summary text.
+   */
+  groupSummary(parts: AgentChatToolPart[]): string {
+    const count = parts.length;
+    const ranKey = 'harness.workspace.tools.ran';
+    const translatedRan = this.translate?.instant(ranKey, { count });
+    const ran =
+      translatedRan && translatedRan !== ranKey
+        ? translatedRan
+        : `Ran ${count} tool calls`;
+    const files = new Set<string>();
+    for (const tool of parts) {
+      if (tool.status !== 'succeeded') continue;
+      if (chatToolKind(tool.name) !== 'edit') continue;
+      files.add(chatToolEditPath(tool.name, tool.input) || tool.id);
+    }
+    if (files.size === 0) return ran;
+    const key = files.size === 1 ? 'harness.workspace.tools.files_changed_one' : 'harness.workspace.tools.files_changed';
+    const translatedFiles = this.translate?.instant(key, { count: files.size });
+    const filesText =
+      translatedFiles && translatedFiles !== key
+        ? translatedFiles
+        : `${files.size} ${files.size === 1 ? 'file' : 'files'} changed`;
+    return `${ran} · ${filesText}`;
   }
 
   /** Tracks message parts by id. */
