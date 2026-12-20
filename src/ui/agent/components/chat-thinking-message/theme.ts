@@ -5,6 +5,9 @@ export interface IChatThinkingMessageTheme {
   readonly label: string;
   readonly lines: string;
   readonly line: string;
+  readonly inline: string;
+  readonly inlineIcon: string;
+  readonly inlineLabel: string;
 }
 
 export const chatThinkingMessageTheme = {
@@ -15,4 +18,7 @@ export const chatThinkingMessageTheme = {
   label: 'mb-2 block font-medium',
   lines: 'flex flex-col gap-2',
   line: 'block h-2 rounded-full bg-neutral-200 dark:bg-neutral-700',
+  inline: 'flex min-w-0 items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400',
+  inlineIcon: 'inline-flex size-4 shrink-0 items-center justify-center',
+  inlineLabel: 'whitespace-nowrap',
 } as const satisfies IChatThinkingMessageTheme;

@@ -242,6 +242,9 @@
           "done": "Done",
           "failed": "Failed"
         }
+      },
+      "greeting": {
+        "title": "What do you want to work on?"
       }
     },
     "ai": {
@@ -2069,6 +2072,12 @@
         "copy": "Copy",
         "copied": "Copied",
         "wrap": "Wrap lines"
+      },
+      "thinking": {
+        "label": "Thinking"
+      },
+      "conversation": {
+        "jump_to_latest": "Jump to latest"
       }
     }
   }

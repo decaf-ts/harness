@@ -3,9 +3,11 @@ import type {
   IChatCodeBlockTheme,
   IChatComposerTheme,
   IChatConversationTheme,
+  IChatGreetingTheme,
   IChatMarkdownTheme,
   IChatMessageActionsTheme,
   IChatMessageTheme,
+  IChatThinkingMessageTheme,
   IChatToolTheme,
 } from '@harness/agent';
 
@@ -97,6 +99,24 @@ export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> 
   root: 'dcf-chat-conversation relative grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] bg-transparent text-[var(--dcf-harness-fg)]',
   transcript:
     'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 scroll-smooth motion-reduce:scroll-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
+  scroll:
+    'absolute bottom-3 left-1/2 z-10 inline-flex size-7 min-h-0 min-w-0 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',
+  empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
+};
+
+/** Greeting theme override: the 672 px centred heading of an empty session. */
+export const harnessWorkspaceGreetingTheme: Partial<IChatGreetingTheme> = {
+  root: 'dcf-chat-greeting mx-auto min-w-0 w-full max-w-2xl text-[var(--dcf-harness-fg)]',
+  title:
+    'm-0 text-[length:var(--dcf-harness-font-size-settings-title)] font-medium leading-tight text-[var(--dcf-harness-fg)]',
+};
+
+/** Thinking theme override: the compact muted status row shown while no text streamed yet. */
+export const harnessWorkspaceThinkingTheme: Partial<IChatThinkingMessageTheme> = {
+  inline:
+    'dcf-chat-thinking-message flex min-w-0 items-center gap-2 text-sm leading-[22.12px] text-[var(--dcf-harness-fg-muted)]',
+  inlineIcon: 'inline-flex size-4 shrink-0 items-center justify-center',
+  inlineLabel: 'whitespace-nowrap',
 };
 
 /** Message theme override: user bubble and plain assistant text over the full column. */

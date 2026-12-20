@@ -242,6 +242,9 @@
           "done": "Concluído",
           "failed": "Falhou"
         }
+      },
+      "greeting": {
+        "title": "No que você quer trabalhar?"
       }
     },
     "ai": {
@@ -1974,6 +1977,12 @@
         "copy": "Copiar",
         "copied": "Copiado",
         "wrap": "Quebrar linhas"
+      },
+      "thinking": {
+        "label": "Pensando"
+      },
+      "conversation": {
+        "jump_to_latest": "Ir para o fim"
       }
     }
   }

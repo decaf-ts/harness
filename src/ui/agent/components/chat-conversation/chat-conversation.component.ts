@@ -67,6 +67,8 @@ export class DcfChatConversationComponent implements IDecafComponent, AfterViewC
   readonly emptyMessage = input<string | null>(null);
   /** Whether the empty state is rendered. */
   readonly showEmptyMessage = input<boolean>(true);
+  /** Optional translation key overriding the scroll-to-bottom accessible name. */
+  readonly scrollLabel = input<string | null>(null);
   /** Distance in pixels from the bottom before the user is considered scrolled up. */
   readonly scrollThreshold = input<number>(48);
   readonly className = input('');

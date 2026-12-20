@@ -32,6 +32,7 @@ import {
   DcfChatComposerComponent,
   DcfChatContextMeterComponent,
   DcfChatConversationComponent,
+  DcfChatGreetingComponent,
   DcfChatMessageActionsComponent,
   DcfChatMessageComponent,
   DcfChatMicButtonComponent,
@@ -61,9 +62,11 @@ import {
   harnessWorkspaceComposerTheme,
   harnessWorkspaceCodeBlockTheme,
   harnessWorkspaceConversationTheme,
+  harnessWorkspaceGreetingTheme,
   harnessWorkspaceMarkdownTheme,
   harnessWorkspaceMessageActionsTheme,
   harnessWorkspaceMessageTheme,
+  harnessWorkspaceThinkingTheme,
   harnessWorkspaceToolTheme,
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
@@ -74,6 +77,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
   standalone: true,
   imports: [
     DcfChatConversationComponent,
+    DcfChatGreetingComponent,
     DcfChatMessageActionsComponent,
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
@@ -103,6 +107,10 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly codeBlockTheme = harnessWorkspaceCodeBlockTheme;
   /** Tool-row theme override carrying the reference row and expanded body classes. */
   protected readonly toolTheme = harnessWorkspaceToolTheme;
+  /** Greeting theme override carrying the centred empty-session heading. */
+  protected readonly greetingTheme = harnessWorkspaceGreetingTheme;
+  /** Thinking theme override carrying the compact inline status row. */
+  protected readonly thinkingTheme = harnessWorkspaceThinkingTheme;
   /** Message actions theme override carrying the 28 px ghost copy button. */
   protected readonly messageActionsTheme = harnessWorkspaceMessageActionsTheme;
   /** Composer theme override carrying the harness card look. */

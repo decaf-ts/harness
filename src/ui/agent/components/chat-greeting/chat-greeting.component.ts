@@ -28,6 +28,7 @@ import {
   Dynamic,
   generateRandomValue,
   NgxMediaService,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { ChatGreetingVariant } from './theme';
@@ -49,7 +50,12 @@ import type { IChatGreetingTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatGreetingComponent implements IDecafComponent {
-  readonly theme: IChatGreetingTheme = chatGreetingTheme;
+  /** Optional theme override merged over {@link chatGreetingTheme}. */
+  readonly theme = input<Partial<IChatGreetingTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatGreetingTheme>(() =>
+    mergeTheme<IChatGreetingTheme>(chatGreetingTheme, this.theme())
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -69,6 +75,8 @@ export class DcfChatGreetingComponent implements IDecafComponent {
   readonly linkLabel = input<string | null>(null);
   /** Whether the greeting animates in. */
   readonly animated = input<boolean>(true);
+  /** Whether the body message paragraph is rendered; defaults to rendering it. */
+  readonly showMessage = input<boolean>(true);
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
   /** Unique component instance id. */
@@ -87,10 +95,10 @@ export class DcfChatGreetingComponent implements IDecafComponent {
     this.variant() === 'info' || this.variant() === 'greeting' ? this.variant() : 'greeting'
   );
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(
-    () =>
-      `${chatGreetingTheme.root} ${chatGreetingTheme.variant[this.resolvedVariant()]} ${this.animated() ? chatGreetingTheme.animated : ''} ${this.className()}`
-  );
+  readonly elementClass = computed(() => {
+    const theme = this.resolvedTheme();
+    return `${theme.root} ${theme.variant[this.resolvedVariant()]} ${this.animated() ? theme.animated : ''} ${this.className()}`.trim();
+  });
 
   constructor() {
     effect(() => {

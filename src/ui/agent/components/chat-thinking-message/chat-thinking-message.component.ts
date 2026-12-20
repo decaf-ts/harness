@@ -15,7 +15,7 @@ import {
   untracked,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatThinkingMessageTheme } from './theme';
@@ -32,7 +32,14 @@ import type { IChatThinkingMessageTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatThinkingMessageComponent implements IDecafComponent {
-  readonly theme: IChatThinkingMessageTheme = chatThinkingMessageTheme;
+  /** Optional theme override merged over {@link chatThinkingMessageTheme}. */
+  readonly theme = input<Partial<IChatThinkingMessageTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatThinkingMessageTheme>(() =>
+    mergeTheme<IChatThinkingMessageTheme>(chatThinkingMessageTheme, this.theme())
+  );
+  /** Presentation variant: the original card or the compact inline status row. */
+  readonly variant = input<'default' | 'inline'>('default');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
@@ -51,7 +58,7 @@ export class DcfChatThinkingMessageComponent implements IDecafComponent {
     Array.from({ length: Math.max(1, Math.floor(this.lines())) }, (_, index) => index)
   );
   readonly accessibleLabel = computed(() => this.label() || 'component.agent.thinking.label');
-  readonly elementClass = computed(() => `${chatThinkingMessageTheme.root} ${this.className()}`);
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
 
   constructor() {
     effect(() => {

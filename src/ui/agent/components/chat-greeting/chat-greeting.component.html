@@ -1,3 +1,4 @@
+@let t = resolvedTheme();
 <section
   [class]="elementClass()"
   [attr.data-variant]="resolvedVariant()"
@@ -6,19 +7,21 @@
   [attr.aria-label]="title() || ('component.agent.greeting.title' | translate)"
 >
   @if (resolvedVariant() === 'info') {
-    <span [class]="theme.iconContainer" data-slot="icon" aria-hidden="true">
-      <ngx-decaf-icon [name]="icon()" [size]="iconSize()" [className]="theme.icon" />
+    <span [class]="t.iconContainer" data-slot="icon" aria-hidden="true">
+      <ngx-decaf-icon [name]="icon()" [size]="iconSize()" [className]="t.icon" />
     </span>
   }
 
-  <h2 [class]="resolvedVariant() === 'info' ? theme.titleInfo : theme.title" data-slot="title">
+  <h2 [class]="resolvedVariant() === 'info' ? t.titleInfo : t.title" data-slot="title">
     {{ title() || ('component.agent.greeting.title' | translate) }}
   </h2>
-  <p [class]="theme.message" data-slot="message">
-    {{ message() || ('component.agent.greeting.message' | translate) }}
-  </p>
+  @if (showMessage()) {
+    <p [class]="t.message" data-slot="message">
+      {{ message() || ('component.agent.greeting.message' | translate) }}
+    </p>
+  }
 
-  <div [class]="theme.content[resolvedVariant()]" data-slot="content">
+  <div [class]="t.content[resolvedVariant()]" data-slot="content">
     <ng-content />
   </div>
 
@@ -27,12 +30,12 @@
     <ngx-decaf-button
       [href]="linkHref() ?? undefined"
       [unstyled]="true"
-      [className]="theme.link"
+      [className]="t.link"
       [harnessInnerAria]="{ 'data-slot': 'link' }"
       [label]="linkLabel() || 'component.agent.greeting.link'"
       (clickEvent)="handleLinkClick($event)"
     />
-    <ngx-decaf-icon name="chevron-down" [className]="theme.linkIcon" ariaLabel="" aria-hidden="true" />
+    <ngx-decaf-icon name="chevron-down" [className]="t.linkIcon" ariaLabel="" aria-hidden="true" />
     </div>
   }
 </section>
