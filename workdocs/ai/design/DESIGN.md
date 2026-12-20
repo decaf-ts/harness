@@ -278,7 +278,7 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 
 ### Content widths
 
-- Chat transcript column: `clamp(680px, 64cqw, 880px)` with `2.5rem` horizontal padding; composer card shares the same `clamp` plus `2rem`.
+- Workspace chat transcript column: `max-w-3xl` (768 px) centred with transcript padding `20px 16px 0` and `18px` between turn items; the composer card stays capped at `768px` and centred.
 - Project page: three-column layout `minmax(180px, 220px) minmax(0, 1fr) minmax(220px, 280px)`, collapsing to two columns at `1280px` and one at `1024px`; the project list is 3 cards per row, 2 at `1024px`, 1 at `640px`.
 - Workspace session page: `minmax(180px, 240px) minmax(0, 1fr) minmax(240px, 320px)`, two columns at `1100px`, one at `640px`.
 - Providers page: main + `minmax(18rem, 22rem)` routing column, one column at `960px`.
@@ -302,7 +302,7 @@ Elevation is token-driven and restrained:
 ## Shapes
 
 - Core radius `0.625rem` (10px); `sm` `calc(0.625rem * 0.6)` (`6px`), `md` `calc(0.625rem * 0.8)` (`8px`), `lg`/`xl` `calc(0.625rem * 1.4)` (`14px`), full `999px`.
-- Component radii: cards/dialogs/panels `0.875rem` (`rounded-[0.875rem]`) or `0.625rem` for workspace regions; buttons/inputs/menu items `0.625rem`; command-item/menu rows `6px`; chat bubbles `0.5rem`; settings rows/actions `16px`; settings dialog `24px`; window `18px`; chat composer `20px`; topbar control `7px`.
+- Component radii: cards/dialogs/panels `0.875rem` (`rounded-[0.875rem]`) or `0.625rem` for workspace regions; buttons/inputs/menu items `0.625rem`; command-item/menu rows `6px`; user chat bubbles `10px`; code blocks `10px`; settings rows/actions `16px`; settings dialog `24px`; window `18px`; chat composer `20px`; topbar control `7px`.
 
 ## Motion
 
@@ -318,6 +318,31 @@ Icons are the library `ngx-decaf-icon`/Tabler set (inline SVG, `stroke-width: 1.
 ## Components
 
 Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the harness/agent components under `src/ui/*` (`@harness/ui`, `@harness/agent`, etc.). Theme class strings live in each component's `theme.ts` and combine Tailwind utilities with their `dark:` counterparts.
+
+### Conversation body
+
+The workspace chat body (`harness-workspace-chat`) restyles the shared chat components through
+their `theme` inputs (AD-003) using only `--dcf-harness-*` tokens so light and dark follow the same
+palette: the user message is a right-aligned `10px` raised bubble (`max-width: min(78%, 560px)`,
+padding `10px 12px`, 14 px / 1.55), the assistant message is plain 14 px / 22.12 px text over the
+full 768 px column, and the transcript has no outer card, download toolbar or inline reasoning.
+Hover/focus action rows reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` /
+localized timestamp by opacity only (150 ms ease-out, zero movement; reduced motion collapses the
+duration to `0s`).
+
+Markdown assistant text renders through `ngx-decaf-chat-markdown` and `parseChatMarkdown` (no HTML
+injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
+h2/h3 14 px semibold with 12/4 px margins, lists indented 16 px with 4 px item gaps, blockquotes
+with a 12 px left padding and 1 px rule, tables at 12 px with 6×10 px cells inside a horizontal
+scroll wrapper, inline code 12 px mono on the code fill with the markdown-code text token, safe
+links in the markdown-link token, and fenced code as a 768 px `10px` card with language label and
+hover/focus-revealed wrap and copy controls. Tool calls render as 20 px inline rows (shell command,
+edit diff with `+N -M` counts, generic JSON arguments/result, 22 px subagent rows with
+name/task/status); consecutive tool calls fold into "Ran N tool calls" plus the changed-file count.
+A running turn without assistant text shows the compact inline `Thinking` row, an empty session
+shows the centred `max-w-2xl` greeting heading, and scrolling more than 48 px above the bottom
+shows a centred 28×28 round "Jump to latest" button 12 px above the transcript bottom. The per-turn
+timer and approval dock are separate slices and remain out of this body pass.
 
 ### Menu/sidebar
 

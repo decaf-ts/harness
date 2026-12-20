@@ -43,3 +43,5 @@ The library icon renders a labelled SVG with `role="img"` and `aria-label` when 
 `chat-icon.component.spec.ts` contains the upstream cases (titles retained) and the generic signal, theme, palette, library-component and accessibility proofs.
 
 `src/stories/agent/chat-icon.stories.ts` preserves the upstream Bot, User, Attachment, Loader and Labelled examples, adds the full glyph gallery, and ends with Dark mode.
+
+Additional glyphs added for the conversation body: `chevron-right`, `file-edit`, `search`, `terminal`, `tool` and `wrap` map to their Tabler sprite symbols.

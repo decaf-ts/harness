@@ -58,3 +58,13 @@ npm run test:fast -- --include='**/chat-conversation.component.spec.ts'
 The spec preserves the upstream test titles and proves the signal inputs, the empty and scroll
 states, the transcript export, the dark palette, the library controls, the accessibility contract
 and every theme slot by name through the DOM.
+
+## Theme and empty-state overrides
+
+`theme` accepts a partial `IChatConversationTheme` merged by `mergeTheme`, letting a host make the
+root transparent, adjust transcript padding/gap and restyle the scroll affordance. `scrollLabel`
+overrides the scroll-to-bottom accessible name (the workspace passes
+`component.agent.conversation.jump_to_latest`), `showEmptyMessage` hides the default empty copy,
+and `downloadEnabled` turns off the download toolbar. Projected empty content is still matched by
+the `ngx-decaf-chat-greeting, [chatConversationEmpty]` selector, so wrap projected content in an
+element carrying `chatConversationEmpty` when it needs extra layout.

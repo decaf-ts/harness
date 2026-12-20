@@ -21,7 +21,7 @@ import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { chatThinkingMessageTheme } from './theme';
 import type { IChatThinkingMessageTheme } from './theme';
 
-/** Typing/thinking placeholder with an optional avatar and animated line widths. */
+/** Typing/thinking placeholder with an optional avatar and animated line widths, or a compact inline status row. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-thinking-message',

@@ -63,3 +63,12 @@ npm run test:fast -- --include='**/chat-code-block.component.spec.ts'
 
 The spec renders the component for real and proves the tokenizer, the header precedence, the copy
 flow, the accessibility contract and every theme slot and token type through the DOM.
+
+## Theme, revealable actions and wrap
+
+`theme` accepts a partial `IChatCodeBlockTheme` merged by `mergeTheme`. The opt-in `revealActions`
+input groups the header controls in the `actions` slot (for example to reveal them on hover or
+focus-within), and `wrapToggle` adds a wrap control with `aria-pressed` that toggles the `preWrap`
+slot and the translated `component.agent.code_block.wrap` label. The copy label in reveal mode uses
+`component.agent.code_block.copy` / `component.agent.code_block.copied`. Defaults keep the
+original header DOM and visible copy control.

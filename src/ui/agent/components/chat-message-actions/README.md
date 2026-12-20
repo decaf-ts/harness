@@ -42,3 +42,11 @@ Translation keys are under `component.agent.messageActions` for the toolbar and 
 - An existing vote initializes the pressed state; selecting it again clears the vote.
 
 The component reports intent only. Its consumer decides whether an edit or deletion is allowed and persists the resulting state.
+
+## Theme and copy label overrides
+
+`theme` accepts a partial `IChatMessageActionsTheme` merged by `mergeTheme`. `copyLabelKey`
+overrides the copy action's translated accessible name (for example
+`component.agent.message.copy_user` or `component.agent.message.copy_assistant`). The copy control
+exposes `data-copied="true"` while its two-second copied state is active; clipboard rejection still
+lets the state settle and emits `copy`.

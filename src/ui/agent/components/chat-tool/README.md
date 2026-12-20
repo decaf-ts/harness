@@ -38,3 +38,15 @@ Import `DcfChatToolComponent` from `@decaf-ts/for-angular/agent`.
 component checks for signals, theme slots, computed styles, dark palette, library controls,
 translated names, focus, and target size. `src/stories/agent/chat-tool.stories.ts` ports all six
 upstream stories and includes state and dark mode coverage.
+
+## Row variant
+
+`theme` accepts a partial `IChatToolTheme` merged by `mergeTheme`. `variant="row"` renders the
+conversation-body row: a 20 px trigger with a kind icon, label and target, hover-revealed chevron
+that rotates when open, and an expanded body chosen by `chatToolKind`: shell commands show the
+command and output in a code surface, edit tools show the path and added/removed lines with `+N -M`
+counts from `chatToolDiff`, and every other tool (including subagent calls, rendered as a 22 px
+row with agent name, task and status) shows formatted `Arguments` and `Result` JSON through
+`formatToolValue`. Running states show a spinner and the translated running label. The exported
+helpers `chatToolKind`, `chatToolTarget`, `chatToolEditPath` and `chatToolDiff` are pure and shared
+with the tool-group summary in `chat-message`.

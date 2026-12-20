@@ -34,3 +34,9 @@ Translation key: `component.agent.thinking.label`.
 - Set `animated` to false to keep a static placeholder; reduced-motion users also receive a static presentation.
 
 This component has no event outputs because it represents passive work state. The parent chat owns when it appears and disappears.
+
+## Theme and inline variant
+
+`theme` accepts a partial `IChatThinkingMessageTheme` merged by `mergeTheme`. `variant="inline"`
+renders a compact muted status row with a spinner icon and the translated `Thinking` label instead
+of the avatar/skeleton card; the `inline`, `inlineIcon` and `inlineLabel` slots style that row.

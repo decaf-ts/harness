@@ -30,7 +30,7 @@ import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/h
 import { chatConversationTheme } from './theme';
 import type { IChatConversationTheme } from './theme';
 
-/** Scrollable transcript container: renders the message list, empty state, scroll-to-bottom affordance, and transcript download (markdown export). */
+/** Scrollable transcript container: renders the message list, empty state, configurable scroll-to-bottom affordance, and optional transcript download (markdown export). */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-conversation',

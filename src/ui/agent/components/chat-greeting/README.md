@@ -62,3 +62,8 @@ defines the keyframes used by the entrance animation and the host's block layout
 
 `chat-greeting.component.spec.ts` retains all seven upstream behavior tests and adds the signal,
 theme, computed-style, palette, library-component and accessibility contract proofs.
+
+## Theme and message visibility
+
+`theme` accepts a partial `IChatGreetingTheme` merged by `mergeTheme`. `showMessage` (default
+`true`) hides the body paragraph when only the heading should render.

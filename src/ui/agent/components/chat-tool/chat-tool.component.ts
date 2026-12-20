@@ -214,7 +214,7 @@ function outputText(value: unknown): string {
   }
 }
 
-/** Collapsible tool-call card showing the tool name, lifecycle state, and input/output/error payloads. */
+/** Collapsible tool-call card or inline conversation row showing the tool name, lifecycle state, and input/output/error payloads. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-tool',

@@ -110,3 +110,18 @@ The spec proves the 25 delivered behavior tests (role classes, avatar modes, pro
 rendering, attachment suppression, action chips, streaming/pending busy state, GenUI seams, focus
 indicators), the dark palette reaction, the `elementClass` join and a named `expectSlotRendered`
 walk over the 27 theme slots and every key of the `state`, `bodyState` and `toolState` maps.
+
+## Conversation-body overrides
+
+`DcfChatMessageComponent` accepts a `theme` input merged with `mergeTheme` and opt-in inputs that
+reproduce the original DOM when left at their defaults: `showMeta` hides the avatar/role/timestamp
+header, `hideReasoning` omits inline reasoning parts, `renderMarkdown` routes assistant text through
+`ngx-decaf-chat-markdown` with the optional `markdownTheme` and `codeBlockTheme` overrides, and
+`groupTools` folds consecutive tool parts into a summary row while rendering each tool as a compact
+row through `ngx-decaf-chat-tool` with the optional `toolTheme` override. The extra theme slots
+`textUser` and `toolGroup`/`toolGroupButton`/`toolGroupLabel`/`toolGroupChevron`/
+`toolGroupChevronOpen`/`toolGroupList` restyle those states without changing default output.
+
+The exported `formatMessageTimestamp` helper and the public `formatTimestamp(value, now?)` method
+format timestamps as `HH:MM` (today), `Yesterday · HH:MM` (yesterday), a localized date and time
+(older), or nothing for missing/unparsable values, using `component.agent.message.yesterday`.

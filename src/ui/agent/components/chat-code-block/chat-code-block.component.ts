@@ -276,7 +276,7 @@ export function tokenizeAgentChatCode(code: string, language: string | null, hig
   return tokens;
 }
 
-/** Syntax-highlighted code block: optional filename/title header, a lightweight tokenizer for common languages, and copy-to-clipboard with a temporary confirmation state. */
+/** Syntax-highlighted code block: optional filename/title header with revealable actions, a lightweight tokenizer for common languages, wrap toggle, and copy-to-clipboard with a temporary confirmation state. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-code-block',
