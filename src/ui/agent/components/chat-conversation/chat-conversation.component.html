@@ -12,7 +12,7 @@
     <ng-content />
   </div>
   @if (scrolledUp()) {
-    <ngx-decaf-button [unstyled]="true" [className]="t.scroll" [harnessInnerAria]="{ 'data-slot': 'scroll' }" [aria-label]="(scrollLabel() || 'component.agent.conversation.scroll_to_bottom') | translate" (clickEvent)="scrollToBottom()">
+    <ngx-decaf-button [unstyled]="true" [class]="t.scrollHost" [className]="t.scroll" [harnessInnerAria]="{ 'data-slot': 'scroll' }" [aria-label]="(scrollLabel() || 'component.agent.conversation.scroll_to_bottom') | translate" (clickEvent)="scrollToBottom()">
       <ngx-decaf-icon name="chevron-down" size="small" aria-hidden="true" />
     </ngx-decaf-button>
   }

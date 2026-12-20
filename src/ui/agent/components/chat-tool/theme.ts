@@ -24,6 +24,7 @@ export interface IChatToolTheme {
   readonly rowLabel: string;
   readonly rowTarget: string;
   readonly rowRunning: string;
+  readonly rowFailed: string;
   readonly rowChevron: string;
   readonly rowChevronOpen: string;
   readonly rowBody: string;
@@ -91,6 +92,7 @@ export const chatToolTheme = {
   rowLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
   rowTarget: 'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-gray-500 dark:text-gray-400',
   rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-gray-500 dark:text-gray-400',
+  rowFailed: 'shrink-0 whitespace-nowrap text-xs leading-4 text-error-700 dark:text-error-300',
   rowChevron:
     'inline-flex size-4 shrink-0 items-center justify-center text-gray-500 transition-[opacity,transform] duration-150 motion-reduce:transition-none dark:text-gray-400',
   rowChevronOpen: '[transform:rotate(90deg)]',

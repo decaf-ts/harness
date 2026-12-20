@@ -19,6 +19,7 @@
  * @property {string} emptyMessage - Empty-state message text classes.
  * @property {string} scroll - Scroll-to-bottom button classes applied through the button
  * `className` input.
+ * @property {string} scrollHost - Classes applied to the scroll button host element (layout/placement).
  * @property {string} toolbar - Download toolbar footer classes.
  * @property {string} download - Download button classes applied through the button `className`
  * input.
@@ -31,6 +32,7 @@ export interface IChatConversationTheme {
   readonly empty: string;
   readonly emptyMessage: string;
   readonly scroll: string;
+  readonly scrollHost: string;
   readonly toolbar: string;
   readonly download: string;
 }
@@ -51,6 +53,7 @@ export const chatConversationTheme = {
   emptyMessage: 'm-0 max-w-xl text-sm text-gray-500 dark:text-gray-400',
   scroll:
     'dcf-touch-target absolute bottom-12 right-4 z-10 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-gray-300 bg-white text-primary-700 shadow-theme-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:border-gray-700 dark:bg-gray-800 dark:text-primary-300 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+  scrollHost: '',
   toolbar:
     'flex justify-end border-t border-dashed border-gray-300 px-3 py-2 dark:border-gray-700',
   download:

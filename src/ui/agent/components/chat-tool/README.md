@@ -47,6 +47,6 @@ that rotates when open, and an expanded body chosen by `chatToolKind`: shell com
 command and output in a code surface, edit tools show the path and added/removed lines with `+N -M`
 counts from `chatToolDiff`, and every other tool (including subagent calls, rendered as a 22 px
 row with agent name, task and status) shows formatted `Arguments` and `Result` JSON through
-`formatToolValue`. Running states show a spinner and the translated running label. The exported
+`formatToolValue`. Running states show a spinner and the translated running label; failed states show the translated failed label in the error tone instead of the running label or edit counts, and an expanded failed edit shows its error result below the diff. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported
 helpers `chatToolKind`, `chatToolTarget`, `chatToolEditPath` and `chatToolDiff` are pure and shared
 with the tool-group summary in `chat-message`.

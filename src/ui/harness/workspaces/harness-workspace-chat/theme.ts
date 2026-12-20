@@ -44,11 +44,12 @@ export const harnessWorkspaceChatTheme = {
   conversation: 'min-h-0 flex-1',
   messageColumn:
     'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
-  userTurn: 'group/message flex min-w-0 flex-col items-end gap-1',
+  userTurn: 'group/message flex min-w-0 flex-col gap-1',
   assistantTurn: 'group/message flex min-w-0 flex-col gap-1',
   userActions:
     'flex h-7 items-center justify-end gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
-  assistantActions: '-ml-1.5 flex h-7 items-center gap-0.5',
+  assistantActions:
+    '-ml-1.5 flex h-7 items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0!',
   timestamp:
     'px-0.5 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-75 whitespace-nowrap',
   timestampAssistant:
@@ -96,11 +97,12 @@ export const harnessWorkspaceAttachmentInputTheme: Partial<IChatAttachmentInputT
 
 /** Conversation theme override for the reference transcript surface (transparent, no toolbar chrome). */
 export const harnessWorkspaceConversationTheme: Partial<IChatConversationTheme> = {
-  root: 'dcf-chat-conversation relative grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] bg-transparent text-[var(--dcf-harness-fg)]',
+  root: 'dcf-chat-conversation relative flex h-full min-h-0 min-w-0 flex-col bg-transparent text-[var(--dcf-harness-fg)]',
   transcript:
     'flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-5 pb-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
+  scrollHost: 'flex w-full justify-center',
   scroll:
-    'absolute bottom-3 left-1/2 z-10 inline-flex size-7 min-h-0 min-w-0 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',
+    'mb-3 mt-2 z-10 flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] shadow-[var(--dcf-harness-shadow-theme-xs)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
 };
 
@@ -165,7 +167,7 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
 /** Markdown theme override matching the reference conversation typography and block measures. */
 export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
   root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
-  paragraph: 'my-2 break-words whitespace-pre-wrap',
+  paragraph: 'my-2 break-words',
   heading: 'font-semibold text-[var(--dcf-harness-fg)]',
   heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
   heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
@@ -191,6 +193,8 @@ export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
   em: 'italic',
   link: 'cursor-pointer text-[var(--dcf-harness-color-text-markdown-link)] underline underline-offset-2 hover:text-[var(--dcf-harness-color-text-markdown-link-hover)]',
   hr: 'my-2 border-0 border-t border-[var(--dcf-harness-color-border)]',
+  caret:
+    'ml-0.5 inline-block h-4 w-[3px] translate-y-0.5 animate-pulse rounded-full bg-[var(--dcf-harness-fg-muted)] align-middle motion-reduce:animate-none',
 };
 
 /** Code-block theme override matching the reference card, header controls and token colours. */
@@ -230,6 +234,7 @@ export const harnessWorkspaceToolTheme: Partial<IChatToolTheme> = {
   rowTarget:
     'min-w-0 truncate whitespace-nowrap text-sm leading-4 text-[var(--dcf-harness-fg-muted)]',
   rowRunning: 'shrink-0 whitespace-nowrap text-xs leading-4 text-[var(--dcf-harness-fg-muted)]',
+  rowFailed: 'shrink-0 whitespace-nowrap text-xs leading-4 text-[var(--dcf-harness-color-danger)]',
   rowChevron:
     'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/activity:opacity-100 group-focus-within/activity:opacity-100 motion-reduce:transition-none',
   rowChevronOpen: '[transform:rotate(90deg)] opacity-100',

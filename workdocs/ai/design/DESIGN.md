@@ -323,12 +323,12 @@ Use `@decaf-ts/for-angular` components first (`ngx-decaf-*`), then the harness/a
 
 The workspace chat body (`harness-workspace-chat`) restyles the shared chat components through
 their `theme` inputs (AD-003) using only `--dcf-harness-*` tokens so light and dark follow the same
-palette: the user message is a right-aligned `10px` raised bubble (`max-width: min(78%, 560px)`,
-padding `10px 12px`, 14 px / 1.55), the assistant message is plain 14 px / 22.12 px text over the
-full 768 px column, and the transcript has no outer card, download toolbar or inline reasoning.
-Hover/focus action rows reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` /
-localized timestamp by opacity only (150 ms ease-out, zero movement; reduced motion collapses the
-duration to `0s`).
+palette: the user message is a right-aligned `10px` raised bubble sized to its text up to `max-width:
+min(78%, 560px)` (padding `10px 12px`, 14 px / 1.55; short words never wrap per character), the
+assistant message is plain 14 px / 22.12 px text over the full 768 px column, and the transcript
+has no outer card, download toolbar or inline reasoning. Hover/focus action rows for both roles
+reveal a 28×28 ghost copy button and an `HH:MM` / `Yesterday · HH:MM` / localized timestamp by
+opacity only (150 ms ease-out, zero movement; reduced motion collapses the duration to `0s`).
 
 Markdown assistant text renders through `ngx-decaf-chat-markdown` and `parseChatMarkdown` (no HTML
 injection, no extra dependency): paragraphs 8 px margins, h1 subtitle size with 14/6 px margins,
@@ -339,10 +339,16 @@ links in the markdown-link token, and fenced code as a 768 px `10px` card with l
 hover/focus-revealed wrap and copy controls. Tool calls render as 20 px inline rows (shell command,
 edit diff with `+N -M` counts, generic JSON arguments/result, 22 px subagent rows with
 name/task/status); consecutive tool calls fold into "Ran N tool calls" plus the changed-file count.
-A running turn without assistant text shows the compact inline `Thinking` row, an empty session
-shows the centred `max-w-2xl` greeting heading, and scrolling more than 48 px above the bottom
-shows a centred 28×28 round "Jump to latest" button 12 px above the transcript bottom. The per-turn
-timer and approval dock are separate slices and remain out of this body pass.
+Markdown paragraphs render without template whitespace (no leading space; inline code chips sit
+tight against following punctuation), and a streaming assistant answer shows its caret inline
+after the last text instead of on a new line; stopping/cancelling a turn clears the caret. Tool
+rows parse JSON-string arguments from durable tool calls, show each target (path/command) and a
+failed label instead of edit counts when the call failed or was denied. A running turn without
+assistant text shows the compact inline `Thinking` row, an empty session shows the centred
+`max-w-2xl` greeting heading, and scrolling more than 48 px above the bottom shows a centred 28×28
+round "Jump to latest" button 12 px above the chat region bottom in its own stacked seat below
+the transcript viewport, so it never covers text. The per-turn timer and approval dock are
+separate slices and remain out of this body pass.
 
 ### Menu/sidebar
 

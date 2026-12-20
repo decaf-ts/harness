@@ -62,7 +62,8 @@ and every theme slot by name through the DOM.
 ## Theme and empty-state overrides
 
 `theme` accepts a partial `IChatConversationTheme` merged by `mergeTheme`, letting a host make the
-root transparent, adjust transcript padding/gap and restyle the scroll affordance. `scrollLabel`
+root transparent, adjust transcript padding/gap, restyle the scroll affordance (`scroll`) and place
+its host element (`scrollHost`). `scrollLabel`
 overrides the scroll-to-bottom accessible name (the workspace passes
 `component.agent.conversation.jump_to_latest`), `showEmptyMessage` hides the default empty copy,
 and `downloadEnabled` turns off the download toolbar. Projected empty content is still matched by

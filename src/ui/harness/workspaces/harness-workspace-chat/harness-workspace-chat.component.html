@@ -30,7 +30,7 @@
             [attachments]="message.attachments"
             [parts]="message.parts ?? []"
             [actions]="message.actions ?? []"
-            [streaming]="message.streaming ?? false"
+            [streaming]="isStreamingMessage(message)"
             [pending]="message.pending ?? false"
             [avatar]="'none'"
             [showMeta]="false"

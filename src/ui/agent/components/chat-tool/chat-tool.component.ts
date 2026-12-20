@@ -62,6 +62,23 @@ function stringField(record: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Normalizes tool arguments that may arrive as an object or as a JSON-encoded string. */
+function parsedInput(input: unknown): Record<string, unknown> {
+  if (isRecord(input)) return input;
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return isRecord(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+  }
+  return {};
+}
+
 function splitDiffLines(value: unknown): string[] {
   if (typeof value !== 'string' || value.length === 0) return [];
   const lines = value.replace(/\r\n?/g, '\n').split('\n');
@@ -93,7 +110,7 @@ export function chatToolKind(name: string): ChatToolRowKind {
  * @returns The command, path, query or prompt, or an empty string.
  */
 export function chatToolTarget(name: string, input: unknown): string {
-  const record = isRecord(input) ? input : {};
+  const record = parsedInput(input);
   switch (chatToolKind(name)) {
     case 'shell': {
       const argv = Array.isArray(record['argv']) ? record['argv'].filter((item): item is string => typeof item === 'string') : [];
@@ -140,7 +157,7 @@ export function chatToolEditPath(name: string, input: unknown): string {
  * @returns The diff data shown in the row body and counted in the tool group summary.
  */
 export function chatToolDiff(name: string, input: unknown): ChatToolDiff {
-  const record = isRecord(input) ? input : {};
+  const record = parsedInput(input);
   const lower = (name ?? '').toLowerCase();
   let path = stringField(record, 'path');
   let added: string[] = [];
@@ -320,7 +337,7 @@ export class DcfChatToolComponent implements IDecafComponent {
   readonly rowTarget = computed<string>(() => chatToolTarget(this.name(), this.toolInput()));
   /** Command text shown in an expanded shell row. */
   readonly commandText = computed<string>(() => {
-    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    const record = parsedInput(this.toolInput());
     const argv = Array.isArray(record['argv']) ? record['argv'].filter((item): item is string => typeof item === 'string') : [];
     return argv.length ? argv.join(' ') : stringField(record, 'command') || stringField(record, 'action');
   });
@@ -334,12 +351,12 @@ export class DcfChatToolComponent implements IDecafComponent {
   readonly resultText = computed<string>(() => formatToolValue(this.toolOutput() ?? this.error() ?? undefined));
   /** Agent name shown by a subagent row. */
   readonly subagentName = computed<string>(() => {
-    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    const record = parsedInput(this.toolInput());
     return stringField(record, 'label') || this.name();
   });
   /** Task brief shown by a subagent row. */
   readonly subagentTask = computed<string>(() => {
-    const record = isRecord(this.toolInput()) ? this.toolInput() as Record<string, unknown> : {};
+    const record = parsedInput(this.toolInput());
     return stringField(record, 'prompt');
   });
   /** Translation key of the subagent row status. */

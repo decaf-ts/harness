@@ -109,7 +109,7 @@
                 <ngx-decaf-genui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
             } @else if (renderMarkdown() && role() !== 'user') {
-              <ngx-decaf-chat-markdown [text]="text.text" [streaming]="text.streaming ?? false" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
+              <ngx-decaf-chat-markdown [text]="text.text" [streaming]="streaming() && (text.streaming ?? false)" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
             } @else {
               <p [ngClass]="[role() === 'user' && t.textUser ? t.textUser : t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 {{ text.text }}
@@ -211,7 +211,7 @@
         }
         }
       }
-      @if (streaming()) {
+      @if (streaming() && !(renderMarkdown() && role() !== 'user')) {
         <span [ngClass]="t.caret" data-slot="caret" aria-hidden="true"></span>
       }
     </div>

@@ -264,6 +264,17 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   }
 
   /**
+   * @description Whether an assistant message is actively streaming in the current run
+   * @summary Gates the SDK message `streaming` flag on the chat `running` state so a
+   * cancelled or stopped turn clears the inline streaming caret immediately.
+   * @param {AgentChatMessageView} message Transcript entry.
+   * @returns {boolean} `true` while the message streams in a running chat.
+   */
+  protected isStreamingMessage(message: AgentChatMessageView): boolean {
+    return message.role === "assistant" && (message.streaming ?? false) && this.running();
+  }
+
+  /**
    * @description Whether a transcript entry has visible content to render
    * @summary Assistant messages that carry only hidden reasoning (or no content at all)
    * are omitted until visible text or tool parts arrive.

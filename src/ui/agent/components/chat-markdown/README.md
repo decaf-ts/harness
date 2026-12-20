@@ -16,7 +16,7 @@ horizontal rules, inline code, strong, emphasis and safe links. Raw HTML is neve
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `text` | `''` | Markdown source; an unterminated fence stays an open code block while streaming. |
-| `streaming` | `false` | Flags the root with `data-streaming` while the source grows. |
+| `streaming` | `false` | Flags the root with `data-streaming` and renders the inline `caret` slot after the last paragraph/heading/quote/list item while the source grows. |
 | `theme` | — | Partial `IChatMarkdownTheme` merged with `chatMarkdownTheme`. |
 | `codeBlockTheme` | — | Partial `IChatCodeBlockTheme` forwarded to every fenced code block. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | shared component defaults | Decaf component API. |
@@ -36,4 +36,5 @@ horizontal rules are parsed as typed blocks with no DOM or HTML strings.
 
 - External http(s) links render with `target="_blank"` and `rel="noopener noreferrer"`.
 - Fenced code blocks use `ngx-decaf-chat-code-block` with `revealActions` and `wrapToggle` on.
+- Inline tokens are rendered with no template whitespace between tokens and paragraphs use normal white-space, so paragraphs never start with a stray space and inline code chips leave no gap before a following comma or period.
 - `harness-file-preview` keeps its own smaller parser; the two are intentionally separate today.

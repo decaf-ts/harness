@@ -31,6 +31,7 @@
  * @property {string} em - Emphasis classes.
  * @property {string} link - Link classes.
  * @property {string} hr - Horizontal rule classes.
+ * @property {string} caret - Inline streaming caret classes shown after the last block when streaming.
  * @interface IChatMarkdownTheme
  * @memberOf module:agent/components/chat-markdown/theme
  */
@@ -57,6 +58,7 @@ export interface IChatMarkdownTheme {
   readonly em: string;
   readonly link: string;
   readonly hr: string;
+  readonly caret: string;
 }
 
 /**
@@ -67,7 +69,7 @@ export interface IChatMarkdownTheme {
  */
 export const chatMarkdownTheme = {
   root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-gray-900 dark:text-gray-100',
-  paragraph: 'my-2 break-words whitespace-pre-wrap',
+  paragraph: 'my-2 break-words',
   heading: 'font-semibold text-gray-900 dark:text-gray-100',
   heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
   heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
@@ -90,4 +92,6 @@ export const chatMarkdownTheme = {
   em: 'italic',
   link: 'cursor-pointer text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200',
   hr: 'my-2 border-0 border-t border-gray-200 dark:border-gray-700',
+  caret:
+    'ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-primary-600 align-middle motion-reduce:animate-none dark:bg-gray-200',
 } as const satisfies IChatMarkdownTheme;

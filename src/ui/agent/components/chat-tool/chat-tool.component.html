@@ -32,7 +32,7 @@
         @if (rowTarget()) {
           <span [class]="t.rowTarget" data-slot="target">{{ rowTarget() }}</span>
         }
-        @if (rowKind() === 'edit') {
+        @if (rowKind() === 'edit' && rowStatus() !== 'failed') {
           <span [class]="t.diffCounts" data-slot="counts">
             <span [class]="t.diffCountAdd">+{{ diff().addedCount }}</span>
             <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
@@ -40,6 +40,8 @@
         }
         @if (rowStatus() === 'running') {
           <span [class]="t.rowRunning" data-slot="running">{{ 'harness.workspace.tools.running' | translate }}</span>
+        } @else if (rowStatus() === 'failed') {
+          <span [class]="t.rowFailed" data-slot="failed">{{ 'harness.workspace.tools.status.failed' | translate }}</span>
         }
       }
       <ngx-decaf-chat-icon
@@ -75,6 +77,10 @@
                 }
               </div>
             </div>
+            @if (rowStatus() === 'failed' && error()) {
+              <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
+              <pre [class]="t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ error() }}</pre>
+            }
           }
           @default {
             <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
