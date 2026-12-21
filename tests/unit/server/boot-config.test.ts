@@ -484,9 +484,9 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         "explicit persistence root wins"
       );
       report.assertToEqual(
-        ["cli-plugin"],
+        ["@decaf-ts/harness-genui", "cli-plugin"],
         resolved.enabledPlugins,
-        "command-line plugin lists still apply when no explicit list is given"
+        "command-line plugin lists still apply and keep the default plugins"
       );
 
       await submitReport(reporter, report, { status: 200, data: { resolved } });
@@ -518,6 +518,75 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
       );
 
       await submitReport(reporter, report, { status: 200, data: { failure } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 10 - the env/command-line path always keeps the default plugins",
+    async () => {
+      const report = newReport();
+      const { resolveHarnessBootConfig } = await import(
+        "../../../src/server/bootstrap"
+      );
+      const previous = process.env.PLUGINS__ENABLED__0;
+      try {
+        delete process.env.PLUGINS__ENABLED__0;
+        const unset = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToEqual(
+          ["@decaf-ts/harness-genui"],
+          unset.enabledPlugins,
+          "default plugin present with no env list"
+        );
+
+        process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
+        const withOther = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToEqual(
+          ["@decaf-ts/harness-genui", "@decaf-ts/harness-files"],
+          withOther.enabledPlugins,
+          "PLUGINS__ENABLED__0 adds to the defaults"
+        );
+
+        process.env.PLUGINS__ENABLED__0 = "";
+        const emptySlot = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToEqual(
+          ["@decaf-ts/harness-genui"],
+          emptySlot.enabledPlugins,
+          "empty template slot yields exactly the defaults"
+        );
+      } finally {
+        if (previous === undefined) delete process.env.PLUGINS__ENABLED__0;
+        else process.env.PLUGINS__ENABLED__0 = previous;
+      }
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { resolved: true },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 11 - an explicit enabledPlugins list still replaces the defaults",
+    async () => {
+      const report = newReport();
+      const { resolveHarnessBootConfig } = await import(
+        "../../../src/server/bootstrap"
+      );
+
+      const resolved = resolveHarnessBootConfig({
+        commandLine: ["--enable-plugin", "cli-plugin"],
+        enabledPlugins: [],
+      });
+      report.assertToEqual(
+        [],
+        resolved.enabledPlugins,
+        "explicit empty list gives no plugins"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { resolved },
+      });
     }
   );
 });
