@@ -78,15 +78,15 @@ export const harnessWorkspacesListTheme = {
   tabs: 'min-h-0',
   section: 'flex flex-col gap-3',
   sectionTitle:
-    'mb-0! text-base! font-semibold! text-gray-900! dark:text-white!',
+    'mb-0! text-base! font-semibold! text-[var(--dcf-harness-fg)]!',
   list: 'dcf-harness-workspaces-grid',
   card:
-    'h-full rounded-xl! border-gray-200! shadow-theme-xs! dark:border-gray-700!',
+    'h-full rounded-xl! border-[var(--dcf-harness-color-border)]! shadow-theme-xs!',
   cardEnter: 'animate-[dcf-harness-workspaces-enter_160ms_ease-out_both]',
   cardBody: 'flex h-full min-h-[170px] flex-col gap-3',
   cardHead: 'flex items-start justify-between gap-2',
   cardTitle:
-    'mb-0! text-base! font-semibold! text-gray-900! dark:text-white!',
+    'mb-0! text-base! font-semibold! text-[var(--dcf-harness-fg)]!',
   bookmark: 'shrink-0 text-gray-500 dark:text-gray-400',
   cardMeta: 'flex flex-wrap items-center gap-2',
   cardDate: 'text-xs font-bold tabular-nums text-gray-500 dark:text-gray-400',

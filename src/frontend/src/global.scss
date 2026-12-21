@@ -349,3 +349,86 @@ app-workspace-right-panel ngx-decaf-searchbar [class~="bg-white"] {
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-fg);
 }
+
+// Library class maps still paint Tailwind grays (TICKET-21-12-2026-18). These
+// rules are unlayered, so they win over the library utilities once, app-wide
+// (overlays included). Fields, cards and dividers take the composer/menu tokens.
+[class~="border-gray-100"],
+[class~="border-gray-200"],
+[class~="border-gray-300"],
+[class~="dark:border-gray-700"],
+[class~="dark:border-gray-800"] {
+  border-color: var(--dcf-harness-color-border);
+}
+
+[class~="text-gray-400"],
+[class~="text-gray-500"],
+[class~="text-gray-600"] {
+  color: var(--dcf-harness-fg-muted);
+}
+
+[class~="text-gray-700"],
+[class~="text-gray-800"],
+[class~="text-gray-900"],
+[class~="dark:text-gray-200"],
+[class~="dark:text-gray-300"] {
+  color: var(--dcf-harness-fg);
+}
+
+[class~="bg-gray-50"],
+[class~="bg-gray-100"],
+[class~="dark:bg-gray-800"],
+[class~="dark:bg-gray-900"] {
+  background-color: var(--dcf-harness-bg-2);
+}
+
+.dcf-card:not(.bg-transparent),
+[class~="bg-white"][class~="border"]:not(input, textarea, select, button, .dcf-searchbar-shell) {
+  background-color: var(--dcf-harness-card-background);
+  border-color: var(--dcf-harness-color-border);
+  color: var(--dcf-harness-card-foreground);
+}
+
+// Fields: inputs, textareas, selects, select triggers and search shells.
+input.border:not([type="checkbox"], [type="radio"]),
+textarea.border,
+select,
+.appearance-none.border:not(input, button),
+[class~="cursor-pointer"][class~="min-h-9"][class~="border"],
+.dcf-searchbar-shell {
+  background-color: var(--dcf-harness-color-bg-elevated);
+  border-color: var(--dcf-harness-color-border);
+  color: var(--dcf-harness-fg);
+
+  &:not([class*="border-error"], [class*="border-success"]):is(:focus, :focus-within) {
+    border-color: var(--dcf-harness-alias-border-focus);
+    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-alias-border-focus) 30%, transparent);
+  }
+}
+
+// The library select nests a bordered trigger inside a bordered box: one border.
+[class~="min-h-9"][class~="border"] [role="combobox"] {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--dcf-harness-fg-muted);
+}
+
+ion-modal,
+ion-popover {
+  --ion-background-color: var(--dcf-harness-card-background);
+}
+
+.dcf-crud-field ngx-decaf-label label {
+  color: var(--dcf-harness-fg) !important;
+}
+
+// Important library utilities cannot be beaten from here: swap their gray.
+[class~="bg-gray-200!"],
+[class~="dark:bg-gray-700!"] {
+  --color-gray-200: var(--dcf-harness-bg-2);
+  --color-gray-700: var(--dcf-harness-bg-2);
+}
