@@ -448,7 +448,7 @@ PLANNER: DONE
 
 ### Changed files and commits
 
-- `24582d4` `test(session): pin turn cancel contract` — `tests/integration/server/session-turn-cancel.test.ts`, `tests/integration/core/tool-cancel.test.ts`, `tests/integration/frontend/harness-agent-chat-transport.test.ts`, `tests/integration/frontend/harness-loopback-server.ts`, spec folder (`IMPLEMENTER-PROMPT.md`, `REPORT.md`, `REVIEWER-PROMPT.md`, `checks.md`, `plan.md`).
+- `24582d4` `test(session): pin turn cancel contract` — `tests/integration/server/session-turn-cancel.test.ts`, `tests/integration/core/tool-cancel.test.ts`, `tests/integration/frontend/harness-agent-chat-transport.test.ts`, `tests/integration/frontend/harness-loopback-server.ts`, spec folder (`REPORT.md`, `checks.md`, `plan.md`; the prompt files are gitignored and untracked).
 - `5fad485` `feat(session): cancel running turn and tools` — `src/server/controllers/sessions.controller.ts`, `src/server/services/SessionsApiService.ts`, `src/core/tools/Tool.ts`, `src/core/tools/ToolRegistry.ts`, `src/core/agent/AgentLoopService.ts` (tool signal pass), `src/frontend/src/app/services/harness-api.client.ts`, `src/frontend/src/app/transport/harness-agent-chat.transport.ts`, `jest.config.cjs`, `tests/integration/core/tool-cancel.test.ts`.
 - `9e8c725` `test(agent): pin request header snapshot` — `tests/unit/core/agent/request-snapshot.test.ts`, `tests/integration/core/agent-loop.test.ts`, `tests/unit/core/session/projections.test.ts`, `tests/unit/core/llm/redaction-security.test.ts`, `tests/integration/server/session-request-header.test.ts`.
 - `7e53c07` `feat(agent): record request header per provider call` — `src/core/llm/redaction.ts`, `src/core/agent/requestSnapshot.ts`, `src/core/agent/AgentLoopService.ts`, `tests/integration/core/agent-loop.test.ts`, `tests/unit/core/agent/request-snapshot.test.ts`.
@@ -577,3 +577,199 @@ passed at the final head.
 - implementer: not available
 
 STATUS: DONE
+
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`,
+head `5d05518fc366b0b6eef73821088845619f842f96`, base `cf7d325230df8f697295a87bbe5ed4c188410364`.
+Task diff read scoped to `## Files to change` plus the `REPORT.md` flagged path
+(`git diff <base>..HEAD -- <task paths>` and per-commit `git show` for the nine
+task commits; other lanes' commits on the branch excluded). Read-only on code;
+documentation fixes noted below. Text evidence:
+`evidence/review-head-t03-live-cancel.md`,
+`evidence/review-head-t04-live-request-header.md`,
+`evidence/review-head-gates.md`.
+
+Skills reviewed: `decaf-angular-consumer` (frontend transport/API client
+imports `@harness/ui`/`@harness/agent`/`@decaf-ts/harness/shared`, no library
+edits; `jest.config.cjs` maps the five `@harness/*` aliases), `typescript`
+(public snapshot/cancel interfaces typed, no `any` leaks in the new public
+contracts, lib/server and frontend typecheck clean), `skt-code-documenter`
+(touched JSDoc current; one PARITY typo fixed below), `code-reviewer`
+(correctness, redaction/security, regressions, test coverage). No skill carried
+a "Reviewer focus" section.
+
+### Gates rerun at head (one heavy command at a time, foreground)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Build | `npm run build` | exit 0 (`Scripts built successfully.`); generated `src/frontend/src/environments/environment.ts` rewritten and left uncommitted |
+| Scoped unit/integration (8 suites) | `checks.md` `Run unit` line with `--runInBand` | `Test Suites: 8 passed, 8 total`; `Tests: 45 passed, 45 total` |
+| 11-suite baseline consumer list | `evidence/BASELINE.md` command | `Test Suites: 11 passed, 11 total`; `Tests: 50 passed, 50 total` |
+| Transport suite (full) | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=4096" npx jest tests/integration/frontend/harness-agent-chat-transport.test.ts --runInBand --verbose` | `Tests: 1 failed, 5 passed, 6 total`; failure is STEP 4, the known base failure (`Expected no terminal is invented for a closed stream to be 0 and received 1`) |
+| Transport STEP 3 | same with `-t "STEP 3"` | `Tests: 5 skipped, 1 passed, 6 total` |
+| Typecheck library/server | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck | `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit 2>&1) \| grep 'error TS' \| grep -vc TS6059` | `0` |
+| Scoped lint | `npx eslint` over the changed source/test files (`--no-warn-ignored`) | `ESLint: No issues found` |
+| Full integration | not re-run by reviewer | implementer's detached run cut off at the flow 15-minute gate: 171 PASS / 21 FAIL suite lines, failing suites matching the unbuilt-plugin list in `BUG-21-12-2026-10`; every scoped/changed-path suite passes at head |
+
+### Live scenario at head (real model, text evidence only)
+
+- **T03 — PASS** (`evidence/review-head-t03-live-cancel.md`): built worktree
+  server, `PERSISTENCE__ADAPTER=ram`, isolated `HARNESS__HOME`/workspace in
+  scratch, real `custom` provider env loaded into the API process only
+  (`pdm`); running turn detected with `request/header` and no `turn/end`; POST
+  `/sessions/:id/turns/current/cancel` `{"reason":"live stop"}` -> `201`
+  `{ sessionId, cancelled: true }`; durable sequence ends `step/end`
+  (`cancelled: true`) and `turn/end` (`status: "cancelled"`,
+  `finishReason: "aborted"`), one `turn/end`, zero `assistant/message` (no
+  further provider output); second cancel -> `201` `cancelled: false`; unknown
+  session -> `404`; server PID stopped and port freed.
+- **T04 — PASS** (`evidence/review-head-t04-live-request-header.md`): one
+  real-model turn `pdm`; sequence `... request/header, assistant/message,
+  step/end, turn/end`; `request/header` count `1` = `assistant/message` count
+  `1`, header seq `6` before its assistant message; payload top-level keys
+  `agentId, header, request, sessionId, step, stepId, turnId`;
+  `header.provider: "custom"`, `header.model: "pdm"`, `header.system` length
+  `5605`, `header.tools` `49` schemas each with string `name`, string
+  `description`, object `parameters`; `request` keys `messages, model, system,
+  toolNames, truncated` (`model: "pdm"`, `system` length `4192`, `messages` 3,
+  `toolNames` 49 matching `header.tools` in order), no `signal`/`sessionId`/
+  `credentialScope`/`tools`, snapshot `9766` UTF-8 bytes. Redaction scan: the
+  one secret-shaped env value (`HARNESS__LLM__API_KEY`, name only, value never
+  printed) compared in-process against the serialized event log -> 0 leaked
+  values; the recorded `request/header` payload and its tool schemas hold no
+  env secret for this turn (see refusing finding 1 for the pattern gap).
+- **T05 residual — static checks PASS**: `projectSessionTurns` request-entry
+  case passes at head (`projection-turns.test.ts`); `chat-telemetry` strip
+  variant markup (`chat-telemetry.component.html:116-214`) and `theme.ts` are
+  unchanged by the diff; the turn template hides the chevron and passes
+  `undefined` for `ariaExpanded`/`ariaControls` when `hasEntries()` is false
+  (`chat-telemetry.component.html:11-18`); tool entries stay filtered from
+  `entryRows` and `projectSessionTurns` keeps them inline; the implementer's
+  C16/C17/C19/C20 walk evidence (`evidence/after-turn-panel-walk.md`) is
+  consistent with the observed DOM and the existing i18n keys. The frontend
+  `*.spec.ts` runner stays red at base (as documented in `checks.md`), so the
+  panel proof relies on the walks and static check.
+
+### Regression test check
+
+Per-test-commit runs in `git archive` copies with `node_modules` linked
+(`evidence/review-head-gates.md`):
+
+| Test commit | Result | Required |
+| --- | --- | --- |
+| `24582d4` (T03 tests) | suites fail: tool-cancel 3 failed; session-turn-cancel 2 failed + 404 case passed trivially (missing route is also 404); transport `Cannot find module '@harness/ui'` | fail before implementation (met at suite level) |
+| `9e8c725` (T04 tests) | agent-loop failed, redaction-security new case failed, request-snapshot failed (`Cannot find module .../requestSnapshot`), session-request-header failed; **`projections.test.ts` passed 11/11 including the new `request/header` case** | fail before implementation — **NOT met for `projections.test.ts`** (refusing finding 3) |
+| `fb57856` (T05 test) | projection-turns: 1 failed (`emits a request entry for a request/header event`), 5 passed | fail before implementation (met) |
+
+### Refusing findings
+
+1. **HIGH — Request-header redaction misses prefixed/underscore/camelCase
+   secret names** (`src/core/llm/redaction.ts:5`,
+   `src/core/agent/requestSnapshot.ts:12-13`). The `\b` word boundary before
+   `api[_-]?key|token|secret|password` and around the secret field names fails
+   when the name has a word character before the secret token, which is the
+   common env/JSON shape (`HARNESS__LLM__API_KEY=...`, `client_secret`,
+   `access_token`, `refresh_token`, `authToken`). This change newly records
+   `request.messages` and `extra` durably through `scrubSensitivePatterns` /
+   `SECRET_FIELD_PATTERN`; a user message or tool result echoing `.env.local`
+   (the project's own env template uses `HARNESS__LLM__API_KEY`) or a provider
+   `extra` with such a field is persisted unredacted in `request/header`.
+   Command run at head (`lib/esm` build):
+   `node -e 'import("./lib/esm/core/agent/requestSnapshot.js").then(({buildRequestHeaderPayload}) => { const fake="not-a-real-secret-1234567890"; const request={model:"pdm",messages:[{id:"u1",role:"user",content:"HARNESS__LLM__API_KEY="+fake}],extra:{client_secret:"x",access_token:"y"}}; const p=buildRequestHeaderPayload({turnId:"t",step:0,stepId:"t:0",agentId:"a",sessionId:"s",provider:"custom",model:"pdm",request}); const t=JSON.stringify(p.request); console.log(JSON.stringify({messageLeaksEnvStyleSecret:t.includes(fake),extraHasClientSecretRaw:t.includes("\"client_secret\":\"x\""),extraHasAccessTokenRaw:t.includes("\"access_token\":\"y\"")})); });'`
+   Output at head:
+   `{"messageLeaksEnvStyleSecret":true,"extraHasClientSecretRaw":true,"extraHasAccessTokenRaw":true}`.
+   Required output: secret-named fields/assignments redacted in every recorded
+   string and object field, including `HARNESS__LLM__API_KEY=...`,
+   `client_secret`, `access_token`, `authToken`, while preserving `maxTokens`
+   (AC 12 and the "no secret in the recorded request header and tool schemas"
+   requirement). Fix: make the secret-name/assignment matching
+   identifier-aware (match secret tokens at separators/underscore/camelCase
+   boundaries, or a substring match that excludes only `maxTokens`-style
+   plurals/non-secret camelCase) and add regression cases for the prefixed
+   names; the live simple turn did not expose this because its prompt carried
+   no env-style line.
+
+2. **MEDIUM — `request` snapshot byte cap is not enforced once non-message
+   fields alone exceed 32768 bytes** (`src/core/agent/requestSnapshot.ts:290-305`).
+   The loop omits message `content` and drops the oldest messages, then breaks
+   as `messages.length === 0` without bounding `extra`/options/system. The
+   implementer's flagged decision claims the final serialized snapshot never
+   crosses 32768 bytes. Command run at head (`extra` with ten 4000-char fields):
+   `node -e 'import("./lib/esm/core/agent/requestSnapshot.js").then(({buildRequestHeaderPayload,REQUEST_SNAPSHOT_MAX_BYTES}) => { const extra={}; for(let i=0;i<10;i++) extra["blob"+i]="e".repeat(4000); for (const messages of [[],[{id:"u1",role:"user",content:"hello"}]]) { const p=buildRequestHeaderPayload({turnId:"t",step:0,stepId:"t:0",agentId:"a",sessionId:"s",provider:"custom",model:"pdm",request:{model:"pdm",messages,extra}}); const bytes=Buffer.byteLength(JSON.stringify(p.request),"utf8"); console.log(JSON.stringify({max:REQUEST_SNAPSHOT_MAX_BYTES,bytes,overCap:bytes>REQUEST_SNAPSHOT_MAX_BYTES,truncated:p.request.truncated??false,omittedMessages:p.request.omittedMessages??0,messagesLeft:p.request.messages.length})); } });'`
+   Output at head:
+   `{"max":32768,"bytes":40164,"overCap":true,"truncated":false,"omittedMessages":0,"messagesLeft":0}`
+   `{"max":32768,"bytes":40201,"overCap":true,"truncated":true,"omittedMessages":1,"messagesLeft":0}`.
+   Required output: serialized `request` snapshot at most 32768 UTF-8 bytes
+   with `truncated: true` whenever any bound applied (AC 13 / REPORT data
+   shape / flagged decision). Fix: after messages are exhausted, continue
+   trimming non-message fields (e.g., hash/omit large `extra`/option strings or
+   drop optional fields) until the serialized size fits, set `truncated: true`,
+   and add a test where `extra` alone exceeds the budget.
+
+3. **MEDIUM — `tests/unit/core/session/projections.test.ts` new case never
+   failed before its implementation** (`tests/unit/core/session/projections.test.ts:186-222`,
+   committed in `9e8c725` before `7e53c07`). Per the Regression test check
+   rule, every listed new/updated test must fail at its test commit; this case
+   pins `SessionProjectionFold.apply` behavior already present at base
+   `cf7d325`, so it passes at the test commit and at head. Command run at head
+   in a `git archive 9e8c725` copy (`node_modules` linked):
+   `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=4096" npx jest tests/unit/core/session/projections.test.ts --runInBand`
+   -> Output: `PASS tests/unit/core/session/projections.test.ts`; `Test Suites: 1 passed, 1 total`; `Tests: 11 passed, 11 total`,
+   including `✓ applies a request/header payload and prices header.tools`.
+   Required output: the new case fails at its test commit `9e8c725` before the
+   implementation commit `7e53c07` and passes at head. Fix: either make the
+   case exercise the new producer path end-to-end (or assert something absent
+   at base), or record a planner decision accepting it as a regression pin of
+   pre-existing fold behavior — since the projection fold itself was not
+   changed by this delivery, the planner's `## Regression test` wording is the
+   source of the mismatch.
+
+### Notes (non-refusing)
+
+- `tests/integration/server/session-turn-cancel.test.ts:181-190`: `cancelIndex = events.length`
+  makes the `assistantAfterCancel` assertion always false (vacuous); the
+  earlier `types.includes("assistant/message")` assertion already checks
+  absence. Tighten when the test is next touched.
+- `tests/integration/server/session-turn-cancel.test.ts:204-228`: the 404
+  case passed at the test commit `24582d4` trivially because the missing route
+  also returns 404; the suite as a whole failed at that commit as required.
+- `src/core/agent/requestSnapshot.ts:119-125`: the sha256 marker hashes the
+  scrubbed string, not the raw original; matches the implementer's documented
+  data shape ("sha256 of the full redacted string") and does not leak data,
+  but differs from the plan sentence "sha256 of the full original".
+- `src/core/agent/requestSnapshot.ts:151-156`: replacing a secret-named object
+  field wholesale with `"[redacted]"` (e.g. `properties.apiKey` becoming the
+  string) follows the literal contract and the flagged decision, but strips
+  the schema type/description of secret-named tool parameters from the logged
+  `header.tools`; acceptable for the log, noted for tool-schema consumers.
+- `src/core/agent/requestSnapshot.ts:208-211`: `header.system` is scrubbed but
+  not bounded (24.5 KB in the implementer's live run; 5.6 KB in the reviewer
+  run); matches the implementer's flagged deviation and the contract that
+  `header.system` carries the final prompt.
+- Full integration suite was not re-run by the reviewer; the implementer's
+  detached run hit the 15-minute gate with 21 failing suites, all matching
+  `BUG-21-12-2026-10`'s unbuilt-plugin list, none in the changed cancellation/
+  request-header/turn-panel paths.
+- `DECISION FLAGGED FOR REVIEW` items (cancel scope/queue, transport
+  best-effort cancel, snapshot bounds, no `request/context`, byte-cap
+  measurement flags, truncation marker lengths) match `plan.md` `## Decision`
+  or the implementer's documented deviations.
+- No reference application name/path, screenshot, data directory, scratch
+  file, `.env*` other than `.env.template`, or `environment.ts` appears in any
+  task commit; task commit subjects are `DECAF-895 <summary>`, bodies name the
+  ticket source, no AI attribution/co-author line.
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: `PARITY.md:131` - corrected `Tool.ExecutionContext.signal` to `ToolExecutionContext.signal`.
+DOC FIXED: `REPORT.md:451` - removed the gitignored, untracked prompt files from the file list of commit `24582d4`.
+
+### Tokens
+
+- reviewer: not available
+
+STATUS: DONE
+
+VERDICT: CHANGES REQUESTED
